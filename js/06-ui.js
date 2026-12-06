@@ -157,7 +157,7 @@ if(isNpcDlg){
 }
 if(!lk)opts.push(['Cerrar',null]);opts.forEach(([l,f,cls])=>{const x=document.createElement('button');x.textContent=l;
 if(cls)x.className=cls;else if(!f)x.className='cls';else if(/amenazar|pelear|negarte|borrar|cancelar|fuga|asaltar|hurtar|bolsillear|estafa|hackear/i.test(l))x.className='dng';else if(/subir|trabajar|entregar|pagar|abonar|reiniciar|alquilar|dormir|duchar|llenar/i.test(l))x.className='pri';
-x.onclick=()=>{if(!f){closeDlg();return}const r=f();if(r===''||r===undefined||r===null||r==='undefined')return;show(o,String(r))};b.appendChild(x)})}
+x.onclick=()=>{if(typeof AUDIO!=='undefined')AUDIO.play('ui_click');if(!f){closeDlg();return}const r=f();if(r===''||r===undefined||r===null||r==='undefined')return;show(o,String(r))};b.appendChild(x)})}
 function drawMap(){if(typeof WORLD_EXP!=='undefined'&&WORLD_EXP.drawIslandMap){WORLD_EXP.drawIslandMap();return}const mc=$('mm'),g=mc.getContext('2d'),W=mc.width,H=mc.height;
 const mx=x=>(x+52)/172*W,mz=z=>(z+126)/176*H;
 g.fillStyle='#5c5f66';g.fillRect(0,0,W,H);

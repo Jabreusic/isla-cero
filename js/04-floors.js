@@ -166,9 +166,9 @@ function enterFloor(id,forceBypass){
     const chk=PHYS.checkRestrictedFloor(id);
     if(!chk.allowed){PHYS.openRestrictedDlg(id,chk);return}
   }
-  closeDlg();retPos={x:pl.x,z:pl.z};upFloor=fl;pl.x=fl.sp[0];pl.z=fl.sp[1];draw.cx=pl.x;draw.cz=pl.z;fadeA=1;toast(`📍 ${fl.n}`)
+  closeDlg();retPos={x:pl.x,z:pl.z};upFloor=fl;pl.x=fl.sp[0];pl.z=fl.sp[1];draw.cx=pl.x;draw.cz=pl.z;fadeA=1;if(typeof AUDIO!=='undefined')AUDIO.play('door_open');toast(`📍 ${fl.n}`)
 }
-function exitFloor(){if(!upFloor)return;if(upFloor.id==='comisaria_p2'&&S.jail>0){toast(`🚔 Sigues bajo custodia (${S.jail}h restantes).`);return}closeDlg();upFloor=null;if(retPos){pl.x=retPos.x;pl.z=retPos.z;draw.cx=pl.x;draw.cz=pl.z;retPos=null}fadeA=1}
+function exitFloor(){if(!upFloor)return;if(upFloor.id==='comisaria_p2'&&S.jail>0){toast(`🚔 Sigues bajo custodia (${S.jail}h restantes).`);return}closeDlg();upFloor=null;if(retPos){pl.x=retPos.x;pl.z=retPos.z;draw.cx=pl.x;draw.cz=pl.z;retPos=null}fadeA=1;if(typeof AUDIO!=='undefined')AUDIO.play('door_close')}
 function colFloor(q,R=.38){const fl=upFloor,hw=fl.w/2-.25,hd=fl.d/2-.25;
   const walls=fl.id==='comisaria_p2'&&S.jail>0?fl.walls.concat([[-9,1.55,.15,1.85,3.1,'#1e293b']]):fl.walls;
   for(const w of walls){const nx=clamp(q.x,w[0],w[2]),nz=clamp(q.z,w[1],w[3]),dx=q.x-nx,dz=q.z-nz,l=Math.hypot(dx,dz);if(l<R){if(l>1e-4){q.x+=dx/l*(R-l);q.z+=dz/l*(R-l)}else q.z=w[3]+R}}

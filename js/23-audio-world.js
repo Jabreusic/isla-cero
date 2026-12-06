@@ -16,8 +16,12 @@ const AUDIO_CATALOG={
   // Movimiento, puertas y acciones de NPC / Jugador
   step_asphalt:{id:'step_asphalt',cat:'npc',bus:'sfx',vol:0.28,prio:2,maxDist:12,dur:0.06,freq:140,wave:'noise',cooldown:0.22},
   step_interior:{id:'step_interior',cat:'npc',bus:'sfx',vol:0.24,prio:2,maxDist:10,dur:0.05,freq:190,wave:'noise',cooldown:0.22},
+  step_dirt:{id:'step_dirt',cat:'npc',bus:'sfx',vol:0.26,prio:2,maxDist:12,dur:0.06,freq:125,wave:'noise',cooldown:0.22},
+  step_water:{id:'step_water',cat:'npc',bus:'sfx',vol:0.34,prio:3,maxDist:14,dur:0.12,freq:260,wave:'noise',cooldown:0.24},
   door_open:{id:'door_open',cat:'edificio',bus:'sfx',vol:0.55,prio:5,maxDist:16,dur:0.18,freq:210,wave:'triangle',cooldown:0.2},
   door_close:{id:'door_close',cat:'edificio',bus:'sfx',vol:0.55,prio:5,maxDist:16,dur:0.14,freq:140,wave:'triangle',cooldown:0.2},
+  chest_open:{id:'chest_open',cat:'interaccion',bus:'sfx',vol:0.55,prio:5,maxDist:12,dur:0.22,freq:220,wave:'triangle',cooldown:0.2},
+  lock_unlock:{id:'lock_unlock',cat:'interaccion',bus:'sfx',vol:0.6,prio:6,maxDist:12,dur:0.18,freq:420,wave:'square',cooldown:0.2},
   eat_bite:{id:'eat_bite',cat:'interaccion',bus:'sfx',vol:0.48,prio:4,maxDist:8,dur:0.12,freq:320,wave:'noise',cooldown:0.25},
   drink_sip:{id:'drink_sip',cat:'interaccion',bus:'sfx',vol:0.45,prio:4,maxDist:8,dur:0.15,freq:420,wave:'sine',cooldown:0.25},
   tool_hit:{id:'tool_hit',cat:'maquinaria',bus:'sfx',vol:0.7,prio:6,maxDist:28,dur:0.16,freq:480,wave:'sawtooth',cooldown:0.25},
@@ -91,6 +95,65 @@ const RADIO_STATIONS=[
   {id:'salsa_oro',n:'🎺 Salsa & Bachata Clásica 94.1',genre:'Clásicos del barrio',bpm:96,baseHz:196},
   {id:'cero_info',n:'🏛️ Cero Informa · Tráfico y Economía',genre:'Boletines en vivo',bpm:84,baseHz:174}
 ];
+
+const _TOM='sonidos/Free Fantasy SFX Pack By TomMusic/OGG Files/';
+const _RPG='sonidos/RPG Sound Pack/';
+
+// Mapa global de librerías reales de sonido (.ogg / .wav) con variaciones aleatorias
+const AUDIO_SAMPLE_MAP={
+  // UI, inventario, dinero y teléfono (RPG Sound Pack)
+  ui_click:[_RPG+'interface/interface1.wav',_RPG+'interface/interface2.wav'],
+  ui_inv:[_RPG+'inventory/cloth.wav',_RPG+'inventory/cloth-heavy.wav'],
+  ui_buy:[_RPG+'inventory/coin.wav',_RPG+'inventory/coin2.wav'],
+  ui_cash:[_RPG+'inventory/coin3.wav',_RPG+'inventory/coin2.wav'],
+  phone_msg:[_RPG+'interface/interface4.wav'],
+  phone_urgent:[_RPG+'interface/interface6.wav'],
+  phone_call:[_RPG+'interface/interface5.wav'],
+  mission_done:[_RPG+'interface/interface3.wav'],
+  // Pasos reales por superficie (TomMusic)
+  step_asphalt:[1,2,3,4,5].map(i=>`${_TOM}SFX/Footsteps/Stone/Stone Walk ${i}.ogg`),
+  step_interior:[1,2,3,4,5].map(i=>`${_TOM}SFX/Footsteps/Wood/Wood Walk ${i}.ogg`),
+  step_dirt:[1,2,3,4,5].map(i=>`${_TOM}SFX/Footsteps/Dirt/Dirt Walk ${i}.ogg`),
+  step_water:[1,2,3,4,5].map(i=>`${_TOM}SFX/Footsteps/Water/Water Walk ${i}.ogg`),
+  // Puertas, baúles y cerraduras
+  door_open:[`${_TOM}SFX/Doors Gates and Chests/Door Open 1.ogg`,`${_TOM}SFX/Doors Gates and Chests/Door Open 2.ogg`,_RPG+'world/door.wav'],
+  door_close:[`${_TOM}SFX/Doors Gates and Chests/Door Close 1.ogg`,`${_TOM}SFX/Doors Gates and Chests/Door Close 2.ogg`],
+  chest_open:[`${_TOM}SFX/Doors Gates and Chests/Chest Open 1.ogg`,`${_TOM}SFX/Doors Gates and Chests/Chest Open 2.ogg`],
+  lock_unlock:[`${_TOM}SFX/Doors Gates and Chests/Lock Unlock.ogg`],
+  // Comida, bebida, cocina y herramientas
+  drink_sip:[_RPG+'inventory/bottle.wav',_RPG+'inventory/bubble.wav'],
+  eat_bite:[_RPG+'inventory/wood-small.wav',_RPG+'misc/random1.wav'],
+  tool_hit:[`${_TOM}SFX/Chopping and Mining/mine 1.ogg`,`${_TOM}SFX/Chopping and Mining/mine 2.ogg`,`${_TOM}SFX/Chopping and Mining/chop 1.ogg`],
+  biz_fryer:[`${_TOM}SFX/Torch/Light Torch 1.ogg`],
+  // Combate Live Action y armas
+  melee_swing:[_RPG+'battle/swing.wav',_RPG+'battle/swing2.wav',_RPG+'battle/swing3.wav'],
+  melee_hit:[`${_TOM}SFX/Attacks/Bow Attacks Hits and Blocks/Bow Impact Hit 1.ogg`,`${_TOM}SFX/Attacks/Bow Attacks Hits and Blocks/Bow Impact Hit 2.ogg`],
+  melee_block:[`${_TOM}SFX/Attacks/Sword Attacks Hits and Blocks/Sword Blocked 1.ogg`,`${_TOM}SFX/Attacks/Sword Attacks Hits and Blocks/Sword Blocked 2.ogg`],
+  weapon_reload:[`${_TOM}SFX/Doors Gates and Chests/Lock Unlock.ogg`,_RPG+'inventory/metal-small1.wav'],
+  weapon_empty:[_RPG+'inventory/metal-small3.wav']
+};
+
+// Loops ambientales BGS reales por región/interior/hora/clima
+const AUDIO_BGS_LOOPS={
+  inside_day:`${_TOM}BGS Loops/Interior Day/Inside Day.ogg`,
+  inside_day_rain:`${_TOM}BGS Loops/Interior Day/Inside Day Rain.ogg`,
+  inside_day_storm:`${_TOM}BGS Loops/Interior Day/Inside Day Storm.ogg`,
+  inside_night:`${_TOM}BGS Loops/Interior Night/Inside Night.ogg`,
+  inside_night_rain:`${_TOM}BGS Loops/Interior Night/Inside Night Rain.ogg`,
+  inside_night_storm:`${_TOM}BGS Loops/Interior Night/Inside Night Storm.ogg`,
+  beach:`${_TOM}BGS Loops/Beach/Beach.ogg`,
+  beach_rain:`${_TOM}BGS Loops/Beach/Beach Rain.ogg`,
+  beach_storm:`${_TOM}BGS Loops/Beach/Beach Storm.ogg`,
+  sea:`${_TOM}BGS Loops/Sea/Sea.ogg`,
+  sea_rain:`${_TOM}BGS Loops/Sea/Sea Rain.ogg`,
+  sea_storm:`${_TOM}BGS Loops/Sea/Sea Storm.ogg`,
+  forest_day:`${_TOM}BGS Loops/Forest Day/Forest Day.ogg`,
+  forest_day_rain:`${_TOM}BGS Loops/Forest Day/Forest Day Rain.ogg`,
+  forest_day_storm:`${_TOM}BGS Loops/Forest Day/Forest Day Storm.ogg`,
+  forest_night:`${_TOM}BGS Loops/Forest Night/Forest Night.ogg`,
+  forest_night_rain:`${_TOM}BGS Loops/Forest Night/Forest Night Rain.ogg`,
+  forest_night_storm:`${_TOM}BGS Loops/Forest Night/Forest Night Storm.ogg`
+};
 
 const AUDIO={
   ctx:null,
@@ -213,9 +276,92 @@ const AUDIO={
     this.history.unshift({id:soundId,bus:def.bus,vol:finalVol,pan:sp.pan,occluded:sp.occluded,reverb:sp.reverb,d:S.d,t:Math.round(S.t)});
     this.history=this.history.slice(0,40);
 
-    // Síntesis real por Web Audio API cuando el contexto está activo en navegador
-    this.synthTone(def,finalVol,sp,o);
-    return{played:true,voice};
+    // Reproducción de librería real (.ogg/.wav) si existe mapeo, con fallback automático a síntesis Web Audio
+    const usedSample=this.playSample(soundId,finalVol,sp,o);
+    if(!usedSample)this.synthTone(def,finalVol,sp,o);
+    return{played:true,voice,sample:usedSample};
+  },
+
+  _bufCache:{},
+  _bufLoading:{},
+  _bgsEl:null,
+  _bgsKey:'',
+
+  playSample(soundId,vol,sp,o){
+    const list=AUDIO_SAMPLE_MAP[soundId];
+    if(!list||!list.length)return false;
+    if(typeof fetch!=='function'||!this.ctx||this.ctx.state!=='running')return false;
+    const url=list[Math.floor(Math.random()*list.length)];
+    const buf=this._bufCache[url];
+    if(buf){
+      try{
+        const ctx=this.ctx,t0=ctx.currentTime;
+        const src=ctx.createBufferSource();
+        src.buffer=buf;
+        if(o&&o.pitchMult)src.playbackRate.setValueAtTime(clamp(o.pitchMult,0.6,1.6),t0);
+        const filt=ctx.createBiquadFilter();
+        filt.type='lowpass';
+        filt.frequency.setValueAtTime(sp.lowpassHz||16000,t0);
+        const g=ctx.createGain();
+        g.gain.setValueAtTime(clamp(vol*0.85,0.01,1),t0);
+        let node=filt;
+        src.connect(filt);
+        if(ctx.createStereoPanner){
+          const pan=ctx.createStereoPanner();
+          pan.pan.setValueAtTime(sp.pan||0,t0);
+          filt.connect(pan);node=pan;
+        }
+        node.connect(g);g.connect(ctx.destination);
+        src.start(t0);
+        return true;
+      }catch(e){return false}
+    }
+    if(!this._bufLoading[url]){
+      this._bufLoading[url]=1;
+      try{
+        fetch(encodeURI(url)).then(r=>r.ok?r.arrayBuffer():null).then(ab=>ab&&this.ctx?this.ctx.decodeAudioData(ab):null).then(dec=>{
+          if(dec)this._bufCache[url]=dec;
+        }).catch(()=>{});
+      }catch(e){}
+    }
+    return false;
+  },
+
+  desiredBgsKey(){
+    const inside=!!(typeof upFloor!=='undefined'&&upFloor)||(typeof inBld!=='undefined'&&!!inBld);
+    const h=(S.t||420)/60,isNight=(h<6||h>=19);
+    const storm=S.ev==='tormenta',rain=storm||(typeof RAIN==='number'&&RAIN>0.2);
+    const wx=storm?'_storm':rain?'_rain':'';
+    if(inside)return (isNight?'inside_night':'inside_day')+wx;
+    const d=typeof distAt==='function'?distAt(pl.x,pl.z):'barrio';
+    if(d==='playa'||d==='bahia_norte')return 'beach'+wx;
+    if(d==='puerto'||d==='parque_ind_sur')return 'sea'+wx;
+    return (isNight?'forest_night':'forest_day')+wx;
+  },
+
+  syncAmbientLoop(){
+    if(typeof Audio==='undefined')return;
+    const c=this.cfg();
+    const key=this.desiredBgsKey();
+    const targetVol=(c.muteAmbient||!this.unlocked)?0:clamp(c.ambient*c.master*0.36,0,0.65);
+    if(this._bgsKey!==key){
+      this._bgsKey=key;
+      const url=AUDIO_BGS_LOOPS[key];
+      if(!url)return;
+      try{
+        if(this._bgsEl){this._bgsEl.pause();this._bgsEl.src=''}
+        const el=new Audio(encodeURI(url));
+        el.loop=true;el.volume=targetVol;
+        this._bgsEl=el;
+        if(targetVol>0.01)el.play().catch(()=>{});
+      }catch(e){}
+    }else if(this._bgsEl){
+      try{
+        this._bgsEl.volume=targetVol;
+        if(targetVol>0.01&&this._bgsEl.paused)this._bgsEl.play().catch(()=>{});
+        else if(targetVol<=0.01&&!this._bgsEl.paused)this._bgsEl.pause();
+      }catch(e){}
+    }
   },
 
   synthTone(def,vol,sp,o){
@@ -318,14 +464,17 @@ const AUDIO={
     const zoneKey=`${dNow}:${upFloor?upFloor.id:inBld&&inBld.int?inBld.int.id:'ext'}`;
     this.syncZoneEmitters(zoneKey);
 
-    // Pasos del jugador al caminar
+    // Pasos del jugador al caminar según superficie real (interior madera, agua, tierra o asfalto)
     if(typeof pl!=='undefined'&&pl.mv&&!riding){
       this.stepTimer-=dt;
       if(this.stepTimer<=0){
         this.stepTimer=0.38;
-        this.play((upFloor||inBld)?'step_interior':'step_asphalt',{volMult:0.8});
+        const inW=typeof NPC_COH!=='undefined'&&NPC_COH.isWaterZone&&NPC_COH.isWaterZone(pl.x,pl.z);
+        const stepId=(upFloor||inBld)?'step_interior':inW?'step_water':(dNow==='barrio'||dNow==='valle_verde'||dNow==='lomas_oeste')?'step_dirt':'step_asphalt';
+        this.play(stepId,{volMult:0.8});
       }
     }
+    this.syncAmbientLoop();
 
     // Audio vehicular dinámico si está conduciendo
     if(typeof riding!=='undefined'&&riding&&riding.t!=='bici'&&riding.on){
