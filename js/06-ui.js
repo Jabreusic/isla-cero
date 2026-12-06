@@ -28,7 +28,7 @@ else if(r<.36){PM=1.3;S.ev='alza';rows.push('Alza de precios: «ajuste del Conso
 else if(r<.5){S.ev='huelga';rows.push('Huelga de transporte: las carreras y repartos pagan extra.')}
 else if(r<.62){S.ev='tormenta';rainT=1;rows.push('Tormenta tropical sobre Isla Cero. Abrígate bajo techo.')}
 else if(r<.72){S.ev='redada';rows.push('Redada policial en el norte. Cuidado con encargos turbios.')}
-bizDailyTick();socialDailyTick();if(typeof CAST_SYS!=='undefined')CAST_SYS.dailyTick();if(typeof HUELLA!=='undefined')HUELLA.dailyOpportunity();if(typeof ECO!=='undefined')ECO.dailyTick();if(typeof URBAN!=='undefined')URBAN.dailyTick();if(typeof MD!=='undefined'&&MD.dynamicTick)MD.dynamicTick();
+bizDailyTick();socialDailyTick();if(typeof scheduledBlackoutCheck==='function'&&Math.random()<.55)scheduledBlackoutCheck();if(typeof CAST_SYS!=='undefined')CAST_SYS.dailyTick();if(typeof HUELLA!=='undefined')HUELLA.dailyOpportunity();if(typeof ECO!=='undefined')ECO.dailyTick();if(typeof URBAN!=='undefined')URBAN.dailyTick();if(typeof MD!=='undefined'&&MD.dynamicTick)MD.dynamicTick();
 if((S.moto||S.car)&&Math.random()<.12){const vk=S.car?'car':'moto';if(S.vs[vk].alarm)msg('Alarma Antirrobo',`🚨 Alguien intentó forzar tu ${vk==='car'?'carro':'moto'} de noche, pero la alarma lo ahuyentó.`);else{S.vs[vk].eng=Math.max(15,S.vs[vk].eng-12);msg('Barrio Sur',`⚠️ Alguien intentó abrir tu ${vk==='car'?'carro':'moto'} sin alarma (-12% motor). Instala una Alarma en Taller de Chino.`)}}
 if(rows.length){news(rows[0]);toast(rows.join(' '))}}
 function faint(){if(cur)closeDlg();if(riding){vel=0;riding=null}
@@ -119,7 +119,8 @@ if(o.phone){const bt=Math.round((S.phone&&S.phone.bat)||0),dtM=Math.round((S.pho
   $('pclk').textContent=`${dayN()} ${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')} · ${bIc}${bt}%`}
 const noSeller=o.seller&&!sellerHere(o.seller,o.x,o.z);
 const enemySeller=!noSeller&&o.seller&&isEnemy(o.seller);
-let msgTxt=m||o.i||(typeof o.d==='string'?o.d:'');
+let msgTxt=(m!==undefined&&m!==null&&m!=='undefined')?String(m):(o.i||(typeof o.d==='string'?o.d:`${o.n||'Isla Cero'}`));
+if(!msgTxt||msgTxt==='undefined')msgTxt=o.n||'…';
 if(noSeller&&!m){const sn=findNpc(o.seller);const actN=sn&&sn.L&&sn.L.gl?({eat:'comer al colmado',bank:'hacer una diligencia al banco',med:'la botica',rest:'descansar un momento',back:'volver a su puesto'}[sn.L.gl.act]||'hacer una diligencia'):null;const why=!sn||!sn.vis?'fuera de horario laboral':actN?`salió a ${actN}`:'se alejó del mostrador';msgTxt=`🔒 Mostrador cerrado — Sin vendedor:\n${o.seller} no está atendiendo ahora (${why}).\n\nVuelve más tarde cuando regrese a su puesto.`}
 if(enemySeller&&!m)msgTxt=`💀 Puerta cerrada — Enemistad:\n${o.seller} te niega el servicio por problemas pasados (Relación: ${R(o.seller)}). Disculpa el daño ($25) para volver a ser atendido.`;
 if(!noSeller&&!enemySeller&&!m&&o.b&&o.b.int&&o.seller&&typeof ECO!=='undefined'){const vn=ECO.onVisitShop(o.b.int.id,o.seller);if(vn)msgTxt+='\n\n'+vn}
@@ -154,7 +155,7 @@ if(isNpcDlg){
 }
 if(!lk)opts.push(['Cerrar',null]);opts.forEach(([l,f,cls])=>{const x=document.createElement('button');x.textContent=l;
 if(cls)x.className=cls;else if(!f)x.className='cls';else if(/amenazar|pelear|negarte|borrar|cancelar|fuga|asaltar|hurtar|bolsillear|estafa|hackear/i.test(l))x.className='dng';else if(/subir|trabajar|entregar|pagar|abonar|reiniciar|alquilar|dormir|duchar|llenar/i.test(l))x.className='pri';
-x.onclick=()=>{if(!f){closeDlg();return}const r=f();if(r===''||r===undefined)return;show(o,r)};b.appendChild(x)})}
+x.onclick=()=>{if(!f){closeDlg();return}const r=f();if(r===''||r===undefined||r===null||r==='undefined')return;show(o,String(r))};b.appendChild(x)})}
 function drawMap(){const mc=$('mm'),g=mc.getContext('2d'),W=mc.width,H=mc.height;
 const mx=x=>(x+52)/172*W,mz=z=>(z+126)/176*H;
 g.fillStyle='#5c5f66';g.fillRect(0,0,W,H);

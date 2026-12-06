@@ -160,14 +160,24 @@ function sectorTick(dt){if(!S.sectors)return;
     if(!sectorPower(id))sc.bizLoss=+(sc.bizLoss+dt*.35).toFixed(1);
     if(sc.eta>0)sc.eta=Math.max(0,sc.eta-dt);
     if(tm<(sc.stageT||0))return;
-    if(sc.stage==='detectado'){sc.stage='reportado';sc.stageT=tm+5}
-    else if(sc.stage==='reportado'){if(crews<2){crews++;sc.stage='cuadrilla_asignada';sc.stageT=tm+6}else sc.stageT=tm+5}
-    else if(sc.stage==='cuadrilla_asignada'){sc.stage='en_camino';sc.stageT=tm+10+(sc.sev||1)*4}
-    else if(sc.stage==='en_camino'){sc.stage='inspeccion';sc.stageT=tm+7;sc.st='repairing'}
-    else if(sc.stage==='inspeccion'){sc.stage='reparando';sc.stageT=tm+10+(sc.sev||1)*6}
-    else if(sc.stage==='reparando'){sc.stage='comprobando';sc.stageT=tm+5}
+    const slowK=id.startsWith('barrio')?2.4:id.startsWith('puerto')?1.8:1.0;
+    if(sc.stage==='detectado'){sc.stage='reportado';sc.stageT=tm+Math.round(9*slowK)}
+    else if(sc.stage==='reportado'){if(crews<2){crews++;sc.stage='cuadrilla_asignada';sc.stageT=tm+Math.round(12*slowK)}else sc.stageT=tm+10}
+    else if(sc.stage==='cuadrilla_asignada'){sc.stage='en_camino';sc.stageT=tm+Math.round((18+(sc.sev||1)*7)*slowK)}
+    else if(sc.stage==='en_camino'){sc.stage='inspeccion';sc.stageT=tm+Math.round(12*slowK);sc.st='repairing'}
+    else if(sc.stage==='inspeccion'){sc.stage='reparando';sc.stageT=tm+Math.round((18+(sc.sev||1)*9)*slowK)}
+    else if(sc.stage==='reparando'){sc.stage='comprobando';sc.stageT=tm+Math.round(8*slowK)}
     else if(sc.stage==='comprobando'){sc.stage='idle';sc.st='restored';sc.cause='';sc.eta=0;sc.restoredAt=tm;toast(`💡 Electricidad restablecida en ${SEC_LABELS[id]||id}.`);news(`Cuadrilla restableció el sector ${SEC_LABELS[id]||id}.`)}
   })}
+function scheduledBlackoutCheck(){
+  if(S.grid&&S.grid.fairMode>0)return;
+  const pool=['barrio_1','barrio_2','barrio_3','barrio_4','puerto_1','puerto_2'];
+  const pick=pool[(S.d*3+(Math.random()*pool.length|0))%pool.length];
+  if(sectorPower(pick)){
+    triggerSectorFault(pick,'Tanda programada EDE-CERO (ajuste de carga)','scheduled');
+    msg('EDE-CERO Oficial',`Aviso ciudadano: tanda de apagón programado en ${SEC_LABELS[pick]} por «modernización». Distrito Central y Casino Sol Dorado mantienen servicio 24h.`);
+  }
+}
 const UBOX=[];
 function buildUBoxes(){for(const b of B){if(b.bg)continue;const id=b.int?b.int.id:(b.n==='Casa en Venta · Barrio Sur'?'casa_barrio':b.n==='Residencial Mirador'?'apto_ciudad':null);if(!id)continue;
   UBOX.push({ubox:1,bId:id,b,sty:b.sty,sec:sectorAt(b.x,b.z),n:`🔌 Caja de Conexiones · ${b.n}`,x:b.x+b.w/2+.22,z:b.z+b.d/2-.25,cutUntil:0})}}
@@ -327,8 +337,22 @@ function gridPanelDlg(src){const eSt=BLK?'⚠️ Apagón general':S.grid.eliteCu
     +`<div class="kvi"><small>💧 Cero-Agua</small><strong>${S.grid.watCut?'🔴 Escasez Sur':'🟢 Normal'}</strong></div>`
     +`<div class="kvi"><small>📡 Cero-Net</small><strong>${S.grid.netCut?'🔴 Restringida':'🟢 4G/Fibra'}</strong></div>`
     +`<div class="kvi"><small>Origen</small><strong>Planta Puerto + Torre P18</strong></div></div></div>`;
+  const hasGridSkill=!!(S.edu.courses.elec||S.edu.courses.inf||(S.huella&&((S.huella.trades.elec||0)>=15||(S.huella.trades.inf||0)>=15))||S.inv.includes('usb'));
+  const guardOn=src==='planta'&&!(S.st&&S.st.plantaBribe>=S.d);
   const o={n:'🌐 Control Red CERO (Luz / Agua / Internet)',o:()=>[
-    ...(BLK||S.grid.eliteCut||S.grid.watCut||S.grid.netCut||!S.grid.fairMode?[['⚖️ Redirigir Luz, Agua y Red a Barrio Sur (+10 Barrio, -8 Consorcio)',()=>{BLK=false;if(BLK_EV){BLK_EV.peds.forEach(p2=>p2.gone=1);BLK_EV=null}S.grid.eliteCut=0;S.grid.watCut=0;S.grid.netCut=0;S.grid.fairMode=2;H('g',10);H('k',-8);news('¡Alguien abrió las válvulas de Cero-Agua y redirigió la luz hacia Barrio Sur!');if(!S.inv.includes('usb'))addCrime(1,'Manipulación de red CERO',55,false);return `¡Válvulas y disyuntores equilibrados! Barrio Sur recupera agua, luz e internet${S.inv.includes('usb')?' (tu USB Cero-OS borró el rastro)':''}.`}]]:[]),
+    ...(guardOn?[['💵 Distraer / Sobornar al Guardia de Planta ($45 · paso libre hoy)',()=>{if(S.m<45)return 'Necesitas $45 para distraer al guardia.';S.m-=45;S.st.plantaBribe=S.d;return 'El guardia mira hacia el muelle mientras guarda los $45: «Tienes 5 minutos, yo no vi nada.»'}]]:[]),
+    ...(BLK||S.grid.eliteCut||S.grid.watCut||S.grid.netCut||!S.grid.fairMode?[[`⚖️ Redirigir Luz, Agua y Red a Barrio Sur (${hasGridSkill?'✅ Capacitado':'🔒 req. curso Elec/Inf, Oficio o USB'})`,()=>{
+      if(!hasGridSkill)return '🔒 Panel encriptado y válvulas de alta presión: necesitas el curso de Electricidad/Informática, experiencia técnica (HUELLA) o un USB Cero-OS para operarlo sin reventar la tubería.';
+      if(guardOn&&!S.inv.includes('usb')){
+        const gNpc=findNpc('Guardia Planta CERO');if(gNpc)shout(gNpc,'¡Sabotaje en la planta! ¡Alto ahí!',3.2);
+        addCrime(2,'Sabotaje e intrusión en Planta CERO',75,true);
+        return '🚨 ¡El Guardia de Planta CERO te sorprendió tocando las válvulas! Sonó la alarma y viene la policía (soborna al guardia o usa USB Cero-OS en sigilo).';
+      }
+      BLK=false;if(BLK_EV){BLK_EV.peds.forEach(p2=>p2.gone=1);BLK_EV=null}S.grid.eliteCut=0;S.grid.watCut=0;S.grid.netCut=0;S.grid.fairMode=2;H('g',10);H('k',-8);
+      if(typeof HUELLA!=='undefined')HUELLA.practice('elec','grid_redirect',{diff:3,tool:1});
+      news('¡Alguien abrió las válvulas de Cero-Agua y redirigió la luz hacia Barrio Sur!');
+      if(!S.inv.includes('usb'))addCrime(1,'Manipulación de red CERO',55,false);
+      return `¡Válvulas y disyuntores equilibrados! Barrio Sur recupera agua, luz e internet${S.inv.includes('usb')?' (tu USB Cero-OS borró el rastro)':''}.`}]]:[]),
     ['💻 Hackear cámaras de seguridad (USB Cero-OS · 3m)',()=>hackTarget('cams',src)],
     ['📊 Ver informe de desvío hacia Costa Dorada',()=>'INFORME INTERNO CERO-GRID:\n• 62% del caudal del Acueducto se reserva para piscinas del Hotel Sol Dorado y fuentes de Distrito Central.\n• Cuando el Casino Sol Dorado entra en pico nocturno, se apaga el circuito de Barrio Sur.\n• Solución oficial sugerida al ciudadano: «Compre un apartamento en Residencial Mirador.»']]};
   show(o,body,html)}

@@ -570,7 +570,7 @@ ev.truck={x:tx,z:tz,ax:'x',dir:1,len:5.2,wd:2,c:'#f59e0b',t:'truck',k:220,util:1
 const t1={x:tx-1,z:tz+1.2,k:211,c:'#eab308',mv:0,fx:1,tg:{x:ev.x-.85,z:ev.z+.85},sp:2.2,n:'Técnico Consorcio'};
 const t2={x:tx+1,z:tz+1.2,k:212,c:'#eab308',mv:0,fx:-1,tg:{x:ev.x+.85,z:ev.z+.85},sp:2.2,n:'Técnico Consorcio'};
 PD.push(t1,t2);ev.peds=[t1,t2];shout(t1,'Brigada Consorcio Cero: zona de trabajo.',3);
-t1.cb=()=>{if(!BLK_EV||BLK_EV!==ev)return;ev.st='fix';ev.t=tm+9;anm(t1,'hammer',9);anm(t2,'hammer',9);shout(t1,'Reparando transformador (tarifa reconexión +15%).',3.5);shout(t2,'No se acerquen al poste, ciudadanos.',3)}}
+t1.cb=()=>{if(!BLK_EV||BLK_EV!==ev)return;ev.st='fix';ev.t=tm+24;anm(t1,'hammer',24);anm(t2,'hammer',24);shout(t1,'Reparando transformador (tarifa reconexión +15%).',3.5);shout(t2,'No se acerquen al poste, ciudadanos.',3)}}
 function triggerBlackout(mode){if(BLK_EV||!PO.length)return;let pi=0,bd=1e9;PO.forEach((q,i)=>{const d=Math.hypot(q[0]-pl.x,q[1]-pl.z);if(d<bd){bd=d;pi=i}});
 const px=PO[pi][0],pz=PO[pi][1],md=mode||(distAt(px,pz)==='barrio'&&Math.random()<.68?'loco':'brigade');
 BLK=true;flash=.65;triggerSectorFault(sectorAt(px,pz),'Avería de transformador','outage');toast('⚡ ¡PUM! Explotó un transformador. ¡Se fue la luz!');news('Explotó un transformador y se fue la luz.');
