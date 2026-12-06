@@ -181,11 +181,11 @@ function scheduledBlackoutCheck(){
 const UBOX=[];
 function buildUBoxes(){for(const b of B){if(b.bg)continue;const id=b.int?b.int.id:(b.n==='Casa en Venta · Barrio Sur'?'casa_barrio':b.n==='Residencial Mirador'?'apto_ciudad':null);if(!id)continue;
   UBOX.push({ubox:1,bId:id,b,sty:b.sty,sec:sectorAt(b.x,b.z),n:`🔌 Caja de Conexiones · ${b.n}`,x:b.x+b.w/2+.22,z:b.z+b.d/2-.25,cutUntil:0})}}
-function hasPower(bId,dist){const ub=UBOX.find(u=>u.bId===bId);if(ub&&ub.cutUntil>tm)return false;const u=BIZ_UTIL[bId];if(u&&u.gen)return true;if(BLK)return false;const sec=ub?ub.sec:sectorOfBld(bId);if(!sectorPower(sec))return false;if(S.grid.eliteCut&&!S.grid.fairMode&&dist==='barrio')return false;return !(u&&u.luz==='none')}
-function hasWater(dist,isHome){if(isHome){const fid=upFloor&&upFloor.id;if(fid==='apto_ciudad')return true;if(S.util.agua==='none')return false;if(S.util.tinaco)return true;if(S.grid.watCut&&!S.grid.fairMode&&(dist==='barrio'||dist==='puerto'))return false;return true}
+function hasPower(bId,dist){const ub=UBOX.find(u=>u.bId===bId);if(ub&&ub.cutUntil>tm)return false;if(typeof INFRA!=='undefined'&&INFRA._inited){const st=INFRA.getBuildingPowerState(bId,dist||'barrio');if(!st.hasPower)return false;if(st.mode==='generador'||st.mode==='bateria')return true}const u=BIZ_UTIL[bId];if(u&&u.gen)return true;if(BLK)return false;const sec=ub?ub.sec:sectorOfBld(bId);if(!sectorPower(sec))return false;if(S.grid.eliteCut&&!S.grid.fairMode&&dist==='barrio')return false;return !(u&&u.luz==='none')}
+function hasWater(dist,isHome){if(typeof INFRA!=='undefined'&&INFRA._inited){const ws=INFRA.getBuildingWaterState(dist||'barrio',isHome);if(!ws.hasWater)return false}if(isHome){const fid=upFloor&&upFloor.id;if(fid==='apto_ciudad')return true;if(S.util.agua==='none')return false;if(S.util.tinaco)return true;if(S.grid.watCut&&!S.grid.fairMode&&(dist==='barrio'||dist==='puerto'))return false;return true}
   return !(S.grid.watCut&&!S.grid.fairMode&&(dist==='barrio'||dist==='puerto'))}
-function homePower(flId){if(flId==='apto_ciudad')return true;if(S.util.luz==='none')return false;if(S.util.inv)return true;const sec=sectorOfBld(flId||'cuarto_p2');if(!sectorPower(sec))return false;return !BLK&&!(S.grid.eliteCut&&!S.grid.fairMode)}
-function homeNet(flId){if(flId==='apto_ciudad')return !S.grid.netCut||true;return S.util.net!=='none'&&(!S.grid.netCut||!!S.util.fibra)}
+function homePower(flId){if(flId==='apto_ciudad')return true;if(S.util.luz==='none')return false;if(S.util.inv)return true;if(typeof INFRA!=='undefined'&&INFRA._inited){const d=flId==='lomas_home'?'lomas_oeste':flId==='ensanche_apto'?'ensanche_sur':'barrio';if(!INFRA.getBuildingPowerState(flId||'cuarto',d).hasPower)return false}const sec=sectorOfBld(flId||'cuarto_p2');if(!sectorPower(sec))return false;return !BLK&&!(S.grid.eliteCut&&!S.grid.fairMode)}
+function homeNet(flId){if(typeof INFRA!=='undefined'&&INFRA._inited){const d=flId==='apto_ciudad'?'ciudad':flId==='lomas_home'?'lomas_oeste':flId==='ensanche_apto'?'ensanche_sur':'barrio';if(INFRA.getDistrictNetState(d).status==='caido')return false}if(flId==='apto_ciudad')return !S.grid.netCut||true;return S.util.net!=='none'&&(!S.grid.netCut||!!S.util.fibra)}
 function hasElecTool(){return S.inv.includes('alicate')||S.inv.includes('destornillador')||!!S.edu.courses.elec}
 function uboxReact(ub){
   let witnesses=0,ownerAngry=false;
@@ -227,8 +227,19 @@ function uboxDlg(ub){const id=ub.bId;
       S.e=Math.max(0,S.e-8);ub.cutUntil=tm+120;H('c',3);
       const rx=uboxReact(ub);
       const trapMsg=typeof ECO!=='undefined'?ECO.onUboxCut(ub,rx.witnesses):'';
+      const sabMsg=typeof INFRA!=='undefined'?INFRA.onUboxSabotage(id,ub.sty):'';
       toast(`⚡ Cortaste el breaker de ${ub.b.n}${rx.witnesses?` (${rx.witnesses} testigo/s)`:''}.`);
-      return `¡Chas! Abriste la caja con tu herramienta y bajaste el breaker de ${ub.b.n}. Sus luces, cámaras y máquinas quedan apagadas por 2 minutos.${trapMsg?'\n'+trapMsg:''}${rx.ownerAngry?'\n⚠️ El encargado salió protestando y reportó el sabotaje.':rx.witnesses?`\n⚠️ ${rx.witnesses} vecino(s) te vieron manipular el tablero.`:''}`}]);
+      return `¡Chas! Abriste la caja con tu herramienta y bajaste el breaker de ${ub.b.n}. Sus luces, cámaras y máquinas quedan apagadas por 2 minutos.${sabMsg?'\n'+sabMsg:''}${trapMsg?'\n'+trapMsg:''}${rx.ownerAngry?'\n⚠️ El encargado salió protestando y reportó el sabotaje.':rx.witnesses?`\n⚠️ ${rx.witnesses} vecino(s) te vieron manipular el tablero.`:''}`}]);
+    if(typeof INFRA!=='undefined'){
+      const gen=INFRA.ensure().power.generators[id];
+      if(gen){
+        ops.push([`🔋 Generador privado: ${gen.on?'Apagar':'Encender'} (${Math.round(gen.fuel)}/${gen.maxFuel}L)`,()=>INFRA.toggleGenerator(id)]);
+        ops.push([`⛽ Repostar generador (${Math.round(gen.fuel)}/${gen.maxFuel}L)`,()=>INFRA.refuelGenerator(id)]);
+      }
+      ops.push(['💧 Revisar válvula / reparar fuga de agua del sector',()=>INFRA.playerRepairFault('water',ub.sty)]);
+      ops.push(['📡 Reiniciar router / reparar nodo CERORED del sector',()=>INFRA.playerRepairFault('net',ub.sty)]);
+      ops.push(['🌐 Abrir Monitor de Infraestructura (CEROENERGÍA/AGUA/RED)',()=>{INFRA.openInfraApp('resumen');return ''}]);
+    }
     return ops}};
   show(o,body,html)}
 // ---------- Sistema de Educación, Cursos Técnicos y Carrera Laboral (delegado al motor EDU en 16-education.js) ----------

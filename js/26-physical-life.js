@@ -726,6 +726,9 @@ const PHYS={
       return {ok:true,balance:S.banks[bk],cash:S.m,msg:`💸 Retiraste $${amt}. Saldo restante: $${S.banks[bk]} · Efectivo: $${S.m}.`};
     }
     if(op==='transferir'){
+      if(typeof INFRA!=='undefined'&&INFRA.getDistrictNetState(atm.district||'ciudad').status==='caido'){
+        return {ok:false,msg:'📡 Red CERORED caída en este sector: transferencias interbancarias suspendidas temporalmente (efectivo local disponible).'};
+      }
       const dest=targetBank||(bk==='cero'?'coop':'cero');
       if(amt<=0||bal<amt)return {ok:false,msg:`Saldo insuficiente para transferir ($${bal}).`};
       S.banks[bk]=bal-amt;
