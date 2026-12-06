@@ -75,9 +75,42 @@ function groupNpcOpts(raw){
   });
   return g}
 const NPC_CATS=[['story','📖 Historia y Misiones'],['work','💼 Trabajo, Oficio y Servicios'],['social','💬 Social y Vínculo'],['street','🕶️ Calle y Conflicto']];
+const SHOP_CATS=[['items','🛒 Productos y Compras'],['serv','🔧 Servicios, Trámites y Trabajo'],['crime','🕶️ Acciones Ilícitas']];
+function collapseShopItems(raw,o){
+  const takes=[],used=new Set();
+  raw.forEach((opt,idx)=>{const m=String(opt[0]||'').match(/^🥡\s*(?:Para llevar:\s*|Llevar\s*)([^$(]+?)\s*\$/i);if(m)takes.push({idx,key:m[1].trim().toLowerCase(),opt})});
+  if(!takes.length)return raw;
+  const out=[];
+  raw.forEach((opt,idx)=>{
+    if(used.has(idx))return;
+    const l=String(opt[0]||''),low=l.toLowerCase();
+    if(takes.some(t=>t.idx===idx))return;
+    const match=takes.find(t=>!used.has(t.idx)&&(low.startsWith(t.key)||low.includes(t.key)));
+    if(match){
+      used.add(match.idx);
+      const cleanName=l.replace(/\s*\$.*$/,'').trim();
+      out.push([`🍽️ ${l}`,()=>{
+        show({n:`🍽️ ${cleanName} · ${o.n}`,o:()=>[
+          [`🍽️ Comer / Tomar aquí (${l})`,()=>{const r=opt[1]();show(o,r||'');return ''},'pri'],
+          [`🥡 Guardar para llevar (${match.opt[0].replace(/^🥡\s*/,'')})`,()=>{const r=match.opt[1]();show(o,r||'');return ''}],
+          [`← Volver a ${o.n}`,()=>{show(o,dlgLastMsg);return ''},'cls']
+        ]},`¿Qué deseas hacer con «${cleanName}»? Puedes consumirlo aquí mismo o guardarlo para llevar en tu inventario.`);
+        return ''}]);
+    }else out.push(opt);
+  });
+  takes.forEach(t=>{if(!used.has(t.idx))out.push(t.opt)});
+  return out}
+function groupShopOpts(raw){
+  const g={items:[],serv:[],crime:[]};
+  raw.forEach(opt=>{const l=String(opt[0]||'');
+    if(/hurtar|asaltar|hackear|robar/i.test(l))g.crime.push(opt);
+    else if(/^(🍽️|🛒|🔧 Destornillador|⚡ Alicate)|comprar |fritura|criolla|mangú|agua|refresco|café|pescado|coco|remedio|botiquín|papeles|mochila|pañuelo|ganzúa|usb|powerbank/i.test(l))g.items.push(opt);
+    else g.serv.push(opt);
+  });
+  return g}
 function show(o,m,html){if(o!==dlgObj){dlgObj=o;dlgCat=null}
 cur=o;const d=$('dlg'),lk=!!(o.lock&&o.lock());d.hidden=false;$('scrim').hidden=false;if(d.classList)d.classList.toggle('phone',!!o.phone);if(document.body&&document.body.classList)document.body.classList.toggle('dlg-open',true);$('dx').hidden=lk;$('tabs').hidden=true;$('mm').hidden=!(o.phone&&phTab==='map');
-const catMeta=dlgCat&&NPC_CATS.find(c=>c[0]===dlgCat);
+const catMeta=dlgCat&&(NPC_CATS.find(c=>c[0]===dlgCat)||SHOP_CATS.find(c=>c[0]===dlgCat));
 $('dt').textContent=catMeta?`${o.n} · ${catMeta[1]}`:o.n;
 if(o.phone){const bt=Math.round((S.phone&&S.phone.bat)||0),dtM=Math.round((S.phone&&S.phone.data)||0),netOk=dtM>0&&!(S.grid.netCut&&!S.util.fibra);
   $('pnet').textContent=!netOk?'📵 SIN DATOS':BLK?'⚡ SIN LUZ · 4G':RAIN>.25?`🌧️ 4G · ${dtM}MB`:`📶 4G · ${dtM}MB`;
@@ -97,7 +130,8 @@ const dv=$('dv');if(html&&!noSeller&&!enemySeller){dv.innerHTML=html;dv.hidden=f
 const b=$('do');b.innerHTML='';b.scrollTop=0;
 const rawOpts=(enemySeller?[['🕊️ Pedir disculpas a '+o.seller+' ($25)',()=>{if(S.m<25)return 'Necesitas $25.';S.m-=25;addR(o.seller,24);return `${o.seller} acepta tus disculpas. Ya puedes volver a comprar aquí.`}],...(o.theft?o.theft():[])]:noSeller?(o.theft?o.theft():[]):(o.o?o.o():[])).slice();
 const isNpcDlg=!o.phone&&!noSeller&&!enemySeller&&(o.pts||o.hx!==undefined||o.L)&&rawOpts.length>6;
-let opts=rawOpts;
+const isShopDlg=!o.phone&&!noSeller&&!enemySeller&&!isNpcDlg&&!!(o.b&&o.b.int);
+let opts=isShopDlg?collapseShopItems(rawOpts,o):rawOpts;
 if(isNpcDlg){
   const g=groupNpcOpts(rawOpts);
   if(dlgCat&&(!g[dlgCat]||!g[dlgCat].length)){dlgCat=null;$('dt').textContent=o.n}
@@ -106,6 +140,15 @@ if(isNpcDlg){
     NPC_CATS.forEach(([k,lb])=>{if(g[k].length)opts.push([`${lb} (${g[k].length})`,()=>{dlgCat=k;show(o,dlgLastMsg);return ''},'cat'])});
   }else{
     opts=[...g[dlgCat],['← Volver a categorías',()=>{dlgCat=null;show(o,dlgLastMsg);return ''},'cls']];
+  }
+}else if(isShopDlg&&opts.length>6){
+  const g=groupShopOpts(opts);
+  if(dlgCat&&(!g[dlgCat]||!g[dlgCat].length)){dlgCat=null;$('dt').textContent=o.n}
+  if(!dlgCat){
+    opts=[];
+    SHOP_CATS.forEach(([k,lb])=>{if(g[k].length)opts.push([`${lb} (${g[k].length})`,()=>{dlgCat=k;show(o,dlgLastMsg);return ''},'cat'])});
+  }else{
+    opts=[...g[dlgCat],['← Volver al mostrador',()=>{dlgCat=null;show(o,dlgLastMsg);return ''},'cls']];
   }
 }
 if(!lk)opts.push(['Cerrar',null]);opts.forEach(([l,f,cls])=>{const x=document.createElement('button');x.textContent=l;
