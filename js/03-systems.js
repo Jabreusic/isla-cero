@@ -271,6 +271,7 @@ function workTechGrid(){const h=S.t/60;if(h<6||h>20)return 'Turnos técnicos de 
   const pay=Math.round(88*eduMult('elec')*acc.payFactor)+(S.idDoc&&!S.wanted?10:0);S.m+=pay;S.e=Math.max(0,S.e-24);S.y=Math.max(0,S.y-12);S.shifts++;H('g',3);H('k',2);
   if(typeof HUELLA!=='undefined')HUELLA.practice('elec','work_grid',{diff:3,tool:1});
   if(typeof EDU!=='undefined')EDU.recordWorkExp('elec',1);
+  if(typeof INFO_GOV!=='undefined'){INFO_GOV.grantRole('Jugador','ceroenergia','tecnico');INFO_GOV.grantRole('Jugador','ceroagua','tecnico')}
   adv(240,'work');checkCh();
   return `⚡ Turno Técnico en Planta Cero-Agua y Luz (${acc.mode==='empirical'?'práctico':'certificado'}): +$${pay}.`}
 function workCasino(){const h=S.t/60;if(h<10||h>23.5)return 'El Casino opera turnos de 10:00 a 23:30.';
@@ -289,7 +290,7 @@ function muniAid(){if(S.st.aidD&&S.d-S.st.aidD<3)return `Ya cobraste ayuda socia
 function workMuni(corrupt){const h=S.t/60;if(h<8||h>18)return 'El Ayuntamiento atiende turnos de 8:00 a 18:00.';
   if((S.edu.lvl||0)<1||!S.idDoc)return 'Requisito: Bachillerato (Instituto Técnico Cero) y Cédula Insular.';
   if(S.y<45)return 'Higiene mínima 45% para representar al Ayuntamiento.';if(S.e<25)return 'Estás agotado.';
-  const pay=Math.round((corrupt?118:86)*eduMult());S.m+=pay;S.e=Math.max(0,S.e-22);S.y=Math.max(0,S.y-8);S.shifts++;adv(240,'work');checkCh();
+  const pay=Math.round((corrupt?118:86)*eduMult());S.m+=pay;S.e=Math.max(0,S.e-22);S.y=Math.max(0,S.y-8);S.shifts++;if(typeof INFO_GOV!=='undefined')INFO_GOV.grantRole('Jugador','municipio','inspector');adv(240,'work');checkCh();
   if(corrupt){H('g',-6);H('k',4);H('c',3);news('Comerciantes denuncian cobros irregulares de inspectores municipales.');return `💰 Turno de Inspector «flexible»: cobraste peajes en comercios (+$${pay}, -6 Barrio).`}
   H('g',5);H('m',3);return `🏛️ Turno de Inspector Municipal honesto completado: +$${pay} (+5 Barrio, +3 Comerciantes).`}
 function mayorDeal(kind){
