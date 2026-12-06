@@ -278,14 +278,33 @@ function appInternet(sec){if(S.phone.bat<=0){phoneDeadScreen();return}drainBat(2
     ['🏛️ Trámites, Documentos y Horarios',()=>{appInternet('serv');return ''}],
     ['← Pantalla de Inicio',()=>{menu('home');return ''}]
   ]},body,html)}
+function gfxDlg(fromStart){
+  const g=typeof getGfxCfg==='function'?getGfxCfg():{quality:'media',display:'auto'};
+  const saveG=ng=>{try{localStorage.setItem('islacero_gfx',JSON.stringify(ng))}catch(e){}if(typeof rs==='function')rs()};
+  const qList=['baja','media','alta','ultra'],qLb={baja:'Baja (Máx. FPS)',media:'Media (Estándar)',alta:'Alta (HD)',ultra:'Ultra (Full HD PC)'};
+  const dList=['auto','pc','movil'],dLb={auto:'Automático',pc:'PC / Monitor (Oculta joystick táctil)',movil:'Móvil / Tablet (Controles táctiles)'};
+  const isFs=!!(typeof document!=='undefined'&&document.fullscreenElement);
+  const html=`<div class="card"><h4><span>🖥️ Gráficos y Pantalla</span><span>${SW}×${SH}</span></h4><div class="kv">`
+    +`<div class="kvi"><small>Calidad Gráfica</small><strong>${esc(qLb[g.quality]||g.quality)}</strong></div>`
+    +`<div class="kvi"><small>Modo Dispositivo</small><strong>${esc(dLb[g.display]||g.display)}</strong></div></div>`
+    +`<div style="margin-top:6px;font-size:11.5px;color:var(--mut)">Resolución interna actual: <b>${SW}×${SH} px</b> · Pantalla completa: <b>${isFs?'Activa':'Ventana'}</b></div></div>`;
+  show({n:'🖥️ Calidad Gráfica y Pantalla',phone:fromStart?0:1,o:()=>[
+    [`🎨 Calidad Gráfica: ${qLb[g.quality]} (Cambiar)`,()=>{g.quality=qList[(qList.indexOf(g.quality)+1)%qList.length];saveG(g);toast(`🖥️ Calidad gráfica: ${qLb[g.quality]} (${SW}×${SH})`);gfxDlg(fromStart);return ''}],
+    [`💻 Modo Pantalla: ${dLb[g.display]} (Cambiar)`,()=>{g.display=dList[(dList.indexOf(g.display)+1)%dList.length];saveG(g);toast(`💻 Modo: ${dLb[g.display]}`);gfxDlg(fromStart);return ''}],
+    [isFs?'🗗 Salir de Pantalla Completa':'⛶ Activar Pantalla Completa',()=>{try{if(document.fullscreenElement)document.exitFullscreen();else if(document.documentElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen()}catch(e){}setTimeout(()=>{if(typeof rs==='function')rs()},220);gfxDlg(fromStart);return ''}],
+    ['🔊 Activar y Probar Sonido (Audio 3D)',()=>{S.phone.sound=1;if(typeof AUDIO!=='undefined'){AUDIO.unlock();AUDIO.setVolume('master',Math.max(0.75,AUDIO.cfg().master||0.8));AUDIO.play('mission_done');AUDIO.playNpcVoice('Doña Rosa','greet')}toast('🔊 Sonido activado y probado.');gfxDlg(fromStart);return ''}],
+    [fromStart?'← Volver al Menú Principal':'← Volver a Ajustes',()=>{if(fromStart)startScreen();else appAjustes();return ''}]
+  ]},'Configura calidad gráfica, resolución HD, pantalla completa, modo PC/Móvil y sonido.',html)}
 function appAjustes(){if(S.phone.bat<=0){phoneDeadScreen();return}drainBat(.5);
   const isLight=document.documentElement&&document.documentElement.getAttribute('data-theme')==='light';
   const bSt=phoneBatState();
   const body=`CONFIGURACIÓN CERO-TEL\n• Batería: ${Math.round(S.phone.bat||0)}% (estado: ${bSt})\n• Datos móviles: ${Math.round(S.phone.data||0)} MB · Plan: ${S.phone.plan||'prepago'}\n• Sonidos: ${S.phone.sound?'Activados':'Silencio'}\n• Tema: ${isLight?'Claro':'Oscuro'}`;
   const html=`<div class="card"><h4><span>⚙️ Dispositivo CERO-TEL</span><span>🔋 ${Math.round(S.phone.bat||0)}% (${bSt})</span></h4><div class="mbar"><span style="width:${clamp(S.phone.bat||0,2,100)}%;background:${S.phone.bat<15?'#f43f5e':S.phone.bat<30?'#f59e0b':'#34d399'}"></span></div><div style="margin-top:6px">📡 Datos: <b>${Math.round(S.phone.data||0)} MB</b> (${esc(S.phone.plan||'prepago')}) · 🔊 Sonido: <b>${S.phone.sound?'ON':'OFF'}</b></div></div>`;
   show({n:'⚙️ Configuración · CERO-TEL',phone:1,o:()=>[
-    [S.phone.sound?'🔇 Silenciar notificaciones':'🔊 Activar sonidos',()=>{S.phone.sound=S.phone.sound?0:1;appAjustes();return ''}],
+    ['🔊 Activar y Probar Sonido (1 clic)',()=>{S.phone.sound=1;if(typeof AUDIO!=='undefined'){AUDIO.unlock();AUDIO.setVolume('master',Math.max(0.8,AUDIO.cfg().master||0.8));AUDIO.play('mission_done')}toast('🔊 Sonido activado.');appAjustes();return ''}],
     ...(typeof AUDIO!=='undefined'?[['🎚️ Mezclador de Audio, Ambiente y Radio',()=>{AUDIO.openAudioCfgDlg();return ''}]]:[]),
+    ['🖥️ Calidad Gráfica, Pantalla Completa y Modo PC/Móvil',()=>{gfxDlg(false);return ''}],
+    [S.phone.sound?'🔇 Silenciar notificaciones':'🔊 Activar notificaciones',()=>{S.phone.sound=S.phone.sound?0:1;appAjustes();return ''}],
     [isLight?'🌙 Cambiar a tema Oscuro':'☀️ Cambiar a tema Claro',()=>{setTheme(isLight?'dark':'light');appAjustes();return ''}],
     ['📡 Comprar Paquete de Datos',()=>{dataPackDlg('CERO-TEL',true);return ''}],
     ['❓ Ver controles y combate',()=>{show({n:'🎮 Controles · ISLA CERO',o:()=>[['← Volver a Ajustes',()=>{appAjustes();return ''}]]},'A PIE:\n• WASD / Flechas / Joystick: Moverse\n• Shift / Correr: Correr más rápido\n• E / Enter / Botón Acción: Hablar, entrar, subir escaleras\n• F: Golpe rápido (combate) · G: Golpe fuerte · V: Bloqueo · C: Esquiva\n• M / 📱: Abrir o cerrar el Teléfono\n• Esc: Cerrar menú\n\nEN VEHÍCULO:\n• K / 🔑: Encender/apagar motor (en Neutro)\n• R / ▲ y Q / ▼: Subir/bajar marcha\n• W/S o Acelerar/Frenar · A/D o ◀ ▶ girar\n• E / Bajar: Bajarse (frena primero)');return ''}],
@@ -343,6 +362,7 @@ function startScreen(){
   show({n:'🌴 ISLA CERO — Menú Principal',o:()=>[
     [hasSave?'▶️ Continuar partida':'▶️ Jugar rápido (Empezar ahora)',()=>{if(!S.intro){S.intro=1;if(!S.msgs.length)msg('Vecina Carmen',`Bienvenido a Barrio Sur, ${S.playerName||'Alex'}. Entra al taller de Chino a pedir trabajo; si no tienes cuarto te tocará la banca de la parada. Y cuidado los viernes con Mikey.`);save()}closeDlg();return ''}],
     [hasSave?'🆕 Nueva partida (Crear personaje)':'🧑‍🎨 Crear personaje y empezar',()=>{if(hasSave){S=JSON.parse(JSON.stringify(D0));_crBg=0}charCreatorDlg();return ''}],
+    ['🖥️ Gráficos, Pantalla Completa, Modo PC y Sonido',()=>{gfxDlg(true);return ''}],
     [isLight?'🌙 Tema: Claro → Cambiar a Oscuro':'☀️ Tema: Oscuro → Cambiar a Claro',()=>{setTheme(isLight?'dark':'light');startScreen();return ''}],
     ['🎮 Controles y ayuda',()=>{show({n:'🎮 Controles · ISLA CERO',o:()=>[['← Volver al Menú Principal',()=>{startScreen();return ''}]]},'A PIE:\n• Joystick / WASD: Moverse · Correr / Shift: Correr\n• Botón Acción / E: Hablar, entrar, interactuar\n• 📱 / M: Abrir CERO-TEL\n• En combate: botones 👊💥🛡️💨 o F/G/V/C\n\nEN VEHÍCULO:\n• 🔑 / K: Encender motor (en Neutro)\n• ▲▼ / R-Q: Marchas · ◀ ▶ y Acelerar/Frenar');return ''}]
   ]},body,html)}

@@ -124,3 +124,5 @@ body.riding #bA{right:auto;left:14px;bottom:calc(env(safe-area-inset-bottom,0px)
   .app-grid{grid-template-columns:repeat(5,1fr);gap:6px}.app-ic{padding:5px 2px;font-size:10px}.app-ic i{width:34px;height:34px;font-size:17px}
   #do button{padding:7px 10px;font-size:12px}
 }
+
+body.pc-mode #js,body.pc-mode #bR{display:none!important}
