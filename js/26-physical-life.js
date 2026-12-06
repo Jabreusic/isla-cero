@@ -466,18 +466,21 @@ const PHYS={
   spawnDeliveryCourier(order){
     if(typeof PD==='undefined'||!order||order.collected)return null;
     if(PD.some(p=>p.deliveryOrderId===order.id&&!p.gone))return PD.find(p=>p.deliveryOrderId===order.id);
-    const sp=order.parkSpotId?PARKING_SPOTS.find(s=>s.id===order.parkSpotId):null;
-    const startX=sp&&Math.hypot(sp.x-order.doorX,sp.z-order.doorZ)<22?sp.x:clamp(order.doorX+5.5,-WSIZE+4,WSIZE-4);
-    const startZ=sp&&Math.hypot(sp.x-order.doorX,sp.z-order.doorZ)<22?sp.z:clamp(order.doorZ+4.5,-WSIZE+4,WSIZE-4);
+    // Posición visible y 100% despejada justo frente a la puerta o frente al jugador
+    const targetX=order.destProp==='ubicacion_actual'&&typeof pl!=='undefined'?pl.x:order.doorX;
+    const targetZ=order.destProp==='ubicacion_actual'&&typeof pl!=='undefined'?pl.z+1.4:order.doorZ;
+    const startX=clamp(targetX+2.4,-WSIZE+4,WSIZE-4);
+    const startZ=clamp(targetZ+1.6,-WSIZE+4,WSIZE-4);
     const ped={
       x:startX,z:startZ,k:240+(order.id.length%20),c:'#e11d48',
-      mv:1,fx:order.doorX>=startX?1:-1,sp:2.4,
+      mv:1,fx:targetX>=startX?1:-1,sp:2.6,
       n:`🛵 ${order.courierName} (Delivery)`,
       deliveryOrderId:order.id,
-      tg:{x:order.doorX,z:order.doorZ},
+      deliveryBiz:order.bizName,
+      tg:{x:targetX,z:targetZ},
       cb:()=>{
-        if(typeof anm==='function')anm(ped,'wave',2.4);
-        if(typeof shout==='function')shout(ped,`¡Delivery de ${order.bizName}! ¡Aquí está tu pedido!`,4);
+        if(typeof anm==='function')anm(ped,'wave',2.6);
+        if(typeof shout==='function')shout(ped,`¡Delivery de ${order.bizName}! ¡Aquí está tu pedido!`,4.5);
       },
       o:()=>[
         [`📦 Recibir pedido de ${order.bizName} (${order.items.map(i=>(ITEMS[i]||{n:i}).n).join(', ')})`,()=>{
@@ -488,7 +491,18 @@ const PHYS={
       ]
     };
     PD.push(ped);
-    if(typeof shout==='function')shout(ped,`¡Voy llegando con tu pedido de ${order.bizName}!`,3);
+    // Si el jugador está dentro de una planta interior (cuarto_p2 o apto_ciudad), mostrar también al repartidor en la puerta interior
+    if(typeof upFloor!=='undefined'&&upFloor&&Array.isArray(upFloor.npcs)&&order.destProp===upFloor.id){
+      if(!upFloor.npcs.some(n=>n.deliveryOrderId===order.id)){
+        upFloor.npcs.push({
+          n:`🛵 ${order.courierName} (Puerta)`,k:245,c:'#e11d48',x:0,z:2.9,fx:1,
+          deliveryOrderId:order.id,
+          d:`¡Llegó tu delivery de ${order.bizName}!`,
+          o:()=>[[`📦 Recibir pedido de ${order.bizName}`,()=>{const r=PHYS.collectFoodOrder(order.id);const idx=upFloor.npcs.findIndex(x=>x.deliveryOrderId===order.id);if(idx>=0)upFloor.npcs.splice(idx,1);return r.msg}]]
+        });
+      }
+    }
+    if(typeof shout==='function')shout(ped,`¡Delivery de ${order.bizName} llegando!`,3.5);
     return ped;
   },
 
@@ -827,6 +841,227 @@ const PHYS={
     show({n:'📦 CeroShop · Compras Online',phone:1,o:()=>ops},'Compras por internet con envío logístico de varios días de juego.',html);
   },
 
+  // =========================================================================
+  // PERSONALIZACIÓN DE HOGAR, POSICIONAMIENTO 3D DE MUEBLES Y HUD INTELIGENTE RDR2
+  // =========================================================================
+  decorMode:{active:false,propId:'casa_barrio',itemId:'',itemName:'',kind:'appliance',color:'#38bdf8',w:1.1,d:0.8,h:1.0},
+  hudState:{mode:'smart',wakeUntil:5,lastM:-1,lastHp:-1,lastH:-1,lastE:-1,lastY:-1,lastDist:'',lastInBld:'',lastWanted:0},
+
+  wakeHud(sec){
+    this.hudState.wakeUntil=Math.max(this.hudState.wakeUntil,(typeof tm==='number'?tm:0)+(sec||4.5));
+    if(typeof document!=='undefined'&&document.body&&document.body.classList)document.body.classList.remove('hud-sleep');
+  },
+
+  setHudMode(mode){
+    const ph=this.ensure();
+    ph.hudMode=mode==='always'?'always':'smart';
+    this.hudState.mode=ph.hudMode;
+    if(ph.hudMode==='always')this.wakeHud(9999);
+    else this.wakeHud(3.5);
+    return ph.hudMode;
+  },
+
+  smartHudTick(){
+    const ph=this.ensure();
+    const st=this.hudState;
+    if(ph.hudMode)st.mode=ph.hudMode;
+    if(st.mode==='always'){
+      if(typeof document!=='undefined'&&document.body&&document.body.classList)document.body.classList.remove('hud-sleep');
+      return;
+    }
+    const now=typeof tm==='number'?tm:0;
+    const inB=(typeof inBld!=='undefined'&&inBld&&inBld.int)?inBld.int.id:'';
+    const dNow=typeof curDist==='string'?curDist:'';
+    const changed=(S.m!==st.lastM)||(Math.round(S.hp)!==st.lastHp)||(Math.abs(S.h-st.lastH)>=3)||(Math.abs(S.e-st.lastE)>=5)||(Math.abs(S.y-st.lastY)>=4)||(dNow!==st.lastDist)||(inB!==st.lastInBld)||((S.wanted||0)!==st.lastWanted);
+    if(changed){
+      st.lastM=S.m;st.lastHp=Math.round(S.hp);st.lastH=S.h;st.lastE=S.e;st.lastY=S.y;st.lastDist=dNow;st.lastInBld=inB;st.lastWanted=S.wanted||0;
+      st.wakeUntil=Math.max(st.wakeUntil,now+4.5);
+    }
+    const critical=(S.hp<35)||(S.h<25)||(S.e<22)||(S.y<22)||(S.wanted>0)||(S.jail>0)||(typeof riding!=='undefined'&&!!riding)||(typeof COMBAT!=='undefined'&&(COMBAT.live.active||COMBAT.live.aiming))||(this.decorMode&&this.decorMode.active);
+    const shouldShow=critical||(now<st.wakeUntil);
+    if(typeof document!=='undefined'&&document.body&&document.body.classList){
+      document.body.classList.toggle('hud-sleep',!shouldShow);
+    }
+  },
+
+  syncHomeBuilding(){
+    const ph=this.ensure();
+    if(typeof B==='undefined')return;
+    const hb=B.find(b=>b.int&&b.int.id==='casa_barrio');
+    if(!hb)return;
+    // Actualizar nombre dinámico del edificio: nunca "Casa en Venta" si ya es tuya
+    hb.n=(S.home&&S.home.ownBarrio)?`🏡 Casa de ${S.playerName||'Alex'}`:'Casa en Venta · Barrio Sur';
+    // Aplicar personalización de paredes y piso guardada
+    ph.homeDecor=ph.homeDecor||{casa_barrio:{wc:'#fef3c7',fl:'wood',placed:[]}};
+    if(!ph.homeDecor.casa_barrio)ph.homeDecor.casa_barrio={wc:'#fef3c7',fl:'wood',placed:[]};
+    const dec=ph.homeDecor.casa_barrio;
+    hb.int.wc=dec.wc||'#fef3c7';
+    hb.int.fl=dec.fl||'wood';
+    // Sincronizar muebles/electrodomésticos colocados por el jugador como estaciones 3D reales en ST y hb.int.st
+    if(typeof ST!=='undefined'){
+      for(let i=ST.length-1;i>=0;i--)if(ST[i].customDecor&&ST[i].b===hb)ST.splice(i,1);
+      hb.int.st=hb.int.st.filter(s=>!s.customDecor);
+      (dec.placed||[]).forEach(item=>{
+        const stObj={
+          k:item.k||'table',n:item.name,i:`Objeto personalizado colocado en tu hogar (${item.itemId}).`,
+          x:item.x,z:item.z,w:item.w||1.1,d:item.d||0.8,h:item.h||0.95,c:item.c||'#38bdf8',
+          sol:1,b:hb,customDecor:1,decorUid:item.uid,
+          o:()=>[
+            [item.on?`🔌 Apagar ${item.name}`:`⚡ Encender / Usar ${item.name}`,()=>{item.on=item.on?0:1;if(typeof anm==='function')anm(pl,'wave',1.1);if(typeof AUDIO!=='undefined')AUDIO.play('ui_click');return `${item.name}: ${item.on?'🟢 Encendido y funcionando':'⚫ Apagado'}.`}],
+            [`📐 Mover ${item.name} a otra posición`,()=>{this.removeDecorItem('casa_barrio',item.uid,true);this.startDecorPlace('casa_barrio',item.itemId,item.name,item.c,item.k);return ''}],
+            [`📦 Guardar ${item.name} en almacenamiento`,()=>{const r=this.removeDecorItem('casa_barrio',item.uid,false);toast(r.msg);return ''}]
+          ]
+        };
+        hb.int.st.push(stObj);
+        ST.push(stObj);
+      });
+    }
+  },
+
+  setHomeTheme(propId,wc,fl){
+    const ph=this.ensure();
+    ph.homeDecor=ph.homeDecor||{};
+    if(!ph.homeDecor[propId])ph.homeDecor[propId]={wc:'#fef3c7',fl:'wood',placed:[]};
+    if(wc)ph.homeDecor[propId].wc=wc;
+    if(fl)ph.homeDecor[propId].fl=fl;
+    this.syncHomeBuilding();
+    return {ok:true,msg:'🎨 Estilo de tu hogar actualizado y guardado.'};
+  },
+
+  getOwnedDecorables(){
+    const list=[];
+    const catMap={
+      smart_tv:{n:'📺 Smart TV 4K',k:'desk',c:'#0f172a',w:1.3,d:0.5,h:1.1},
+      abanico_pedestal:{n:'🌀 Abanico Pedestal',k:'table',c:'#38bdf8',w:0.7,d:0.7,h:1.25},
+      aire_acondicionado:{n:'❄️ Aire Acondicionado',k:'fridge',c:'#e2e8f0',w:1.1,d:0.5,h:0.8},
+      microondas:{n:'🍲 Horno Microondas',k:'table',c:'#94a3b8',w:0.8,d:0.6,h:0.65},
+      sofa_sala:{n:'🛋️ Sofá Modular',k:'sofa',c:'#ea580c',w:2.0,d:0.95,h:0.65},
+      escritorio:{n:'🖥️ Escritorio Home Office',k:'desk',c:'#78350f',w:1.5,d:0.85,h:0.85},
+      licuadora:{n:'🥤 Licuadora',k:'table',c:'#14b8a6',w:0.55,d:0.55,h:0.6},
+      freidora_aire:{n:'🍟 Freidora de Aire',k:'table',c:'#334155',w:0.65,d:0.65,h:0.65}
+    };
+    const seen=new Set();
+    if(S.appliances)Object.keys(S.appliances).forEach(k=>{if(S.appliances[k]&&catMap[k]&&!seen.has(k)){seen.add(k);list.push(Object.assign({id:k},catMap[k]))}});
+    if(S.homeSys&&Array.isArray(S.homeSys.storage))S.homeSys.storage.forEach(s=>{if(s&&catMap[s.id]&&!seen.has(s.id)){seen.add(s.id);list.push(Object.assign({id:s.id},catMap[s.id]))}});
+    if(S.homeSys&&S.homeSys.props&&S.homeSys.props.casa_barrio&&Array.isArray(S.homeSys.props.casa_barrio.appliances)){
+      S.homeSys.props.casa_barrio.appliances.forEach(a=>{if(a&&catMap[a.id]&&!seen.has(a.id)){seen.add(a.id);list.push(Object.assign({id:a.id},catMap[a.id]))}});
+    }
+    return list;
+  },
+
+  startDecorPlace(propId,itemId,itemName,color,k){
+    closeDlg();
+    this.decorMode={active:true,propId:propId||'casa_barrio',itemId,itemName:itemName||itemId,color:color||'#38bdf8',k:k||'table',w:1.1,d:0.8,h:0.95};
+    this.wakeHud(10);
+    toast(`📐 Modo Posicionamiento: camina dentro de tu casa y pulsa E para colocar ${this.decorMode.itemName} (Esc cancela).`);
+    return {ok:true};
+  },
+
+  cancelDecorPlace(){
+    this.decorMode.active=false;
+    toast('Modo posicionamiento cancelado.');
+  },
+
+  previewDecorPos(){
+    const hb=typeof B!=='undefined'?B.find(b=>b.int&&b.int.id==='casa_barrio'):null;
+    const px=pl.x+(pl.fx||1)*1.15,pz=pl.z+(pl.fm==='b'?-0.8:pl.fm==='f'?0.8:0);
+    if(!hb)return {x:px,z:pz,valid:false,reason:'Fuera de casa'};
+    const inBounds=(px>hb.x-hb.w/2+0.7)&&(px<hb.x+hb.w/2-0.7)&&(pz>hb.z-hb.d/2+0.7)&&(pz<hb.z+hb.d/2-0.7);
+    const blocksDoor=(Math.abs(px-hb.x)<1.35&&pz>hb.z+hb.d/2-1.5);
+    return {x:+px.toFixed(2),z:+pz.toFixed(2),valid:inBounds&&!blocksDoor,reason:!inBounds?'Debes estar dentro de tu casa':blocksDoor?'No bloquees la puerta de entrada':''};
+  },
+
+  confirmDecorPlace(){
+    if(!this.decorMode.active)return {ok:false,msg:'No estás en modo posicionamiento.'};
+    const pv=this.previewDecorPos();
+    if(!pv.valid)return {ok:false,msg:`❌ Posición inválida: ${pv.reason}.`};
+    const ph=this.ensure();
+    ph.homeDecor=ph.homeDecor||{};
+    const pid=this.decorMode.propId||'casa_barrio';
+    if(!ph.homeDecor[pid])ph.homeDecor[pid]={wc:'#fef3c7',fl:'wood',placed:[]};
+    const uid=`dec_${ph.nextSeq++}`;
+    ph.homeDecor[pid].placed.push({
+      uid,itemId:this.decorMode.itemId,name:this.decorMode.itemName,
+      k:this.decorMode.k,c:this.decorMode.color,x:pv.x,z:pv.z,w:this.decorMode.w,d:this.decorMode.d,h:this.decorMode.h,on:1
+    });
+    this.decorMode.active=false;
+    this.syncHomeBuilding();
+    if(typeof anm==='function')anm(pl,'hammer',1.2);
+    if(typeof AUDIO!=='undefined')AUDIO.play('ui_buy');
+    return {ok:true,uid,x:pv.x,z:pv.z,msg:`✅ Colocaste ${this.decorMode.itemName} en tu hogar (${pv.x}, ${pv.z}).`};
+  },
+
+  removeDecorItem(propId,uid,silent){
+    const ph=this.ensure();
+    const dec=ph.homeDecor&&ph.homeDecor[propId||'casa_barrio'];
+    if(!dec||!Array.isArray(dec.placed))return {ok:false,msg:'No encontrado.'};
+    const idx=dec.placed.findIndex(x=>x.uid===uid);
+    if(idx<0)return {ok:false,msg:'Objeto no encontrado.'};
+    const rem=dec.placed.splice(idx,1)[0];
+    this.syncHomeBuilding();
+    return {ok:true,msg:silent?'':`📦 Guardaste ${rem.name} en tu almacenamiento.`};
+  },
+
+  openHomeDesignDlg(propId){
+    const ph=this.ensure();
+    const pid=propId||'casa_barrio';
+    const dec=(ph.homeDecor&&ph.homeDecor[pid])||{wc:'#fef3c7',fl:'wood',placed:[]};
+    const owned=this.getOwnedDecorables();
+    const html=`<div class="card"><h4><span>🎨 Diseño y Personalización del Hogar</span><span>${(dec.placed||[]).length} colocados</span></h4>`
+      +`<div style="font-size:11.5px">Pared: <b style="color:${dec.wc}">■</b> · Piso: <b>${esc(dec.fl)}</b><br>Objetos tuyos disponibles para posicionar: <b>${owned.length}</b></div></div>`;
+    const ops=[
+      ...owned.map(it=>[`📐 Posicionar en 3D: ${it.n}`,()=>{this.startDecorPlace(pid,it.id,it.n,it.c,it.k);return ''}]),
+      ['🎨 Pared: Crema Cálido · Piso Madera',()=>this.setHomeTheme(pid,'#fef3c7','wood').msg],
+      ['🎨 Pared: Azul Costero · Piso Cerámica',()=>this.setHomeTheme(pid,'#dbeafe','tile').msg],
+      ['🎨 Pared: Blanco Moderno · Piso Mármol',()=>this.setHomeTheme(pid,'#f8fafc','marble').msg],
+      ['🎨 Pared: Terracota Caribe · Piso Madera',()=>this.setHomeTheme(pid,'#fed7aa','wood').msg],
+      ['🎨 Pared: Verde Salvia · Piso Cerámica',()=>this.setHomeTheme(pid,'#dcfce7','tile').msg],
+      ['📦 Comprar más muebles/electrodomésticos (CeroShop)',()=>{this.openOnlineShopApp();return ''}]
+    ];
+    show({n:'🎨 Personalizar y Amueblar Hogar',o:()=>ops},'Personaliza los colores/pisos de tu casa y posiciona en 3D cualquier mueble o electrodoméstico que hayas comprado.',html);
+  },
+
+  drawWorldOverlay(ctx){
+    if(!ctx||typeof P!=='function')return;
+    // 1. Marcador visual 3D flotante sobre repartidores activos en PD para que SIEMPRE sean visibles
+    if(typeof PD!=='undefined'){
+      for(const q of PD){
+        if(!q||q.gone||!q.deliveryOrderId)continue;
+        const sp=P(q.x,q.z);
+        if(sp){
+          ctx.save();
+          // Pequeña moto roja de reparto junto al repartidor
+          ctx.fillStyle='#e11d48';ctx.fillRect(sp[0]+sp[2]*0.45,sp[1]-sp[2]*0.42,sp[2]*0.85,sp[2]*0.34);
+          ctx.fillStyle='#0f172a';ctx.beginPath();ctx.arc(sp[0]+sp[2]*0.6,sp[1]-sp[2]*0.06,sp[2]*0.16,0,Math.PI*2);ctx.arc(sp[0]+sp[2]*1.15,sp[1]-sp[2]*0.06,sp[2]*0.16,0,Math.PI*2);ctx.fill();
+          // Etiqueta brillante flotante encima del repartidor
+          const tag='🛵 DELIVERY AQUÍ';
+          ctx.font='900 11px system-ui';ctx.textAlign='center';
+          const tw=ctx.measureText(tag).width+12;
+          const ty=sp[1]-sp[2]*2.45;
+          ctx.fillStyle='rgba(225,29,72,0.92)';ctx.fillRect(sp[0]-tw/2,ty-13,tw,18);
+          ctx.fillStyle='#fff';ctx.fillText(tag,sp[0],ty);
+          ctx.restore();
+        }
+      }
+    }
+    // 2. Vista previa 3D fantasma en Modo Posicionamiento de Muebles/Electrodomésticos
+    if(this.decorMode&&this.decorMode.active){
+      const pv=this.previewDecorPos();
+      const sp=P(pv.x,pv.z);
+      if(sp){
+        const bw=Math.max(24,sp[2]*(this.decorMode.w||1.1)),bh=Math.max(20,sp[2]*(this.decorMode.h||0.95));
+        ctx.save();
+        ctx.fillStyle=pv.valid?'rgba(52,211,153,0.45)':'rgba(244,63,94,0.48)';
+        ctx.strokeStyle=pv.valid?'#34d399':'#f43f5e';ctx.lineWidth=2.5;
+        ctx.fillRect(sp[0]-bw/2,sp[1]-bh,bw,bh);
+        ctx.strokeRect(sp[0]-bw/2,sp[1]-bh,bw,bh);
+        ctx.font='800 11px system-ui';ctx.textAlign='center';ctx.fillStyle='#fff';
+        ctx.fillText(pv.valid?`[E] Colocar ${this.decorMode.itemName}`:`✖ ${pv.reason}`,sp[0],sp[1]-bh-8);
+        ctx.restore();
+      }
+    }
+  },
+
   // Ticks de simulación
   tick(dt){
     // Convertir dt de tiempo real a minutos de juego aproximados (~1 min/s de simulación activa)
@@ -856,4 +1091,5 @@ const PHYS={
 
 PHYS.ensure();
 if(S.intro&&S.playerPos)PHYS.restorePlayerPosition();
+PHYS.syncHomeBuilding();
 PHYS.syncDoorCouriers();

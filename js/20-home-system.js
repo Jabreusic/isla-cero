@@ -159,7 +159,7 @@ const HOME={
     const err=payFunds(def.price,payMode||'cash');
     if(err)return err;
     pr.owner='Jugador';pr.role='owner';pr.keys=true;pr.unlocked=true;
-    if(propId==='casa_barrio')S.home.ownBarrio=1;
+    if(propId==='casa_barrio'){S.home.ownBarrio=1;if(typeof PHYS!=='undefined')PHYS.syncHomeBuilding()}
     if(propId==='apto_ciudad')S.home.ownApto=1;
     H('g',8);H('m',8);
     news(`Compraste ${pr.n}. Acceso residencial y llaves activadas.`);
