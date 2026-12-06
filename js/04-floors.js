@@ -142,9 +142,32 @@ const FLOORS={
       {k:'stairs',down:1,n:'Bajar a Ventanilla Municipal',i:'Escalinata de mármol hacia planta baja.',x:0,z:4.2,w:1.6,d:1.1,h:2.3,c:'#92400e',sol:1,o:()=>[['Bajar a Planta Baja del Ayuntamiento',()=>{exitFloor();return ''}]]}],
     npcs:[
       {n:'Alcalde Don Aurelio',k:366,c:'#1e293b',x:-5,z:-1.6,fx:1,d:'Don Aurelio ensaya un discurso frente a un espejo dorado.',o:()=>[['Hablar con el Alcalde',()=>'Don Aurelio te palmotea el hombro: «¡Ciudadano! Inauguramos ayer un puente invisible en Barrio Sur y hoy inauguramos la foto del puente. ¿Vienes a aportar a la campaña?»'],['🤝 «Aporte de Campaña» ($120 · limpia expediente)',()=>mayorDeal('clean')],['⚖️ Exigir agua y luz para Barrio Sur',()=>mayorDeal('obra')]]},
-      {n:'Contratista Tapia',k:367,c:'#475569',x:4.4,z:-.9,fx:-1,d:'Tapia sostiene planos en blanco valorados en cuatro millones.',o:()=>[['Hablar con Contratista Tapia',()=>'Tapia guiña un ojo: «¿Asfalto? No, mi hijo, lo que deja billete es presupuestar el bache tres veces al año.»'],['🗳️ Firmar obra fantasma (+$140)',()=>mayorDeal('kickback')]]}]}
+      {n:'Contratista Tapia',k:367,c:'#475569',x:4.4,z:-.9,fx:-1,d:'Tapia sostiene planos en blanco valorados en cuatro millones.',o:()=>[['Hablar con Contratista Tapia',()=>'Tapia guiña un ojo: «¿Asfalto? No, mi hijo, lo que deja billete es presupuestar el bache tres veces al año.»'],['🗳️ Firmar obra fantasma (+$140)',()=>mayorDeal('kickback')]]}]},
+  torres_sur:{id:'torres_sur',n:'🏢 Torres del Sur · Pasillo de Apartamentos',w:18,d:10,h:3.4,wc:'#e2e8f0',sp:[0,2.4],win:'#cbd5e1',
+    zones:[{x:-9,z:-5,w:6,d:6.2,c:'#fde68a',lb:'Apto 101 · Luis'},{x:-3,z:-5,w:6,d:6.2,c:'#bae6fd',lb:'Apto 102 · Elena'},{x:3,z:-5,w:6,d:6.2,c:'#dcfce7',lb:'Apto 103 · Alquiler'},{x:-9,z:1.2,w:18,d:3.8,c:'#cbd5e1',lb:'Pasillo Común'}],
+    walls:[[-3.1,-5,-2.9,1.2,2.8,'#94a3b8'],[2.9,-5,3.1,1.2,2.8,'#94a3b8']],
+    st:[
+      {k:'door',n:'🚪 Apto 101 (Panadero Don Luis)',i:'Vivienda privada del Panadero Don Luis.',x:-6,z:1.2,w:1.3,d:.6,h:2.1,c:'#b45309',sol:0,o:()=>[['🚪 Tocar puerta Apto 101',()=>R('Panadero Don Luis')>=10?'Don Luis te invita un café y conversan sobre el barrio (+5 energía).':'Don Luis responde desde adentro: «Ahora estoy descansando, nos vemos en la panadería.»']]},
+      {k:'door',n:'🚪 Apto 102 (Elena, recepción)',i:'Vivienda privada de Elena.',x:0,z:1.2,w:1.3,d:.6,h:2.1,c:'#0284c7',sol:0,o:()=>[['🚪 Tocar puerta Apto 102',()=>R('Elena, recepción')>=12?'Elena te recibe brevemente y comparte consejos sobre empleos en Distrito Central.':'Nadie abre en el Apto 102 (requiere confianza con Elena).']]},
+      {k:'bed',n:'🛏️ Apto 103 (Disponible · $95/7d)',i:'Apartamento independiente en Barrio Sur con cama y cocina.',x:6,z:-2.2,w:2.2,d:1.5,h:.68,c:'#059669',sol:1,o:()=>[S.st.torresRent>=S.d?['🛌 Dormir en Apto 103',()=>sleepHome('cuarto_p2')]:['🔑 Alquilar Apto 103 ($95 / 7 días)',()=>{if(S.m<95)return 'Necesitas $95 para alquilar el Apto 103.';S.m-=95;S.st.torresRent=Math.max(S.st.torresRent||0,S.d)+7;return `✅ Alquilaste Apto 103 en Torres del Sur hasta el día ${S.st.torresRent}.`}]]},
+      {k:'stairs',down:1,n:'Bajar al Lobby',i:'Escaleras hacia la entrada de Torres del Sur.',x:0,z:3.8,w:1.5,d:1.0,h:2.1,c:'#475569',sol:1,o:()=>[['🚪 Bajar al Lobby',()=>{exitFloor();return ''}]]}],
+    npcs:[{n:'Administradora Lucía',k:368,c:'#64748b',x:-7.2,z:2.5,fx:1,d:'Lucía revisa los contratos de alquiler de Torres del Sur.',o:()=>[['Hablar con Lucía',()=>'Lucía: «Aquí cada inquilino tiene su apartamento y privacidad. El Apto 103 está disponible por $95 a la semana.»']]}]},
+  casa_carmen:{id:'casa_carmen',n:'🏡 Casa de Doña Carmen · Barrio Sur',w:12,d:8,h:3.2,wc:'#ffedd5',sp:[0,2.1],win:'#fde68a',
+    zones:[{x:-6,z:-4,w:6,d:8,c:'#fed7aa',lb:'Sala'},{x:0,z:-4,w:6,d:8,c:'#fef3c7',lb:'Cocina de Carmen'}],walls:[],
+    st:[
+      {k:'sofa',n:'Sofá de Doña Carmen',x:-3.2,z:-1.5,w:2.2,d:1.0,h:.55,c:'#ea580c',sol:1},
+      {k:'table',n:'Mesa con café colado',i:'Doña Carmen siempre tiene café recién hecho para sus amigos.',x:2.6,z:-1.8,w:1.6,d:1.0,h:.78,c:'#92400e',sol:1,o:()=>[['☕ Aceptar tacita de café (+15 energía)',()=>{S.e=Math.min(100,S.e+15);adv(10);return 'Doña Carmen te sirve un cafecito colado bien bueno (+15 energía).'}]]},
+      {k:'door',down:1,n:'Salir a Barrio Sur',x:0,z:3.4,w:1.4,d:.8,h:2.0,c:'#7f5539',sol:1,o:()=>[['🚪 Salir a la calle',()=>{exitFloor();return ''}]]}],
+    npcs:[{n:'Vecina Carmen',k:369,c:'#f97316',x:-1.2,z:-.8,fx:1,d:'Doña Carmen te recibe con una sonrisa.',o:()=>[['Conversar con Doña Carmen',()=>{addR('Vecina Carmen',2);return 'Doña Carmen: «Esta es tu casa también cuando necesites un consejo, muchacho.»'}]]}]}
 };
-function enterFloor(id){const fl=FLOORS[id];if(!fl)return;closeDlg();retPos={x:pl.x,z:pl.z};upFloor=fl;pl.x=fl.sp[0];pl.z=fl.sp[1];draw.cx=pl.x;draw.cz=pl.z;fadeA=1;toast(`📍 ${fl.n}`)}
+function enterFloor(id,forceBypass){
+  const fl=FLOORS[id];if(!fl)return;
+  if(!forceBypass&&typeof PHYS!=='undefined'){
+    const chk=PHYS.checkRestrictedFloor(id);
+    if(!chk.allowed){PHYS.openRestrictedDlg(id,chk);return}
+  }
+  closeDlg();retPos={x:pl.x,z:pl.z};upFloor=fl;pl.x=fl.sp[0];pl.z=fl.sp[1];draw.cx=pl.x;draw.cz=pl.z;fadeA=1;toast(`📍 ${fl.n}`)
+}
 function exitFloor(){if(!upFloor)return;if(upFloor.id==='comisaria_p2'&&S.jail>0){toast(`🚔 Sigues bajo custodia (${S.jail}h restantes).`);return}closeDlg();upFloor=null;if(retPos){pl.x=retPos.x;pl.z=retPos.z;draw.cx=pl.x;draw.cz=pl.z;retPos=null}fadeA=1}
 function colFloor(q,R=.38){const fl=upFloor,hw=fl.w/2-.25,hd=fl.d/2-.25;
   const walls=fl.id==='comisaria_p2'&&S.jail>0?fl.walls.concat([[-9,1.55,.15,1.85,3.1,'#1e293b']]):fl.walls;

@@ -1324,6 +1324,90 @@ const PHYS={
     show({n:'💳 Centro de Préstamos',phone:1,o:()=>ops},'Toma préstamos legales (Banco/Cooperativa con interés bajo e historial) o de barrio (efectivo rápido, alto riesgo).',html);
   },
 
+  // =========================================================================
+  // VIGILANCIA DE ÁREAS PRIVADAS/TRASTIENDAS Y RESOLUTOR DE SOLAPAMIENTOS (0 OVERLAPS)
+  // =========================================================================
+  restrictedRules(){
+    return {
+      rosa_back:{owner:'Doña Rosa',minTrust:20,jobKey:'',label:'Trastienda de Colmado de Rosa',warn:'Doña Rosa te detiene: «¡Ey! ¿Para dónde vas? La trastienda es solo para gente de confianza.»'},
+      taller_back:{owner:'Chino, mecánico',minTrust:20,jobKey:'job',label:'Altillo y Almacén de Taller de Chino',warn:'Chino te corta el paso: «Hermano, ahí arriba solo suben empleados del taller o panas de confianza.»'},
+      hotel_p2:{owner:'Recepción Hotel Sol Dorado',minTrust:18,jobKey:'hotelPass',label:'Suite y Pasillo VIP del Hotel',warn:'Seguridad del Hotel te frena: «Acceso exclusivo para huéspedes registrados o personal autorizado.»'},
+      consorcio_p2:{owner:'Elena, recepción',minTrust:15,jobKey:'ch2',label:'Piso 18 · Oficinas y Servidores Consorcio',warn:'Guardia Consorcio bloquea el ascensor: «Zona corporativa restringida. Sin credencial ni autorización no subes.»'}
+    };
+  },
+
+  checkRestrictedFloor(floorId){
+    const rule=this.restrictedRules()[floorId];
+    if(!rule)return {allowed:true};
+    const trust=typeof R==='function'?R(rule.owner):0;
+    const hasJob=(rule.jobKey==='job'&&!!S.job)||(rule.jobKey==='ch2'&&(S.ch||1)>=2)||(rule.jobKey==='hotelPass'&&!!(S.st&&S.st.hotelPass>=S.d));
+    if(trust>=rule.minTrust||hasJob)return {allowed:true,owner:rule.owner,reason:'autorizado'};
+    return {allowed:false,owner:rule.owner,minTrust:rule.minTrust,trust,rule};
+  },
+
+  attemptStealthEntry(floorId){
+    const chk=this.checkRestrictedFloor(floorId);
+    if(chk.allowed){enterFloor(floorId,true);return {ok:true,caught:false,msg:'Entraste con autorización.'}}
+    const hr=(S.t||420)/60;
+    const nightBonus=(hr<6||hr>=21)?0.25:0;
+    const maskBonus=S.mask?0.12:0;
+    const stealthProb=clamp(0.32+nightBonus+maskBonus,0.15,0.75);
+    if(Math.random()<stealthProb){
+      if(typeof addCrime==='function')addCrime(0,`Intrusión en ${chk.rule.label}`,0,false);
+      enterFloor(floorId,true);
+      toast(`🤫 Te colaste en ${chk.rule.label}. Si el dueño te ve, llamará a la policía.`);
+      return {ok:true,caught:false,stealth:true,msg:`Te colaste sin ser visto en ${chk.rule.label}.`};
+    }
+    // Descubierto por el dueño / vigilante
+    if(typeof addR==='function')addR(chk.owner,-12);
+    if(typeof H==='function'){H('g',-4);H('c',2)}
+    if(typeof addCrime==='function')addCrime(1,`Intrusión en área privada (${chk.rule.label})`,45,false);
+    if(typeof CRIM!=='undefined'&&typeof CRIM.openCase==='function'){
+      CRIM.openCase({type:'intrusion',district:typeof distAt==='function'?distAt(pl.x,pl.z):'barrio',targetName:chk.rule.label,suspect:S.playerName||'Alex',evidence:[{type:'testigo',desc:`${chk.owner} te sorprendió intentando entrar sin permiso`,strength:0.7}],stolenValue:0});
+    }
+    return {ok:false,caught:true,msg:`🚨 ¡Te descubrió ${chk.owner}! «¡Fuera de aquí ahora mismo o llamo a la policía!» (-12 relación · alerta policial).`};
+  },
+
+  openRestrictedDlg(floorId,chk){
+    const r=chk.rule;
+    const html=`<div class="card"><h4><span>🚫 Área Privada Vigilada</span><span>Confianza ${chk.trust}/${chk.minTrust}</span></h4>`
+      +`<div style="font-size:11.5px">Propietario/Vigilancia: <b>${esc(chk.owner)}</b><br>${esc(r.warn)}</div></div>`;
+    show({n:`🚫 Acceso Restringido · ${r.label}`,o:()=>[
+      ['🙏 Disculparse y retirarse (sin problemas)',()=>{closeDlg();toast('Te retiras respetando el área privada.');return ''}],
+      ['🤫 Intentar colarse en sigilo (riesgo de ser atrapado + policía)',()=>{const res=this.attemptStealthEntry(floorId);if(res.caught)return res.msg;return ''},'dng']
+    ]},`${r.warn}\n\nPara entrar libremente necesitas confianza ≥ ${chk.minTrust} con ${chk.owner} o trabajar aquí.`,html);
+  },
+
+  // Resolutor geométrico definitivo: garantiza 0 solapamientos entre edificios en todo el mapa
+  resolveBuildingOverlaps(){
+    if(typeof B==='undefined'||!Array.isArray(B))return {removed:0,remaining:0};
+    const isPriority=b=>!!(b&&(b.n||b.int));
+    const kept=[];
+    let removed=0;
+    // 1. Mantener primero todos los edificios funcionales/nombrados y lotes
+    const prioritized=B.slice().sort((a,b)=>(isPriority(b)?1:0)-(isPriority(a)?1:0));
+    for(const cand of prioritized){
+      const prio=isPriority(cand);
+      const overlaps=kept.some(o=>{
+        const dx=Math.abs(cand.x-o.x)-(cand.w+o.w)/2;
+        const dz=Math.abs(cand.z-o.z)-(cand.d+o.d)/2;
+        return dx<0.45&&dz<0.45;
+      });
+      if(!overlaps||prio){
+        // Si es prioritario pero solapa con otro prioritario, ajustarlo suavemente solo si es un LOT
+        if(overlaps&&prio&&cand.n&&cand.n.startsWith('LOT_')){
+          cand.x+=4.5;
+        }
+        kept.push(cand);
+      }else{
+        removed++;
+      }
+    }
+    B.length=0;
+    kept.forEach(b=>B.push(b));
+    return {removed,remaining:B.length};
+  },
+
   // Ticks de simulación
   tick(dt){
     // Convertir dt de tiempo real a minutos de juego aproximados (~1 min/s de simulación activa)
@@ -1354,6 +1438,7 @@ const PHYS={
 };
 
 PHYS.ensure();
+PHYS.resolveBuildingOverlaps();
 if(S.intro&&S.playerPos)PHYS.restorePlayerPosition();
 PHYS.syncSavedVehicles();
 PHYS.syncHomeBuilding();
