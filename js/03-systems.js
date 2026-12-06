@@ -580,7 +580,7 @@ function proposePartner(n){if(S.social.partner===n.n)return `${n.n} ya es tu par
   return `❤️ ¡${n.n} aceptó ser tu pareja! Ahora pueden salir en citas y cuentas con su apoyo incondicional.`}
 function dateNpc(n){if(S.m<15)return 'Una salida/cita cuesta $15 (café o cena frente al mar).';
   if(S.e<12)return 'Estás agotado para salir ahora.';
-  S.m-=15;S.e=Math.min(100,S.e+25);S.hp=Math.min(100,S.hp+15);addR(n.n,8);adv(60,'sleep');
+  S.m-=15;S.e=Math.min(100,S.e+25);S.hp=Math.min(100,S.hp+15);addR(n.n,8);if(typeof LIFE!=='undefined')LIFE.onPlayerAction('date',n.n,`Saliste a compartir con ${n.n}.`);adv(60,'sleep');
   return S.social.partner===n.n?`❤️ Cita romántica con ${n.n} mirando el Caribe: +25 energía, +15 salud y +8 confianza.`:`🍻 Saliste a pasar el rato con ${n.n}: +25 energía, +15 salud y +8 confianza.`}
 function completeFavor(n){const fv=S.social&&S.social.favor;if(!fv||fv.who!==n.n)return 'No tienes ningún favor pendiente con esta persona.';
   if(S.e<10)return 'Estás muy cansado para ayudar ahora.';

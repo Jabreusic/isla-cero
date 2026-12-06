@@ -395,6 +395,7 @@ const EDU={
       e.transcript.push({code:folio,id:enr.id,title:enr.title,inst:enr.inst,day:S.d,grade,att,verified:true});
       e.laborRep=Math.min(100,(e.laborRep||0)+6);
       H('m',5);H('g',3);
+      if(typeof LIFE!=='undefined'){LIFE.addRep('trabajo',6);LIFE.syncWorldNews()}
       if(enr.kind==='acad'){
         const pr=ACAD_PROGRAMS[enr.id];
         if(pr.setsBasic)e.basic=1;

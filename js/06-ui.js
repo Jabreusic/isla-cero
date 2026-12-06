@@ -28,7 +28,7 @@ else if(r<.36){PM=1.3;S.ev='alza';rows.push('Alza de precios: «ajuste del Conso
 else if(r<.5){S.ev='huelga';rows.push('Huelga de transporte: las carreras y repartos pagan extra.')}
 else if(r<.62){S.ev='tormenta';rainT=1;rows.push('Tormenta tropical sobre Isla Cero. Abrígate bajo techo.')}
 else if(r<.72){S.ev='redada';rows.push('Redada policial en el norte. Cuidado con encargos turbios.')}
-bizDailyTick();socialDailyTick();if(typeof EDU!=='undefined')EDU.dailyTick();if(typeof scheduledBlackoutCheck==='function'&&Math.random()<.55)scheduledBlackoutCheck();if(typeof CAST_SYS!=='undefined')CAST_SYS.dailyTick();if(typeof HUELLA!=='undefined')HUELLA.dailyOpportunity();if(typeof ECO!=='undefined')ECO.dailyTick();if(typeof URBAN!=='undefined')URBAN.dailyTick();if(typeof MD!=='undefined'&&MD.dynamicTick)MD.dynamicTick();
+bizDailyTick();socialDailyTick();if(typeof EDU!=='undefined')EDU.dailyTick();if(typeof LIFE!=='undefined')LIFE.dailyTick();if(typeof scheduledBlackoutCheck==='function'&&Math.random()<.55)scheduledBlackoutCheck();if(typeof CAST_SYS!=='undefined')CAST_SYS.dailyTick();if(typeof HUELLA!=='undefined')HUELLA.dailyOpportunity();if(typeof ECO!=='undefined')ECO.dailyTick();if(typeof URBAN!=='undefined')URBAN.dailyTick();if(typeof MD!=='undefined'&&MD.dynamicTick)MD.dynamicTick();
 if((S.moto||S.car)&&Math.random()<.12){const vk=S.car?'car':'moto';if(S.vs[vk].alarm)msg('Alarma Antirrobo',`🚨 Alguien intentó forzar tu ${vk==='car'?'carro':'moto'} de noche, pero la alarma lo ahuyentó.`);else{S.vs[vk].eng=Math.max(15,S.vs[vk].eng-12);msg('Barrio Sur',`⚠️ Alguien intentó abrir tu ${vk==='car'?'carro':'moto'} sin alarma (-12% motor). Instala una Alarma en Taller de Chino.`)}}
 if(rows.length){news(rows[0]);toast(rows.join(' '))}}
 function faint(){if(cur)closeDlg();if(riding){vel=0;riding=null}
@@ -43,6 +43,7 @@ function tick(dm,md){S.t+=dm;if(S.t>=360&&S.t-dm<360)toast('Un gallo canta. Aman
 const rainOut=(S.ev==='tormenta'||RAIN>.35)&&!inBld&&!upFloor&&!md&&!S.inv.includes('paraguas');
 if(typeof viceTick==='function')viceTick(dm);
 if(typeof envTick==='function')envTick(dm,md);
+if(typeof LIFE!=='undefined')LIFE.hourlyTick();
 S.h=Math.max(0,S.h-(md==='sleep'?.02:.06)*dm);
 if(md!=='sleep'&&md!=='work'){const er=(S.h<20?.08:.04)+(rainOut?.025:0)+(S.ill?.022:0);S.e=Math.max(0,S.e-er*dm);S.y=Math.max(0,S.y-(.03+(rainOut?.03:0))*dm);
   if(!S.ill&&tm>illCd&&((rainOut&&Math.random()<dm*.0025)||(S.y<18&&Math.random()<dm*.002))){S.ill='fiebre';illCd=tm+90;toast('🤒 Cogiste fiebre por la humedad/higiene. Pasa por la Botica o la Clínica.')}}
@@ -269,7 +270,8 @@ function appInternet(sec){if(S.phone.bat<=0){phoneDeadScreen();return}drainBat(2
     html=`<div class="card"><h4>🏛️ Guía de Trámites y Horarios</h4><div>• <b>🪪 Cédula ($15):</b> Ayuntamiento (8–18h) / Comisaría (24h)</div><div>• <b>🚗 Licencia ($40 + prueba):</b> Comisaría Metropolitana (24h)</div><div>• <b>🏦 Cooperativa Sur (1% retiro):</b> Barrio Sur (7:30–18:30)</div><div>• <b>🏦 Banco de Cero (3% retiro):</b> Distrito Central (7:30–18h)</div><div>• <b>🎓 Instituto Técnico:</b> Distrito Central (7–21h)</div></div>`;
   }
   show({n:`🌐 Internet CERO-NET (${Math.round(S.phone.data)} MB)`,phone:1,o:()=>[
-    ['📰 Noticias y 16 Sectores Eléctricos',()=>{appInternet('news');return ''}],
+    ...(typeof LIFE!=='undefined'?[['🌐 CeroRed (Red Social, Perfiles y Tendencias)',()=>{LIFE.openSocialApp('feed');return ''}],['📰 Portal Diario Cero (Noticias por Sección)',()=>{LIFE.openNewsPortal('');return ''}]]:[]),
+    ['⚡ Noticias y 16 Sectores Eléctricos',()=>{appInternet('news');return ''}],
     ['💼 Bolsa de Empleo y Salarios',()=>{appInternet('jobs');return ''}],
     ['🛒 Comercio, Precios y Catálogo Ropa',()=>{appInternet('shop');return ''}],
     ['🛍️ Abrir Catálogo Digital de Ropa',()=>{clothCatalogDlg(true);return ''}],
@@ -408,8 +410,14 @@ if(phTab==='hoy'){
   if(S.task&&!S.task.forced)opts.push(['Cancelar encargo activo',()=>{S.task=null;menu('hoy');return ''}]);
   opts.push(['← Pantalla de Inicio',()=>{menu('home');return ''}]);
 }else if(phTab==='msg'){
+  if(typeof LIFE!=='undefined'){LIFE.openChatApp();return}
   body=S.msgs.length?S.msgs.map(m=>`[Día ${m.d} ${m.dw}] ${m.from}:\n«${m.text}»`).join('\n\n'):'Bandeja vacía. Habla con los vecinos y trabaja para empezar a recibir mensajes.';
   html=S.msgs.length?S.msgs.map(m=>`<div class="chat"><b><span>${esc(m.from)}</span><small>Día ${m.d} · ${m.dw}</small></b><p>«${esc(m.text)}»</p></div>`).join(''):`<div class="card" style="color:var(--mut)">Bandeja vacía. Habla con los vecinos y trabaja para recibir mensajes.</div>`;
+  opts.push(['← Pantalla de Inicio',()=>{menu('home');return ''}]);
+}else if(phTab==='msg_legacy'){
+  body=S.msgs.length?S.msgs.map(m=>`[Día ${m.d} ${m.dw}] ${m.from}:\n«${m.text}»`).join('\n\n'):'Bandeja vacía.';
+  html=S.msgs.length?S.msgs.map(m=>`<div class="chat"><b><span>${esc(m.from)}</span><small>Día ${m.d} · ${m.dw}</small></b><p>«${esc(m.text)}»</p></div>`).join(''):`<div class="card" style="color:var(--mut)">Bandeja vacía.</div>`;
+  opts.push(['💬 Volver a Cero-Chat',()=>{if(typeof LIFE!=='undefined')LIFE.openChatApp();return ''}]);
   opts.push(['← Pantalla de Inicio',()=>{menu('home');return ''}]);
 }else if(phTab==='map'){
   drawMap();if(typeof HUELLA!=='undefined')HUELLA.learn('rutas_isla','Mapa CERO-TEL');
