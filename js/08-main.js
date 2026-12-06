@@ -272,7 +272,7 @@ ctx.globalAlpha=.1;ctx.fillStyle=grain;ctx.fillRect(0,0,SW,SH);ctx.globalAlpha=1
 
 let last=performance.now();
 function loop(now){requestAnimationFrame(loop);const dt=Math.min((now-last)/1000,.1);last=now;tm+=dt;fadeA=Math.max(0,fadeA-dt*4.5);
-if(!cur){tick(dt);const h=S.t/60;let x=jv.x+(K.d||K.arrowright?1:0)-(K.a||K.arrowleft?1:0),z=jv.y+(K.s||K.arrowdown?1:0)-(K.w||K.arrowup?1:0);const l=Math.hypot(x,z);if(l>1){x/=l;z/=l}
+if(!cur){tick(dt);if(typeof AUDIO!=='undefined')AUDIO.update(dt);const h=S.t/60;let x=jv.x+(K.d||K.arrowright?1:0)-(K.a||K.arrowleft?1:0),z=jv.y+(K.s||K.arrowdown?1:0)-(K.w||K.arrowup?1:0);const l=Math.hypot(x,z);if(l>1){x/=l;z/=l}
 if(riding&&!upFloor){pl.pose='';ride2(dt)}else if(l>.08&&!(pl.stun>tm)){if(pl.pose==='sit'||pl.pose==='lie')pl.pose='';const tired=S.e<20,injK=S.inj==='fractura'?.58:S.inj?.72:1,crK=pl.pose==='crouch'?.65:1,sp=((!tired&&!S.inj&&pl.pose!=='crouch'&&(run||K.shift))?7:tired?2.7:4)*injK*crK*(upFloor?.85:inBld?.82:1);pl.x+=x*sp*dt;pl.z+=z*sp*dt;if(Math.abs(x)>.1)pl.fx=x;pl.bk=z<-.25&&Math.abs(z)>Math.abs(x)*.6;pl.fm=pl.bk?'b':(z>.25&&Math.abs(z)>Math.abs(x)*.6)?'f':'s';pl.mv=1;upFloor?colFloor(pl,.38):col(pl,inBld?.36:.5)}else{pl.mv=0;pl.bk=false;pl.fm='f';if(pl.pose==='sit'||pl.pose==='lie')S.e=Math.min(100,S.e+dt*2.2)}
 if(tm>hngCd){if(S.ill){hngCd=tm+16;shout(pl,'¡Cof, cof! Tengo fiebre...',2.4)}else if(S.inj){hngCd=tm+16;shout(pl,'¡Ay, cómo me duele la pierna!',2.4)}else if(S.h<20){hngCd=tm+14;shout(pl,'Me ruge la barriga...',2.5)}}
 if(!upFloor&&S.task&&S.task.k==='guide'&&Math.hypot(pl.x-S.task.x,pl.z-S.task.z)<3.2){toast(`📍 Llegaste: ${S.task.t}`);S.task=null}
@@ -298,5 +298,7 @@ draw();const hh=Math.floor(S.t/60),mm=Math.floor(S.t%60),wI=BLK?'⚡':RAIN>.25?'
 $('mo').textContent=`💵 $${S.m}`;$('ti').textContent=`${wI} ${S.env&&S.env.temp?S.env.temp+'°C ':''}${dayN()} ${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}`;$('de').textContent=S.wanted>0?`🚨 Nv.${S.wanted} · $${S.fines}`:riding&&riding.t!=='bici'?`⛽ ${Math.round(S[FK(riding)])}% · $${S.debt}`:`📍 ${upFloor?upFloor.n.split('·')[0].trim():DINFO[curDist].n.split(' ')[0]} · $${S.debt}`;
 $('b1').style.width=S.h+'%';$('b2').style.width=S.e+'%';$('b3').style.width=S.y+'%';$('b4').style.width=clamp(S.hp,0,100)+'%';
 [['s1',S.h],['s2',S.e],['s3',S.y],['s4',S.hp]].forEach(([id,v])=>{const el=$(id);if(el&&el.classList)el.classList.toggle('low',v<25)})}
+addEventListener('pointerdown',()=>{if(typeof AUDIO!=='undefined')AUDIO.unlock()},{passive:true});
+addEventListener('keydown',()=>{if(typeof AUDIO!=='undefined')AUDIO.unlock()},{passive:true});
 setInterval(save,4000);requestAnimationFrame(loop);
 startScreen();

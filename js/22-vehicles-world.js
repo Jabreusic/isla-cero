@@ -301,6 +301,7 @@ const VEH_WORLD={
     const acc={id:`acc_${S.d}_${w.accidents.length}`,d:S.d,segId:seg.id,segName:seg.n,unitId:u.id,plate:u.plate,active:true};
     w.accidents.unshift(acc);
     w.accidents=w.accidents.slice(0,15);
+    if(typeof AUDIO!=='undefined')AUDIO.emitEvent('accident');
     if(typeof LIFE!=='undefined'){
       LIFE.publishArticle('sucesos',`Accidente de tránsito en ${seg.n}`,`Un ${u.n} (${u.plate}) sufrió daños y provocó congestión temporal en la vía.`,`acc_${acc.id}`);
     }

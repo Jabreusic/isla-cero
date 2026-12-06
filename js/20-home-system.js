@@ -379,6 +379,7 @@ const HOME={
     h.powerCutOverride=active?1:0;
     const shutOff=[];
     if(active&&pr){
+      if(typeof AUDIO!=='undefined')AUDIO.emitEvent('power_cut');
       pr.placed.forEach(p=>{
         const it=HOME_CATALOG[p.itemId];
         if(it&&it.needsPower&&p.on){p.on=0;shutOff.push(it.n)}
