@@ -215,7 +215,18 @@ if(f>.05){const sx=SW*(h-6)/12,sy=hy-8-Math.sin((h-6)/12*Math.PI)*(hy*.7);ctx.fi
 else{ctx.fillStyle='#f1e9c6';ctx.beginPath();ctx.arc(SW*.78,hy*.35,10,0,7);ctx.fill()}
 ctx.fillStyle='#fff';ctx.strokeStyle=OL;for(let i=0;i<3;i++){const x=((i*140+tm*6-cx*3)%(SW+80)+SW+80)%(SW+80)-40,y=hy*.25+i*14;ctx.beginPath();ctx.ellipse(x,y,26,9,0,0,7);ctx.ellipse(x+14,y-5,16,8,0,0,7);ctx.fill();ctx.stroke()}
 const dNow=distAt(pl.x,pl.z);
-const skyPal={barrio:['#5a4a6a','#7a5c4a','#4f7a52'],ciudad:['#1e3a5f','#334e68','#486581'],puerto:['#4b5563','#6b5344','#52525b'],playa:['#0e7490','#06b6d4','#38b000']}[dNow];
+const skyPal={
+  barrio:['#5a4a6a','#7a5c4a','#4f7a52'],
+  ciudad:['#1e3a5f','#334e68','#486581'],
+  puerto:['#4b5563','#6b5344','#52525b'],
+  playa:['#0e7490','#06b6d4','#38b000'],
+  lomas_oeste:['#3f6212','#4d7c0f','#65a30d'],
+  valle_verde:['#14532d','#166534','#22c55e'],
+  centro_norte:['#334155','#475569','#64748b'],
+  bahia_norte:['#0369a1','#0ea5e9','#10b981'],
+  ensanche_sur:['#6b5344','#8d6e63','#65a30d'],
+  parque_ind_sur:['#374151','#4b5563','#78716c']
+}[dNow]||['#5a4a6a','#7a5c4a','#4f7a52'];
 skyPal.forEach((c,k)=>{ctx.fillStyle=c;ctx.strokeStyle=OL;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,hy);for(let x=0;x<=SW;x+=16){const bh=dNow==='ciudad'?(6+(3-k)*9*(((Math.floor((x+cx*(k+1)*1.5)/18)*7+k*3)%4)+1)/3):(4+(3-k)*5*(1.2+Math.sin((x+cx*(k+1)*1.5)*.06+k*2)));ctx.lineTo(x,hy-bh)}ctx.lineTo(SW,hy);ctx.closePath();ctx.fill();ctx.stroke()});
 const fogC=RAIN>.2?lerpc(sk,[175,196,216],RAIN*.55):sk,fogH=Math.round(SH*(RAIN>.25?.34:.24));
 ground(cx,cz0);ctx.drawImage(gc,0,hy+1);const fg=ctx.createLinearGradient(0,hy,0,hy+fogH);fg.addColorStop(0,rgb(fogC));fg.addColorStop(.45,`rgba(${fogC},${(.55+RAIN*.2).toFixed(2)})`);fg.addColorStop(1,`rgba(${fogC},0)`);ctx.fillStyle=fg;ctx.fillRect(0,hy,SW,fogH);

@@ -88,11 +88,18 @@ var WORLD_EXP={
     }
   },
 
-  // Red vial regional expandida (autopistas, periféricas, caminos rurales y accesos costeros)
+  // Red vial regional expandida + calles interiores cuadriculadas con aceras en todos los nuevos distritos
   REGIONAL_ROADS:[
     {id:'hwy_perif_norte',name:'Autopista Periférica Norte',type:'autopista',lanes:4,speedLimit:90,direction:'bidireccional',restrictions:[],condition:95,capacity:120,connects:['centro_norte','bahia_norte','valle_verde'],x0:-136,x1:100,z0:-155.2,z1:-148.8},
     {id:'hwy_perif_sur',name:'Carretera Periférica Sur',type:'periferica',lanes:2,speedLimit:70,direction:'bidireccional',restrictions:[],condition:85,capacity:80,connects:['ensanche_sur','parque_ind_sur','lomas_oeste'],x0:-136,x1:100,z0:80.8,z1:87.2},
-    {id:'rd_oeste_rural',name:'Carretera Rural del Oeste',type:'rural',lanes:2,speedLimit:55,direction:'bidireccional',restrictions:['camion_pesado'],condition:78,capacity:45,connects:['lomas_oeste','valle_verde','barrio','ciudad'],x0:-91.2,x1:-84.8,z0:-190,z1:118}
+    {id:'rd_oeste_rural',name:'Carretera Rural del Oeste',type:'rural',lanes:2,speedLimit:55,direction:'bidireccional',restrictions:['camion_pesado'],condition:78,capacity:45,connects:['lomas_oeste','valle_verde','barrio','ciudad'],x0:-91.2,x1:-84.8,z0:-190,z1:118},
+    // Calles interiores cuadriculadas (con aceras) para manzanas y acceso a parcelas
+    {id:'st_int_n1',name:'Calle Interior Norte 1',type:'comercial',lanes:2,speedLimit:40,direction:'bidireccional',restrictions:[],condition:90,capacity:50,connects:['centro_norte','bahia_norte'],x0:-36,x1:98,z0:-177.8,z1:-174.2},
+    {id:'st_int_n2',name:'Calle Interior Norte 2',type:'comercial',lanes:2,speedLimit:40,direction:'bidireccional',restrictions:[],condition:90,capacity:50,connects:['centro_norte','bahia_norte'],x0:-36,x1:98,z0:-133.8,z1:-130.2},
+    {id:'st_int_s1',name:'Calle Interior Sur 1',type:'residencial',lanes:2,speedLimit:35,direction:'bidireccional',restrictions:[],condition:86,capacity:45,connects:['ensanche_sur','parque_ind_sur'],x0:-36,x1:98,z0:58.2,z1:61.8},
+    {id:'st_int_s2',name:'Calle Interior Sur 2',type:'residencial',lanes:2,speedLimit:35,direction:'bidireccional',restrictions:[],condition:86,capacity:45,connects:['ensanche_sur','parque_ind_sur'],x0:-36,x1:98,z0:102.2,z1:105.8},
+    {id:'st_int_w1',name:'Calle Interior Oeste 1',type:'residencial',lanes:2,speedLimit:35,direction:'bidireccional',restrictions:[],condition:82,capacity:40,connects:['lomas_oeste','barrio'],x0:-134,x1:-40,z0:16.2,z1:19.8},
+    {id:'st_int_w2',name:'Calle Interior Oeste 2',type:'rural',lanes:2,speedLimit:40,direction:'bidireccional',restrictions:[],condition:80,capacity:40,connects:['valle_verde','ciudad'],x0:-134,x1:-40,z0:-57.8,z1:-54.2}
   ],
 
   // Áreas naturales protegidas en las nuevas regiones

@@ -36,9 +36,26 @@ tg.fillStyle='#c28b5b';rr(89.8,-110,2.4,70);tg.fillStyle='#22d3ee';rr(48,-99,7,5
 for(let i=0;i<3200;i++){tg.fillStyle=`rgba(${70+Math.random()*40|0},50,25,.11)`;tg.fillRect(X(-38+Math.random()*76),Z(-38+Math.random()*76),2+Math.random()*5,2+Math.random()*3)}
 // Cuadrícula de manzanas en ciudad no transitable (para continuidad visual)
 tg.fillStyle='#595d66';for(let x=-62;x<100;x+=12){rr(x,-136,8,20);rr(x,41,8,18)}for(let z=-132;z<56;z+=12)rr(-62,z,20,8);
-// Avenidas principales + Autopista Periférica + Conexiones Regionales
+// Avenidas principales + Autopista Periférica + Calles interiores cuadriculadas con aceras en todos los distritos
 tg.fillStyle='#e2d6b8';rr(-5.0,-212,10.0,348);rr(71.0,-212,10.0,348);rr(-148,-5.0,253,10.0);rr(-148,-81.0,253,10.0);
-tg.fillStyle='#525663';rr(-148,-155,248,6.2);rr(-148,81,248,6.2);rr(-91,-196,6.2,296);
+// Carreteras periféricas Norte (-152), Sur (+84) y Oeste (-88) con aceras laterales
+tg.fillStyle='#d6cab0';rr(-148,-156.4,248,9.0);rr(-148,79.6,248,9.0);rr(-92.4,-196,9.0,316);
+tg.fillStyle='#525663';rr(-148,-155,248,6.2);rr(-148,81,248,6.2);rr(-91,-196,6.2,316);
+// Cuadrícula de calles interiores y aceras en áreas de expansión (manzanas ordenadas cada 24m)
+[-116,-62,-20,20,56].forEach(gx=>{
+  tg.fillStyle='#d8ccb2';rr(gx-2.6,-192,5.2,78);rr(gx-2.6,40,5.2,82);
+  tg.fillStyle='#5b606e';rr(gx-1.7,-192,3.4,78);rr(gx-1.7,40,3.4,82);
+});
+[-176,-132,-56,-20,18,60,104].forEach(gz=>{
+  // Calles interiores horizontales en Oeste (-136..-40) y Sur/Norte
+  tg.fillStyle='#d8ccb2';rr(-134,gz-2.4,94,4.8);
+  tg.fillStyle='#5b606e';rr(-134,gz-1.6,94,3.2);
+  if(gz<-114||gz>40){tg.fillStyle='#d8ccb2';rr(-36,gz-2.4,136,4.8);tg.fillStyle='#5b606e';rr(-36,gz-1.6,136,3.2)}
+});
+// Líneas sutiles de división de parcelas/manzanas dentro de las nuevas regiones
+tg.strokeStyle='rgba(255,255,255,.14)';tg.lineWidth=1;
+for(let gx=-136;gx<=104;gx+=16){tg.beginPath();tg.moveTo(X(gx),Z(-196));tg.lineTo(X(gx),Z(-112));tg.moveTo(X(gx),Z(38));tg.lineTo(X(gx),Z(124));tg.stroke()}
+for(let gz=-196;gz<=124;gz+=16){if(gz>-112&&gz<38){tg.beginPath();tg.moveTo(X(-136),Z(gz));tg.lineTo(X(-38),Z(gz));tg.stroke()}else{tg.beginPath();tg.moveTo(X(-136),Z(gz));tg.lineTo(X(104),Z(gz));tg.stroke()}}
 tg.fillStyle='#4b4f5c';rr(-3.4,-212,6.8,348);rr(72.6,-212,6.8,348);rr(-148,-3.4,252,6.8);rr(-148,-79.4,252,6.8);
 // Zonas laterales de estacionamiento paralelo pintadas a los lados de las avenidas
 tg.strokeStyle='rgba(248,250,252,.72)';tg.lineWidth=1.5;
