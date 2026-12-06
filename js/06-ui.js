@@ -62,7 +62,7 @@ let cur=null,phTab='hoy';
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 function setTheme(t){try{localStorage.setItem('islacero_theme',t)}catch(e){}if(document.documentElement)document.documentElement.setAttribute('data-theme',t)}
 try{const th=localStorage.getItem('islacero_theme');if(th&&document.documentElement)document.documentElement.setAttribute('data-theme',th)}catch(e){}
-let dlgCat=null,dlgObj=null,dlgLastMsg='',piePage=0,subTmr=null;
+let dlgCat=null,dlgObj=null,dlgLastMsg='',piePage=0,subTmr=null,lastPiePos=null;
 function showSub(who,txt,sec){const el=$('sub');if(!el)return;const clean=String(txt||'').replace(/\s+/g,' ').trim();if(!clean){el.hidden=true;return}const short=clean.length>150?clean.slice(0,147).trim()+'…':clean;const nm=who?String(who).split(/[·,(]/)[0].trim():'';el.innerHTML=(nm?`<b>${esc(nm)}:</b>`:'')+esc(short);el.hidden=false;clearTimeout(subTmr);subTmr=setTimeout(()=>{if($('sub'))$('sub').hidden=true},(sec||5)*1000)}
 function closeDlg(){if(!cur)return;cur=null;dlgCat=null;dlgObj=null;dlgLastMsg='';piePage=0;const d=$('dlg'),p=$('pie');if(d){d.hidden=true;if(d.classList){d.classList.toggle('phone',false);d.classList.toggle('live-dock',false)}}if(p)p.hidden=true;$('scrim').hidden=true;$('tabs').hidden=true;$('mm').hidden=true;$('dv').hidden=true;$('dm').hidden=false;if(document.body&&document.body.classList){document.body.classList.toggle('dlg-open',false);document.body.classList.toggle('dock-open',false)}save()}
 $('dx').addEventListener('click',()=>{if(cur&&!(cur.lock&&cur.lock()))closeDlg()});
@@ -94,12 +94,12 @@ function collapseShopItems(raw,o){
       used.add(match.idx);
       const cleanName=l.replace(/\s*\$.*$/,'').trim();
       out.push([`🍽️ ${l}`,()=>{
-        show({n:`🍽️ ${cleanName} · ${o.n}`,o:()=>[
-          [`🍽️ Comer / Tomar aquí (${l})`,()=>{const r=opt[1]();show(o,r||'');return ''},'pri'],
-          [`🥡 Guardar para llevar (${match.opt[0].replace(/^🥡\s*/,'')})`,()=>{const r=match.opt[1]();show(o,r||'');return ''}],
-          [`← Volver a ${o.n}`,()=>{show(o,dlgLastMsg);return ''},'cls']
-        ]},`¿Qué deseas hacer con «${cleanName}»? Puedes consumirlo aquí mismo o guardarlo para llevar en tu inventario.`);
-        return ''}]);
+        show({n:`🍽️ ${cleanName}`,x:o.x,z:o.z,b:o.b,seller:o.seller,pieChip:o.n,o:()=>[
+          [`🍽️ Comer aquí (${l})`,()=>opt[1](),'pri'],
+          [`🥡 Para llevar (${match.opt[0].replace(/^🥡\s*/,'')})`,()=>match.opt[1]()],
+          ['← Volver',()=>{o._pieNav=1;show(o);delete o._pieNav;return ''},'cls']
+        ]});
+        return ''},'cat']);
     }else out.push(opt);
   });
   takes.forEach(t=>{if(!used.has(t.idx))out.push(t.opt)});
@@ -165,7 +165,7 @@ function triggerActionVisuals(o,label,resTxt){
 }
 function projectTargetScreen(o){
   const W=typeof innerWidth==='number'?innerWidth:1280,H=typeof innerHeight==='number'?innerHeight:720;
-  let sx=W/2,sy=H*.46;
+  let sx=lastPiePos?lastPiePos[0]:W/2,sy=lastPiePos?lastPiePos[1]:H*.46;
   const actor=findDialogActor(o);
   const tx=actor?(actor.px!==undefined?actor.px:actor.x):(o&&o.x!==undefined?o.x:null);
   const tz=actor?(actor.pz!==undefined?actor.pz:actor.z):(o&&o.z!==undefined?o.z:null);
@@ -174,7 +174,26 @@ function projectTargetScreen(o){
     if(pt&&isFinite(pt[0])&&isFinite(pt[1])){sx=pt[0]/SW*W;sy=pt[1]/SH*H}
   }
   const mx=Math.min(165,W*.34),my=Math.min(138,H*.28);
-  return[clamp(Math.round(sx),mx,W-mx),clamp(Math.round(sy),my,H-my)];
+  const res=[clamp(Math.round(sx),mx,W-mx),clamp(Math.round(sy),my,H-my)];
+  lastPiePos=res;return res;
+}
+function updatePiePos(o){
+  const pie=$('pie');if(!pie||pie.hidden||!o)return;
+  const[px,py]=projectTargetScreen(o);
+  if(pie.style&&pie.style.setProperty){pie.style.setProperty('--px',px+'px');pie.style.setProperty('--py',py+'px')}
+}
+function pieChipText(o,msgTxt,noSeller,enemySeller){
+  if(o&&o.pieChip)return o.pieChip;
+  if(noSeller)return `🔒 ${o.seller} no está atendiendo`;
+  if(enemySeller)return `💀 ${o.seller} · Enemistad (${R(o.seller)})`;
+  if(o&&(o.px!==undefined||o.pts||o.hx!==undefined||o.L)&&typeof relTag==='function'&&o.n){
+    const rv=R(o.n);return `${relTag(rv)} (${rv>=0?'+':''}${Math.round(rv)})`;
+  }
+  if(msgTxt){
+    const fl=String(msgTxt).split('\n')[0].trim();
+    if(fl&&fl!==o.n&&fl.length<=44)return fl;
+  }
+  return '';
 }
 function shortPieLabel(l){
   let s=String(l||'').replace(/\s*\((?!\$|\+\$)[^)]{8,}\)/g,'').trim();
@@ -190,7 +209,7 @@ function pieIconFor(o){
   if(o&&o.b&&o.b.int)return '🏪';
   return '✨';
 }
-function showPie(o,opts){
+function showPie(o,opts,chipTxt){
   const pie=$('pie'),hub=$('pieHub'),ring=$('pieRing');
   if(!pie||!hub||!ring)return false;
   const d=$('dlg');if(d)d.hidden=true;
@@ -199,6 +218,7 @@ function showPie(o,opts){
   pie.hidden=false;
   const[px,py]=projectTargetScreen(o);
   if(pie.style&&pie.style.setProperty){pie.style.setProperty('--px',px+'px');pie.style.setProperty('--py',py+'px')}
+  const chip=$('pieChip');if(chip){chip.textContent=chipTxt||'';chip.hidden=!chipTxt}
   const nm=String(o.n||'').replace(/^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\s]+/u,'').split(/[·,(]/)[0].trim()||'Acción';
   if($('pieIc'))$('pieIc').textContent=dlgCat?'↩️':pieIconFor(o);
   if($('pieNm'))$('pieNm').textContent=dlgCat?'Volver':nm;
@@ -245,7 +265,7 @@ function showPie(o,opts){
 }
 function show(o,m,html){const isNewObj=o!==dlgObj;if(isNewObj){dlgObj=o;dlgCat=null;piePage=0}
 cur=o;const d=$('dlg'),lk=!!(o.lock&&o.lock());
-const isModal=!!(o.phone||o.invModal||lk||o.modal||(o.n&&/Menú Principal|Crear personaje|Gráficos|Controles|CERO-TEL/i.test(o.n)));
+const isModal=!!(o.phone||o.invModal||lk||typeof o.lock==='function'||o.modal||(o.n&&/Menú Principal|Crear personaje|Gráficos|Controles|CERO-TEL/i.test(o.n)));
 const isLiveDock=!isModal;
 const noSeller=o.seller&&!sellerHere(o.seller,o.x,o.z);
 const enemySeller=!noSeller&&o.seller&&isEnemy(o.seller);
@@ -281,8 +301,16 @@ if(isNpcDlg){
     opts=[...g[dlgCat],['← Volver',()=>{dlgCat=null;piePage=0;o._pieNav=1;show(o,dlgLastMsg);delete o._pieNav;return ''},'cls']];
   }
 }
-const usePie=isLiveDock&&!html&&!noSeller&&!enemySeller&&(!m||!!o._pieNav)&&opts.some(x=>!!x[1]);
-if(usePie&&showPie(o,opts))return;
+const usePie=isLiveDock&&!html;
+if(usePie){
+  if(opts.some(x=>!!x[1])){
+    if(showPie(o,opts,pieChipText(o,m,noSeller,enemySeller)))return;
+  }else{
+    closeDlg();
+    showSub(o.n,msgTxt,5.0);
+    return;
+  }
+}
 if($('pie'))$('pie').hidden=true;
 d.hidden=false;$('scrim').hidden=isLiveDock;
 if(d.classList){d.classList.toggle('phone',!!o.phone);d.classList.toggle('live-dock',isLiveDock)}
@@ -508,7 +536,7 @@ function charCreatorDlg(){
 function startScreen(){
   const hasSave=!!S.intro,isLight=!!(document.documentElement&&document.documentElement.getAttribute&&document.documentElement.getAttribute('data-theme')==='light');
   const body=hasSave?`ISLA CERO · República de Cero, 2041\nPartida guardada: ${S.playerName||'Alex'} · Día ${S.d} (${dayN()}) · Cap. ${S.ch} · $${S.m}`:'ISLA CERO · República de Cero, 2041\nLlegas a Barrio Sur sin trabajo, sin cuarto y con $200 de deuda. Crea tu personaje o configura el juego antes de empezar.';
-  const html=`<div class="ph-home" style="text-align:center"><div style="font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:#fde68a;font-weight:900">República de Cero · Año 2041 · v3.8</div><div style="font-size:26px;font-weight:900;color:#fff;margin:2px 0 4px">🌴 ISLA CERO</div><div style="font-size:12px;color:#cbd5e1">${hasSave?`Partida de <b>${esc(S.playerName||'Alex')}</b> · Día ${S.d} (${dayN()}) · Cap. ${S.ch} · 💵 $${S.m}`:'Sandbox caribeño distópico · Menú Radial Contextual, Mochila Visual y 10 Distritos'}</div></div>`;
+  const html=`<div class="ph-home" style="text-align:center"><div style="font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:#fde68a;font-weight:900">República de Cero · Año 2041 · v3.9</div><div style="font-size:26px;font-weight:900;color:#fff;margin:2px 0 4px">🌴 ISLA CERO</div><div style="font-size:12px;color:#cbd5e1">${hasSave?`Partida de <b>${esc(S.playerName||'Alex')}</b> · Día ${S.d} (${dayN()}) · Cap. ${S.ch} · 💵 $${S.m}`:'Sandbox caribeño distópico · Interacción Radial 3D Unificada, Mochila Visual y 10 Distritos'}</div></div>`;
   show({n:'🌴 ISLA CERO — Menú Principal',o:()=>[
     [hasSave?'▶️ Continuar partida':'▶️ Jugar rápido (Empezar ahora)',()=>{if(!S.intro){S.intro=1;if(!S.msgs.length)msg('Vecina Carmen',`Bienvenido a Barrio Sur, ${S.playerName||'Alex'}. Entra al taller de Chino a pedir trabajo; si no tienes cuarto te tocará la banca de la parada. Y cuidado los viernes con Mikey.`);save()}closeDlg();return ''}],
     [hasSave?'🆕 Nueva partida (Crear personaje)':'🧑‍🎨 Crear personaje y empezar',()=>{if(hasSave){S=JSON.parse(JSON.stringify(D0));_crBg=0}charCreatorDlg();return ''}],
@@ -638,20 +666,19 @@ function isShopOwner(o,b){if(!o||!b||!b.int)return false;if(b.int.st&&b.int.st.s
 function bldClosed(b){if(!b||!b.int)return false;if(b.int.id==='casa_barrio')return !(S.home&&S.home.ownBarrio);if((b.forcedUntil&&b.forcedUntil>tm)||(b.ownerPass&&b.ownerPass>tm))return false;const hr=BIZ_HOURS[b.int.id];if(!hr)return false;const h=S.t/60;if(hr[1]>24)return !(h>=hr[0]||h<(hr[1]-24));return h<hr[0]||h>=hr[1]}
 function closedDoorDlg(b){
   if(b&&b.int&&b.int.id==='casa_barrio'&&!(S.home&&S.home.ownBarrio)){
-    show({n:'🏡 Casa en Venta · Barrio Sur',o:()=>[
-      ['🏡 Comprar Casa Propia en Barrio Sur ($1600)',()=>{const r=typeof HOME!=='undefined'?HOME.buyProperty('casa_barrio','cash'):'Compra no disponible.';if(typeof PHYS!=='undefined')PHYS.syncHomeBuilding();return r}],
-      ['🏦 Comprar con saldo bancario ($1600)',()=>{const r=typeof HOME!=='undefined'?HOME.buyProperty('casa_barrio','bank'):'Compra no disponible.';if(typeof PHYS!=='undefined')PHYS.syncHomeBuilding();return r}]
-    ]},'Una casita de concreto con patio en Barrio Sur. Al comprarla se desbloquea su puerta para entrar y salir libremente como propietario y personalizarla.');
+    show({n:'🏡 Casa en Venta',x:b.x,z:b.z+b.d/2,pieChip:'🏡 Barrio Sur · $1,600',o:()=>[
+      ['💵 Comprar en efectivo ($1600)',()=>{const r=typeof HOME!=='undefined'?HOME.buyProperty('casa_barrio','cash'):'Compra no disponible.';if(typeof PHYS!=='undefined')PHYS.syncHomeBuilding();return r},'pri'],
+      ['🏦 Comprar con banco ($1600)',()=>{const r=typeof HOME!=='undefined'?HOME.buyProperty('casa_barrio','bank'):'Compra no disponible.';if(typeof PHYS!=='undefined')PHYS.syncHomeBuilding();return r}]
+    ]});
     return;
   }
   const hr=BIZ_HOURS[b.int.id]||[7,20],hStr=`${String(Math.floor(hr[0])).padStart(2,'0')}:${hr[0]%1?'30':'00'}–${String(Math.floor(hr[1]%24)).padStart(2,'0')}:${hr[1]%1?'30':'00'}`;
   const insideNow=pl.x>b.x-b.w/2&&pl.x<b.x+b.w/2&&pl.z<b.z+b.d/2;
   const hasPick=S.inv.includes('ganzua'),hasTool=hasPick||S.inv.includes('destornillador');
-  const body=insideNow?`🔒 ${b.n} cerró su horario (${hStr}) mientras estabas adentro. Puedes salir a la calle por la puerta de emergencia.`:`🔒 ${b.n} está cerrado por horario nocturno.\nHorario de apertura: ${hStr}.\n\nLa santamaría metálica está echada con candado. Puedes volver de día o intentar forzar la cerradura si llevas herramienta.`;
-  show({n:`🔒 ${b.n} — Puerta Cerrada`,o:()=>[
-    ...(insideNow?[['🚪 Salir a la calle ahora',()=>{pl.x=b.x;pl.z=b.z+b.d/2+1.2;closeDlg();toast(`Saliste de ${b.n}.`);return ''},'pri']]:[]),
+  show({n:`🔒 ${b.n}`,x:b.x,z:b.z+b.d/2,pieChip:`🔒 Cerrado · Horario ${hStr}`,o:()=>[
+    ...(insideNow?[['🚪 Salir a la calle',()=>{pl.x=b.x;pl.z=b.z+b.d/2+1.2;closeDlg();toast(`Saliste de ${b.n}.`);return ''},'pri']]:[]),
     ['🚪 Tocar la puerta',()=>`Tocas la santamaría metálica de ${b.n}. Nadie abre; el cartel indica horario ${hStr}.`],
-    [`🔓 Forzar cerradura (${hasPick?'Ganzúa · alta prob.':hasTool?'Destornillador · media prob.':'req. Ganzúa o Destornillador'})`,()=>{
+    [`🔓 Forzar cerradura`,()=>{
       if(!hasTool)return 'Necesitas una Ganzúa (Empeño El Gato) o un Destornillador aislado (Taller / Ferretería) para forzar cerraduras.';
       if(S.e<10)return 'Estás muy cansado para forzar una cerradura.';
       S.e=Math.max(0,S.e-8);
@@ -664,8 +691,8 @@ function closedDoorDlg(b){
         closeDlg();return ''
       }
       if(nearWit){addCrime(1,`Intento de robo en ${b.n}`,40,true);return '¡Clack! Se trabó el candado y un testigo dio aviso a la policía.'}
-      return 'El candado se resistió con un ruido metálico. Intenta de nuevo o consigue una Ganzúa.'}]
-  ]},body)}
+      return 'El candado se resistió con un ruido metálico. Intenta de nuevo o consigue una Ganzúa.'},'dng']
+  ]})}
 let tgt=null;function act(){if(cur)return;if(riding){dismount2();return}if(!tgt)return;if(tgt.closedBld){closedDoorDlg(tgt.closedBld);return}if(tgt.veh){vehDlg(tgt);return}if(tgt.parkedTr){ECO.inspectParkedTrunk(tgt.parkedTr);return}if(tgt.ubox){uboxDlg(tgt);return}show(tgt)}
 function emoteDlg(){
   const foodId=S.inv.find(id=>ITEMS[id]&&ITEMS[id].food&&!/agua|refresco|coco|cafe/i.test(id));

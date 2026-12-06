@@ -280,24 +280,26 @@ function vehDlg(v){if(v.down){v.down=false;toast('Levantas el vehículo del suel
 const st=S.vs[v.t],fk=FK(v),tCap=v.t==='car'?6:2,gCap=v.t==='car'?3:0;
 const summary=()=>`Estado de tu ${v.n}:\n• Motor: ${Math.round(st.eng)}% ${st.eng<25?'⚠️ (echa humo)':''}\n• Ruedas: ${Math.round(st.tir)}% ${st.tir<25?'⚠️ (goma baja)':''}\n• Aceite: ${Math.round(st.oil)}% ${st.oil<20?'⚠️ (bajo)':''}\n• Gasolina: ${Math.round(S[fk])}%\n\nMaletero${v.t==='moto'?' / Parrilla':''}: ${st.trunk.length}/${tCap}${gCap?` · Guantera: ${st.glove.length}/${gCap} ($${S.gCash||0})`:''}`;
 const openBox=(kind)=>{const arr=kind==='trunk'?st.trunk:st.glove,cap=kind==='trunk'?tCap:gCap,nm=kind==='trunk'?(v.t==='moto'?'Parrilla de Moto':'Maletero del Carro'):'Guantera del Carro';
-  const o={n:nm,o:()=>{const ops=[];
-    arr.forEach((id,i)=>{const it=ITEMS[id]||{n:id};ops.push([`Usar: ${it.n}`,()=>useOnVeh(v,id,arr)]);ops.push([`Sacar al bolsillo: ${it.n}`,()=>{const err=addItem(id);if(err)return err;arr.splice(i,1);return `Sacaste ${it.n}.`}])});
-    if(arr.length<cap)S.inv.forEach((id,i)=>{const it=ITEMS[id]||{n:id};ops.push([`Guardar aquí: ${it.n}`,()=>{if(arr.length>=cap)return 'No cabe más aquí.';S.inv.splice(i,1);arr.push(id);return `Guardaste ${it.n} en ${nm}.`}])});
-    if(kind==='glove'){ops.push([`Guardar $20 en guantera (hay $${S.gCash||0})`,()=>{if(S.m<20)return 'No tienes $20.';S.m-=20;S.gCash=(S.gCash||0)+20;return `Efectivo en guantera: $${S.gCash}.`}]);if((S.gCash||0)>0)ops.push([`Sacar todo el efectivo ($${S.gCash})`,()=>{const g=S.gCash;S.m+=g;S.gCash=0;return `Sacaste $${g} de la guantera.`}])}
-    ops.push(['← Volver al vehículo',()=>{vehDlg(v);return ''}]);return ops}};
-  show(o,`Espacio usado: ${arr.length}/${cap}\n${arr.length?'Contenido: '+arr.map(id=>(ITEMS[id]||{n:id}).n).join(', '):'Vacío.'}${kind==='glove'&&arr.includes('papeles')?'\n✅ Papeles en regla: la AMET no te cobra mordida.':''}`)};
-const o={n:`🚘 ${v.n} · Gestión`,o:()=>[
-  ['🔑 Subir y conducir',()=>{closeDlg();mount2(v);return ''}],
-  [`🧰 Maletero${v.t==='moto'?' / Parrilla':''} (${st.trunk.length}/${tCap})`,()=>{openBox('trunk');return ''}],
-  ...(gCap?[[`📂 Guantera (${st.glove.length}/${gCap})`,()=>{openBox('glove');return ''}]]:[]),
-  ...(['bidon','aceite','parche'].filter(id=>S.inv.includes(id)||st.trunk.includes(id)).map(id=>[`🔧 Usar ${ITEMS[id].n}`,()=>useOnVeh(v,id,st.trunk.includes(id)?st.trunk:S.inv)])),
-  ...((S.inv.includes('llave_inglesa')||st.trunk.includes('llave_inglesa'))&&st.eng<95?[['🔧 Reparar motor en carretera (Llave inglesa · +28% gratis)',()=>{if(S.e<12)return 'Estás muy cansado para reparar el motor.';S.e=Math.max(0,S.e-10);st.eng=Math.min(100,st.eng+28);if(typeof HUELLA!=='undefined')HUELLA.practice('mec','road_fix',{diff:2,tool:1});adv(20,'work');return `Ajustas correas y bujías con tu Llave inglesa. Motor al ${Math.round(st.eng)}%.`}]]:[]),
-  ...(st.sound?[[st.musicOn?`🔇 Apagar Música (${SOUND_LVLS[st.sound].n})`:`🔊 Encender Música (${SOUND_LVLS[st.sound].n})`,()=>{st.musicOn=st.musicOn?0:1;toast(st.musicOn?`🔊 Música encendida: ${SOUND_LVLS[st.sound].n}`:'🔇 Música apagada.');vehDlg(v);return ''}]]:[])]};
+  const o={n:nm,x:v.x,z:v.z,pieChip:`${arr.length}/${cap} esp${kind==='glove'&&arr.includes('papeles')?' · ✅ AMET':''}`,o:()=>{const ops=[];
+    arr.forEach((id,i)=>{const it=ITEMS[id]||{n:id};ops.push([`Usar: ${it.n}`,()=>useOnVeh(v,id,arr)]);ops.push([`Sacar: ${it.n}`,()=>{const err=addItem(id);if(err)return err;arr.splice(i,1);return `Sacaste ${it.n}.`}])});
+    if(arr.length<cap)S.inv.forEach((id,i)=>{const it=ITEMS[id]||{n:id};ops.push([`Guardar: ${it.n}`,()=>{if(arr.length>=cap)return 'No cabe más aquí.';S.inv.splice(i,1);arr.push(id);return `Guardaste ${it.n} en ${nm}.`}])});
+    if(kind==='glove'){ops.push([`Guardar $20 (hay $${S.gCash||0})`,()=>{if(S.m<20)return 'No tienes $20.';S.m-=20;S.gCash=(S.gCash||0)+20;return `Efectivo en guantera: $${S.gCash}.`}]);if((S.gCash||0)>0)ops.push([`Sacar $${S.gCash}`,()=>{const g=S.gCash;S.m+=g;S.gCash=0;return `Sacaste $${g} de la guantera.`}])}
+    ops.push(['← Volver',()=>{vehDlg(v);return ''},'cls']);return ops}};
+  show(o)};
 const vHtml=`<div class="card"><h4><span>Estado mecánico</span><span>⛽ ${Math.round(S[fk])}%</span></h4><div class="kv">`
   +`<div class="kvi"><small>Motor</small><strong>${Math.round(st.eng)}%${st.eng<25?' ⚠️':''}</strong><div class="mbar"><span style="width:${st.eng}%;background:${st.eng<25?'#f43f5e':'#34d399'}"></span></div></div>`
   +`<div class="kvi"><small>Ruedas</small><strong>${Math.round(st.tir)}%${st.tir<25?' ⚠️':''}</strong><div class="mbar"><span style="width:${st.tir}%;background:${st.tir<25?'#f43f5e':'#38bdf8'}"></span></div></div>`
   +`<div class="kvi"><small>Aceite</small><strong>${Math.round(st.oil)}%${st.oil<20?' ⚠️':''}</strong><div class="mbar"><span style="width:${st.oil}%;background:${st.oil<20?'#f43f5e':'#facc15'}"></span></div></div>`
   +`<div class="kvi"><small>Gasolina</small><strong>${Math.round(S[fk])}%</strong><div class="mbar"><span style="width:${S[fk]}%;background:${S[fk]<20?'#f43f5e':'#fb923c'}"></span></div></div></div></div>`
   +`<div class="card"><h4><span>Almacenamiento</span><span>${st.trunk.length}/${tCap}${gCap?` · Guantera ${st.glove.length}/${gCap}`:''}</span></h4><div>${st.trunk.length?st.trunk.map(id=>`<span class="pill">${esc((ITEMS[id]||{n:id}).n)}</span>`).join(''):'<span style="color:var(--mut)">Maletero vacío</span>'}${gCap&&st.glove.includes('papeles')?'<span class="pill" style="border-color:var(--ok)">✅ Papeles AMET</span>':''}${gCap&&S.gCash?`<span class="pill">💵 $${S.gCash}</span>`:''}</div></div>`;
-show(o,summary(),vHtml)}
+const o={n:`🚘 ${v.n}`,x:v.x,z:v.z,pieChip:`⛽${Math.round(S[fk])}% · 🔧${Math.round(st.eng)}% · 🛞${Math.round(st.tir)}%`,o:()=>[
+  ['🔑 Conducir',()=>{closeDlg();mount2(v);return ''},'pri'],
+  [`🧰 Maletero (${st.trunk.length}/${tCap})`,()=>{openBox('trunk');return ''}],
+  ...(gCap?[[`📂 Guantera (${st.glove.length}/${gCap})`,()=>{openBox('glove');return ''}]]:[]),
+  ...(['bidon','aceite','parche'].filter(id=>S.inv.includes(id)||st.trunk.includes(id)).map(id=>[`🔧 Usar ${ITEMS[id].n}`,()=>useOnVeh(v,id,st.trunk.includes(id)?st.trunk:S.inv)])),
+  ...((S.inv.includes('llave_inglesa')||st.trunk.includes('llave_inglesa'))&&st.eng<95?[['🔧 Reparar motor (+28%)',()=>{if(S.e<12)return 'Estás muy cansado para reparar el motor.';S.e=Math.max(0,S.e-10);st.eng=Math.min(100,st.eng+28);if(typeof HUELLA!=='undefined')HUELLA.practice('mec','road_fix',{diff:2,tool:1});adv(20,'work');return `Ajustas correas y bujías con tu Llave inglesa. Motor al ${Math.round(st.eng)}%.`}]]:[]),
+  ...(st.sound?[[st.musicOn?'🔇 Apagar Música':'🔊 Encender Música',()=>{st.musicOn=st.musicOn?0:1;toast(st.musicOn?`🔊 Música encendida: ${SOUND_LVLS[st.sound].n}`:'🔇 Música apagada.');return ''}]]:[]),
+  ['📊 Ficha técnica',()=>{show({n:`🚘 ${v.n} · Ficha`,o:()=>[['← Volver',()=>{vehDlg(v);return ''},'cls']]},summary(),vHtml);return ''}]
+]};
+show(o)}
 function hotelSleep(){if(S.m<110)return 'La suite cuesta $110.';S.m-=110;let m=(450-S.t+1440)%1440;if(m<300)m+=300;adv(m,'sleep');S.e=100;S.hp=100;S.y=100;S.h=Math.max(S.h,80);return 'Duermes con aire acondicionado y desayuno incluido. Todo al 100%.'}

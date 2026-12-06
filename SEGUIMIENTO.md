@@ -330,3 +330,11 @@ Registro de verificación, incidencias corregidas y hoja de ruta para las próxi
   - Al elegir una acción real, el anillo se cierra inmediatamente para observar la **animación 3D física** (`talk`, `eat`, `drink`, `smoke`, `hammer`, `wave`, `cheer`, `punch`, `argue`), el **globo 3D vivo sobre el NPC** (`bub()`) y un **subtítulo flotante no bloqueante (`#sub`)** durante 5 segundos.
   - **Clic/toque directo en el lienzo 3D (`#cv`)**: tocar un NPC u objeto cercano abre el menú radial directamente sobre él; tocar fuera lo cierra.
 - **Verificación**: `verify_ux_v38.js` (9/9) + suites de regresión completas.
+
+## 2026-12-06 — Expansión Total del Menú Radial 3D y Eliminación de Residuos Clásicos (`v3.9`)
+- **Unificación radial completa (`#pie` + `#pieChip`)** ([index.html](./index.html), [css/styles.css](./css/styles.css), [js/02-world.js](./js/02-world.js), [js/03-systems.js](./js/03-systems.js), [js/06-ui.js](./js/06-ui.js), [js/08-main.js](./js/08-main.js)):
+  - **Vehículos (`vehDlg` + Maletero/Guantera)**, **Cajas exteriores (`uboxDlg`)**, **Puertas cerradas (`closedDoorDlg`)**, **Submenús de comida en tiendas (`collapseShopItems`)**, **Mostradores sin vendedor / enemistad**, paradas de bus, tiendas de insumos y electrodomésticos abren ahora directamente en el **menú radial flotante `#pie`** (sin residuos de ventanas modales RPG).
+  - Nuevo **chip de estado contextual `#pieChip`** encima del núcleo radial (`❤️ Pana (+42)`, `⛽85% · 🔧92% · 🛞88%`, `⚡OK · 💧OK · 📡OK`, `🔒 Cerrado · Horario`).
+  - Los avisos sin acciones (`0` opciones) ya no abren ventanas `#dlg` vacías: se muestran directamente en el subtítulo flotante no bloqueante `#sub`.
+  - **Seguimiento en vivo (`updatePiePos`)**: en `loop()`, el anillo radial acompaña en tiempo real la posición proyectada de NPCs en movimiento.
+- **Verificación**: `verify_ux_v39.js` (10/10) + suites de regresión completas.

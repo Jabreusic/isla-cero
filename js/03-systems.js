@@ -215,11 +215,11 @@ function uboxDlg(ub){const id=ub.bId;
     +`<div class="kvi"><small>💧 Llave Agua</small><strong>${u.agua==='none'?'❌ Sin toma':wa?'🟢 Con presión':'🔴 Sin agua'}</strong></div>`
     +`<div class="kvi"><small>📡 Caja Red</small><strong>${u.net==='none'?'⚪ Sin red':nt?'🟢 Cero-Net':'🔴 Cortada'}</strong></div>`
     +`<div class="kvi"><small>Acceso</small><strong>${toolOk?'🔧 Herramienta OK':'🔒 Sin herramienta'}</strong></div></div></div>`;
-  const o={n:ub.n,o:()=>{const ops=[];
-    if(id==='rosa'&&!S.st.rosaInv)ops.push([`🔋 Instalar inversor en la caja de Rosa ($${S.edu.courses.elec?25:45} · +12 Rosa, +8 Barrio)`,()=>{const c=S.edu.courses.elec?25:45;if(S.m<c)return `Necesitas $${c}.`;S.m-=c;S.st.rosaInv=1;BIZ_UTIL.rosa.gen=1;addR('Doña Rosa',12);H('g',8);news('Instalaron un inversor en la caja eléctrica del Colmado de Rosa.');return '¡Inversor conectado en la caja exterior de Rosa! Ya no se apaga en los cortes.'}]);
-    if(S.edu.courses.elec&&S.st['fixu_'+id]!==S.d)ops.push(['⚡ Revisar y balancear caja eléctrica (+$32 · Técnico certificado)',()=>{if(S.e<12)return 'Estás cansado.';if(typeof ECO!=='undefined'){const fx=ECO.onUboxFix(ub);if(fx.blocked)return fx.msg}S.st['fixu_'+id]=S.d;ub.cutUntil=0;S.e=Math.max(0,S.e-10);S.m+=32;H('m',2);H('g',1);adv(30,'work');return `Ajustas el medidor y los fusibles de ${ub.b.n}. El dueño te paga +$32 por el servicio técnico.`}]);
-    if(ub.cutUntil>tm)ops.push(['🔧 Subir breaker y reconectar luz',()=>{if(!hasElecTool())return '🔒 Necesitas un Alicate o Destornillador aislado para abrir la caja.';ub.cutUntil=0;H('g',1);return `Subes el disyuntor de ${ub.b.n}. La luz y las cámaras vuelven a encenderse.`}]);
-    else ops.push(['✂️ Cortar breaker del edificio (req. herramienta · apaga luz/cámaras)',()=>{
+  const o={n:ub.n,x:ub.x,z:ub.z,pieChip:`⚡${pw?'OK':'OFF'} · 💧${wa?'OK':'OFF'} · 📡${nt?'OK':'OFF'}`,o:()=>{const ops=[];
+    if(id==='rosa'&&!S.st.rosaInv)ops.push([`🔋 Instalar inversor ($${S.edu.courses.elec?25:45})`,()=>{const c=S.edu.courses.elec?25:45;if(S.m<c)return `Necesitas $${c}.`;S.m-=c;S.st.rosaInv=1;BIZ_UTIL.rosa.gen=1;addR('Doña Rosa',12);H('g',8);news('Instalaron un inversor en la caja eléctrica del Colmado de Rosa.');return '¡Inversor conectado en la caja exterior de Rosa! Ya no se apaga en los cortes.'}]);
+    if(S.edu.courses.elec&&S.st['fixu_'+id]!==S.d)ops.push(['⚡ Balancear caja (+$32)',()=>{if(S.e<12)return 'Estás cansado.';if(typeof ECO!=='undefined'){const fx=ECO.onUboxFix(ub);if(fx.blocked)return fx.msg}S.st['fixu_'+id]=S.d;ub.cutUntil=0;S.e=Math.max(0,S.e-10);S.m+=32;H('m',2);H('g',1);adv(30,'work');return `Ajustas el medidor y los fusibles de ${ub.b.n}. El dueño te paga +$32 por el servicio técnico.`}]);
+    if(ub.cutUntil>tm)ops.push(['🔧 Reconectar luz',()=>{if(!hasElecTool())return '🔒 Necesitas un Alicate o Destornillador aislado para abrir la caja.';ub.cutUntil=0;H('g',1);return `Subes el disyuntor de ${ub.b.n}. La luz y las cámaras vuelven a encenderse.`}]);
+    else ops.push(['✂️ Cortar breaker',()=>{
       const bs=typeof ECO!=='undefined'?ECO.biz(id):null;
       if(bs&&bs.lockBox&&!S.inv.includes('ganzua')&&!S.inv.includes('alicate'))return '🔒 Esta caja tiene candado de seguridad: necesitas Ganzúa o Alicate electricista.';
       if(!hasElecTool())return '🔒 Caja sellada: necesitas un Alicate electricista o Destornillador aislado (Taller de Chino / Empeño El Gato) o autorización técnica.';
@@ -229,19 +229,19 @@ function uboxDlg(ub){const id=ub.bId;
       const trapMsg=typeof ECO!=='undefined'?ECO.onUboxCut(ub,rx.witnesses):'';
       const sabMsg=typeof INFRA!=='undefined'?INFRA.onUboxSabotage(id,ub.sty):'';
       toast(`⚡ Cortaste el breaker de ${ub.b.n}${rx.witnesses?` (${rx.witnesses} testigo/s)`:''}.`);
-      return `¡Chas! Abriste la caja con tu herramienta y bajaste el breaker de ${ub.b.n}. Sus luces, cámaras y máquinas quedan apagadas por 2 minutos.${sabMsg?'\n'+sabMsg:''}${trapMsg?'\n'+trapMsg:''}${rx.ownerAngry?'\n⚠️ El encargado salió protestando y reportó el sabotaje.':rx.witnesses?`\n⚠️ ${rx.witnesses} vecino(s) te vieron manipular el tablero.`:''}`}]);
+      return `¡Chas! Abriste la caja con tu herramienta y bajaste el breaker de ${ub.b.n}. Sus luces, cámaras y máquinas quedan apagadas por 2 minutos.${sabMsg?'\n'+sabMsg:''}${trapMsg?'\n'+trapMsg:''}${rx.ownerAngry?'\n⚠️ El encargado salió protestando y reportó el sabotaje.':rx.witnesses?`\n⚠️ ${rx.witnesses} vecino(s) te vieron manipular el tablero.`:''}`},'dng']);
     if(typeof INFRA!=='undefined'){
       const gen=INFRA.ensure().power.generators[id];
       if(gen){
-        ops.push([`🔋 Generador privado: ${gen.on?'Apagar':'Encender'} (${Math.round(gen.fuel)}/${gen.maxFuel}L)`,()=>INFRA.toggleGenerator(id)]);
-        ops.push([`⛽ Repostar generador (${Math.round(gen.fuel)}/${gen.maxFuel}L)`,()=>INFRA.refuelGenerator(id)]);
+        ops.push([`🔋 Generador: ${gen.on?'Apagar':'Encender'}`,()=>INFRA.toggleGenerator(id)]);
+        ops.push([`⛽ Repostar (${Math.round(gen.fuel)}L)`,()=>INFRA.refuelGenerator(id)]);
       }
-      ops.push(['💧 Revisar válvula / reparar fuga de agua del sector',()=>INFRA.playerRepairFault('water',ub.sty)]);
-      ops.push(['📡 Reiniciar router / reparar nodo CERORED del sector',()=>INFRA.playerRepairFault('net',ub.sty)]);
-      ops.push(['🌐 Abrir Monitor de Infraestructura (CEROENERGÍA/AGUA/RED)',()=>{INFRA.openInfraApp('resumen');return ''}]);
+      ops.push(['💧 Reparar válvula',()=>INFRA.playerRepairFault('water',ub.sty)]);
+      ops.push(['📡 Reiniciar nodo',()=>INFRA.playerRepairFault('net',ub.sty)]);
+      ops.push(['📊 Ver tablero',()=>{show({n:ub.n,o:()=>[['← Volver',()=>{uboxDlg(ub);return ''},'cls']]},body,html);return ''}]);
     }
     return ops}};
-  show(o,body,html)}
+  show(o)}
 // ---------- Sistema de Educación, Cursos Técnicos y Carrera Laboral (delegado al motor EDU en 16-education.js) ----------
 function eduMult(trade){if(typeof EDU!=='undefined')return EDU.salaryMult(trade);return S.edu.lvl>=2?1.3:S.edu.lvl===1?1.15:1}
 function eduDlg(online){if(typeof EDU!=='undefined'){EDU.openMenu(!!online,'resumen');return}show({n:'🎓 Instituto Técnico Cero',o:()=>[]},'Sistema educativo cargando...')}
