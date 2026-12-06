@@ -322,3 +322,11 @@ Registro de verificación, incidencias corregidas y hoja de ruta para las próxi
 - **Animaciones físicas 3D y diálogos vivos sobre los personajes**:
   - `triggerActionVisuals()` orienta cara a cara al jugador y al NPC (`fx`/`fm`), reproduce animaciones acordes a cada acción (`talk`, `eat`, `drink`, `smoke`, `hammer`, `wave`, `cheer`, `punch`, `argue`) y proyecta lo que dice el NPC en globos de diálogo 3D multilínea (`bub()` mejorado con cola y ajuste de línea) sobre su cabeza en tiempo real.
 - **Verificación**: `verify_ux_v37.js` + suites de regresión (`verify_info_institutions.js`, `verify_npc_mind.js`, `verify_objects_3d.js`, `verify_infra_economy.js`, `verify_v32_full.js`, `verify_modules.js`, `verify_phase1.js`).
+
+## 2026-12-06 — Menú Radial Contextual tipo Los Sims 4 y Clic Directo 3D (`v3.8`)
+- **Menú radial contextual (`#pie`, `#pieHub`, `#pieRing`)** ([index.html](./index.html), [css/styles.css](./css/styles.css), [js/06-ui.js](./js/06-ui.js)):
+  - Reemplaza los recuadros de diálogo invasivos en interacciones del mundo (NPCs, muebles, electrodomésticos, tiendas, vehículos, `UBOX` y menú propio `🧍 Yo`) por un **anillo radial flotante anclado a la posición 3D proyectada (`PJ`) del objetivo**, sin velo oscuro (`#scrim`) ni paneles que tapen la escena.
+  - Priorización contextual inteligente (acciones rápidas/urgentes y «Hablar» directamente en el anillo raíz + categorías desplegables y paginación `Más ⋯` hasta 6 pétalos por anillo, con atajos `1–6`).
+  - Al elegir una acción real, el anillo se cierra inmediatamente para observar la **animación 3D física** (`talk`, `eat`, `drink`, `smoke`, `hammer`, `wave`, `cheer`, `punch`, `argue`), el **globo 3D vivo sobre el NPC** (`bub()`) y un **subtítulo flotante no bloqueante (`#sub`)** durante 5 segundos.
+  - **Clic/toque directo en el lienzo 3D (`#cv`)**: tocar un NPC u objeto cercano abre el menú radial directamente sobre él; tocar fuera lo cierra.
+- **Verificación**: `verify_ux_v38.js` (9/9) + suites de regresión completas.
