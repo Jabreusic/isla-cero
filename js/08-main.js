@@ -284,8 +284,16 @@ if(!upFloor&&S.task&&S.task.k==='taxi'&&Math.hypot(pl.x-S.task.x,pl.z-S.task.z)<
 if(!upFloor){inBld=null;for(const b of B){if(!b.int)continue;const dw=b.int.dw||1.8,z1=b.z+b.d/2,cls=bldClosed(b),alreadyIn=(pl.x>b.x-b.w/2-.1&&pl.x<b.x+b.w/2+.1&&pl.z>b.z-b.d/2-.1&&pl.z<z1-.05),ins=alreadyIn||(!cls&&((pl.x>b.x-b.w/2-.1&&pl.x<b.x+b.w/2+.1&&pl.z>b.z-b.d/2-.1&&pl.z<z1+.15)||(Math.abs(pl.x-b.x)<dw/2+.55&&pl.z>=z1&&pl.z<z1+.85)));if(ins)inBld=b;b.open+=((ins?1:0)-b.open)*Math.min(1,dt*8);if(b.open<.005)b.open=0;else if(b.open>.995)b.open=1}
 if(!riding&&typeof HOME!=='undefined'&&tm>(typeof homeExitCooldown==='number'?homeExitCooldown:0)){
   if(HOME.canEnter('apto_ciudad').ok&&Math.abs(pl.x-(-28))<1.3&&pl.z>=-85.4&&pl.z<=-83.8){retPos={x:-28,z:-83.2};HOME.enterProperty('apto_ciudad')}
+  else if(inBld&&inBld.int&&inBld.int.id==='casa_barrio'&&S.home&&S.home.ownBarrio){
+    if(pl.x<=24.55&&pl.z>=11.2&&pl.z<=12.8){retPos={x:25.4,z:12.0};homeExitCooldown=tm+1.1;enterFloor('casa_bano')}
+    else if(pl.x>=31.45&&pl.z>=11.2&&pl.z<=12.8){
+      if(typeof PHYS!=='undefined'&&PHYS.hasHomeExpansion('casa_barrio')){retPos={x:30.6,z:12.0};homeExitCooldown=tm+1.1;enterFloor('casa_extra')}
+      else{homeExitCooldown=tm+2.5;toast('🛏️ Construye una ampliación en Mi Vivienda (Oficina PC) para abrir el Cuarto Extra.')}
+    }
+  }
 }
 const nd=distAt(pl.x,pl.z);if(nd!==curDist){curDist=nd;toast(`📍 ${DINFO[nd].n} — ${DINFO[nd].sub}`)}}
+else if((upFloor.id==='casa_bano'||upFloor.id==='casa_extra')&&tm>(typeof homeExitCooldown==='number'?homeExitCooldown:0)&&Math.abs(pl.x)<1.25&&pl.z>=3.15){homeExitCooldown=tm+1.2;exitFloor()}
 D+=((upFloor?6.4:inBld?6.75:9)-D)*Math.min(1,dt*5);CH+=((upFloor?5.6:inBld?6.0:8)-CH)*Math.min(1,dt*5);
 for(const n of NP){const sc=schedNP(n,h);const wantVis=!!sc.vis;if(!wantVis&&n.vis&&Math.hypot(n.px-pl.x,n.pz-pl.z)<28&&Math.hypot(n.px-(n.hx||n.px),n.pz-(n.hz||n.pz))>1.8){navStep(n,n.hx||n.px,n.hz||n.pz,1.9,dt);continue}n.vis=wantVis;n.sAct=sc.act;if(!n.vis)continue;const q=(n.L&&n.L.gl&&!sc.chase)?[n.L.gl.x,n.L.gl.z]:[sc.x,sc.z];
 if(!(n.at>tm&&(n.aa==='down'||n.aa==='fall')))navStep(n,q[0],q[1],sc.chase?2.8:1.8,dt);
@@ -300,7 +308,7 @@ ob.hidden=!txt;if(txt)ob.textContent=txt}
 draw();const hh=Math.floor(S.t/60),mm=Math.floor(S.t%60),wI=BLK?'⚡':RAIN>.25?'🌧️':(hh<6||hh>=19)?'🌙':(hh>=17)?'🌅':'☀️';
 $('mo').textContent=`💵 $${S.m}`;$('ti').textContent=`${wI} ${S.env&&S.env.temp?S.env.temp+'°C ':''}${dayN()} ${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}`;$('de').textContent=S.wanted>0?`🚨 Nv.${S.wanted} · $${S.fines}`:riding&&riding.t!=='bici'?`⛽ ${Math.round(S[FK(riding)])}% · $${S.debt}`:`📍 ${upFloor?upFloor.n.split('·')[0].trim():DINFO[curDist].n.split(' ')[0]} · $${S.debt}`;
 $('b1').style.width=S.h+'%';$('b2').style.width=S.e+'%';$('b3').style.width=S.y+'%';$('b4').style.width=clamp(S.hp,0,100)+'%';
-[['s1',S.h],['s2',S.e],['s3',S.y],['s4',S.hp]].forEach(([id,v])=>{const el=$(id);if(el&&el.classList)el.classList.toggle('low',v<25)});if(typeof PHYS!=='undefined')PHYS.smartHudTick()}
+[['s1',S.h],['s2',S.e],['s3',S.y],['s4',S.hp]].forEach(([id,v])=>{const el=$(id);if(el){if(el.classList)el.classList.toggle('low',v<25);if(el.style&&el.style.setProperty)el.style.setProperty('--p',Math.round(clamp(v,0,100)))}});if(typeof PHYS!=='undefined')PHYS.smartHudTick()}
 addEventListener('pointerdown',()=>{if(typeof AUDIO!=='undefined')AUDIO.unlock()},{passive:true});
 addEventListener('keydown',()=>{if(typeof AUDIO!=='undefined')AUDIO.unlock()},{passive:true});
 setInterval(save,4000);requestAnimationFrame(loop);

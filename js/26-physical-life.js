@@ -115,6 +115,10 @@ const PHYS={
   // =========================================================================
   capturePlayerPosition(){
     if(typeof pl==='undefined')return null;
+    if(typeof VH!=='undefined'){
+      S.vehPos=S.vehPos||{};
+      VH.forEach(v=>{if(v&&v.t)S.vehPos[v.t]={x:+v.x.toFixed(2),z:+v.z.toFixed(2),ax:v.ax||'x',dir:v.dir||1}});
+    }
     S.playerPos={
       x:+pl.x.toFixed(2),
       z:+pl.z.toFixed(2),
@@ -1082,6 +1086,52 @@ const PHYS={
     }
   },
 
+  hasHomeExpansion(propId){
+    const pid=propId||'casa_barrio';
+    const pr=S.homeSys&&S.homeSys.props&&S.homeSys.props[pid];
+    if(!pr)return false;
+    return (Array.isArray(pr.expansions)&&pr.expansions.length>0)||(Array.isArray(pr.rooms)&&pr.rooms.length>4);
+  },
+
+  syncSavedVehicles(){
+    if(typeof VH==='undefined'||!S.vehPos)return;
+    VH.forEach(v=>{
+      const sv=v&&v.t&&S.vehPos[v.t];
+      if(sv&&typeof sv.x==='number'&&typeof sv.z==='number'){
+        v.x=sv.x;v.z=sv.z;if(sv.ax)v.ax=sv.ax;if(sv.dir)v.dir=sv.dir;
+      }
+    });
+  },
+
+  parkOrSummonGarage(vehType){
+    if(typeof VH==='undefined')return {ok:false,msg:'Sin vehículos disponibles.'};
+    if(vehType==='moto'&&!S.moto)return {ok:false,msg:'Aún no has comprado una moto.'};
+    if(vehType==='car'&&!S.car)return {ok:false,msg:'Aún no has comprado un carro.'};
+    if(S.impound&&S.impound[vehType])return {ok:false,msg:`Tu ${vehType==='car'?'carro':'moto'} está incautado en la Comisaría.`};
+    let v=VH.find(x=>x.t===vehType);
+    if(!v){
+      if(vehType==='moto'&&typeof spawnMoto==='function')spawnMoto();
+      else if(vehType==='car'&&typeof spawnCar==='function')spawnCar();
+      v=VH.find(x=>x.t===vehType);
+    }
+    if(!v)return {ok:false,msg:'No se pudo ubicar el vehículo.'};
+    const slot={bici:{x:33.2,z:14.6},moto:{x:34.6,z:14.6},car:{x:36.4,z:14.8}}[vehType]||{x:35.0,z:14.6};
+    v.x=slot.x;v.z=slot.z;v.ax='x';v.dir=1;v.down=false;
+    S.vehPos=S.vehPos||{};S.vehPos[vehType]={x:v.x,z:v.z,ax:'x',dir:1};
+    save();
+    return {ok:true,msg:`🅿️ Tu ${v.n} quedó estacionado y guardado en tu Garaje Privado (${slot.x}, ${slot.z}).`};
+  },
+
+  openHomeGarageDlg(){
+    const owned=[['bici','🚲 Bicicleta (tuya)',1],['moto','🛵 Moto',!!S.moto],['car','🚗 Carro',!!S.car]].filter(x=>x[2]);
+    const vUnits=S.vehWorld&&S.vehWorld.units?Object.values(S.vehWorld.units).filter(u=>u.owner==='Jugador'):[];
+    const html=`<div class="card"><h4><span>🅿️ Garaje Privado · Barrio Sur</span><span>${owned.length + vUnits.length} vehículo(s)</span></h4>`
+      +`<div style="font-size:11.5px;color:var(--mut)">Tus vehículos comprados conservan su última posición al guardar/cargar. Desde aquí puedes guardarlos o traerlos a la marquesina junto a tu casa.</div>`
+      +owned.map(([t,lb])=>{const v=typeof VH!=='undefined'?VH.find(x=>x.t===t):null;return `<div style="padding:3px 0;border-bottom:1px solid var(--bd)"><b>${lb}</b> — ${v?`Ubicación (${Math.round(v.x)}, ${Math.round(v.z)})`:'Guardado'}</div>`}).join('')+`</div>`;
+    const ops=owned.map(([t,lb])=>[`🅿️ Guardar / Traer al Garaje: ${lb}`,()=>{const r=this.parkOrSummonGarage(t);toast(r.msg);this.openHomeGarageDlg();return ''}]);
+    show({n:'🅿️ Garaje Privado de Tu Casa',o:()=>ops},'Estaciona y resguarda tus vehículos junto a tu casa en Barrio Sur.',html);
+  },
+
   // Ticks de simulación
   tick(dt){
     // Convertir dt de tiempo real a minutos de juego aproximados (~1 min/s de simulación activa)
@@ -1111,5 +1161,6 @@ const PHYS={
 
 PHYS.ensure();
 if(S.intro&&S.playerPos)PHYS.restorePlayerPosition();
+PHYS.syncSavedVehicles();
 PHYS.syncHomeBuilding();
 PHYS.syncDoorCouriers();
