@@ -459,6 +459,7 @@ const BIZ_ECO={
     }
     biz.pendingOrders.push({qty,dueD:S.d+sup.deliveryDays,cost:total,sup:sup.n});
     biz.register.expenses+=total;
+    if(typeof VEH_WORLD!=='undefined')VEH_WORLD.dispatchLogisticsTruck(bizId,qty);
     save();
     return`🚚 Pedido enviado a ${sup.n}: ${qty} unidades (-$${total}). Llega el día ${S.d+sup.deliveryDays}.`;
   },
