@@ -311,3 +311,14 @@ Registro de verificación, incidencias corregidas y hoja de ruta para las próxi
   - **Teléfono CERO-TEL ciudadano** ([js/06-ui.js](./js/06-ui.js)): muestra avisos públicos generales, reportes ciudadanos y solo las terminales donde el jugador tiene autorización real.
   - **Propagación social diferenciada**: noticias confirmadas, rumores, opiniones y noticias falsas que no llegan automáticamente a todos los NPCs hasta propagarse (`spreadToNpc`).
 - **Verificación**: `verify_info_institutions.js` (**10/10** pruebas obligatorias) + `verify_npc_mind.js` (12/12) + `verify_objects_3d.js` (11/11) + `verify_infra_economy.js` (18/18) + `verify_v32_full.js` (10/10) + `verify_modules.js` (33 módulos) + `verify_phase1.js`.
+
+
+## 2026-12-06 — Rediseño UX: Mochila Visual Independiente, Interacciones Vivas 3D y Animaciones (`v3.7`)
+- **Mochila visual fuera del teléfono CERO-TEL** ([index.html](./index.html), [css/styles.css](./css/styles.css), [js/01-state.js](./js/01-state.js), [js/06-ui.js](./js/06-ui.js), [js/08-main.js](./js/08-main.js)):
+  - Se retiró la app «Inventario» de la pantalla principal de **CERO-TEL** y se añadió el botón dedicado `🎒` (`#bI`) en el HUD inferior derecho con contador en vivo (`#ibdg`) y atajo de teclado `I`.
+  - Nuevo diseño de **Mochila en cuadrícula visual** (`invDlg(cat)` + `invAction()`): barra de peso/espacio, pestañas de filtro (`Todo`, `Comida`, `Equipo`, `Docs y Ropa`) y tarjetas con botones directos (`Comer`/`Beber`/`Consumir`/`Equipar`/`Soltar`) que ejecutan animaciones 3D inmediatas.
+- **Interacciones modernas no bloqueantes (`#dlg.live-dock`)**:
+  - Las interacciones del mundo (NPCs, comercios, electrodomésticos, muebles, `UBOX`) ahora usan un dock flotante inferior con píldoras horizontales, atajos `1–6` y sin velo oscuro (`#scrim`), manteniendo la escena 3D 100% visible en tiempo real.
+- **Animaciones físicas 3D y diálogos vivos sobre los personajes**:
+  - `triggerActionVisuals()` orienta cara a cara al jugador y al NPC (`fx`/`fm`), reproduce animaciones acordes a cada acción (`talk`, `eat`, `drink`, `smoke`, `hammer`, `wave`, `cheer`, `punch`, `argue`) y proyecta lo que dice el NPC en globos de diálogo 3D multilínea (`bub()` mejorado con cola y ajuste de línea) sobre su cabeza en tiempo real.
+- **Verificación**: `verify_ux_v37.js` + suites de regresión (`verify_info_institutions.js`, `verify_npc_mind.js`, `verify_objects_3d.js`, `verify_infra_economy.js`, `verify_v32_full.js`, `verify_modules.js`, `verify_phase1.js`).

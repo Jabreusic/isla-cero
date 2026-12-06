@@ -83,7 +83,18 @@ for(const v of TR){
   // Estacionar en la bahía destino libre al llegar
   if(!(v.parkCd>tm)&&!(v.hold>0)&&v.pkGoal&&!v.pkGoal.occ&&v.ax===v.pkGoal.lane.ax&&v.laneC===v.pkGoal.lane.c){const targetP=v.ax==='x'?v.pkGoal.x:v.pkGoal.z;if(Math.abs(v.pos-targetP)<2.2){parkVeh(v,v.pkGoal);continue}}
   if(!riding&&!upFloor){const hx=(v.ax==='z'?v.wd:v.len)/2+.4,hz=(v.ax==='z'?v.len:v.wd)/2+.4,px=pl.x-v.x,pz=pl.z-v.z;if(Math.abs(px)<hx&&Math.abs(pz)<hz){if(hx-Math.abs(px)<hz-Math.abs(pz))pl.x=v.x+Math.sign(px||1)*hx;else pl.z=v.z+Math.sign(pz||1)*hz}}}}
-function bub(t,x,by,s){ctx.font=`700 ${Math.max(8,s*.4)}px system-ui`;const tw=ctx.measureText(t).width+8;ctx.textAlign='center';ctx.fillStyle='#fff';ctx.strokeStyle=OL;ctx.lineWidth=1.5;ctx.fillRect(x-tw/2,by-s*.5,tw,s*.6);ctx.strokeRect(x-tw/2,by-s*.5,tw,s*.6);ctx.fillStyle=OL;ctx.fillText(t,x,by-s*.07)}
+function bub(t,x,by,s){const fs=Math.max(9.5,Math.min(15,s*.42));ctx.font=`700 ${fs}px system-ui`;
+  const words=String(t||'').split(/\s+/),lines=[];let curL='';
+  for(const w of words){const nxt=curL?curL+' '+w:w;if(nxt.length>34&&curL){lines.push(curL);curL=w;if(lines.length>=2)break}else curL=nxt}
+  if(curL&&lines.length<2)lines.push(curL);
+  if(!lines.length)return;
+  const lh=fs*1.28,padX=9,padY=5;
+  const tw=Math.max(...lines.map(l=>ctx.measureText(l).width))+padX*2,th=lines.length*lh+padY*2;
+  const bx=x-tw/2,top=by-th-5;
+  ctx.textAlign='center';ctx.fillStyle='rgba(255,255,255,.96)';ctx.strokeStyle=OL;ctx.lineWidth=1.6;
+  ctx.beginPath();if(ctx.roundRect)ctx.roundRect(bx,top,tw,th,7);else ctx.rect(bx,top,tw,th);ctx.fill();ctx.stroke();
+  ctx.beginPath();ctx.moveTo(x-5,top+th-1);ctx.lineTo(x,top+th+6);ctx.lineTo(x+5,top+th-1);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.fillStyle='#0f172a';lines.forEach((l,i)=>ctx.fillText(l,x,top+padY+fs*(.88)+i*lh))}
 // ---------- Render de interiores 3D (diorama de cartón sin cortes) ----------
 function room(b,f,night){const x0=b.x-b.w/2,x1=b.x+b.w/2,z0=b.z-b.d/2,z1=Math.min(b.z+b.d/2,CZ0-.75),h=b.h,wc=b.int.wc;
 const b0=PJ(x0,0,z0),b1=PJ(x1,0,z0),b2=PJ(x1,h,z0),b3=PJ(x0,h,z0);if(!b0||!b1||!b2||!b3)return;
@@ -326,8 +337,8 @@ if(sc.prot&&Math.hypot(n.px-(-13.2),n.pz-(-8.8))<1.8&&tm>protCd){protCd=tm+22;S.
 if(sc.chase&&Math.hypot(n.px-pl.x,n.pz-pl.z)<2.3&&!cur){shout(n,'¡Ey! Hoy es viernes, hablemos.',2);fridayDlg()}}
 AM.forEach((a,i)=>{const sc=schedAM(a,h,i);const wantVis=!!sc.vis;if(!wantVis&&a.vis&&Math.hypot(a.x-pl.x,a.z-pl.z)<28&&Math.hypot(a.x-(a.hx||a.x),a.z-(a.hz||a.z))>1.8){navStep(a,a.hx||a.x,a.hz||a.z,1.7,dt);return}a.vis=wantVis;if(!a.vis)return;if(sc.sit!==undefined&&!(a.L&&a.L.gl))a.t=sc.sit?'sit':'stand';const q=(a.L&&a.L.gl)?[a.L.gl.x,a.L.gl.z]:(sc.x!==undefined?[sc.x,sc.z]:(a.pts?a.pts[Math.floor(S.t/(a.int||60))%a.pts.length]:[a.x,a.z]));
 if(!(a.at>tm&&(a.aa==='down'||a.aa==='fall')))navStep(a,q[0],q[1],a.sp||1.4,dt);if(typeof NPC_COH!=='undefined')NPC_COH.updateNpcState(a)});trf(dt)}
-tgt=cur||riding?null:near();$('bA').textContent=riding?'Bajar':tgt?(tgt.veh?(tgt.down?'Levantar: ':tgt.t==='bici'?'Subir: ':'Vehículo: '):'')+tgt.n.split(',')[0]:'Acción';$('bA').style.opacity=(tgt||riding)?1:.55;if($('bA').classList)$('bA').classList.toggle('hot',!!(tgt&&!riding));document.body.classList.toggle('riding',!!riding);$('kh').textContent=riding?'A/D Girar · W/S Acel/Freno · K Motor · Q/R Marchas · E Bajar':'WASD Mover · E Acción · M Teléfono · Shift Correr';{const g=$('gp');g.hidden=!riding;if(riding)g.textContent=gpText();const cb=$('cqcBar');if(cb)cb.hidden=!((CQC||(typeof COMBAT!=='undefined'&&(COMBAT.live.active||COMBAT.equippedWeapon())))&&!cur&&!riding)}
-{const ob=$('ob'),u=S.msgs.some(m=>m.u);$('bdg').hidden=!u;
+tgt=cur||riding?null:near();$('bA').textContent=riding?'Bajar':tgt?(tgt.veh?(tgt.down?'Levantar: ':tgt.t==='bici'?'Subir: ':'Vehículo: '):'')+tgt.n.split(',')[0]:'Acción';$('bA').style.opacity=(tgt||riding)?1:.55;if($('bA').classList)$('bA').classList.toggle('hot',!!(tgt&&!riding));document.body.classList.toggle('riding',!!riding);$('kh').textContent=riding?'A/D Girar · W/S Acel/Freno · K Motor · Q/R Marchas · E Bajar':'WASD Mover · E Acción · I Mochila · M Teléfono · Shift Correr';{const g=$('gp');g.hidden=!riding;if(riding)g.textContent=gpText();const cb=$('cqcBar');if(cb)cb.hidden=!((CQC||(typeof COMBAT!=='undefined'&&(COMBAT.live.active||COMBAT.equippedWeapon())))&&!cur&&!riding)}
+{const ob=$('ob'),u=S.msgs.some(m=>m.u);$('bdg').hidden=!u;const ib=$('ibdg');if(ib){ib.hidden=!S.inv.length;if(S.inv.length)ib.textContent=String(S.inv.length)}
 const txt=S.jail>0?`🚔 Bajo custodia (${S.jail}h) — Paga fianza, llama a un contacto o trabaja en celda`:S.wanted>0?`🚨 Buscado por Policía (Nv.${S.wanted}) — Escóndete en callejón o local`:S.inj?`🩹 Herido (${S.inj}) — Ve a Botica de Doña Milagros o Clínica Consorcio`:S.ill?`🤒 Con ${S.ill} — Pasa por la Botica de Barrio Sur o Clínica`:S.task?`🎯 ${S.task.t} (+$${S.task.pay})`:S.bill>0?`⚡ Recibo Consorcio Cero pendiente: $${S.bill} (abre 📱)`:((S.d-1)%7===4&&S.debt>0&&S.paidW<40)?`⚠️ Viernes de cobro: abona $40 a Mikey`:S.y<25?`🧼 Higiene baja: pasa por la Ducha pública o compra jabón a Yeyo`:!S.job?`🔧 Entra al Taller de Chino y pide trabajo`:S.rent<S.d?`🏠 Junta $60 para alquilar tu cuarto en Casa de cuartos`:'';
 ob.hidden=!txt;if(txt)ob.textContent=txt}
 draw();const hh=Math.floor(S.t/60),mm=Math.floor(S.t%60),wI=BLK?'⚡':RAIN>.25?'🌧️':(hh<6||hh>=19)?'🌙':(hh>=17)?'🌅':'☀️';

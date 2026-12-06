@@ -166,28 +166,86 @@ function clothCatalogDlg(fromPhone){
     if(fromPhone&&!canEq&&S.ownedOutfits.length>1)ops.push(['🏠 Cambiarte de ropa (ve a tu vivienda o tienda física)',()=>{return 'No puedes cambiarte de atuendo en medio de la calle. Pasa por el armario de tu vivienda o por un probador en Empeño El Gato / Hotel Sol Dorado.'}]);
     ops.push([fromPhone?'← Volver a CERO-TEL':'← Volver',()=>{fromPhone?menu('home'):invDlg();return ''}]);return ops}};
   show(o,body,html)}
-function invDlg(){const cap=invCap(),wNow=invW(),wMx=maxW(),of=OUTFITS[S.outfit||0]||OUTFITS[0],bgN=S.bag==='grande'?'Mochila XL (12 esp / 24kg)':S.bag==='peq'?'Mochila urbana (8 esp / 14kg)':'Solo bolsillos (4 esp / 6kg)';
-  const docs=[S.idDoc?'✅ Cédula Insular':'⬜ Sin Cédula',S.lic?'✅ Licencia de Conducir':'⬜ Sin Licencia',S.perm?'✅ Permiso Comercio Legal':'⬜ Sin Permiso'];
-  const ownedNames=S.ownedOutfits.map(i=>(OUTFITS[i]||OUTFITS[0]).n);
-  const body=`Carga: ${bgN}\nEspacio: ${S.inv.length}/${cap} · Peso: ${wNow}/${wMx} kg\nRopa equipada: ${of.n} (tuyas: ${ownedNames.join(', ')}) · Rostro: ${S.mask?'Cubierto 🎭':'Descubierto'}\nDocumentos: ${docs.join(' · ')}\nObjetos: ${S.inv.length?S.inv.map(id=>(ITEMS[id]||{n:id}).n).join(', '):'vacío'}`;
+function invAction(act,arg,cat){
+  if(act==='tab'){invDlg(arg||'all');return}
+  if(act==='mask'){toast(toggleMask());if(typeof anm==='function')anm(pl,'wave',1.1);invDlg(cat);return}
+  if(act==='use'){
+    const id=arg,it=ITEMS[id];if(!it)return;
+    if(id==='powerbank'){const i=S.inv.indexOf(id);if(i>=0){S.inv.splice(i,1);S.phone.bat=Math.min(100,(S.phone.bat||0)+65);toast(`🔋 Batería recargada al ${Math.round(S.phone.bat)}%.`)}}
+    else if(id==='botiquin'){const i=S.inv.indexOf(id);if(i>=0){S.inv.splice(i,1);S.hp=Math.min(100,S.hp+45);if(S.inj==='golpe')S.inj='';toast('🩹 Usaste el botiquín (+45 salud).')}}
+    else if(it.food){toast(eatFood(id,S.inv));if(typeof anm==='function')anm(pl,/agua|refresco|cafe|jugo|coco|leche|cerveza|ron/i.test(id)?'drink':'eat',1.8)}
+    else if(it.vice){toast(useVice(id));if(typeof anm==='function')anm(pl,/cig|vape|tabaco|puro/i.test(id)?'smoke':'drink',2.0)}
+    else if(it.weap){toast(equipWeapon(S.weapon===id?'':id));if(typeof anm==='function')anm(pl,'wave',.9)}
+    else if(id==='pasamontanas'){toast(toggleMask())}
+    else toast(`${it.n}: listo para usar en su estación o interacción.`);
+    invDlg(cat);return;
+  }
+  if(act==='drop'){
+    const i=S.inv.indexOf(arg);
+    if(i>=0&&arg!=='papeles'&&arg!=='pasamontanas'){
+      S.inv.splice(i,1);
+      if(S.weapon===arg&&!S.inv.includes(arg))S.weapon='';
+      toast(`🗑️ Soltaste ${(ITEMS[arg]||{n:arg}).n}.`);
+    }
+    invDlg(cat);return;
+  }
+}
+function invDlg(cat){
+  const curCat=cat||'all',cap=invCap(),wNow=invW(),wMx=maxW(),of=OUTFITS[S.outfit||0]||OUTFITS[0];
+  const bgN=S.bag==='grande'?'Mochila XL':S.bag==='peq'?'Mochila urbana':'Bolsillos';
+  const docs=[S.idDoc?'✅ Cédula Insular':'⬜ Sin Cédula',S.lic?'✅ Licencia de Conducir':'⬜ Sin Licencia',S.perm?'✅ Permiso Comercio':'⬜ Sin Permiso'];
   const vc=S.vices||{drunk:0,nic:0,alc:0,craving:0};
-  const vTxt=`Alcohol: ${Math.round(vc.drunk||0)}% · Dep. Nicotina: ${Math.round(vc.nic||0)}% · Dep. Alcohol: ${Math.round(vc.alc||0)}%${vc.craving>=50?' · ⚠️ Ansiedad/Mono':''}`;
-  const html=`<div class="card"><h4><span>🎒 ${esc(bgN)}</span><span>${S.inv.length}/${cap} · ${wNow}/${wMx}kg</span></h4><div class="mbar"><span style="width:${clamp(wNow/wMx*100,2,100)}%;background:${wNow>wMx*.85?'#f43f5e':'#38bdf8'}"></span></div><div style="margin-top:6px">${S.inv.length?S.inv.map(id=>{const it=ITEMS[id]||{n:id,w:.5};const fr=it.food&&it.perish?` · ${Math.round(S.foodFresh[id]!==undefined?S.foodFresh[id]:100)}%`:'';return `<span class="pill">${esc(it.n)} (${it.w}kg${fr})</span>`}).join(''):'<span style="color:var(--mut)">Bolsillos vacíos</span>'}</div></div>`
-    +`<div class="card"><h4><span>🪪 Documentos, Arma y Estado</span><span>${S.mask?'🎭 Cubierto':'👤 Normal'}</span></h4><div>${docs.map(d=>`<span class="pill">${d}</span>`).join('')}</div><div style="margin-top:5px;color:var(--mut)">Ropa: <b>${esc(of.n)}</b> · Arma CQC: <b>${S.weapon&&ITEMS[S.weapon]?esc(ITEMS[S.weapon].n):'Puños'}</b><br>${esc(vTxt)}</div></div>`;
-  const o={n:'🎒 Inventario, Crafteo y Ropa',o:()=>{const ops=[];
-    if(typeof craftDlg==='function')ops.push(['📋 Consultar Recetas y Planos (solo consulta · requiere estación física)',()=>{craftDlg('cook','phone');return ''}]);
-    if(S.inv.includes('pasamontanas'))ops.push([S.mask?'👤 Descubrir rostro':'🎭 Cubrir rostro (pañuelo)',()=>{toast(toggleMask());invDlg();return ''}]);
-    if(S.inv.includes('powerbank'))ops.push(['🔋 Usar Cargador Portátil (+65% batería CERO-TEL)',()=>{const i=S.inv.indexOf('powerbank');if(i>=0){S.inv.splice(i,1);S.phone.bat=Math.min(100,(S.phone.bat||0)+65);toast(`🔋 Batería recargada al ${Math.round(S.phone.bat)}%.`)}invDlg();return ''}]);
-    if(S.inv.includes('botiquin'))ops.push(['🩹 Usar Botiquín (+45 salud, alivia golpe)',()=>{const i=S.inv.indexOf('botiquin');if(i>=0){S.inv.splice(i,1);S.hp=Math.min(100,S.hp+45);if(S.inj==='golpe')S.inj=''}invDlg();return ''}]);
-    const foods=[...new Set(S.inv.filter(id=>ITEMS[id]&&ITEMS[id].food))];
-    foods.forEach(id=>{const it=ITEMS[id];ops.push([`🍽️ Comer/Tomar: ${it.n}`,()=>{toast(eatFood(id,S.inv));invDlg();return ''}])});
-    const vices=[...new Set(S.inv.filter(id=>ITEMS[id]&&ITEMS[id].vice))];
-    vices.forEach(id=>{const it=ITEMS[id];ops.push([`Consumir: ${it.n}`,()=>{toast(useVice(id));invDlg();return ''}])});
-    const weaps=[...new Set(S.inv.filter(id=>ITEMS[id]&&ITEMS[id].weap))];
-    weaps.forEach(id=>{const it=ITEMS[id];ops.push([S.weapon===id?`Guardar ${it.n}`:`🏏 Equipar ${it.n}`,()=>{toast(equipWeapon(S.weapon===id?'':id));invDlg();return ''}])});
-    ops.push([`🛍️ Guardarropa y Catálogo de Ropa (${S.ownedOutfits.length}/${OUTFITS.length})`,()=>{clothCatalogDlg(true);return ''}]);
-    S.inv.forEach((id,i)=>{const it=ITEMS[id]||{n:id};if(id!=='papeles'&&id!=='pasamontanas')ops.push([`🗑️ Soltar: ${it.n}`,()=>{S.inv.splice(i,1);if(S.weapon===id&&!S.inv.includes(id))S.weapon='';invDlg();return ''}])});
-    ops.push(['← Volver al Teléfono',()=>{menu();return ''}]);return ops}};
+  const vTxt=`Alcohol: ${Math.round(vc.drunk||0)}% · Nicotina: ${Math.round(vc.nic||0)}%${vc.craving>=50?' · ⚠️ Ansiedad':''}`;
+  const counts={};S.inv.forEach(id=>{counts[id]=(counts[id]||0)+1});
+  const itemIcon=(id,it)=>{
+    if(it.food)return /agua|refresco|cafe|jugo|coco|leche/i.test(id)?'🥤':'🍽️';
+    if(it.vice)return /cig|vape|tabaco|puro/i.test(id)?'🚬':'🍺';
+    if(it.weap)return '🏏';
+    if(id==='botiquin'||/med|pastill/i.test(id))return '🩹';
+    if(id==='powerbank'||/usb|chip|rad/i.test(id))return '🔋';
+    if(id==='pasamontanas')return '🎭';
+    if(/llave|ganzua|destorn|alicat|martill|herram/i.test(id))return '🔧';
+    return '📦';
+  };
+  const itemCat=(id,it)=>{
+    if(it.food)return 'food';
+    if(it.weap||it.vice||id==='powerbank'||id==='botiquin'||id==='pasamontanas')return 'equip';
+    return 'misc';
+  };
+  const uniqIds=Object.keys(counts);
+  const filtered=uniqIds.filter(id=>{
+    if(curCat==='all')return true;
+    const it=ITEMS[id]||{n:id,w:.5};
+    if(curCat==='food')return !!it.food;
+    if(curCat==='equip')return itemCat(id,it)==='equip'||itemCat(id,it)==='misc';
+    return false;
+  });
+  const tabs=[['all',`📦 Todo (${S.inv.length})`],['food','🍽️ Comida'],['equip','🛠️ Equipo'],['docs','🪪 Docs y Ropa']];
+  const tabHtml=`<div class="inv-tabs">${tabs.map(([k,lb])=>`<button type="button" class="inv-tab${curCat===k?' on':''}" onclick="invAction('tab','${k}')">${lb}</button>`).join('')}</div>`;
+  let cardsHtml='';
+  if(curCat!=='docs'){
+    if(filtered.length){
+      cardsHtml=`<div class="inv-grid">`+filtered.map(id=>{
+        const it=ITEMS[id]||{n:id,w:.5},cnt=counts[id],ic=itemIcon(id,it);
+        const fr=it.food&&it.perish?` · ${Math.round(S.foodFresh[id]!==undefined?S.foodFresh[id]:100)}% fresco`:'';
+        const isEq=S.weapon===id||(id==='pasamontanas'&&S.mask);
+        const canUse=!!(it.food||it.vice||it.weap||id==='powerbank'||id==='botiquin'||id==='pasamontanas');
+        const useLbl=it.food?(/agua|refresco|cafe|jugo|coco/i.test(id)?'Beber':'Comer'):it.vice?'Consumir':it.weap?(S.weapon===id?'Guardar':'Equipar'):id==='pasamontanas'?(S.mask?'Quitar':'Poner'):'Usar';
+        const canDrop=id!=='papeles'&&id!=='pasamontanas';
+        return `<div class="inv-card${isEq?' eq':''}"><div class="ic-top"><span class="ic-em">${ic}</span><span class="ic-nm">${esc(it.n)}${cnt>1?` ×${cnt}`:''}</span></div><div class="ic-meta">${it.w}kg${fr}${isEq?' · ✅ Activo':''}</div><div class="inv-acts">${canUse?`<button type="button" class="pri" onclick="invAction('use','${id}','${curCat}')">${useLbl}</button>`:''}${canDrop?`<button type="button" class="dng" onclick="invAction('drop','${id}','${curCat}')">Soltar</button>`:''}</div></div>`;
+      }).join('')+`</div>`;
+    }else{
+      cardsHtml=`<div class="card" style="text-align:center;color:var(--mut);padding:16px">🎒 No hay objetos en esta categoría.</div>`;
+    }
+  }
+  const docsHtml=`<div class="card"><h4><span>🪪 Documentos, Ropa y Estado</span><span>${S.mask?'🎭 Cubierto':'👤 Normal'}</span></h4><div>${docs.map(d=>`<span class="pill">${d}</span>`).join('')}</div><div style="margin-top:6px;color:var(--mut);font-size:11.5px">Ropa equipada: <b>${esc(of.n)}</b> (${S.ownedOutfits.length}/${OUTFITS.length}) · Arma CQC: <b>${S.weapon&&ITEMS[S.weapon]?esc(ITEMS[S.weapon].n):'Puños'}</b><br>${esc(vTxt)}</div></div>`;
+  const html=`<div class="card"><h4><span>🎒 ${esc(bgN)}</span><span>${S.inv.length}/${cap} esp · ${wNow}/${wMx} kg</span></h4><div class="mbar"><span style="width:${clamp(wNow/wMx*100,2,100)}%;background:${wNow>wMx*.85?'#f43f5e':'#38bdf8'}"></span></div></div>`
+    +tabHtml+cardsHtml+(curCat==='docs'||curCat==='all'?docsHtml:'');
+  const body=`Mochila (${bgN}): ${S.inv.length}/${cap} espacios · ${wNow}/${wMx} kg`;
+  const o={n:'🎒 Mi Mochila e Inventario',invModal:1,o:()=>{const ops=[];
+    if(typeof craftDlg==='function')ops.push(['📋 Recetas y Planos',()=>{craftDlg('cook','inv');return ''}]);
+    ops.push([`🛍️ Guardarropa (${S.ownedOutfits.length}/${OUTFITS.length})`,()=>{clothCatalogDlg(!canChangeClothesHere());return ''}]);
+    return ops}};
   show(o,body,html)}
 const save=()=>{try{if(typeof PHYS!=='undefined'&&PHYS.capturePlayerPosition)PHYS.capturePlayerPosition();S.saveVersion=2;const raw=JSON.stringify(S);localStorage.setItem('islacero2',raw);try{localStorage.setItem('islacero2_bak',raw)}catch(e2){}}catch(e){}};
 const DAYS=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'],dayN=()=>DAYS[(S.d-1)%7];
