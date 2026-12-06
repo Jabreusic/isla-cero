@@ -498,12 +498,433 @@ const WSD={
 
   openAuditDlg(){
     const au=this.auditWorld();
+    const iau=this.INT?this.INT.auditAllInteriors():{interiorsCount:0,objectsCount:0,conflictsCount:0};
     const st=this.districtStats();
     const rows=Object.values(st).map(d=>`<div style="display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid var(--bd)"><span><b>${esc(d.name)}</b></span><span>${d.entities} edif · ${d.available} libres · ${d.protected} prot.</span></div>`).join('');
-    const html=`<div class="card"><h4><span>🗺️ World Spatial Director · Auditoría</span><span>${au.conflictsCount===0?'✅ 0 Conflictos':'⚠️ '+au.conflictsCount+' Conflictos'}</span></h4>${rows}`
-      +`<div style="margin-top:6px;font-size:11px;color:var(--mut)">Total registrados: <b>${au.totalEntities}</b> edificios · <b>${au.totalParcels}</b> parcelas · <b>${au.protectedZones}</b> zonas protegidas.</div></div>`;
-    show({n:'🗺️ Planificación Urbana · Isla Cero',o:()=>[['← Cerrar',()=>{closeDlg();return ''}]]},'Registro espacial centralizado de los 4 distritos, parcelas, parques y red vial.',html);
+    const html=`<div class="card"><h4><span>🗺️ World Spatial Director · Auditoría</span><span>${au.conflictsCount===0&&iau.conflictsCount===0?'✅ 0 Conflictos':'⚠️ '+(au.conflictsCount+iau.conflictsCount)+' Conflictos'}</span></h4>${rows}`
+      +`<div style="margin-top:6px;font-size:11px;color:var(--mut)">Exterior: <b>${au.totalEntities}</b> edificios · <b>${au.totalParcels}</b> parcelas.<br>Interiores: <b>${iau.interiorsCount}</b> planos · <b>${iau.objectsCount}</b> objetos · <b>${iau.conflictsCount}</b> conflictos.</div></div>`;
+    show({n:'🗺️ Planificación Urbana e Interiores',o:()=>[['← Cerrar',()=>{closeDlg();return ''}]]},'Registro espacial centralizado de los 4 distritos y todos los interiores.',html);
+  },
+
+  // =========================================================================
+  // EXTENSIÓN: SISTEMA DE CELDAS, PARCELAS Y PLANIFICACIÓN ESPACIAL DE INTERIORES
+  // =========================================================================
+  INT:{
+    interiors:{},
+    _inited:false,
+
+    ensure(){
+      const sp=WSD.ensure();
+      if(!sp.interiors||typeof sp.interiors!=='object')sp.interiors={};
+      if(!this._inited){
+        this._inited=true;
+        this.syncExistingInteriors();
+        this.restoreSavedInteriors();
+      }
+      return sp.interiors;
+    },
+
+    // Construye cuadrícula local de celdas (1m x 1m) para un interior
+    buildCells(intRec){
+      const cells={};
+      const hw=intRec.w/2,hd=intRec.d/2;
+      const cols=Math.max(1,Math.floor(intRec.w)),rows=Math.max(1,Math.floor(intRec.d));
+      for(let ix=0;ix<cols;ix++){
+        for(let iz=0;iz<rows;iz++){
+          const lx=-hw+ix+0.5,lz=-hd+iz+0.5;
+          const room=intRec.rooms.find(rm=>lx>=rm.x0&&lx<=rm.x1&&lz>=rm.z0&&lz<=rm.z1);
+          const cid=`c_${ix}_${iz}`;
+          cells[cid]={
+            id:cid,cx:ix,cz:iz,x:+lx.toFixed(2),z:+lz.toFixed(2),w:1,d:1,
+            roomId:room?room.id:'principal',
+            surface:intRec.surface||'tile',
+            status:'libre',
+            objectIds:[]
+          };
+        }
+      }
+      intRec.cells=cells;
+      this.refreshCellStates(intRec);
+    },
+
+    refreshCellStates(intRec){
+      for(const c of Object.values(intRec.cells)){
+        const cBox={x0:c.x-0.5,x1:c.x+0.5,z0:c.z-0.5,z1:c.z+0.5};
+        c.objectIds=[];
+        c.status='libre';
+        // Paredes internas bloquean la celda
+        if(intRec.walls.some(w=>WSD.boxesOverlap(cBox,w,-0.02))){c.status='bloqueada';continue}
+        // Zona de puerta es transitable obligatoria (restringida para muebles)
+        if(intRec.doors.some(dr=>WSD.boxesOverlap(cBox,dr.clearanceBox,-0.02))){c.status='transitable'}
+      }
+      for(const obj of Object.values(intRec.objects)){
+        for(const c of Object.values(intRec.cells)){
+          const cBox={x0:c.x-0.5,x1:c.x+0.5,z0:c.z-0.5,z1:c.z+0.5};
+          if(WSD.boxesOverlap(cBox,obj.bounds,-0.05)){
+            c.status='ocupada';
+            c.objectIds.push(obj.id);
+          }
+        }
+      }
+    },
+
+    makeInteractBox(x,z,w,d,rot,dist){
+      const r=(((rot||0)%360)+360)%360;
+      const idist=dist!==undefined?dist:0.75;
+      if(idist<=0)return null;
+      if(r===180)return {x0:x-w/2+0.1,x1:x+w/2-0.1,z0:z-d/2-idist,z1:z-d/2};
+      if(r===90)return {x0:x+w/2,x1:x+w/2+idist,z0:z-d/2+0.1,z1:z+d/2-0.1};
+      if(r===270)return {x0:x-w/2-idist,x1:x-w/2,z0:z-d/2+0.1,z1:z+d/2-0.1};
+      return {x0:x-w/2+0.1,x1:x+w/2-0.1,z0:z+d/2,z1:z+d/2+idist}; // Frente (+Z)
+    },
+
+    registerInterior(cfg){
+      const w=Number(cfg.w)||8,d=Number(cfg.d)||6,h=Number(cfg.h)||3.4;
+      const hw=w/2,hd=d/2;
+      const rooms=(cfg.rooms&&cfg.rooms.length)?cfg.rooms:[{id:'principal',name:'Espacio Principal',zone:cfg.zone||'general',x0:-hw,x1:hw,z0:-hd,z1:hd}];
+      const doors=(cfg.doors&&cfg.doors.length)?cfg.doors:[{id:'door_main',x:0,z:hd,w:cfg.dw||1.8,clearanceBox:{x0:-(cfg.dw||1.8)/2-0.25,x1:(cfg.dw||1.8)/2+0.25,z0:hd-1.35,z1:hd+0.2}}];
+      const rec={
+        id:cfg.id,
+        buildingId:cfg.buildingId||`bld_${cfg.id}`,
+        name:cfg.name||cfg.id,
+        category:cfg.category||'general',
+        w:+w.toFixed(2),d:+d.toFixed(2),h:+h.toFixed(2),
+        originX:cfg.originX||0,originZ:cfg.originZ||0,
+        orientation:cfg.orientation||0,
+        surface:cfg.surface||'tile',
+        rooms,
+        walls:(cfg.walls||[]).map(wl=>Array.isArray(wl)?{x0:wl[0],z0:wl[1],x1:wl[2],z1:wl[3]}:wl),
+        doors,
+        cells:{},
+        objects:{},
+        reservations:{}
+      };
+      this.interiors[rec.id]=rec;
+      this.buildCells(rec);
+      return rec;
+    },
+
+    syncExistingInteriors(){
+      // 1. Edificios walk-in en B (coordenadas locales respecto a b.x, b.z)
+      if(typeof B!=='undefined'){
+        for(const b of B){
+          if(!b||!b.int||!b.int.id)continue;
+          const rec=this.registerInterior({
+            id:`int_${b.int.id}`,
+            buildingId:b.wsdId||`bld_${b.int.id}`,
+            name:b.n||b.int.id,
+            category:WSD.inferCategory(b).cat,
+            w:b.w,d:b.d,h:b.h,originX:b.x,originZ:b.z,
+            surface:b.int.fl||'tile',dw:b.int.dw||1.8
+          });
+          (b.int.st||[]).forEach((s,idx)=>{
+            if(s.k==='door'||s.k==='stairs')return;
+            const lx=+(s.x-b.x).toFixed(2),lz=+(s.z-b.z).toFixed(2);
+            const ow=Math.max(0.4,Number(s.w)||1),od=Math.max(0.4,Number(s.d)||0.8),oh=Math.max(0.3,Number(s.h)||0.9);
+            const oid=s.decorUid||`${rec.id}_obj_${idx+1}`;
+            const bounds=WSD.boxFromCenter(lx,lz,ow,od,0);
+            rec.objects[oid]={
+              id:oid,name:s.n||s.k||'Objeto',category:s.k||'mueble',subcategory:s.k||'general',
+              x:lx,z:lz,w:ow,d:od,h:oh,rotation:0,roomId:'principal',support:'piso',
+              interactDist:0.6,interactBox:this.makeInteractBox(lx,lz,ow,od,0,0.6),
+              bounds,functional:true,reservedBy:''
+            };
+          });
+          this.refreshCellStates(rec);
+        }
+      }
+      // 2. Plantas interiores en FLOORS
+      if(typeof FLOORS!=='undefined'){
+        for(const [fid,fl] of Object.entries(FLOORS)){
+          const rooms=(fl.zones||[]).map((z,i)=>({id:`rm_${i+1}`,name:z.lb||`Zona ${i+1}`,zone:(z.lb||'general').toLowerCase(),x0:z.x,x1:z.x+z.w,z0:z.z,z1:z.z+z.d}));
+          const rec=this.registerInterior({
+            id:`fl_${fid}`,buildingId:`floor_${fid}`,name:fl.n||fid,category:'interior',
+            w:fl.w,d:fl.d,h:fl.h,originX:0,originZ:0,rooms,walls:fl.walls||[],dw:1.8
+          });
+          (fl.st||[]).forEach((s,idx)=>{
+            if(s.k==='door'||s.k==='stairs')return;
+            const ow=Math.max(0.4,Number(s.w)||1),od=Math.max(0.4,Number(s.d)||0.8),oh=Math.max(0.3,Number(s.h)||0.9);
+            const oid=`${rec.id}_obj_${idx+1}`;
+            const bounds=WSD.boxFromCenter(s.x,s.z,ow,od,0);
+            const rm=rec.rooms.find(r=>s.x>=r.x0&&s.x<=r.x1&&s.z>=r.z0&&s.z<=r.z1);
+            rec.objects[oid]={
+              id:oid,name:s.n||s.k||'Objeto',category:s.k||'mueble',subcategory:s.k||'general',
+              x:+s.x.toFixed(2),z:+s.z.toFixed(2),w:ow,d:od,h:oh,rotation:0,
+              roomId:rm?rm.id:'principal',support:'piso',interactDist:0.6,
+              interactBox:this.makeInteractBox(s.x,s.z,ow,od,0,0.6),
+              bounds,functional:true,reservedBy:''
+            };
+          });
+          this.refreshCellStates(rec);
+        }
+      }
+    },
+
+    // --- Validación obligatoria de colocación interior (13 pasos) ---
+    validateObjectPlacement(intId,req){
+      this.ensure();
+      const rec=this.interiors[intId];
+      if(!rec)return {ok:false,code:'interior_not_found',reason:`Interior ${intId} no registrado.`};
+      const r=req||{};
+      const rot=(((r.rotation||0)%360)+360)%360;
+      const swap=(rot===90||rot===270);
+      const w=Number(swap?r.d:r.w)||1,d=Number(swap?r.w:r.d)||0.8,h=Number(r.h)||0.9;
+      if(w<=0||d<=0||h<=0)return {ok:false,code:'invalid_dimensions',reason:'El objeto debe tener dimensiones válidas (>0).'};
+      if(h>rec.h-0.1)return {ok:false,code:'exceeds_height',reason:`Altura (${h}m) excede el techo (${rec.h}m).`};
+
+      const hw=rec.w/2-0.15,hd=rec.d/2-0.15;
+      const bounds=WSD.boxFromCenter(r.x,r.z,w,d,0);
+      // 1. Dentro de límites del interior
+      if(bounds.x0<-hw||bounds.x1>hw||bounds.z0<-hd||bounds.z1>hd){
+        return {ok:false,code:'out_of_interior',reason:'El objeto se sale de los muros exteriores del interior.'};
+      }
+      // 2. No atravesar paredes/divisiones internas
+      for(const wl of rec.walls){
+        if(WSD.boxesOverlap(bounds,wl,0.04)){
+          return {ok:false,code:'wall_collision',reason:'El objeto atraviesa una pared o división interior.'};
+        }
+      }
+      // 3. No bloquear puertas ni su espacio de apertura
+      for(const dr of rec.doors){
+        if(WSD.boxesOverlap(bounds,dr.clearanceBox,0.05)){
+          return {ok:false,code:'door_blocked',reason:'El objeto bloquea una puerta o su zona de apertura.'};
+        }
+      }
+      // 4. No colisionar con otros objetos
+      for(const obj of Object.values(rec.objects)){
+        if(r.ignoreId&&obj.id===r.ignoreId)continue;
+        if(WSD.boxesOverlap(bounds,obj.bounds,0.05)){
+          return {ok:false,code:'object_overlap',conflictId:obj.id,reason:`Colisiona con objeto existente: ${obj.name} (${obj.id}).`};
+        }
+      }
+      // 5. Verificar espacio de interacción / apertura frontal (nevera, cama, estufa, cajones)
+      const idist=r.interactDist!==undefined?r.interactDist:0.65;
+      const ibox=this.makeInteractBox(r.x,r.z,w,d,rot,idist);
+      if(ibox){
+        if(ibox.x0<-rec.w/2||ibox.x1>rec.w/2||ibox.z0<-rec.d/2||ibox.z1>rec.d/2){
+          return {ok:false,code:'no_interaction_space',reason:'No queda espacio frontal suficiente para abrir/usar el objeto.'};
+        }
+        if(rec.walls.some(wl=>WSD.boxesOverlap(ibox,wl,-0.02))){
+          return {ok:false,code:'no_interaction_space',reason:'Una pared bloquea la zona de uso/apertura del objeto.'};
+        }
+        for(const obj of Object.values(rec.objects)){
+          if(r.ignoreId&&obj.id===r.ignoreId)continue;
+          if(WSD.boxesOverlap(ibox,obj.bounds,-0.04)){
+            return {ok:false,code:'no_interaction_space',conflictId:obj.id,reason:`${obj.name} bloquea el acceso/apertura de este equipo.`};
+          }
+        }
+      }
+      // 6. Habitación compatible
+      const room=rec.rooms.find(rm=>r.x>=rm.x0&&r.x<=rm.x1&&r.z>=rm.z0&&r.z<=rm.z1)||rec.rooms[0];
+      if(r.allowedRooms&&room&&!r.allowedRooms.some(ar=>room.zone.includes(ar)||room.id===ar)){
+        return {ok:false,code:'room_incompatible',reason:`Este objeto no es compatible con la habitación «${room.name}».`};
+      }
+      return {ok:true,bounds,interactBox:ibox,w,d,h,rotation:rot,roomId:room?room.id:'principal'};
+    },
+
+    placeObject(intId,req){
+      const saved=this.ensure();
+      const val=this.validateObjectPlacement(intId,req);
+      if(!val.ok)return val;
+      const rec=this.interiors[intId];
+      const oid=req.id||`${intId}_obj_${S.spatial.nextSeq++}`;
+      const obj={
+        id:oid,name:req.name||'Mueble',category:req.category||'mueble',subcategory:req.subcategory||'general',
+        x:+req.x.toFixed(2),z:+req.z.toFixed(2),w:+val.w.toFixed(2),d:+val.d.toFixed(2),h:+val.h.toFixed(2),
+        rotation:val.rotation,roomId:val.roomId,support:req.support||'piso',
+        interactDist:req.interactDist!==undefined?req.interactDist:0.65,
+        interactBox:val.interactBox,bounds:val.bounds,functional:true,reservedBy:''
+      };
+      rec.objects[oid]=obj;
+      this.refreshCellStates(rec);
+      this.persistInterior(intId);
+      return {ok:true,id:oid,object:obj};
+    },
+
+    moveObject(intId,objId,nx,nz,nRot){
+      this.ensure();
+      const rec=this.interiors[intId];
+      if(!rec||!rec.objects[objId])return {ok:false,code:'not_found',reason:'Objeto no encontrado.'};
+      const old=rec.objects[objId];
+      const val=this.validateObjectPlacement(intId,{
+        x:nx,z:nz,w:old.w,d:old.d,h:old.h,rotation:nRot!==undefined?nRot:old.rotation,
+        interactDist:old.interactDist,ignoreId:objId
+      });
+      if(!val.ok)return val;
+      old.x=+nx.toFixed(2);old.z=+nz.toFixed(2);old.w=+val.w.toFixed(2);old.d=+val.d.toFixed(2);
+      old.rotation=val.rotation;old.roomId=val.roomId;old.bounds=val.bounds;old.interactBox=val.interactBox;
+      this.refreshCellStates(rec);
+      this.persistInterior(intId);
+      return {ok:true,object:old};
+    },
+
+    removeObject(intId,objId){
+      this.ensure();
+      const rec=this.interiors[intId];
+      if(!rec||!rec.objects[objId])return {ok:false,reason:'Objeto no encontrado.'};
+      delete rec.objects[objId];
+      this.refreshCellStates(rec);
+      this.persistInterior(intId);
+      return {ok:true,id:objId};
+    },
+
+    // --- Generador Inteligente de Interiores Diferenciados (plano -> habitaciones -> zonas -> muebles -> validación) ---
+    generateInterior(spec){
+      this.ensure();
+      const s=spec||{};
+      const kind=s.kind||'vivienda_pequena';
+      const id=s.id||`gen_${kind}_${S.spatial.nextSeq++}`;
+      const templates={
+        vivienda_pequena:{
+          w:8,d:6,h:3.2,surface:'wood',
+          rooms:[{id:'sala',name:'Sala/Cocina',zone:'sala_cocina',x0:-4,x1:0,z0:-3,z1:3},{id:'dorm',name:'Dormitorio',zone:'dormitorio',x0:0,x1:4,z0:-3,z1:3}],
+          walls:[{x0:-0.1,z0:-3,x1:0.1,z1:0.8}],
+          items:[
+            {name:'Estufa',category:'cocina',x:-2.8,z:-2.2,w:1.0,d:0.8,h:0.9,interactDist:0.7},
+            {name:'Nevera',category:'cocina',x:-1.3,z:-2.2,w:0.9,d:0.8,h:1.8,interactDist:0.8},
+            {name:'Cama',category:'dormitorio',x:2.2,z:-1.7,w:2.0,d:1.4,h:0.7,interactDist:0.7},
+            {name:'Armario',category:'dormitorio',x:3.1,z:1.2,w:1.0,d:0.7,h:1.9,interactDist:0.7,rotation:270}
+          ]
+        },
+        vivienda_grande:{
+          w:14,d:10,h:3.5,surface:'wood',
+          rooms:[
+            {id:'cocina',name:'Cocina',zone:'cocina',x0:-7,x1:-2,z0:-5,z1:1},
+            {id:'sala',name:'Sala Principal',zone:'sala',x0:-2,x1:3,z0:-5,z1:1},
+            {id:'dorm',name:'Dormitorio Principal',zone:'dormitorio',x0:3,x1:7,z0:-5,z1:1},
+            {id:'pasillo',name:'Pasillo',zone:'pasillo',x0:-7,x1:7,z0:1,z1:5}
+          ],
+          walls:[{x0:-2.1,z0:-5,x1:-1.9,z1:1},{x0:2.9,z0:-5,x1:3.1,z1:1}],
+          items:[
+            {name:'Estufa 4 Hornillas',category:'cocina',x:-5.6,z:-4.1,w:1.2,d:0.8,h:0.9,interactDist:0.8},
+            {name:'Nevera Doble',category:'cocina',x:-3.5,z:-4.1,w:1.0,d:0.9,h:1.9,interactDist:0.85},
+            {name:'Sofá Familiar',category:'sala',x:0.5,z:-3.8,w:2.4,d:1.0,h:0.75,interactDist:0.8},
+            {name:'Smart TV',category:'sala',x:0.5,z:-1.0,w:1.4,d:0.4,h:1.1,interactDist:0.6,rotation:180},
+            {name:'Cama King',category:'dormitorio',x:5.0,z:-3.4,w:2.2,d:1.6,h:0.7,interactDist:0.8},
+            {name:'Escritorio',category:'dormitorio',x:5.2,z:-0.5,w:1.6,d:0.8,h:0.85,interactDist:0.7,rotation:180}
+          ]
+        },
+        colmado:{
+          w:10,d:7,h:3.6,surface:'tile',
+          rooms:[{id:'tienda',name:'Área de Ventas',zone:'comercio',x0:-5,x1:5,z0:-3.5,z1:3.5}],
+          walls:[],
+          items:[
+            {name:'Mostrador y Caja',category:'comercio',x:-2.2,z:-2.2,w:3.2,d:0.9,h:1.05,interactDist:0.8},
+            {name:'Nevera Comercial',category:'comercio',x:3.4,z:-2.3,w:1.8,d:0.9,h:2.0,interactDist:0.85},
+            {name:'Estantería Abarrotes 1',category:'comercio',x:-3.5,z:0.4,w:1.6,d:0.7,h:1.8,interactDist:0.7},
+            {name:'Estantería Abarrotes 2',category:'comercio',x:3.2,z:0.4,w:1.6,d:0.7,h:1.8,interactDist:0.7}
+          ]
+        },
+        taller:{
+          w:12,d:8,h:4.2,surface:'cement',
+          rooms:[{id:'bahia',name:'Bahía Mecánica',zone:'taller',x0:-6,x1:6,z0:-4,z1:4}],
+          walls:[],
+          items:[
+            {name:'Elevador Hidráulico',category:'taller',x:0,z:-1.2,w:3.2,d:2.0,h:2.4,interactDist:1.0},
+            {name:'Banco de Herramientas',category:'taller',x:-4.4,z:-2.8,w:2.2,d:0.9,h:1.0,interactDist:0.8},
+            {name:'Compresor Industrial',category:'taller',x:4.6,z:-2.9,w:1.2,d:0.9,h:1.2,interactDist:0.7},
+            {name:'Estante Repuestos',category:'taller',x:-4.6,z:0.8,w:1.4,d:0.8,h:1.9,interactDist:0.7}
+          ]
+        }
+      };
+      const tpl=templates[kind]||templates.vivienda_pequena;
+      const rec=this.registerInterior({
+        id,buildingId:s.buildingId||`bld_${id}`,name:s.name||`Interior ${kind}`,
+        category:kind,w:s.w||tpl.w,d:s.d||tpl.d,h:s.h||tpl.h,
+        surface:tpl.surface,rooms:tpl.rooms.map(r=>Object.assign({},r)),
+        walls:tpl.walls.map(w=>Object.assign({},w))
+      });
+      const placed=[],rejected=[];
+      for(const it of tpl.items){
+        const r=this.placeObject(id,it);
+        if(r.ok)placed.push(r.object);
+        else rejected.push({item:it.name,reason:r.reason});
+      }
+      return {ok:rejected.length===0,id,interior:rec,placedCount:placed.length,rejected};
+    },
+
+    // --- Acceso y Reservas de Estación para NPCs ---
+    canNpcAccess(intId,objId,npcName){
+      this.ensure();
+      const rec=this.interiors[intId];
+      if(!rec||!rec.objects[objId])return {ok:false,reason:'Estación/objeto inexistente.'};
+      const obj=rec.objects[objId];
+      if(!obj.functional)return {ok:false,reason:'Equipo fuera de servicio.'};
+      if(obj.reservedBy&&obj.reservedBy!==npcName)return {ok:false,reason:`En uso por ${obj.reservedBy}.`};
+      if(obj.interactBox){
+        for(const other of Object.values(rec.objects)){
+          if(other.id===obj.id)continue;
+          if(WSD.boxesOverlap(obj.interactBox,other.bounds,-0.04))return {ok:false,reason:`Acceso bloqueado por ${other.name}.`};
+        }
+      }
+      return {ok:true,object:obj};
+    },
+
+    reserveObject(intId,objId,npcName){
+      const chk=this.canNpcAccess(intId,objId,npcName);
+      if(!chk.ok)return chk;
+      chk.object.reservedBy=npcName||'NPC';
+      return {ok:true,object:chk.object};
+    },
+
+    releaseObject(intId,objId,npcName){
+      const rec=this.interiors[intId];
+      if(rec&&rec.objects[objId]&&(!npcName||rec.objects[objId].reservedBy===npcName))rec.objects[objId].reservedBy='';
+      return true;
+    },
+
+    // --- Persistencia y Migración de Interiores ---
+    persistInterior(intId){
+      const sp=S.spatial;
+      if(!sp)return;
+      sp.interiors=sp.interiors||{};
+      const rec=this.interiors[intId];
+      if(!rec)return;
+      sp.interiors[intId]={
+        id:rec.id,buildingId:rec.buildingId,name:rec.name,category:rec.category,
+        w:rec.w,d:rec.d,h:rec.h,surface:rec.surface,
+        rooms:rec.rooms,walls:rec.walls,doors:rec.doors,objects:rec.objects
+      };
+    },
+
+    restoreSavedInteriors(){
+      const saved=(S.spatial&&S.spatial.interiors)||{};
+      for(const [id,data] of Object.entries(saved)){
+        const rec=this.registerInterior(data);
+        rec.objects=Object.assign({},data.objects||{});
+        this.refreshCellStates(rec);
+      }
+    },
+
+    // --- Auditoría de Todos los Interiores ---
+    auditAllInteriors(){
+      this.ensure();
+      const conflicts=[];
+      let objectsCount=0;
+      for(const rec of Object.values(this.interiors)){
+        const objs=Object.values(rec.objects);
+        objectsCount+=objs.length;
+        const seen=new Set();
+        for(let i=0;i<objs.length;i++){
+          const a=objs[i];
+          if(!a.id||a.w<=0||a.d<=0)conflicts.push({type:'invalid_object',interiorId:rec.id,objId:a.id});
+          if(seen.has(a.id))conflicts.push({type:'duplicate_obj_id',interiorId:rec.id,objId:a.id});
+          seen.add(a.id);
+          for(const wl of rec.walls){
+            if(WSD.boxesOverlap(a.bounds,wl,-0.02))conflicts.push({type:'object_in_wall',interiorId:rec.id,objId:a.id,name:a.name});
+          }
+          for(let j=i+1;j<objs.length;j++){
+            const b=objs[j];
+            if(WSD.boxesOverlap(a.bounds,b.bounds,-0.05)){
+              conflicts.push({type:'object_overlap',interiorId:rec.id,a:a.id,b:b.id});
+            }
+          }
+        }
+      }
+      return {interiorsCount:Object.keys(this.interiors).length,objectsCount,conflictsCount:conflicts.length,conflicts};
+    }
   }
 };
 
 WSD.ensure();
+WSD.INT.ensure();

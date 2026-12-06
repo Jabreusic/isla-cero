@@ -991,6 +991,11 @@ const PHYS={
     const hb=typeof B!=='undefined'?B.find(b=>b.int&&b.int.id==='casa_barrio'):null;
     const px=pl.x+(pl.fx||1)*1.15,pz=pl.z+(pl.fm==='b'?-0.8:pl.fm==='f'?0.8:0);
     if(!hb)return {x:px,z:pz,valid:false,reason:'Fuera de casa'};
+    if(typeof WSD!=='undefined'&&WSD.INT&&WSD.INT.interiors['int_casa_barrio']){
+      const lx=+(px-hb.x).toFixed(2),lz=+(pz-hb.z).toFixed(2);
+      const val=WSD.INT.validateObjectPlacement('int_casa_barrio',{x:lx,z:lz,w:this.decorMode.w||1.1,d:this.decorMode.d||0.8,h:this.decorMode.h||0.95,interactDist:0.55});
+      return {x:+px.toFixed(2),z:+pz.toFixed(2),lx,lz,valid:val.ok,reason:val.ok?'':val.reason};
+    }
     const inBounds=(px>hb.x-hb.w/2+0.7)&&(px<hb.x+hb.w/2-0.7)&&(pz>hb.z-hb.d/2+0.7)&&(pz<hb.z+hb.d/2-0.7);
     const blocksDoor=(Math.abs(px-hb.x)<1.35&&pz>hb.z+hb.d/2-1.5);
     return {x:+px.toFixed(2),z:+pz.toFixed(2),valid:inBounds&&!blocksDoor,reason:!inBounds?'Debes estar dentro de tu casa':blocksDoor?'No bloquees la puerta de entrada':''};
@@ -1005,6 +1010,10 @@ const PHYS={
     const pid=this.decorMode.propId||'casa_barrio';
     if(!ph.homeDecor[pid])ph.homeDecor[pid]={wc:'#fef3c7',fl:'wood',placed:[]};
     const uid=`dec_${ph.nextSeq++}`;
+    if(typeof WSD!=='undefined'&&WSD.INT&&WSD.INT.interiors['int_casa_barrio']&&typeof pv.lx==='number'){
+      const reg=WSD.INT.placeObject('int_casa_barrio',{id:uid,name:this.decorMode.itemName,category:this.decorMode.k||'mueble',x:pv.lx,z:pv.lz,w:this.decorMode.w||1.1,d:this.decorMode.d||0.8,h:this.decorMode.h||0.95,interactDist:0.55});
+      if(!reg.ok)return {ok:false,msg:`❌ Validación interior: ${reg.reason}`};
+    }
     ph.homeDecor[pid].placed.push({
       uid,itemId:this.decorMode.itemId,name:this.decorMode.itemName,
       k:this.decorMode.k,c:this.decorMode.color,x:pv.x,z:pv.z,w:this.decorMode.w,d:this.decorMode.d,h:this.decorMode.h,on:1
