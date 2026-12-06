@@ -97,3 +97,27 @@ body.riding #bA{right:auto;left:14px;bottom:calc(env(safe-area-inset-bottom,0px)
 #cqcBar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 148px);display:flex;gap:8px;z-index:6;background:var(--ui);border:2px solid var(--bad);border-radius:99px;padding:5px 8px;box-shadow:0 4px 14px rgba(0,0,0,.45)}
 #cqcBar button{width:44px;height:44px;border-radius:50%;border:2px solid var(--ol);background:var(--card);color:#fff;font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center}
 #cqcBar button:active{transform:scale(.93)}
+@media (orientation: landscape) and (max-height: 540px){
+  #hud{top:calc(env(safe-area-inset-top,0px) + 5px);left:8px;right:auto;width:min(370px,calc(100vw - 72px));padding:4px 8px}
+  #r1{font-size:11px}#mo,#ti,#de{padding:1px 6px}
+  #bars{gap:5px;margin-top:3px}#bars span{font-size:9px}#bars i{height:5px}
+  #ob{top:calc(env(safe-area-inset-top,0px) + 54px);left:8px;right:auto;width:min(370px,calc(100vw - 72px));padding:3px 8px;font-size:10.5px}
+  #tk{top:calc(env(safe-area-inset-top,0px) + 8px);left:auto;right:60px;transform:none;max-width:44vw;font-size:11px;padding:4px 10px}
+  #bM{top:calc(env(safe-area-inset-top,0px) + 5px);right:8px;width:42px;height:42px;font-size:19px}
+  #js{left:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);width:92px;height:92px}
+  #kn{left:27px;top:27px;width:36px;height:36px}
+  #bA{right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);width:68px;height:68px;font-size:11px}
+  #bR{right:90px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);width:50px;height:50px;font-size:10.5px}
+  #cL,#cR{bottom:calc(env(safe-area-inset-bottom,0px) + 12px);width:58px;height:58px;font-size:20px}#cL{left:12px}#cR{left:78px}
+  #cA{right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);width:70px;height:70px;font-size:11.5px}
+  #cB{right:90px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);width:56px;height:56px;font-size:11px}
+  #cK,#cU,#cD{bottom:calc(env(safe-area-inset-bottom,0px) + 88px);width:42px;height:42px;font-size:16px}#cK{right:12px}#cU{right:60px}#cD{right:108px}
+  body.riding #bA{left:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 78px);width:54px;height:54px;font-size:10px}
+  #gp{bottom:calc(env(safe-area-inset-bottom,0px) + 12px);font-size:11px;padding:4px 10px}
+  #cqcBar{bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}
+  #dlg{max-width:min(580px,calc(100vw - 24px));padding:10px 12px}
+  #dlg.phone{top:6px;bottom:6px;max-width:min(620px,calc(100vw - 24px))}
+  .ph-home{padding:8px 10px}.ph-clock{margin-bottom:6px}.ph-clock strong{font-size:20px}
+  .app-grid{grid-template-columns:repeat(5,1fr);gap:6px}.app-ic{padding:5px 2px;font-size:10px}.app-ic i{width:34px;height:34px;font-size:17px}
+  #do button{padding:7px 10px;font-size:12px}
+}

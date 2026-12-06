@@ -513,8 +513,8 @@ const HAIR_STYLES=[['short','Corto clásico'],['afro','Afro caribeño'],['bun','
 const HAIR_COLS=[['#1a1410','Negro azabache'],['#4a2c17','Castaño'],['#c9a227','Rubio dorado'],['#9b2c1a','Cobrizo'],['#bdbdbd','Platinado'],['#e11d48','Rojo urbano']];
 const BEARDS=[['none','Sin barba'],['stubble','Sombra 3 días'],['full','Barba completa'],['long','Barba larga'],['goatee','Candado'],['mustache','Bigote']];
 const ACCS=[['none','Sin accesorios'],['glasses','Lentes clásicos'],['shades','Lentes de sol VIP'],['hoops','Aros dorados']];
-function applyPlayerLook(){if(typeof LO==='undefined'||!LO[9])return;const lk=S.look||{hs:'short',hc:'#1a1410',bd:'none',ac:'none',cc:'#e63946'};
-  LO[9].hs=lk.hs||'short';LO[9].hc=lk.hc||'#1a1410';LO[9].bd=lk.bd||'none';LO[9].ac=lk.ac==='none'?undefined:lk.ac;LO[9].cc=lk.cc||'#e63946';
+function applyPlayerLook(){if(typeof LO==='undefined'||!LO[9])return;const lk=S.look||{hs:'short',hc:'#1a1410',bd:'none',ac:'none',cc:'#e63946',sk:'#c68642'};
+  LO[9].hs=lk.hs||'short';LO[9].hc=lk.hc||'#1a1410';LO[9].bd=lk.bd||'none';LO[9].ac=lk.ac==='none'?undefined:lk.ac;LO[9].cc=lk.cc||'#e63946';if(lk.sk)LO[9].sk=lk.sk;
   const of=OUTFITS[S.outfit||0]||OUTFITS[0];LO[9].ot=of.ot;LO[9].pt=of.pt;if(typeof LK!=='undefined')delete LK[9]}
 function setLook(field,val,cost){if(S.m<cost)return `Necesitas $${cost}.`;S.m-=cost;S.look=S.look||{hs:'short',hc:'#1a1410',bd:'none',ac:'none',cc:'#e63946'};S.look[field]=val;applyPlayerLook();H('m',1);return `💈 Estilo actualizado (-$${cost}). ¡Te ves nítido!`}
 function barberDlg(sub){const lk=S.look||{hs:'short',hc:'#1a1410',bd:'none',ac:'none'},tab=sub||'menu';

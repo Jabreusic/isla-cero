@@ -168,8 +168,8 @@ function phoneDeadScreen(){
   show(o,body,html)}
 function appIdentidad(){if(S.phone.bat<=0){phoneDeadScreen();return}drainBat(1);
   const lvN=['Sin título','Bachillerato (+15%)','Técnico Universitario (+30%)'][S.edu.lvl||0];
-  const body=`IDENTIDAD CIUDADANA · REPÚBLICA DE CERO\n• Cédula Insular: ${S.idDoc?'✅ EMITIDA (Ciudadano verificado)':'⬜ No tramitada ($15 en Ayuntamiento o Comisaría · 8:00–18:00)'}\n• Licencia de Conducir: ${S.lic?'✅ VIGENTE (Aprobada)':'⬜ Sin licencia ($40 + prueba en Comisaría Metropolitana · 24h)'}\n• Permiso Comercio Legal: ${S.perm?'✅ ACTIVO':'⬜ Sin permiso ($85 en Comisaría)'}\n• Formación: ${lvN}`;
-  const html=`<div class="id-card"><small>República de Cero · Registro Civil</small><div style="font-size:15px;font-weight:900;margin:2px 0">🪪 ${S.idDoc?'CÉDULA INSULAR ACTIVA':'SIN CÉDULA REGISTRADA'}</div><div style="font-size:11.5px;opacity:.92">Licencia Conducir: <b>${S.lic?'✅ Vigente':'❌ No posee'}</b> · Comercio: <b>${S.perm?'✅ Activo':'⬜ No'}</b></div><div style="font-size:11px;margin-top:4px;opacity:.85">Nivel académico: ${esc(lvN)} · Expediente: ${S.wanted?'🚨 Buscado Nv.'+S.wanted:S.fines?'⚠️ Multas $'+S.fines:'✅ Limpio'}</div></div>`
+  const body=`IDENTIDAD CIUDADANA · REPÚBLICA DE CERO\n• Titular: ${S.playerName||'Alex'}\n• Cédula Insular: ${S.idDoc?'✅ EMITIDA (Ciudadano verificado)':'⬜ No tramitada ($15 en Ayuntamiento o Comisaría · 8:00–18:00)'}\n• Licencia de Conducir: ${S.lic?'✅ VIGENTE (Aprobada)':'⬜ Sin licencia ($40 + prueba en Comisaría Metropolitana · 24h)'}\n• Permiso Comercio Legal: ${S.perm?'✅ ACTIVO':'⬜ Sin permiso ($85 en Comisaría)'}\n• Formación: ${lvN}`;
+  const html=`<div class="id-card"><small>República de Cero · Registro Civil · ${esc(S.playerName||'Alex')}</small><div style="font-size:15px;font-weight:900;margin:2px 0">🪪 ${S.idDoc?'CÉDULA INSULAR ACTIVA':'SIN CÉDULA REGISTRADA'}</div><div style="font-size:11.5px;opacity:.92">Licencia Conducir: <b>${S.lic?'✅ Vigente':'❌ No posee'}</b> · Comercio: <b>${S.perm?'✅ Activo':'⬜ No'}</b></div><div style="font-size:11px;margin-top:4px;opacity:.85">Nivel académico: ${esc(lvN)} · Expediente: ${S.wanted?'🚨 Buscado Nv.'+S.wanted:S.fines?'⚠️ Multas $'+S.fines:'✅ Limpio'}</div></div>`
     +`<div class="card"><h4>Dónde tramitar documentos</h4><div>• <b>🪪 Cédula Insular ($15):</b> Ayuntamiento (8:00–18:00) o Comisaría Metropolitana (24h).</div><div>• <b>🚗 Licencia de Conducir ($40 + examen):</b> Comisaría Metropolitana (Dirección de Tránsito · 24h).</div><div>• <b>📜 Permiso de Comercio ($85):</b> Comisaría Metropolitana.</div></div>`;
   show({n:'🪪 Identidad · CERO-TEL',phone:1,o:()=>[
     ['🗺️ Ver ubicación de trámites en el Mapa',()=>{menu('map');return ''}],
@@ -252,9 +252,51 @@ function openApp(id){if(S.phone.bat<=0){phoneDeadScreen();return}
   if(id==='inv')return invDlg();
   if(id==='hoy')return menu('hoy');
   if(id==='gente')return menu('gente');
+  if(id==='radio')return menu('radio');
   if(id==='perfil')return typeof appPerfil!=='undefined'?appPerfil('resumen'):menu('hoy');
   if(id==='cfg')return appAjustes();
   return menu('home')}
+const CREATOR_NAMES=['Alex','Dani','Santi','Cris','Leo','Camila','Valeria','Mateo'];
+const CREATOR_SKINS=[['#f1c27d','Claro'],['#e0ac69','Trigueño'],['#c68642','Canela'],['#8d5524','Moreno']];
+const CREATOR_BGS=[
+  {id:'nuevo',lb:'🌴 Recién llegado (Estándar: $30, equilibrado)',apply:()=>{}},
+  {id:'tec',lb:'🔧 Ex-ayudante de taller ($25 · práctica inicial Mecánica/Electricidad)',apply:()=>{S.m=25;if(typeof HUELLA!=='undefined'){HUELLA.practice('mec','origen',{diff:2});HUELLA.practice('elec','origen',{diff:2})}}},
+  {id:'calle',lb:'🕶️ Buscavidas del sur ($50 · +5 Calle, -3 Policía)',apply:()=>{S.m=50;H('c',5);H('p',-3)}}
+];
+let _crBg=0;
+function charCreatorDlg(){
+  S.look=S.look||{hs:'short',hc:'#1a1410',bd:'none',ac:'none',cc:'#e63946',sk:'#c68642'};
+  const lk=S.look,nm=S.playerName||'Alex',bg=CREATOR_BGS[_crBg]||CREATOR_BGS[0];
+  const hsN=(HAIR_STYLES.find(x=>x[0]===lk.hs)||['','Corto'])[1],hcN=(HAIR_COLS.find(x=>x[0]===lk.hc)||['','Negro'])[1],bdN=(BEARDS.find(x=>x[0]===lk.bd)||['','Sin barba'])[1],acN=(ACCS.find(x=>x[0]===lk.ac)||['','Ninguno'])[1],skN=(CREATOR_SKINS.find(x=>x[0]===lk.sk)||['','Canela'])[1];
+  const cyc=(arr,curVal)=>arr[(arr.findIndex(x=>x[0]===curVal)+1)%arr.length][0];
+  const body=`CREADOR DE PERSONAJE · ISLA CERO\n• Nombre: ${nm}\n• Piel: ${skN} · Peinado: ${hsN} (${hcN})\n• Barba: ${bdN} · Accesorio: ${acN}\n• Origen: ${bg.lb}`;
+  const html=`<div class="card"><h4><span>🧑‍🎨 Crea tu Protagonista</span><span>República de Cero, 2041</span></h4><div class="kv">`
+    +`<div class="kvi"><small>Nombre</small><strong>${esc(nm)}</strong></div>`
+    +`<div class="kvi"><small>Tono de piel</small><strong><span style="color:${lk.sk||'#c68642'}">●</span> ${esc(skN)}</strong></div>`
+    +`<div class="kvi"><small>Peinado / Color</small><strong>${esc(hsN)} · ${esc(hcN)}</strong></div>`
+    +`<div class="kvi"><small>Barba / Lentes</small><strong>${esc(bdN)} · ${esc(acN)}</strong></div></div>`
+    +`<div style="margin-top:6px;font-size:11.5px;color:var(--ac)"><b>Origen:</b> ${esc(bg.lb)}</div></div>`;
+  show({n:'🧑‍🎨 Crear Personaje · ISLA CERO',lock:()=>true,o:()=>[
+    [`🏷️ Cambiar nombre (${nm})`,()=>{S.playerName=CREATOR_NAMES[(CREATOR_NAMES.indexOf(nm)+1)%CREATOR_NAMES.length];charCreatorDlg();return ''}],
+    [`🎨 Tono de piel (${skN})`,()=>{lk.sk=cyc(CREATOR_SKINS,lk.sk||'#c68642');applyPlayerLook();charCreatorDlg();return ''}],
+    [`💇 Peinado (${hsN})`,()=>{lk.hs=cyc(HAIR_STYLES,lk.hs||'short');applyPlayerLook();charCreatorDlg();return ''}],
+    [`🖌️ Color de pelo (${hcN})`,()=>{lk.hc=cyc(HAIR_COLS,lk.hc||'#1a1410');applyPlayerLook();charCreatorDlg();return ''}],
+    [`🧔 Barba (${bdN})`,()=>{lk.bd=cyc(BEARDS,lk.bd||'none');applyPlayerLook();charCreatorDlg();return ''}],
+    [`🕶️ Lentes / Accesorio (${acN})`,()=>{lk.ac=cyc(ACCS,lk.ac||'none');applyPlayerLook();charCreatorDlg();return ''}],
+    [`🎒 Origen (${bg.lb.split(' (')[0]})`,()=>{_crBg=(_crBg+1)%CREATOR_BGS.length;charCreatorDlg();return ''}],
+    ['🌴 Comenzar en Barrio Sur',()=>{bg.apply();S.intro=1;applyPlayerLook();if(!S.msgs.length)msg('Vecina Carmen',`Bienvenido a Barrio Sur, ${S.playerName}. Entra al taller de Chino a pedir trabajo; si no tienes cuarto te tocará la banca de la parada. Y cuidado los viernes con Mikey.`);save();closeDlg();toast(`🌴 ¡Bienvenido a Isla Cero, ${S.playerName}!`);return ''}],
+    ['← Volver al Menú Principal',()=>{startScreen();return ''}]
+  ]},body,html)}
+function startScreen(){
+  const hasSave=!!S.intro,isLight=!!(document.documentElement&&document.documentElement.getAttribute&&document.documentElement.getAttribute('data-theme')==='light');
+  const body=hasSave?`ISLA CERO · República de Cero, 2041\nPartida guardada: ${S.playerName||'Alex'} · Día ${S.d} (${dayN()}) · Cap. ${S.ch} · $${S.m}`:'ISLA CERO · República de Cero, 2041\nLlegas a Barrio Sur sin trabajo, sin cuarto y con $200 de deuda. Crea tu personaje o configura el juego antes de empezar.';
+  const html=`<div class="ph-home" style="text-align:center"><div style="font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:#fde68a;font-weight:900">República de Cero · Año 2041</div><div style="font-size:26px;font-weight:900;color:#fff;margin:2px 0 4px">🌴 ISLA CERO</div><div style="font-size:12px;color:#cbd5e1">${hasSave?`Partida de <b>${esc(S.playerName||'Alex')}</b> · Día ${S.d} (${dayN()}) · Cap. ${S.ch} · 💵 $${S.m}`:'Sandbox caribeño distópico · Campaña, HUELLA, ECO y Ciudad Viva'}</div></div>`;
+  show({n:'🌴 ISLA CERO — Menú Principal',o:()=>[
+    [hasSave?'▶️ Continuar partida':'▶️ Jugar rápido (Empezar ahora)',()=>{if(!S.intro){S.intro=1;if(!S.msgs.length)msg('Vecina Carmen',`Bienvenido a Barrio Sur, ${S.playerName||'Alex'}. Entra al taller de Chino a pedir trabajo; si no tienes cuarto te tocará la banca de la parada. Y cuidado los viernes con Mikey.`);save()}closeDlg();return ''}],
+    [hasSave?'🆕 Nueva partida (Crear personaje)':'🧑‍🎨 Crear personaje y empezar',()=>{if(hasSave){S=JSON.parse(JSON.stringify(D0));_crBg=0}charCreatorDlg();return ''}],
+    [isLight?'🌙 Tema: Claro → Cambiar a Oscuro':'☀️ Tema: Oscuro → Cambiar a Claro',()=>{setTheme(isLight?'dark':'light');startScreen();return ''}],
+    ['🎮 Controles y ayuda',()=>{show({n:'🎮 Controles · ISLA CERO',o:()=>[['← Volver al Menú Principal',()=>{startScreen();return ''}]]},'A PIE:\n• Joystick / WASD: Moverse · Correr / Shift: Correr\n• Botón Acción / E: Hablar, entrar, interactuar\n• 📱 / M: Abrir CERO-TEL\n• En combate: botones 👊💥🛡️💨 o F/G/V/C\n\nEN VEHÍCULO:\n• 🔑 / K: Encender motor (en Neutro)\n• ▲▼ / R-Q: Marchas · ◀ ▶ y Acelerar/Frenar');return ''}]
+  ]},body,html)}
 function menu(tab){if(S.phone&&S.phone.bat<=0&&tab!=='force'){phoneDeadScreen();return}
   if(!tab||tab==='home'){
     phTab='home';drainBat(.5);
@@ -269,24 +311,15 @@ function menu(tab){if(S.phone&&S.phone.bat<=0&&tab!=='force'){phoneDeadScreen();
       ['inv','🎒','Inventario','#ea580c',''],
       ['hoy','📋','Diario','#475569',''],
       ['perfil','🧬','Mi Perfil','#0d9488',''],
+      ['gente','🤝','Facciones','#db2777',''],
+      ['radio','📻','Radio','#9333ea',''],
       ['cfg','⚙️','Ajustes','#334155',S.phone.bat<20?'!':'']
     ];
     const html=`<div class="ph-home"><div class="ph-clock"><strong>${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}</strong><small>${dayN()} · Día ${S.d} · ${esc(dn.n)} · 🔋${Math.round(S.phone.bat)}% · 📡${Math.round(S.phone.data)}MB</small></div><div class="app-grid">`
       +apps.map(([id,ic,lb,col,bdg])=>`<div class="app-ic" onclick="openApp('${id}')"><i style="background:${col}">${ic}</i><span>${lb}</span>${bdg?`<span class="app-bdg">${bdg}</span>`:''}</div>`).join('')
       +`</div></div>`;
-    const body=`CERO-TEL · Pantalla de Inicio\n🔋 Batería: ${Math.round(S.phone.bat)}% (${phoneBatState()}) · 📡 Datos: ${Math.round(S.phone.data)} MB\nElige una aplicación para abrirla.`;
-    show({n:'📱 CERO-TEL',phone:1,o:()=>[
-      ['🪪 Identidad y Documentos',()=>{openApp('id');return ''}],
-      ['🏦 Banco Móvil (Cero / Cooperativa)',()=>{openApp('bank');return ''}],
-      ['🌐 Internet (Noticias / Empleo / Trámites)',()=>{openApp('net');return ''}],
-      ['🗺️ Mapa y Servicios',()=>{openApp('map');return ''}],
-      ['🎒 Inventario, Comida y Ropa',()=>{openApp('inv');return ''}],
-      ['💬 Mensajes'+(unr?` (${unr} nuevos)`:''),()=>{openApp('msg');return ''}],
-      ['📋 Diario y Objetivos',()=>{openApp('hoy');return ''}],
-      ['🧬 Mi Perfil (HUELLA · Oficios y Conocimientos)',()=>{openApp('perfil');return ''}],
-      ['🤝 Facciones y Contactos',()=>{openApp('gente');return ''}],
-      ['⚙️ Configuración y Batería',()=>{openApp('cfg');return ''}]
-    ]},body,html);
+    const body=`CERO-TEL · Pantalla de Inicio\n🔋 Batería: ${Math.round(S.phone.bat)}% (${phoneBatState()}) · 📡 Datos: ${Math.round(S.phone.data)} MB\nToca un icono para abrir una aplicación.`;
+    show({n:'📱 CERO-TEL',phone:1,o:()=>[]},body,html);
     $('tabs').hidden=true;return}
   phTab=tab;drainBat(tab==='map'?2:1);if(phTab==='msg')S.msgs.forEach(m=>m.u=0);
 const tb=$('tabs');tb.innerHTML='';[['hoy','📋 Hoy'],['msg','💬 Msg'],['map','🗺️ Mapa'],['gente','🤝 Gente'],['radio','📻 Radio']].forEach(([k,lb])=>{const bt=document.createElement('button');bt.textContent=lb+(k==='msg'&&S.msgs.some(m=>m.u)?' •':'');if(k===phTab)bt.className='on';bt.onclick=()=>menu(k);tb.appendChild(bt)});

@@ -265,4 +265,4 @@ $('mo').textContent=`💵 $${S.m}`;$('ti').textContent=`${wI} ${dayN()} ${String
 $('b1').style.width=S.h+'%';$('b2').style.width=S.e+'%';$('b3').style.width=S.y+'%';$('b4').style.width=clamp(S.hp,0,100)+'%';
 [['s1',S.h],['s2',S.e],['s3',S.y],['s4',S.hp]].forEach(([id,v])=>{const el=$(id);if(el&&el.classList)el.classList.toggle('low',v<25)})}
 setInterval(save,4000);requestAnimationFrame(loop);
-if(!S.intro){S.intro=1;msg('Vecina Carmen','Bienvenido a Barrio Sur. Entra al taller de Chino a pedir trabajo; si no tienes cuarto te tocará la banca de la parada. Y cuidado los viernes con Mikey.');show({n:'ISLA CERO · República de Cero, 2041',o:()=>[]},'Llegas a Barrio Sur sin trabajo, sin cuarto y debiéndole $200 a alguien que apenas conoces.\n\n«Un futuro mejor para todos», dice un cartel descolorido del Consorcio Cero.\n\nAquí sobrevivir cuesta dinero: revisa tu teléfono 📱 para ver tus objetivos, mensajes y encargos del barrio. Entra a los locales por la puerta para hablar con los vecinos.')}
+startScreen();
