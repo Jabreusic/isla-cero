@@ -311,6 +311,9 @@ function utilDlg(flId){const fid=flId||(upFloor&&upFloor.id)||'cuarto_p2',isVip=
     return ops}};
   show(o,body,html)}
 function remoteWork(flId){const fid=flId||(upFloor&&upFloor.id)||'cuarto_p2';
+  if(fid==='cuarto_p2'&&S.rent<S.d)return '🔒 Primero debes alquilar el cuarto ($60 / 7 días) en la recepción de Casa de Cuartos para usar el escritorio.';
+  const hasLaptop=S.inv.includes('laptop')||(S.appliances&&S.appliances.laptop)||(fid==='apto_ciudad');
+  if(!hasLaptop)return '💻 Necesitas comprar un Portátil CeroBook ($165 en CeroShop online o Empeño El Gato) para hacer trabajo remoto.';
   if(!homePower(fid))return '⚡ No hay luz en tu vivienda para encender la computadora.';
   if(!homeNet(fid))return '📡 No tienes Internet activo. Contrata Cero-Net (o piratea Wi-Fi) en el Panel de Servicios.';
   if(S.e<22)return 'Estás demasiado cansado para trabajar en pantalla.';

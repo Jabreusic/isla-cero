@@ -52,6 +52,7 @@ const ONLINE_CATALOG=[
   {id:'on_drill',itemId:'taladro',kind:'item',name:'Taladro Eléctrico Profesional',cat:'herramientas',supplier:'Ferretería del Muelle',price:58,minDays:1,maxDays:2},
   {id:'on_multi',itemId:'multimetro',kind:'item',name:'Multímetro Digital de Precisión',cat:'tecnologia',supplier:'Consorcio Electro',price:42,minDays:1,maxDays:2},
   {id:'on_pbank',itemId:'powerbank',kind:'item',name:'Powerbank 20,000mAh Carga Rápida',cat:'tecnologia',supplier:'Consorcio Electro',price:40,minDays:1,maxDays:2},
+  {id:'on_laptop',itemId:'laptop',kind:'item',name:'💻 Portátil CeroBook (Trabajo Remoto / Cursos)',cat:'tecnologia',supplier:'Consorcio Electro',price:165,minDays:1,maxDays:2},
   {id:'on_pack_food',itemId:'arroz',kind:'grocery_pack',items:['arroz','platano','pollo','huevo'],name:'Canasta Familiar de Ingredientes (4 uds)',cat:'alimentos',supplier:'Distribuidora Sur',price:24,minDays:1,maxDays:2}
 ];
 
@@ -1132,10 +1133,202 @@ const PHYS={
     show({n:'🅿️ Garaje Privado de Tu Casa',o:()=>ops},'Estaciona y resguarda tus vehículos junto a tu casa en Barrio Sur.',html);
   },
 
+  // =========================================================================
+  // AGENDA INTELIGENTE, CALENDARIO, NOTIFICACIONES Y PRÉSTAMOS (LEGALES / BARRIO)
+  // =========================================================================
+  loanOffers(){
+    return [
+      {id:'coop_micro',kind:'legal',lender:'Cooperativa Popular del Sur',bank:'coop',amount:250,rate:0.12,days:10,reqId:1,minScore:540,desc:'Microcrédito comunitario (12% · 10 días · depósito a Cooperativa).'},
+      {id:'banco_personal',kind:'legal',lender:'Banco de Cero',bank:'cero',amount:600,rate:0.18,days:12,reqId:1,minScore:600,desc:'Préstamo personal bancario (18% · 12 días · depósito a Banco de Cero).'},
+      {id:'banco_pyme',kind:'legal',lender:'Banco de Cero · PyME',bank:'cero',amount:1400,rate:0.16,days:16,reqId:1,minScore:660,desc:'Crédito empresarial (16% · 16 días · requiere historial excelente).'},
+      {id:'barrio_mikey',kind:'barrio',lender:'Mikey (Préstamo de Barrio)',bank:'cash',amount:200,rate:0.35,days:5,reqId:0,minScore:0,desc:'Efectivo inmediato sin papeles (35% · 5 días · cobro estricto).'},
+      {id:'barrio_gato',kind:'barrio',lender:'El Gato (Prestamista)',bank:'cash',amount:400,rate:0.40,days:6,reqId:0,minScore:0,desc:'Efectivo rápido sin banco (40% · 6 días · mora agresiva).'}
+    ];
+  },
+
+  totalDebt(){
+    const ph=this.ensure();
+    const loansBal=(ph.loans||[]).filter(l=>l.status==='activo'||l.status==='mora').reduce((a,l)=>a+(l.remaining||0),0);
+    return Math.max(0,Math.round((S.debt||0)+loansBal));
+  },
+
+  takeLoan(offerId){
+    const ph=this.ensure();
+    const off=this.loanOffers().find(x=>x.id===offerId);
+    if(!off)return {ok:false,msg:'Oferta de préstamo no válida.'};
+    const activeSame=(ph.loans||[]).some(l=>l.offerId===offerId&&(l.status==='activo'||l.status==='mora'));
+    if(activeSame)return {ok:false,msg:`Ya tienes un préstamo activo con ${off.lender}. Págalo antes de solicitar otro.`};
+    const hasDefault=(ph.loans||[]).some(l=>l.status==='mora');
+    if(off.kind==='legal'){
+      if(!S.idDoc)return {ok:false,msg:'❌ Los préstamos legales requieren Cédula Insular vigente (Comisaría).'};
+      if((S.wanted||0)>0)return {ok:false,msg:'❌ Solicitud rechazada por alerta policial activa.'};
+      if(hasDefault)return {ok:false,msg:'❌ Tienes un préstamo en mora. Regularízalo antes de pedir crédito legal.'};
+      if((ph.creditScore||620)<off.minScore)return {ok:false,msg:`❌ Score crediticio insuficiente (${ph.creditScore||620}/${off.minScore}). Paga préstamos a tiempo para subir tu historial.`};
+    }
+    const totalDue=Math.round(off.amount*(1+off.rate));
+    const dueDay=(S.d||1)+off.days;
+    const lid=`ln_${S.d}_${ph.nextSeq++}`;
+    const loan={
+      id:lid,offerId:off.id,kind:off.kind,lender:off.lender,bank:off.bank,
+      principal:off.amount,totalDue,remaining:totalDue,
+      takenDay:S.d||1,dueDay,status:'activo',lateDays:0
+    };
+    ph.loans.push(loan);
+    if(off.bank==='cash'){
+      S.m+=off.amount;
+    }else{
+      this.payToBank({txId:`loan_disb_${lid}`,bank:off.bank,amount:off.amount,employer:off.lender,concept:`Desembolso préstamo #${lid}`});
+    }
+    if(typeof AUDIO!=='undefined')AUDIO.play('ui_cash');
+    return {ok:true,loan,msg:`💳 Préstamo aprobado (${off.lender}): +$${off.amount} ${off.bank==='cash'?'en efectivo':`en ${off.bank}`}.\nTotal a pagar: $${totalDue} · Vence: Día ${dueDay}.`};
+  },
+
+  payLoan(loanId,amount,method){
+    const ph=this.ensure();
+    const l=(ph.loans||[]).find(x=>x.id===loanId&&(x.status==='activo'||x.status==='mora'));
+    if(!l)return {ok:false,msg:'Préstamo activo no encontrado.'};
+    const payAmt=Math.min(l.remaining,Math.max(1,Math.round(amount||l.remaining)));
+    const useBank=method==='bank'||(method!=='cash'&&l.bank!=='cash'&&(S.banks&&S.banks[l.bank]>=payAmt));
+    if(useBank){
+      const bk=l.bank==='coop'?'coop':'cero';
+      if(!S.banks||(S.banks[bk]||0)<payAmt)return {ok:false,msg:`Saldo insuficiente en ${bk} ($${(S.banks&&S.banks[bk])||0}).`};
+      S.banks[bk]-=payAmt;if(typeof syncBankTotal==='function')syncBankTotal();
+    }else{
+      if(S.m<payAmt)return {ok:false,msg:`Efectivo insuficiente ($${S.m}/${payAmt}).`};
+      S.m-=payAmt;
+    }
+    l.remaining=Math.max(0,l.remaining-payAmt);
+    if(l.remaining===0){
+      const onTime=l.status!=='mora'&&(S.d||1)<=l.dueDay;
+      l.status='pagado';
+      if(l.kind==='legal')ph.creditScore=clamp((ph.creditScore||620)+(onTime?28:10),300,850);
+      if(typeof AUDIO!=='undefined')AUDIO.play('mission_done');
+      return {ok:true,paidOff:true,remaining:0,creditScore:ph.creditScore,msg:`✅ ¡Préstamo con ${l.lender} saldado por completo!${l.kind==='legal'?` Score crediticio: ${ph.creditScore}.`:''}`};
+    }
+    return {ok:true,paidOff:false,remaining:l.remaining,msg:`💵 Abonaste $${payAmt} a ${l.lender}. Saldo pendiente: $${l.remaining}.`};
+  },
+
+  processLoansDaily(){
+    const ph=this.ensure();
+    const today=S.d||1;
+    for(const l of (ph.loans||[])){
+      if(l.status!=='activo'&&l.status!=='mora')continue;
+      if(today>l.dueDay){
+        l.status='mora';
+        l.lateDays=(l.lateDays||0)+1;
+        const fee=Math.max(10,Math.round(l.remaining*(l.kind==='barrio'?0.14:0.06)));
+        l.remaining+=fee;
+        if(l.kind==='legal'){
+          ph.creditScore=clamp((ph.creditScore||620)-25,300,850);
+          if(typeof msg==='function')msg(l.lender,`⚠️ Préstamo #${l.id} en MORA (+$${fee} recargo · total $${l.remaining}).`);
+        }else{
+          if(typeof addR==='function')addR('Mikey, el de la esquina',-8);
+          if(typeof H==='function')H('g',-4);
+          if(typeof msg==='function')msg(l.lender,`💢 Te pasaste de fecha con tu préstamo de barrio (+$${fee} mora · debes $${l.remaining}). Paga pronto.`);
+        }
+      }
+    }
+  },
+
+  getAgenda(){
+    const ph=this.ensure();
+    const today=S.d||1,h=(S.t||420)/60;
+    const items=[];
+    // 1. Horarios de trabajo
+    if(S.job){
+      const activeNow=h>=6&&h<14;
+      items.push({cat:'trabajo',prio:activeNow?9:6,day:today,time:'06:00–14:00',title:'🔧 Turno Taller de Chino',detail:activeNow?'Horario abierto ahora':'Disponible mañana desde las 06:00'});
+    }
+    // 2. Cursos e inscripciones activas
+    if(S.edu&&S.edu.enrollments){
+      Object.entries(S.edu.enrollments).forEach(([cid,en])=>{
+        if(en&&en.status==='enrolled'){
+          items.push({cat:'curso',prio:8,day:today,time:'18:00–21:00',title:`🎓 Clase activa: ${en.name||cid}`,detail:`Asistencia ${en.attended||0}/${en.reqAtt||3} · Instituto Técnico Cero`});
+        }
+      });
+    }
+    // 3. Misiones y encargos activos
+    if(S.task)items.push({cat:'mision',prio:9,day:today,time:'Hoy',title:`🎯 Encargo: ${S.task.t}`,detail:`Recompensa +$${S.task.pay||0}`});
+    if(S.camp&&S.camp.active){
+      Object.entries(S.camp.active).forEach(([k,v])=>{
+        if(v)items.push({cat:'mision',prio:7,day:today,time:'En curso',title:`📜 Misión: ${v.title||k}`,detail:v.step||'Sigue tu progreso en la isla'});
+      });
+    }
+    // 4. Préstamos, deudas, alquiler y facturas
+    if((S.debt||0)>0)items.push({cat:'finanzas',prio:((today-1)%7===4)?10:7,day:today,time:'Viernes',title:`💳 Deuda inicial con Mikey ($${S.debt})`,detail:`Abono semanal $40 (llevas $${S.paidW||0})`});
+    (ph.loans||[]).filter(l=>l.status==='activo'||l.status==='mora').forEach(l=>{
+      const left=l.dueDay-today;
+      items.push({cat:'finanzas',prio:left<=1?10:7,day:l.dueDay,time:left<=0?'¡VENCIDO!':`En ${left}d (Día ${l.dueDay})`,title:`💳 Préstamo ${l.lender}: $${l.remaining}`,detail:l.status==='mora'?'En mora: paga cuanto antes':`Tipo: ${l.kind}`});
+    });
+    if(S.rent>0&&S.rent-today<=2)items.push({cat:'vivienda',prio:8,day:S.rent,time:`Día ${S.rent}`,title:'🏠 Vencimiento alquiler de cuarto',detail:S.rent<today?'Alquiler vencido ($60)':'Renueva por $60'});
+    if((S.bill||0)>0)items.push({cat:'finanzas',prio:7,day:today,time:'Pendiente',title:`⚡ Recibo Consorcio Cero ($${S.bill})`,detail:'Págalo en la app Internet/Servicios'});
+    // 5. Pedidos y trámites con fecha
+    (ph.onlineOrders||[]).filter(o=>!o.delivered&&o.status!=='cancelado').forEach(o=>{
+      items.push({cat:'pedido',prio:6,day:o.etaDay,time:`Día ${o.etaDay}`,title:`📦 Paquete CeroShop: ${o.name}`,detail:`Estado: ${o.status}`});
+    });
+    if(S.combatSys&&S.combatSys.license&&S.combatSys.license.status==='pending'){
+      items.push({cat:'tramite',prio:6,day:S.combatSys.license.reviewDay,time:`Día ${S.combatSys.license.reviewDay}`,title:'📋 Resolución Licencia Civil',detail:'Comisaría Metropolitana'});
+    }
+    return items.sort((a,b)=>b.prio-a.prio);
+  },
+
+  tickSmartNotifications(){
+    const ph=this.ensure();
+    const today=S.d||1,hr=Math.floor((S.t||420)/60);
+    const notifyOnce=(key,from,text)=>{
+      if(ph.agendaNotified[key])return;
+      ph.agendaNotified[key]=1;
+      if(typeof msg==='function')msg(from,text);
+    };
+    if(S.job&&hr===6)notifyOnce(`job_${today}`,'📅 Agenda · Trabajo','Tu turno en Taller de Chino abre ahora (06:00–14:00).');
+    if(S.edu&&S.edu.enrollments&&Object.values(S.edu.enrollments).some(e=>e&&e.status==='enrolled')&&hr===17){
+      notifyOnce(`edu_${today}`,'📅 Agenda · Cursos','Recuerda: tus clases nocturnas en el Instituto Técnico empiezan a las 18:00.');
+    }
+    (ph.loans||[]).filter(l=>l.status==='activo'||l.status==='mora').forEach(l=>{
+      const left=l.dueDay-today;
+      if(left<=1)notifyOnce(`loan_${l.id}_${today}`,'📅 Agenda · Préstamo',left<=0?`⚠️ Tu préstamo con ${l.lender} ($${l.remaining}) vence HOY.`:`Recordatorio: mañana vence tu préstamo con ${l.lender} ($${l.remaining}).`);
+    });
+  },
+
+  openAgendaApp(){
+    const items=this.getAgenda();
+    const hh=Math.floor((S.t||420)/60),mm=Math.floor((S.t||420)%60);
+    const html=`<div class="card"><h4><span>📅 Agenda y Horarios · Día ${S.d} (${typeof dayN==='function'?dayN():''})</span><span>${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}</span></h4>`
+      +(items.length?items.map(it=>`<div style="padding:4px 0;border-bottom:1px solid var(--bd)"><div style="display:flex;justify-content:space-between"><b>${esc(it.title)}</b><small style="color:var(--ac)">${esc(it.time)}</small></div><div style="font-size:11px;color:var(--mut)">${esc(it.detail)}</div></div>`).join(''):'<div style="color:var(--mut)">Sin pendientes urgentes hoy. ¡Día libre en Isla Cero!</div>')+`</div>`;
+    const ops=[
+      ['💳 Gestionar Préstamos y Deudas',()=>{this.openLoansDlg();return ''}],
+      ['📦 Ver Pedidos CeroShop',()=>{this.openOnlineShopApp();return ''}],
+      ['🛵 Ver Pedidos CeroEats',()=>{this.openDeliveryApp();return ''}],
+      ['← Volver al Teléfono',()=>{menu();return ''}]
+    ];
+    show({n:'📅 Agenda y Calendario',phone:1,o:()=>ops},'Tus horarios de trabajo, cursos, misiones, pagos y entregas en un solo lugar.',html);
+  },
+
+  openLoansDlg(){
+    const ph=this.ensure();
+    const active=(ph.loans||[]).filter(l=>l.status==='activo'||l.status==='mora');
+    const offers=this.loanOffers();
+    const html=`<div class="card"><h4><span>💳 Préstamos Legales y de Barrio</span><span>Score: ${ph.creditScore||620}</span></h4>`
+      +`<div style="font-size:11.5px;margin-bottom:5px">Deuda total actual: <b>$${this.totalDebt()}</b> · Efectivo: <b>$${S.m}</b> · Banco: <b>$${S.bank||0}</b></div>`
+      +(active.length?active.map(l=>`<div style="padding:3px 0;border-bottom:1px solid var(--bd)"><b>${esc(l.lender)}</b> (${esc(l.status)}) — Restan <b>$${l.remaining}</b> · Vence Día ${l.dueDay}</div>`).join(''):'<div style="color:var(--ok);font-size:11.5px">✅ Sin préstamos activos.</div>')+`</div>`;
+    const ops=[];
+    active.forEach(l=>{
+      ops.push([`💵 Pagar total $${l.remaining} a ${l.lender}`,()=>{toast(this.payLoan(l.id,l.remaining).msg);this.openLoansDlg();return ''}]);
+      if(l.remaining>50)ops.push([`💵 Abonar $50 a ${l.lender}`,()=>{toast(this.payLoan(l.id,50).msg);this.openLoansDlg();return ''}]);
+    });
+    offers.forEach(o=>{
+      ops.push([`${o.kind==='legal'?'🏦':'🕶️'} Solicitar $${o.amount} · ${o.lender} (${Math.round(o.rate*100)}% · ${o.days}d)`,()=>{toast(this.takeLoan(o.id).msg);this.openLoansDlg();return ''}]);
+    });
+    ops.push(['📅 Ver vencimientos en Agenda',()=>{this.openAgendaApp();return ''}]);
+    ops.push(['← Volver al Teléfono',()=>{menu();return ''}]);
+    show({n:'💳 Centro de Préstamos',phone:1,o:()=>ops},'Toma préstamos legales (Banco/Cooperativa con interés bajo e historial) o de barrio (efectivo rápido, alto riesgo).',html);
+  },
+
   // Ticks de simulación
   tick(dt){
     // Convertir dt de tiempo real a minutos de juego aproximados (~1 min/s de simulación activa)
     if(dt>0)this.advanceFoodOrders(dt*0.8);
+    this.tickSmartNotifications();
   },
 
   dailyTick(){
@@ -1145,6 +1338,7 @@ const PHYS={
     ph.lastDailyD=today;
     this.decayStorageDaily();
     this.advanceOnlineOrdersDaily();
+    this.processLoansDaily();
     // Reparación y reposición de ATMs dañados o vacíos
     for(const atm of Object.values(ph.atms)){
       if(atm.status==='dañado'&&atm.repairDay&&today>=atm.repairDay){

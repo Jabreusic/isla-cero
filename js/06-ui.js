@@ -325,6 +325,8 @@ function openApp(id){if(S.phone.bat<=0){phoneDeadScreen();return}
   if(id==='perfil')return typeof appPerfil!=='undefined'?appPerfil('resumen'):menu('hoy');
   if(id==='eats')return typeof PHYS!=='undefined'?PHYS.openDeliveryApp():menu('home');
   if(id==='shop')return typeof PHYS!=='undefined'?PHYS.openOnlineShopApp():menu('home');
+  if(id==='agenda')return typeof PHYS!=='undefined'?PHYS.openAgendaApp():menu('home');
+  if(id==='loans')return typeof PHYS!=='undefined'?PHYS.openLoansDlg():menu('home');
   if(id==='cfg')return appAjustes();
   return menu('home')}
 const CREATOR_NAMES=['Alex','Dani','Santi','Cris','Leo','Camila','Valeria','Mateo'];
@@ -383,6 +385,8 @@ function menu(tab){if(S.phone&&S.phone.bat<=0&&tab!=='force'){phoneDeadScreen();
       ['inv','🎒','Inventario','#ea580c',''],
       ['eats','🛵','CeroEats','#e11d48',''],
       ['shop','📦','CeroShop','#0284c7',''],
+      ['agenda','📅','Agenda','#0d9488',typeof PHYS!=='undefined'&&PHYS.getAgenda().length?String(PHYS.getAgenda().length):''],
+      ['loans','💳','Préstamos','#b45309',typeof PHYS!=='undefined'&&PHYS.totalDebt()>0?'!':''],
       ['hoy','📋','Diario','#475569',''],
       ['perfil','🧬','Mi Perfil','#0d9488',''],
       ['gente','🤝','Facciones','#db2777',''],
