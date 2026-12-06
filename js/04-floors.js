@@ -21,7 +21,7 @@ const FLOORS={
       {k:'shower',n:'Baño Privado',i:'Ducha privada (instala Cisterna para ser inmune a cortes).',x:.3,z:-3.5,w:1.8,d:1.3,h:2.2,c:'#0ea5e9',sol:1,o:()=>[['Ducharte en tu baño privado',()=>washHome('casa_barrio')]]},
       {k:'desk',n:'Oficina PC, Cargador y Servicios',i:'Panel de Luz/Agua/Internet, carga tu móvil, estudio online y trabajo remoto (+$58).',x:5.3,z:-3.3,w:2.6,d:1,h:.95,c:'#1e3a8a',sol:1,o:()=>[['🔌 Panel de Servicios y Mejoras (Inversor/Cisterna/Fibra)',()=>{utilDlg('casa_barrio');return ''}],['🔋 Cargar CERO-TEL (gratis con luz)',()=>chargePhone(0,'casa_barrio')],['💻 Trabajo remoto freelance (+$58 + bonos)',()=>remoteWork('casa_barrio')],['🎓 Estudiar cursos online (Cero-Net)',()=>{eduDlg(true);return ''}]]},
       {k:'sofa',n:'Sofá familiar',x:5.4,z:.4,w:2.4,d:1,h:.5,c:'#ea580c',sol:1},
-      {k:'door',down:1,n:'Salir a Barrio Sur',i:'Puerta principal hacia tu calle.',x:0,z:3.9,w:1.4,d:.9,h:2,c:'#7f5539',sol:1,o:()=>[['Salir a Barrio Sur',()=>{exitFloor();return ''}]]}],
+      {k:'door',down:1,n:'Salir a Barrio Sur',i:'Puerta principal hacia tu calle.',x:0,z:3.9,w:1.4,d:.9,h:2,c:'#7f5539',sol:1,o:()=>[['Salir a Barrio Sur',()=>{if(typeof HOME!=='undefined')HOME.exitProperty();else exitFloor();return ''}]]}],
     npcs:[]},
   apto_ciudad:{id:'apto_ciudad',n:'🏢 Residencial Mirador · Apartamento VIP',w:18,d:11,h:3.8,wc:'#e0f2fe',sp:[0,2.3],win:'#38bdf8',
     zones:[{x:-9,z:-5.5,w:6.8,d:7.2,c:'#334155',lb:'Suite Principal'},{x:-2.2,z:-5.5,w:4.4,d:7.2,c:'#cffafe',lb:'Baño Spa'},{x:2.2,z:-5.5,w:6.8,d:7.2,c:'#e2e8f0',lb:'Estudio Fibra'},{x:-9,z:1.7,w:18,d:3.8,c:'#cbd5e1',lb:'Recibidor VIP'}],
