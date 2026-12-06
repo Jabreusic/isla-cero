@@ -59,11 +59,26 @@ let cur=null,phTab='hoy';
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 function setTheme(t){try{localStorage.setItem('islacero_theme',t)}catch(e){}if(document.documentElement)document.documentElement.setAttribute('data-theme',t)}
 try{const th=localStorage.getItem('islacero_theme');if(th&&document.documentElement)document.documentElement.setAttribute('data-theme',th)}catch(e){}
-function closeDlg(){if(!cur)return;cur=null;$('dlg').hidden=true;$('scrim').hidden=true;$('tabs').hidden=true;$('mm').hidden=true;$('dv').hidden=true;$('dm').hidden=false;if($('dlg').classList)$('dlg').classList.toggle('phone',false);save()}
+let dlgCat=null,dlgObj=null,dlgLastMsg='';
+function closeDlg(){if(!cur)return;cur=null;dlgCat=null;dlgObj=null;dlgLastMsg='';$('dlg').hidden=true;$('scrim').hidden=true;$('tabs').hidden=true;$('mm').hidden=true;$('dv').hidden=true;$('dm').hidden=false;if($('dlg').classList)$('dlg').classList.toggle('phone',false);save()}
 $('dx').addEventListener('click',()=>{if(cur&&!(cur.lock&&cur.lock()))closeDlg()});
 $('scrim').addEventListener('click',()=>{if(cur&&!(cur.lock&&cur.lock()))closeDlg()});
 function sellerHere(name,sx,sz){const n=findNpc(name);if(!n||!n.vis)return false;if(n.at>tm&&(n.aa==='down'||n.aa==='fall'))return false;const q=pp(n);return Math.hypot(q[0]-sx,q[1]-sz)<4.8}
-function show(o,m,html){cur=o;const d=$('dlg'),lk=!!(o.lock&&o.lock());d.hidden=false;$('scrim').hidden=false;if(d.classList)d.classList.toggle('phone',!!o.phone);$('dx').hidden=lk;$('tabs').hidden=!o.phone;$('mm').hidden=!(o.phone&&phTab==='map');$('dt').textContent=o.n;
+function groupNpcOpts(raw){
+  const g={urgent:[],story:[],work:[],social:[],street:[]};
+  raw.forEach(opt=>{const l=String(opt[0]||'');
+    if(/^(📦|🔧 Recoger|🔧 Entregar|🌿 Entregar|💼 Entregar|📞 Completar favor)/i.test(l))g.urgent.push(opt);
+    else if(/\[Cap\.|\[Secundaria\]|\[Personaje clave\]|\[Llegada|\[La cuenta|\[Un favor|\[El precio|\[Gente de|\[Final|Exponer los archivos|pruebas de corrupción|🔎 \[/i.test(l))g.story.push(opt);
+    else if(/bolsillear|estafa|amenazar|^pelear$/i.test(l))g.street.push(opt);
+    else if(/^saludar$|^hablar|^ayudar|dar \$10|pana|pareja|cita romántica|salir a pasar|disculparte/i.test(l))g.social.push(opt);
+    else g.work.push(opt);
+  });
+  return g}
+const NPC_CATS=[['story','📖 Historia y Misiones'],['work','💼 Trabajo, Oficio y Servicios'],['social','💬 Social y Vínculo'],['street','🕶️ Calle y Conflicto']];
+function show(o,m,html){if(o!==dlgObj){dlgObj=o;dlgCat=null}
+cur=o;const d=$('dlg'),lk=!!(o.lock&&o.lock());d.hidden=false;$('scrim').hidden=false;if(d.classList)d.classList.toggle('phone',!!o.phone);$('dx').hidden=lk;$('tabs').hidden=!o.phone;$('mm').hidden=!(o.phone&&phTab==='map');
+const catMeta=dlgCat&&NPC_CATS.find(c=>c[0]===dlgCat);
+$('dt').textContent=catMeta?`${o.n} · ${catMeta[1]}`:o.n;
 if(o.phone){const bt=Math.round((S.phone&&S.phone.bat)||0),dtM=Math.round((S.phone&&S.phone.data)||0),netOk=dtM>0&&!(S.grid.netCut&&!S.util.fibra);
   $('pnet').textContent=!netOk?'📵 SIN DATOS':BLK?'⚡ SIN LUZ · 4G':RAIN>.25?`🌧️ 4G · ${dtM}MB`:`📶 4G · ${dtM}MB`;
   const hh=Math.floor(S.t/60),mm=Math.floor(S.t%60),bIc=bt<=0?'🪫':bt<15?'🔴':bt<30?'🟠':'🔋';
@@ -74,11 +89,27 @@ let msgTxt=m||o.i||(typeof o.d==='string'?o.d:'');
 if(noSeller&&!m){const sn=findNpc(o.seller);const actN=sn&&sn.L&&sn.L.gl?({eat:'comer al colmado',bank:'hacer una diligencia al banco',med:'la botica',rest:'descansar un momento',back:'volver a su puesto'}[sn.L.gl.act]||'hacer una diligencia'):null;const why=!sn||!sn.vis?'fuera de horario laboral':actN?`salió a ${actN}`:'se alejó del mostrador';msgTxt=`🔒 Mostrador cerrado — Sin vendedor:\n${o.seller} no está atendiendo ahora (${why}).\n\nVuelve más tarde cuando regrese a su puesto.`}
 if(enemySeller&&!m)msgTxt=`💀 Puerta cerrada — Enemistad:\n${o.seller} te niega el servicio por problemas pasados (Relación: ${R(o.seller)}). Disculpa el daño ($25) para volver a ser atendido.`;
 if(!noSeller&&!enemySeller&&!m&&o.b&&o.b.int&&o.seller&&typeof ECO!=='undefined'){const vn=ECO.onVisitShop(o.b.int.id,o.seller);if(vn)msgTxt+='\n\n'+vn}
-$('dm').textContent=msgTxt;
-const dv=$('dv');if(html&&!noSeller&&!enemySeller){dv.innerHTML=html;dv.hidden=false;$('dm').hidden=true}else{dv.innerHTML='';dv.hidden=true;$('dm').hidden=false}
-const b=$('do');b.innerHTML='';
-const opts=(enemySeller?[['🕊️ Pedir disculpas a '+o.seller+' ($25)',()=>{if(S.m<25)return 'Necesitas $25.';S.m-=25;addR(o.seller,24);return `${o.seller} acepta tus disculpas. Ya puedes volver a comprar aquí.`}],...(o.theft?o.theft():[])]:noSeller?(o.theft?o.theft():[]):(o.o?o.o():[])).slice();if(!lk)opts.push(['Cerrar',null]);opts.forEach(([l,f])=>{const x=document.createElement('button');x.textContent=l;
-if(!f)x.className='cls';else if(/amenazar|pelear|negarte|borrar|cancelar|fuga|asaltar|hurtar|bolsillear|estafa|hackear/i.test(l))x.className='dng';else if(/subir|trabajar|entregar|pagar|abonar|reiniciar|alquilar|dormir|duchar|llenar/i.test(l))x.className='pri';
+dlgLastMsg=msgTxt;
+const dm=$('dm');dm.textContent=msgTxt;
+if(dm.classList){dm.classList.toggle('pop',false);if(m){void dm.offsetWidth;dm.classList.toggle('pop',true)}}
+const db=$('dbody');if(db)db.scrollTop=0;
+const dv=$('dv');if(html&&!noSeller&&!enemySeller){dv.innerHTML=html;dv.hidden=false;dm.hidden=true}else{dv.innerHTML='';dv.hidden=true;dm.hidden=false}
+const b=$('do');b.innerHTML='';b.scrollTop=0;
+const rawOpts=(enemySeller?[['🕊️ Pedir disculpas a '+o.seller+' ($25)',()=>{if(S.m<25)return 'Necesitas $25.';S.m-=25;addR(o.seller,24);return `${o.seller} acepta tus disculpas. Ya puedes volver a comprar aquí.`}],...(o.theft?o.theft():[])]:noSeller?(o.theft?o.theft():[]):(o.o?o.o():[])).slice();
+const isNpcDlg=!o.phone&&!noSeller&&!enemySeller&&(o.pts||o.hx!==undefined||o.L)&&rawOpts.length>6;
+let opts=rawOpts;
+if(isNpcDlg){
+  const g=groupNpcOpts(rawOpts);
+  if(dlgCat&&(!g[dlgCat]||!g[dlgCat].length)){dlgCat=null;$('dt').textContent=o.n}
+  if(!dlgCat){
+    opts=[...g.urgent];
+    NPC_CATS.forEach(([k,lb])=>{if(g[k].length)opts.push([`${lb} (${g[k].length})`,()=>{dlgCat=k;show(o,dlgLastMsg);return ''},'cat'])});
+  }else{
+    opts=[...g[dlgCat],['← Volver a categorías',()=>{dlgCat=null;show(o,dlgLastMsg);return ''},'cls']];
+  }
+}
+if(!lk)opts.push(['Cerrar',null]);opts.forEach(([l,f,cls])=>{const x=document.createElement('button');x.textContent=l;
+if(cls)x.className=cls;else if(!f)x.className='cls';else if(/amenazar|pelear|negarte|borrar|cancelar|fuga|asaltar|hurtar|bolsillear|estafa|hackear/i.test(l))x.className='dng';else if(/subir|trabajar|entregar|pagar|abonar|reiniciar|alquilar|dormir|duchar|llenar/i.test(l))x.className='pri';
 x.onclick=()=>{if(!f){closeDlg();return}const r=f();if(r===''||r===undefined)return;show(o,r)};b.appendChild(x)})}
 function drawMap(){const mc=$('mm'),g=mc.getContext('2d'),W=mc.width,H=mc.height;
 const mx=x=>(x+52)/172*W,mz=z=>(z+126)/176*H;
