@@ -69,19 +69,22 @@ tg.fillStyle='#fff';for(const[cx2,cz2]of[[0,0],[0,-76],[76,0],[76,-76]])for(let 
 // Baches y reductores en Barrio Sur
 tg.fillStyle='#2a2d36';[[-1.5,-12],[1.8,9],[-8,1.4],[12,-1.6],[-1.2,24],[20,1.5]].forEach(q=>{tg.beginPath();tg.ellipse(X(q[0]),Z(q[1]),12,7,0,0,7);tg.fill()});tg.fillStyle='#ffd166';[-14,14].forEach(z=>{for(let i=0;i<6;i++)rr(-3+i,z,.5,.6)});
 // Bahías de parqueo señalizadas junto a locales
-for(const pk of PK){const pw=pk.ax==='x'?4.6:2.6,pd=pk.ax==='x'?2.5:4.6;tg.fillStyle='#525763';rr(pk.x-pw/2,pk.z-pd/2,pw,pd);tg.strokeStyle='#f8fafc';tg.lineWidth=2;tg.strokeRect(X(pk.x-pw/2)+2,Z(pk.z-pd/2)+2,pw*PPU-4,pd*PPU-4);tg.fillStyle='#38bdf8';rr(pk.x-.5,pk.z-.5,1,1)}
+function paintPkToGround(pk){const pw=pk.ax==='x'?4.6:2.6,pd=pk.ax==='x'?2.5:4.6;tg.fillStyle='#525763';rr(pk.x-pw/2,pk.z-pd/2,pw,pd);tg.strokeStyle='#f8fafc';tg.lineWidth=2;tg.strokeRect(X(pk.x-pw/2)+2,Z(pk.z-pd/2)+2,pw*PPU-4,pd*PPU-4);tg.fillStyle='#38bdf8';rr(pk.x-.5,pk.z-.5,1,1)}
+for(const pk of PK)paintPkToGround(pk);
 // Pisos interiores y aceras de edificios
-for(const b of B){if(b.int){const x0=b.x-b.w/2,z0=b.z-b.d/2,fl=b.int.fl;
+function paintBldToGround(b){if(b.int){const x0=b.x-b.w/2,z0=b.z-b.d/2,fl=b.int.fl;
 if(fl==='tile'||fl==='check'||fl==='banca'||fl==='bath'||fl==='marble'){const c1={tile:'#f3e4c6',check:'#ecf8f0',banca:'#faf0d1',bath:'#c8eef9',marble:'#f1f5f9'}[fl],c2={tile:'#d9b689',check:'#a4d4b4',banca:'#e6cf8b',bath:'#8cd4ea',marble:'#cbd5e1'}[fl];tg.fillStyle=c1;rr(x0,z0,b.w,b.d);tg.fillStyle=c2;for(let ix=0;ix<b.w;ix+=.9)for(let iz=0;iz<b.d;iz+=.9)if(((ix/.9|0)+(iz/.9|0))%2===0)rr(x0+ix,z0+iz,Math.min(.9,b.w-ix),Math.min(.9,b.d-iz));if(fl==='bath'){tg.fillStyle='#3b6e80';tg.beginPath();tg.arc(X(b.x),Z(b.z+.4),5,0,7);tg.fill()}}
 else if(fl==='cement'){tg.fillStyle='#7c838d';rr(x0,z0,b.w,b.d);tg.fillStyle='rgba(25,25,30,.28)';tg.beginPath();tg.ellipse(X(b.x-.8),Z(b.z+.2),20,11,0,0,7);tg.fill();tg.fillStyle='#f4c430';for(let ix=-1.4;ix<1.4;ix+=.5)rr(b.x+ix,b.z+b.d/2-.4,.25,.35)}
 else if(fl==='wood'){tg.fillStyle='#b38052';rr(x0,z0,b.w,b.d);tg.fillStyle='rgba(70,40,15,.22)';for(let iz=0;iz<b.d;iz+=.55)rr(x0,z0+iz,b.w,.06);tg.fillStyle='#c94c4c';rr(b.x-1.6,b.z-.2,3.2,2);tg.fillStyle='#f2c94c';rr(b.x-1.3,b.z+.1,2.6,1.4)}
 tg.fillStyle='#e8d9b0';rr(x0,b.z+b.d/2,b.w,1.6);tg.fillStyle='#7f5539';rr(b.x-(b.int.dw||1.8)/2,b.z+b.d/2-.18,b.int.dw||1.8,.4)}
 else{tg.fillStyle='rgba(40,35,30,.32)';rr(b.x-b.w/2-.3,b.z-b.d/2,b.w+.6,b.d+.9);if(b.o){tg.fillStyle='#e8d9b0';rr(b.x-b.w/2,b.z+b.d/2,b.w,1.6)}}}
+for(const b of B)paintBldToGround(b);
 tg.lineWidth=4;['#ff006e','#3a86ff','#ffbe0b'].forEach((c,i)=>{tg.strokeStyle=c;tg.beginPath();tg.moveTo(X(-5+i*3),Z(-20));tg.bezierCurveTo(X(-3+i*3),Z(-22),X(-2+i*3),Z(-18),X(i*3),Z(-20));tg.stroke()});
 ALY.forEach(a=>{tg.fillStyle='#5f594f';rr(a[0],a[1],a[2]-a[0],a[3]-a[1]);tg.fillStyle='rgba(20,20,30,.25)';rr(a[0]+.2,a[1],.4,a[3]-a[1]);for(let i=0;i<14;i++){tg.strokeStyle=['#ff006e','#3a86ff','#ffbe0b','#06d6a0'][i%4];tg.lineWidth=3;tg.beginPath();const gx=a[0]+Math.random()*(a[2]-a[0]),gz=a[1]+Math.random()*(a[3]-a[1]);tg.moveTo(X(gx),Z(gz));tg.lineTo(X(gx+(Math.random()-.5)*2),Z(gz+(Math.random()-.5)*2));tg.stroke()}});
 for(let i=0;i<45;i++){tg.fillStyle='rgba(70,100,130,.4)';tg.beginPath();tg.ellipse(X(-34+Math.random()*68),Z(-34+Math.random()*68),5+Math.random()*8,3+Math.random()*4,0,0,7);tg.fill()}
 for(let i=0;i<500;i++){tg.fillStyle=['#e63946','#fff','#2a9d8f','#ffd166','#222'][i%5];tg.fillRect(X(-34+Math.random()*68),Z(-34+Math.random()*68),2,2)}
-const TD=new Uint32Array(tg.getImageData(0,0,TS,TS).data.buffer),SEA=0xffa37d2b,CITY=0xff756e6c;
+let TD=new Uint32Array(tg.getImageData(0,0,TS,TS).data.buffer);const SEA=0xffa37d2b,CITY=0xff756e6c;
+function rebakeGround(){TD=new Uint32Array(tg.getImageData(0,0,TS,TS).data.buffer)}
 const nc=document.createElement('canvas');nc.width=nc.height=64;{const g=nc.getContext('2d');for(let i=0;i<500;i++){g.fillStyle=Math.random()<.5?'#000':'#fff';g.fillRect(Math.random()*64,Math.random()*64,1,1)}}const grain=ctx.createPattern(nc,'repeat');
 function ground(cx,cz0){for(let j=0;j<SH-hy;j++){const zd=CH*F/(j+1),o=j*SW;if(zd>80){for(let i=0;i<SW;i++)u32[o+i]=0;continue}
 const tz=(cz0-zd-WZ0)*PPU,st=zd/F*PPU,t0=(cx-SW/2/F*zd-WX0)*PPU;

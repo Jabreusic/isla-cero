@@ -179,12 +179,12 @@ if(FP.some(c=>x-w/2-.8<c[2]&&x+w/2+.8>c[0]&&z-d/2-.8<c[3]&&z+d/2+.8>c[1])||KC.so
 for(let z=-106;z<=-44;z+=6.5){if(Math.abs(z+76)>4.5)PR.push({x:96.5+(RN()-.5)*3,z,t:7,r:RN()})}
 // Limpiar cualquier prop decorativo que haya caído en las 4 avenidas
 for(let i=PR.length-1;i>=0;i--){const p=PR[i];if(p.t===6)continue;if(Math.abs(p.x)<4.5||Math.abs(p.x-76)<4.5||Math.abs(p.z)<4.5||Math.abs(p.z+76)<4.5)PR.splice(i,1)}
-// Non-walkable surrounding city skyline blocks (West, North, South — NO abrupt water cutoff!)
-for(let z=-124;z<=52;z+=8.5){const isC=z<-38;bld(-44-(RN()*5),z,6+RN()*3,5+RN()*2,isC?7+RN()*6:3.5+RN()*3,(isC?PALC:PAL)[RN()*6|0],null,null,null,null,isC?'ciudad':'barrio',1);bld(-55,z+3,7,6,isC?10+RN()*6:5+RN()*3,(isC?PALC:PAL)[RN()*6|0],null,null,null,null,isC?'ciudad':'barrio',1)}
-for(let x=-46;x<=98;x+=9){const isP=x>=38;bld(x,-119-(RN()*4),6.5+RN()*2.5,5.5,isP?5.5+RN()*4:8+RN()*7,(isP?PALP:PALC)[RN()*6|0],null,null,null,null,isP?'playa':'ciudad',1);bld(x+4,-130,7.5,6,isP?7+RN()*4:11+RN()*6,(isP?PALP:PALC)[RN()*6|0],null,null,null,null,isP?'playa':'ciudad',1)}
-for(let x=-46;x<=98;x+=9){const isI=x>=38;bld(x,44+(RN()*4),6.5+RN()*2.5,5.5,isI?4+RN()*3:3.5+RN()*3,(isI?PALI:PAL)[RN()*6|0],null,null,null,null,isI?'puerto':'barrio',1);bld(x+4,54,7.5,6,isI?5.5+RN()*3:5+RN()*3,(isI?PALI:PAL)[RN()*6|0],null,null,null,null,isI?'puerto':'barrio',1)}
-// Urban roadwork barricades at non-walkable avenue ends
-[[-37,0],[-37,-76],[0,-111],[0,37],[76,-111],[76,37]].forEach(([bx,bz])=>{PR.push({x:bx,z:bz,t:6,r:0})});
+// Outer island skyline blocks far outside playable bounds (keeps horizon rich without invading expansion districts)
+for(let z=-205;z<=132;z+=14){bld(-144-(RN()*4),z,6+RN()*3,5+RN()*2,4+RN()*4,PAL[RN()*6|0],null,null,null,null,'barrio',1)}
+for(let x=-136;x<=98;x+=14){bld(x,-204-(RN()*4),6.5+RN()*2.5,5.5,5+RN()*5,PALC[RN()*6|0],null,null,null,null,'ciudad',1)}
+for(let x=-136;x<=98;x+=14){bld(x,130+(RN()*4),6.5+RN()*2.5,5.5,4+RN()*4,PALI[RN()*6|0],null,null,null,null,'puerto',1)}
+// Barricadas solo en los extremos reales de la isla expandida
+[[-135,0],[-135,-76],[0,-195],[0,123],[76,-195],[76,123]].forEach(([bx,bz])=>{PR.push({x:bx,z:bz,t:6,r:0})});
 const ts=[-33,-25,-17,-9,7,15,23,31];
 for(const s of[-4.7,4.7])ts.forEach((t,i)=>{PO.push([s,t,RN()],[t,s,RN()]);if(i){const u=ts[i-1];for(const hh of[5.7,5.2])WR.push([s,hh,u,s,hh,t,.35],[u,hh,s,t,hh,s,.35])}});
 for(const t of[-25,-9,15,31])WR.push([-4.7,5.4,t,4.7,5.4,t,.5],[t,5.4,-4.7,t,5.4,4.7,.5]);

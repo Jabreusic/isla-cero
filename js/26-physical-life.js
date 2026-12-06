@@ -1278,6 +1278,13 @@ const PHYS={
     if(S.combatSys&&S.combatSys.license&&S.combatSys.license.status==='pending'){
       items.push({cat:'tramite',prio:6,day:S.combatSys.license.reviewDay,time:`Día ${S.combatSys.license.reviewDay}`,title:'📋 Resolución Licencia Civil',detail:'Comisaría Metropolitana'});
     }
+    // 6. Problemas regionales activos en los distritos de expansión
+    if(typeof EXP_LIFE!=='undefined'&&EXP_LIFE.getActiveProblems){
+      EXP_LIFE.getActiveProblems().forEach(pr=>{
+        const dn=(typeof DINFO!=='undefined'&&DINFO[pr.district]&&DINFO[pr.district].n)||pr.district;
+        items.push({cat:'mision',prio:8,day:today,time:dn,title:pr.title,detail:`Recompensa +$${pr.pay} · Visita ${dn}`});
+      });
+    }
     return items.sort((a,b)=>b.prio-a.prio);
   },
 

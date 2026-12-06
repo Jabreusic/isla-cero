@@ -98,26 +98,37 @@ const TRANSIT_STOPS=[
   {id:'barrio',n:'Barrio Sur (Parada Principal)',x:6,z:7.5},
   {id:'ciudad',n:'Distrito Central (Cero-Metro)',x:-5.5,z:-66},
   {id:'puerto',n:'Zona Industrial (Muelle)',x:68,z:-5.5},
-  {id:'playa',n:'Costa Dorada (Malecón)',x:84,z:-56}
+  {id:'playa',n:'Costa Dorada (Malecón)',x:84,z:-56},
+  {id:'lomas_oeste',n:'Lomas del Oeste (Supermercado)',x:-72,z:-6.2},
+  {id:'valle_verde',n:'Valle Verde (Finca Don Tobías)',x:-72,z:-60.5},
+  {id:'centro_norte',n:'Parque Logístico Norte (Terminal)',x:-12,z:-136.5},
+  {id:'bahia_norte',n:'Bahía Esmeralda (Eco-Resort)',x:64,z:-136.5},
+  {id:'ensanche_sur',n:'Ensanche Sur (Plaza Central)',x:-12,z:76},
+  {id:'parque_ind_sur',n:'Complejo Industrial Sur (CeroTex)',x:64,z:76}
 ];
 function takeTransit(destId,mode){
   const st=TRANSIT_STOPS.find(s=>s.id===destId);if(!st)return 'Parada inválida.';
   const cfg={guagua:{cost:3,mins:20,lb:'🚌 Guagua Pública'},concho:{cost:6,mins:12,lb:'🚗 Carro Público (Concho)'},moto:{cost:10,mins:7,lb:'🛵 Motoconcho'}}[mode];
   if(!cfg)return 'Transporte inválido.';
-  if(S.m<cfg.cost)return `Necesitas $${cfg.cost} para tomar ${cfg.lb}.`;
-  S.m-=cfg.cost;adv(cfg.mins);if(upFloor){upFloor=null;retPos=null}
+  const isExp=!['barrio','ciudad','puerto','playa'].includes(destId);
+  const cost=cfg.cost+(isExp?2:0);
+  const mins=cfg.mins+(isExp?6:0);
+  if(S.m<cost)return `Necesitas $${cost} para tomar ${cfg.lb}.`;
+  S.m-=cost;adv(mins);if(upFloor){upFloor=null;retPos=null}
   pl.x=st.x;pl.z=st.z;draw.cx=pl.x;draw.cz=pl.z;fadeA=1;curDist=destId;
-  closeDlg();toast(`${cfg.lb}: llegaste a ${st.n} (-$${cfg.cost}).`);return '';
+  if(typeof WORLD_EXP!=='undefined')WORLD_EXP.streamRegions(pl.x,pl.z);
+  closeDlg();toast(`${cfg.lb}: llegaste a ${st.n} (-$${cost}).`);return '';
 }
-function transitDlg(){
+function transitDlg(mode){
   const curD=distAt(pl.x,pl.z);
+  const m=mode||'guagua';
+  const cfg={guagua:{cost:3,mins:20,lb:'🚌 Guagua'},concho:{cost:6,mins:12,lb:'🚗 Concho'},moto:{cost:10,mins:7,lb:'🛵 Motoconcho'}}[m];
   const dests=TRANSIT_STOPS.filter(s=>s.id!==curD);
-  const body=`🚌 TRANSPORTE PÚBLICO DE ISLA CERO\nEstás en: ${DINFO[curD].n} · Efectivo: $${S.m}\n• Guagua Pública: $3 (20 min)\n• Carro Público / Concho: $6 (12 min)\n• Motoconcho expreso: $10 (7 min)`;
-  const html=`<div class="card"><h4><span>🚌 Rutas de Transporte Público</span><span>💵 $${S.m}</span></h4><div style="font-size:11.5px;color:var(--mut)">Viaja entre los 4 distritos sin necesidad de vehículo propio.</div></div>`;
+  const body=`🚌 TRANSPORTE PÚBLICO REGIONAL DE ISLA CERO\nEstás en: ${(DINFO[curD]&&DINFO[curD].n)||curD} · Efectivo: $${S.m}\nModo actual: ${cfg.lb} ($${cfg.cost} núcleo / $${cfg.cost+2} expansión)`;
+  const html=`<div class="card"><h4><span>🚌 Red de Transporte Insular (10 Distritos)</span><span>💵 $${S.m}</span></h4><div style="font-size:11.5px;color:var(--mut)">Viaja entre el núcleo urbano y las 6 zonas de expansión en Guagua, Concho o Motoconcho.</div></div>`;
   show({n:'🚌 Transporte Público · Isla Cero',o:()=>[
-    ...dests.map(d=>[`🚌 Guagua → ${d.n.split(' (')[0]} ($3 · 20m)`,()=>takeTransit(d.id,'guagua')]),
-    ...dests.map(d=>[`🚗 Concho → ${d.n.split(' (')[0]} ($6 · 12m)`,()=>takeTransit(d.id,'concho')]),
-    ...dests.map(d=>[`🛵 Motoconcho → ${d.n.split(' (')[0]} ($10 · 7m)`,()=>takeTransit(d.id,'moto')])
+    ...[['guagua','🚌 Modo Guagua ($3–$5)'],['concho','🚗 Modo Concho ($6–$8)'],['moto','🛵 Modo Motoconcho ($10–$12)']].filter(t=>t[0]!==m).map(t=>[t[1],()=>{transitDlg(t[0]);return ''},'cat']),
+    ...dests.map(d=>{const isExp=!['barrio','ciudad','puerto','playa'].includes(d.id);return [`${cfg.lb} → ${d.n} ($${cfg.cost+(isExp?2:0)} · ${cfg.mins+(isExp?6:0)}m)`,()=>takeTransit(d.id,m)]})
   ]},body,html);
 }
 

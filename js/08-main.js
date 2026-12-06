@@ -45,14 +45,14 @@ if(v.smoke>tm)smokeFx(x,y-(bus?2.2:tk?1.9:1.15)*s,s);
 if(v.spark>tm){ctx.strokeStyle='#fde047';ctx.lineWidth=Math.max(1.5,s*.07);for(let i=0;i<5;i++){const a2=tm*22+i*1.3;ctx.beginPath();ctx.moveTo(x,y-.9*s);ctx.lineTo(x+Math.cos(a2)*.65*s,y-.9*s+Math.sin(a2)*.45*s);ctx.stroke()}}
 if(v.wait>1.8&&s>10)bub(v.hold>0?v.say:['¡PIIIII!','¡Muévete, mano!','¡Otro tapón!'][v.k%3],x,y-(bus?3.5:tk?3.3:2.3)*s,s)}
 function departPk(v){const pk=v.pk;if(!pk)return;if(v.out){v.out.gone=1;v.out=0}pk.occ=null;v.lastPk=pk;v.pk=null;v.st='drive';v.parkCd=tm+22+Math.random()*14;v.pkGoal=pickPk(v);
-const mo=v.t==='moto',ln=pk.lane;v.ax=ln.ax;v.laneC=ln.c;v.dir=Math.random()<.5?1:-1;v.off=ln.c+v.dir*(mo?2.4:1.2);v.mn=ln.ax==='z'?-110:-36;v.mx=ln.ax==='z'?36:102;v.pos=clamp(ln.ax==='z'?pk.z:pk.x,v.mn+2,v.mx-2);if(v.ax==='z'){v.x=v.off;v.z=v.pos}else{v.z=v.off;v.x=v.pos}}
+const mo=v.t==='moto',ln=pk.lane;v.ax=ln.ax;v.laneC=ln.c;v.dir=Math.random()<.5?1:-1;v.off=ln.c+v.dir*(mo?2.4:1.2);v.mn=v.reg?(ln.ax==='z'?-188:-132):(ln.ax==='z'?-110:-36);v.mx=v.reg?(ln.ax==='z'?116:98):(ln.ax==='z'?36:102);v.pos=clamp(ln.ax==='z'?pk.z:pk.x,v.mn+2,v.mx-2);if(v.ax==='z'){v.x=v.off;v.z=v.pos}else{v.z=v.off;v.x=v.pos}}
 function parkVeh(v,pk){const pb=B.find(b=>b.int&&b.int.id===pk.bId);if(pb&&bldClosed(pb)){v.parkCd=tm+14;v.pkGoal=pickPk(v);return}
 pk.occ=v;v.pk=pk;v.st='parked';v.v=0;v.wait=0;v.ax=pk.ax;v.dir=pk.dir;v.x=pk.x;v.z=pk.z;v.parkEnd=tm+32;
 const p=mkPed(v);v.out=p;p.n='Conductor';p.errand=1;
 shout(p,['Voy rápido a '+pk.n.split(' ')[0],'Una diligencia aquí','Ya vuelvo'][v.k%3],2.6);
 p.tg={x:pk.door[0],z:pk.door[1]};
 p.cb=()=>{p.waitUntil=tm+10+Math.random()*8;p.cb=()=>{p.tg={x:v.x,z:v.z};p.cb=()=>{p.gone=1;v.out=0;departPk(v)}}}}
-function trf(dt){evn(dt);life(dt);cqcTick(dt);if(typeof PHYS!=='undefined')PHYS.tick(dt);tev-=dt;HMN=HUM();pedTick(dt);if(tev<0){tev=45+Math.random()*45;const c=TR.filter(v=>v.t!=='moto'&&v.st==='drive'),v=c[Math.random()*c.length|0];if(v){v.hold=12+Math.random()*10;v.say='¡Se dañó el carro!'}}
+function trf(dt){evn(dt);life(dt);cqcTick(dt);if(typeof PHYS!=='undefined')PHYS.tick(dt);if(typeof EXP_LIFE!=='undefined')EXP_LIFE.tick(dt);tev-=dt;HMN=HUM();pedTick(dt);if(tev<0){tev=45+Math.random()*45;const c=TR.filter(v=>v.t!=='moto'&&v.st==='drive'),v=c[Math.random()*c.length|0];if(v){v.hold=12+Math.random()*10;v.say='¡Se dañó el carro!'}}
 for(const v of TR){
   if(v.st==='parked'){v.v=0;if(tm>v.parkEnd)departPk(v);continue}
   const zx=v.ax==='z',mo=v.t==='moto',lat=mo?.65:1.15,need=v.len/2+2.0+v.v*.48;let blk=v.hold>0,atRed=false;if(blk)v.hold-=dt;
@@ -72,12 +72,12 @@ for(const v of TR){
   }
   const maxSp=((zx&&(Math.abs(v.pos-14)<2.5||Math.abs(v.pos+14)<2.5))?2.8:v.sp)*(1-RAIN*.18);
   v.v=clamp(v.v+(blk?-14:5.5)*dt,0,maxSp);v.wait=blk&&!atRed&&v.v<.2?v.wait+dt:0;v.pos+=v.dir*v.v*dt;
-  // Girar en los 4 cruces principales SOLO con luz verde/apagón y carril destino libre
-  if(!(v.turnCd>tm)&&v.pkGoal){const g=v.pkGoal,ics=zx?[0,-76]:[0,76];for(const ic of ics){if(Math.abs(v.pos-ic)<.85){const ix=zx?v.laneC:ic,iz=zx?ic:v.laneC,ph=tlPhase(ix,iz,v.ax);
+  // Girar en los cruces principales y regionales SOLO con luz verde/apagón y carril destino libre
+  if(!(v.turnCd>tm)&&v.pkGoal){const g=v.pkGoal,ics=v.reg?(zx?[-152,-76,0,84]:[-88,0,76]):(zx?[0,-76]:[0,76]);for(const ic of ics){if(Math.abs(v.pos-ic)<.85){const ix=zx?v.laneC:ic,iz=zx?ic:v.laneC,ph=tlPhase(ix,iz,v.ax);
     const wantPerp=(g.lane.ax!==v.ax&&g.lane.c===ic)||(Math.random()<.2);
-    if(wantPerp&&(ph==='g'||BLK||v.loco)){const nAx=zx?'x':'z',nDir=(nAx==='x'?g.x-v.x:g.z-v.z)>=0?1:-1,nOff=ic+nDir*(mo?2.4:1.2),nPos=clamp(zx?v.x:v.z,nAx==='z'?-108:-34,nAx==='z'?34:100);
+    if(wantPerp&&(ph==='g'||BLK||v.loco||v.reg)){const nAx=zx?'x':'z',nDir=(nAx==='x'?g.x-v.x:g.z-v.z)>=0?1:-1,nOff=ic+nDir*(mo?2.4:1.2),nMn=v.reg?(nAx==='z'?-188:-132):(nAx==='z'?-110:-36),nMx=v.reg?(nAx==='z'?116:98):(nAx==='z'?36:102),nPos=clamp(zx?v.x:v.z,nMn+2,nMx-2);
       const nx=nAx==='z'?nOff:nPos,nz=nAx==='z'?nPos:nOff;
-      if(!TR.some(q=>q!==v&&q.st==='drive'&&Math.hypot(q.x-nx,q.z-nz)<4.8)){v.ax=nAx;v.laneC=ic;v.dir=nDir;v.off=nOff;v.mn=nAx==='z'?-110:-36;v.mx=nAx==='z'?36:102;v.pos=nPos;v.turnCd=tm+7;break}}}}}
+      if(!TR.some(q=>q!==v&&q.st==='drive'&&Math.hypot(q.x-nx,q.z-nz)<4.8)){v.ax=nAx;v.laneC=ic;v.dir=nDir;v.off=nOff;v.mn=nMn;v.mx=nMx;v.pos=nPos;v.turnCd=tm+7;break}}}}}
   if(v.pos>v.mx){v.pos=v.mx;v.dir=-1;v.off=v.laneC+v.dir*(mo?2.4:1.2)}else if(v.pos<v.mn){v.pos=v.mn;v.dir=1;v.off=v.laneC+v.dir*(mo?2.4:1.2)}
   if(v.ax==='z'){v.x=v.off;v.z=v.pos}else{v.z=v.off;v.x=v.pos}
   // Estacionar en la bahía destino libre al llegar
