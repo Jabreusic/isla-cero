@@ -249,7 +249,7 @@ function nextLight(){const ax=Math.abs(Math.sin(ang))>=Math.abs(Math.cos(ang))?'
 function gpText(){const v=riding,st=v.t!=='bici'?S.vs[v.t]:null,warn=st&&(st.eng<25||st.tir<25||st.oil<20)?' ⚠️':'',nl=nextLight(),tlI=nl?({g:' · 🟢',y:' · 🟡',r:' · 🔴',off:' · ⚫'}[nl.ph]||''):'';return `${v.n} · ${Math.round(Math.abs(vel)*3.6)} km/h · ${v.t==='bici'?'Cambio '+v.g:'Marcha '+v.g+(v.on?' · ON':' · OFF')+' · ⛽'+Math.round(S[FK(v)])+'% · 🔧'+Math.round(st.eng)+'%'+warn}${tlI}`}
 function toggleEng(){const v=riding;if(!v)return;if(v.t==='bici'){toast('La bici no tiene motor.');return}if(v.on){v.on=false;if(typeof AUDIO!=='undefined')AUDIO.play('veh_stop');toast('Motor apagado.');return}if(v.g!=='N'){toast('Pon neutro (N) para arrancar.');return}if(S[FK(v)]<=0){toast('Sin gasolina: no arranca.');return}const st=S.vs[v.t];if(st.eng<=5){toast('¡Motor fundido! Repáralo en el taller o revisa el aceite.');return}if(Math.random()<(st.eng<30?.45:.12)){toast('Tose el motor... intenta arrancar otra vez.');return}v.on=true;if(typeof AUDIO!=='undefined')AUDIO.play('veh_start');toast(st.oil<15?'Arrancó, pero suena seco: ¡falta aceite!':'Brum brum. Motor encendido.')}
 function shift(d){const v=riding;if(!v)return;const l=GR[v.t],n=l[clamp(l.indexOf(v.g)+d,0,l.length-1)];if(n===v.g)return;if(n==='R'&&Math.abs(vel)>1){toast('Frena antes de meter reversa.');return}if(v.g==='R'&&n!=='N'&&vel<-.5){toast('Frena primero.');return}v.g=n;toast(n==='N'?'Neutro':n==='R'?'Reversa':'Marcha '+n)}
-function mount2(v){if(pl.stun>tm)return;if(v.down){v.down=false;toast('Levantas el vehículo del suelo.');return}riding=v;vel=0;ang=(v.ax==='z'?(v.dir>0?0:Math.PI):(v.dir>0?Math.PI/2:-Math.PI/2));v.lean=0;pl.x=v.x;pl.z=v.z;toast(v.t==='bici'?'Girar con ◀ ▶, Acelerar pedalea, ▲▼ cambian de marcha.':'Enciende el motor con 🔑 (en neutro), mete ▲ primera y acelera.')}
+function mount2(v){if(pl.stun>tm)return;if(v.down){v.down=false;toast('Levantas el vehículo del suelo.');return}riding=v;vel=0;ang=(v.ax==='z'?(v.dir>0?0:Math.PI):(v.dir>0?Math.PI/2:-Math.PI/2));v.lean=0;v.steer=0;pl.x=v.x;pl.z=v.z;if(v.t!=='bici'&&S[FK(v)]>0&&S.vs[v.t].eng>5){v.on=true;v.g=1;if(typeof AUDIO!=='undefined')AUDIO.play('veh_start')}toast(v.t==='bici'?'🚲 W/S Pedalea y frena · A/D Girar · E Bajar':'🚗 W Acelera · S Frena/Reversa · A/D Girar · K Motor · E Bajar')}
 function dismount2(){const v=riding;if(Math.abs(vel)>3){toast('Frena antes de bajarte.');return}v.ax=Math.abs(Math.sin(ang))>=Math.abs(Math.cos(ang))?'x':'z';v.dir=(v.ax==='x'?Math.sign(Math.sin(ang)):Math.sign(Math.cos(ang)))||1;v.x=pl.x+Math.cos(ang)*(v.t==='car'?2.2:1.2);v.z=pl.z-Math.sin(ang)*(v.t==='car'?2.2:1.2);col(v,v.t==='car'?1:.6);if(v.t!=='bici'){v.on=false;v.g='N'}riding=null;vel=0}
 function lawTick(dt){const v=riding;if(!v||v.t==='bici'||cur)return;
   const spA=Math.abs(vel),dNow=distAt(pl.x,pl.z),copNear=TR.some(q=>q.cop&&Math.hypot(q.x-pl.x,q.z-pl.z)<24);
@@ -266,16 +266,40 @@ function lawTick(dt){const v=riding;if(!v||v.t==='bici'||cur)return;
     if(lnC!==null){const latOff=(ax==='z'?pl.x-lnC:pl.z-lnC)*dir;if(latOff<-.55){lawCd=tm+16;addCrime(1,'Conducir en contravía',30,true);toast('🚔 ¡Contravía! La patrulla te abrió multa (+$30).');return}}
     if(S.vices&&S.vices.drunk>=40&&tm>lawCd){lawCd=tm+20;addCrime(2,'Conducir bajo efectos del alcohol',55,true);toast('🚔 ¡DUI! Conducías borracho frente a una patrulla (+$55).');return}
     if(!S.lic&&Math.random()<.15){lawCd=tm+22;addCrime(1,'Conducir sin licencia',40,true);toast('🚔 Patrulla detectó que conduces sin Licencia (+$40). Saca tu licencia en Comisaría.')}}}
-function ride2(dt){const v=riding,t=v.t,fk=FK(v),stV=t!=='bici'?S.vs[t]:null,eng=t==='bici'||v.on,baseMx=GS[t][v.g],gn=typeof v.g==='number'?v.g:0;
-const capK=stV?((stV.tir<25?.72:1)*(stV.eng<25?.75:1)*(stV.turbo?1.25:1)):1,mx=baseMx*capK;
-const st=(IN.r?1:0)-(IN.l?1:0)+((K.d||K.arrowright)?1:0)-((K.a||K.arrowleft)?1:0),th=IN.a||K.w||K.arrowup,br=IN.b||K.s||K.arrowdown,ok=th&&eng&&mx!==0;
-let a=ok?clamp(mx-vel,-6,t==='moto'?9-gn*1.5:t==='car'?7-gn:4):-Math.sign(vel)*(v.g==='N'||!eng?.6:1.6);
-if(br){a=0;vel-=Math.sign(vel)*Math.min(Math.abs(vel),(t==='car'?12:14)*dt)}
-const v0=vel;vel+=a*dt;if(!ok&&v0*vel<0)vel=0;
-if(t!=='bici'&&v.on&&gn>=2&&Math.abs(vel)<mx*.25&&th){v.stall=(v.stall||0)+dt;if(v.stall>.7){v.on=false;v.stall=0;toast('Se apagó el motor: baja de marcha.')}}else v.stall=0;
-if(t!=='bici'&&v.on){const spA=Math.abs(vel),condG=typeof HUELLA!=='undefined'?HUELLA.gradeIdx((S.huella&&S.huella.trades.cond)||0):0;S[fk]=Math.max(0,S[fk]-(.03+spA*.035)*dt);stV.oil=Math.max(0,stV.oil-spA*dt*.018);stV.tir=Math.max(0,stV.tir-spA*dt*(distAt(pl.x,pl.z)==='barrio'?.022:.012)*(1-condG*.08));if(S.huella&&spA>1){S.huella.km=(S.huella.km||0)+spA*dt/1000;if(Math.random()<dt*.06)HUELLA.practice('cond','drive_'+t,{diff:t==='car'?2:1,solo:1})}if(stV.oil<=0){stV.eng=Math.max(0,stV.eng-spA*dt*.14);if(Math.random()<dt*.3)toast('⚠️ ¡Sin aceite! El motor se recalienta.')}if(stV.eng<=0){v.on=false;toast('¡Se fundió el motor!')}if(S[fk]<=0){v.on=false;toast('Se acabó la gasolina.')}}else if(t==='bici')S.e=Math.max(0,S.e-Math.abs(vel)*dt*.015);
-v.lean+=((vel>0?st*clamp(vel/8,0,1):0)-v.lean)*Math.min(1,dt*8);const wob=stV&&stV.tir<25?Math.sin(tm*12)*.25:0;ang-=(st+wob)*2.4*dt*clamp(vel/5,-1,1)*(t==='car'?.75:1);
-pl.x+=Math.sin(ang)*vel*dt;pl.z+=Math.cos(ang)*vel*dt;pl.fx=Math.sin(ang);pl.mv=Math.abs(vel)>.5?1:0;const bx=pl.x,bz=pl.z;col(pl,t==='car'?1:t==='moto'?.6:.5);if(Math.hypot(pl.x-bx,pl.z-bz)>.06){vel*=.5;if(stV)stV.eng=Math.max(0,stV.eng-1.5)}lawTick(dt);crashes()}
+function ride2(dt){const v=riding,t=v.t,fk=FK(v),stV=t!=='bici'?S.vs[t]:null;
+const rawSt=(IN.r?1:0)-(IN.l?1:0)+((K.d||K.arrowright)?1:0)-((K.a||K.arrowleft)?1:0),th=IN.a||K.w||K.arrowup,br=IN.b||K.s||K.arrowdown;
+// Arranque y transmisión asistida fluida (sin calarse ni exigir combos de teclas)
+if(t!=='bici'){
+  if((th||br)&&!v.on&&S[fk]>0&&stV.eng>5){v.on=true;v.g=th?1:'R';if(typeof AUDIO!=='undefined')AUDIO.play('veh_start')}
+  if(v.on){
+    if(th&&vel>=-.2){
+      if(v.g==='N'||v.g==='R')v.g=1;
+      const gList=GR[t].filter(x=>typeof x==='number'),mxG=gList[gList.length-1];
+      const curG=typeof v.g==='number'?v.g:1;
+      if(curG<mxG&&vel>GS[t][curG]*0.86)v.g=curG+1;
+      else if(curG>1&&vel<GS[t][curG-1]*0.58)v.g=curG-1;
+    }else if(br&&vel<=0.18){
+      v.g='R';
+    }
+  }
+}
+const eng=t==='bici'||v.on,baseMx=GS[t][v.g]||0,gn=typeof v.g==='number'?v.g:0;
+const capK=stV?((stV.tir<25?.76:1)*(stV.eng<25?.78:1)*(stV.turbo?1.25:1)):1,mx=baseMx*capK;
+const revActive=br&&eng&&v.g==='R'&&vel<=0.18;
+const ok=th&&eng&&mx>0;
+let a=0;
+if(ok){a=clamp(mx-vel,-5,t==='moto'?11.5:t==='car'?9.5:6.5)}
+else if(revActive){const rMx=(GS[t].R||-3.5)*capK;a=clamp(rMx-vel,-6.5,4)}
+else if(br&&vel>0.18){a=-Math.min(vel/Math.max(dt,.016),t==='car'?15:17)}
+else{a=-Math.sign(vel)*Math.min(Math.abs(vel)/Math.max(dt,.016),v.g==='N'||!eng?1.1:2.6)}
+const v0=vel;vel+=a*dt;if(!ok&&!revActive&&v0*vel<0)vel=0;
+if(t!=='bici'&&v.on){const spA=Math.abs(vel),condG=typeof HUELLA!=='undefined'?HUELLA.gradeIdx((S.huella&&S.huella.trades.cond)||0):0;S[fk]=Math.max(0,S[fk]-(.025+spA*.03)*dt);stV.oil=Math.max(0,stV.oil-spA*dt*.015);stV.tir=Math.max(0,stV.tir-spA*dt*(distAt(pl.x,pl.z)==='barrio'?.018:.01)*(1-condG*.08));if(S.huella&&spA>1){S.huella.km=(S.huella.km||0)+spA*dt/1000;if(Math.random()<dt*.06)HUELLA.practice('cond','drive_'+t,{diff:t==='car'?2:1,solo:1})}if(stV.oil<=0){stV.eng=Math.max(0,stV.eng-spA*dt*.12);if(Math.random()<dt*.3)toast('⚠️ ¡Sin aceite! El motor se recalienta.')}if(stV.eng<=0){v.on=false;toast('¡Se fundió el motor!')}if(S[fk]<=0){v.on=false;toast('Se acabó la gasolina.')}}else if(t==='bici')S.e=Math.max(0,S.e-Math.abs(vel)*dt*.012);
+// Dirección suavizada con respuesta ágil a baja velocidad y estable en recta
+v.steer=(v.steer||0)+(rawSt-(v.steer||0))*Math.min(1,dt*10);
+v.lean+=((vel>0?v.steer*clamp(vel/7,0,1):0)-v.lean)*Math.min(1,dt*9);
+const wob=stV&&stV.tir<25?Math.sin(tm*12)*.18:0,spK=Math.abs(vel)<.15?0:(Math.sign(vel)*clamp(0.45+Math.abs(vel)/6.5,0.45,1.15));
+ang-=(v.steer+wob)*(t==='car'?2.15:2.75)*dt*spK;
+pl.x+=Math.sin(ang)*vel*dt;pl.z+=Math.cos(ang)*vel*dt;pl.fx=Math.sin(ang);pl.mv=Math.abs(vel)>.4?1:0;const bx=pl.x,bz=pl.z;col(pl,t==='car'?1:t==='moto'?.6:.5);if(Math.hypot(pl.x-bx,pl.z-bz)>.08){vel*=.65;if(stV&&Math.abs(vel)>4)stV.eng=Math.max(0,stV.eng-1.0)}lawTick(dt);crashes()}
 function rider(m,t,k,c,pv,hc){const g=PJ(m.wx,0,m.wz);if(!g)return;const s=F/(CZ0-m.wz),u=s*.88,L=look(k),sk=L.sk,pt=L.pt||'#33415c',shC=L.sh||'#f8fafc',mo=t!=='bici',ph=tm*Math.max(2.5,Math.abs(pv)*2.4),side=m.ax==='x',bk=!side&&m.dir<0,J=(uu,y,w)=>T3(m,uu,y,w);
 ctx.save();ctx.strokeStyle=OL;ctx.lineWidth=Math.max(1.2,u*.075);
 const capSeg=(p,q,wd,col)=>{if(!p||!q)return;ctx.lineCap='round';ctx.strokeStyle=OL;ctx.lineWidth=wd*s+Math.max(2,s*.085);ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);ctx.stroke();ctx.strokeStyle=col;ctx.lineWidth=wd*s;ctx.stroke();ctx.lineCap='butt'};
