@@ -508,6 +508,7 @@ function bizDlg(){const b=S.biz,bt=b.type?BIZ_TYPES[b.type]:null,pwr=hasPower('m
     +Object.entries(BIZ_TYPES).map(([,t])=>`<div style="padding:3px 0;border-bottom:1px solid var(--bd)"><b>${esc(t.n)}</b> — $${t.cost} <small style="color:var(--mut)">(+$${t.minInc}–$${t.maxInc}/día)</small></div>`).join('')+`</div>`;
   const o={n:bt?bt.n:'🏪 Abrir Tu Negocio Propio',o:()=>{const ops=[];
     if(!bt){
+      if(typeof BIZ_ECO!=='undefined')ops.push(['🏢 Ecosistema Empresarial Completo (Categorías A–F, Equipamiento y Mercado)',()=>{BIZ_ECO.openManagerDlg('mis_negocios');return ''}]);
       Object.entries(BIZ_TYPES).forEach(([k,t])=>{
         ops.push([`💵 Abrir ${t.n} ($${t.cost} efectivo)`,()=>{toast(buyBiz(k,'cash'));bizDlg();return ''}]);
         if(S.cards.cero||S.cards.coop){const bk=S.cards.coop&&(S.banks.coop||0)>=t.cost?'coop':S.cards.cero?'cero':'coop';ops.push([`💳 Abrir ${t.n} ($${t.cost} tarjeta)`,()=>{toast(buyBiz(k,bk));bizDlg();return ''}])}
@@ -521,6 +522,7 @@ function bizDlg(){const b=S.biz,bt=b.type?BIZ_TYPES[b.type]:null,pwr=hasPower('m
     if(!b.protPaid)ops.push([`🤝 Pagar cuota de protección a Mikey ($${bt.prot}/sem)`,()=>{if(S.m<bt.prot)return `Necesitas $${bt.prot}.`;S.m-=bt.prot;b.protPaid=1;b.protRefused=0;addR('Mikey',4);H('c',2);bizDlg();return ''}]);
     if(!b.protPaid&&!b.protRefused)ops.push(['⚔️ Negarte a pagar protección a Mikey (arriesgado · +6 Barrio)',()=>{b.protRefused=1;H('g',6);addR('Mikey',-12);bizDlg();return ''}]);
     Object.entries(BIZ_TYPES).forEach(([k,t])=>{if(t.cost>bt.cost)ops.push([`⬆️ Expandir a ${t.n} ($${t.cost})`,()=>{toast(buyBiz(k,'cash'));bizDlg();return ''}])});
+    if(typeof BIZ_ECO!=='undefined')ops.push(['🏢 Ecosistema Empresarial (Sucursales, Equipamiento y Competencia)',()=>{BIZ_ECO.openManagerDlg('mis_negocios');return ''}]);
     return ops}};
   show(o,body,html)}
 const HAIR_STYLES=[['short','Corto clásico'],['afro','Afro caribeño'],['bun','Moño'],['long','Pelo largo'],['braids','Trenzas'],['mohawk','Mohawk'],['cap','Gorra urbana'],['bald','Rapado / Calvo']];
