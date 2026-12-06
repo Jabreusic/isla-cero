@@ -275,6 +275,8 @@ const EDU={
     // Registro de asistencia y tardanza
     enr.lastClassDay=S.d;
     enr.classesDone++;
+    if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,'wave',1.8);
+    if(typeof AUDIO!=='undefined')AUDIO.play('ui_click');
     const latePen=win.late?0.65:1;
     if(win.late)enr.lates++;
     S.e=Math.max(0,S.e-15);

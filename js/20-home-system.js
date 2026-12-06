@@ -446,6 +446,8 @@ const HOME={
     if(S.m<cost)return{ok:false,msg:`Necesitas $${cost} para reparar (${selfFix?'materiales':'técnico profesional'}).`};
     S.m-=cost;
     pr.issues.splice(idx,1);
+    if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,'hammer',2.2);
+    if(typeof AUDIO!=='undefined')AUDIO.play('tool_hit');
     pr.placed.forEach(p=>{if(p.condition<50)p.condition=100});
     if(selfFix&&typeof HUELLA!=='undefined'){
       const tr=iss.kind==='averia_elec'?'elec':iss.kind==='fuga_agua'?'plom':'const';

@@ -3,7 +3,7 @@
 const cv=$('cv'),ctx=cv.getContext('2d');let SW=320,SH=560,hy=150,F=288,CH=8,D=9,gc=document.createElement('canvas'),gx=gc.getContext('2d'),img,u32;
 function getGfxCfg(){try{const r=localStorage.getItem('islacero_gfx');if(r)return Object.assign({quality:'media',display:'auto'},JSON.parse(r))}catch(e){}return{quality:'media',display:'auto'}}
 function rs(){const g=getGfxCfg(),sc={baja:.85,media:1,alta:1.45,ultra:1.85}[g.quality]||1;const vw=(typeof visualViewport!=='undefined'&&visualViewport&&visualViewport.width)||innerWidth,vh=(typeof visualViewport!=='undefined'&&visualViewport&&visualViewport.height)||innerHeight,ar=vw/Math.max(1,vh);const pc=(g.display==='pc')||(g.display==='auto'&&vw>=960&&ar>=1.25);if(document.body&&document.body.classList)document.body.classList.toggle('pc-mode',g.display==='pc');if(ar>=1||pc){SH=Math.round(260*sc);SW=clamp(Math.round(SH*ar),Math.round(320*sc),Math.round(760*sc));hy=Math.round(SH*.23);F=Math.round(SH*.57)}else{SW=Math.round(320*sc);SH=clamp(Math.round(SW/ar),Math.round(240*sc),Math.round(720*sc));hy=Math.round(SH*.27);F=Math.min(SW,SH)*.9}cv.width=SW;cv.height=SH;gc.width=SW;gc.height=SH-hy;img=gx.createImageData(SW,SH-hy);u32=new Uint32Array(img.data.buffer)}addEventListener('resize',rs);addEventListener('orientationchange',()=>{rs();setTimeout(rs,180)});if(typeof visualViewport!=='undefined'&&visualViewport)visualViewport.addEventListener('resize',rs);rs();
-const TS=2048,WX0=-64,WZ0=-138,WSIZE=200,PPU=TS/WSIZE,tc=document.createElement('canvas');tc.width=tc.height=TS;const tg=tc.getContext('2d'),X=v=>(v-WX0)*PPU,Z=v=>(v-WZ0)*PPU,rr=(x,z,w,h)=>tg.fillRect(X(x),Z(z),w*PPU,h*PPU);
+const TS=2048,WX0=-76,WZ0=-148,WSIZE=224,PPU=TS/WSIZE,tc=document.createElement('canvas');tc.width=tc.height=TS;const tg=tc.getContext('2d'),X=v=>(v-WX0)*PPU,Z=v=>(v-WZ0)*PPU,rr=(x,z,w,h)=>tg.fillRect(X(x),Z(z),w*PPU,h*PPU);
 // Base ciudad no transitable (Norte, Oeste, Sur) + Mar Caribe SOLO al Este (x >= 106)
 tg.fillStyle='#6c6e75';tg.fillRect(0,0,TS,TS);
 tg.fillStyle='#2b7da3';rr(106,-138,30,200);tg.fillStyle='#3db8c9';rr(104,-114,5,76);
@@ -16,10 +16,13 @@ tg.fillStyle='#f4d58d';rr(91,-112,15,74); // Arena dorada Costa Dorada
 tg.fillStyle='rgba(255,255,255,.55)';for(let z=-110;z<38;z+=6)rr(105.6,z,.8,3.2); // Espuma de olas
 // Muelles de Zona Industrial sobre el mar + escenarios cotidianos por distrito
 tg.fillStyle='#5c6169';rr(104,-22,14,8);rr(104,6,14,8);tg.fillStyle='#f4c430';rr(104,-38,1.2,76);
-// Barrio Sur: cancha comunitaria pintada (-26, 26)
+// Barrio Sur: cancha comunitaria (-26, 26) + Parque Comunitario verde (-26, 19)
 tg.fillStyle='#64748b';rr(-31,23.5,10,6.5);tg.strokeStyle='#f8fafc';tg.lineWidth=2;tg.strokeRect(X(-30.5),Z(24),9*PPU,5.5*PPU);tg.beginPath();tg.arc(X(-26),Z(26.75),1.2*PPU,0,7);tg.stroke();
-// Distrito Central: Parque/Plaza Cívica verde + explanada de mármol frente al Ayuntamiento
-tg.fillStyle='#4d7c0f';rr(-32,-70,12,12);tg.fillStyle='#cbd5e1';rr(-30,-68,8,8);tg.fillStyle='#e2e8f0';rr(9,-52,18,9.5);
+tg.fillStyle='#4d7c0f';rr(-32,16,12,6.2);tg.fillStyle='#d6c5a3';rr(-30,18.2,8,1.8);
+// Distrito Central: Parque/Plaza Cívica verde ampliada con caminerías y fuente + explanada Ayuntamiento
+tg.fillStyle='#4d7c0f';rr(-33,-71,14,14);tg.fillStyle='#cbd5e1';rr(-31,-69,10,10);tg.fillStyle='#38bdf8';tg.beginPath();tg.arc(X(-26),Z(-64),1.6*PPU,0,7);tg.fill();tg.fillStyle='#e2e8f0';rr(9,-52,18,9.5);
+// Costa Dorada: Parque Paseo Costero verde junto al malecón
+tg.fillStyle='#65a30d';rr(86,-86,3.5,16);
 // Zona Industrial: patio de carga y rieles de grúa
 tg.fillStyle='#52525b';rr(94,-32,9,52);tg.fillStyle='#facc15';for(let rz=-30;rz<18;rz+=4)rr(94.5,rz,1.2,1.6);
 // Costa Dorada: Malecón de madera junto a la playa y piscina turquesa del Hotel
@@ -28,9 +31,13 @@ tg.fillStyle='#c28b5b';rr(89.8,-110,2.4,70);tg.fillStyle='#22d3ee';rr(48,-99,7,5
 for(let i=0;i<3200;i++){tg.fillStyle=`rgba(${70+Math.random()*40|0},50,25,.11)`;tg.fillRect(X(-38+Math.random()*76),Z(-38+Math.random()*76),2+Math.random()*5,2+Math.random()*3)}
 // Cuadrícula de manzanas en ciudad no transitable (para continuidad visual)
 tg.fillStyle='#595d66';for(let x=-62;x<100;x+=12){rr(x,-136,8,20);rr(x,41,8,18)}for(let z=-132;z<56;z+=12)rr(-62,z,20,8);
-// Avenidas principales (se extienden hasta la ciudad no transitable para evitar corte)
-tg.fillStyle='#d9c9a3';rr(-3.7,-138,7.4,200);rr(72.3,-138,7.4,200);rr(-64,-3.7,169,7.4);rr(-64,-79.7,169,7.4);
-tg.fillStyle='#4b4f5c';rr(-3,-138,6,200);rr(73,-138,6,200);rr(-64,-3,168,6);rr(-64,-79,168,6);
+// Avenidas principales + aceras anchas con bordillo + bahías laterales de parqueo paralelo
+tg.fillStyle='#e2d6b8';rr(-5.0,-148,10.0,224);rr(71.0,-148,10.0,224);rr(-76,-5.0,181,10.0);rr(-76,-81.0,181,10.0);
+tg.fillStyle='#4b4f5c';rr(-3.4,-148,6.8,224);rr(72.6,-148,6.8,224);rr(-76,-3.4,180,6.8);rr(-76,-79.4,180,6.8);
+// Zonas laterales de estacionamiento paralelo pintadas a los lados de las avenidas
+tg.strokeStyle='rgba(248,250,252,.72)';tg.lineWidth=1.5;
+for(let z=-104;z<32;z+=8){if(Math.abs(z)<6||Math.abs(z+76)<6)continue;tg.strokeRect(X(-4.6),Z(z),1.1*PPU,5.2*PPU);tg.strokeRect(X(3.5),Z(z),1.1*PPU,5.2*PPU)}
+for(let x=-30;x<92;x+=8){if(Math.abs(x)<6||Math.abs(x-76)<6)continue;tg.strokeRect(X(x),Z(-4.6),5.2*PPU,1.1*PPU);tg.strokeRect(X(x),Z(3.5),5.2*PPU,1.1*PPU)}
 // Líneas viales
 tg.fillStyle='#ffd166';
 for(let i=-134;i<58;i+=4){rr(-.1,i,.2,2);rr(75.9,i,.2,2)}

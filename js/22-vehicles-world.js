@@ -255,6 +255,8 @@ const VEH_WORLD={
     const cost=Math.max(15,Math.round(dmgSum*(isSpec?0.28:0.36)*(S.edu&&S.edu.certs&&S.edu.certs.mec>=3?0.75:1)));
     if(u.owner==='Jugador'){if(S.m<cost)return{ok:false,msg:`La reparación cuesta $${cost}.`};S.m-=cost}
     Object.keys(u.components).forEach(k=>{u.components[k]=100});
+    if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,'hammer',2.2);
+    if(typeof AUDIO!=='undefined')AUDIO.play('tool_hit');
     u.damages=[];
     if(biz)biz.cash+=cost;
     if(typeof HUELLA!=='undefined')HUELLA.practice('mec','taller_repair_'+u.model,{diff:2,tool:1});

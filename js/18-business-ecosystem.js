@@ -376,6 +376,8 @@ const BIZ_ECO={
       biz.cash-=eq.price;
     }
     biz.equipment[eqId]={id:eqId,durability:100,installedD:S.d};
+    if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,'hammer',2.2);
+    if(typeof AUDIO!=='undefined')AUDIO.play('tool_hit');
     biz.spaceUsed+=eq.space;
     biz.powerUsed+=eq.powerW;
     if(eqId==='estanterias'||eqId==='estanterias_pesadas'||eqId==='vitrinas')biz.displayCap+=eq.capacity;
