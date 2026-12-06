@@ -367,7 +367,7 @@ function clerkErrand(o){const L=o.L,di=distAt(o.hx,o.hz);
 function witAt(x,z,l){NP.concat(AM).forEach(o=>{if(!o.vis||o.t==='dog')return;const q=pp(o);if(Math.hypot(q[0]-x,q[1]-z)<10&&Math.random()<.6)shout(o,l[Math.random()*l.length|0],2.5)})}
 function goal(o,x,z,act,tx){if(o.t==='sit'){o.t0='sit';o.t='stand'}o.L.gl={x,z,act,tx}}
 function done(o){o.L.gl={x:o.hx,z:o.hz,act:'back'}}
-function findShelter(x,z){let best=null,bd=32;for(const b of B){if(!b.int)continue;const d=Math.hypot(b.x-x,b.z-z);if(d<bd){bd=d;best=b}}return best?[best.x+((x*7%1)-.5)*1.2,best.z+best.d/2-1.1]:null}
+function findShelter(x,z){let best=null,bd=32;for(const b of B){if(!b.int||bldClosed(b))continue;const d=Math.hypot(b.x-x,b.z-z);if(d<bd){bd=d;best=b}}return best?[best.x+((x*7%1)-.5)*1.2,best.z+best.d/2-1.1]:null}
 function decide(o,hs){const L=o.L,p=pp(o),M=NP[2];
 if(o.sAct&&L.hp>=40&&L.h>=18&&L.e>=15)return;
 if(RAIN>.35&&!o.clerk&&(o.k%3!==0)&&!bldAt(p[0],p[1],.15)){const shP=findShelter(p[0],p[1]);if(shP){goal(o,shP[0],shP[1],'shelter');o.sp=2.05;shout(o,['¡Qué aguacero!','¡A buscar techo!','¡Me voy a empapar!'][o.k%3],2.4);return}}
@@ -396,8 +396,8 @@ if(g.act==='beg'&&g.tx){if(!g.tx.vis){abandonGoal(o,'target_gone');continue}cons
 // Rutinas inteligentes: abandonar si el negocio destino está cerrado/sin luz, sin dinero o emergencia
 if(g.act==='eat'||g.act==='bank'||g.act==='med'){
   const gb=bldAt(g.x,g.z,.8);
-  if(gb&&gb.int){const st0=gb.int.st&&gb.int.st.find(s=>s.seller);const openOk=!st0||sellerHere(st0.seller,st0.x,st0.z);const pwrOk=hasPower(gb.int.id,gb.sty);
-    if(!openOk&&Math.hypot(pp(o)[0]-g.x,pp(o)[1]-g.z)<4.5){shout(o,'Está cerrado, vuelvo luego.',2.2);abandonGoal(o,'closed');continue}
+  if(gb&&gb.int){const st0=gb.int.st&&gb.int.st.find(s=>s.seller);const openOk=!bldClosed(gb)&&(!st0||sellerHere(st0.seller,st0.x,st0.z));const pwrOk=hasPower(gb.int.id,gb.sty);
+    if(!openOk&&!isShopOwner(o,gb)&&Math.hypot(pp(o)[0]-g.x,pp(o)[1]-g.z)<5.5){shout(o,'Está cerrado, vuelvo luego.',2.2);abandonGoal(o,'closed');continue}
     if(!pwrOk&&g.act==='bank'&&Math.hypot(pp(o)[0]-g.x,pp(o)[1]-g.z)<4.5){shout(o,'Sin sistema eléctrico aquí...',2.2);abandonGoal(o,'no_power');continue}}
   if(g.act==='eat'&&L.m<8&&L.d>=200){shout(o,'No me alcanza ni pa comer...',2.2);abandonGoal(o,'no_money');continue}
 }

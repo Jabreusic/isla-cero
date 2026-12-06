@@ -443,7 +443,8 @@ js.addEventListener('pointerdown',e=>{jid=e.pointerId;js.setPointerCapture(jid);
 const up=e=>{if(e.pointerId===jid){jid=null;jv={x:0,y:0};kn.style.transform=''}};js.addEventListener('pointerup',up);js.addEventListener('pointercancel',up);
 $('bR').addEventListener('pointerdown',()=>run=true);$('bR').addEventListener('pointerup',()=>run=false);$('bR').addEventListener('pointercancel',()=>run=false);
 const BIZ_HOURS={rosa:[6,22],nuevo:[6,22],botica:[7,22],cafe:[7,22],cantina:[10,25],oasis:[8,23],heladeria:[8,22],comedor:[7,21],boutique:[8,21],barber:[8,21],mybiz:[7,22],casino:[12,26],taller:[6,19],ferreteria:[6,19],puerto:[5,19],planta:[6,20],banco:[7.5,18.5],coop:[7.5,18.5],ayuntamiento:[8,18],consorcio:[7,19],pawn:[8,21],academia:[7,21],galeria:[8,20]};
-function bldClosed(b){if(!b||!b.int)return false;if(b.forcedUntil&&b.forcedUntil>tm)return false;const hr=BIZ_HOURS[b.int.id];if(!hr)return false;const h=S.t/60;if(hr[1]>24)return !(h>=hr[0]||h<(hr[1]-24));return h<hr[0]||h>=hr[1]}
+function isShopOwner(o,b){if(!o||!b||!b.int)return false;if(b.int.st&&b.int.st.some(s=>s.seller===o.n))return true;return !!(o.clerk&&o.hx!==undefined&&bldAt(o.hx,o.hz,.6)===b)}
+function bldClosed(b){if(!b||!b.int)return false;if((b.forcedUntil&&b.forcedUntil>tm)||(b.ownerPass&&b.ownerPass>tm))return false;const hr=BIZ_HOURS[b.int.id];if(!hr)return false;const h=S.t/60;if(hr[1]>24)return !(h>=hr[0]||h<(hr[1]-24));return h<hr[0]||h>=hr[1]}
 function closedDoorDlg(b){const hr=BIZ_HOURS[b.int.id]||[7,20],hStr=`${String(Math.floor(hr[0])).padStart(2,'0')}:${hr[0]%1?'30':'00'}–${String(Math.floor(hr[1]%24)).padStart(2,'0')}:${hr[1]%1?'30':'00'}`;
   const insideNow=pl.x>b.x-b.w/2&&pl.x<b.x+b.w/2&&pl.z<b.z+b.d/2;
   const hasPick=S.inv.includes('ganzua'),hasTool=hasPick||S.inv.includes('destornillador');
@@ -536,6 +537,17 @@ function navStep(o,gx,gz,sp,dt){const p0=pp(o),px=p0[0],pz=p0[1],nv=ensureNav(o)
     else{tx=pts.street[0];tz=pts.street[1];nv.navState='exiting'}
   }else if(bGo&&bIn!==bGo){
     const pts=navPoints(bGo),dw=bGo.int.dw||1.8,zf=bGo.z+bGo.d/2;
+    if(bldClosed(bGo)){
+      if(isShopOwner(o,bGo)){
+        bGo.ownerPass=tm+5;
+        if(!(o.sht>tm))shout(o,'Abriendo con llave...',1.8);
+      }else{
+        if(!(o.sht>tm))shout(o,'Está cerrado, vuelvo mañana.',2.2);
+        if(o.L&&o.L.gl){abandonGoal(o,'closed');return}
+        if(o.errand&&o.v){o.tg={x:o.v.x,z:o.v.z};o.cb=()=>{o.gone=1;o.v.out=0;departPk(o.v)};return}
+        o.mv=0;o.fm='f';nv.moveState='idle';return
+      }
+    }
     const nearApp=Math.hypot(px-pts.approach[0],pz-pts.approach[1])<1.25;
     const aligned=Math.abs(px-bGo.x)<Math.max(.52,dw/2-.48)&&pz>zf-.2&&pz<pts.approach[1]+.65;
     if(aligned){
