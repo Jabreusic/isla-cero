@@ -28,7 +28,7 @@ else if(r<.36){PM=1.3;S.ev='alza';rows.push('Alza de precios: «ajuste del Conso
 else if(r<.5){S.ev='huelga';rows.push('Huelga de transporte: las carreras y repartos pagan extra.')}
 else if(r<.62){S.ev='tormenta';rainT=1;rows.push('Tormenta tropical sobre Isla Cero. Abrígate bajo techo.')}
 else if(r<.72){S.ev='redada';rows.push('Redada policial en el norte. Cuidado con encargos turbios.')}
-bizDailyTick();socialDailyTick();if(typeof EDU!=='undefined')EDU.dailyTick();if(typeof LIFE!=='undefined')LIFE.dailyTick();if(typeof BIZ_ECO!=='undefined')BIZ_ECO.dailyTick();if(typeof scheduledBlackoutCheck==='function'&&Math.random()<.55)scheduledBlackoutCheck();if(typeof CAST_SYS!=='undefined')CAST_SYS.dailyTick();if(typeof HUELLA!=='undefined')HUELLA.dailyOpportunity();if(typeof ECO!=='undefined')ECO.dailyTick();if(typeof URBAN!=='undefined')URBAN.dailyTick();if(typeof MD!=='undefined'&&MD.dynamicTick)MD.dynamicTick();
+bizDailyTick();socialDailyTick();if(typeof EDU!=='undefined')EDU.dailyTick();if(typeof LIFE!=='undefined')LIFE.dailyTick();if(typeof BIZ_ECO!=='undefined')BIZ_ECO.dailyTick();if(typeof CRIM!=='undefined')CRIM.dailyTick();if(typeof scheduledBlackoutCheck==='function'&&Math.random()<.55)scheduledBlackoutCheck();if(typeof CAST_SYS!=='undefined')CAST_SYS.dailyTick();if(typeof HUELLA!=='undefined')HUELLA.dailyOpportunity();if(typeof ECO!=='undefined')ECO.dailyTick();if(typeof URBAN!=='undefined')URBAN.dailyTick();if(typeof MD!=='undefined'&&MD.dynamicTick)MD.dynamicTick();
 if((S.moto||S.car)&&Math.random()<.12){const vk=S.car?'car':'moto';if(S.vs[vk].alarm)msg('Alarma Antirrobo',`🚨 Alguien intentó forzar tu ${vk==='car'?'carro':'moto'} de noche, pero la alarma lo ahuyentó.`);else{S.vs[vk].eng=Math.max(15,S.vs[vk].eng-12);msg('Barrio Sur',`⚠️ Alguien intentó abrir tu ${vk==='car'?'carro':'moto'} sin alarma (-12% motor). Instala una Alarma en Taller de Chino.`)}}
 if(rows.length){news(rows[0]);toast(rows.join(' '))}}
 function faint(){if(cur)closeDlg();if(riding){vel=0;riding=null}
@@ -403,6 +403,7 @@ if(phTab==='hoy'){
   opts.push(['🎒 Inventario, Comida, Ropa y Licencias',()=>{invDlg();return ''}]);
   opts.push([S.biz&&S.biz.type?`🏪 Tu Negocio (Caja $${S.biz.cash||0})`:'🏪 Abrir Tu Negocio Propio (Emprendimiento)',()=>{bizDlg();return ''}]);
   opts.push(['🎓 CV, Estudios, Cursos y Carrera Laboral',()=>{eduDlg(false);return ''}]);
+  if(typeof CRIM!=='undefined')opts.push(['⚖️ Seguridad, Investigaciones y Reinserción',()=>{CRIM.openCrimDlg();return ''}]);
   if(S.inv.includes('agua'))opts.push(['💧 Tomar Agua fría (+10 hambre, +8 energía)',()=>{toast(eatFood('agua',S.inv));menu('hoy');return ''}]);
   if(S.inv.includes('botiquin'))opts.push(['🩹 Usar Botiquín (+45 salud, alivia golpe)',()=>{const i=S.inv.indexOf('botiquin');if(i>=0){S.inv.splice(i,1);S.hp=Math.min(100,S.hp+45);if(S.inj==='golpe')S.inj=''}menu('hoy');return ''}]);
   if(S.bill>0)opts.push([`Pagar recibo Consorcio Cero ($${S.bill})`,payBill]);
