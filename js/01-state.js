@@ -85,6 +85,7 @@ function eatFood(id,arr){const list=arr||S.inv,i=list.indexOf(id),it=ITEMS[id];i
   list.splice(i,1);const fr=it.perish?(S.foodFresh[id]!==undefined?S.foodFresh[id]:100):100;
   if(fr<=15){S.ill='intox';S.h=Math.min(100,S.h+Math.round((it.h||10)*.3));return `🤢 Comiste ${it.n} dañado (${Math.round(fr)}% frescura). Te dio intoxicación.`}
   const mult=fr<50?.65:1;S.h=Math.min(100,S.h+Math.round((it.h||0)*mult));S.e=Math.min(100,S.e+Math.round((it.e||0)*mult));
+  if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,/agua|refresco|coco|cafe/i.test(id)?'drink':'eat',2.6);
   return `🍽️ Consumiste ${it.n} (${it.h?`+${Math.round(it.h*mult)} hambre`:''}${it.e?` +${Math.round(it.e*mult)} energía`:''}${fr<50?' · algo pasado':''}).`}
 function plColor(){return (OUTFITS[S.outfit||0]||OUTFITS[0]).c}
 function payFunds(amt,mode){if(amt<=0)return '';

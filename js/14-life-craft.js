@@ -116,10 +116,11 @@ function useVice(id){
   if(it.vice==='alc'){
     S.vices.drunk=Math.min(100,(S.vices.drunk||0)+(it.drunk||25));
     S.vices.alc=Math.min(100,(S.vices.alc||0)+(it.dep||8));
-    anm(pl,'cheer',1.2);
+    anm(pl,'drink',2.8);
     return `${it.n} consumido (+${it.e} energía). Nivel de alcohol: ${Math.round(S.vices.drunk)}%${S.vices.drunk>=40?' ⚠️ (no conduzcas borracho)':''}.`;
   }
   S.vices.nic=Math.min(100,(S.vices.nic||0)+(it.dep||10));
+  anm(pl,'smoke',3.5);
   return `Usas ${it.n} (+${it.e} energía, calma el estrés). Dependencia nicotina: ${Math.round(S.vices.nic)}%.`;
 }
 let _viceMsgCd=0;

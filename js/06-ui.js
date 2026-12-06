@@ -445,9 +445,11 @@ $('bR').addEventListener('pointerdown',()=>run=true);$('bR').addEventListener('p
 const BIZ_HOURS={rosa:[6,22],nuevo:[6,22],botica:[7,22],cafe:[7,22],cantina:[10,25],oasis:[8,23],heladeria:[8,22],comedor:[7,21],boutique:[8,21],barber:[8,21],mybiz:[7,22],casino:[12,26],taller:[6,19],ferreteria:[6,19],puerto:[5,19],planta:[6,20],banco:[7.5,18.5],coop:[7.5,18.5],ayuntamiento:[8,18],consorcio:[7,19],pawn:[8,21],academia:[7,21],galeria:[8,20]};
 function bldClosed(b){if(!b||!b.int)return false;if(b.forcedUntil&&b.forcedUntil>tm)return false;const hr=BIZ_HOURS[b.int.id];if(!hr)return false;const h=S.t/60;if(hr[1]>24)return !(h>=hr[0]||h<(hr[1]-24));return h<hr[0]||h>=hr[1]}
 function closedDoorDlg(b){const hr=BIZ_HOURS[b.int.id]||[7,20],hStr=`${String(Math.floor(hr[0])).padStart(2,'0')}:${hr[0]%1?'30':'00'}–${String(Math.floor(hr[1]%24)).padStart(2,'0')}:${hr[1]%1?'30':'00'}`;
+  const insideNow=pl.x>b.x-b.w/2&&pl.x<b.x+b.w/2&&pl.z<b.z+b.d/2;
   const hasPick=S.inv.includes('ganzua'),hasTool=hasPick||S.inv.includes('destornillador');
-  const body=`🔒 ${b.n} está cerrado por horario nocturno.\nHorario de apertura: ${hStr}.\n\nLa santamaría metálica está echada con candado. Puedes volver de día o intentar forzar la cerradura si llevas herramienta.`;
+  const body=insideNow?`🔒 ${b.n} cerró su horario (${hStr}) mientras estabas adentro. Puedes salir a la calle por la puerta de emergencia.`:`🔒 ${b.n} está cerrado por horario nocturno.\nHorario de apertura: ${hStr}.\n\nLa santamaría metálica está echada con candado. Puedes volver de día o intentar forzar la cerradura si llevas herramienta.`;
   show({n:`🔒 ${b.n} — Puerta Cerrada`,o:()=>[
+    ...(insideNow?[['🚪 Salir a la calle ahora',()=>{pl.x=b.x;pl.z=b.z+b.d/2+1.2;closeDlg();toast(`Saliste de ${b.n}.`);return ''},'pri']]:[]),
     ['🚪 Tocar la puerta',()=>`Tocas la santamaría metálica de ${b.n}. Nadie abre; el cartel indica horario ${hStr}.`],
     [`🔓 Forzar cerradura (${hasPick?'Ganzúa · alta prob.':hasTool?'Destornillador · media prob.':'req. Ganzúa o Destornillador'})`,()=>{
       if(!hasTool)return 'Necesitas una Ganzúa (Empeño El Gato) o un Destornillador aislado (Taller / Ferretería) para forzar cerraduras.';
@@ -465,9 +467,24 @@ function closedDoorDlg(b){const hr=BIZ_HOURS[b.int.id]||[7,20],hStr=`${String(Ma
       return 'El candado se resistió con un ruido metálico. Intenta de nuevo o consigue una Ganzúa.'}]
   ]},body)}
 let tgt=null;function act(){if(cur)return;if(riding){dismount2();return}if(!tgt)return;if(tgt.closedBld){closedDoorDlg(tgt.closedBld);return}if(tgt.veh){vehDlg(tgt);return}if(tgt.parkedTr){ECO.inspectParkedTrunk(tgt.parkedTr);return}if(tgt.ubox){uboxDlg(tgt);return}show(tgt)}
-$('bA').addEventListener('click',act);$('bM').addEventListener('click',()=>{if(!cur)menu()});
+function emoteDlg(){
+  const foodId=S.inv.find(id=>ITEMS[id]&&ITEMS[id].food&&!/agua|refresco|coco|cafe/i.test(id));
+  const drinkId=S.inv.find(id=>ITEMS[id]&&((ITEMS[id].food&&/agua|refresco|coco|cafe/i.test(id))||ITEMS[id].vice==='alc'));
+  const smokeId=S.inv.find(id=>ITEMS[id]&&ITEMS[id].vice==='nic');
+  const poseName={sit:'Sentado 🪑',lie:'Recostado 🛋️',crouch:'Agachado / Sigilo 🧎'}[pl.pose||'']||'De pie 🧍';
+  const body=`Postura actual: ${poseName}\n• Sentarse o recostarse recupera energía suavemente.\n• Agacharse activa paso sigiloso.\n• También puedes comer, beber, fumar/vapear o echar una siesta rápida.`;
+  show({n:'🧍 Acciones y Posturas del Personaje',o:()=>[
+    [pl.pose==='sit'?'🧍 Ponerse de pie':'🪑 Sentarse (descansa energía)',()=>{pl.pose=pl.pose==='sit'?'':'sit';closeDlg();toast(pl.pose?'🪑 Te sientas a descansar.':'Te pones de pie.');return ''}],
+    [pl.pose==='lie'?'🧍 Ponerse de pie':'🛋️ Recostarse',()=>{pl.pose=pl.pose==='lie'?'':'lie';closeDlg();toast(pl.pose?'🛋️ Te recuestas un momento.':'Te levantas.');return ''}],
+    [pl.pose==='crouch'?'🧍 Dejar de agacharse':'🧎 Agacharse (modo sigilo)',()=>{pl.pose=pl.pose==='crouch'?'':'crouch';closeDlg();toast(pl.pose?'🧎 Modo sigilo activado.':'Postura normal.');return ''}],
+    ['😴 Dormir siesta rápida aquí (1h · +18 energía)',()=>{pl.pose='lie';adv(60,'sleep');S.e=Math.min(100,S.e+18);closeDlg();toast('😴 Echaste una siesta rápida (+18 energía).');return ''}],
+    [foodId?`🍽️ Comer: ${ITEMS[foodId].n}`:'🍽️ Comer (sin comida en bolsillo)',()=>{if(!foodId)return 'No llevas comida encima. Compra en un colmado o cocina en casa.';const r=eatFood(foodId,S.inv);closeDlg();toast(r);return ''}],
+    [drinkId?`🍺 Beber: ${ITEMS[drinkId].n}`:'🍺 Beber (sin bebida en bolsillo)',()=>{if(!drinkId)return 'No llevas bebida encima. Compra agua, refresco, cerveza o ron.';const r=ITEMS[drinkId].vice?useVice(drinkId):eatFood(drinkId,S.inv);closeDlg();toast(r);return ''}],
+    [smokeId?`🚬 Fumar / Vapear: ${ITEMS[smokeId].n}`:'🚬 Fumar / Vapear (sin cigarrillo/vape)',()=>{if(!smokeId)return 'No tienes cigarrillos ni vape en tu inventario.';const r=useVice(smokeId);closeDlg();toast(r);return ''}]
+  ]},body)}
+$('bA').addEventListener('click',act);$('bM').addEventListener('click',()=>{if(!cur)menu()});if($('bP'))$('bP').addEventListener('click',()=>{if(!cur&&!riding)emoteDlg()});
 [['cqcJ','jab'],['cqcH','heavy'],['cqcB','block'],['cqcD','dodge']].forEach(([id,mv])=>{const el=$(id);if(el)el.addEventListener('click',()=>{if(CQC)toast(cqcAction(mv))})});
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();K[k]=1;if(k==='escape'&&cur&&!(cur.lock&&cur.lock())){closeDlg();return}if(k==='m'&&(!cur||cur.phone)){cur?closeDlg():menu();return}if(k==='e'||k==='enter')act();if(!cur&&!riding&&!upFloor&&(k==='f'||k==='g'||k==='v'||k==='c')){const nearFoe=NP.concat(AM).find(o=>o.vis&&o.t!=='dog'&&Math.hypot(pp(o)[0]-pl.x,pp(o)[1]-pl.z)<2.6);if(CQC){toast(cqcAction({f:'jab',g:'heavy',v:'block',c:'dodge'}[k]))}else if(k==='f'&&nearFoe){fight(nearFoe)}}if(riding){if(k==='k')toggleEng();if(k==='r')shift(1);if(k==='q')shift(-1);if(k==='h')honkHorn()}});addEventListener('keyup',e=>{K[e.key.toLowerCase()]=0});
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();K[k]=1;if(k==='escape'&&cur&&!(cur.lock&&cur.lock())){closeDlg();return}if(k==='m'&&(!cur||cur.phone)){cur?closeDlg():menu();return}if(k==='x'&&!cur&&!riding){emoteDlg();return}if(k==='e'||k==='enter')act();if(!cur&&!riding&&!upFloor&&(k==='f'||k==='g'||k==='v'||k==='c')){const nearFoe=NP.concat(AM).find(o=>o.vis&&o.t!=='dog'&&Math.hypot(pp(o)[0]-pl.x,pp(o)[1]-pl.z)<2.6);if(CQC){toast(cqcAction({f:'jab',g:'heavy',v:'block',c:'dodge'}[k]))}else if(k==='f'&&nearFoe){fight(nearFoe)}}if(riding){if(k==='k')toggleEng();if(k==='r')shift(1);if(k==='q')shift(-1);if(k==='h')honkHorn()}});addEventListener('keyup',e=>{K[e.key.toLowerCase()]=0});
 function near(){let best=null,bd=1e9;
 if(upFloor){
   for(const s of upFloor.st){if(!s.o)continue;const dx=Math.max(Math.abs(pl.x-s.x)-s.w/2,0),dz=Math.max(Math.abs(pl.z-s.z)-s.d/2,0),d=Math.hypot(dx,dz);if(d<1.65&&d<bd){bd=d;best=s}}
@@ -603,6 +620,6 @@ if(!skipVeh&&!q.veh){
   for(const v of VH){if(v===riding||v.down)continue;const zx=v.ax==='z',hx=zx?(v.t==='car'?.85:.32):(v.t==='car'?1.9:.9),hz=zx?(v.t==='car'?1.9:.9):(v.t==='car'?.85:.32),a=v.x-hx,b=v.z-hz,c=v.x+hx,d=v.z+hz,nx=clamp(q.x,a,c),nz=clamp(q.z,b,d),dx=q.x-nx,dz=q.z-nz,l=Math.hypot(dx,dz);if(l<R){if(l>1e-4){q.x+=dx/l*(R-l);q.z+=dz/l*(R-l)}else q.z=d+R}}
   for(const v of TR){if(v.st!=='parked'&&v.v>.6)continue;const zx=v.ax==='z',hx=(zx?v.wd:v.len)/2,hz=(zx?v.len:v.wd)/2,a=v.x-hx,b=v.z-hz,c=v.x+hx,d=v.z+hz,nx=clamp(q.x,a,c),nz=clamp(q.z,b,d),dx=q.x-nx,dz=q.z-nz,l=Math.hypot(dx,dz);if(l<R){if(l>1e-4){q.x+=dx/l*(R-l);q.z+=dz/l*(R-l)}else q.z=d+R}}
 }
-if(q===pl){for(const b of B){if(!b.int||!bldClosed(b))continue;const dw=b.int.dw||1.9,a=b.x-dw/2,c=b.x+dw/2,bb=b.z+b.d/2-.32,d=b.z+b.d/2+.22,nx=clamp(q.x,a,c),nz=clamp(q.z,bb,d),dx=q.x-nx,dz=q.z-nz,l=Math.hypot(dx,dz);if(l<R){if(l>1e-4){q.x+=dx/l*(R-l);q.z+=dz/l*(R-l)}else q.z=d+R}}}
+if(q===pl){for(const b of B){if(!b.int||!bldClosed(b))continue;if(q.z<b.z+b.d/2-.12&&q.x>b.x-b.w/2&&q.x<b.x+b.w/2)continue;const dw=b.int.dw||1.9,a=b.x-dw/2,c=b.x+dw/2,bb=b.z+b.d/2-.32,d=b.z+b.d/2+.22,nx=clamp(q.x,a,c),nz=clamp(q.z,bb,d),dx=q.x-nx,dz=q.z-nz,l=Math.hypot(dx,dz);if(l<R){if(l>1e-4){q.x+=dx/l*(R-l);q.z+=dz/l*(R-l)}else q.z=d+R}}}
 q.x=clamp(q.x,-37.5,105.5);q.z=clamp(q.z,-111.5,37.5)}
 
