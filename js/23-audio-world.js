@@ -63,7 +63,17 @@ const AUDIO_CATALOG={
   env_dog:{id:'env_dog',cat:'animal',bus:'ambient',vol:0.48,prio:4,maxDist:32,dur:0.18,freq:290,wave:'sawtooth',cooldown:1.5},
   env_crickets:{id:'env_crickets',cat:'naturaleza',bus:'ambient',vol:0.26,prio:2,maxDist:0,dur:0.25,freq:3200,wave:'sine',cooldown:1.0},
   env_traffic_far:{id:'env_traffic_far',cat:'ambiente',bus:'ambient',vol:0.32,prio:2,maxDist:0,dur:0.6,freq:120,wave:'noise',cooldown:0.6},
-  env_industry:{id:'env_industry',cat:'maquinaria',bus:'ambient',vol:0.44,prio:4,maxDist:0,dur:0.55,freq:75,wave:'sawtooth',cooldown:0.6}
+  env_industry:{id:'env_industry',cat:'maquinaria',bus:'ambient',vol:0.44,prio:4,maxDist:0,dur:0.55,freq:75,wave:'sawtooth',cooldown:0.6},
+
+  // Combate Live Action y armas
+  melee_swing:{id:'melee_swing',cat:'combate',bus:'sfx',vol:0.42,prio:5,maxDist:12,dur:0.09,freq:260,wave:'noise',cooldown:0.12},
+  melee_hit:{id:'melee_hit',cat:'combate',bus:'sfx',vol:0.78,prio:8,maxDist:20,dur:0.12,freq:110,wave:'noise',cooldown:0.1},
+  melee_block:{id:'melee_block',cat:'combate',bus:'sfx',vol:0.65,prio:7,maxDist:18,dur:0.1,freq:340,wave:'triangle',cooldown:0.12},
+  gun_pistol:{id:'gun_pistol',cat:'combate',bus:'sfx',vol:0.95,prio:10,maxDist:55,dur:0.18,freq:180,wave:'noise',cooldown:0.1},
+  gun_rifle:{id:'gun_rifle',cat:'combate',bus:'sfx',vol:0.98,prio:10,maxDist:62,dur:0.22,freq:140,wave:'noise',cooldown:0.12},
+  gun_shotgun:{id:'gun_shotgun',cat:'combate',bus:'sfx',vol:1.0,prio:10,maxDist:68,dur:0.30,freq:88,wave:'noise',cooldown:0.18},
+  weapon_reload:{id:'weapon_reload',cat:'combate',bus:'sfx',vol:0.55,prio:6,maxDist:12,dur:0.14,freq:520,wave:'square',cooldown:0.18},
+  weapon_empty:{id:'weapon_empty',cat:'combate',bus:'sfx',vol:0.45,prio:5,maxDist:8,dur:0.06,freq:880,wave:'square',cooldown:0.15}
 };
 
 // Perfiles acústicos por distrito

@@ -521,63 +521,29 @@ function cqcEnd(res,txt){if(!CQC)return txt||'';const n=CQC.foe;CQC=null;
   if(res==='flee'){H('c',1);addR(n.n,-12);shout(n,'¡Auxilio! ¡Llamen a la policía!',3);if(n.L){const q=pp(n);goal(n,clamp(q[0]+(q[0]>pl.x?12:-12),-35,102),clamp(q[1]+8,-108,35),'back')}return txt||`${n.n} huye pidiendo ayuda.`}
   if(res==='loss'){if(!S.inj)S.inj='golpe';const l=Math.min(S.m,20);S.m-=l;H('g',-4);tumble(pl,3);news('Alguien perdió una pelea en la calle.');return txt||`${n.n} te derriba. Quedas adolorido y pierdes $${l}.`}
   return txt||'Te retiras del combate.'}
-function cqcAction(act){if(!CQC)return 'No estás en combate.';const c=CQC,n=c.foe,q=pp(n),dist=Math.hypot(q[0]-pl.x,q[1]-pl.z);
-  if(c.stunUntil>tm)return '💫 Estás aturdido, espera un instante para recuperarte.';
-  if(c.plCd>tm)return 'Aún te recuperas del último movimiento.';
-  const reach=act==='heavy'?2.6:2.3;let log='';
-  pl.fx=q[0]>=pl.x?1:-1;n.fx=-pl.fx;
-  if(act==='block'){c.blkUntil=tm+1.1;c.plCd=tm+.35;anm(pl,'dodge',.6);log='🛡️ Levantas la guardia (bloqueas 75% del próximo golpe).'}
-  else if(act==='dodge'){if(S.e<5)return 'Sin energía para esquivar.';S.e=Math.max(0,S.e-5);c.dgUntil=tm+.9;c.plCd=tm+.35;anm(pl,'dodge',.7);pl.x=clamp(pl.x-pl.fx*1.1,-37,105);col(pl,.45);log='💨 Esquivas rápido fuera del alcance del rival.'}
-  else if(act==='jab'||act==='heavy'){
-    const cost=act==='heavy'?9:4;if(S.e<cost)return 'Estás demasiado cansado para golpear.';
-    S.e=Math.max(0,S.e-cost);c.plCd=tm+(act==='heavy'?.7:.36);anm(pl,'punch',act==='heavy'?.8:.45);
-    if(dist>reach){log=`Golpe al aire (${dist.toFixed(1)}m > alcance ${reach}m): acércate más.`}
-    else if(c.foeSt==='block'){const dmg=act==='heavy'?8:4;c.foeHp=Math.max(0,c.foeHp-dmg);anm(n,'hit',.4);log=`${n.n} bloqueó parcialmente tu golpe (-${dmg} HP).`}
-    else{const wDmg=(S.weapon&&ITEMS[S.weapon]&&ITEMS[S.weapon].dmg)||0,dmg=(act==='heavy'?Math.round(22+Math.random()*7):Math.round(12+Math.random()*5))+wDmg;c.foeHp=Math.max(0,c.foeHp-dmg);
-      if(act==='heavy'){c.foeSt='stun';c.foeCd=tm+1.4;anm(n,'dazed',1.2);shout(n,'¡Ugh! Me aturdiste...',1.6)}else anm(n,'hit',.6);
-      log=`🥊 ${act==='heavy'?'¡Golpe fuerte':'¡Golpe rápido'} conectado a ${n.n}! (-${dmg} HP${act==='heavy'?' · aturdido':''})`;
-      if(S.social&&S.social.allies.length&&!S.social.allies.includes(n.n)&&Math.random()<.4){const al=S.social.allies[0];c.foeHp=Math.max(0,c.foeHp-12);log+=`\n🤝 ¡Tu pana ${al} se mete a respaldarte y conecta un golpe (-12 HP)!`}}
+function cqcAction(act){
+  if(typeof COMBAT!=='undefined'){
+    if(act==='jab'||act==='light')return COMBAT.attack('light').msg;
+    if(act==='heavy')return COMBAT.attack('heavy').msg;
+    if(act==='shove')return COMBAT.attack('shove').msg;
+    if(act==='block')return COMBAT.block().msg;
+    if(act==='dodge')return COMBAT.dodge().msg;
   }
-  if(c.foeHp<=0)return cqcEnd('win',log+'\n'+`${n.n} cae vencido al suelo.`);
-  // Respuesta IA del NPC según su perfil (cobarde / civil / peleador)
-  let rLog='';
-  if(c.foeSt==='stun'){c.foeSt='idle';rLog=`${n.n} intenta recuperar el equilibrio.`}
-  else if(c.foeStyle==='coward'&&(c.foeHp<c.foeMax*.75||Math.random()<.55)){
-    addCrime(1,`Agresión a ${n.n}`,45,false);return cqcEnd('flee',log+`\n🏃 ${n.n} sale corriendo y grita pidiendo ayuda a la policía.`)}
-  else{
-    const r=Math.random();
-    if(r<.28){c.foeSt='block';rLog=`🛡️ ${n.n} retrocede y sube la guardia.`}
-    else if(r<.42&&c.foeStyle==='civil'){c.foeSt='retreat';movo(n,-n.fx*.9,0);col(n,.4);rLog=`${n.n} retrocede buscando distancia.`}
-    else{c.foeSt='attack';anm(n,'punch',.65);
-      if(c.dgUntil>tm){rLog=`💨 ¡Esquivaste el contraataque de ${n.n}!`}
-      else{const raw=c.foeStyle==='fighter'?Math.round(11+Math.random()*6):Math.round(6+Math.random()*5);
-        const ctlRed=typeof HUELLA!=='undefined'&&S.huella&&(S.huella.apt.ctl||10)>=20?.85:1;
-        const dmg=Math.max(1,Math.round((c.blkUntil>tm?Math.max(1,Math.round(raw*.25)):raw)*ctlRed));
-        S.hp=Math.max(1,S.hp-dmg);anm(pl,'hit',.5);if(typeof HUELLA!=='undefined'){HUELLA.practice('seg','cqc_'+c.foeStyle,{diff:c.foeStyle==='fighter'?3:1});HUELLA.trainApt('ctl',.4)}
-        if(c.blkUntil<=tm&&c.foeStyle==='fighter'&&Math.random()<.22){c.stunUntil=tm+1.2;rLog=`💥 ${n.n} te conecta un golpe pesado (-${dmg} salud · aturdido).`}
-        else rLog=c.blkUntil>tm?`🛡️ Bloqueaste el golpe de ${n.n} (solo -${dmg} salud).`:`💢 ${n.n} contraataca (-${dmg} salud).`}}
-  }
-  if(S.hp<=12)return cqcEnd('loss',log+'\n'+rLog);
-  return log+(rLog?'\n'+rLog:'')}
-function cqcDlg(last){if(!CQC)return;const c=CQC,n=c.foe;
-  const html=`<div class="card"><h4><span>🥊 Combate vs ${esc(n.n)} (${c.foeStyle})</span><span>HP ${c.foeHp}/${c.foeMax}</span></h4>`
-    +`<div class="mbar"><span style="width:${clamp(c.foeHp/c.foeMax*100,0,100)}%;background:#f43f5e"></span></div>`
-    +`<div style="margin-top:6px;display:flex;justify-content:space-between;font-size:11.5px"><span>❤️ Tu salud: <b>${Math.round(S.hp)}%</b></span><span>⚡ Energía: <b>${Math.round(S.e)}%</b></span></div>`
-    +(last?`<div style="margin-top:6px;color:var(--ac);white-space:pre-line">${esc(last)}</div>`:'')+`</div>`;
-  const runAct=a=>{const res=cqcAction(a);if(!CQC){show({n:'🥊 Fin del Combate',o:()=>[]},res);return ''}cqcDlg(res);return ''};
-  show({n:`🥊 Combate · ${n.n}`,lock:()=>!!CQC,o:()=>!CQC?[]:[
-    ['👊 Golpe rápido (bajo costo · rápido)',()=>runAct('jab')],
-    ['💥 Golpe fuerte (alto daño · aturde)',()=>runAct('heavy')],
-    ['🛡️ Bloquear (reduce 75% daño)',()=>runAct('block')],
-    ['💨 Esquivar (evita golpe · -5 energía)',()=>runAct('dodge')],
-    ['🏃 Retirarse del combate',()=>{const r=cqcEnd('retreat','Rompes distancia y sales del combate.');show({n:'🥊 Combate',o:()=>[]},r);return ''}]
-  ]},last||`${n.n} se cuadra frente a ti. Elige tu movimiento.`,html)}
-function cqcTick(dt){if(!CQC)return;const n=CQC.foe,q=pp(n);if(!n.vis||Math.hypot(q[0]-pl.x,q[1]-pl.z)>12){CQC=null}}
+  return 'Combate no disponible.';
+}
+function cqcTick(dt){
+  if(typeof COMBAT!=='undefined')COMBAT.tick(dt);
+  if(!CQC)return;const n=CQC.foe,q=pp(n);if(!n.vis||Math.hypot(q[0]-pl.x,q[1]-pl.z)>18){CQC=null}
+}
 function fight(n){if(S.e<15)return 'Estás muy cansado para pelear.';
-  const st=cqcStyle(n),hpM=st==='fighter'?100:st==='civil'?75:50;
-  CQC={foe:n,foeHp:hpM,foeMax:hpM,foeSt:'idle',foeCd:0,foeStyle:st,plSt:'idle',plCd:0,blkUntil:0,dgUntil:0,stunUntil:0};
-  addCrime(1,'Pelea en vía pública',35,false);wit(['¡Se formó la pelea!','¡Sepárenlos!','¡Llamen a la policía!']);
-  cqcDlg(`Inicias combate cuerpo a cuerpo contra ${n.n}.`);return ''}
+  if(cur)closeDlg();
+  if(typeof COMBAT!=='undefined'){
+    COMBAT.engageLive(n);
+    addCrime(1,'Pelea en vía pública',35,false);wit(['¡Se formó la pelea!','¡Sepárenlos!','¡Llamen a la policía!']);
+    toast(`🥊 Combate Live Action vs ${n.n}: F golpe · G fuerte · Q empujar · V bloquear · C esquivar`);
+    return '';
+  }
+  return cqcEnd('retreat','');}
 function startBrigade(ev){ev.mode='brigade';ev.st='approach';ev.t=tm+35;
 const tx=clamp(ev.x+(ev.x>0?-2.8:2.8),-35,101),tz=clamp(ev.z+2.8,-108,35);
 ev.truck={x:tx,z:tz,ax:'x',dir:1,len:5.2,wd:2,c:'#f59e0b',t:'truck',k:220,util:1,v:0,wait:0,hold:0};

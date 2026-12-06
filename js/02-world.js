@@ -91,9 +91,12 @@ bld(15,-64,9,6,6.2,'#1e293b','Comisaría Metropolitana','Orden, vigilancia y tar
   ...(!S.idDoc?[['🪪 Sacar Cédula Insular ($15 · +$10 en trabajos formales)',()=>buyLicense('idDoc',15,'Cédula Insular emitida. Ya eres ciudadano verificado (+$10 en turnos formales).')]]:[]),
   ...(!S.lic?[['🚗 Tramitar Licencia de Conducir ($40 + Prueba de Tránsito)',()=>{drivingTestDlg(0,0);return ''}]]:[]),
   ...(!S.perm?[['📜 Permiso de Comercio Legal ($85 · +25% venta honesta)',()=>buyLicense('perm',85,'Permiso de Comercio Legal activo. Ahora vendes café y artesanía con margen máximo.')]]:[]),
+  ['📋 Licencias Civiles de Posesión y Uso (Armería)',()=>{if(typeof COMBAT!=='undefined')COMBAT.openLicenseDlg();return ''}],
   ...(S.inv.some(id=>ITEMS[id]&&ITEMS[id].ill)?[['🛡️ Entregar objeto robado (recompensa cívica +$20)',turnInLoot]]:[]),
   ['Pagar «colaboración ciudadana» $40 (+12 Policía)',()=>{if(S.m<40)return 'Sin $40 nadie te atiende.';S.m-=40;H('p',12);news('Alguien arregló sus papeles en la Comisaría.');return 'El sargento guarda el billete: «Todo en orden, ciudadano.»'}]]},
 {k:'door',n:'Celdas y Depósito',i:'Acceso a los calabozos y al depósito de vehículos incautados.',x:18.2,z:-62.7,w:1,d:.9,h:2,c:'#334155',sol:1,o:()=>[['Entrar a Celdas y Depósito Policial',()=>{enterFloor('comisaria_p2');return ''}]]}]},'ciudad');
+bld(-29,-64,8.5,5.5,5.0,'#334155','Armería Oficial Isla Cero','Comercio regulado de armas deportivas y de defensa. Horario: 09:00–18:00. Requiere licencia aprobada.',null,{id:'armeria',fl:'marble',wc:'#cbd5e1',dw:2,st:[
+{k:'counter',n:'Mostrador Armería Oficial',seller:'Inspector Vega',i:'Control estricto de licencias, registro de series e inventario limitado.',x:-29,z:-65.4,w:3.8,d:.9,h:1.05,c:'#0f172a',sol:1,o:()=>[['🏛️ Abrir Catálogo y Registro de Armería',()=>{if(typeof COMBAT!=='undefined')COMBAT.openArmoryDlg();return ''}],['📋 Consultar / Tramitar Licencia Civil',()=>{if(typeof COMBAT!=='undefined')COMBAT.openLicenseDlg();return ''}]]}]},'ciudad');
 bld(31,-64,10,6,6.5,'#f8fafc','Clínica Consorcio Cero','Salud privatizada de primer nivel... mientras puedas pagarla.',null,{id:'clinica',fl:'marble',wc:'#f0fdfa',dw:2.4,st:[
 {k:'desk',n:'Admisión Clínica',seller:'Dra. Salcedo',i:'Dra. Salcedo: «Antes de revisar el pulso, confirme su método de pago.»',x:30.2,z:-65.5,w:3.8,d:.9,h:1.05,c:'#0d9488',sol:1,o:()=>[
   [`Tratamiento completo $${S.ins>=S.d?8:p(55+(BLK?15:0))}${S.ins>=S.d?' (con Seguro)':''}`,treatClinic],

@@ -436,11 +436,12 @@ function unimpound(k){if(!S.impound[k])return 'Ese vehículo no está en el dep�
   return `Pagaste $${c}. Tu ${k==='car'?'carro':'moto'} ya está estacionado frente a la Comisaría.`}
 function arrestPlayer(){closeDlg();
   if(riding&&riding.t!=='bici'){const k=riding.t,hasP=(k==='car'&&S.vs.car.glove.includes('papeles'))||S.inv.includes('papeles');if(!hasP||S.wanted>=2){S.impound[k]=1;const idx=VH.indexOf(riding);if(idx>=0)VH.splice(idx,1);toast(`🚔 Tu ${riding.n} fue incautado al depósito policial.`)}}
-  riding=null;vel=0;S.jail=clamp((S.wanted||1)*3,2,10);S.fines=Math.max(S.fines||0,(S.wanted||1)*40);
+  const seizedW=typeof COMBAT!=='undefined'?COMBAT.confiscateCarriedWeapons('Arresto policial'):[];
+  riding=null;vel=0;S.jail=clamp((S.wanted||1)*3,2,10);S.fines=Math.max(S.fines||0,(S.wanted||1)*40)+(seizedW.length*65);
   COPS.forEach(c=>{c.gone=1});COPS=[];
   retPos={x:15,z:-63.2};upFloor=FLOORS.comisaria_p2;pl.x=-5.4;pl.z=-1.2;draw.cx=pl.x;draw.cz=pl.z;fadeA=1;
   news('La Policía Metropolitana te detuvo y llevó a los calabozos.');
-  show({n:'🚔 Detenido — Comisaría Metropolitana',o:()=>[]},`Te esposan y te meten en la Celda A (${S.jail}h de custodia).\nCargos: ${S.charges.join(', ')||'Disturbio público'}\nMulta/Fianza: $${S.fines}\n\nDesde aquí puedes hablar con tu compañero de celda, trabajar para reducir condena o acercarte a la reja para pagar fianza / llamar a un contacto.`)}
+  show({n:'🚔 Detenido — Comisaría Metropolitana',o:()=>[]},`Te esposan y te meten en la Celda A (${S.jail}h de custodia).\nCargos: ${S.charges.join(', ')||'Disturbio público'}${seizedW.length?`\n🔫 Armas incautadas (${seizedW.length}): ${seizedW.map(w=>w.name).join(', ')}`:''}\nMulta/Fianza: $${S.fines}\n\nDesde aquí puedes hablar con tu compañero de celda, trabajar para reducir condena o acercarte a la reja para pagar fianza / llamar a un contacto.`)}
 function spawnAmb(tx,tz,reason){if(AMB_EV)return;
   const ax='x',x0=clamp(tx+(tx>0?-3.2:3.2),-35,101),z0=clamp(tz+2.6,-108,35);
   const truck={x:x0,z:z0,ax,dir:1,len:5.2,wd:2,c:'#f8fafc',t:'truck',k:221,amb:1,v:0,wait:0,hold:0};
