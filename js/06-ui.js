@@ -112,13 +112,25 @@ function groupShopOpts(raw){
     else g.serv.push(opt);
   });
   return g}
-function extractBubbleLine(txt){
-  if(!txt)return '';
-  const s=String(txt).trim();
-  const qm=s.match(/«([^»]{3,90})»/)||s.match(/"([^"]{3,90})"/);
-  let line=qm?qm[1]:s.split(/\n+/).map(x=>x.trim()).filter(x=>x&&!/^(📍|⚡|💧|📡|💵|🔒|💀|Relación:|Estado:)/.test(x))[0]||s;
+function extractBubbleLine(txt,label){
+  const lb=String(label||'');
+  const s=String(txt||'').trim();
+  const qm=s.match(/«([^»]{2,90})»/)||s.match(/"([^"]{2,90})"/);
+  if(qm){let q=qm[1].trim();return q.length>56?q.slice(0,53).trim()+'…':q}
+  const isNarrator=/^(Te |Hablas|Ayudas|Saludas|Pagas|Compras|Entregas|Trabajas|Reparas|Comiste|Bebiste|Tocas|Ajustas|Subes|Le das|Intentas|Pides|Recibes|Ganas|Pierdes|No tienes|Necesitas|El |La |Los |Las |Un |Una )/i.test(s)||/\+(Confianza|Pana|Barrio|Policía|Comercio|\$)/i.test(s);
+  if(isNarrator||!s){
+    if(/saludar/i.test(lb))return '¡Buenas! Mucho gusto.';
+    if(/ayudar/i.test(lb))return '¡Gracias por la mano!';
+    if(/dar \$|pagar|abonar|comprar/i.test(lb))return '¡A la orden, gracias!';
+    if(/disculp/i.test(lb))return 'Está bien, sin rencores.';
+    if(/amenazar|pelear|asaltar|hurtar|bolsillear/i.test(lb))return '¡Ey, cuidado conmigo!';
+    if(/entregar|recoger/i.test(lb))return '¡Perfecto, recibido!';
+    if(/hablar|conversar|preguntar|chisme/i.test(lb))return 'Aquí vamos, luchando.';
+    return '';
+  }
+  let line=s.split(/\n+/).map(x=>x.trim()).filter(x=>x&&!/^(📍|⚡|💧|📡|💵|🔒|💀|Relación:|Estado:)/.test(x))[0]||'';
   line=line.replace(/^[A-Za-zÁÉÍÓÚÑáéíóúñ.\s]{2,22}:\s*/,'').trim();
-  if(line.length>68)line=line.slice(0,65).trim()+'…';
+  if(line.length>56)line=line.slice(0,53).trim()+'…';
   return line;
 }
 function findDialogActor(o){
@@ -138,8 +150,8 @@ function triggerActionVisuals(o,label,resTxt){
   if(!lb){
     if(actor){
       anm(pl,'talk',2.4);anm(actor,'talk',3.0);
-      const ln=extractBubbleLine(resTxt);
-      if(ln&&typeof shout==='function')shout(actor,ln,4.6);
+      const ln=extractBubbleLine(resTxt,'saludar');
+      if(ln&&typeof shout==='function')shout(actor,ln,4.2);
     }
     return;
   }
@@ -156,11 +168,11 @@ function triggerActionVisuals(o,label,resTxt){
   if(pBub&&typeof shout==='function')shout(pl,pBub,2.2);
   if(actor){
     if(aAnim)anm(actor,aAnim,aDur);
-    const ln=extractBubbleLine(resTxt);
-    if(ln&&typeof shout==='function')shout(actor,ln,5.2);
+    const ln=extractBubbleLine(resTxt,lb);
+    if(ln&&typeof shout==='function')shout(actor,ln,4.8);
   }else if(resTxt&&!pBub&&typeof shout==='function'){
-    const ln=extractBubbleLine(resTxt);
-    if(ln&&ln.length<=44)shout(pl,ln,2.4);
+    const ln=extractBubbleLine(resTxt,lb);
+    if(ln&&ln.length<=42)shout(pl,ln,2.4);
   }
 }
 function projectTargetScreen(o){
