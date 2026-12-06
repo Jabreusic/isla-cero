@@ -73,6 +73,7 @@ const WSD={
       this.buildParcelGrid();
       this.syncExistingWorld();
       this.restoreCustomBuildings();
+      if(this.GRID&&this.GRID.restoreSaved)this.GRID.restoreSaved();
     }
     return sp;
   },
@@ -922,6 +923,287 @@ const WSD={
         }
       }
       return {interiorsCount:Object.keys(this.interiors).length,objectsCount,conflictsCount:conflicts.length,conflicts};
+    }
+  },
+
+  // =========================================================================
+  // CUADRÍCULA MAESTRA, MANZANAS, PARCELAS VARIABLES, SNAP Y PROYECCIÓN MODE 7
+  // Regla fundamental: el mundo lógico controla coordenadas; Mode 7 solo proyecta.
+  // =========================================================================
+  GRID:{
+    cellSize:2, // 2m x 2m configurable (equilibrio entre precisión y rendimiento)
+    blocks:{},
+    debug:{enabled:false,grid:true,parcels:true,blocks:true,footprints:true,roads:true,protected:true,coords:true},
+    manual:{active:false,name:'',category:'comercial',w:6,d:5,h:4,rotation:0,color:'#38bdf8',parcelId:''},
+
+    setCellSize(sz){
+      const v=clamp(Number(sz)||2,1,8);
+      this.cellSize=v;
+      if(S.spatial)S.spatial.gridCellSize=v;
+      return v;
+    },
+
+    // --- Conversión bidireccional exacta Mundo Lógico <-> Celdas <-> Pantalla Mode 7 ---
+    worldToCell(x,z){
+      const cs=this.cellSize||2;
+      return {cx:Math.floor(x/cs),cz:Math.floor(z/cs),id:`g_${Math.floor(x/cs)}_${Math.floor(z/cs)}`};
+    },
+
+    cellToWorld(cx,cz){
+      const cs=this.cellSize||2;
+      return {x:+(cx*cs+cs/2).toFixed(2),z:+(cz*cs+cs/2).toFixed(2),x0:cx*cs,x1:(cx+1)*cs,z0:cz*cs,z1:(cz+1)*cs};
+    },
+
+    // Proyección exacta Mundo (x,y,z) -> Pantalla Mode 7 (sx,sy,scale), independiente de datos lógicos
+    worldToScreen(x,y,z){
+      if(typeof CX!=='number'||typeof CZ0!=='number'||typeof F!=='number'||typeof SW!=='number')return null;
+      const zd=CZ0-z;
+      if(zd<=0.8||zd>=90)return null;
+      const s=F/zd;
+      return {sx:SW/2+(x-CX)*s,sy:hy+(CH-(y||0))*s,scale:s,zd};
+    },
+
+    // Inversa exacta Pantalla Mode 7 (sx,sy) -> Mundo Lógico (x,z) sobre plano del terreno y=0
+    screenToWorld(sx,sy){
+      if(typeof CX!=='number'||typeof CZ0!=='number'||typeof F!=='number'||typeof SW!=='number'||sy<=hy+0.5)return null;
+      const zd=(CH*F)/(sy-hy);
+      if(zd<=0.8||zd>=140)return null;
+      const z=CZ0-zd;
+      const x=CX+((sx-SW/2)*zd)/F;
+      return {x:+x.toFixed(2),z:+z.toFixed(2),zd:+zd.toFixed(2)};
+    },
+
+    // --- Ajuste automático (Snap) y Rotación real (0 / 90 / 180 / 270) ---
+    rotatedDims(w,d,rotation){
+      const rot=(((rotation||0)%360)+360)%360;
+      const swap=(rot===90||rot===270);
+      return {w:+(swap?d:w).toFixed(2),d:+(swap?w:d).toFixed(2),rotation:rot};
+    },
+
+    snapToGrid(x,z,w,d,rotation){
+      const cs=this.cellSize||2;
+      const dims=this.rotatedDims(w||6,d||5,rotation||0);
+      const sx=Math.round(x/cs)*cs;
+      const sz=Math.round(z/cs)*cs;
+      const bounds=WSD.boxFromCenter(sx,sz,dims.w,dims.d,0);
+      const cells=[];
+      const c0=this.worldToCell(bounds.x0+0.01,bounds.z0+0.01);
+      const c1=this.worldToCell(bounds.x1-0.01,bounds.z1-0.01);
+      for(let cx=c0.cx;cx<=c1.cx;cx++){
+        for(let cz=c0.cz;cz<=c1.cz;cz++)cells.push(`g_${cx}_${cz}`);
+      }
+      return {x:+sx.toFixed(2),z:+sz.toFixed(2),w:dims.w,d:dims.d,rotation:dims.rotation,bounds,cells};
+    },
+
+    // --- Manzanas (Blocks) y Parcelas de tamaños/formas variadas ---
+    createBlock(cfg){
+      const sp=WSD.ensure();
+      const id=cfg.id||`blk_${sp.nextSeq++}`;
+      const dist=cfg.district||WSD.districtForPoint(cfg.x,cfg.z)||'barrio';
+      const blk={
+        id,district:dist,name:cfg.name||`Manzana ${id}`,
+        x:+cfg.x.toFixed(2),z:+cfg.z.toFixed(2),w:+cfg.w.toFixed(2),d:+cfg.d.toFixed(2),
+        bounds:WSD.boxFromCenter(cfg.x,cfg.z,cfg.w,cfg.d,0),
+        parcelIds:[],adjacentRoads:cfg.adjacentRoads||[]
+      };
+      this.blocks[id]=blk;
+      sp.blocks[id]=blk;
+      return {ok:true,block:blk};
+    },
+
+    createParcel(cfg){
+      const sp=WSD.ensure();
+      const id=cfg.id||`prc_${sp.nextSeq++}`;
+      const dist=cfg.district||WSD.districtForPoint(cfg.x,cfg.z)||'barrio';
+      const w=Number(cfg.w)||8,d=Number(cfg.d)||6;
+      const box=WSD.boxFromCenter(cfg.x,cfg.z,w,d,0);
+      const hitRoad=WSD.ROADS.some(r=>WSD.boxesOverlap(box,r,-0.05));
+      const hitProt=WSD.PROTECTED.some(pr=>WSD.boxesOverlap(box,pr,-0.05));
+      if(hitRoad)return {ok:false,code:'road_collision',reason:'La parcela invade una carretera.'};
+      if(hitProt)return {ok:false,code:'protected_zone',reason:'La parcela invade un parque o zona protegida.'};
+      const prc={
+        id,blockId:cfg.blockId||'',district:dist,
+        x:+cfg.x.toFixed(2),z:+cfg.z.toFixed(2),w:+w.toFixed(2),d:+d.toFixed(2),
+        area:+(w*d).toFixed(1),shape:cfg.shape||(w===d?'cuadrada':'rectangular'),
+        orientation:cfg.orientation||0,bounds:box,
+        terrain:cfg.terrain||'urbano',zoning:cfg.zoning||'mixto',
+        roadAccess:WSD.nearestRoadDist(cfg.x,cfg.z)<=36,
+        status:'disponible',restricted:false,buildingId:'',custom:true
+      };
+      WSD.parcels[id]=prc;
+      sp.customParcels[id]=prc;
+      if(prc.blockId&&this.blocks[prc.blockId]&&!this.blocks[prc.blockId].parcelIds.includes(id)){
+        this.blocks[prc.blockId].parcelIds.push(id);
+      }
+      return {ok:true,parcel:prc};
+    },
+
+    // Colocar edificio dentro de una parcela específica con snap, rotación y verificación estricta de límites de parcela
+    placeOnParcel(parcelId,req){
+      WSD.ensure();
+      const prc=WSD.parcels[parcelId];
+      if(!prc)return {ok:false,code:'parcel_not_found',reason:`Parcela ${parcelId} no existe.`};
+      if(prc.status==='ocupada'||prc.buildingId)return {ok:false,code:'parcel_occupied',reason:`Parcela ${parcelId} ya está ocupada (${prc.buildingId}).`};
+      if(prc.restricted||prc.status==='protegida')return {ok:false,code:'parcel_protected',reason:`Parcela ${parcelId} es zona protegida.`};
+
+      const dims=this.rotatedDims(req.w||6,req.d||5,req.rotation||0);
+      // Un edificio NO puede quedar parcialmente fuera de su parcela
+      if(dims.w>prc.w+0.01||dims.d>prc.d+0.01){
+        return {ok:false,code:'exceeds_parcel',reason:`El edificio (${dims.w}×${dims.d}m) excede la parcela ${parcelId} (${prc.w}×${prc.d}m).`};
+      }
+      const res=WSD.requestBuild(Object.assign({},req,{
+        x:prc.x,z:prc.z,w:dims.w,d:dims.d,district:prc.district,autoRelocate:false
+      }));
+      if(!res.ok)return res;
+      res.entity.rotation=dims.rotation;
+      res.entity.parcelId=parcelId;
+      res.entity.elevation=req.elevation||0;
+      if(S.spatial&&S.spatial.customBuildings[res.id]){
+        S.spatial.customBuildings[res.id].rotation=dims.rotation;
+        S.spatial.customBuildings[res.id].parcelId=parcelId;
+        S.spatial.customBuildings[res.id].elevation=req.elevation||0;
+      }
+      prc.status='ocupada';
+      prc.buildingId=res.id;
+      return {ok:true,id:res.id,entity:res.entity,parcel:prc};
+    },
+
+    // Inspeccionar cualquier coordenada lógica del mundo (celda + parcela + edificio + distrito)
+    inspectAt(x,z){
+      WSD.ensure();
+      const cell=this.worldToCell(x,z);
+      const dist=WSD.districtForPoint(x,z)||'exterior';
+      const prc=WSD.parcelAt(x,z);
+      const ent=Object.values(WSD.entities).find(e=>x>=e.bounds.x0&&x<=e.bounds.x1&&z>=e.bounds.z0&&z<=e.bounds.z1)||null;
+      const road=WSD.ROADS.find(r=>x>=r.x0&&x<=r.x1&&z>=r.z0&&z<=r.z1)||null;
+      const prot=WSD.PROTECTED.find(p=>x>=p.x0&&x<=p.x1&&z>=p.z0&&z<=p.z1)||null;
+      return {
+        x:+x.toFixed(2),z:+z.toFixed(2),cell,district:dist,
+        parcel:prc?{id:prc.id,status:prc.status,zoning:prc.zoning,w:prc.w,d:prc.d,blockId:prc.blockId||''}:null,
+        building:ent?{id:ent.id,name:ent.name,w:ent.w,d:ent.d,h:ent.h,rotation:ent.rotation||0}:null,
+        road:road?road.name:'',protectedZone:prot?prot.name:''
+      };
+    },
+
+    // --- Colocación Manual con Previsualización Mode 7 ---
+    startManualPlace(cfg){
+      const c=cfg||{};
+      this.manual={active:true,name:c.name||'Edificio Nuevo',category:c.category||'comercial',w:c.w||6,d:c.d||5,h:c.h||4.2,rotation:c.rotation||0,color:c.color||'#38bdf8'};
+      this.debug.enabled=true;
+      return {ok:true};
+    },
+
+    rotateManualPreview(){
+      if(!this.manual.active)return 0;
+      this.manual.rotation=(this.manual.rotation+90)%360;
+      return this.manual.rotation;
+    },
+
+    previewManualAt(x,z){
+      const snap=this.snapToGrid(x,z,this.manual.w,this.manual.d,this.manual.rotation);
+      const val=WSD.validatePlacement({x:snap.x,z:snap.z,w:snap.w,d:snap.d,category:this.manual.category});
+      return Object.assign(snap,{valid:val.ok,reason:val.ok?'Válido para construir':val.reason});
+    },
+
+    confirmManualAt(x,z){
+      if(!this.manual.active)return {ok:false,reason:'Modo manual inactivo.'};
+      const pv=this.previewManualAt(x,z);
+      if(!pv.valid)return {ok:false,reason:pv.reason};
+      const res=WSD.requestBuild({name:this.manual.name,category:this.manual.category,x:pv.x,z:pv.z,w:pv.w,d:pv.d,h:this.manual.h,color:this.manual.color,autoRelocate:false});
+      if(res.ok){
+        res.entity.rotation=pv.rotation;
+        this.manual.active=false;
+      }
+      return res;
+    },
+
+    toggleDebug(force){
+      this.debug.enabled=force!==undefined?!!force:!this.debug.enabled;
+      return this.debug.enabled;
+    },
+
+    restoreSaved(){
+      const sp=S.spatial;
+      if(!sp)return;
+      if(sp.gridCellSize)this.cellSize=sp.gridCellSize;
+      if(sp.blocks)this.blocks=Object.assign({},sp.blocks);
+      if(sp.customParcels){
+        for(const [id,prc] of Object.entries(sp.customParcels))WSD.parcels[id]=Object.assign({},prc);
+      }
+      if(sp.customBuildings){
+        for(const [id,cb] of Object.entries(sp.customBuildings)){
+          if(WSD.entities[id]){
+            if(cb.rotation)WSD.entities[id].rotation=cb.rotation;
+            if(cb.parcelId)WSD.entities[id].parcelId=cb.parcelId;
+          }
+        }
+      }
+    },
+
+    // --- Renderizado Mode 7 real de la Cuadrícula de Depuración sobre el terreno ---
+    drawQuadM7(ctx,box,stroke,fill,lw){
+      const p0=this.worldToScreen(box.x0,0.03,box.z0),p1=this.worldToScreen(box.x1,0.03,box.z0),
+            p2=this.worldToScreen(box.x1,0.03,box.z1),p3=this.worldToScreen(box.x0,0.03,box.z1);
+      if(!p0||!p1||!p2||!p3)return;
+      ctx.beginPath();ctx.moveTo(p0.sx,p0.sy);ctx.lineTo(p1.sx,p1.sy);ctx.lineTo(p2.sx,p2.sy);ctx.lineTo(p3.sx,p3.sy);ctx.closePath();
+      if(fill){ctx.fillStyle=fill;ctx.fill()}
+      if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw||1.2;ctx.stroke()}
+    },
+
+    drawDebugOverlay(ctx){
+      if(!ctx||(!this.debug.enabled&&!this.manual.active)||typeof pl==='undefined'||typeof upFloor!=='undefined'&&upFloor)return;
+      ctx.save();
+      const rad=28,cs=this.cellSize||2;
+      const xStart=Math.floor((pl.x-rad)/cs)*cs,xEnd=Math.ceil((pl.x+rad)/cs)*cs;
+      const zStart=Math.floor((pl.z-rad)/cs)*cs,zEnd=Math.ceil((pl.z+rad)/cs)*cs;
+      // 1. Cuadrícula lógica proyectada con Mode 7 real
+      if(this.debug.grid){
+        ctx.strokeStyle='rgba(56,189,248,0.22)';ctx.lineWidth=1;
+        for(let gx=xStart;gx<=xEnd;gx+=cs){
+          const a=this.worldToScreen(gx,0.02,zStart),b=this.worldToScreen(gx,0.02,zEnd);
+          if(a&&b){ctx.beginPath();ctx.moveTo(a.sx,a.sy);ctx.lineTo(b.sx,b.sy);ctx.stroke()}
+        }
+        for(let gz=zStart;gz<=zEnd;gz+=cs){
+          const a=this.worldToScreen(xStart,0.02,gz),b=this.worldToScreen(xEnd,0.02,gz);
+          if(a&&b){ctx.beginPath();ctx.moveTo(a.sx,a.sy);ctx.lineTo(b.sx,b.sy);ctx.stroke()}
+        }
+      }
+      // 2. Parcelas cercanas
+      if(this.debug.parcels){
+        for(const p of Object.values(WSD.parcels)){
+          if(Math.abs(p.x-pl.x)>rad+12||Math.abs(p.z-pl.z)>rad+12)continue;
+          const col=p.status==='ocupada'?'rgba(251,191,36,0.55)':p.status==='protegida'?'rgba(244,63,94,0.6)':p.status==='reservada'?'rgba(56,189,248,0.65)':'rgba(52,211,153,0.45)';
+          this.drawQuadM7(ctx,p.bounds,col,null,1.5);
+        }
+      }
+      // 3. Zonas protegidas y huellas de edificios
+      if(this.debug.protected){
+        for(const pr of WSD.PROTECTED){
+          if(pr.x1<pl.x-rad-15||pr.x0>pl.x+rad+15||pr.z1<pl.z-rad-15||pr.z0>pl.z+rad+15)continue;
+          this.drawQuadM7(ctx,pr,'#22c55e','rgba(34,197,94,0.16)',2);
+        }
+      }
+      if(this.debug.footprints){
+        for(const e of Object.values(WSD.entities)){
+          if(Math.abs(e.x-pl.x)>rad+10||Math.abs(e.z-pl.z)>rad+10)continue;
+          this.drawQuadM7(ctx,e.bounds,'#fbbf24','rgba(251,191,36,0.12)',2);
+        }
+      }
+      // 4. Previsualización de colocación manual
+      if(this.manual.active){
+        const pv=this.previewManualAt(pl.x+(pl.fx||1)*5,pl.z-3);
+        this.drawQuadM7(ctx,pv.bounds,pv.valid?'#34d399':'#f43f5e',pv.valid?'rgba(52,211,153,0.32)':'rgba(244,63,94,0.35)',2.5);
+      }
+      // 5. Panel compacto de inspección de celda actual del jugador
+      if(this.debug.coords&&typeof SW==='number'){
+        const info=this.inspectAt(pl.x,pl.z);
+        const txt=`[F3 GRID Mode7] (${info.x}, ${info.z}) · ${info.cell.id} · ${info.district}${info.parcel?` · Parcela ${info.parcel.id} [${info.parcel.status}]`:''}${info.building?` · ${info.building.name}`:''}`;
+        ctx.font='700 10.5px system-ui';ctx.textAlign='center';
+        const tw=ctx.measureText(txt).width+16;
+        ctx.fillStyle='rgba(15,23,42,0.86)';ctx.fillRect(SW/2-tw/2,10,tw,18);
+        ctx.fillStyle='#38bdf8';ctx.fillText(txt,SW/2,23);
+      }
+      ctx.restore();
     }
   }
 };

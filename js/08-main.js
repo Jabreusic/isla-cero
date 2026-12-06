@@ -229,7 +229,7 @@ const skyPal={
 }[dNow]||['#5a4a6a','#7a5c4a','#4f7a52'];
 skyPal.forEach((c,k)=>{ctx.fillStyle=c;ctx.strokeStyle=OL;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,hy);for(let x=0;x<=SW;x+=16){const bh=dNow==='ciudad'?(6+(3-k)*9*(((Math.floor((x+cx*(k+1)*1.5)/18)*7+k*3)%4)+1)/3):(4+(3-k)*5*(1.2+Math.sin((x+cx*(k+1)*1.5)*.06+k*2)));ctx.lineTo(x,hy-bh)}ctx.lineTo(SW,hy);ctx.closePath();ctx.fill();ctx.stroke()});
 const fogC=RAIN>.2?lerpc(sk,[175,196,216],RAIN*.55):sk,fogH=Math.round(SH*(RAIN>.25?.34:.24));
-ground(cx,cz0);ctx.drawImage(gc,0,hy+1);const fg=ctx.createLinearGradient(0,hy,0,hy+fogH);fg.addColorStop(0,rgb(fogC));fg.addColorStop(.45,`rgba(${fogC},${(.55+RAIN*.2).toFixed(2)})`);fg.addColorStop(1,`rgba(${fogC},0)`);ctx.fillStyle=fg;ctx.fillRect(0,hy,SW,fogH);
+ground(cx,cz0);ctx.drawImage(gc,0,hy+1);if(typeof WSD!=='undefined'&&WSD.GRID)WSD.GRID.drawDebugOverlay(ctx);const fg=ctx.createLinearGradient(0,hy,0,hy+fogH);fg.addColorStop(0,rgb(fogC));fg.addColorStop(.45,`rgba(${fogC},${(.55+RAIN*.2).toFixed(2)})`);fg.addColorStop(1,`rgba(${fogC},0)`);ctx.fillStyle=fg;ctx.fillRect(0,hy,SW,fogH);
 const L=[],P=(x,z)=>{const zd=cz0-z;return zd>.8&&zd<82?[SW/2+(x-cx)*F/zd,hy+CH*F/zd,F/zd]:null},vis=(x,z)=>Math.abs(x-cx)<66&&cz0-z>-6&&cz0-z<82;
 for(const q of PALM)if(vis(q[0],q[1]))L.push([q[1],()=>{const a=P(q[0],q[1]);if(a)palm(a[0],a[1],a[2]*.9)}]);
 for(const m of LM)if(vis(m.x,m.z))L.push([m.z+m.d/2,()=>drawLM(m)]);
