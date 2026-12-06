@@ -81,7 +81,7 @@ body.dlg-open #hud,body.dlg-open #ob,body.dlg-open #bM,body.dlg-open #js,body.dl
 #cL,#cR{bottom:calc(env(safe-area-inset-bottom,0px) + 32px);width:76px;height:76px;font-size:26px}#cL{left:14px}#cR{left:98px}
 #cA{right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 32px);width:90px;height:90px;background:linear-gradient(155deg,#6ee7b7,#10b981);color:#06281c;font-size:13px}
 #cB{right:112px;bottom:calc(env(safe-area-inset-bottom,0px) + 32px);width:70px;height:70px;background:linear-gradient(155deg,#fb7185,#e11d48);color:#fff;font-size:13px}
-#cK,#cU,#cD{bottom:calc(env(safe-area-inset-bottom,0px) + 134px);width:52px;height:52px;font-size:19px;border-radius:14px}#cK{right:14px}#cU{right:74px}#cD{right:134px}
+#cK,#cU,#cD,#cH{bottom:calc(env(safe-area-inset-bottom,0px) + 134px);width:52px;height:52px;font-size:19px;border-radius:14px}#cK{right:14px}#cU{right:74px}#cD{right:134px}#cH{left:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 194px)}
 body.riding #bA{right:auto;left:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 122px);width:64px;height:64px;font-size:11px}
 #gp{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 198px);background:var(--ui);backdrop-filter:blur(8px);border:2px solid var(--ac2);border-radius:99px;padding:5px 14px;font-weight:900;font-size:12px;font-variant-numeric:tabular-nums;box-shadow:0 4px 12px rgba(0,0,0,.4);white-space:nowrap}
 .ph-home{background:linear-gradient(155deg,#0f172a 0%,#1e3a5f 48%,#0f766e 100%);border:1.5px solid var(--bd);border-radius:16px;padding:12px 10px 14px;box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
@@ -111,7 +111,7 @@ body.riding #bA{right:auto;left:14px;bottom:calc(env(safe-area-inset-bottom,0px)
   #cL,#cR{bottom:calc(env(safe-area-inset-bottom,0px) + 12px);width:58px;height:58px;font-size:20px}#cL{left:12px}#cR{left:78px}
   #cA{right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);width:70px;height:70px;font-size:11.5px}
   #cB{right:90px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);width:56px;height:56px;font-size:11px}
-  #cK,#cU,#cD{bottom:calc(env(safe-area-inset-bottom,0px) + 88px);width:42px;height:42px;font-size:16px}#cK{right:12px}#cU{right:60px}#cD{right:108px}
+  #cK,#cU,#cD,#cH{bottom:calc(env(safe-area-inset-bottom,0px) + 88px);width:42px;height:42px;font-size:16px}#cK{right:12px}#cU{right:60px}#cD{right:108px}#cH{left:74px;bottom:calc(env(safe-area-inset-bottom,0px) + 78px)}
   body.riding #bA{left:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 78px);width:54px;height:54px;font-size:10px}
   #gp{bottom:calc(env(safe-area-inset-bottom,0px) + 12px);font-size:11px;padding:4px 10px}
   #cqcBar{bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}

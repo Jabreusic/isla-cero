@@ -40,7 +40,7 @@ function faint(){if(cur)closeDlg();if(riding){vel=0;riding=null}
     ['Negarte a subir (evitar factura · quedas herido)',()=>{doneE=1;S.hp=28;S.h=Math.max(S.h,30);S.e=30;S.inj='golpe';return 'Rechazas la ambulancia para no endeudarte con el Consorcio. Te levantas adolorido y cojeando — busca la Botica de Doña Milagros.'}]]},
     'Te desplomas sin fuerzas. En segundos llega una ambulancia privada del Consorcio Cero.\n\nEl paramédico prepara el datáfono antes que la camilla: «¿Aprobamos el traslado a Clínica Consorcio Cero?»')}
 function tick(dm,md){S.t+=dm;if(S.t>=360&&S.t-dm<360)toast('Un gallo canta. Amanece en Barrio Sur.');if(S.t>=1200&&S.t-dm<1200)toast('Suena el reguetón en los colmados.');
-const rainOut=(S.ev==='tormenta'||RAIN>.35)&&!inBld&&!upFloor&&!md;
+const rainOut=(S.ev==='tormenta'||RAIN>.35)&&!inBld&&!upFloor&&!md&&!S.inv.includes('paraguas');
 S.h=Math.max(0,S.h-(md==='sleep'?.02:.06)*dm);
 if(md!=='sleep'&&md!=='work'){const er=(S.h<20?.08:.04)+(rainOut?.025:0)+(S.ill?.022:0);S.e=Math.max(0,S.e-er*dm);S.y=Math.max(0,S.y-(.03+(rainOut?.03:0))*dm);
   if(!S.ill&&tm>illCd&&((rainOut&&Math.random()<dm*.0025)||(S.y<18&&Math.random()<dm*.002))){S.ill='fiebre';illCd=tm+90;toast('🤒 Cogiste fiebre por la humedad/higiene. Pasa por la Botica o la Clínica.')}}
@@ -464,7 +464,7 @@ function closedDoorDlg(b){const hr=BIZ_HOURS[b.int.id]||[7,20],hStr=`${String(Ma
 let tgt=null;function act(){if(cur)return;if(riding){dismount2();return}if(!tgt)return;if(tgt.closedBld){closedDoorDlg(tgt.closedBld);return}if(tgt.veh){vehDlg(tgt);return}if(tgt.parkedTr){ECO.inspectParkedTrunk(tgt.parkedTr);return}if(tgt.ubox){uboxDlg(tgt);return}show(tgt)}
 $('bA').addEventListener('click',act);$('bM').addEventListener('click',()=>{if(!cur)menu()});
 [['cqcJ','jab'],['cqcH','heavy'],['cqcB','block'],['cqcD','dodge']].forEach(([id,mv])=>{const el=$(id);if(el)el.addEventListener('click',()=>{if(CQC)toast(cqcAction(mv))})});
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();K[k]=1;if(k==='escape'&&cur&&!(cur.lock&&cur.lock())){closeDlg();return}if(k==='m'&&(!cur||cur.phone)){cur?closeDlg():menu();return}if(k==='e'||k==='enter')act();if(!cur&&!riding&&!upFloor&&(k==='f'||k==='g'||k==='v'||k==='c')){const nearFoe=NP.concat(AM).find(o=>o.vis&&o.t!=='dog'&&Math.hypot(pp(o)[0]-pl.x,pp(o)[1]-pl.z)<2.6);if(CQC){toast(cqcAction({f:'jab',g:'heavy',v:'block',c:'dodge'}[k]))}else if(k==='f'&&nearFoe){fight(nearFoe)}}if(riding){if(k==='k')toggleEng();if(k==='r')shift(1);if(k==='q')shift(-1)}});addEventListener('keyup',e=>{K[e.key.toLowerCase()]=0});
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();K[k]=1;if(k==='escape'&&cur&&!(cur.lock&&cur.lock())){closeDlg();return}if(k==='m'&&(!cur||cur.phone)){cur?closeDlg():menu();return}if(k==='e'||k==='enter')act();if(!cur&&!riding&&!upFloor&&(k==='f'||k==='g'||k==='v'||k==='c')){const nearFoe=NP.concat(AM).find(o=>o.vis&&o.t!=='dog'&&Math.hypot(pp(o)[0]-pl.x,pp(o)[1]-pl.z)<2.6);if(CQC){toast(cqcAction({f:'jab',g:'heavy',v:'block',c:'dodge'}[k]))}else if(k==='f'&&nearFoe){fight(nearFoe)}}if(riding){if(k==='k')toggleEng();if(k==='r')shift(1);if(k==='q')shift(-1);if(k==='h')honkHorn()}});addEventListener('keyup',e=>{K[e.key.toLowerCase()]=0});
 function near(){let best=null,bd=1e9;
 if(upFloor){
   for(const s of upFloor.st){if(!s.o)continue;const dx=Math.max(Math.abs(pl.x-s.x)-s.w/2,0),dz=Math.max(Math.abs(pl.z-s.z)-s.d/2,0),d=Math.hypot(dx,dz);if(d<1.65&&d<bd){bd=d;best=s}}
