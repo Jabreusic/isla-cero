@@ -172,7 +172,11 @@ for(const w of fl.walls)L.push([w[3],()=>{ctx.save();ctx.strokeStyle=OL;ctx.line
 for(const it of fl.st)L.push([it.z,()=>furn(it)]);
 for(const n of fl.npcs)L.push([n.z,()=>{const a=P(n.x,n.z);if(a){const sc=a[2]*.82;sprite(n.c,a[0],a[1],sc,n.k,0,n.fx||1,0,cur===n,undefined,false,'f');if(a[2]>10){ctx.font=`700 ${Math.max(8,sc*.45)}px system-ui`;ctx.textAlign='center';ctx.fillStyle='#fff';ctx.strokeStyle=OL;ctx.lineWidth=3;ctx.strokeText(n.n,a[0],a[1]-sc*2.5);ctx.fillText(n.n,a[0],a[1]-sc*2.5)}}}]);
 L.push([pl.z,()=>{const a=P(pl.x,pl.z);if(a){const sc=a[2]*.82;sprite(plColor(),a[0],a[1],sc,9,pl.mv,pl.fx>=0?1:-1,pl.mv?Math.abs(Math.sin(tm*10))*.12:0,false,pl.at>tm?pl.aa:(S.e<20||S.inj)?'tired':pl.mv?((run||K.shift)&&!S.inj?'run':'walk'):undefined,pl.bk,pl.fm)}}]);
-L.sort((a,b)=>a[0]-b[0]).forEach(l=>l[1]());
+const fogVeil=(zDist,al,hK)=>{const y0=Math.max(0,hy-SH*.18),y1=hy+SH*hK,gF=ctx.createLinearGradient(0,y0,0,y1);gF.addColorStop(0,`rgba(${fogC},0)`);gF.addColorStop(.32,`rgba(${fogC},${al.toFixed(2)})`);gF.addColorStop(.68,`rgba(${fogC},${(al*.85).toFixed(2)})`);gF.addColorStop(1,`rgba(${fogC},0)`);ctx.fillStyle=gF;ctx.fillRect(0,y0,SW,y1-y0)};
+L.push([cz0-52,()=>fogVeil(52,.34+RAIN*.22,.32),1]);
+L.push([cz0-33,()=>fogVeil(33,.16+RAIN*.14,.26),1]);
+const fogS=RAIN>.25?26:36;
+L.sort((a,b)=>a[0]-b[0]).forEach(l=>{const zd=cz0-l[0];if(!l[2]&&zd>fogS){ctx.save();ctx.globalAlpha=clamp(1-(zd-fogS)/(82-fogS)*.72,.22,1);l[1]();ctx.restore()}else l[1]()});
 // Iluminación real interior: penumbra en apagón/corte + linterna del teléfono o halos cálidos de lámparas
 const dk=!flHasPwr?.48:(night?.14:0);if(dk>0){ctx.fillStyle=`rgba(10,16,38,${dk})`;ctx.fillRect(0,0,SW,SH)}
 ctx.globalCompositeOperation='lighter';
@@ -194,7 +198,8 @@ ctx.fillStyle='#fff';ctx.strokeStyle=OL;for(let i=0;i<3;i++){const x=((i*140+tm*
 const dNow=distAt(pl.x,pl.z);
 const skyPal={barrio:['#5a4a6a','#7a5c4a','#4f7a52'],ciudad:['#1e3a5f','#334e68','#486581'],puerto:['#4b5563','#6b5344','#52525b'],playa:['#0e7490','#06b6d4','#38b000']}[dNow];
 skyPal.forEach((c,k)=>{ctx.fillStyle=c;ctx.strokeStyle=OL;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,hy);for(let x=0;x<=SW;x+=16){const bh=dNow==='ciudad'?(6+(3-k)*9*(((Math.floor((x+cx*(k+1)*1.5)/18)*7+k*3)%4)+1)/3):(4+(3-k)*5*(1.2+Math.sin((x+cx*(k+1)*1.5)*.06+k*2)));ctx.lineTo(x,hy-bh)}ctx.lineTo(SW,hy);ctx.closePath();ctx.fill();ctx.stroke()});
-ground(cx,cz0);ctx.drawImage(gc,0,hy+1);const fg=ctx.createLinearGradient(0,hy,0,hy+55);fg.addColorStop(0,rgb(sk));fg.addColorStop(1,`rgba(${sk},0)`);ctx.fillStyle=fg;ctx.fillRect(0,hy,SW,55);
+const fogC=RAIN>.2?lerpc(sk,[175,196,216],RAIN*.55):sk,fogH=Math.round(SH*(RAIN>.25?.34:.24));
+ground(cx,cz0);ctx.drawImage(gc,0,hy+1);const fg=ctx.createLinearGradient(0,hy,0,hy+fogH);fg.addColorStop(0,rgb(fogC));fg.addColorStop(.45,`rgba(${fogC},${(.55+RAIN*.2).toFixed(2)})`);fg.addColorStop(1,`rgba(${fogC},0)`);ctx.fillStyle=fg;ctx.fillRect(0,hy,SW,fogH);
 const L=[],P=(x,z)=>{const zd=cz0-z;return zd>.8&&zd<82?[SW/2+(x-cx)*F/zd,hy+CH*F/zd,F/zd]:null},vis=(x,z)=>Math.abs(x-cx)<66&&cz0-z>-6&&cz0-z<82;
 for(const q of PALM)if(vis(q[0],q[1]))L.push([q[1],()=>{const a=P(q[0],q[1]);if(a)palm(a[0],a[1],a[2]*.9)}]);
 for(const m of LM)if(vis(m.x,m.z))L.push([m.z+m.d/2,()=>drawLM(m)]);
@@ -218,7 +223,11 @@ for(const a of AM)if(a.vis&&vis(a.x,a.z)&&!hid(a))L.push([a.z,()=>{const b=P(a.x
 for(const v of VH)if(v!==riding)L.push([vehZ(v),()=>{const a=P(v.x,v.z);v.down?lying(v):v.t==='car'?(a&&dTR3(v,a[0],a[1],a[2])):drawM(v.t,v.c,v.x,v.z,v.ax||'x',v.dir);if(a&&v.t!=='bici'&&S.vs[v.t]&&S.vs[v.t].eng<25)smokeFx(a[0],a[1]-a[2]*(v.t==='car'?1.1:.8),a[2])}]);
 L.push([riding?vehZ({ax:Math.abs(Math.sin(ang))>=Math.abs(Math.cos(ang))?'x':'z',z:pz,t:riding.t,len:riding.len,wd:riding.wd}):pz,()=>{const a=P(pl.x,pl.z);if(!a)return;const sc=a[2]*(riding?1:camK);if(riding){const ax=Math.abs(Math.sin(ang))>=Math.abs(Math.cos(ang))?'x':'z';const dr=(ax==='x'?Math.sign(Math.sin(ang)):Math.sign(Math.cos(ang)))||1,rv=riding;if(rv.t==='car'){Object.assign(rv,{x:pl.x,z:pl.z,ax,dir:dr});dTR3(rv,a[0],a[1],a[2]);driver(rv,a[2])}else{drawM(rv.t,rv.c,pl.x,pl.z,ax,dr);rider({wx:pl.x,wz:pl.z,ax,dir:dr,lx:-Math.cos(ang)*(rv.lean||0)*.4,lz:Math.sin(ang)*(rv.lean||0)*.4},rv.t,9,'#3a86ff',vel,rv.t==='moto'?'#e63946':null)}if(rv.t!=='bici'&&S.vs[rv.t]&&S.vs[rv.t].eng<25)smokeFx(a[0],a[1]-a[2]*(rv.t==='car'?1.1:.8),a[2])}if(!riding)sprite(plColor(),a[0],a[1],sc,9,pl.mv,pl.fx>=0?1:-1,pl.mv&&!riding?Math.abs(Math.sin(tm*10))*.12:0,!!(cur&&cur.k!==undefined),pl.at>tm?pl.aa:riding?'ride':(S.e<20||S.inj)?'tired':pl.mv?((run||K.shift)&&!S.inj?'run':'walk'):undefined,pl.bk,pl.fm,RAIN>.25&&!inBld&&S.inv.includes('paraguas'));if(S.y<25){ctx.fillStyle='rgba(120,210,70,.75)';for(let i=0;i<3;i++){const ph=(tm*1.4+i*.33)%1;ctx.beginPath();ctx.arc(a[0]+Math.sin(tm*4+i*2)*sc*.35,a[1]-sc*(2.2+ph*1.1),Math.max(1.5,sc*.08*(1-ph*.5)),0,7);ctx.fill()}}}]);
 const tp=taskPos();if(tp)L.push([tp[1]+.02,()=>{const g=PJ(tp[0],0,tp[1]),t2=PJ(tp[0],3.2+Math.sin(tm*5)*.25,tp[1]);if(g&&t2){const s=F/(CZ0-tp[1]);ctx.save();ctx.strokeStyle='#ffb703';ctx.fillStyle='rgba(255,183,3,.22)';ctx.lineWidth=Math.max(1.5,s*.07);ctx.beginPath();ctx.ellipse(g[0],g[1],.7*s,.22*s,0,0,7);ctx.fill();ctx.stroke();ctx.fillStyle='#ffb703';ctx.strokeStyle=OL;ctx.beginPath();ctx.moveTo(t2[0],t2[1]+.32*s);ctx.lineTo(t2[0]-.28*s,t2[1]-.18*s);ctx.lineTo(t2[0]+.28*s,t2[1]-.18*s);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore()}}]);
-L.sort((a,b)=>a[0]-b[0]).forEach(l=>l[1]());
+const fogVeil=(zDist,al,hK)=>{const y0=Math.max(0,hy-SH*.18),y1=hy+SH*hK,gF=ctx.createLinearGradient(0,y0,0,y1);gF.addColorStop(0,`rgba(${fogC},0)`);gF.addColorStop(.32,`rgba(${fogC},${al.toFixed(2)})`);gF.addColorStop(.68,`rgba(${fogC},${(al*.85).toFixed(2)})`);gF.addColorStop(1,`rgba(${fogC},0)`);ctx.fillStyle=gF;ctx.fillRect(0,y0,SW,y1-y0)};
+L.push([cz0-52,()=>fogVeil(52,.34+RAIN*.22,.32),1]);
+L.push([cz0-33,()=>fogVeil(33,.16+RAIN*.14,.26),1]);
+const fogS=RAIN>.25?26:36;
+L.sort((a,b)=>a[0]-b[0]).forEach(l=>{const zd=cz0-l[0];if(!l[2]&&zd>fogS){ctx.save();ctx.globalAlpha=clamp(1-(zd-fogS)/(82-fogS)*.72,.22,1);l[1]();ctx.restore()}else l[1]()});
 // Polígono del local abierto para excluir lluvia y tinte exterior del interior bajo techo
 let rPoly=null;
 if(inBld&&inBld.open>.15){const b=inBld,x0=b.x-b.w/2,x1=b.x+b.w/2,z0=b.z-b.d/2,z1=Math.min(b.z+b.d/2,CZ0-.75),
