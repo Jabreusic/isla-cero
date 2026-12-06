@@ -1,0 +1,412 @@
+// ISLA CERO — 09: Director de Misiones modular, Capítulo 1 completo (6 misiones) + Secundaria y Diario CERO-TEL
+const MISSIONS={
+  ch1_llegada:{
+    id:'ch1_llegada',title:'Llegada a Cero',type:'main',district:'barrio',chapter:1,
+    giver:'Vecina Carmen',
+    summary:'Acabas de llegar a Barrio Sur sin contactos ni techo seguro. Explora el barrio, habla con la casera o Doña Rosa y decide cómo pasar tu primera etapa en la isla.',
+    requirements:{minChapter:1,flags:[],notFlags:[]},
+    minClues:1,
+    clues:{
+      casera:'Doña Lourdes alquila cuartos por $60 la semana en Casa de cuartos, pero no perdona retrasos.',
+      rosa:'Doña Rosa te explicó cómo sobrevive Barrio Sur entre apagones, fiado y cuotas.',
+      rented:'Ya conseguiste techo alquilando tu propio cuarto en Barrio Sur.'
+    },
+    resolutions:{
+      rent_room:{lb:'🏠 Establecerte con techo seguro en Casa de cuartos',
+        effects:{hon:{g:6,m:4},rel:{'Vecina Carmen':6,'Doña Lourdes, casera':6},flags:['ch1_techo_legal'],doc:'Recibo de Cuarto Barrio Sur',pending:'Paga tu alquiler semanal a tiempo para evitar desalojos.',news:'Un nuevo inquilino se instaló en Barrio Sur.'},
+        msg:'Carmen asiente satisfecha: «Tener techo aquí es medio camino ganado. Ahora cuida cada peso.» (+6 Barrio, +6 Carmen).'},
+      ask_shelter:{lb:'🤝 Aceptar apoyo vecinal de Carmen (+$15)',
+        effects:{money:15,hon:{g:8},rel:{'Vecina Carmen':10},flags:['ch1_apoyo_barrio'],pending:'Los vecinos de Barrio Sur te tendieron la mano al llegar.'},
+        msg:'Carmen te pasa $15 y un café tibio: «Aquí nos cuidamos entre todos, porque el Consorcio no mira hacia el sur.» (+$15, +8 Barrio).'},
+      street_tough:{lb:'🌙 Arreglártelas solo por la calle (+4 Calle)',
+        effects:{hon:{c:4},flags:['ch1_callejero'],pending:'Elegiste abrirte paso sin depender de nadie.'},
+        msg:'Decides no deberle favores a nadie desde el día uno. La calle respeta a quien aguanta solo (+4 Calle).'}
+    }
+  },
+  ch1_favor:{
+    id:'ch1_favor',title:'Un favor pendiente',type:'main',district:'barrio',chapter:1,
+    giver:'Chino, mecánico',
+    summary:'Un cliente contratista quedó debiendo un trabajo del taller y da largas para pagar. Investiga en el barrio o haz un turno y decide cómo resolver el cobro.',
+    requirements:{minChapter:1,flags:[],notFlags:[]},
+    minClues:1,
+    clues:{
+      shift:'Trabajando en la isla confirmaste que varios contratistas atrasan pagos a propósito.',
+      yeyo:'Yeyo te contó que el contratista moroso trabaja para subcontratas ligadas a Ciudad Central.'
+    },
+    resolutions:{
+      demand_pay:{lb:'💪 Cobrar el trabajo con firmeza (+$45 · +6 Chino)',
+        effects:{money:45,hon:{g:6,c:2},rel:{'Chino, mecánico':8},flags:['favor_cobrado'],news:'En Barrio Sur obligaron a un contratista a pagar una deuda laboral atrasada.'},
+        msg:'Acorralas al contratista con las cuentas claras y paga en efectivo. Chino te da $45 por el respaldo (+8 Chino).'},
+      negotiate_terms:{lb:'🤝 Negociar mitad ahora y un contacto en Ciudad Central (+$25)',
+        effects:{money:25,hon:{m:6},rel:{'Chino, mecánico':4,'Lic. Vargas':6},flags:['favor_negociado'],doc:'Tarjeta de Subcontratista Central',pending:'Cap. 2: Tienes un contacto dentro de las subcontratas de Distrito Central.'},
+        msg:'Llegas a un acuerdo civilizado: cobras $25 y consigues el contacto directo de los contratos en Distrito Central.'},
+      walk_away:{lb:'🤷 Dejarlo pasar y seguir con tus asuntos',
+        effects:{rel:{'Chino, mecánico':2},flags:['favor_dejado']},
+        msg:'Decides no desgastarte cobrando deudas ajenas. Aprendiste rápido cómo funcionan los pagos en Isla Cero.'}
+    }
+  },
+  ch1_cuenta_luz:{
+    id:'ch1_cuenta_luz',title:'La cuenta de la luz',type:'main',district:'barrio',chapter:1,
+    giver:'Doña Rosa',
+    summary:'Varios vecinos de Barrio Sur llevan días sufriendo cortes eléctricos selectivos. Investiga por tu cuenta (vecinos, caja UBOX, CERO-NET o información paga) y decide qué hacer.',
+    requirements:{minChapter:1,flags:[],notFlags:[]},
+    minClues:2,
+    clues:{
+      carmen:'Vecina Carmen vio a alguien manipulando la caja exterior de Barrio Sur antes del corte.',
+      ubox:'Inspeccionaste la caja UBOX del Colmado de Rosa: hay un puente de desvío hacia la línea del norte.',
+      net:'El registro en CERO-NET confirma desvíos programados del bloque barrio_1 hacia Costa Dorada.',
+      info:'Un contacto técnico confirmó que el Consorcio retrasa cuadrillas en Barrio Sur a propósito.'
+    },
+    resolutions:{
+      expose:{lb:'⚖️ Exponer el desvío en Barrio Sur y ayudar a Rosa',
+        effects:{hon:{g:10,k:-6,m:4},rel:{'Doña Rosa':10,'Vecina Carmen':6},flags:['luz_expuesta'],doc:'Informe de Desvío Eléctrico B1',pending:'Cap. 2: El Consorcio sabe que investigas los apagones selectivos.',news:'Vecinos de Barrio Sur denuncian desvíos eléctricos tras investigación local.'},
+        msg:'Entregas tus hallazgos a Doña Rosa y los vecinos. El barrio se organiza y tu nombre empieza a respetarse (+10 Barrio, +10 Rosa).'},
+      repair:{lb:'🔧 Estabilizar la caja eléctrica tú mismo (req. herramienta o Electricidad)',reqTool:1,
+        effects:{money:45,hon:{g:6,m:8},rel:{'Doña Rosa':8},flags:['luz_reparada'],restoreSec:'barrio_1',doc:'Esquema de Puente CERO B1',pending:'Cap. 2: Los comerciantes te recomiendan como técnico de confianza.',news:'Alguien estabilizó el circuito eléctrico del bloque 1 en Barrio Sur.'},
+        msg:'Desconectas el puente irregular y estabilizas el circuito del bloque barrio_1. Rosa y los vecinos reúnen $45 por el trabajo (+8 Comerciantes, +6 Barrio).'},
+      sell_corp:{lb:'💼 Vender el informe al Consorcio / Lic. Vargas (+$85)',
+        effects:{money:85,hon:{k:8,g:-8},rel:{'Lic. Vargas':10,'Doña Rosa':-6},flags:['luz_negociada'],pending:'Cap. 2: Lic. Vargas tiene tu número guardado para futuros «arreglos».',news:'Un reporte sobre fallos eléctricos en Barrio Sur fue archivado sin explicación.'},
+        msg:'Vargas recibe tus fotos con una sonrisa fría y te transfiere $85: «Así se progresa en esta isla.» (+8 Consorcio, -8 Barrio).'},
+      ignore:{lb:'🤷 Ignorar el problema y seguir con tu vida',
+        effects:{rel:{'Doña Rosa':-6},flags:['luz_ignorada'],pending:'Los cortes en Barrio Sur continúan afectando a los pequeños comercios.'},
+        msg:'Decides no meterte en líos eléctricos. La isla sigue girando, pero Rosa nota que miraste hacia otro lado.'}
+    }
+  },
+  ch1_precio_barrio:{
+    id:'ch1_precio_barrio',title:'El precio del barrio',type:'main',district:'barrio',chapter:1,
+    giver:'Mikey',
+    summary:'Mikey controla las cuotas de protección de los comercios en Barrio Sur. Investiga cómo funciona el cobro (trastienda de Rosa, Doña Mireya o el propio Mikey) y elige tu postura.',
+    requirements:{minChapter:1,flags:[],notFlags:[]},
+    minClues:2,
+    clues:{
+      libreta:'Revisaste la libreta en la trastienda de Rosa: paga $65/semana a Mikey y $95 al Consorcio.',
+      mireya:'Doña Mireya confirma que parte de la cuota de la calle termina pagando «silencio» en la Comisaría.',
+      mikey:'Mikey admite que sin su control llegarían bandas peores... y que alguien arriba cobra su tajada.'
+    },
+    resolutions:{
+      pay_protect:{lb:'🕶️ Colaborar con el sistema de Mikey (+$50 · +8 Calle)',
+        effects:{money:50,hon:{c:8,g:-5},rel:{Mikey:10,'Doña Rosa':-4},flags:['mikey_aliado'],pending:'Cap. 2: Mikey te considera parte de su círculo de confianza.'},
+        msg:'Ayudas a ordenar los cobros sin violencia y Mikey te paga $50: «Entendiste cómo respira el barrio.» (+8 Calle, +10 Mikey).'},
+      expose_quota:{lb:'📰 Documentar las cuotas para Sofía, periodista (+10 Barrio)',
+        effects:{hon:{g:10,k:-4},rel:{'Sofía, periodista':10,Mikey:-12,'Doña Rosa':8},flags:['mikey_expuesto'],doc:'Lista de Cuotas Barrio Sur',pending:'Cap. 2: Sofía investiga quién cobra arriba de Mikey.',news:'Filtran cómo operan las cuotas de protección y su vínculo con la inacción oficial.'},
+        msg:'Entregas el registro documentado a Sofía. El barrio te respeta, aunque Mikey no olvidará tu nombre (+10 Barrio, +10 Sofía).'},
+      split_deal:{lb:'🤝 Negociar rebaja de cuota para Doña Rosa (+8 Rosa, +6 Barrio)',
+        effects:{hon:{g:6,m:6,c:2},rel:{'Doña Rosa':10,Mikey:4},flags:['mikey_negociado'],pending:'Cap. 2: Tanto Rosa como Mikey respetan tu capacidad de mediar.'},
+        msg:'Convences a Mikey de bajar la cuota del colmado a cambio de estabilidad en la cuadra. Rosa respira aliviada (+10 Rosa).'},
+      stay_out:{lb:'🤷 Mantenerte al margen de las cuotas',
+        effects:{flags:['mikey_neutral']},
+        msg:'Te lavas las manos del sistema de protección. Ni enemigo ni cómplice.'}
+    }
+  },
+  ch1_confianza:{
+    id:'ch1_confianza',title:'Gente de confianza',type:'main',district:'barrio',chapter:1,
+    giver:'Doña Rosa',
+    summary:'Los proveedores del colmado subieron precios y retienen mercancía en el Puerto. Investiga el origen del bloqueo (Mateo, El Capitán o precios en CERO-NET) y resuélvelo a tu manera.',
+    requirements:{minChapter:1,flags:[],notFlags:[]},
+    minClues:1,
+    clues:{
+      mateo:'Mateo en el Puerto confirma que el Consorcio cobra peajes aduanales extra a pequeños comerciantes.',
+      capitan:'El Capitán sabe qué contenedor tiene la mercancía de Barrio Sur retenida por «falta de sello».',
+      net_shop:'Los precios en CERO-NET demuestran que los mayoristas ligados al Consorcio inflan el margen en Barrio Sur.'
+    },
+    resolutions:{
+      direct_supply:{lb:'🚢 Conectar a Rosa directo con el sindicato del Puerto (+$60)',
+        effects:{money:60,hon:{m:8,g:6},rel:{'Doña Rosa':10,'Mateo, sindicalista':10},flags:['proveedor_directo'],doc:'Guía de Suministro Directo',news:'Comerciantes de Barrio Sur rompen intermediarios con apoyo portuario.'},
+        msg:'Mateo abre una ruta directa sin intermediarios. Rosa recibe mercancía fresca y te paga $60 (+10 Rosa, +10 Mateo).'},
+      bribe_customs:{lb:'💵 Agilizar la carga con $25 bajo la mesa (neto +$45)',cost:25,
+        effects:{money:45,hon:{c:6,m:4},rel:{'Doña Rosa':6,'El Capitán':8},flags:['proveedor_soborno']},
+        msg:'Sueltas $25 en el muelle y la carga sale en diez minutos. Rosa te recompensa con $70 (+$45 neto).'},
+      local_network:{lb:'🌿 Armar red de compra comunitaria en Barrio Sur (+$40 · +12 Barrio)',
+        effects:{money:40,hon:{g:12,m:6},rel:{'Doña Rosa':8,'Doña Milagros':8},flags:['proveedor_comunitario'],news:'Comerciantes de Barrio Sur se unen en compra colectiva contra el alza de precios.'},
+        msg:'Juntas a Doña Rosa y Doña Milagros para comprar en bloque. Los precios bajan en la cuadra (+12 Barrio, +$40).'}
+    }
+  },
+  ch1_oportunidades:{
+    id:'ch1_oportunidades',title:'Una isla de oportunidades',type:'main',district:'barrio',chapter:1,
+    giver:'Vecina Carmen',
+    summary:'Para dar el salto en Isla Cero necesitas una base económica estable (trabajo, negocio propio, ahorro en banco o formación técnica). Demuestra tu estabilidad y define tu rumbo hacia el Capítulo 2.',
+    requirements:{minChapter:1,flags:[],notFlags:[]},
+    minClues:1,
+    clues:{
+      stable:'Conseguiste una base económica real (empleo, emprendimiento, ahorro bancario o estudios técnicos).'
+    },
+    resolutions:{
+      path_community:{lb:'🏘️ Consolidarte junto a Barrio Sur y los comercios (→ Cap. 2)',advanceCh:2,
+        effects:{money:75,hon:{g:10,m:8},rel:{'Vecina Carmen':10,'Doña Rosa':8},flags:['ch1_fin_barrio'],pending:'Capítulo 2 (La deuda): Sofía y los comerciantes sospechan que el Consorcio usa las deudas para controlar la isla.',news:'Tu nombre ya suena en Barrio Sur como alguien que sabe resolver.'},
+        msg:'¡Capítulo 1 completado! Ya no eres un desconocido en Barrio Sur (+$75, +10 Barrio). Empieza el Capítulo 2: «La deuda».'},
+      path_business:{lb:'💼 Apuntar al mundo formal, bancos y empresas (→ Cap. 2)',advanceCh:2,
+        effects:{money:95,hon:{m:10,k:5},rel:{'Lic. Vargas':6},flags:['ch1_fin_empresa'],pending:'Capítulo 2 (La deuda): Distrito Central abre sus puertas, pero cada contrato tiene letra pequeña.',news:'Un nuevo emprendedor de Barrio Sur empieza a moverse en Distrito Central.'},
+        msg:'¡Capítulo 1 completado! Tu disciplina económica llama la atención en el centro (+$95, +10 Comerciantes). Empieza el Capítulo 2: «La deuda».'},
+      path_street:{lb:'🕶️ Crecer por la vía informal y contactos de calle (→ Cap. 2)',advanceCh:2,
+        effects:{money:90,hon:{c:10},rel:{Mikey:8,'El Gato, empeñero':6},flags:['ch1_fin_calle'],pending:'Capítulo 2 (La deuda): Conoces las reglas ocultas de la calle, pero las deudas de la isla son más grandes de lo que parecen.'},
+        msg:'¡Capítulo 1 completado! La calle te respeta y sabes moverte sin pedir permiso (+$90, +10 Calle). Empieza el Capítulo 2: «La deuda».'}
+    }
+  },
+  side_barrio_fiado:{
+    id:'side_barrio_fiado',title:'La libreta de fiado',type:'side',district:'barrio',chapter:1,
+    giver:'Doña Rosa',
+    summary:'Doña Rosa tiene una lista de vecinos atrasados: Don Pancho realmente no puede pagar, pero Pelao mueve mercancía robada mientras se hace el loco.',
+    requirements:{minChapter:1,flags:[],notFlags:[]},
+    minClues:1,
+    clues:{
+      pancho:'Don Pancho apenas cubre sus medicinas; su deuda de $20 es por necesidad real.',
+      pelao:'Pelao presume dinero y mercancía robada en el callejón mientras le debe $45 a Rosa.'
+    },
+    resolutions:{
+      pay_pancho:{lb:'🤝 Pagar tú los $20 de Don Pancho (-$20 · +10 Barrio, +12 Rosa)',cost:20,
+        effects:{money:-20,hon:{g:10,m:5},rel:{'Doña Rosa':12,'Don Pancho':15},flags:['fiado_solidario'],news:'Un vecino pagó de su bolsillo la libreta de fiado de Don Pancho.'},
+        msg:'Saldas los $20 de Don Pancho en la libreta. Rosa se emociona y todo Barrio Sur comenta tu gesto.'},
+      confront_pelao:{lb:'💪 Cobrarle a Pelao en el callejón (+$55 · +10 Rosa)',
+        effects:{money:55,hon:{m:6,c:3},rel:{'Doña Rosa':10,'Pelao':-15},flags:['fiado_recuperado'],news:'Recuperaron a la fuerza una deuda vieja de la libreta del Colmado de Rosa.'},
+        msg:'Aprietas a Pelao con las pruebas de su mercancía; paga lo que debía y Rosa te da $55 de agradecimiento.'},
+      ignore_fiado:{lb:'🤷 Dejar que Rosa lo resuelva sola',
+        effects:{flags:['fiado_ignorado']},
+        msg:'Decides no involucrarte en deudas ajenas. Tienes libertad para concentrarte en tus propios asuntos.'}
+    }
+  }
+};
+const MD={
+  ensure(){if(!S.camp)S.camp={active:{},done:{},flags:{},decisions:[],clues:[],docs:[],pending:[]};return S.camp},
+  timeSlot(){const h=S.t/60;return h>=6&&h<12?'morning':h>=12&&h<19?'afternoon':'night'},
+  hasStability(){return !!(S.job||S.shifts>=2||(S.biz&&S.biz.type)||(S.bank||0)>=100||(S.edu&&((S.edu.lvl||0)>=1||Object.keys(S.edu.courses||{}).length>0)))},
+  canStart(id){const c=this.ensure(),m=MISSIONS[id];if(!m||c.active[id]||c.done[id])return false;
+    const rq=m.requirements||{};
+    if(rq.minChapter&&(S.ch||1)<rq.minChapter)return false;
+    if(rq.flags&&rq.flags.some(f=>!c.flags[f]))return false;
+    if(rq.notFlags&&rq.notFlags.some(f=>c.flags[f]))return false;
+    if(rq.time&&!rq.time.includes(this.timeSlot()))return false;
+    return true},
+  start(id){if(!this.canStart(id))return '';const c=this.ensure(),m=MISSIONS[id];
+    c.active[id]={startedD:S.d,clues:[]};
+    if(id==='ch1_cuenta_luz'&&sectorPower('barrio_1'))triggerSectorFault('barrio_1','Intervención externa','partial');
+    if(id==='ch1_llegada'&&S.rent>=S.d)this.clue('ch1_llegada','rented');
+    if(id==='ch1_favor'&&S.shifts>=1)this.clue('ch1_favor','shift');
+    if(id==='ch1_precio_barrio'&&S.st.sawProt)this.clue('ch1_precio_barrio','libreta');
+    if(id==='ch1_oportunidades'&&this.hasStability())this.clue('ch1_oportunidades','stable');
+    toast(`📖 Nueva misión (${m.type==='main'?'Cap. '+m.chapter:'Secundaria'}): ${m.title}`);save();
+    return `📖 Misión iniciada: «${m.title}».\n${m.summary}\n\nPuedes resolverla por distintos caminos o dejarla para después desde el Diario del CERO-TEL.`},
+  clue(id,key){const c=this.ensure(),m=MISSIONS[id],st=c.active[id];if(!m||!st)return false;
+    if(st.clues.includes(key))return false;
+    st.clues.push(key);
+    const txt=m.clues[key]||key;
+    if(!c.clues.includes(txt))c.clues.unshift(txt);c.clues=c.clues.slice(0,20);
+    toast(`🔎 Pista (${m.title}): ${st.clues.length}/${m.minClues}`);save();return true},
+  ready(id){const c=this.ensure(),m=MISSIONS[id],st=c.active[id];
+    if(id==='ch1_llegada'&&st&&S.rent>=S.d)this.clue('ch1_llegada','rented');
+    if(id==='ch1_favor'&&st&&S.shifts>=1)this.clue('ch1_favor','shift');
+    if(id==='ch1_precio_barrio'&&st&&S.st.sawProt)this.clue('ch1_precio_barrio','libreta');
+    if(id==='ch1_oportunidades'&&st&&this.hasStability())this.clue('ch1_oportunidades','stable');
+    return !!(m&&st&&st.clues.length>=(m.minClues||1))},
+  resolve(id,resId){const c=this.ensure(),m=MISSIONS[id],st=c.active[id];if(!m||!st)return 'Misión no activa.';
+    const res=m.resolutions[resId];if(!res)return 'Resolución inválida.';
+    if(res.cost&&S.m<res.cost)return `Necesitas $${res.cost} en efectivo.`;
+    if(res.reqTool&&!hasElecTool())return 'Necesitas un Alicate/Destornillador aislado o curso de Electricidad.';
+    const ef=res.effects||{};
+    if(ef.money)S.m=Math.max(0,S.m+ef.money);
+    if(ef.hon)Object.entries(ef.hon).forEach(([k,v])=>H(k,v));
+    if(ef.rel)Object.entries(ef.rel).forEach(([k,v])=>addR(k,v));
+    if(ef.flags)ef.flags.forEach(f=>{c.flags[f]=1});
+    if(ef.doc&&!c.docs.includes(ef.doc))c.docs.unshift(ef.doc);
+    if(ef.pending&&!c.pending.includes(ef.pending))c.pending.unshift(ef.pending);
+    if(ef.restoreSec&&S.sectors&&S.sectors[ef.restoreSec]){S.sectors[ef.restoreSec].st='normal';S.sectors[ef.restoreSec].cause='';S.sectors[ef.restoreSec].stage='idle'}
+    if(res.advanceCh&&S.ch<res.advanceCh){S.ch=res.advanceCh;msg('Sofía, periodista','Ya escuché tu nombre por todo Barrio Sur. Cuando quieras entender quién gana dinero con las deudas de la isla, pásate por Distrito Central.')}
+    if(ef.news)news(ef.news);
+    delete c.active[id];c.done[id]={res:resId,d:S.d};
+    c.decisions.unshift({d:S.d,m:m.title,r:res.lb});c.decisions=c.decisions.slice(0,15);
+    toast(`✅ Misión completada: ${m.title}`);save();return res.msg},
+  onEvent(ev,payload){const c=this.ensure();
+    if(ev==='ubox_inspect'&&c.active.ch1_cuenta_luz&&payload==='rosa'&&hasElecTool())this.clue('ch1_cuenta_luz','ubox');
+    if(ev==='phone_net'){
+      if(c.active.ch1_cuenta_luz&&payload==='news')this.clue('ch1_cuenta_luz','net');
+      if(c.active.ch1_confianza&&payload==='shop')this.clue('ch1_confianza','net_shop');
+    }},
+  npcOpts(n){const c=this.ensure(),ops=[];
+    if(CAST[n.n]){
+      ops.push(['💬 [Personaje clave] Opinión, vínculos y confidencia',()=>CAST_SYS.talk(n.n)]);
+    }
+    // 1. Llegada a Cero + Una isla de oportunidades (Vecina Carmen)
+    if(n.n==='Vecina Carmen'){
+      if(this.canStart('ch1_llegada'))ops.push(['🏠 [Cap. 1] «Llegada a Cero» — Empezar en Barrio Sur',()=>this.start('ch1_llegada')]);
+      if(c.active.ch1_llegada&&this.ready('ch1_llegada')){
+        ops.push(['🏠 [Llegada a Cero] Establecerte con cuarto seguro',()=>this.resolve('ch1_llegada','rent_room')]);
+        ops.push(['🤝 [Llegada a Cero] Aceptar ayuda vecinal (+$15)',()=>this.resolve('ch1_llegada','ask_shelter')]);
+        ops.push(['🌙 [Llegada a Cero] Arreglártelas solo por la calle',()=>this.resolve('ch1_llegada','street_tough')]);
+      }
+      if(this.canStart('ch1_oportunidades'))ops.push(['🌟 [Cap. 1 Final] «Una isla de oportunidades» — Definir tu rumbo',()=>this.start('ch1_oportunidades')]);
+      if(c.active.ch1_oportunidades&&this.ready('ch1_oportunidades')){
+        ops.push(['🏘️ [Cap. 1 Final] Consolidarte con Barrio Sur (→ Cap. 2)',()=>this.resolve('ch1_oportunidades','path_community')]);
+        ops.push(['💼 [Cap. 1 Final] Crecer en empresas y bancos (→ Cap. 2)',()=>this.resolve('ch1_oportunidades','path_business')]);
+        ops.push(['🕶️ [Cap. 1 Final] Crecer por la vía callejera (→ Cap. 2)',()=>this.resolve('ch1_oportunidades','path_street')]);
+      }
+      if(c.active.ch1_cuenta_luz&&!c.active.ch1_cuenta_luz.clues.includes('carmen')){
+        ops.push(['🔎 [La cuenta de la luz] Preguntar qué vio en los apagones',()=>{this.clue('ch1_cuenta_luz','carmen');addR('Vecina Carmen',4);return 'Carmen baja la voz: «Vi a un tipo con chaleco manipulando la caja del colmado de Rosa antes de que se fuera la luz. Revisa esa caja con herramienta o busca en CERO-NET.»'}]);
+      }
+    }
+    if(n.n==='Doña Lourdes, casera'&&c.active.ch1_llegada&&!c.active.ch1_llegada.clues.includes('casera')){
+      ops.push(['🔎 [Llegada a Cero] Preguntar por condiciones de alquiler',()=>{this.clue('ch1_llegada','casera');return 'Doña Lourdes ajusta sus lentes: «Son $60 la semana puntual. Si te atrasas cambio el candado, así funciona Barrio Sur.»'}]);
+    }
+    // 2. Un favor pendiente (Chino + Yeyo)
+    if(n.n==='Chino, mecánico'){
+      if(this.canStart('ch1_favor'))ops.push(['🔧 [Cap. 1] «Un favor pendiente» — Cobrar trabajo atrasado',()=>this.start('ch1_favor')]);
+      if(c.active.ch1_favor&&this.ready('ch1_favor')){
+        ops.push(['💪 [Un favor pendiente] Cobrar con firmeza (+$45)',()=>this.resolve('ch1_favor','demand_pay')]);
+        ops.push(['🤝 [Un favor pendiente] Negociar $25 y contacto en Centro',()=>this.resolve('ch1_favor','negotiate_terms')]);
+        ops.push(['🤷 [Un favor pendiente] Dejarlo pasar',()=>this.resolve('ch1_favor','walk_away')]);
+      }
+    }
+    if(n.n==='Yeyo, ambulante'&&c.active.ch1_favor&&!c.active.ch1_favor.clues.includes('yeyo')){
+      ops.push(['🔎 [Un favor pendiente] Preguntar por el contratista moroso',()=>{this.clue('ch1_favor','yeyo');return 'Yeyo se ríe: «Ese tipo trabaja para subcontratas de Distrito Central. Siempre paga tarde a los del barrio si no lo aprietas.»'}]);
+    }
+    // 3. La cuenta de la luz + 5. Gente de confianza + Secundaria Libreta de fiado (Doña Rosa)
+    if(n.n==='Doña Rosa'){
+      if(c.active.ch1_llegada&&!c.active.ch1_llegada.clues.includes('rosa')){
+        ops.push(['🔎 [Llegada a Cero] Pedir consejo para empezar en el barrio',()=>{this.clue('ch1_llegada','rosa');addR('Doña Rosa',4);return 'Doña Rosa sirve café: «Empieza en el taller de Chino o con encargos, junta para un cuarto y cuida tu nombre en la calle.»'}]);
+      }
+      if(this.canStart('ch1_cuenta_luz'))ops.push(['⚡ [Cap. 1] «La cuenta de la luz» — Investigar los apagones',()=>this.start('ch1_cuenta_luz')]);
+      if(c.active.ch1_cuenta_luz){
+        if(this.ready('ch1_cuenta_luz')){
+          ops.push(['⚖️ [La cuenta de la luz] Exponer el desvío ante los vecinos',()=>this.resolve('ch1_cuenta_luz','expose')]);
+          ops.push(['🔧 [La cuenta de la luz] Reparar la caja eléctrica tú mismo',()=>this.resolve('ch1_cuenta_luz','repair')]);
+        }
+        ops.push(['🤷 [La cuenta de la luz] Decirle que no puedes meterte en eso',()=>this.resolve('ch1_cuenta_luz','ignore')]);
+      }
+      if(this.canStart('ch1_confianza'))ops.push(['📦 [Cap. 1] «Gente de confianza» — Problema con proveedores',()=>this.start('ch1_confianza')]);
+      if(c.active.ch1_confianza&&this.ready('ch1_confianza')){
+        ops.push(['🚢 [Gente de confianza] Conectar con suministro directo (+$60)',()=>this.resolve('ch1_confianza','direct_supply')]);
+        ops.push(['💵 [Gente de confianza] Agilizar carga en muelle (-$25 / +$70)',()=>this.resolve('ch1_confianza','bribe_customs')]);
+        ops.push(['🌿 [Gente de confianza] Armar compra comunitaria (+$40 · +12 Barrio)',()=>this.resolve('ch1_confianza','local_network')]);
+      }
+      if(this.canStart('side_barrio_fiado'))ops.push(['📒 [Secundaria] «La libreta de fiado» — Ayudar a Doña Rosa',()=>this.start('side_barrio_fiado')]);
+      if(c.active.side_barrio_fiado&&this.ready('side_barrio_fiado')){
+        ops.push(['🤝 [Libreta de fiado] Pagar los $20 de Don Pancho',()=>this.resolve('side_barrio_fiado','pay_pancho')]);
+        ops.push(['🤷 [Libreta de fiado] No involucrarte en deudas ajenas',()=>this.resolve('side_barrio_fiado','ignore_fiado')]);
+      }
+    }
+    // 4. El precio del barrio (Mikey, Doña Mireya, Sofía)
+    if(n.n==='Mikey'){
+      if(this.canStart('ch1_precio_barrio'))ops.push(['🕶️ [Cap. 1] «El precio del barrio» — Cuotas de protección',()=>this.start('ch1_precio_barrio')]);
+      if(c.active.ch1_precio_barrio&&!c.active.ch1_precio_barrio.clues.includes('mikey')){
+        ops.push(['🔎 [El precio del barrio] Preguntar quién cobra arriba de él',()=>{this.clue('ch1_precio_barrio','mikey');return 'Mikey entrecierra los ojos: «¿Tú crees que yo me quedo con todo? El orden en esta isla se paga hasta en las oficinas de cristal.»'}]);
+      }
+      if(c.active.ch1_precio_barrio&&this.ready('ch1_precio_barrio')){
+        ops.push(['🕶️ [El precio del barrio] Colaborar con el sistema (+$50)',()=>this.resolve('ch1_precio_barrio','pay_protect')]);
+        ops.push(['🤝 [El precio del barrio] Negociar rebaja para Rosa',()=>this.resolve('ch1_precio_barrio','split_deal')]);
+        ops.push(['🤷 [El precio del barrio] Mantenerte al margen',()=>this.resolve('ch1_precio_barrio','stay_out')]);
+      }
+    }
+    if(n.n==='Doña Mireya'&&c.active.ch1_precio_barrio&&!c.active.ch1_precio_barrio.clues.includes('mireya')){
+      ops.push(['🔎 [El precio del barrio] Preguntar por las cuotas de la calle',()=>{this.clue('ch1_precio_barrio','mireya');return 'Doña Mireya suspira tras la reja: «Todos pagamos aquí, mi amor. Y cuando alguien no paga, misteriosamente ninguna patrulla pasa por esta esquina.»'}]);
+    }
+    if(n.n==='Sofía, periodista'&&c.active.ch1_precio_barrio&&this.ready('ch1_precio_barrio')){
+      ops.push(['📰 [El precio del barrio] Entregar pruebas de cuotas a Sofía',()=>this.resolve('ch1_precio_barrio','expose_quota')]);
+    }
+    if(n.n==='Mateo, sindicalista'&&c.active.ch1_confianza&&!c.active.ch1_confianza.clues.includes('mateo')){
+      ops.push(['🔎 [Gente de confianza] Preguntar por la carga retenida de Barrio Sur',()=>{this.clue('ch1_confianza','mateo');return 'Mateo señala los contenedores: «El Consorcio inventa tarifas portuarias para asfixiar a los colmados independientes. Si quieres, te conecto directo.»'}]);
+    }
+    if(n.n==='El Capitán'&&c.active.ch1_confianza&&!c.active.ch1_confianza.clues.includes('capitan')){
+      ops.push(['🔎 [Gente de confianza] Ubicar el contenedor de Barrio Sur',()=>{this.clue('ch1_confianza','capitan');return 'El Capitán sonríe: «Sé exactamente qué contenedor es. Con $25 de sello rápido sale hoy mismo.»'}]);
+    }
+    if((n.n==='Chino, mecánico'||n.n==='Ing. Valdés')&&c.active.ch1_cuenta_luz&&!c.active.ch1_cuenta_luz.clues.includes('info')){
+      ops.push(['💵 [La cuenta de la luz] Pagar $15 por datos de las cuadrillas',()=>{if(S.m<15)return 'Necesitas $15.';S.m-=15;this.clue('ch1_cuenta_luz','info');return '«Las cuadrillas del Consorcio tienen orden de atender primero Costa Dorada y dejar Barrio Sur para último.» Pista guardada en tu Diario.'}]);
+    }
+    if(n.n==='Lic. Vargas'&&c.active.ch1_cuenta_luz&&this.ready('ch1_cuenta_luz')){
+      ops.push(['💼 [La cuenta de la luz] Vender informe de desvíos a Vargas (+$85)',()=>this.resolve('ch1_cuenta_luz','sell_corp')]);
+    }
+    if(n.n==='Don Pancho'&&c.active.side_barrio_fiado&&!c.active.side_barrio_fiado.clues.includes('pancho')){
+      ops.push(['🔎 [Libreta de fiado] Hablar con Don Pancho sobre su deuda',()=>{this.clue('side_barrio_fiado','pancho');return 'Don Pancho suspira apenado: «No me niego a pagarle a Rosa, hijo, es que la medicina se llevó todo. En cambio Pelao anda con billete en el callejón...»'}]);
+    }
+    if(n.n==='Pelao'&&c.active.side_barrio_fiado){
+      if(!c.active.side_barrio_fiado.clues.includes('pelao'))ops.push(['🔎 [Libreta de fiado] Investigar la mercancía de Pelao',()=>{this.clue('side_barrio_fiado','pelao');return 'Notas cajas sin factura detrás de Pelao. Tiene dinero de sobra para pagarle a Doña Rosa.'}]);
+      else ops.push(['💪 [Libreta de fiado] Cobrarle la deuda de Doña Rosa (+$55)',()=>this.resolve('side_barrio_fiado','confront_pelao')]);
+    }
+    return ops}
+};
+// ---------- Fase 3: 10 Personajes Recurrentes (vínculos, opiniones, confidencias, estados y desenlaces) ----------
+const CAST={
+  'Doña Rosa':{role:'Comerciante de Barrio Sur',dist:'barrio',ties:['Vecina Carmen (amiga)','Mikey (cuota)','Doña Milagros (aliada)'],
+    intel:{minR:12,key:'cast_rosa',txt:'Rosa confiesa: «El Consorcio compra las deudas de los colmados quebrados para quedarse con los locales de la avenida.»'}},
+  'Chino, mecánico':{role:'Mecánico del barrio',dist:'barrio',ties:['Yeyo, ambulante (piezas)','Mateo, sindicalista (puerto)'],
+    intel:{minR:12,key:'cast_chino',txt:'Chino susurra: «Las piezas nuevas entran por el puerto sin pagar impuestos... pero solo para las flotas del Consorcio.»'}},
+  'Vecina Carmen':{role:'Representante barrial',dist:'barrio',ties:['Doña Rosa (íntima)','Sofía, periodista (fuente)'],
+    intel:{minR:12,key:'cast_carmen',txt:'Carmen señala hacia el norte: «Cada vez que suben el recibo en Barrio Sur, inauguran una fuente nueva en Distrito Central.»'}},
+  'Mikey':{role:'Poder informal y protección',dist:'barrio',ties:['Doña Rosa (cuota)','Sargento Ortiz (acuerdo)','El Flaco (callejón)'],
+    intel:{minR:15,key:'cast_mikey',txt:'Mikey baja la voz: «Yo solo administro la esquina. Los que de verdad cobran peaje usan corbata en el Ayuntamiento.»'}},
+  'Sofía, periodista':{role:'Periodista clandestina',dist:'ciudad',ties:['Vecina Carmen (fuente)','Lic. Vargas (rival)','Secretaria Magaly (datos)'],
+    intel:{minR:12,key:'cast_sofia',txt:'Sofía te enseña un borrador: «Tengo pruebas de que las empresas fantasma del Ayuntamiento pertenecen a directivos de Consorcio Cero.»'}},
+  'Lic. Vargas':{role:'Contacto legal / corporativo',dist:'ciudad',ties:['Alcalde Don Aurelio (socio)','Sofía, periodista (enemiga)'],
+    intel:{minR:12,key:'cast_vargas',txt:'Vargas sonríe: «En República de Cero la ley no prohíbe nada; solo fija el precio de la licencia.»'}},
+  'Secretaria Magaly':{role:'Funcionaria municipal',dist:'ciudad',ties:['Alcalde Don Aurelio (jefe)','Sofía, periodista (filtración)'],
+    intel:{minR:10,key:'cast_magaly',txt:'Magaly mira a ambos lados: «Las actas de obras fantasma se guardan en el archivo del segundo piso. Nadie revisa las firmas.»'}},
+  'Sargento Ortiz':{role:'Contacto policial',dist:'ciudad',ties:['Mikey (tregua)','Lic. Vargas (llamadas)'],
+    intel:{minR:10,key:'cast_ortiz',txt:'Ortiz ajusta su gorra: «Tenemos orden de priorizar retenes en Ciudad y Playa; en Barrio Sur solo entramos cuando hay redada.»'}},
+  'Mateo, sindicalista':{role:'Representante sindical portuario',dist:'puerto',ties:['Doña Rosa (suministro)','El Capitán (tensión)'],
+    intel:{minR:12,key:'cast_mateo',txt:'Mateo aprieta el puño: «Si el puerto para tres días, Costa Dorada se queda sin hielo ni champán. Por eso nos temen.»'}},
+  'Camila, hotel':{role:'Sector turístico · Costa Dorada',dist:'playa',ties:['Turista Leo (huéspedes)','Crupier Renata (resort)'],
+    intel:{minR:12,key:'cast_camila',txt:'Camila suspira: «Desvían el agua de Barrio Sur para llenar la piscina del hotel... y a nosotras nos descuentan el uniforme.»'}}
+};
+const CAST_SYS={
+  ensure(){const c=MD.ensure();if(!c.cast)c.cast={};Object.keys(CAST).forEach(k=>{if(!c.cast[k])c.cast[k]={st:'activo',unavailUntil:0,told:0}});return c.cast},
+  isAvailable(name){const st=this.ensure()[name];return !(st&&st.unavailUntil>=S.d)},
+  statusLabel(st){return({activo:'🟢 Activo',prospero:'🌟 Próspero',presionada:'⚠️ Presionada',oculto_redada:'🕵️ Escondido (redada)',escondida:'🕵️ En clandestinidad',en_huelga:'✊ En huelga',aliado:'🤝 Aliado clave',hostil:'💀 Hostil',trasladada:'🏛️ Trasladada',gerente:'🌴 Ascendida'})[st]||'🟢 Activo'},
+  opinion(name){const r=R(name),f=MD.ensure().flags||{};
+    if(isEnemy(name))return 'Te considera un enemigo por conflictos pasados.';
+    if(S.social&&S.social.partner===name)return 'Es tu pareja ❤️ y confía plenamente en ti.';
+    if(isAlly(name))return 'Te ve como un pana de confianza en quien apoyarse.';
+    if(name==='Doña Rosa'&&(f.luz_expuesta||f.luz_reparada||f.proveedor_directo))return 'Agradece profundamente cómo defendiste el colmado.';
+    if(name==='Mikey'&&f.mikey_expuesto)return 'Sospecha que filtraste sus cuotas y te vigila de cerca.';
+    if(name==='Mikey'&&f.mikey_aliado)return 'Te respeta como alguien que entiende las reglas de la calle.';
+    if(name==='Sofía, periodista'&&(f.mikey_expuesto||S.docs===1))return 'Confía en ti como fuente clave contra el Consorcio.';
+    if(name==='Lic. Vargas'&&(f.luz_negociada||f.favor_negociado))return 'Te considera un contacto útil y pragmático.';
+    return r>=25?'Habla muy bien de ti en su distrito.':r>=8?'Te ubica como alguien serio en la isla.':'Aún te está midiendo; no te conoce bien.'},
+  talk(name){const info=CAST[name],st=this.ensure()[name];if(!info)return '';
+    const op=this.opinion(name);
+    let extra='';
+    if(!st.told&&(R(name)>=info.intel.minR||isAlly(name))){
+      st.told=1;const c=MD.ensure();if(!c.clues.includes(info.intel.txt))c.clues.unshift(info.intel.txt);
+      addR(name,3);extra=`\n\n🔎 Confidencia revelada:\n${info.intel.txt}`;save();
+    }else if(!st.told){extra=`\n\n(Sube tu confianza a ${info.intel.minR}+ para que te revele información confidencial.)`}
+    return `${name} — ${info.role}\nEstado: ${this.statusLabel(st.st)}\nVínculos: ${info.ties.join(' · ')}\nOpinión sobre ti: ${op}${extra}`},
+  dailyTick(){const cs=this.ensure(),f=MD.ensure().flags||{};
+    // Reacciones dinámicas y desenlaces parciales según decisiones y eventos del mundo
+    if(f.proveedor_directo&&(f.luz_reparada||f.luz_expuesta))cs['Doña Rosa'].st='prospero';
+    else if(f.luz_ignorada||S.ev==='apagon')cs['Doña Rosa'].st='presionada';
+    else cs['Doña Rosa'].st='activo';
+    if(f.mikey_expuesto&&S.ev==='redada'&&cs['Mikey'].unavailUntil<S.d){cs['Mikey'].st='oculto_redada';cs['Mikey'].unavailUntil=S.d+1;news('Mikey desapareció de la esquina temporalmente tras la redada policial.')}
+    else if(cs['Mikey'].unavailUntil<S.d){cs['Mikey'].st=isEnemy('Mikey')?'hostil':f.mikey_aliado?'aliado':'activo'}
+    if(S.docs===2&&cs['Sofía, periodista'].st!=='escondida'){cs['Sofía, periodista'].st='escondida';cs['Sofía, periodista'].unavailUntil=S.d+2;news('Sofía, periodista pasó a la clandestinidad tras el archivo del escándalo.')}
+    else if(cs['Sofía, periodista'].unavailUntil<S.d)cs['Sofía, periodista'].st='activo';
+    cs['Mateo, sindicalista'].st=S.ev==='huelga'?'en_huelga':'activo';
+    if(S.edu&&S.edu.courses&&S.edu.courses.hosp&&R('Camila, hotel')>=30)cs['Camila, hotel'].st='gerente';
+    if(S.st&&S.st.muniSold===2)cs['Secretaria Magaly'].st='trasladada'}
+};
+function castDlg(){const cs=CAST_SYS.ensure();
+  const body=Object.keys(CAST).map(k=>`• ${k} (${CAST[k].role}) — ${CAST_SYS.statusLabel(cs[k].st)} · ${CAST_SYS.opinion(k)}`).join('\n');
+  const html=`<div class="card"><h4><span>👥 10 Personajes Recurrentes</span><span>Isla Cero</span></h4>`
+    +Object.keys(CAST).map(k=>`<div style="padding:5px 0;border-bottom:1px solid var(--bd)"><b>${esc(k)}</b> <small style="color:var(--mut)">(${esc(CAST[k].role)})</small> · <span>${CAST_SYS.statusLabel(cs[k].st)}</span><div style="font-size:11px;color:var(--mut)">${esc(CAST_SYS.opinion(k))}</div></div>`).join('')+`</div>`;
+  show({n:'👥 Personajes Clave · CERO-TEL',phone:1,o:()=>[['← Volver al Diario de Campaña',()=>{journalDlg();return ''}],['← Pantalla de Inicio',()=>{menu('home');return ''}]]},body,html)}
+function journalDlg(){const c=MD.ensure();
+  const allIds=Object.keys(MISSIONS),actIds=Object.keys(c.active),doneIds=Object.keys(c.done),avail=allIds.filter(id=>MD.canStart(id));
+  const ch1Main=['ch1_llegada','ch1_favor','ch1_cuenta_luz','ch1_precio_barrio','ch1_confianza','ch1_oportunidades'];
+  const ch1Done=ch1Main.filter(id=>c.done[id]).length;
+  const mainIds=allIds.filter(id=>MISSIONS[id].type==='main'),mainDone=mainIds.filter(id=>c.done[id]).length;
+  const epNames={expose:'📢 Final: Exponer la verdad (reforma popular)',negotiate:'⚖️ Final: Negociar poder compartido',sell:'💼 Final: Vender el archivo al Consorcio',destroy:'🔥 Final: Destruir los documentos (silencio tenso)'};
+  const epTxt=c.epilogue?(epNames[c.epilogue]||c.epilogue):'';
+  const body=`DIARIO NARRATIVO · CAPÍTULO ${S.ch} (Cap. 1: ${ch1Done}/${ch1Main.length} · Principales: ${mainDone}/${mainIds.length} · Total: ${doneIds.length}/${allIds.length})${epTxt?'\n🏁 '+epTxt:''}\n• Activas: ${actIds.length?actIds.map(id=>`${MISSIONS[id].title} (${c.active[id].clues.length}/${MISSIONS[id].minClues} pistas)`).join(', '):'Ninguna (eres libre de explorar)'}\n• Disponibles: ${avail.length?avail.map(id=>`${MISSIONS[id].title} (con ${MISSIONS[id].giver})`).join(', '):'Ninguna por ahora'}\n• Completadas: ${doneIds.length}\n• Documentos: ${c.docs.join(', ')||'Ninguno'}\n• Decisiones: ${c.decisions.length}`;
+  const html=(epTxt?`<div class="card" style="border-left:4px solid var(--ac)"><h4><span>🏁 Epílogo Jugable Activo</span><span>Cap. 4</span></h4><div><b>${esc(epTxt)}</b> — El mundo sigue vivo y reacciona a tu decisión.</div></div>`:'')
+    +`<div class="card"><h4><span>📖 Misiones Activas</span><span>Cap. 1: ${ch1Done}/${ch1Main.length} · Total ${doneIds.length}/${allIds.length}</span></h4>`
+    +(actIds.length?actIds.map(id=>{const m=MISSIONS[id],st=c.active[id];return `<div style="padding:4px 0;border-bottom:1px solid var(--bd)"><b>${esc(m.title)}</b> <small>(${m.type==='main'?'Principal Cap.'+m.chapter:'Secundaria'})</small> · Pistas: <b>${st.clues.length}/${m.minClues}</b><div style="color:var(--mut);font-size:11px">${esc(m.summary)}</div></div>`}).join(''):'<div style="color:var(--mut)">Sin misiones activas. Puedes jugar libremente o hablar con los vecinos de Barrio Sur.</div>')+`</div>`
+    +`<div class="card"><h4><span>🗺️ Disponibles para Iniciar</span><span>${avail.length}</span></h4>`
+    +(avail.length?avail.map(id=>{const m=MISSIONS[id];return `<div style="padding:2px 0">• <b>${esc(m.title)}</b> — Habla con ${esc(m.giver)}</div>`}).join(''):'<span style="color:var(--mut)">Todas las misiones actuales ya fueron iniciadas o completadas.</span>')+`</div>`
+    +`<div class="card"><h4><span>🔎 Pistas y Documentos</span><span>${c.docs.length} docs</span></h4>`
+    +(c.docs.length?c.docs.map(d=>`<span class="pill">📄 ${esc(d)}</span>`).join(''):'')
+    +(c.clues.length?c.clues.slice(0,5).map(cl=>`<div style="margin-top:3px;font-size:11.5px">• ${esc(cl)}</div>`).join(''):'<div style="color:var(--mut)">Sin pistas registradas aún.</div>')+`</div>`
+    +`<div class="card"><h4>⚖️ Decisiones y Consecuencias</h4>`
+    +(c.decisions.length?c.decisions.slice(0,5).map(x=>`<div style="font-size:11.5px">Día ${x.d} · <b>${esc(x.m)}</b>: ${esc(x.r)}</div>`).join(''):'<div style="color:var(--mut)">Aún no has tomado decisiones de campaña.</div>')
+    +(c.pending.length?`<div style="margin-top:5px;color:var(--ac);font-size:11.5px"><b>Pendiente:</b> ${esc(c.pending[0])}</div>`:'')+`</div>`;
+  const o={n:'📖 Diario de Campaña · CERO-TEL',phone:1,o:()=>[
+    ['👥 Ver los 10 Personajes Clave (estados y opiniones)',()=>{castDlg();return ''}],
+    ...avail.slice(0,4).map(id=>[`▶️ Seguir pista: ${MISSIONS[id].title} (con ${MISSIONS[id].giver})`,()=>{toast(`Habla con ${MISSIONS[id].giver} para iniciar «${MISSIONS[id].title}».`);return ''}]),
+    ['← Volver al Diario',()=>{menu('hoy');return ''}],
+    ['← Pantalla de Inicio',()=>{menu('home');return ''}]
+  ]};
+  show(o,body,html)}

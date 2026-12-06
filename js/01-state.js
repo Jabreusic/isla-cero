@@ -1,0 +1,124 @@
+// ISLA CERO — 01: Estado global, inventario, mochilas, ropa y utilidades base
+const $=id=>document.getElementById(id);
+function defaultSectors(){const o={};['barrio','ciudad','puerto','playa'].forEach(d=>{for(let i=1;i<=4;i++)o[`${d}_${i}`]={st:'normal',cause:'',stage:'idle',eta:0,bizLoss:0}});return o}
+function defaultHuella(){return{trades:{mec:0,elec:0,com:0,coc:0,cond:0,const:0,seg:0,adm:0,med:0,inf:0},apt:{str:10,end:10,coo:10,per:10,ctl:10,soc:10},know:{},specs:{},repLog:{},mentors:{},log:[],km:0}}
+function defaultEco(){return{events:[],npcMem:{},bizSec:{},heat:{barrio:0,ciudad:0,puerto:0,playa:0},rumors:[],delayed:[],investigations:[],autoLog:[]}}
+function defaultCity(){return{lots:{},distVal:{barrio:1,ciudad:1,puerto:1,playa:1},paper:[]}}
+const D0={m:30,bank:0,banks:{cero:0,coop:0},cards:{cero:0,coop:0},txLog:[],debt:200,h:75,e:80,y:80,hp:100,t:420,d:1,rent:0,job:0,shifts:0,hon:{g:0,p:0,c:0,m:0,k:0},rel:{},news:[],msgs:[],met:{},intro:0,moto:0,fuel:0,car:0,fuel2:0,bet:0,prize:0,fiado:0,fiadoD:0,paidW:0,friDone:0,bill:0,task:null,gigs:0,ch:1,st:{},ev:'',docs:0,inv:['agua'],fridge:[],foodFresh:{},gCash:0,stash:[],sCash:0,wanted:0,fines:0,charges:[],jail:0,impound:{},inj:'',ill:'',medBill:0,ins:0,bag:'',mask:0,outfit:0,ownedOutfits:[0],closet:[],look:{hs:'short',hc:'#1a1410',bd:'none',ac:'none',cc:'#e63946'},biz:{type:'',stock:0,emp:0,cash:0,taxDue:0,protPaid:0,protRefused:0},social:{partner:'',allies:[],enemies:[],favor:null,lastCallD:0},camp:{active:{},done:{},flags:{},decisions:[],clues:[],docs:[],pending:[]},huella:defaultHuella(),eco:defaultEco(),city:defaultCity(),idDoc:0,lic:0,perm:0,edu:{lvl:0,prog:0,courses:{}},home:{ownBarrio:0,ownApto:0,aptoRent:0},util:{luz:'legal',agua:'legal',net:'none',inv:0,tinaco:0,cama:0,fibra:0},grid:{eliteCut:0,watCut:0,netCut:0,fairMode:0},sectors:defaultSectors(),phone:{bat:88,data:120,plan:'prepago',planExp:0,sound:1},vs:{moto:{eng:85,tir:85,oil:80,col:'#2b2d42',turbo:0,alarm:0,trunk:['parche'],glove:[]},car:{eng:90,tir:88,oil:85,col:'#8ecae6',turbo:0,alarm:0,trunk:['bidon','parche'],glove:['papeles','botiquin']}}};
+let S=JSON.parse(JSON.stringify(D0));
+function syncBankTotal(){S.banks=S.banks||{cero:S.bank||0,coop:0};S.bank=(S.banks.cero||0)+(S.banks.coop||0)}
+try{const s=localStorage.getItem('islacero2');if(s){const p0=JSON.parse(s);S=Object.assign(S,p0);S.hon=Object.assign({g:0,p:0,c:0,m:0,k:0},p0.hon||{});S.rel=Object.assign({},p0.rel||{});S.st=Object.assign({},p0.st||{});if(!Array.isArray(S.msgs))S.msgs=[];if(!Array.isArray(S.inv))S.inv=['agua'];if(!Array.isArray(S.stash))S.stash=[];if(!Array.isArray(S.fridge))S.fridge=[];S.foodFresh=Object.assign({},p0.foodFresh||{});if(!Array.isArray(S.charges))S.charges=[];S.impound=Object.assign({},p0.impound||{});S.edu=Object.assign({lvl:0,prog:0,courses:{}},p0.edu||{});S.edu.courses=Object.assign({},S.edu.courses||{});S.home=Object.assign({ownBarrio:0,ownApto:0,aptoRent:0},p0.home||{});S.util=Object.assign({luz:'legal',agua:'legal',net:'none',inv:0,tinaco:0,cama:0,fibra:0},p0.util||{});S.grid=Object.assign({eliteCut:0,watCut:0,netCut:0,fairMode:0},p0.grid||{});S.sectors=Object.assign(defaultSectors(),p0.sectors||{});S.phone=Object.assign({bat:88,data:120,plan:'prepago',planExp:0,sound:1},p0.phone||{});S.look=Object.assign({hs:'short',hc:'#1a1410',bd:'none',ac:'none',cc:'#e63946'},p0.look||{});S.biz=Object.assign({type:'',stock:0,emp:0,cash:0,taxDue:0,protPaid:0,protRefused:0},p0.biz||{});S.social=Object.assign({partner:'',allies:[],enemies:[],favor:null,lastCallD:0},p0.social||{});if(!Array.isArray(S.social.allies))S.social.allies=[];if(!Array.isArray(S.social.enemies))S.social.enemies=[];S.camp=Object.assign({active:{},done:{},flags:{},decisions:[],clues:[],docs:[],pending:[]},p0.camp||{});S.camp.active=Object.assign({},S.camp.active||{});S.camp.done=Object.assign({},S.camp.done||{});S.camp.flags=Object.assign({},S.camp.flags||{});if(!Array.isArray(S.camp.decisions))S.camp.decisions=[];if(!Array.isArray(S.camp.clues))S.camp.clues=[];if(!Array.isArray(S.camp.docs))S.camp.docs=[];if(!Array.isArray(S.camp.pending))S.camp.pending=[];const dh=defaultHuella(),ph=p0.huella||{};S.huella={trades:Object.assign(dh.trades,ph.trades||{}),apt:Object.assign(dh.apt,ph.apt||{}),know:Object.assign({},ph.know||{}),specs:Object.assign({},ph.specs||{}),repLog:Object.assign({},ph.repLog||{}),mentors:Object.assign({},ph.mentors||{}),log:Array.isArray(ph.log)?ph.log:[],km:ph.km||0};const de=defaultEco(),pe=p0.eco||{};S.eco={events:Array.isArray(pe.events)?pe.events:[],npcMem:Object.assign({},pe.npcMem||{}),bizSec:Object.assign({},pe.bizSec||{}),heat:Object.assign(de.heat,pe.heat||{}),rumors:Array.isArray(pe.rumors)?pe.rumors:[],delayed:Array.isArray(pe.delayed)?pe.delayed:[],investigations:Array.isArray(pe.investigations)?pe.investigations:[],autoLog:Array.isArray(pe.autoLog)?pe.autoLog:[]};const dc=defaultCity(),pc=p0.city||{};S.city={lots:Object.assign({},pc.lots||{}),distVal:Object.assign(dc.distVal,pc.distVal||{}),paper:Array.isArray(pc.paper)?pc.paper:[]};S.banks=p0.banks?Object.assign({cero:0,coop:0},p0.banks):{cero:p0.bank||0,coop:0};S.cards=Object.assign({cero:0,coop:0},p0.cards||{});if(!Array.isArray(S.txLog))S.txLog=[];if(!Array.isArray(S.ownedOutfits)||!S.ownedOutfits.length)S.ownedOutfits=[0];if(!S.ownedOutfits.includes(S.outfit||0))S.ownedOutfits.push(S.outfit||0);if(!Array.isArray(S.closet))S.closet=[];syncBankTotal();S.vs={moto:Object.assign({eng:85,tir:85,oil:80,col:'#2b2d42',turbo:0,alarm:0,trunk:['parche'],glove:[]},(p0.vs&&p0.vs.moto)||{}),car:Object.assign({eng:90,tir:88,oil:85,col:'#8ecae6',turbo:0,alarm:0,trunk:['bidon','parche'],glove:['papeles','botiquin']},(p0.vs&&p0.vs.car)||{})}}}catch(e){}
+const ITEMS={
+  bidon:{n:'Bidón de gasolina',c:16,w:3.0,d:'+45% gasolina'},
+  aceite:{n:'Cuarto de aceite',c:14,w:1.2,d:'+55% aceite al motor'},
+  parche:{n:'Kit de goma/parche',c:18,w:1.5,d:'+50% estado de ruedas'},
+  botiquin:{n:'Botiquín',c:22,w:1.2,d:'+45 salud, alivia golpe'},
+  agua:{n:'Agua fría',c:3,w:.5,food:1,h:10,e:8,perish:0,d:'+10 hambre, +8 energía'},
+  empanada:{n:'Empanada tibia',c:4,w:.25,food:1,h:18,e:4,perish:1,d:'+18 hambre (perecedero)'},
+  fritura:{n:'Fritura del barrio',c:6,w:.3,food:1,h:25,e:4,perish:1,d:'+25 hambre (perecedero)'},
+  chimi:{n:'Chimi callejero',c:7,w:.4,food:1,h:36,e:6,perish:1,d:'+36 hambre (perecedero)'},
+  mangu:{n:'Mangú con salami',c:11,w:.6,food:1,h:45,e:8,perish:1,d:'+45 hambre (perecedero)'},
+  plato_criollo:{n:'Comida criolla',c:16,w:.7,food:1,h:55,e:10,perish:1,d:'+55 hambre (perecedero)'},
+  pescado:{n:'Pescado con tostones',c:22,w:.8,food:1,h:65,e:10,perish:1,d:'+65 hambre (perecedero)'},
+  coco:{n:'Coco frío',c:8,w:.6,food:1,h:18,e:18,perish:1,d:'+18 hambre, +18 energía'},
+  refresco:{n:'Refresco frío',c:5,w:.5,food:1,h:15,e:8,perish:0,d:'+15 hambre, +8 energía'},
+  cafe_taza:{n:'Café cargado',c:4,w:.3,food:1,h:4,e:25,perish:0,d:'+25 energía'},
+  destornillador:{n:'Destornillador aislado',c:18,w:.4,tool:1,d:'Herramienta para abrir cajas eléctricas'},
+  alicate:{n:'Alicate electricista',c:28,w:.5,tool:1,d:'Herramienta segura para manipular breakers y cables'},
+  powerbank:{n:'Cargador portátil (Powerbank)',c:38,w:.3,d:'Recarga +65% batería del CERO-TEL en cualquier lugar'},
+  papeles:{n:'Papeles y seguro',c:45,w:.1,d:'En guantera/bolsillo evita multas AMET'},
+  pasamontanas:{n:'Pañuelo / Pasamontañas',c:20,w:.2,d:'Cubre tu rostro ante cámaras y testigos'},
+  ganzua:{n:'Ganzúa',c:35,w:.3,d:'Mejora hurtos en interiores y cajas'},
+  usb:{n:'USB Cero-OS',c:65,w:.1,d:'Hackea cámaras, cajeros y servidores'},
+  cafe_grano:{n:'Café artesanal',c:18,w:1.5,val:36,d:'Mercancía legal (se vende en Café Cristal / Hotel)'},
+  artesania:{n:'Artesanía caribeña',c:14,w:.6,val:30,d:'Mercancía legal (se vende en Costa Dorada)'},
+  cartera:{n:'Billetera ajena',c:25,w:.1,ill:1,tier:1,val:30,d:'Objeto robado · vendible en Casa de Empeño'},
+  licor:{n:'Ron añejo',c:22,w:1.0,ill:1,tier:1,val:28,d:'Botella fina · vendible en Empeño'},
+  perfume:{n:'Perfume importado',c:32,w:.4,ill:1,tier:1,val:38,d:'Frasco caro · vendible en Empeño'},
+  celular:{n:'Smartphone Cero-Pro',c:45,w:.3,ill:1,tier:2,val:52,d:'Requiere reputación Calle ≥10 en Empeño'},
+  reloj:{n:'Reloj de lujo',c:55,w:.2,ill:1,tier:2,val:65,d:'Requiere reputación Calle ≥10 en Empeño'},
+  cadena:{n:'Cadena de oro',c:68,w:.2,ill:1,tier:2,val:78,d:'Requiere reputación Calle ≥10 en Empeño'},
+  tablet:{n:'Tableta corporativa',c:90,w:.7,ill:1,tier:3,val:110,d:'Alto riesgo · Empeño VIP (Calle ≥25)'},
+  joya:{n:'Joya VIP',c:135,w:.2,ill:1,tier:3,val:160,d:'Alto riesgo · Empeño VIP (Calle ≥25)'}
+};
+const OUTFITS=[
+  {n:'Urbano Azul',c:'#3a86ff',ot:'hoodie',pt:'#2b3a55',price:0,cat:'Básico'},
+  {n:'Barrio Rojo',c:'#e63946',ot:'chain',pt:'#18181b',price:45,cat:'Calle'},
+  {n:'Ejecutivo Negro',c:'#1e293b',ot:'suit',pt:'#0f172a',price:120,cat:'Formal / VIP'},
+  {n:'Playa Turquesa',c:'#06b6d4',ot:'hawaii',pt:'#d4a373',price:65,cat:'Resort'},
+  {n:'Obrero Verde',c:'#2a9d8f',ot:'overalls',pt:'#1d3557',price:55,cat:'Trabajo'}
+];
+const invCap=()=>S.bag==='grande'?12:S.bag==='peq'?8:4;
+const maxW=()=>+( (S.bag==='grande'?24:S.bag==='peq'?14:6) + (S.huella&&S.huella.apt?Math.max(0,Math.floor(((S.huella.apt.str||10)-10)/8)):0) ).toFixed(1);
+const invW=()=>+(S.inv.reduce((a,id)=>a+((ITEMS[id]&&ITEMS[id].w)||.5),0)).toFixed(1);
+function addItem(id){const it=ITEMS[id];if(!it)return 'Objeto desconocido.';if(S.inv.length>=invCap())return `Sin espacio (${S.inv.length}/${invCap()}). Compra una mochila o guarda cosas en tu cuarto/cajuela.`;if(invW()+it.w>maxW()+.01)return `Demasiado peso (${invW()}/${maxW()} kg). Usa una mochila más grande o la cajuela.`;S.inv.push(id);if(it.food&&it.perish)S.foodFresh[id]=100;return ''}
+function eatFood(id,arr){const list=arr||S.inv,i=list.indexOf(id),it=ITEMS[id];if(i<0||!it||!it.food)return 'No tienes ese alimento.';
+  list.splice(i,1);const fr=it.perish?(S.foodFresh[id]!==undefined?S.foodFresh[id]:100):100;
+  if(fr<=15){S.ill='intox';S.h=Math.min(100,S.h+Math.round((it.h||10)*.3));return `🤢 Comiste ${it.n} dañado (${Math.round(fr)}% frescura). Te dio intoxicación.`}
+  const mult=fr<50?.65:1;S.h=Math.min(100,S.h+Math.round((it.h||0)*mult));S.e=Math.min(100,S.e+Math.round((it.e||0)*mult));
+  return `🍽️ Consumiste ${it.n} (${it.h?`+${Math.round(it.h*mult)} hambre`:''}${it.e?` +${Math.round(it.e*mult)} energía`:''}${fr<50?' · algo pasado':''}).`}
+function plColor(){return (OUTFITS[S.outfit||0]||OUTFITS[0]).c}
+function payFunds(amt,mode){if(amt<=0)return '';
+  if(mode==='cero'||mode==='coop'){if(!S.cards[mode])return `No tienes tarjeta activa de ${mode==='cero'?'Banco de Cero':'Cooperativa Sur'}.`;if((S.banks[mode]||0)<amt)return `Fondos insuficientes en tu tarjeta (${mode==='cero'?'Banco de Cero':'Cooperativa Sur'}: $${S.banks[mode]||0}).`;S.banks[mode]-=amt;syncBankTotal();S.txLog.unshift({d:S.d,b:mode,t:'Pago tarjeta',a:-amt});S.txLog=S.txLog.slice(0,20);return ''}
+  if(S.m<amt)return `No tienes $${amt} en efectivo.`;S.m-=amt;return ''}
+function buyOutfit(idx,payMode,toCloset){const of=OUTFITS[idx];if(!of)return 'Prenda no encontrada.';if(S.ownedOutfits.includes(idx))return `Ya eres dueño de «${of.n}».`;
+  const err=payFunds(of.price,payMode||'cash');if(err)return err;
+  S.ownedOutfits.push(idx);if(toCloset){if(!S.closet.includes(idx))S.closet.push(idx)}
+  H('m',2);return `🛍️ Compraste «${of.n}» ($${of.price}${payMode&&payMode!=='cash'?' con tarjeta':' en efectivo'}). ${toCloset?'Enviada al armario de tu vivienda.':'Ya disponible en tu guardarropa.'}`}
+function changeOutfit(idx){const of=OUTFITS[idx%OUTFITS.length],realIdx=idx%OUTFITS.length;
+  if(!S.ownedOutfits.includes(realIdx))return `🔒 No eres dueño de «${of.n}» ($${of.price}). Cómprala en Empeño El Gato, Boutique Sol Dorado o en el Catálogo del teléfono.`;
+  S.outfit=realIdx;LO[9].ot=of.ot;LO[9].pt=of.pt;delete LK[9];
+  if(S.wanted>0&&!COPS.length){S.wanted=Math.max(0,S.wanted-1);return `Te cambias a «${of.n}». Al cambiar de aspecto confundes a los testigos (búsqueda bajó a Nv.${S.wanted}).`}
+  return `Te cambias a ropa «${of.n}».`}
+function toggleMask(){if(!S.inv.includes('pasamontanas'))return 'Necesitas un Pañuelo / Pasamontañas (se vende en Casa de Empeño El Gato).';S.mask=S.mask?0:1;return S.mask?'🎭 Rostro cubierto: cámaras y testigos tardarán en identificarte (pero levantas sospecha ante policías).':'Te descubres el rostro.'}
+function clothCatalogDlg(fromPhone){
+  const body=OUTFITS.map((of,i)=>{const own=S.ownedOutfits.includes(i),eq=S.outfit===i,cl=S.closet.includes(i);return `${eq?'✅ [EQUIPADA] ':own?(cl?'🏠 [ARMARIO] ':'🎒 [TUYA] '):`💲 $${of.price} `}${of.n} (${of.cat})`}).join('\n');
+  const html=`<div class="card"><h4><span>🛍️ Guardarropa y Catálogo</span><span>💵 $${S.m} · 🏦 $${S.bank||0}</span></h4>`
+    +OUTFITS.map((of,i)=>{const own=S.ownedOutfits.includes(i),eq=S.outfit===i,cl=S.closet.includes(i);
+      return `<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid var(--bd)"><span><b style="color:${of.c}">■</b> ${esc(of.n)} <small style="color:var(--mut)">(${of.cat})</small></span><b>${eq?'✅ Equipada':own?(cl?'🏠 En armario':'🎒 Comprada'):`$${of.price}`}</b></div>`}).join('')
+    +`</div>`;
+  const o={n:'🛍️ Catálogo y Propiedad de Ropa',o:()=>{const ops=[];
+    OUTFITS.forEach((of,i)=>{
+      const own=S.ownedOutfits.includes(i);
+      if(own&&S.outfit!==i)ops.push([`👕 Equipar: ${of.n}`,()=>{toast(changeOutfit(i));clothCatalogDlg(fromPhone);return ''}]);
+      else if(!own){
+        ops.push([`💵 Comprar «${of.n}» ($${of.price} efectivo)`,()=>{toast(buyOutfit(i,'cash',false));clothCatalogDlg(fromPhone);return ''}]);
+        if(S.cards.cero||S.cards.coop){const bk=S.cards.coop&&(S.banks.coop||0)>=of.price?'coop':S.cards.cero?'cero':'coop';ops.push([`💳 Comprar «${of.n}» ($${of.price} tarjeta ${bk==='cero'?'Cero':'Coop'} → armario)`,()=>{toast(buyOutfit(i,bk,true));clothCatalogDlg(fromPhone);return ''}])}
+      }
+    });
+    ops.push([fromPhone?'← Volver a Inventario':'← Volver',()=>{invDlg();return ''}]);return ops}};
+  show(o,body,html)}
+function invDlg(){const cap=invCap(),wNow=invW(),wMx=maxW(),of=OUTFITS[S.outfit||0]||OUTFITS[0],bgN=S.bag==='grande'?'Mochila XL (12 esp / 24kg)':S.bag==='peq'?'Mochila urbana (8 esp / 14kg)':'Solo bolsillos (4 esp / 6kg)';
+  const docs=[S.idDoc?'✅ Cédula Insular':'⬜ Sin Cédula',S.lic?'✅ Licencia de Conducir':'⬜ Sin Licencia',S.perm?'✅ Permiso Comercio Legal':'⬜ Sin Permiso'];
+  const ownedNames=S.ownedOutfits.map(i=>(OUTFITS[i]||OUTFITS[0]).n);
+  const body=`Carga: ${bgN}\nEspacio: ${S.inv.length}/${cap} · Peso: ${wNow}/${wMx} kg\nRopa equipada: ${of.n} (tuyas: ${ownedNames.join(', ')}) · Rostro: ${S.mask?'Cubierto 🎭':'Descubierto'}\nDocumentos: ${docs.join(' · ')}\nObjetos: ${S.inv.length?S.inv.map(id=>(ITEMS[id]||{n:id}).n).join(', '):'vacío'}`;
+  const html=`<div class="card"><h4><span>🎒 ${esc(bgN)}</span><span>${S.inv.length}/${cap} · ${wNow}/${wMx}kg</span></h4><div class="mbar"><span style="width:${clamp(wNow/wMx*100,2,100)}%;background:${wNow>wMx*.85?'#f43f5e':'#38bdf8'}"></span></div><div style="margin-top:6px">${S.inv.length?S.inv.map(id=>{const it=ITEMS[id]||{n:id,w:.5};const fr=it.food&&it.perish?` · ${Math.round(S.foodFresh[id]!==undefined?S.foodFresh[id]:100)}%`:'';return `<span class="pill">${esc(it.n)} (${it.w}kg${fr})</span>`}).join(''):'<span style="color:var(--mut)">Bolsillos vacíos</span>'}</div></div>`
+    +`<div class="card"><h4><span>🪪 Documentos y Guardarropa</span><span>${S.mask?'🎭 Cubierto':'👤 Normal'}</span></h4><div>${docs.map(d=>`<span class="pill">${d}</span>`).join('')}</div><div style="margin-top:5px;color:var(--mut)">Equipada: <b>${esc(of.n)}</b> · En propiedad: ${ownedNames.length}/${OUTFITS.length}</div></div>`;
+  const o={n:'🎒 Inventario, Comida y Ropa',o:()=>{const ops=[];
+    if(S.inv.includes('pasamontanas'))ops.push([S.mask?'👤 Descubrir rostro':'🎭 Cubrir rostro (pañuelo)',()=>{toast(toggleMask());invDlg();return ''}]);
+    if(S.inv.includes('powerbank'))ops.push(['🔋 Usar Cargador Portátil (+65% batería CERO-TEL)',()=>{const i=S.inv.indexOf('powerbank');if(i>=0){S.inv.splice(i,1);S.phone.bat=Math.min(100,(S.phone.bat||0)+65);toast(`🔋 Batería recargada al ${Math.round(S.phone.bat)}%.`)}invDlg();return ''}]);
+    if(S.inv.includes('botiquin'))ops.push(['🩹 Usar Botiquín (+45 salud, alivia golpe)',()=>{const i=S.inv.indexOf('botiquin');if(i>=0){S.inv.splice(i,1);S.hp=Math.min(100,S.hp+45);if(S.inj==='golpe')S.inj=''}invDlg();return ''}]);
+    const foods=[...new Set(S.inv.filter(id=>ITEMS[id]&&ITEMS[id].food))];
+    foods.forEach(id=>{const it=ITEMS[id];ops.push([`🍽️ Comer/Tomar: ${it.n}`,()=>{toast(eatFood(id,S.inv));invDlg();return ''}])});
+    ops.push([`🛍️ Guardarropa y Catálogo de Ropa (${S.ownedOutfits.length}/${OUTFITS.length})`,()=>{clothCatalogDlg(true);return ''}]);
+    S.inv.forEach((id,i)=>{const it=ITEMS[id]||{n:id};if(id!=='papeles'&&id!=='pasamontanas')ops.push([`🗑️ Soltar: ${it.n}`,()=>{S.inv.splice(i,1);invDlg();return ''}])});
+    ops.push(['← Volver al Teléfono',()=>{menu();return ''}]);return ops}};
+  show(o,body,html)}
+const save=()=>{try{localStorage.setItem('islacero2',JSON.stringify(S))}catch(e){}};
+const DAYS=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'],dayN=()=>DAYS[(S.d-1)%7];
+const DINFO={barrio:{n:'Barrio Sur',sub:'La Zona Olvidada'},ciudad:{n:'Distrito Central',sub:'La Ciudad · Donde vive el dinero'},puerto:{n:'Zona Industrial',sub:'El Puerto · Motor de República de Cero'},playa:{n:'Costa Dorada',sub:'La Playa · Todo aparenta felicidad'}};
+const distAt=(x,z)=>x<38?(z<-38?'ciudad':'barrio'):(z<-38?'playa':'puerto');
+let PM=1,BLK=false,tm=0,hngCd=0,protCd=0,curDist='barrio',RAIN=0,rainT=0,wxCd=50,flash=0,BLK_EV=null,blkCd=85,COPS=[],evadeT=0,retCd=45,illCd=0,AMB_EV=null,lawCd=0,spdT=0,camOff=0;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const H=(k,v)=>{S.hon[k]=clamp((S.hon[k]||0)+v,-100,100)};
+const R=n=>S.rel[n]||0,addR=(n,v)=>{S.rel[n]=clamp(R(n)+v,-100,100);if(S.social){const r=S.rel[n];if(r<=-20){if(!S.social.enemies.includes(n))S.social.enemies.push(n);S.social.allies=S.social.allies.filter(x=>x!==n);if(S.social.partner===n)S.social.partner=''}else if(r>-10){S.social.enemies=S.social.enemies.filter(x=>x!==n)}}};
+const relTag=v=>v<=-20?'Enemigo 💀':v<6?'Desconocido':v<20?'Conocido':v<35?'Confianza':v<50?'Pana 🤝':'Muy Cercano ❤️';
+const isAlly=n=>!!(S.social&&(S.social.allies.includes(n)||S.social.partner===n));
+const isEnemy=n=>!!(S.social&&S.social.enemies.includes(n));
+const p=(n,seller)=>Math.round(n*PM*((S.hon.m>12||S.hon.g>15)?.9:1)*(seller&&isAlly(seller)?.85:1)*(S.y<25?1.15:1));
+function toast(t){$('tk').textContent=t;clearTimeout(toast.i);toast.i=setTimeout(()=>$('tk').textContent='',4500)}
+function news(t){S.news.unshift(`Día ${S.d} (${dayN()}): ${t}`);S.news=S.news.slice(0,8)}
+function msg(from,text){S.msgs.unshift({d:S.d,dw:dayN(),from,text,u:1});S.msgs=S.msgs.slice(0,12);toast(`📱 ${from}: ${text.slice(0,52)}${text.length>52?'…':''}`)}
+function checkCh(){if(S.ch===1&&(S.shifts>=1||S.gigs>=2)&&(S.st.paid||S.st.sawProt||S.d>=4)){S.ch=2;news('Tu nombre ya empieza a sonar en Barrio Sur.');msg('Vecina Carmen','Oye, ya te diste cuenta de cómo funciona esto, ¿no? Rosa paga protección, el Consorcio sube la luz y todos le debemos a alguien. Cuídate.')}
+if(S.ch===2&&(S.shifts>=3||S.gigs>=5||S.hon.g>=15||S.hon.c>=15||S.hon.m>=15)){S.ch=3;news('En toda la isla ya comentan tu nombre.');msg('Sofía, periodista','Te ubico de Barrio Sur. Pásate por Distrito Central (al norte por la avenida); tengo algo sobre el Consorcio Cero que te interesa.')}}
+

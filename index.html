@@ -1,0 +1,27 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>ISLA CERO</title>
+<link rel="stylesheet" href="css/styles.css">
+</head><body>
+<canvas id="cv"></canvas>
+<div id="hud"><div id="r1"><span id="mo"></span><span id="ti"></span><span id="de"></span></div>
+<div id="bars"><div id="s1"><span>🍗 Hambre</span><i><b id="b1" style="background:linear-gradient(90deg,#ea580c,#fb923c)"></b></i></div><div id="s2"><span>⚡ Energía</span><i><b id="b2" style="background:linear-gradient(90deg,#d97706,#facc15)"></b></i></div><div id="s3"><span>🧼 Higiene</span><i><b id="b3" style="background:linear-gradient(90deg,#0284c7,#38bdf8)"></b></i></div><div id="s4"><span>❤️ Salud</span><i><b id="b4" style="background:linear-gradient(90deg,#059669,#34d399)"></b></i></div></div></div>
+<div id="ob" hidden></div>
+<div id="tk"></div>
+<div id="kh">WASD Mover · E Acción · M Teléfono · Shift Correr</div>
+<div class="btn" id="bM" role="button" aria-label="Abrir teléfono">📱<i id="bdg" hidden></i></div><div class="btn" id="bA" role="button" aria-label="Acción">Acción</div><div class="btn" id="bR" role="button" aria-label="Correr">Correr</div><div id="gp" hidden></div><div id="cqcBar" hidden><button id="cqcJ" aria-label="Golpe rápido">👊</button><button id="cqcH" aria-label="Golpe fuerte">💥</button><button id="cqcB" aria-label="Bloquear">🛡️</button><button id="cqcD" aria-label="Esquivar">💨</button></div><div class="btn rc" id="cL" role="button" aria-label="Girar izquierda">◀</div><div class="btn rc" id="cR" role="button" aria-label="Girar derecha">▶</div><div class="btn rc" id="cA" role="button" aria-label="Acelerar">Acelerar</div><div class="btn rc" id="cB" role="button" aria-label="Frenar">Frenar</div><div class="btn rc" id="cK" role="button" aria-label="Encender motor">🔑</div><div class="btn rc" id="cU" role="button" aria-label="Subir marcha">▲</div><div class="btn rc" id="cD" role="button" aria-label="Bajar marcha">▼</div>
+<div id="js" role="slider" aria-label="Joystick de movimiento"><div id="kn"></div></div>
+<div id="scrim" hidden></div>
+<div id="dlg" role="dialog" aria-modal="true" hidden><div id="pbar"><span id="pnet">CERO-TEL 4G</span><span id="pclk"></span></div><div id="dh"><div id="dt"></div><button id="dx" type="button" aria-label="Cerrar">✕</button></div><div id="tabs" hidden></div><div id="dbody"><canvas id="mm" width="280" height="280" hidden></canvas><div id="dm"></div><div id="dv" hidden></div></div><div id="do"></div></div>
+<script src="js/01-state.js"></script>
+<script src="js/02-world.js"></script>
+<script src="js/03-systems.js"></script>
+<script src="js/04-floors.js"></script>
+<script src="js/05-city.js"></script>
+<script src="js/06-ui.js"></script>
+<script src="js/07-render.js"></script>
+<script src="js/08-main.js"></script>
+<script src="js/09-missions.js"></script>
+<script src="js/10-huella.js"></script>
+<script src="js/11-eco.js"></script>
+<script src="js/12-city-alive.js"></script>
+<script src="js/13-campaign-full.js"></script>
+</body></html>

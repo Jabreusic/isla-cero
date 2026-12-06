@@ -1,0 +1,159 @@
+// ISLA CERO — 05: 53 NPCs ambientales, bahías, tráfico, semáforos, ciudad procedural, hitos y props
+// ---------- Barrio denso: casas, cables, regueros, vida ----------
+const AM=[{t:'sit',x:-6.3,z:-16,c:'#8338ec',fx:1,say:'¡Cierro! Dominó.',night:1},{t:'sit',x:-3.9,z:-16,c:'#fb5607',fx:-1,say:'Tú siempre haces trampa.',night:1},{t:'sit',x:5.2,z:14,c:'#ff006e',fx:-1,say:'¿Y la luz, otra vez?'},{t:'sit',x:5.2,z:21,c:'#3a86ff',fx:-1,say:'Ta caro todo, compadre.'},{t:'stand',x:-5.4,z:20,c:'#ffbe0b',fx:1,say:'Esa ropa no se seca nunca.'},{t:'cart',x:-20,z:1.2,pts:[[-20,1.2],[20,-1.2]],sp:.7,int:240,c:'#06d6a0',say:'¡Frío frío, hay fría!'},{t:'kid',x:10,z:-18,pts:[[8,-18],[14,-17],[10,-20.5]],sp:2,int:30,c:'#ffd166',say:'¡Pásala!'},{t:'stand',x:13,z:-25.2,c:'#d00000',fx:-1,say:'¡Hoy sale el 27, mi amor!',clerk:1,h0:8,h1:20},{t:'stand',x:-20.7,z:-22,c:'#14213d',fx:1,say:'Aquí se resuelve todo, mano.',night:1},{t:'stand',x:-20.2,z:-19.5,c:'#ef233c',fx:-1,say:'Ssst... ¿qué buscas?',night:1},{t:'sit',x:20.3,z:22,c:'#4361ee',fx:1,say:'Esta calle no sale en el mapa.',night:1},{t:'dog',x:-6,z:6,pts:[[-6,6],[-9,18],[6,10],[-2,-12],[-8,-4]],sp:1.4,int:45,c:'#a47148',night:1},
+{t:'stand',x:-10.3,z:9.4,c:'#b56576',fx:-1,say:'Alquiler puntual: $60 la semana.',clerk:1,h0:6,h1:22},
+{t:'stand',x:-12.4,z:-23.7,c:'#f77f00',fx:1,say:'¡Hay mangú caliente y fría!',clerk:1,h0:6,h1:23},
+{t:'stand',x:13,z:12.2,c:'#0096c7',fx:1,say:'Tres pesos y agua tibia.',clerk:1,h0:5.5,h1:22},
+{t:'stand',x:-15,z:-90.6,c:'#1e3a8a',fx:1,say:'Consorcio Cero: un futuro mejor.',clerk:1,h0:7,h1:19},
+{t:'stand',x:15,z:-90.5,c:'#334155',fx:1,say:'Siguiente en la fila, por favor.',clerk:1,h0:7.5,h1:18},
+{t:'stand',x:-15,z:-66.3,c:'#0369a1',fx:1,say:'Latte de autor a veintidós pesos.',clerk:1,h0:7,h1:21},
+{t:'stand',x:89,z:-15.8,c:'#c2410c',fx:1,say:'Mueve esas cajas que zarpa el barco.',clerk:1,h0:5,h1:19},
+{t:'stand',x:61,z:-14.3,c:'#9a3412',fx:1,say:'Plato obrero bien servido.',clerk:1,h0:5.5,h1:21},
+{t:'stand',x:84,z:-66.1,c:'#0891b2',fx:1,say:'¡Coco frío y música frente al mar!',clerk:1,h0:9,h1:23.5},
+{t:'stand',x:50,z:-15.3,c:'#dc2626',fx:1,say:'¿Regular, premium o aire a las gomas?',clerk:1,h0:6,h1:23},
+{t:'stand',x:32,z:-89.3,c:'#0284c7',fx:1,say:'Aceite, bidón y aire aquí mismo.',clerk:1,h0:6,h1:23},
+{t:'stand',x:-10,z:-82,pts:[[-10,-82],[-11,-61]],sp:1.5,int:90,c:'#1e293b',fx:1,say:'Si llego tarde me descuentan el día.'},
+{t:'stand',x:-11,z:-83.5,c:'#0f172a',fx:1,say:'Zona monitoreada por Consorcio Cero.'},
+{t:'stand',x:-11,z:-60,pts:[[-11,-60],[8,-61]],sp:1.4,int:110,c:'#334155',fx:1,say:'Un café $22 y todavía tengo sueño.'},
+{t:'stand',x:-7,z:-70,pts:[[-7,-70],[17,-70]],sp:1.9,int:80,c:'#0284c7',fx:1,say:'Sobres urgentes para la Torre.'},
+{t:'stand',x:-24,z:-60.5,c:'#e11d48',fx:1,say:'¡El agua y la luz no son un lujo!'},
+{t:'stand',x:84,z:-9,pts:[[84,-9],[95,-9]],sp:1.4,int:85,c:'#ea580c',fx:1,say:'Otro contenedor sin manifiesto.'},
+{t:'stand',x:95,z:-19,pts:[[95,-19],[95,5]],sp:1.5,int:100,c:'#d97706',fx:-1,say:'Este puerto no para ni de noche.'},
+{t:'stand',x:58,z:-7,pts:[[58,-7],[63,8]],sp:1.3,int:95,c:'#57534e',fx:1,say:'La gasolina subió otra vez.'},
+{t:'stand',x:92,z:10,c:'#1d4ed8',fx:-1,say:'El carguero trae piezas atrasadas.'},
+{t:'stand',x:83,z:-20,pts:[[83,-20],[93,-20]],sp:1.3,int:105,c:'#334155',fx:1,say:'Todo tiene su sello... o su precio.'},
+{t:'stand',x:95,z:-54,pts:[[95,-54],[95,-72]],sp:1.2,int:95,c:'#fb7185',fx:-1,say:'OMG, this beach is paradise!'},
+{t:'stand',x:94,z:-88,pts:[[94,-88],[94,-102]],sp:1.2,int:95,c:'#38bdf8',fx:-1,say:'Where is the VIP yacht?'},
+{t:'cart',x:90,z:-52,pts:[[90,-52],[90,-94]],sp:.85,int:150,c:'#10b981',fx:1,say:'¡Coco frío, agua de coco!'},
+{t:'stand',x:56,z:-83,pts:[[56,-83],[66,-83]],sp:1.4,int:90,c:'#f59e0b',fx:1,say:'Doce horas de pie y sin propina.'},
+{t:'stand',x:80,z:-60,pts:[[80,-60],[88,-60]],sp:1.3,int:85,c:'#a855f7',fx:1,say:'¡Esta noche revienta Playa Oasis!',night:1},
+{t:'stand',x:15,z:-66.3,c:'#1e3a8a',fx:1,say:'Orden, vigilancia y tarifas oficiales.',clerk:1,h0:0,h1:24},
+{t:'stand',x:30.2,z:-66.3,c:'#f8fafc',fx:1,say:'¿Seguro médico o tarjeta de crédito?',clerk:1,h0:0,h1:24},
+{t:'stand',x:-25,z:8.9,c:'#059669',fx:1,say:'Aquí se cura con hierbas, sin deudas.',clerk:1,h0:6.5,h1:22},
+{t:'stand',x:26,z:-11.5,c:'#5b21b6',fx:1,say:'Trae mercancía y no hagas preguntas.',clerk:1,h0:8,h1:23},
+{t:'stand',x:60,z:-66,c:'#be185d',fx:1,say:'Hagan juego, señores. La casa nunca pierde.',clerk:1,h0:10,h1:24},
+{t:'stand',x:48,z:11.6,c:'#0284c7',fx:1,say:'Presión VIP para Costa Dorada, órdenes de arriba.',clerk:1,h0:0,h1:24},
+{t:'stand',x:-18,z:-50.2,c:'#4338ca',fx:1,say:'Sin título y cursos, el Consorcio paga migajas.',clerk:1,h0:7,h1:21},
+{t:'stand',x:19.4,z:-50.3,c:'#92400e',fx:1,say:'Falta un sello azul, vuelva el jueves.',clerk:1,h0:8,h1:18},
+{t:'stand',x:8.2,z:23.4,c:'#ea580c',fx:-1,say:'¡Chimi caliente, con todo menos rebaja!',night:1},
+{t:'stand',x:-22,z:16,c:'#0284c7',fx:1,say:'Otro día cargando agua en cubetas...'},
+{t:'kid',x:-26,z:26.5,pts:[[-27.5,26],[-24.5,27],[-26,28.5]],sp:1.9,int:25,c:'#f97316',say:'¡Tira de tres, mano!'},
+{t:'stand',x:15,z:-43.5,c:'#e11d48',fx:1,say:'¡Alcalde, basta de obras fantasma!'},
+{t:'sit',x:-22,z:-62,c:'#78350f',fx:1,say:'¡Brillo de zapatos a cinco pesos!'},
+{t:'stand',x:79,z:16,pts:[[78,16],[85,16]],sp:1.3,int:90,c:'#1e293b',fx:1,say:'Zona industrial: casco obligatorio.'},
+{t:'stand',x:95,z:-70,pts:[[94,-70],[95,-76]],sp:1.2,int:85,c:'#ef4444',fx:-1,say:'Mar calmado hoy en Costa Dorada.'},
+{t:'stand',x:26,z:20.2,c:'#0f766e',fx:1,say:'Aquí en la Cooperativa no te ahogamos con comisiones.',clerk:1,h0:7.5,h1:18.5},
+{t:'stand',x:13,z:22.1,c:'#db2777',fx:1,say:'¡Corte limpio, barba perfilada y lentes finos!',clerk:1,h0:8,h1:21},
+{t:'stand',x:-26,z:-25.9,c:'#ea580c',fx:1,say:'¡Aquí cuidando tu negocio, jefe!',clerk:1,h0:7,h1:22,bizEmp:1}];
+const AMN=['Don Pancho','Nando','Tía Nena','Compay Luis','Doña Ñeña','Heladero','Junior','Doña Mireya','El Flaco','Pelao','Abuela Chela','Perro callejero','Doña Lourdes, casera','Tito, colmadero','Don Félix','Elena, recepción','Rubén, cajero','Nico, barista','Capataz Ramón','Doña Clara','Beto, bartender','Don Nico, bombero','Jairo, bombero','Lic. Méndez','Guardia Consorcio','Valeria, ejecutiva','Braulio, mensajero','Activista Marisol','Estibador Cheo','Estibador Kiko','Camionero Papo','Mecánico Naval','Inspector Aduana','Turista Sarah','Turista Hans','Coquero Chicho','Mesero Ricky','DJ Sammy','Sargento Ortiz','Dra. Salcedo','Doña Milagros','El Gato, empeñero','Crupier Renata','Ing. Valdés','Prof. Elena Ríos','Secretaria Magaly','Chimi-Man Wilkin','Doña Mela','Brayan','Manifestante Lucía','Don Chucho, lustrabotas','Vigilante Portuario','Salvavidas Karla','Doña Elsa, cajera','Barbero Eddy','Júnior, tu empleado'];
+AM.forEach((a,i)=>{a.k=i<21?i+20:300+i;a.vis=1;a.mv=0;a.fx=a.fx||1;a.fm='f';a.n=AMN[i]||'Vecino';a.d=a.t==='dog'?'Un perro flaco te olfatea.':`${a.n} te mira. «${a.say}»`;a.o=a.t==='dog'?()=>[['Acariciar',()=>{H('g',1);return 'El perro mueve la cola. Hoy tiene un amigo.'}]]:()=>gen(a)});
+const KC=[[-4,7],[9,-5]],PR=[{x:-5.1,z:-16,t:5,r:0}],PO=[],WR=[];
+NP.forEach(n=>n.pts.forEach(q=>KC.push(q)));AM.forEach(a=>{KC.push([a.x,a.z]);(a.pts||[]).forEach(q=>KC.push(q))});PALM.forEach(q=>KC.push(q));
+B.filter(b=>b.o||b.int).forEach(b=>{const fz=b.z+b.d/2+2.5;KC.push([b.x,fz],[b.x-b.w/2,fz],[b.x+b.w/2,fz])});
+const ALY=[[-22,-34,-19.4,-12],[19,10,21.6,35],[-34,17,-15,19.6],[16,-35,35,-32.4]];
+ALY.forEach(a=>{for(let i=0;i<14;i++)PR.push({x:a[0]+RN()*(a[2]-a[0]),z:a[1]+RN()*(a[3]-a[1]),t:RN()*5|0,r:RN()});const hz=a[2]-a[0]>a[3]-a[1];for(let i=0;i<4;i++){if(hz){const t=a[0]+(i+.5)*(a[2]-a[0])/4;WR.push([t,3.4,a[1]-.2,t,3.4,a[3]+.2,.5,1])}else{const t=a[1]+(i+.5)*(a[3]-a[1])/4;WR.push([a[0]-.2,3.4,t,a[2]+.2,3.4,t,.5,1])}}});
+const PK=[
+{x:-8.2,z:-5.4,ax:'x',dir:-1,lane:{ax:'x',c:0},bId:'rosa',door:[-13,-8.8],n:'Colmado de Rosa'},
+{x:10.5,z:-5.4,ax:'x',dir:1,lane:{ax:'x',c:0},bId:'taller',door:[13,-8.8],n:'Taller de Chino'},
+{x:-8.2,z:5.6,ax:'x',dir:-1,lane:{ax:'x',c:0},bId:'cuarto',door:[-13,12.2],n:'Casa de cuartos'},
+{x:8.5,z:5.6,ax:'x',dir:1,lane:{ax:'x',c:0},bId:'ducha',door:[13,12.2],n:'Ducha pública'},
+{x:6.1,z:-22,ax:'z',dir:-1,lane:{ax:'z',c:0},bId:'banca',door:[13,-23.2],n:'Banca de Lotería'},
+{x:-9.5,z:-81.6,ax:'x',dir:-1,lane:{ax:'x',c:-76},bId:'consorcio',door:[-15,-86.5],n:'Torre Consorcio Cero'},
+{x:9.5,z:-81.6,ax:'x',dir:1,lane:{ax:'x',c:-76},bId:'banco',door:[15,-86.5],n:'Banco de Cero'},
+{x:-9.5,z:-70.4,ax:'x',dir:-1,lane:{ax:'x',c:-76},bId:'cafe',door:[-15,-63.2],n:'Café Cristal'},
+{x:84,z:-5.4,ax:'x',dir:1,lane:{ax:'x',c:0},bId:'puerto',door:[89,-11.5],n:'Almacén del Puerto'},
+{x:64,z:-5.4,ax:'x',dir:-1,lane:{ax:'x',c:0},bId:'cantina',door:[61,-11],n:'Cantina del Muelle'},
+{x:66,z:5.6,ax:'x',dir:-1,lane:{ax:'x',c:0},bId:null,door:[62,16.5],n:'Depósito de Combustible'},
+{x:64,z:-81.6,ax:'x',dir:-1,lane:{ax:'x',c:-76},bId:'hotel',door:[60,-87.5],n:'Hotel Sol Dorado'},
+{x:84,z:-70.4,ax:'x',dir:1,lane:{ax:'x',c:-76},bId:'oasis',door:[84,-63],n:'Bar Playa Oasis'},
+{x:50,z:-5.4,ax:'x',dir:1,lane:{ax:'x',c:0},bId:'gas1',door:[50,-11],n:'Bomba Cero-Oil'},
+{x:32,z:-81.6,ax:'x',dir:1,lane:{ax:'x',c:-76},bId:'gas2',door:[32,-85],n:'Estación Sol-Gas'},
+{x:15,z:-70.4,ax:'x',dir:1,lane:{ax:'x',c:-76},bId:'comisaria',door:[15,-62.5],n:'Comisaría Metropolitana'},
+{x:31,z:-70.4,ax:'x',dir:1,lane:{ax:'x',c:-76},bId:'clinica',door:[31,-62.5],n:'Clínica Consorcio Cero'},
+{x:-24,z:5.6,ax:'x',dir:-1,lane:{ax:'x',c:0},bId:'botica',door:[-25,12.5],n:'Botica Doña Milagros'},
+{x:26,z:-5.4,ax:'x',dir:1,lane:{ax:'x',c:0},bId:'pawn',door:[26,-7.5],n:'Empeño El Gato'},
+{x:60,z:-70.4,ax:'x',dir:1,lane:{ax:'x',c:-76},bId:'casino',door:[60,-60.8],n:'Casino Sol Dorado'},
+{x:48,z:5.6,ax:'x',dir:1,lane:{ax:'x',c:0},bId:'planta',door:[48,16.2],n:'Planta Cero-Agua y Luz'},
+{x:-6.1,z:-48,ax:'z',dir:1,lane:{ax:'z',c:0},bId:'academia',door:[-18,-44.8],n:'Instituto Técnico Cero'},
+{x:6.1,z:-48,ax:'z',dir:-1,lane:{ax:'z',c:0},bId:'ayuntamiento',door:[20,-44.8],n:'Ayuntamiento de Isla Cero'},
+{x:6.1,z:22,ax:'z',dir:1,lane:{ax:'z',c:0},bId:'coop',door:[26,25.2],n:'Cooperativa Popular del Sur'},
+{x:-6.1,z:-24,ax:'z',dir:-1,lane:{ax:'z',c:0},bId:'mybiz',door:[-26,-21],n:'Local Emprendimiento'},
+{x:6.1,z:24,ax:'z',dir:1,lane:{ax:'z',c:0},bId:'barber',door:[13,27],n:'Barbería Corte Cero'}];
+buildUBoxes();
+function pickPk(v){const pool=v.t==='truck'?PK.filter(q=>q.bId==='puerto'||q.bId==='rosa'||q.bId==='cantina'||!q.bId):v.t==='bus'?PK.filter(q=>q.bId==='hotel'||q.bId==='banco'||q.bId==='cuarto'):PK;const free=pool.filter(q=>!q.occ&&q!==v.lastPk);const list=free.length?free:pool;return list[Math.random()*list.length|0]}
+const TR=[];
+[[0,1,-108,36],[0,-1,-108,36],[76,1,-108,36],[76,-1,-108,36]].forEach(([laneX,dir],k)=>{for(let j=0;j<4;j++){const mo=j%2===1,t=mo?'moto':k===0&&j===2?'bus':k===2&&j===2?'truck':'car',v={ax:'z',dir,t,c:['#e63946','#ffbe0b','#06d6a0','#3a86ff','#fb5607','#8338ec','#f8fafc'][RN()*7|0],laneC:laneX,off:laneX+dir*(mo?2.4:1.2),pos:-104+j*36+RN()*8,mn:-110,mx:36,v:0,sp:mo?9.5:7,len:t==='bus'?7:t==='truck'?6:mo?1.9:3.8,wd:t==='bus'?2.3:t==='truck'?2.1:mo?.6:1.7,hold:0,wait:0,st:'drive',k:60+TR.length};v.x=v.off;v.z=v.pos;v.pkGoal=pickPk(v);TR.push(v)}});
+[[0,1,-36,102],[0,-1,-36,102],[-76,1,-36,102],[-76,-1,-36,102]].forEach(([laneZ,dir],k)=>{for(let j=0;j<4;j++){const mo=j%2===1,t=mo?'moto':k===1&&j===2?'truck':k===2&&j===2?'bus':'car',v={ax:'x',dir,t,c:['#e63946','#ffbe0b','#06d6a0','#3a86ff','#fb5607','#0284c7','#e2e8f0'][RN()*7|0],laneC:laneZ,off:laneZ+dir*(mo?2.4:1.2),pos:-32+j*34+RN()*8,mn:-36,mx:102,v:0,sp:mo?9.5:7,len:t==='bus'?7:t==='truck'?6:mo?1.9:3.8,wd:t==='bus'?2.3:t==='truck'?2.1:mo?.6:1.7,hold:0,wait:0,st:'drive',k:60+TR.length};v.z=v.off;v.x=v.pos;v.pkGoal=pickPk(v);TR.push(v)}});
+// Patrullas de la Policía Metropolitana y Ambulancia Consorcio en circulación + conductores locos (~12%)
+TR.forEach(v=>{v.loco=(v.t==='moto'?RN()<.22:RN()<.08)?1:0});
+[TR[0],TR[8],TR[24]].forEach(v=>{if(v){v.cop=1;v.loco=0;v.t='car';v.len=3.9;v.wd=1.75;v.c='#f8fafc';v.sp=8}});
+if(TR[28]){TR[28].amb=1;TR[28].loco=0;TR[28].t='truck';TR[28].len=5.2;TR[28].wd=2;TR[28].c='#f8fafc';TR[28].sp=7.6}
+// Semáforos 3D en los 4 cruces principales
+const ICS=[[0,0,0],[0,-76,5],[76,0,10],[76,-76,15]],TL=[];
+ICS.forEach(([ix,iz,off])=>{TL.push({x:ix-4.3,z:iz-4.3,ix,iz,ax:'z',off},{x:ix+4.3,z:iz+4.3,ix,iz,ax:'x',off})});
+function tlPhase(ix,iz,ax){if(BLK)return 'off';const ic=ICS.find(q=>q[0]===ix&&q[1]===iz),off=ic?ic[2]:0,cy=(tm+off)%20;
+  if(ax==='z')return cy<8?'g':cy<10?'y':'r';return cy>=10&&cy<18?'g':cy>=18?'y':'r'}
+const PAL=['#e76f51','#f4a261','#2a9d8f','#e9c46a','#9b5de5','#00bbf9','#f15bb5','#8ac926','#ff924c','#c1121f','#48cae4','#fee440'];
+const PALC=['#64748b','#475569','#3b82f6','#0284c7','#94a3b8','#cbd5e1','#334155','#38bdf8'];
+const PALI=['#78716c','#57534e','#9a3412','#b45309','#52525b','#64748b','#7f1d1d'];
+const PALP=['#f59e0b','#fbbf24','#06b6d4','#22d3ee','#fb7185','#fde047','#f97316','#38bdf8'];
+// Barrio Sur procedural houses
+for(let gx=-35;gx<=35;gx+=4.2)for(let gz=-35;gz<=35;gz+=4.2){const w=3+RN()*2.2,d=2.8+RN()*2,h=2+RN()*2.3,x=gx+(RN()-.5)*1.2,z=gz+(RN()-.5)*1.2;
+if(Math.abs(x)-w/2<5.4||Math.abs(z)-d/2<5.4||Math.abs(x)+w/2>37||Math.abs(z)+d/2>37)continue;
+if(ALY.some(a=>x-w/2<a[2]+.3&&x+w/2>a[0]-.3&&z-d/2<a[3]+.3&&z+d/2>a[1]-.3)||FP.some(c=>x-w/2-.2<c[2]&&x+w/2+.2>c[0]&&z-d/2-.2<c[3]&&z+d/2+.2>c[1])||KC.some(q=>Math.abs(q[0]-x)<w/2+1.6&&Math.abs(q[1]-z)<d/2+1.6))continue;bld(x,z,w,d,h,PAL[RN()*PAL.length|0]);const q=B[B.length-1];if(RN()<.45){q.f2=1;q.h+=2.3}if(RN()<.2)q.sg=['Se alquila','Hielo','Peluquería','Dulces','Recargas','Se vende','Yuca y ñame','Pica pollo'][RN()*8|0]}
+// Hitos 3D por distrito (fuente central, contenedores, grúa, carguero, yate)
+const LM=[
+  {t:'fountain',x:-26,z:-64,w:4.4,d:4.4,sol:1},
+  {t:'cont',x:99,z:-26,w:3.2,d:6.2,c1:'#dc2626',c2:'#2563eb',sol:1},
+  {t:'cont',x:99,z:-19,w:3.2,d:6.2,c1:'#d97706',c2:'#059669',sol:1},
+  {t:'cont',x:99,z:12,w:3.2,d:6.2,c1:'#2563eb',c2:'#dc2626',sol:1},
+  {t:'crane',x:102,z:-15.5,w:2.6,d:2.6,sol:1},
+  {t:'ship',x:114,z:-18,w:7,d:18,sol:0},
+  {t:'yacht',x:114,z:-76,w:4.8,d:11,sol:0},
+  {t:'watertower',x:41.5,z:13,w:3.2,d:3.2,sol:1},
+  {t:'hoop',x:-26,z:24,w:1.8,d:1.2,sol:1},
+  {t:'billboard',x:-9,z:-34,w:5.6,d:1.2,sol:1},
+  {t:'kiosk',x:8,z:22,w:2.8,d:1.8,sol:1},
+  {t:'statue',x:11.5,z:-48,w:2.4,d:2.4,sol:1},
+  {t:'busstop',x:-5.5,z:-70,w:1.6,d:3.8,sol:1},
+  {t:'silo',x:80,z:22,w:5.4,d:3.4,sol:1},
+  {t:'lifeguard',x:96,z:-72,w:2.4,d:2.4,sol:1},
+  {t:'stage',x:88,z:-82,w:5.2,d:3.6,sol:1}
+];
+LM.forEach(m=>{if(m.sol){const r=[m.x-m.w/2,m.z-m.d/2,m.x+m.w/2,m.z+m.d/2];FP.push(r);CO.push(r)}});
+// Escenas cotidianas y mobiliario por distrito (tinacos, tendederos, farolas, tambores, malecón)
+[[-22,-64],[-30,-64],[-26,-60],[-26,-68],[-6,-58],[6,-58],[-6,-92],[6,-92]].forEach(([bx,bz])=>PR.push({x:bx,z:bz,t:8,r:RN()}));
+for(let z=-103;z<=-45;z+=8.5)PR.push({x:99.2+(RN()-.5)*2.2,z,t:9,r:RN()});
+[[-21,15],[-17,-12],[18,-15],[-7,24],[16,18]].forEach(([tx,tz])=>PR.push({x:tx,z:tz,t:10,r:RN()})); // Tinacos azules comunitarios en Barrio Sur
+[[-24,20],[-16,26],[24,20]].forEach(([cx2,cz2])=>PR.push({x:cx2,z:cz2,t:11,r:RN()})); // Tendederos de ropa en patios
+[[10,-52],[26,-52],[-10,-52],[-22,-70],[8,-70],[24,-70]].forEach(([lx,lz])=>PR.push({x:lx,z:lz,t:12,r:RN()})); // Farolas ornamentales en Ciudad
+[[74,16],[86,20],[94,-10],[68,-14],[56,16]].forEach(([dx,dz])=>PR.push({x:dx,z:dz,t:13,r:RN()})); // Tambores y conos industriales
+[[91,-56],[91,-68],[91,-80],[91,-92],[52,-96]].forEach(([mx,mz])=>PR.push({x:mx,z:mz,t:14,r:RN()})); // Maceteros iluminados Costa Dorada
+// Distrito Central towers
+for(let gx=-34;gx<=34;gx+=9.5)for(let gz=-108;gz<=-42;gz+=9.5){const w=5.2+RN()*2.8,d=4.4+RN()*2.2,h=6+RN()*6.5,x=gx+(RN()-.5)*1.5,z=gz+(RN()-.5)*1.5;
+if(Math.abs(x)-w/2<5.6||Math.abs(z+76)-d/2<5.6||x-w/2<-36.5||x+w/2>36.5||z-d/2<-110.5||z+d/2>-39.5)continue;
+if(FP.some(c=>x-w/2-.8<c[2]&&x+w/2+.8>c[0]&&z-d/2-.8<c[3]&&z+d/2+.8>c[1])||KC.some(q=>Math.abs(q[0]-x)<w/2+1.2&&Math.abs(q[1]-z)<d/2+1.2))continue;bld(x,z,w,d,h,PALC[RN()*PALC.length|0],null,null,null,null,'ciudad')}
+// Zona Industrial warehouses & port containers
+for(let gx=42;gx<=98;gx+=10)for(let gz=-34;gz<=34;gz+=10){const w=5.5+RN()*2.8,d=4.4+RN()*2,h=3.2+RN()*2.8,x=gx+(RN()-.5)*1.4,z=gz+(RN()-.5)*1.4;
+if(Math.abs(x-76)-w/2<5.6||Math.abs(z)-d/2<5.6||x-w/2<39.5||x+w/2>95.5||z-d/2<-36.5||z+d/2>36.5)continue;
+if(FP.some(c=>x-w/2-.8<c[2]&&x+w/2+.8>c[0]&&z-d/2-.8<c[3]&&z+d/2+.8>c[1])||KC.some(q=>Math.abs(q[0]-x)<w/2+1.2&&Math.abs(q[1]-z)<d/2+1.2))continue;bld(x,z,w,d,h,PALI[RN()*PALI.length|0],null,null,null,null,'puerto')}
+// Costa Dorada resorts & beach umbrellas (beach sand at x:92..106)
+for(let gx=42;gx<=86;gx+=9.5)for(let gz=-108;gz<=-42;gz+=9.5){const w=5.2+RN()*2.8,d=4.4+RN()*2.2,h=4.5+RN()*5,x=gx+(RN()-.5)*1.4,z=gz+(RN()-.5)*1.4;
+if(Math.abs(x-76)-w/2<5.6||Math.abs(z+76)-d/2<5.6||x-w/2<39.5||x+w/2>88.5||z-d/2<-110.5||z+d/2>-39.5)continue;
+if(FP.some(c=>x-w/2-.8<c[2]&&x+w/2+.8>c[0]&&z-d/2-.8<c[3]&&z+d/2+.8>c[1])||KC.some(q=>Math.abs(q[0]-x)<w/2+1.2&&Math.abs(q[1]-z)<d/2+1.2))continue;bld(x,z,w,d,h,PALP[RN()*PALP.length|0],null,null,null,null,'playa')}
+for(let z=-106;z<=-44;z+=6.5){PR.push({x:96.5+(RN()-.5)*3,z,t:7,r:RN()})}
+// Non-walkable surrounding city skyline blocks (West, North, South — NO abrupt water cutoff!)
+for(let z=-124;z<=52;z+=8.5){const isC=z<-38;bld(-44-(RN()*5),z,6+RN()*3,5+RN()*2,isC?7+RN()*6:3.5+RN()*3,(isC?PALC:PAL)[RN()*6|0],null,null,null,null,isC?'ciudad':'barrio',1);bld(-55,z+3,7,6,isC?10+RN()*6:5+RN()*3,(isC?PALC:PAL)[RN()*6|0],null,null,null,null,isC?'ciudad':'barrio',1)}
+for(let x=-46;x<=98;x+=9){const isP=x>=38;bld(x,-119-(RN()*4),6.5+RN()*2.5,5.5,isP?5.5+RN()*4:8+RN()*7,(isP?PALP:PALC)[RN()*6|0],null,null,null,null,isP?'playa':'ciudad',1);bld(x+4,-130,7.5,6,isP?7+RN()*4:11+RN()*6,(isP?PALP:PALC)[RN()*6|0],null,null,null,null,isP?'playa':'ciudad',1)}
+for(let x=-46;x<=98;x+=9){const isI=x>=38;bld(x,44+(RN()*4),6.5+RN()*2.5,5.5,isI?4+RN()*3:3.5+RN()*3,(isI?PALI:PAL)[RN()*6|0],null,null,null,null,isI?'puerto':'barrio',1);bld(x+4,54,7.5,6,isI?5.5+RN()*3:5+RN()*3,(isI?PALI:PAL)[RN()*6|0],null,null,null,null,isI?'puerto':'barrio',1)}
+// Urban roadwork barricades at non-walkable avenue ends
+[[-37,0],[-37,-76],[0,-111],[0,37],[76,-111],[76,37]].forEach(([bx,bz])=>{PR.push({x:bx,z:bz,t:6,r:0})});
+const ts=[-33,-25,-17,-9,7,15,23,31];
+for(const s of[-4.7,4.7])ts.forEach((t,i)=>{PO.push([s,t,RN()],[t,s,RN()]);if(i){const u=ts[i-1];for(const hh of[5.7,5.2])WR.push([s,hh,u,s,hh,t,.35],[u,hh,s,t,hh,s,.35])}});
+for(const t of[-25,-9,15,31])WR.push([-4.7,5.4,t,4.7,5.4,t,.5],[t,5.4,-4.7,t,5.4,4.7,.5]);
+for(let z=-106;z<=-44;z+=14)PO.push([-4.7,z,.2],[4.7,z,.2],[71.3,z,.2],[80.7,z,.2]);
+for(let x=44;x<=98;x+=14)PO.push([x,-4.7,.2],[x,4.7,.2],[x,-80.7,.2],[x,-71.3,.2]);
+B.forEach(b=>{if(b.bg||b.sty!=='barrio'||b.r<.12)return;let q=null,bd=11;PO.forEach(o=>{const d=Math.hypot(o[0]-b.x,o[1]-b.z);if(d<bd){bd=d;q=o}});if(q)WR.push([q[0],5.3,q[1],b.x,b.h+.5,b.z+b.d/2,.3])});
+for(let i=0;i<110;i++){let x,z;const b=B[RN()*Math.min(57,B.length)|0];if(RN()<.65){x=b.x+(RN()-.5)*(b.w+2);z=b.z+b.d/2+.7+RN()*1.5}else{x=(RN()-.5)*72;z=(RN()-.5)*72}
+if(Math.abs(x)>37||Math.abs(z)>37||FP.some(c=>x>c[0]-.3&&x<c[2]+.3&&z>c[1]-.3&&z<c[3]+.3))continue;if((Math.abs(x)<3.8||Math.abs(z)<3.8)&&RN()<.7)continue;PR.push({x,z,t:RN()*5|0,r:RN()})}
+
