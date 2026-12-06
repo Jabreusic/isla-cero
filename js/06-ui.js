@@ -42,6 +42,7 @@ function faint(){if(cur)closeDlg();if(riding){vel=0;riding=null}
 function tick(dm,md){S.t+=dm;if(S.t>=360&&S.t-dm<360)toast('Un gallo canta. Amanece en Barrio Sur.');if(S.t>=1200&&S.t-dm<1200)toast('Suena el reguetón en los colmados.');
 const rainOut=(S.ev==='tormenta'||RAIN>.35)&&!inBld&&!upFloor&&!md&&!S.inv.includes('paraguas');
 if(typeof viceTick==='function')viceTick(dm);
+if(typeof envTick==='function')envTick(dm,md);
 S.h=Math.max(0,S.h-(md==='sleep'?.02:.06)*dm);
 if(md!=='sleep'&&md!=='work'){const er=(S.h<20?.08:.04)+(rainOut?.025:0)+(S.ill?.022:0);S.e=Math.max(0,S.e-er*dm);S.y=Math.max(0,S.y-(.03+(rainOut?.03:0))*dm);
   if(!S.ill&&tm>illCd&&((rainOut&&Math.random()<dm*.0025)||(S.y<18&&Math.random()<dm*.002))){S.ill='fiebre';illCd=tm+90;toast('🤒 Cogiste fiebre por la humedad/higiene. Pasa por la Botica o la Clínica.')}}
@@ -442,7 +443,7 @@ function mv(e){const r=js.getBoundingClientRect();let dx=(e.clientX-r.left-r.wid
 js.addEventListener('pointerdown',e=>{jid=e.pointerId;js.setPointerCapture(jid);mv(e)});js.addEventListener('pointermove',e=>{if(e.pointerId===jid)mv(e)});
 const up=e=>{if(e.pointerId===jid){jid=null;jv={x:0,y:0};kn.style.transform=''}};js.addEventListener('pointerup',up);js.addEventListener('pointercancel',up);
 $('bR').addEventListener('pointerdown',()=>run=true);$('bR').addEventListener('pointerup',()=>run=false);$('bR').addEventListener('pointercancel',()=>run=false);
-const BIZ_HOURS={rosa:[6,22],nuevo:[6,22],botica:[7,22],cafe:[7,22],cantina:[10,25],oasis:[8,23],heladeria:[8,22],comedor:[7,21],boutique:[8,21],barber:[8,21],mybiz:[7,22],casino:[12,26],taller:[6,19],ferreteria:[6,19],puerto:[5,19],planta:[6,20],banco:[7.5,18.5],coop:[7.5,18.5],ayuntamiento:[8,18],consorcio:[7,19],pawn:[8,21],academia:[7,21],galeria:[8,20]};
+const BIZ_HOURS={rosa:[6,22],nuevo:[6,22],botica:[7,22],cafe:[7,22],cantina:[10,26],oasis:[8,26],heladeria:[8,22],comedor:[7,21],boutique:[8,21],barber:[8,21],mybiz:[7,22],casino:[12,28],drink_sur:[18,28],club_vip:[19,28],taller:[6,19],ferreteria:[6,19],puerto:[5,19],planta:[6,20],banco:[7.5,18.5],coop:[7.5,18.5],ayuntamiento:[8,18],consorcio:[7,19],pawn:[8,21],academia:[7,21],galeria:[8,20]};
 function isShopOwner(o,b){if(!o||!b||!b.int)return false;if(b.int.st&&b.int.st.some(s=>s.seller===o.n))return true;return !!(o.clerk&&o.hx!==undefined&&bldAt(o.hx,o.hz,.6)===b)}
 function bldClosed(b){if(!b||!b.int)return false;if((b.forcedUntil&&b.forcedUntil>tm)||(b.ownerPass&&b.ownerPass>tm))return false;const hr=BIZ_HOURS[b.int.id];if(!hr)return false;const h=S.t/60;if(hr[1]>24)return !(h>=hr[0]||h<(hr[1]-24));return h<hr[0]||h>=hr[1]}
 function closedDoorDlg(b){const hr=BIZ_HOURS[b.int.id]||[7,20],hStr=`${String(Math.floor(hr[0])).padStart(2,'0')}:${hr[0]%1?'30':'00'}–${String(Math.floor(hr[1]%24)).padStart(2,'0')}:${hr[1]%1?'30':'00'}`;
@@ -619,7 +620,7 @@ if(i===10){if(h<8||h>=23)return{vis:0};return{vis:1,x:95.5,z:ph?-64:-82}}
 return{vis:1,x:n.px,z:n.pz}}
 function schedAM(a,h,i){if(a.t==='dog')return{vis:1};
 if(a.bizEmp){a.say=S.biz&&S.biz.type&&S.biz.emp?'¡Aquí cuidando tu negocio, jefe!':'¿Quieres abrir tu propio negocio? ¡Aquí se alquila!';return{vis:h>=a.h0&&h<a.h1,x:a.hx,z:a.hz}}
-if(a.clerk)return{vis:h>=a.h0&&h<a.h1,x:a.hx,z:a.hz};
+if(a.clerk){const ok=a.h1>24?(h>=a.h0||h<(a.h1-24)):(h>=a.h0&&h<a.h1);return{vis:ok,x:a.hx,z:a.hz}}
 if(i===0||i===1){if(h<6.5||h>=23)return{vis:0};if(h<10.5)return{vis:1,x:i===0?-12.2:-10.8,z:-6.1,sit:0};return{vis:1,x:a.hx,z:a.hz,sit:1}}
 if(i===2||i===3){if(h<7||h>=21.5)return{vis:0};if(h>=8&&h<10.5)return{vis:1,x:i===2?-12.8:-12.2,z:i===2?-8.9:-21.1,sit:0};return{vis:1,x:a.hx,z:a.hz,sit:1}}
 if(i===4){if(h<6||h>=20.5)return{vis:0};if(h>=12&&h<16)return{vis:1,x:-8.8,z:14.8};return{vis:1,x:a.hx,z:a.hz}}

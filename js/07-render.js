@@ -674,7 +674,7 @@ fev-=dt;if(fev<0){fev=70+Math.random()*60;const a=AM[8],b=AM[9],s0=[a.say,b.say]
 if(S.ev==='tormenta')rainT=1;else{wxCd-=dt;if(wxCd<0){if(rainT>0){rainT=0;wxCd=70+Math.random()*60;toast('☀️ Escampa la lluvia en Isla Cero.')}else{rainT=Math.random()<.35?.95:.55;wxCd=28+Math.random()*25;toast(rainT>.8?'⛈️ ¡Cae un aguacero tropical!':'🌧️ Empieza a lloviznar en la isla.');wit(['¡Ay, se me moja la ropa!','¡Tremendo aguacero!','¡A buscar techo!'])}}}
 RAIN+=(rainT-RAIN)*Math.min(1,dt*.6);flash=Math.max(0,flash-dt*2.2);
 if(RAIN>.75&&Math.random()<dt*.06){flash=.85;toast('⚡ ¡Relámpago sobre Isla Cero!')}
-gtTick();blkTick(dt);sectorTick(dt);copTick(dt);ambTick();npcCrimeTick(dt)}
+gtTick();blkTick(dt);sectorTick(dt);copTick(dt);ambTick();npcCrimeTick(dt);if(typeof nightCoroTick==='function')nightCoroTick(dt)}
 function limbF(u,sx,y,st,l,wd,col,shoe){const fwd=st>0,sc=1+st*.18,lift=Math.max(0,-st)*.14;ctx.save();ctx.translate(sx*u,(y-lift)*u);
 ctx.fillStyle=fwd?col:sh(col,.8);ctx.beginPath();ctx.roundRect?ctx.roundRect(-wd*u/2,0,wd*u,l*sc*u,wd*u*.4):ctx.rect(-wd*u/2,0,wd*u,l*sc*u);ctx.fill();ctx.stroke();
 if(shoe){ctx.fillStyle=fwd?shoe:sh(shoe,.82);ctx.beginPath();ctx.roundRect?ctx.roundRect(-wd*u*.58,(l*sc-.11)*u,wd*u*1.16,.15*u,.05*u):ctx.rect(-wd*u*.58,(l*sc-.11)*u,wd*u*1.16,.15*u);ctx.fill();ctx.stroke();ctx.fillStyle='#fff';ctx.fillRect(-wd*u*.56,(l*sc+.01)*u,wd*u*1.12,.032*u)}ctx.restore()}

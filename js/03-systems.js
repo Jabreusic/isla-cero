@@ -575,6 +575,7 @@ function vehModDlg(kSel){const k=kSel||ownKey()||(S.car?'car':S.moto?'moto':null
     if(S.moto&&S.car)ops.push([`Cambiar a ${k==='car'?'Moto':'Carro'}`,()=>{vehModDlg(k==='car'?'moto':'car');return ''}]);
     if(!st.turbo)ops.push([`🔥 Instalar Motor Turbo ($${tCost} · +25% velocidad)`,()=>{toast(modVeh(k,'turbo',1,tCost));vehModDlg(k);return ''}]);
     if(!st.alarm)ops.push([`🚨 Instalar Alarma Antirrobo ($${aCost} · protege tu vehículo)`,()=>{toast(modVeh(k,'alarm',1,aCost));vehModDlg(k);return ''}]);
+    if(typeof soundModDlg==='function')ops.push([`🔊 Equipo de Sonido / Chipeo (${typeof SOUND_LVLS!=='undefined'?SOUND_LVLS[st.sound||0].n:'Nivel '+(st.sound||0)})`,()=>{soundModDlg(k);return ''}]);
     VEH_PAINTS.forEach(([hex,nm])=>ops.push([`🎨 Pintar ${nm} ($${pCost})`,()=>{toast(modVeh(k,'col',hex,pCost));vehModDlg(k);return ''}]));
     return ops}};
   show(o,body,html)}

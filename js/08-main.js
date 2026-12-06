@@ -29,6 +29,14 @@ parts.sort((a,b)=>(a.layer-b.layer)||(a.zc-b.zc)||(b.dx-a.dx)).forEach(it=>bxl(m
 if((NT||BLK||v===riding)&&v.st!=='parked'){const hl1=T3(m,L/2+.1,.58,-hw+.25),hl2=T3(m,L/2+.1,.58,hw-.25);if(hl1)GL.push([hl1[0],hl1[1],s*2.6,'rgba(255,246,190,.42)']);if(hl2)GL.push([hl2[0],hl2[1],s*2.6,'rgba(255,246,190,.42)'])}
 if((v===riding&&(IN.b||K.s||K.arrowdown))||(v.st==='drive'&&v.v<.4)){const bl1=T3(m,-L/2-.06,.58,-hw+.25),bl2=T3(m,-L/2-.06,.58,hw-.25);if(bl1)GL.push([bl1[0],bl1[1],s*1.5,'rgba(239,68,68,.55)']);if(bl2)GL.push([bl2[0],bl2[1],s*1.5,'rgba(239,68,68,.55)'])}
 if(v===riding&&S.vs&&S.vs[v.t]&&S.vs[v.t].turbo&&Math.abs(vel)>6){const exP=T3(m,-L/2-.18,.34,0);if(exP)GL.push([exP[0],exP[1],s*1.6,'rgba(56,189,248,.75)'])}
+const sndLv=v.chipeo?4:(v.veh&&S.vs&&S.vs[v.t]?S.vs[v.t].sound||0:0),sndOn=v.chipeo||(v.veh&&S.vs&&S.vs[v.t]&&S.vs[v.t].musicOn);
+if(!bus&&!tk&&sndLv>=2){
+  // Cajón de bocinas / chipeo 3D montado sobre el capó del carro
+  bxl(m,L*.16,L*.44,-hw*.68,hw*.68,.84,1.16,'#0f172a');
+  const pu=sndOn?(1+Math.sin(tm*18)*.16):1;
+  [-hw*.36,0,hw*.36].forEach((wy,wi)=>{if(sndLv<3&&wi===1)return;const spP=T3(m,L*.45,1.0,wy);if(spP){ctx.fillStyle='#1e293b';ctx.beginPath();ctx.arc(spP[0],spP[1],Math.max(2,.14*s*pu),0,7);ctx.fill();ctx.stroke();ctx.fillStyle=sndLv>=4?'#a855f7':'#facc15';ctx.beginPath();ctx.arc(spP[0],spP[1],Math.max(1,.06*s*pu),0,7);ctx.fill()}});
+  if(sndOn){const wp=T3(m,L*.3,1.28,0);if(wp){const rW=(.35+((tm*2.8)%1)*(.35+sndLv*.25))*s;ctx.strokeStyle=sndLv>=4?'rgba(168,85,247,.75)':'rgba(56,189,248,.65)';ctx.lineWidth=Math.max(1.2,s*.05);ctx.beginPath();ctx.arc(wp[0],wp[1],rW,Math.PI*1.15,Math.PI*1.85);ctx.stroke();GL.push([wp[0],wp[1],s*(1.4+sndLv*.45),sndLv>=4?'rgba(168,85,247,.5)':'rgba(56,189,248,.38)'])}}
+}
 const r=bus?.45:tk?.4:.34;if(v.ax==='x')[-1,1].forEach(a=>whl(m,a*(L/2-.85),hw,r,s));else{const u=(L/2-.85)*v.dir;[-hw,hw].forEach(w=>whl(m,u,w,r,s))}
 if(v.cop){const bl=T3(m,-.1,1.48,0);if(bl){const al=S.wanted>0||S.ev==='redada'||v.wait>2,on=Math.sin(tm*18)>0;ctx.fillStyle=on?'#ef4444':'#3b82f6';ctx.fillRect(bl[0]-.28*s,bl[1]-.1*s,.56*s,.18*s);ctx.strokeRect(bl[0]-.28*s,bl[1]-.1*s,.56*s,.18*s);if(al)GL.push([bl[0],bl[1],s*2.8,on?'rgba(239,68,68,.55)':'rgba(59,130,246,.55)'])}}
 if(v.amb){const cr=T3(m,-.8,1.9,hw+.04);if(cr){ctx.fillStyle='#ef4444';ctx.fillRect(cr[0]-.08*s,cr[1]-.24*s,.16*s,.48*s);ctx.fillRect(cr[0]-.24*s,cr[1]-.08*s,.48*s,.16*s)}const bl=T3(m,L/2-.85,2.4,0);if(bl){const on=Math.sin(tm*16)>0;ctx.fillStyle=on?'#ef4444':'#ffffff';ctx.beginPath();ctx.arc(bl[0],bl[1],.22*s,0,7);ctx.fill();ctx.stroke();GL.push([bl[0],bl[1],s*2.8,on?'rgba(239,68,68,.55)':'rgba(255,255,255,.45)'])}}
@@ -92,6 +100,7 @@ else if(id==='banca'){wr(b.x-1.6,1.35,3.2,1.25,'#1b4332');const tp=PJ(b.x,2,z0);
 else if(id==='ducha'){for(let iy=.4;iy<h-.2;iy+=.65){const l0=PJ(x0,iy,z0),l1=PJ(x1,iy,z0);if(l0&&l1){ctx.strokeStyle='rgba(72,202,228,.35)';ctx.beginPath();ctx.moveTo(l0[0],l0[1]);ctx.lineTo(l1[0],l1[1]);ctx.stroke()}}ctx.strokeStyle=OL;for(const sx of[b.x-1.4,b.x+1.4]){wr(sx-.06,1.1,.12,1.4,'#94a3b8');wr(sx-.25,2.35,.5,.16,'#cbd5e1')}}
 else if(id==='mybiz'||id==='barber'||id==='boutique'||id==='galeria'){wr(b.x-2.4,2,4.8,.85,id==='barber'||id==='boutique'?'#be185d':id==='galeria'?'#4338ca':'#c2410c');for(let ix=x0+.6;ix<x1-.7;ix+=1.2)wr(ix,1.1,.5,.7,id==='barber'?'#bae6fd':id==='boutique'?'#fbcfe8':'#fde68a')}
 else if(id==='comedor'||id==='heladeria'||id==='ferreteria'||id==='dispensario'){wr(b.x-2.2,2.1,4.4,.75,id==='dispensario'?'#0f766e':id==='ferreteria'?'#a16207':id==='heladeria'?'#0891b2':'#0369a1');for(let ix=x0+.6;ix<x1-.7;ix+=1.1)wr(ix,1.15,.45,.55,id==='ferreteria'?'#fbbf24':'#bae6fd')}
+else if(id==='drink_sur'||id==='club_vip'){wr(b.x-2.8,2.2,5.6,.85,id==='club_vip'?'#be185d':'#7e22ce');for(let ix=x0+.6;ix<x1-.7;ix+=1.2)wr(ix,1.2,.45,.65,((ix*10|0)%2)?'#38bdf8':'#f472b6')}
 else if(id==='consorcio'||id==='banco'||id==='cafe'||id==='coop'){wr(x0+.6,1.4,b.w-1.2,Math.min(h-2,3.4),night?'#0f172a':'#bae6fd');wr(b.x-2.2,Math.min(h-.9,3.2),4.4,.75,id==='consorcio'?'#0284c7':id==='coop'?'#0f766e':'#1e293b')}
 else if(id==='puerto'||id==='cantina'){wr(x0+.5,1.2,b.w-1,1.6,'#78716c');wr(b.x-1.8,2.9,3.6,.6,'#f4c430')}
 else if(id==='hotel'||id==='oasis'){wr(x0+.7,1.4,b.w-1.4,2.2,night?'#164e63':'#38bdf8');wr(b.x-1.8,Math.min(h-1,3.2),3.6,.7,'#f59e0b')}
@@ -221,6 +230,7 @@ for(const t of TL)if(vis(t.x,t.z))L.push([t.z,()=>drawTL(t)]);
 const vehZ=v=>{const zx=v.ax==='z',hz=(zx?(v.len||(v.t==='car'?3.8:1.9)):(v.wd||(v.t==='car'?1.7:.6)))/2;return v.z+hz*.42};
 if(BLK_EV&&BLK_EV.truck&&vis(BLK_EV.truck.x,BLK_EV.truck.z))L.push([vehZ(BLK_EV.truck),()=>{const tv=BLK_EV.truck,a=P(tv.x,tv.z);if(a&&a[2]>2)dTR3(tv,a[0],a[1],a[2])}]);
 if(AMB_EV&&AMB_EV.truck&&vis(AMB_EV.truck.x,AMB_EV.truck.z))L.push([vehZ(AMB_EV.truck),()=>{const tv=AMB_EV.truck,a=P(tv.x,tv.z);if(a&&a[2]>2)dTR3(tv,a[0],a[1],a[2])}]);
+if(typeof NOISE_EV!=='undefined'&&NOISE_EV&&NOISE_EV.car&&vis(NOISE_EV.car.x,NOISE_EV.car.z))L.push([vehZ(NOISE_EV.car),()=>{const tv=NOISE_EV.car,a=P(tv.x,tv.z);if(a&&a[2]>2)dTR3(tv,a[0],a[1],a[2])}]);
 for(const w of WR)if(vis((w[0]+w[3])/2,(w[2]+w[5])/2))L.push([(w[2]+w[5])/2,()=>wire(w,P)]);
 for(const q of PD)if(vis(q.x,q.z)&&!hid(q)){L.push([q.z,()=>{const a=P(q.x,q.z);if(a)sprite(q.c,a[0],a[1],a[2]*inS(q.x,q.z),q.k,q.mv,q.fx,0,q.sht>tm,q.at>tm?q.aa:undefined,q.bk,q.fm)}]);if(q.sht>tm)L.push([q.z+.01,()=>{const a=P(q.x,q.z);if(a)bub(q.sh,a[0],a[1]-3.3*a[2],a[2])}])}
 for(const v of TR)if(vis(v.x,v.z))L.push([vehZ(v),()=>{const a=P(v.x,v.z);if(a&&a[2]>2&&a[0]>-80&&a[0]<SW+80)dTR3(v,a[0],a[1],a[2])}]);
@@ -281,7 +291,7 @@ tgt=cur||riding?null:near();$('bA').textContent=riding?'Bajar':tgt?(tgt.veh?(tgt
 const txt=S.jail>0?`🚔 Bajo custodia (${S.jail}h) — Paga fianza, llama a un contacto o trabaja en celda`:S.wanted>0?`🚨 Buscado por Policía (Nv.${S.wanted}) — Escóndete en callejón o local`:S.inj?`🩹 Herido (${S.inj}) — Ve a Botica de Doña Milagros o Clínica Consorcio`:S.ill?`🤒 Con ${S.ill} — Pasa por la Botica de Barrio Sur o Clínica`:S.task?`🎯 ${S.task.t} (+$${S.task.pay})`:S.bill>0?`⚡ Recibo Consorcio Cero pendiente: $${S.bill} (abre 📱)`:((S.d-1)%7===4&&S.debt>0&&S.paidW<40)?`⚠️ Viernes de cobro: abona $40 a Mikey`:S.y<25?`🧼 Higiene baja: pasa por la Ducha pública o compra jabón a Yeyo`:!S.job?`🔧 Entra al Taller de Chino y pide trabajo`:S.rent<S.d?`🏠 Junta $60 para alquilar tu cuarto en Casa de cuartos`:'';
 ob.hidden=!txt;if(txt)ob.textContent=txt}
 draw();const hh=Math.floor(S.t/60),mm=Math.floor(S.t%60),wI=BLK?'⚡':RAIN>.25?'🌧️':(hh<6||hh>=19)?'🌙':(hh>=17)?'🌅':'☀️';
-$('mo').textContent=`💵 $${S.m}`;$('ti').textContent=`${wI} ${dayN()} ${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}`;$('de').textContent=S.wanted>0?`🚨 Nv.${S.wanted} · $${S.fines}`:riding&&riding.t!=='bici'?`⛽ ${Math.round(S[FK(riding)])}% · $${S.debt}`:`📍 ${upFloor?upFloor.n.split('·')[0].trim():DINFO[curDist].n.split(' ')[0]} · $${S.debt}`;
+$('mo').textContent=`💵 $${S.m}`;$('ti').textContent=`${wI} ${S.env&&S.env.temp?S.env.temp+'°C ':''}${dayN()} ${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}`;$('de').textContent=S.wanted>0?`🚨 Nv.${S.wanted} · $${S.fines}`:riding&&riding.t!=='bici'?`⛽ ${Math.round(S[FK(riding)])}% · $${S.debt}`:`📍 ${upFloor?upFloor.n.split('·')[0].trim():DINFO[curDist].n.split(' ')[0]} · $${S.debt}`;
 $('b1').style.width=S.h+'%';$('b2').style.width=S.e+'%';$('b3').style.width=S.y+'%';$('b4').style.width=clamp(S.hp,0,100)+'%';
 [['s1',S.h],['s2',S.e],['s3',S.y],['s4',S.hp]].forEach(([id,v])=>{const el=$(id);if(el&&el.classList)el.classList.toggle('low',v<25)})}
 setInterval(save,4000);requestAnimationFrame(loop);
