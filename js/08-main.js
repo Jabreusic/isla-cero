@@ -292,7 +292,7 @@ if(!riding&&typeof HOME!=='undefined'&&tm>(typeof homeExitCooldown==='number'?ho
     }
   }
 }
-const nd=distAt(pl.x,pl.z);if(nd!==curDist){curDist=nd;toast(`📍 ${DINFO[nd].n} — ${DINFO[nd].sub}`)}}
+const nd=distAt(pl.x,pl.z);if(nd!==curDist){curDist=nd;if(typeof WORLD_EXP!=='undefined')WORLD_EXP.streamRegions(pl.x,pl.z);toast(`📍 ${(DINFO[nd]&&DINFO[nd].n)||nd} — ${(DINFO[nd]&&DINFO[nd].sub)||'Isla Cero'}`)}}
 else if((upFloor.id==='casa_bano'||upFloor.id==='casa_extra')&&tm>(typeof homeExitCooldown==='number'?homeExitCooldown:0)&&Math.abs(pl.x)<1.25&&pl.z>=3.15){homeExitCooldown=tm+1.2;exitFloor()}
 const isLand=SW>=SH,spdZoom=riding?Math.min(2.2,Math.abs(vel)*.18):0;
 const tD=isLand?(upFloor?5.3:inBld?5.6:riding?7.5+spdZoom:7.1):(upFloor?6.4:inBld?6.75:9);

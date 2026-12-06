@@ -3,10 +3,15 @@
 const cv=$('cv'),ctx=cv.getContext('2d');let SW=320,SH=560,hy=150,F=288,CH=8,D=9,gc=document.createElement('canvas'),gx=gc.getContext('2d'),img,u32;
 function getGfxCfg(){try{const r=localStorage.getItem('islacero_gfx');if(r)return Object.assign({quality:'media',display:'auto'},JSON.parse(r))}catch(e){}return{quality:'media',display:'auto'}}
 function rs(){const g=getGfxCfg(),sc={baja:.85,media:1,alta:1.45,ultra:1.85}[g.quality]||1;const vw=(typeof visualViewport!=='undefined'&&visualViewport&&visualViewport.width)||innerWidth,vh=(typeof visualViewport!=='undefined'&&visualViewport&&visualViewport.height)||innerHeight,ar=vw/Math.max(1,vh);const pc=(g.display==='pc')||(g.display==='auto'&&vw>=960&&ar>=1.25);if(document.body&&document.body.classList)document.body.classList.toggle('pc-mode',g.display==='pc');if(ar>=1||pc){SH=Math.round(260*sc);SW=clamp(Math.round(SH*ar),Math.round(320*sc),Math.round(760*sc));hy=Math.round(SH*.21);F=Math.round(SH*.78);if(D>7.2){D=7.1;CH=4.95}}else{SW=Math.round(320*sc);SH=clamp(Math.round(SW/ar),Math.round(240*sc),Math.round(720*sc));hy=Math.round(SH*.27);F=Math.min(SW,SH)*.9}cv.width=SW;cv.height=SH;gc.width=SW;gc.height=SH-hy;img=gx.createImageData(SW,SH-hy);u32=new Uint32Array(img.data.buffer)}addEventListener('resize',rs);addEventListener('orientationchange',()=>{rs();setTimeout(rs,180)});if(typeof visualViewport!=='undefined'&&visualViewport)visualViewport.addEventListener('resize',rs);rs();
-const TS=2048,WX0=-76,WZ0=-148,WSIZE=224,PPU=TS/WSIZE,tc=document.createElement('canvas');tc.width=tc.height=TS;const tg=tc.getContext('2d'),X=v=>(v-WX0)*PPU,Z=v=>(v-WZ0)*PPU,rr=(x,z,w,h)=>tg.fillRect(X(x),Z(z),w*PPU,h*PPU);
-// Base ciudad no transitable (Norte, Oeste, Sur) + Mar Caribe SOLO al Este (x >= 106)
-tg.fillStyle='#6c6e75';tg.fillRect(0,0,TS,TS);
-tg.fillStyle='#2b7da3';rr(106,-138,30,200);tg.fillStyle='#3db8c9';rr(104,-114,5,76);
+const TS=2048,WX0=-160,WZ0=-220,WSIZE=384,PPU=TS/WSIZE,tc=document.createElement('canvas');tc.width=tc.height=TS;const tg=tc.getContext('2d'),X=v=>(v-WX0)*PPU,Z=v=>(v-WZ0)*PPU,rr=(x,z,w,h)=>tg.fillRect(X(x),Z(z),w*PPU,h*PPU);
+// Base geográfica expandida de Isla Cero (Núcleo + Regiones Oeste, Norte, Sur y Costa Este)
+tg.fillStyle='#5c7a49';tg.fillRect(0,0,TS,TS);
+tg.fillStyle='#4d7c3f';rr(-160,-112,122,150); // Región Oeste: Lomas del Oeste y Valle Verde
+tg.fillStyle='#6b7280';rr(-38,-220,76,108); // Región Norte: Parque Logístico Norte
+tg.fillStyle='#d6c596';rr(38,-220,68,108); // Región Norte: Bahía Esmeralda
+tg.fillStyle='#c4a87c';rr(-38,38,76,108); // Región Sur: Ensanche Sur
+tg.fillStyle='#646970';rr(38,38,68,108); // Región Sur: Complejo Industrial Sur
+tg.fillStyle='#2b7da3';rr(106,-220,118,384);tg.fillStyle='#3db8c9';rr(104,-196,5,160);
 // Suelo por distrito
 tg.fillStyle='#c9a66b';rr(-38,-38,76,76); // Barrio Sur
 tg.fillStyle='#b3beca';rr(-38,-112,76,74); // Distrito Central
@@ -31,9 +36,10 @@ tg.fillStyle='#c28b5b';rr(89.8,-110,2.4,70);tg.fillStyle='#22d3ee';rr(48,-99,7,5
 for(let i=0;i<3200;i++){tg.fillStyle=`rgba(${70+Math.random()*40|0},50,25,.11)`;tg.fillRect(X(-38+Math.random()*76),Z(-38+Math.random()*76),2+Math.random()*5,2+Math.random()*3)}
 // Cuadrícula de manzanas en ciudad no transitable (para continuidad visual)
 tg.fillStyle='#595d66';for(let x=-62;x<100;x+=12){rr(x,-136,8,20);rr(x,41,8,18)}for(let z=-132;z<56;z+=12)rr(-62,z,20,8);
-// Avenidas principales + aceras anchas con bordillo + bahías laterales de parqueo paralelo
-tg.fillStyle='#e2d6b8';rr(-5.0,-148,10.0,224);rr(71.0,-148,10.0,224);rr(-76,-5.0,181,10.0);rr(-76,-81.0,181,10.0);
-tg.fillStyle='#4b4f5c';rr(-3.4,-148,6.8,224);rr(72.6,-148,6.8,224);rr(-76,-3.4,180,6.8);rr(-76,-79.4,180,6.8);
+// Avenidas principales + Autopista Periférica + Conexiones Regionales
+tg.fillStyle='#e2d6b8';rr(-5.0,-212,10.0,348);rr(71.0,-212,10.0,348);rr(-148,-5.0,253,10.0);rr(-148,-81.0,253,10.0);
+tg.fillStyle='#525663';rr(-148,-155,248,6.2);rr(-148,81,248,6.2);rr(-91,-196,6.2,296);
+tg.fillStyle='#4b4f5c';rr(-3.4,-212,6.8,348);rr(72.6,-212,6.8,348);rr(-148,-3.4,252,6.8);rr(-148,-79.4,252,6.8);
 // Zonas laterales de estacionamiento paralelo pintadas a los lados de las avenidas
 tg.strokeStyle='rgba(248,250,252,.72)';tg.lineWidth=1.5;
 for(let z=-104;z<32;z+=8){if(Math.abs(z)<6||Math.abs(z+76)<6)continue;tg.strokeRect(X(-4.6),Z(z),1.1*PPU,5.2*PPU);tg.strokeRect(X(3.5),Z(z),1.1*PPU,5.2*PPU)}
