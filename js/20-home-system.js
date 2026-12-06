@@ -414,6 +414,11 @@ const HOME={
       pr.value+=ex.valAdd;
       pr.powerCap+=1200;
       pr.construction=null;
+      if(typeof INTERIOR!=='undefined'){
+        INTERIOR.ensure();
+        if(ex.id==='segundo_nivel_casa')INTERIOR.addSecondLevel(propId);
+        else INTERIOR.addExpansionRoom(propId,ex.room.n,ex.room.w,ex.room.d,ex.kind);
+      }
       news(`¡Ampliación terminada! ${pr.n} ahora cuenta con ${ex.room.n}.`);
       save();
       return{completed:true,room:ex.room};

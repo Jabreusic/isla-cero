@@ -1,0 +1,515 @@
+// ISLA CERO — 21: INTERIOR WORLD SYSTEM — Arquitectura Interior Modular, Variaciones por Categoría,
+// Estilos Decorativos, Validación de Circulación, Personalización Estructural y Evolución Persistente
+
+const INTERIOR_STYLES={
+  moderno:{id:'moderno',n:'Moderno',wallCol:'#f1f5f9',floorCol:'#cbd5e1',trimCol:'#334155',light:'LED neutro',clutter:0.1,wear:0.05},
+  tradicional:{id:'tradicional',n:'Tradicional Caribeño',wallCol:'#fef3c7',floorCol:'#d6a77a',trimCol:'#92400e',light:'Cálida',clutter:0.25,wear:0.2},
+  economico:{id:'economico',n:'Económico',wallCol:'#e7e5e4',floorCol:'#a8a29e',trimCol:'#78716c',light:'Bombilla básica',clutter:0.35,wear:0.35},
+  industrial:{id:'industrial',n:'Industrial',wallCol:'#cbd5e1',floorCol:'#64748b',trimCol:'#1e293b',light:'Tubos fluorescentes',clutter:0.3,wear:0.25},
+  comercial:{id:'comercial',n:'Comercial',wallCol:'#fff7ed',floorCol:'#e2e8f0',trimCol:'#ea580c',light:'Blanca brillante',clutter:0.2,wear:0.15},
+  familiar:{id:'familiar',n:'Familiar',wallCol:'#fef9c3',floorCol:'#c28b5b',trimCol:'#b45309',light:'Cálida hogareña',clutter:0.4,wear:0.22},
+  minimalista:{id:'minimalista',n:'Minimalista',wallCol:'#ffffff',floorCol:'#e5e7eb',trimCol:'#0f172a',light:'Indirecta',clutter:0.05,wear:0.02},
+  deteriorado:{id:'deteriorado',n:'Deteriorado',wallCol:'#d6d3d1',floorCol:'#78716c',trimCol:'#44403c',light:'Parpadeante',clutter:0.75,wear:0.75},
+  remodelado:{id:'remodelado',n:'Remodelado',wallCol:'#ecfeff',floorCol:'#bae6fd',trimCol:'#0369a1',light:'LED cálido',clutter:0.12,wear:0.05},
+  lujo:{id:'lujo',n:'Lujo VIP',wallCol:'#f8fafc',floorCol:'#334155',trimCol:'#d97706',light:'Arquitectónica cálida',clutter:0.04,wear:0.01}
+};
+
+// Plantillas arquitectónicas diferenciadas (dimensiones, zonas, paredes estructurales/divisorias, puertas, ventanas y mobiliario funcional)
+const INTERIOR_ARCHETYPES={
+  // --- VIVIENDAS (múltiples tipos con topologías totalmente distintas) ---
+  viv_estudio:{
+    cat:'vivienda',sub:'Apartamento Estudio',style:'economico',w:10,d:8,levels:1,
+    rooms:[
+      {id:'ambiente_unico',n:'Sala-Cocina-Dormitorio Integrado',x:0,z:0,w:7,d:8,zone:'living'},
+      {id:'bano',n:'Baño Compacto',x:7,z:0,w:3,d:5,zone:'bath'},
+      {id:'entrada',n:'Acceso',x:7,z:5,w:3,d:3,zone:'entry'}
+    ],
+    walls:[{id:'w1',x1:7,z1:0,x2:7,z2:5,structural:false}],
+    doors:[{from:'ambiente_unico',to:'bano',x:7,z:2},{from:'ambiente_unico',to:'entrada',x:7,z:6}],
+    furniture:[
+      {k:'bed',n:'Cama individual',room:'ambiente_unico',x:1,z:1,func:'sleep'},
+      {k:'stove',n:'Cocineta integrada',room:'ambiente_unico',x:4,z:1,func:'cook'},
+      {k:'shower',n:'Ducha',room:'bano',x:8,z:1,func:'wash'}
+    ]
+  },
+  viv_casa_tradicional:{
+    cat:'vivienda',sub:'Casa Tradicional Caribeña',style:'tradicional',w:16,d:12,levels:1,
+    rooms:[
+      {id:'galeria',n:'Galería Frontal',x:0,z:9,w:16,d:3,zone:'entry'},
+      {id:'sala_comedor',n:'Sala y Comedor',x:0,z:4,w:9,d:5,zone:'living'},
+      {id:'cocina',n:'Cocina Independiente',x:9,z:4,w:7,d:5,zone:'kitchen'},
+      {id:'hab1',n:'Dormitorio Principal',x:0,z:0,w:6,d:4,zone:'bedroom'},
+      {id:'bano',n:'Baño Privado',x:6,z:0,w:4,d:4,zone:'bath'},
+      {id:'patio',n:'Patio Trasero y Lavadero',x:10,z:0,w:6,d:4,zone:'yard'}
+    ],
+    walls:[
+      {id:'w_ext_gal',x1:0,z1:9,x2:16,z2:9,structural:true},
+      {id:'w_kit',x1:9,z1:4,x2:9,z2:9,structural:false},
+      {id:'w_hab',x1:6,z1:0,x2:6,z2:4,structural:false}
+    ],
+    doors:[
+      {from:'galeria',to:'sala_comedor',x:4,z:9},{from:'sala_comedor',to:'cocina',x:9,z:6},
+      {from:'sala_comedor',to:'hab1',x:3,z:4},{from:'sala_comedor',to:'bano',x:7,z:4},
+      {from:'cocina',to:'patio',x:12,z:4}
+    ],
+    furniture:[
+      {k:'sofa',n:'Sofá familiar',room:'sala_comedor',x:2,z:5,func:'rest'},
+      {k:'table',n:'Comedor de madera',room:'sala_comedor',x:6,z:6,func:'eat'},
+      {k:'stove',n:'Estufa y despensa',room:'cocina',x:11,z:5,func:'cook'},
+      {k:'bed',n:'Cama matrimonial',room:'hab1',x:1,z:1,func:'sleep'},
+      {k:'shower',n:'Ducha privada',room:'bano',x:7,z:1,func:'wash'}
+    ]
+  },
+  viv_lujo_2niv:{
+    cat:'vivienda',sub:'Residencia de Lujo (2 Niveles)',style:'lujo',w:20,d:14,levels:2,
+    rooms:[
+      {id:'vestibulo',n:'Vestíbulo Panorámico',x:0,z:10,w:12,d:4,zone:'entry'},
+      {id:'gran_sala',n:'Gran Sala de Estar',x:0,z:4,w:10,d:6,zone:'living'},
+      {id:'cocina_gourmet',n:'Cocina Gourmet con Isla',x:10,z:4,w:10,d:6,zone:'kitchen'},
+      {id:'oficina',n:'Oficina Ejecutiva',x:12,z:10,w:8,d:4,zone:'office'},
+      {id:'suite',n:'Suite Master (Nivel 2)',x:0,z:0,w:8,d:4,zone:'bedroom'},
+      {id:'bano_spa',n:'Baño Spa VIP (Nivel 2)',x:8,z:0,w:5,d:4,zone:'bath'},
+      {id:'terraza',n:'Terraza con Vista al Caribe',x:13,z:0,w:7,d:4,zone:'yard'}
+    ],
+    walls:[
+      {id:'w_struct_main',x1:10,z1:4,x2:10,z2:10,structural:true},
+      {id:'w_ofc',x1:12,z1:10,x2:12,z2:14,structural:false}
+    ],
+    doors:[
+      {from:'vestibulo',to:'gran_sala',x:5,z:10},{from:'vestibulo',to:'oficina',x:12,z:12},
+      {from:'gran_sala',to:'cocina_gourmet',x:10,z:7},{from:'gran_sala',to:'suite',x:4,z:4},
+      {from:'suite',to:'bano_spa',x:8,z:2},{from:'cocina_gourmet',to:'terraza',x:15,z:4}
+    ],
+    furniture:[
+      {k:'sofa',n:'Sala de diseñador',room:'gran_sala',x:3,z:6,func:'rest'},
+      {k:'tv',n:'Smart TV 65"',room:'gran_sala',x:1,z:5,func:'entertain'},
+      {k:'fridge',n:'Nevera doble puerta',room:'cocina_gourmet',x:16,z:5,func:'store_food'},
+      {k:'desk',n:'Escritorio ejecutivo',room:'oficina',x:15,z:11,func:'work'},
+      {k:'bed',n:'Cama King VIP',room:'suite',x:2,z:1,func:'sleep'},
+      {k:'shower',n:'Jacuzzi Spa',room:'bano_spa',x:9,z:1,func:'wash'}
+    ]
+  },
+
+  // --- TRES VARIACIONES DISTINTAS DE COLMADO (nunca iguales!) ---
+  colmado_pequeno_frontal:{
+    cat:'colmado',sub:'Colmado Pequeño · Mostrador Frontal',style:'tradicional',w:11,d:9,levels:1,
+    rooms:[
+      {id:'atencion',n:'Área de Atención Frontal',x:0,z:5,w:11,d:4,zone:'sales'},
+      {id:'mostrador_z',n:'Mostrador y Caja',x:0,z:2,w:7,d:3,zone:'counter'},
+      {id:'neveras_z',n:'Zona de 2 Neveras',x:7,z:2,w:4,d:3,zone:'cold'},
+      {id:'almacen',n:'Almacén Reducido',x:0,z:0,w:11,d:2,zone:'storage'}
+    ],
+    walls:[{id:'w_alm',x1:0,z1:2,x2:11,z2:2,structural:false}],
+    doors:[{from:'atencion',to:'mostrador_z',x:3,z:5},{from:'atencion',to:'neveras_z',x:8,z:5},{from:'mostrador_z',to:'almacen',x:2,z:2}],
+    furniture:[
+      {k:'counter',n:'Mostrador frontal',room:'mostrador_z',x:2,z:3,func:'sell'},
+      {k:'fridge',n:'Nevera de bebidas #1',room:'neveras_z',x:8,z:3,func:'cold'},
+      {k:'shelf',n:'Estiba de sacos',room:'almacen',x:4,z:0,func:'stock'}
+    ]
+  },
+  colmado_pasillos_amplio:{
+    cat:'colmado',sub:'Colmado Amplio · Distribución en Pasillos',style:'comercial',w:16,d:11,levels:1,
+    rooms:[
+      {id:'pasillos',n:'Pasillos de Autoservicio',x:0,z:4,w:10,d:7,zone:'sales'},
+      {id:'bebidas',n:'Área de Bebidas y Neveras Laterales',x:10,z:4,w:6,d:7,zone:'cold'},
+      {id:'caja',n:'Zona de Caja Rápida',x:0,z:0,w:6,d:4,zone:'counter'},
+      {id:'almacen_ind',n:'Almacén Independiente y Recepción',x:6,z:0,w:10,d:4,zone:'storage'}
+    ],
+    walls:[{id:'w_alm2',x1:6,z1:0,x2:6,z2:4,structural:false},{id:'w_back',x1:6,z1:4,x2:16,z2:4,structural:true}],
+    doors:[{from:'pasillos',to:'bebidas',x:10,z:7},{from:'pasillos',to:'caja',x:3,z:4},{from:'caja',to:'almacen_ind',x:6,z:2}],
+    furniture:[
+      {k:'shelf',n:'Góndolas en pasillos',room:'pasillos',x:3,z:6,func:'display'},
+      {k:'fridge',n:'Batería de neveras laterales',room:'bebidas',x:13,z:6,func:'cold'},
+      {k:'counter',n:'Caja con lector',room:'caja',x:2,z:1,func:'sell'},
+      {k:'crates',n:'Recepción de proveedores',room:'almacen_ind',x:11,z:1,func:'stock'}
+    ]
+  },
+  colmado_esquina_familiar:{
+    cat:'colmado',sub:'Colmado Familiar · Mostrador en Esquina',style:'familiar',w:12,d:10,levels:1,
+    rooms:[
+      {id:'entrada_esq',n:'Entrada Esquinera y Coro',x:0,z:5,w:6,d:5,zone:'sales'},
+      {id:'mostrador_esq',n:'Mostrador en Esquina',x:6,z:5,w:6,d:5,zone:'counter'},
+      {id:'trastienda',n:'Mercancía Acumulada e Improvisada',x:0,z:0,w:8,d:5,zone:'storage'},
+      {id:'rincon_fam',n:'Rincón Familiar Trasero',x:8,z:0,w:4,d:5,zone:'rest'}
+    ],
+    walls:[{id:'w_fam',x1:8,z1:0,x2:8,z2:5,structural:false}],
+    doors:[{from:'entrada_esq',to:'mostrador_esq',x:6,z:7},{from:'entrada_esq',to:'trastienda',x:3,z:5},{from:'trastienda',to:'rincon_fam',x:8,z:2}],
+    furniture:[
+      {k:'counter',n:'Mostrador antiguo en L',room:'mostrador_esq',x:8,z:7,func:'sell'},
+      {k:'crates',n:'Cajas apiladas',room:'trastienda',x:2,z:2,func:'stock'},
+      {k:'sofa',n:'Sillón gastado familiar',room:'rincon_fam',x:9,z:2,func:'rest'}
+    ]
+  },
+
+  // --- FERRETERÍA ---
+  ferreteria:{
+    cat:'ferreteria',sub:'Ferretería y Materiales',style:'industrial',w:18,d:12,levels:1,
+    rooms:[
+      {id:'exhibicion',n:'Exhibición y Herramientas',x:0,z:5,w:10,d:7,zone:'sales'},
+      {id:'mostrador',n:'Mostrador y Despacho',x:10,z:5,w:8,d:7,zone:'counter'},
+      {id:'materiales',n:'Zona de Materiales Voluminosos',x:0,z:0,w:11,d:5,zone:'materials'},
+      {id:'almacen_ferr',n:'Almacén y Carga',x:11,z:0,w:7,d:5,zone:'storage'}
+    ],
+    walls:[{id:'w_mat',x1:11,z1:0,x2:11,z2:5,structural:true}],
+    doors:[{from:'exhibicion',to:'mostrador',x:10,z:8},{from:'exhibicion',to:'materiales',x:5,z:5},{from:'mostrador',to:'almacen_ferr',x:14,z:5}],
+    furniture:[
+      {k:'shelf',n:'Estanterías pesadas de herramientas',room:'exhibicion',x:3,z:7,func:'display'},
+      {k:'counter',n:'Mostrador de despacho',room:'mostrador',x:13,z:8,func:'sell'},
+      {k:'crates',n:'Sacos de cemento y varillas',room:'materiales',x:4,z:2,func:'stock'},
+      {k:'bench',n:'Zona de corte y carga',room:'almacen_ferr',x:14,z:2,func:'load'}
+    ]
+  },
+
+  // --- PICA POLLO ---
+  picapollo:{
+    cat:'picapollo',sub:'Pica Pollo Caribeño',style:'comercial',w:14,d:10,levels:1,
+    rooms:[
+      {id:'clientes',n:'Área de Clientes y Espera',x:0,z:6,w:14,d:4,zone:'dining'},
+      {id:'despacho',n:'Mostrador y Caja',x:0,z:3,w:6,d:3,zone:'counter'},
+      {id:'cocina_frit',n:'Cocina de Freidoras y Campana',x:6,z:3,w:8,d:3,zone:'kitchen'},
+      {id:'preparacion',n:'Preparación y Lavado',x:0,z:0,w:8,d:3,zone:'prep'},
+      {id:'frio',n:'Refrigeración y Almacén',x:8,z:0,w:6,d:3,zone:'cold'}
+    ],
+    walls:[{id:'w_coc',x1:6,z1:3,x2:6,z2:6,structural:false},{id:'w_prep',x1:8,z1:0,x2:8,z2:3,structural:false}],
+    doors:[
+      {from:'clientes',to:'despacho',x:3,z:6},{from:'despacho',to:'cocina_frit',x:6,z:4},
+      {from:'cocina_frit',to:'preparacion',x:6,z:3},{from:'preparacion',to:'frio',x:8,z:1}
+    ],
+    furniture:[
+      {k:'counter',n:'Caja y barra de despacho',room:'despacho',x:2,z:4,func:'sell'},
+      {k:'stove',n:'Freidoras industriales + campana',room:'cocina_frit',x:10,z:4,func:'cook'},
+      {k:'table',n:'Mesa inox de sazón',room:'preparacion',x:3,z:1,func:'prep'},
+      {k:'fridge',n:'Congelador de aves',room:'frio',x:11,z:1,func:'cold'}
+    ]
+  },
+
+  // --- RESTAURANTE ---
+  restaurante:{
+    cat:'restaurante',sub:'Restaurante Criollo Completo',style:'remodelado',w:20,d:13,levels:1,
+    rooms:[
+      {id:'recepcion',n:'Recepción y Barra',x:0,z:9,w:7,d:4,zone:'entry'},
+      {id:'salon_mesas',n:'Salón de Mesas',x:7,z:5,w:13,d:8,zone:'dining'},
+      {id:'cocina_rest',n:'Cocina Caliente',x:0,z:4,w:7,d:5,zone:'kitchen'},
+      {id:'prep_alm',n:'Preparación y Almacén',x:0,z:0,w:10,d:4,zone:'storage'},
+      {id:'banos_emp',n:'Baños y Área de Empleados',x:10,z:0,w:10,d:5,zone:'staff'}
+    ],
+    walls:[{id:'w_rcoc',x1:7,z1:4,x2:7,z2:9,structural:true},{id:'w_stf',x1:10,z1:0,x2:10,z2:5,structural:false}],
+    doors:[
+      {from:'recepcion',to:'salon_mesas',x:7,z:10},{from:'recepcion',to:'cocina_rest',x:3,z:9},
+      {from:'cocina_rest',to:'prep_alm',x:4,z:4},{from:'salon_mesas',to:'banos_emp',x:14,z:5}
+    ],
+    furniture:[
+      {k:'counter',n:'Recepción y caja',room:'recepcion',x:2,z:10,func:'sell'},
+      {k:'table',n:'Mesas de comensales',room:'salon_mesas',x:12,z:8,func:'eat'},
+      {k:'stove',n:'Cocina profesional',room:'cocina_rest',x:3,z:6,func:'cook'},
+      {k:'fridge',n:'Despensa refrigerada',room:'prep_alm',x:4,z:1,func:'cold'}
+    ]
+  },
+
+  // --- CENTRO TECNOLÓGICO ---
+  centro_tech:{
+    cat:'tecnologia',sub:'Centro Tecnológico y Reparaciones',style:'moderno',w:16,d:11,levels:1,
+    rooms:[
+      {id:'exhib_tech',n:'Exhibición de Equipos y Vitrinas',x:0,z:5,w:9,d:6,zone:'sales'},
+      {id:'atencion_tech',n:'Mostrador y Soporte',x:9,z:5,w:7,d:6,zone:'counter'},
+      {id:'lab_rep',n:'Laboratorio de Reparación',x:0,z:0,w:8,d:5,zone:'repair'},
+      {id:'alm_ofc',n:'Almacén de Piezas y Oficina',x:8,z:0,w:8,d:5,zone:'office'}
+    ],
+    walls:[{id:'w_lab',x1:8,z1:0,x2:8,z2:5,structural:false}],
+    doors:[{from:'exhib_tech',to:'atencion_tech',x:9,z:8},{from:'exhib_tech',to:'lab_rep',x:4,z:5},{from:'atencion_tech',to:'alm_ofc',x:12,z:5}],
+    furniture:[
+      {k:'vitrine',n:'Vitrinas de celulares y laptops',room:'exhib_tech',x:3,z:7,func:'display'},
+      {k:'counter',n:'Mostrador de diagnóstico',room:'atencion_tech',x:12,z:7,func:'sell'},
+      {k:'bench',n:'Banco electrónico y soldador',room:'lab_rep',x:3,z:2,func:'repair'},
+      {k:'desk',n:'Oficina de inventario',room:'alm_ofc',x:11,z:2,func:'admin'}
+    ]
+  },
+
+  // --- OFICINA PEQUEÑA ---
+  oficina_pequena:{
+    cat:'oficina',sub:'Oficina Administrativa Pequeña',style:'minimalista',w:13,d:9,levels:1,
+    rooms:[
+      {id:'recep_ofc',n:'Recepción',x:0,z:5,w:6,d:4,zone:'entry'},
+      {id:'espacio_abierto',n:'Área de Trabajo Abierto',x:6,z:0,w:7,d:9,zone:'office'},
+      {id:'archivo_bano',n:'Archivo y Baño',x:0,z:0,w:6,d:5,zone:'archive'}
+    ],
+    walls:[{id:'w_arc',x1:6,z1:0,x2:6,z2:5,structural:false}],
+    doors:[{from:'recep_ofc',to:'espacio_abierto',x:6,z:7},{from:'recep_ofc',to:'archivo_bano',x:3,z:5}],
+    furniture:[
+      {k:'desk',n:'Recepción',room:'recep_ofc',x:2,z:6,func:'admin'},
+      {k:'desk',n:'Puestos de oficina',room:'espacio_abierto',x:9,z:4,func:'work'},
+      {k:'shelf',n:'Archivadores',room:'archivo_bano',x:2,z:2,func:'archive'}
+    ]
+  },
+
+  // --- EMPRESA GRANDE ---
+  empresa_grande:{
+    cat:'empresa',sub:'Sede Empresarial Corporativa (2 Niveles)',style:'moderno',w:22,d:14,levels:2,
+    rooms:[
+      {id:'lobby_corp',n:'Recepción Corporativa',x:0,z:10,w:10,d:4,zone:'entry'},
+      {id:'open_office',n:'Espacio Abierto de Departamentos',x:0,z:4,w:12,d:6,zone:'office'},
+      {id:'sala_juntas',n:'Sala de Reuniones',x:12,z:8,w:10,d:6,zone:'meeting'},
+      {id:'dir_gen',n:'Oficinas Ejecutivas Individuales',x:12,z:3,w:10,d:5,zone:'exec'},
+      {id:'cuarto_tec',n:'Cuarto Técnico y Servidores',x:0,z:0,w:7,d:4,zone:'tech'},
+      {id:'area_emp',n:'Comedor de Empleados y Baños',x:7,z:0,w:8,d:4,zone:'staff'},
+      {id:'alm_corp',n:'Archivo Central y Almacén',x:15,z:0,w:7,d:3,zone:'storage'}
+    ],
+    walls:[
+      {id:'w_corp_str',x1:12,z1:3,x2:12,z2:14,structural:true},
+      {id:'w_srv',x1:7,z1:0,x2:7,z2:4,structural:true}
+    ],
+    doors:[
+      {from:'lobby_corp',to:'open_office',x:5,z:10},{from:'lobby_corp',to:'sala_juntas',x:12,z:11},
+      {from:'open_office',to:'dir_gen',x:12,z:6},{from:'open_office',to:'cuarto_tec',x:3,z:4},
+      {from:'open_office',to:'area_emp',x:9,z:4},{from:'dir_gen',to:'alm_corp',x:17,z:3}
+    ],
+    furniture:[
+      {k:'desk',n:'Recepción corporativa',room:'lobby_corp',x:4,z:11,func:'admin'},
+      {k:'desk',n:'Estaciones de trabajo',room:'open_office',x:5,z:6,func:'work'},
+      {k:'table',n:'Mesa de juntas',room:'sala_juntas',x:16,z:10,func:'meeting'},
+      {k:'server',n:'Servidores centrales',room:'cuarto_tec',x:2,z:1,func:'tech'}
+    ]
+  },
+
+  // --- ALMACÉN ---
+  almacen_industrial:{
+    cat:'almacen',sub:'Almacén Logístico y Despacho',style:'industrial',w:20,d:12,levels:1,
+    rooms:[
+      {id:'muelle_carga',n:'Área de Carga y Descarga',x:0,z:8,w:12,d:4,zone:'loading'},
+      {id:'racks',n:'Nave Principal de Estanterías',x:0,z:0,w:14,d:8,zone:'storage'},
+      {id:'control_inv',n:'Oficina de Control y Despacho',x:12,z:8,w:8,d:4,zone:'office'},
+      {id:'jaula_seg',n:'Jaula de Mercancía Valiosa',x:14,z:0,w:6,d:8,zone:'secure'}
+    ],
+    walls:[{id:'w_sec',x1:14,z1:0,x2:14,z2:8,structural:true}],
+    doors:[{from:'muelle_carga',to:'racks',x:6,z:8},{from:'muelle_carga',to:'control_inv',x:12,z:10},{from:'racks',to:'jaula_seg',x:14,z:4}],
+    furniture:[
+      {k:'crates',n:'Palets de carga',room:'muelle_carga',x:4,z:9,func:'load'},
+      {k:'shelf',n:'Racks industriales altos',room:'racks',x:5,z:3,func:'stock'},
+      {k:'desk',n:'Control de inventario',room:'control_inv',x:15,z:9,func:'admin'}
+    ]
+  },
+
+  // --- TALLER MECÁNICO ---
+  taller_mecanico:{
+    cat:'taller',sub:'Taller Mecánico y Diagnóstico',style:'industrial',w:18,d:12,levels:1,
+    rooms:[
+      {id:'bahia_rep',n:'Bahía de Reparación Vehicular',x:0,z:4,w:11,d:8,zone:'repair'},
+      {id:'maquinaria',n:'Zona de Compresor y Maquinaria',x:11,z:4,w:7,d:4,zone:'machinery'},
+      {id:'recep_taller',n:'Recepción y Oficina',x:11,z:8,w:7,d:4,zone:'office'},
+      {id:'repuestos',n:'Almacén de Repuestos y Herramientas',x:0,z:0,w:12,d:4,zone:'storage'},
+      {id:'vestuario',n:'Vestuario y Lavado',x:12,z:0,w:6,d:4,zone:'staff'}
+    ],
+    walls:[{id:'w_rep',x1:12,z1:0,x2:12,z2:4,structural:false}],
+    doors:[
+      {from:'recep_taller',to:'bahia_rep',x:11,z:10},{from:'bahia_rep',to:'maquinaria',x:11,z:6},
+      {from:'bahia_rep',to:'repuestos',x:5,z:4},{from:'maquinaria',to:'vestuario',x:14,z:4}
+    ],
+    furniture:[
+      {k:'bench',n:'Elevador y banco mecánico',room:'bahia_rep',x:4,z:7,func:'repair'},
+      {k:'machine',n:'Compresor y balanceadora',room:'maquinaria',x:14,z:5,func:'machine'},
+      {k:'shelf',n:'Estantes de repuestos',room:'repuestos',x:4,z:1,func:'stock'},
+      {k:'desk',n:'Recepción de vehículos',room:'recep_taller',x:14,z:9,func:'admin'}
+    ]
+  },
+
+  // --- INSTITUTO EDUCATIVO ---
+  instituto_educativo:{
+    cat:'educacion',sub:'Instituto Técnico y Facultad',style:'moderno',w:20,d:12,levels:1,
+    rooms:[
+      {id:'hall_acad',n:'Vestíbulo e Inscripciones',x:0,z:8,w:20,d:4,zone:'entry'},
+      {id:'aula_1',n:'Aula Teórica',x:0,z:0,w:7,d:8,zone:'classroom'},
+      {id:'taller_prac',n:'Laboratorio / Taller Práctico',x:7,z:0,w:8,d:8,zone:'lab'},
+      {id:'decanato',n:'Dirección y Archivo Académico',x:15,z:0,w:5,d:8,zone:'office'}
+    ],
+    walls:[{id:'w_a1',x1:7,z1:0,x2:7,z2:8,structural:false},{id:'w_dec',x1:15,z1:0,x2:15,z2:8,structural:true}],
+    doors:[{from:'hall_acad',to:'aula_1',x:3,z:8},{from:'hall_acad',to:'taller_prac',x:11,z:8},{from:'hall_acad',to:'decanato',x:17,z:8}],
+    furniture:[
+      {k:'desk',n:'Escritorio de inscripciones',room:'hall_acad',x:9,z:9,func:'admin'},
+      {k:'table',n:'Pupitres y pizarra',room:'aula_1',x:3,z:3,func:'study'},
+      {k:'bench',n:'Bancos de práctica técnica',room:'taller_prac',x:10,z:3,func:'practice'}
+    ]
+  }
+};
+
+const INTERIOR={
+  ensure(){
+    if(!S.interiors)S.interiors=defaultInteriors();
+    const s=S.interiors;
+    if(!s.blueprints)s.blueprints={};
+    if(!s.customMods)s.customMods={};
+    if(!s.inited)this.initWorld();
+    return s;
+  },
+
+  initWorld(){
+    const s=S.interiors;
+    s.inited=1;
+    // Instanciar los interiores clave del mundo con arquetipos ÚNICOS (eliminando homogeneidad!)
+    this.getOrCreate('cuarto_p2','viv_estudio',{owner:'Doña Lourdes',style:'economico'});
+    this.getOrCreate('casa_barrio','viv_casa_tradicional',{owner:'Jugador',style:'tradicional'});
+    this.getOrCreate('apto_ciudad','viv_lujo_2niv',{owner:'Jugador',style:'lujo'});
+    this.getOrCreate('colmado_rosa','colmado_pequeno_frontal',{owner:'Doña Rosa',style:'tradicional'});
+    this.getOrCreate('colmado_nuevo','colmado_pasillos_amplio',{owner:'Tito, colmadero',style:'comercial'});
+    this.getOrCreate('colmado_familiar','colmado_esquina_familiar',{owner:'Compay Luis',style:'familiar'});
+    this.getOrCreate('ferreteria_muelle','ferreteria',{owner:'Don Ernesto',style:'industrial'});
+    this.getOrCreate('picapollo_sur','picapollo',{owner:'Chef Marcos',style:'comercial'});
+    this.getOrCreate('restaurante_central','restaurante',{owner:'Chef Marcos',style:'remodelado'});
+    this.getOrCreate('centro_tech_cero','centro_tech',{owner:'Ing. Valdés',style:'moderno'});
+    this.getOrCreate('oficina_muni','oficina_pequena',{owner:'Ayuntamiento',style:'minimalista'});
+    this.getOrCreate('empresa_consorcio','empresa_grande',{owner:'Consorcio Cero',style:'moderno'});
+    this.getOrCreate('almacen_puerto','almacen_industrial',{owner:'Mateo, sindicalista',style:'industrial'});
+    this.getOrCreate('taller_chino','taller_mecanico',{owner:'Chino, mecánico',style:'industrial'});
+    this.getOrCreate('academia_cero','instituto_educativo',{owner:'Prof. Elena Ríos',style:'moderno'});
+    // Sincronizar colores/zonas diferenciadas en FLOORS para las 3 viviendas existentes
+    this.syncToFloors();
+  },
+
+  getOrCreate(buildingId,archetypeId,opts){
+    const s=S.interiors||(S.interiors=defaultInteriors());
+    if(s.blueprints[buildingId])return s.blueprints[buildingId];
+    const arch=INTERIOR_ARCHETYPES[archetypeId]||INTERIOR_ARCHETYPES.viv_casa_tradicional;
+    const o=opts||{};
+    const styleId=o.style||arch.style||'tradicional';
+    const st=INTERIOR_STYLES[styleId]||INTERIOR_STYLES.tradicional;
+    const bp={
+      id:buildingId,
+      archetype:archetypeId,
+      cat:arch.cat,
+      sub:arch.sub,
+      owner:o.owner||'NPC',
+      style:styleId,
+      wallCol:st.wallCol,
+      floorCol:st.floorCol,
+      w:arch.w,d:arch.d,levels:arch.levels||1,
+      rooms:arch.rooms.map(r=>Object.assign({},r)),
+      walls:arch.walls.map(w=>Object.assign({},w)),
+      doors:arch.doors.map(dr=>Object.assign({},dr)),
+      furniture:arch.furniture.map(f=>Object.assign({},f)),
+      evolutions:[]
+    };
+    s.blueprints[buildingId]=bp;
+    return bp;
+  },
+
+  // Firma estructural para verificar que dos edificios NO compartan una distribución genérica idéntica
+  layoutSignature(buildingId){
+    const bp=this.ensure().blueprints[buildingId];
+    if(!bp)return'';
+    return`${bp.w}x${bp.d}L${bp.levels}|${bp.rooms.map(r=>`${r.zone}:${r.w}x${r.d}@${r.x},${r.z}`).join(';')}|${bp.style}`;
+  },
+
+  // Validación real de accesibilidad y circulación (BFS desde la primera habitación / entrada)
+  validateCirculation(buildingId){
+    const bp=this.ensure().blueprints[buildingId];
+    if(!bp||!bp.rooms.length)return{ok:false,reachable:0,total:0};
+    const start=bp.rooms[0].id;
+    const adj={};
+    bp.rooms.forEach(r=>{adj[r.id]=[]});
+    bp.doors.forEach(dr=>{
+      if(adj[dr.from])adj[dr.from].push(dr.to);
+      if(adj[dr.to])adj[dr.to].push(dr.from);
+    });
+    const vis=new Set([start]),q=[start];
+    while(q.length){
+      const cur=q.shift();
+      (adj[cur]||[]).forEach(nx=>{if(!vis.has(nx)){vis.add(nx);q.push(nx)}});
+    }
+    // Verificar que ningún mueble salga de su habitación
+    const badFurn=bp.furniture.filter(f=>{
+      const rm=bp.rooms.find(r=>r.id===f.room);
+      return !rm||f.x<rm.x||f.x>=rm.x+rm.w||f.z<rm.z||f.z>=rm.z+rm.d;
+    });
+    return{ok:vis.size===bp.rooms.length&&badFurn.length===0,reachable:vis.size,total:bp.rooms.length,badFurn:badFurn.length};
+  },
+
+  // ---------- Personalización del Jugador (respeta paredes estructurales!) ----------
+  paintWalls(buildingId,hexCol,styleId){
+    const bp=this.ensure().blueprints[buildingId];
+    if(!bp)return{ok:false,msg:'Interior no encontrado.'};
+    bp.wallCol=hexCol||(INTERIOR_STYLES[styleId]?.wallCol)||'#fef3c7';
+    if(styleId&&INTERIOR_STYLES[styleId]){bp.style=styleId;bp.floorCol=INTERIOR_STYLES[styleId].floorCol}
+    this.syncToFloors();save();
+    return{ok:true,msg:`🎨 Paredes y estilo actualizados en ${bp.sub}.`};
+  },
+
+  demolishWall(buildingId,wallId){
+    const bp=this.ensure().blueprints[buildingId];
+    if(!bp)return{ok:false,msg:'Interior no encontrado.'};
+    const idx=bp.walls.findIndex(w=>w.id===wallId);
+    if(idx<0)return{ok:false,msg:'Pared no encontrada.'};
+    if(bp.walls[idx].structural){
+      return{ok:false,msg:'⛔ No puedes derribar una pared estructural de carga sin comprometer el edificio.'};
+    }
+    bp.walls.splice(idx,1);
+    bp.evolutions.push(`Día ${S.d}: Derribada división interior ${wallId}`);
+    save();
+    return{ok:true,msg:`🔨 División no estructural (${wallId}) derribada para ampliar el espacio abierto.`};
+  },
+
+  addExpansionRoom(buildingId,roomName,w,d,zoneType,connectToRoomId){
+    const bp=this.ensure().blueprints[buildingId];
+    if(!bp)return{ok:false,msg:'Interior no encontrado.'};
+    const rid=`exp_${bp.rooms.length}_${S.d}`;
+    const target=connectToRoomId||bp.rooms[0].id;
+    const newX=bp.w,newZ=0;
+    bp.rooms.push({id:rid,n:roomName,x:newX,z:newZ,w:w||6,d:d||6,zone:zoneType||'extra'});
+    bp.doors.push({from:target,to:rid,x:newX,z:2});
+    bp.w+=w||6;
+    bp.evolutions.push(`Día ${S.d}: Nueva área arquitectónica «${roomName}» (${w||6}×${d||6})`);
+    this.syncToFloors();save();
+    return{ok:true,roomId:rid,newWidth:bp.w};
+  },
+
+  addSecondLevel(buildingId){
+    const bp=this.ensure().blueprints[buildingId];
+    if(!bp)return{ok:false,msg:'Interior no encontrado.'};
+    if(bp.levels>=2)return{ok:false,msg:'Este edificio ya cuenta con segundo nivel.'};
+    bp.levels=2;
+    const rid=`lvl2_${S.d}`;
+    bp.rooms.push({id:rid,n:'Segundo Nivel / Planta Alta',x:0,z:bp.d,w:bp.w,d:6,zone:'level2'});
+    bp.doors.push({from:bp.rooms[0].id,to:rid,x:2,z:bp.d});
+    bp.d+=6;
+    bp.evolutions.push(`Día ${S.d}: Construcción de segundo nivel`);
+    save();
+    return{ok:true,levels:bp.levels};
+  },
+
+  // ---------- Evolución Autónoma de Interiores con el Tiempo ----------
+  evolveInterior(buildingId,eventDesc,newFurniture){
+    const bp=this.ensure().blueprints[buildingId];
+    if(!bp)return false;
+    if(newFurniture){
+      const rm=bp.rooms.find(r=>r.id===newFurniture.room)||bp.rooms[0];
+      bp.furniture.push(Object.assign({x:rm.x+1,z:rm.z+1},newFurniture,{room:rm.id}));
+    }
+    bp.evolutions.push(`Día ${S.d}: ${eventDesc}`);
+    bp.evolutions=bp.evolutions.slice(-20);
+    save();
+    return true;
+  },
+
+  dailyTick(){
+    const s=this.ensure();
+    if(s.lastDailyD===S.d)return;
+    s.lastDailyD=S.d;
+    // Conectar evolución real con BIZ_ECO (negocios prósperos añaden equipos; negocios en problemas se deterioran)
+    if(typeof BIZ_ECO!=='undefined'){
+      const rosa=BIZ_ECO.ensure().businesses.wb_rosa;
+      if(rosa&&rosa.stats.customersServed>=10&&!s.blueprints.colmado_rosa.evolutions.some(e=>e.includes('nevera'))){
+        this.evolveInterior('colmado_rosa','Instaló nueva nevera exhibidora por aumento de ventas',{k:'fridge',n:'Nevera adicional',room:'neveras_z',func:'cold'});
+      }
+    }
+  },
+
+  // Sincroniza las variaciones reales con FLOORS para que se reflejen visualmente al entrar en 3D
+  syncToFloors(){
+    if(typeof FLOORS==='undefined')return;
+    const s=S.interiors;
+    if(!s||!s.blueprints)return;
+    ['cuarto_p2','casa_barrio','apto_ciudad'].forEach(fid=>{
+      const bp=s.blueprints[fid],fl=FLOORS[fid];
+      if(!bp||!fl)return;
+      fl.wc=bp.wallCol;
+    });
+  }
+};
