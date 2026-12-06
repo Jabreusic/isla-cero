@@ -643,6 +643,10 @@ const LIFE={
 
     // Construir respuesta contextual (evitando repetir la última frase)
     const lines=[];
+    if(typeof NPC_MIND!=='undefined'){
+      const ctxLine=NPC_MIND.contextualDialogue(npc);
+      if(ctxLine)lines.push(ctxLine);
+    }
     if(mems.length&&mems[0].importance>=3){
       const m=mems[0];
       if(m.emotion>20)lines.push(`${greet}. Todavía me acuerdo del día ${m.d} cuando me echaste la mano (${m.context}). Eso no se olvida.`);
