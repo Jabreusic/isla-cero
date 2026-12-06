@@ -439,7 +439,29 @@ function mv(e){const r=js.getBoundingClientRect();let dx=(e.clientX-r.left-r.wid
 js.addEventListener('pointerdown',e=>{jid=e.pointerId;js.setPointerCapture(jid);mv(e)});js.addEventListener('pointermove',e=>{if(e.pointerId===jid)mv(e)});
 const up=e=>{if(e.pointerId===jid){jid=null;jv={x:0,y:0};kn.style.transform=''}};js.addEventListener('pointerup',up);js.addEventListener('pointercancel',up);
 $('bR').addEventListener('pointerdown',()=>run=true);$('bR').addEventListener('pointerup',()=>run=false);$('bR').addEventListener('pointercancel',()=>run=false);
-let tgt=null;function act(){if(cur)return;if(riding){dismount2();return}if(!tgt)return;if(tgt.veh){vehDlg(tgt);return}if(tgt.parkedTr){ECO.inspectParkedTrunk(tgt.parkedTr);return}if(tgt.ubox){uboxDlg(tgt);return}show(tgt)}
+const BIZ_HOURS={rosa:[6,22],nuevo:[6,22],botica:[7,22],cafe:[7,22],cantina:[10,25],oasis:[8,23],heladeria:[8,22],comedor:[7,21],boutique:[8,21],barber:[8,21],mybiz:[7,22],casino:[12,26],taller:[6,19],ferreteria:[6,19],puerto:[5,19],planta:[6,20],banco:[7.5,18.5],coop:[7.5,18.5],ayuntamiento:[8,18],consorcio:[7,19],pawn:[8,21],academia:[7,21],galeria:[8,20]};
+function bldClosed(b){if(!b||!b.int)return false;if(b.forcedUntil&&b.forcedUntil>tm)return false;const hr=BIZ_HOURS[b.int.id];if(!hr)return false;const h=S.t/60;if(hr[1]>24)return !(h>=hr[0]||h<(hr[1]-24));return h<hr[0]||h>=hr[1]}
+function closedDoorDlg(b){const hr=BIZ_HOURS[b.int.id]||[7,20],hStr=`${String(Math.floor(hr[0])).padStart(2,'0')}:${hr[0]%1?'30':'00'}–${String(Math.floor(hr[1]%24)).padStart(2,'0')}:${hr[1]%1?'30':'00'}`;
+  const hasPick=S.inv.includes('ganzua'),hasTool=hasPick||S.inv.includes('destornillador');
+  const body=`🔒 ${b.n} está cerrado por horario nocturno.\nHorario de apertura: ${hStr}.\n\nLa santamaría metálica está echada con candado. Puedes volver de día o intentar forzar la cerradura si llevas herramienta.`;
+  show({n:`🔒 ${b.n} — Puerta Cerrada`,o:()=>[
+    ['🚪 Tocar la puerta',()=>`Tocas la santamaría metálica de ${b.n}. Nadie abre; el cartel indica horario ${hStr}.`],
+    [`🔓 Forzar cerradura (${hasPick?'Ganzúa · alta prob.':hasTool?'Destornillador · media prob.':'req. Ganzúa o Destornillador'})`,()=>{
+      if(!hasTool)return 'Necesitas una Ganzúa (Empeño El Gato) o un Destornillador aislado (Taller / Ferretería) para forzar cerraduras.';
+      if(S.e<10)return 'Estás muy cansado para forzar una cerradura.';
+      S.e=Math.max(0,S.e-8);
+      const nearWit=NP.concat(AM).some(o=>o.vis&&o.t!=='dog'&&Math.hypot(pp(o)[0]-pl.x,pp(o)[1]-pl.z)<11);
+      const prob=hasPick?.8:.48;
+      if(Math.random()<prob){
+        b.forcedUntil=tm+120;H('c',3);if(typeof ECO!=='undefined')ECO.addHeat(distAt(b.x,b.z),6);
+        if(nearWit&&!S.mask){addCrime(2,`Allanamiento en ${b.n}`,60,true);toast(`🚨 ¡Un testigo te vio forzar ${b.n}!`)}
+        else toast(`🔓 Cerradura forzada: ${b.n} abierto durante 2 min.`);
+        closeDlg();return ''
+      }
+      if(nearWit){addCrime(1,`Intento de robo en ${b.n}`,40,true);return '¡Clack! Se trabó el candado y un testigo dio aviso a la policía.'}
+      return 'El candado se resistió con un ruido metálico. Intenta de nuevo o consigue una Ganzúa.'}]
+  ]},body)}
+let tgt=null;function act(){if(cur)return;if(riding){dismount2();return}if(!tgt)return;if(tgt.closedBld){closedDoorDlg(tgt.closedBld);return}if(tgt.veh){vehDlg(tgt);return}if(tgt.parkedTr){ECO.inspectParkedTrunk(tgt.parkedTr);return}if(tgt.ubox){uboxDlg(tgt);return}show(tgt)}
 $('bA').addEventListener('click',act);$('bM').addEventListener('click',()=>{if(!cur)menu()});
 [['cqcJ','jab'],['cqcH','heavy'],['cqcB','block'],['cqcD','dodge']].forEach(([id,mv])=>{const el=$(id);if(el)el.addEventListener('click',()=>{if(CQC)toast(cqcAction(mv))})});
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();K[k]=1;if(k==='escape'&&cur&&!(cur.lock&&cur.lock())){closeDlg();return}if(k==='m'&&(!cur||cur.phone)){cur?closeDlg():menu();return}if(k==='e'||k==='enter')act();if(!cur&&!riding&&!upFloor&&(k==='f'||k==='g'||k==='v'||k==='c')){const nearFoe=NP.concat(AM).find(o=>o.vis&&o.t!=='dog'&&Math.hypot(pp(o)[0]-pl.x,pp(o)[1]-pl.z)<2.6);if(CQC){toast(cqcAction({f:'jab',g:'heavy',v:'block',c:'dodge'}[k]))}else if(k==='f'&&nearFoe){fight(nearFoe)}}if(riding){if(k==='k')toggleEng();if(k==='r')shift(1);if(k==='q')shift(-1)}});addEventListener('keyup',e=>{K[e.key.toLowerCase()]=0});
@@ -457,7 +479,7 @@ for(const q of PD){if(!q.o)continue;const d=Math.hypot(q.x-pl.x,q.z-pl.z);if(d<2
 if(best)return best;
 for(const v of VH){if(Math.hypot(v.x-pl.x,v.z-pl.z)<2.4)return v}
 for(const v of TR){if(v.st==='parked'&&Math.hypot(v.x-pl.x,v.z-pl.z)<2.5)return{parkedTr:v,n:'Revisar maletero'}}
-for(const b of B){if(!b.o)continue;const dx=Math.max(Math.abs(pl.x-b.x)-b.w/2,0),dz=Math.max(Math.abs(pl.z-b.z)-b.d/2,0);if(Math.hypot(dx,dz)<2.2)return b}return null}
+for(const b of B){if(b.int&&bldClosed(b)){const zf=b.z+b.d/2;if(Math.hypot(pl.x-b.x,pl.z-zf)<2.3)return{closedBld:b,n:`🔒 ${b.n} (Cerrado)`}}if(!b.o)continue;const dx=Math.max(Math.abs(pl.x-b.x)-b.w/2,0),dz=Math.max(Math.abs(pl.z-b.z)-b.d/2,0);if(Math.hypot(dx,dz)<2.2)return b}return null}
 const DOOR_OCC={},NAV_LOG=[];
 function navPoints(b){if(!b||!b.int)return null;const zf=b.z+b.d/2;
   return{approach:[b.x,zf+2.35],entry:[b.x,zf+.52],interior:[b.x,zf-1.15],exit:[b.x,zf+.58],street:[b.x,zf+2.25]}}
@@ -578,5 +600,6 @@ if(!skipVeh&&!q.veh){
   for(const v of VH){if(v===riding||v.down)continue;const zx=v.ax==='z',hx=zx?(v.t==='car'?.85:.32):(v.t==='car'?1.9:.9),hz=zx?(v.t==='car'?1.9:.9):(v.t==='car'?.85:.32),a=v.x-hx,b=v.z-hz,c=v.x+hx,d=v.z+hz,nx=clamp(q.x,a,c),nz=clamp(q.z,b,d),dx=q.x-nx,dz=q.z-nz,l=Math.hypot(dx,dz);if(l<R){if(l>1e-4){q.x+=dx/l*(R-l);q.z+=dz/l*(R-l)}else q.z=d+R}}
   for(const v of TR){if(v.st!=='parked'&&v.v>.6)continue;const zx=v.ax==='z',hx=(zx?v.wd:v.len)/2,hz=(zx?v.len:v.wd)/2,a=v.x-hx,b=v.z-hz,c=v.x+hx,d=v.z+hz,nx=clamp(q.x,a,c),nz=clamp(q.z,b,d),dx=q.x-nx,dz=q.z-nz,l=Math.hypot(dx,dz);if(l<R){if(l>1e-4){q.x+=dx/l*(R-l);q.z+=dz/l*(R-l)}else q.z=d+R}}
 }
+if(q===pl){for(const b of B){if(!b.int||!bldClosed(b))continue;const dw=b.int.dw||1.9,a=b.x-dw/2,c=b.x+dw/2,bb=b.z+b.d/2-.32,d=b.z+b.d/2+.22,nx=clamp(q.x,a,c),nz=clamp(q.z,bb,d),dx=q.x-nx,dz=q.z-nz,l=Math.hypot(dx,dz);if(l<R){if(l>1e-4){q.x+=dx/l*(R-l);q.z+=dz/l*(R-l)}else q.z=d+R}}}
 q.x=clamp(q.x,-37.5,105.5);q.z=clamp(q.z,-111.5,37.5)}
 

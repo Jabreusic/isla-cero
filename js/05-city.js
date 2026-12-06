@@ -44,8 +44,14 @@ const AM=[{t:'sit',x:-6.3,z:-16,c:'#8338ec',fx:1,say:'¡Cierro! Dominó.',night:
 {t:'stand',x:95,z:-70,pts:[[94,-70],[95,-76]],sp:1.2,int:85,c:'#ef4444',fx:-1,say:'Mar calmado hoy en Costa Dorada.'},
 {t:'stand',x:26,z:20.2,c:'#0f766e',fx:1,say:'Aquí en la Cooperativa no te ahogamos con comisiones.',clerk:1,h0:7.5,h1:18.5},
 {t:'stand',x:13,z:22.1,c:'#db2777',fx:1,say:'¡Corte limpio, barba perfilada y lentes finos!',clerk:1,h0:8,h1:21},
-{t:'stand',x:-26,z:-25.9,c:'#ea580c',fx:1,say:'¡Aquí cuidando tu negocio, jefe!',clerk:1,h0:7,h1:22,bizEmp:1}];
-const AMN=['Don Pancho','Nando','Tía Nena','Compay Luis','Doña Ñeña','Heladero','Junior','Doña Mireya','El Flaco','Pelao','Abuela Chela','Perro callejero','Doña Lourdes, casera','Tito, colmadero','Don Félix','Elena, recepción','Rubén, cajero','Nico, barista','Capataz Ramón','Doña Clara','Beto, bartender','Don Nico, bombero','Jairo, bombero','Lic. Méndez','Guardia Consorcio','Valeria, ejecutiva','Braulio, mensajero','Activista Marisol','Estibador Cheo','Estibador Kiko','Camionero Papo','Mecánico Naval','Inspector Aduana','Turista Sarah','Turista Hans','Coquero Chicho','Mesero Ricky','DJ Sammy','Sargento Ortiz','Dra. Salcedo','Doña Milagros','El Gato, empeñero','Crupier Renata','Ing. Valdés','Prof. Elena Ríos','Secretaria Magaly','Chimi-Man Wilkin','Doña Mela','Brayan','Manifestante Lucía','Don Chucho, lustrabotas','Vigilante Portuario','Salvavidas Karla','Doña Elsa, cajera','Barbero Eddy','Júnior, tu empleado'];
+{t:'stand',x:-26,z:-25.9,c:'#ea580c',fx:1,say:'¡Aquí cuidando tu negocio, jefe!',clerk:1,h0:7,h1:22,bizEmp:1},
+{t:'stand',x:-30,z:-48.8,c:'#f8fafc',fx:1,say:'¡Almuerzo ejecutivo recién hecho!',clerk:1,h0:7,h1:21},
+{t:'stand',x:28,z:-102.8,c:'#6366f1',fx:1,say:'Pasa al probador cuando gustes.',clerk:1,h0:8,h1:20},
+{t:'stand',x:50,z:25.2,c:'#ca8a04',fx:1,say:'Alicates, cables y repuestos al mejor precio.',clerk:1,h0:6,h1:19},
+{t:'stand',x:88,z:12.2,c:'#14b8a6',fx:1,say:'Atención rápida para trabajadores del puerto.',clerk:1,h0:0,h1:24},
+{t:'stand',x:60,z:-48.8,c:'#ec4899',fx:1,say:'¡Moda caribeña frente a la playa!',clerk:1,h0:8,h1:21},
+{t:'stand',x:84,z:-48.8,c:'#06b6d4',fx:1,say:'¡Helado de mango y chinola bien frío!',clerk:1,h0:8,h1:22}];
+const AMN=['Don Pancho','Nando','Tía Nena','Compay Luis','Doña Ñeña','Heladero','Junior','Doña Mireya','El Flaco','Pelao','Abuela Chela','Perro callejero','Doña Lourdes, casera','Tito, colmadero','Don Félix','Elena, recepción','Rubén, cajero','Nico, barista','Capataz Ramón','Doña Clara','Beto, bartender','Don Nico, bombero','Jairo, bombero','Lic. Méndez','Guardia Consorcio','Valeria, ejecutiva','Braulio, mensajero','Activista Marisol','Estibador Cheo','Estibador Kiko','Camionero Papo','Mecánico Naval','Inspector Aduana','Turista Sarah','Turista Hans','Coquero Chicho','Mesero Ricky','DJ Sammy','Sargento Ortiz','Dra. Salcedo','Doña Milagros','El Gato, empeñero','Crupier Renata','Ing. Valdés','Prof. Elena Ríos','Secretaria Magaly','Chimi-Man Wilkin','Doña Mela','Brayan','Manifestante Lucía','Don Chucho, lustrabotas','Vigilante Portuario','Salvavidas Karla','Doña Elsa, cajera','Barbero Eddy','Júnior, tu empleado','Chef Marcos','Vendedora Sofi','Don Ernesto','Enf. Carla','Estilista Valeria','Heladero Nico'];
 AM.forEach((a,i)=>{a.k=i<21?i+20:300+i;a.vis=1;a.mv=0;a.fx=a.fx||1;a.fm='f';a.n=AMN[i]||'Vecino';a.d=a.t==='dog'?'Un perro flaco te olfatea.':`${a.n} te mira. «${a.say}»`;a.o=a.t==='dog'?()=>[['Acariciar',()=>{H('g',1);return 'El perro mueve la cola. Hoy tiene un amigo.'}]]:()=>gen(a)});
 const KC=[[-4,7],[9,-5]],PR=[{x:-5.1,z:-16,t:5,r:0}],PO=[],WR=[];
 NP.forEach(n=>n.pts.forEach(q=>KC.push(q)));AM.forEach(a=>{KC.push([a.x,a.z]);(a.pts||[]).forEach(q=>KC.push(q))});PALM.forEach(q=>KC.push(q));
@@ -118,17 +124,20 @@ const LM=[
   {t:'busstop',x:-5.5,z:-70,w:1.6,d:3.8,sol:1},
   {t:'silo',x:80,z:22,w:5.4,d:3.4,sol:1},
   {t:'lifeguard',x:96,z:-72,w:2.4,d:2.4,sol:1},
-  {t:'stage',x:88,z:-82,w:5.2,d:3.6,sol:1}
+  {t:'stage',x:88,z:-82,w:5.2,d:3.6,sol:1},
+  {t:'kiosk',x:-18,z:-56,w:2.6,d:1.8,sol:1},
+  {t:'cont',x:99,z:-2,w:3.2,d:6.2,c1:'#059669',c2:'#f59e0b',sol:1},
+  {t:'cont',x:99,z:20,w:3.2,d:6.2,c1:'#7c3aed',c2:'#0284c7',sol:1}
 ];
 LM.forEach(m=>{if(m.sol){const r=[m.x-m.w/2,m.z-m.d/2,m.x+m.w/2,m.z+m.d/2];FP.push(r);CO.push(r)}});
 // Escenas cotidianas y mobiliario por distrito (tinacos, tendederos, farolas, tambores, malecón)
-[[-22,-64],[-30,-64],[-26,-60],[-26,-68],[-6,-58],[6,-58],[-6,-92],[6,-92]].forEach(([bx,bz])=>PR.push({x:bx,z:bz,t:8,r:RN()}));
+[[-22,-64],[-30,-64],[-26,-60],[-26,-68],[-6,-58],[6,-58],[-6,-92],[6,-92],[-20,-96],[20,-96],[-10,-80],[10,-80]].forEach(([bx,bz])=>PR.push({x:bx,z:bz,t:8,r:RN()}));
 for(let z=-103;z<=-45;z+=8.5)PR.push({x:99.2+(RN()-.5)*2.2,z,t:9,r:RN()});
 [[-21,15],[-17,-12],[18,-15],[-7,24],[16,18]].forEach(([tx,tz])=>PR.push({x:tx,z:tz,t:10,r:RN()})); // Tinacos azules comunitarios en Barrio Sur
 [[-24,20],[-16,26],[24,20]].forEach(([cx2,cz2])=>PR.push({x:cx2,z:cz2,t:11,r:RN()})); // Tendederos de ropa en patios
-[[10,-52],[26,-52],[-10,-52],[-22,-70],[8,-70],[24,-70]].forEach(([lx,lz])=>PR.push({x:lx,z:lz,t:12,r:RN()})); // Farolas ornamentales en Ciudad
-[[74,16],[86,20],[94,-10],[68,-14],[56,16]].forEach(([dx,dz])=>PR.push({x:dx,z:dz,t:13,r:RN()})); // Tambores y conos industriales
-[[91,-56],[91,-68],[91,-80],[91,-92],[52,-96]].forEach(([mx,mz])=>PR.push({x:mx,z:mz,t:14,r:RN()})); // Maceteros iluminados Costa Dorada
+[[10,-52],[26,-52],[-10,-52],[-22,-70],[8,-70],[24,-70],[-10,-96],[10,-96],[26,-84],[-24,-84]].forEach(([lx,lz])=>PR.push({x:lx,z:lz,t:12,r:RN()})); // Farolas ornamentales en Ciudad
+[[74,16],[86,20],[94,-10],[68,-14],[56,16],[62,26],[82,-6],[92,6]].forEach(([dx,dz])=>PR.push({x:dx,z:dz,t:13,r:RN()})); // Tambores y conos industriales
+[[91,-56],[91,-68],[91,-80],[91,-92],[52,-96],[68,-54],[78,-54],[68,-84],[52,-70]].forEach(([mx,mz])=>PR.push({x:mx,z:mz,t:14,r:RN()})); // Maceteros iluminados Costa Dorada
 // Distrito Central towers
 for(let gx=-34;gx<=34;gx+=9.5)for(let gz=-108;gz<=-42;gz+=9.5){const w=5.2+RN()*2.8,d=4.4+RN()*2.2,h=6+RN()*6.5,x=gx+(RN()-.5)*1.5,z=gz+(RN()-.5)*1.5;
 if(Math.abs(x)-w/2<5.6||Math.abs(z+76)-d/2<5.6||x-w/2<-36.5||x+w/2>36.5||z-d/2<-110.5||z+d/2>-39.5)continue;

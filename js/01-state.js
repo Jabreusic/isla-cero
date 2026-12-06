@@ -73,7 +73,7 @@ function changeOutfit(idx){const of=OUTFITS[idx%OUTFITS.length],realIdx=idx%OUTF
 function toggleMask(){if(!S.inv.includes('pasamontanas'))return 'Necesitas un Pañuelo / Pasamontañas (se vende en Casa de Empeño El Gato).';S.mask=S.mask?0:1;return S.mask?'🎭 Rostro cubierto: cámaras y testigos tardarán en identificarte (pero levantas sospecha ante policías).':'Te descubres el rostro.'}
 function canChangeClothesHere(){
   if(typeof upFloor!=='undefined'&&upFloor&&['cuarto_p2','hotel_p2'].includes(upFloor.id))return true;
-  if(typeof inBld!=='undefined'&&inBld&&inBld.int&&['cuarto','casa_barrio','apto_ciudad','pawn','hotel'].includes(inBld.int.id))return true;
+  if(typeof inBld!=='undefined'&&inBld&&inBld.int&&['cuarto','casa_barrio','apto_ciudad','pawn','hotel','boutique','galeria'].includes(inBld.int.id))return true;
   return false}
 function clothCatalogDlg(fromPhone){
   const canEq=canChangeClothesHere();
