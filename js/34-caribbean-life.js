@@ -97,11 +97,42 @@ const CARIB = (() => {
         },
         domino: { played: 0, wins: 0 },
         union: { member: '', shifts: 0, feePaidDay: 0, strike: 0 },
+        suppliers: { lastDay: 0, deliveriesToday: 0, playerShifts: 0, restocked: {} },
         vaultsRobbed: {},
         registersRobbed: {}
       };
     }
+    if (!S.carib.suppliers) S.carib.suppliers = { lastDay: 0, deliveriesToday: 0, playerShifts: 0, restocked: {} };
     return S.carib;
+  }
+
+  // 0. Limpiar objetos decorativos (tendederos, postes de luz, palmas) que caigan dentro de edificios
+  function sanitizeWorldProps() {
+    if (typeof B === 'undefined') return { removedProps: 0, removedPoles: 0, removedPalms: 0 };
+    const insideAnyBld = (x, z, pad = 0.65) => B.some(b => {
+      const x0 = b.x - b.w / 2 - pad, x1 = b.x + b.w / 2 + pad;
+      const z0 = b.z - b.d / 2 - pad, z1 = b.z + b.d / 2 + pad;
+      if (x >= x0 && x <= x1 && z >= z0 && z <= z1) return true;
+      if (b.int && Math.abs(x - b.x) < (b.int.dw || 1.9) * .65 && z >= b.z + b.d / 2 - .2 && z <= b.z + b.d / 2 + 1.45) return true;
+      return false;
+    });
+    let removedProps = 0, removedPoles = 0, removedPalms = 0;
+    if (typeof PR !== 'undefined' && Array.isArray(PR)) {
+      for (let i = PR.length - 1; i >= 0; i--) {
+        if (insideAnyBld(PR[i].x, PR[i].z, PR[i].t === 11 ? 1.15 : 0.65)) { PR.splice(i, 1); removedProps++; }
+      }
+    }
+    if (typeof PO !== 'undefined' && Array.isArray(PO)) {
+      for (let i = PO.length - 1; i >= 0; i--) {
+        if (insideAnyBld(PO[i][0], PO[i][1], 0.55)) { PO.splice(i, 1); removedPoles++; }
+      }
+    }
+    if (typeof PALM !== 'undefined' && Array.isArray(PALM)) {
+      for (let i = PALM.length - 1; i >= 0; i--) {
+        if (insideAnyBld(PALM[i][0], PALM[i][1], 0.6)) { PALM.splice(i, 1); removedPalms++; }
+      }
+    }
+    return { removedProps, removedPoles, removedPalms };
   }
 
   // 1. Garantizar cajas de fusibles (UBOX) en TODOS los edificios transitables + casas
@@ -323,6 +354,45 @@ const CARIB = (() => {
         TR.push(v);
       });
     }
+    // 2 Camiones de Proveedores Matutinos (surten negocios 05:00–08:00 antes de abrir)
+    if (!TR.some(v => v.supplier)) {
+      const supSpecs = [
+        { ax:'z', dir:1, laneC:0, pos:-44, c:'#f97316', n:'📦 Camión Proveedor · CEROLOGÍSTICA' },
+        { ax:'x', dir:1, laneC:0, pos:18, c:'#0284c7', n:'📦 Distribuidora Caribe · Reparto' }
+      ];
+      supSpecs.forEach((sp, i) => {
+        const v = {
+          ax:sp.ax, dir:sp.dir, t:'truck', supplier:1, c:sp.c,
+          laneC:sp.laneC, off:sp.laneC + sp.dir * 1.2, pos:sp.pos,
+          mn:sp.ax === 'z' ? -110 : -36, mx:sp.ax === 'z' ? 36 : 102,
+          v:0, sp:5.6, len:6.0, wd:2.15, hold:0, wait:0, st:'drive', k:340 + i, n:sp.n
+        };
+        v.x = v.ax === 'z' ? v.off : v.pos;
+        v.z = v.ax === 'z' ? v.pos : v.off;
+        TR.push(v);
+      });
+    }
+  }
+
+  function supplierOpts(v) {
+    const c = ensure(), h = S.t / 60, isMorning = h >= 5 && h < 8.5;
+    return [
+      [`📦 Turno de Reparto Matutino (+$48 · ${isMorning ? 'Activo' : '05:00–08:30'})`, () => {
+        if (!isMorning) return '📦 Los repartos a comercios se realizan temprano en la mañana (05:00–08:30) antes de abrir.';
+        if (S.e < 16) return 'Estás muy cansado para cargar mercancía.';
+        S.e = Math.max(0, S.e - 14); S.m += 48; H('m', 4); H('g', 2);
+        c.suppliers.playerShifts++; c.suppliers.deliveriesToday++;
+        if (typeof INFRA !== 'undefined') {
+          const shops = INFRA.ensure().shops || {};
+          Object.values(shops).slice(0, 3).forEach(sh => {
+            if (sh.stock) Object.keys(sh.stock).forEach(k => { sh.stock[k] = Math.min(40, (sh.stock[k] || 0) + 6); });
+          });
+        }
+        adv(40, 'work');
+        return '📦 Completaste el reparto matutino surtiendo colmados y comercios (+$48, +4 Comerciantes).';
+      }, 'pri'],
+      ['📋 Ver estado de abastecimiento hoy', () => `📦 Entregas matutinas hoy: ${c.suppliers.deliveriesToday} · Tus turnos: ${c.suppliers.playerShifts}.`]
+    ];
   }
 
   function trashBinOpts(bin) {
@@ -649,6 +719,28 @@ const CARIB = (() => {
             }
           }
         }
+        if (v.supplier) {
+          const h = S.t / 60;
+          if (c.suppliers.lastDay !== S.d) { c.suppliers.lastDay = S.d; c.suppliers.deliveriesToday = 0; c.suppliers.restocked = {}; }
+          if (h >= 5 && h < 8 && v.hold <= 0 && v.st === 'drive' && typeof B !== 'undefined') {
+            const shopB = B.find(b => b.int && ['rosa','nuevo','cafe','botica','cantina','hotel','super_lomas'].includes(b.int.id) && !c.suppliers.restocked[b.int.id] && Math.hypot(b.x - v.x, (b.z + b.d / 2) - v.z) < 9.5);
+            if (shopB) {
+              const sid = shopB.int.id;
+              c.suppliers.restocked[sid] = 1;
+              c.suppliers.deliveriesToday++;
+              v.hold = 12; v.say = `📦 Surtiendo ${shopB.n}...`;
+              if (typeof INFRA !== 'undefined' && INFRA.ensure().shops[sid] && INFRA.ensure().shops[sid].stock) {
+                const stObj = INFRA.ensure().shops[sid].stock;
+                Object.keys(stObj).forEach(k => { stObj[k] = Math.min(45, (stObj[k] || 0) + 12); });
+              }
+              if (typeof PD !== 'undefined') {
+                const dp = { x:v.x, z:v.z + 1.1, k:345, c:'#f97316', mv:0, fx:1, tg:{ x:shopB.x, z:shopB.z + shopB.d / 2 + .6 }, sp:2.1, n:'Repartidor Proveedor' };
+                dp.cb = () => { anm(dp, 'hammer', 4); shout(dp, `¡Mercancía lista para ${shopB.n}!`, 2.5); dp.waitUntil = tm + 4; dp.cb = () => { dp.tg = { x:v.x, z:v.z }; dp.cb = () => { dp.gone = 1; }; }; };
+                PD.push(dp);
+              }
+            }
+          }
+        }
         if (v.guagua || v.concho) {
           if (c.union.strike) { v.hold = Math.max(v.hold, 4); v.say = '✊ Paro sindical'; }
           v.shoutCd = (v.shoutCd || 0) - dt;
@@ -688,6 +780,13 @@ const CARIB = (() => {
               _transit: v, x: v.x, z: v.z, n: v.n,
               pieChip: `🚏 ${u.route}`,
               o: () => transitOpts(v)
+            };
+          }
+          if (v.supplier && Math.hypot(v.x - pl.x, v.z - pl.z) < 4.2) {
+            return {
+              _supplier: v, x: v.x, z: v.z, n: v.n,
+              pieChip: '📦 Reparto Matutino (05:00–08:30)',
+              o: () => supplierOpts(v)
             };
           }
         }
@@ -733,6 +832,7 @@ const CARIB = (() => {
     if (booted) return;
     booted = true;
     ensure();
+    sanitizeWorldProps();
     ensureAllUBoxes();
     upgradeInteriors();
     spawnTransitAndGarbage();
@@ -742,8 +842,8 @@ const CARIB = (() => {
 
   return {
     UNIONS, BETTA_BREEDS, EXTRA_FLOORS,
-    ensure, init, tick, nearExtra, drawWorldExtras,
-    vaultOpts, registerOpts, vitrinaOpts, trashBinOpts,
+    ensure, init, tick, nearExtra, drawWorldExtras, sanitizeWorldProps,
+    vaultOpts, registerOpts, vitrinaOpts, trashBinOpts, supplierOpts,
     bettaTankOpts, bettaClubOpts, runBettaMatch,
     openDomino, playDominoTile, passDomino,
     transitOpts, exitTransit,

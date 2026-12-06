@@ -426,9 +426,28 @@ function witAt(x,z,l){NP.concat(AM).forEach(o=>{if(!o.vis||o.t==='dog')return;co
 function goal(o,x,z,act,tx){if(o.t==='sit'){o.t0='sit';o.t='stand'}o.L.gl={x,z,act,tx}}
 function done(o){o.L.gl={x:o.hx,z:o.hz,act:'back'}}
 function findShelter(x,z){let best=null,bd=32;for(const b of B){if(!b.int||bldClosed(b))continue;const d=Math.hypot(b.x-x,b.z-z);if(d<bd){bd=d;best=b}}return best?[best.x+((x*7%1)-.5)*1.2,best.z+best.d/2-1.1]:null}
-function decide(o,hs){const L=o.L,p=pp(o),M=NP[2];
+function decide(o,hs){const L=o.L,p=pp(o),M=NP[2],h=S.t/60;
 if(o.sAct&&L.hp>=40&&L.h>=18&&L.e>=15)return;
 if(RAIN>.35&&!o.clerk&&(o.k%3!==0)&&!bldAt(p[0],p[1],.15)){const shP=findShelter(p[0],p[1]);if(shP){goal(o,shP[0],shP[1],'shelter');o.sp=2.05;shout(o,['¡Qué aguacero!','¡A buscar techo!','¡Me voy a empapar!'][o.k%3],2.4);return}}
+// Reacción física real ante apagones y cortes de agua
+const curB=bldAt(p[0],p[1],.2),dNow=distAt(p[0],p[1]);
+const noPwr=BLK||(curB&&curB.int&&typeof hasPower==='function'&&!hasPower(curB.int.id,curB.sty));
+const wInf=typeof INFRA!=='undefined'&&INFRA.ensure().water;
+const wDep=wInf&&((wInf.districts&&wInf.districts[dNow])||(wInf.deposits&&wInf.deposits[dNow]));
+const noWat=!!(S.grid&&S.grid.watCut)||!!(wDep&&(wDep.pressure<25||wDep.level<15));
+if(noPwr){
+  if(curB&&curB.int&&!o.clerk&&Math.random()<.55){
+    goal(o,curB.x+((o.k%3)-1)*1.4,curB.z+curB.d/2+2.4,'cool_off');
+    anm(o,'tired',5);shout(o,['¡Qué calor adentro sin luz!','¡Ni un abanico sirve!','Salgo a coger fresco...'][o.k%3],2.6);return;
+  }
+  if((h>=19||h<6)&&!o.clerk&&Math.random()<.45){
+    goal(o,o.hx,o.hz,'rest');anm(o,'tired',4);shout(o,'Esta calle está muy oscura sin luz, me recojo.',2.4);return;
+  }
+}
+if(noWat&&!o.clerk&&Math.random()<.32){
+  const wp=dNow==='barrio'?[-12.5,14.5]:[46,16];
+  goal(o,wp[0],wp[1],'fetch_water');shout(o,['Voy a buscar agua al tanque...','Sin agua no se puede ni cocinar.','¡Otra vez la llave seca!'][o.k%3],2.5);return;
+}
 if(L.hp<35){goal(o,o.hx,o.hz,'rest');shout(o,'Me siento mal, voy a descansar.',2.5);return}
 if(L.h<25){if(L.m>=8||L.d<200){const c=Math.hypot(p[0]+13,p[1]+9)<Math.hypot(p[0]+12,p[1]+21.2)?[-13,-9]:[-12,-21.2];goal(o,c[0],c[1],'eat');shout(o,o.clerk?'¡Vuelvo ahora, voy a comer algo!':'¡Tengo hambre!',2.4)}else{const r=hs.filter(q=>q!==o&&q.L.m>40).sort((a,b)=>b.L.m-a.L.m)[0];if(r){const q=pp(r);goal(o,q[0],q[1],'beg',r);shout(o,'¿Me prestas pa comer?',2)}}return}
 if(L.e<18){goal(o,o.hx,o.hz,'rest');shout(o,o.clerk?'Cierro un ratico, estoy agotado.':'Estoy muerto de sueño.',2.4);return}
@@ -441,6 +460,8 @@ else if(a==='pay'){if(L.d>0&&L.m>=Math.min(L.d,40)){const c=Math.min(L.m-5,L.d);
 else if(a==='beg'){const d=g.tx;if(d&&d.L.m>25&&Math.random()<.6){d.L.m-=12;L.m+=12;shout(d,'Toma, pero es pa comida.',2);shout(o,'¡Dios te lo pague!',2)}else{if(d)shout(d,'No tengo, mano.',2);if(d&&Math.random()<.2)argue(o,d,4,['¡Eres un tacaño!'],['¡Trabaja, pues!'])}done(o)}
 else if(a==='rest'){L.e=Math.min(100,L.e+3*dt);L.hp=Math.min(100,L.hp+1.2*dt);if(!L.rs)L.rs=tm+10;if(tm>L.rs){L.rs=0;L.e=Math.max(L.e,65);L.hp=Math.max(L.hp,60);done(o)}}
 else if(a==='shelter'){if(RAIN<.15){o.sp=o.clerk?1.55:1.4;done(o)}}
+else if(a==='cool_off'){anm(o,'tired',2.5);if(!BLK){done(o)}else{if(!L.rs)L.rs=tm+14;if(tm>L.rs){L.rs=0;done(o)}}}
+else if(a==='fetch_water'){if(!L.rs)L.rs=tm+8;anm(o,'pay',2);if(tm>L.rs){L.rs=0;shout(o,'Conseguí algo de agua pa resolver.',2.2);done(o)}}
 else if(a==='watch'){if(tm>g.tx||!ACC.length)done(o)}else if(a==='back'){L.gl=null;if(o.t0){o.t=o.t0;o.t0=null}}}
 function bump(a,b){a.bc=b.bc=tm+4;anm(a,'hit',.5);anm(b,'hit',.5);shout(a,'¡Fíjate!',1.5);shout(b,'¡Ay, cuidado!',1.5);const k=a.t==='kid'?a:b.t==='kid'?b:null;if(k&&Math.random()<.5)trip(k);else if(Math.random()<.2)argue(a,b,4,['¡Mira por dónde caminas!'],['¡Tú me empujaste!'])}
 function knockH(h,v){h.L.hp-=20;tumble(h,3.5);shout(h,'¡Ay, me pegó!',3);v.hold=8;v.v=0;shout(v,'¡Se me atravesó!',3);if(v.t==='moto')v.dn=tm+8;news(`${h.n} fue atropellado por un ${v.t==='moto'?'motorista':'vehículo'}.`);const p=pp(h);spawnAmb(p[0],p[1],'¡Atropello en la calle!');witAt(p[0],p[1],['¡Lo atropellaron!','¡Llamen a alguien!'])}
@@ -617,25 +638,36 @@ const t2={x:tx+1,z:tz+1.2,k:212,c:'#eab308',mv:0,fx:-1,tg:{x:ev.x+.85,z:ev.z+.85
 PD.push(t1,t2);ev.peds=[t1,t2];shout(t1,'Brigada Consorcio Cero: zona de trabajo.',3);
 t1.cb=()=>{if(!BLK_EV||BLK_EV!==ev)return;ev.st='fix';ev.t=tm+24;anm(t1,'wrench',24);anm(t2,'hammer',24);shout(t1,'Reparando transformador (tarifa reconexión +15%).',3.5);shout(t2,'No se acerquen al poste, ciudadanos.',3)}}
 function triggerBlackout(mode){if(BLK_EV||!PO.length)return;let pi=0,bd=1e9;PO.forEach((q,i)=>{const d=Math.hypot(q[0]-pl.x,q[1]-pl.z);if(d<bd){bd=d;pi=i}});
-const px=PO[pi][0],pz=PO[pi][1],md=mode||(distAt(px,pz)==='barrio'&&Math.random()<.68?'loco':'brigade');
+const px=PO[pi][0],pz=PO[pi][1],dPole=distAt(px,pz);
+const md=mode||((dPole==='barrio'||dPole==='ensanche_sur')&&Math.random()<.35?'loco':'brigade');
 BLK=true;flash=.65;triggerSectorFault(sectorAt(px,pz),'Avería de transformador','outage');toast('⚡ ¡PUM! Explotó un transformador. ¡Se fue la luz!');news('Explotó un transformador y se fue la luz.');
-BLK_EV={pi,x:px,z:pz,mode:md,st:'approach',t:tm+30,paid:0,peds:[],truck:null};
+BLK_EV={pi,x:px,z:pz,mode:md,st:'approach',t:tm+36,paid:0,peds:[],truck:null};
 if(md==='loco'){
-  const loco={x:clamp(px+5.5,-36,102),z:clamp(pz+2.2,-108,35),k:210,c:'#f59e0b',mv:0,fx:-1,tg:{x:px+.85,z:pz+.85},sp:2.5,n:'Tito Voltaje (Loco del Poste)',d:'Tito señala el poste echando chispas con una escoba vieja.',o:()=>[
-    ...(BLK_EV&&!BLK_EV.paid?[['Darle $10 pa que empate el cable (+Honor Barrio)',()=>{if(S.m<10)return 'No tienes $10 encima.';S.m-=10;BLK_EV.paid=1;H('g',4);shout(loco,'¡Así sí! Ahora verás magia.',2.5);if(BLK_EV.st==='fix')BLK_EV.t=Math.min(BLK_EV.t,tm+3);return 'Le pasas $10 a Tito. Los vecinos aplauden tu solidaridad (+4 Barrio).'}]]:[]),
-    ['Advertirle que se baje de ahí',()=>{shout(loco,'¡Tranquilo, yo estudié electricidad en YouTube!',2.8);return 'Tito no te hace caso y sigue mirando los cables.'}]]};
-  PD.push(loco);BLK_EV.peds.push(loco);shout(loco,'¡Deme $10 que yo empato eso con un palo!',3.5);
-  witAt(px,pz,['¡Se fue la luz otra vez!','¡Dale $10 a Tito que el Consorcio no viene!','¡Cuidado te electrocutas, loco!']);
-  loco.cb=()=>{if(!BLK_EV||BLK_EV.mode!=='loco')return;BLK_EV.st='fix';BLK_EV.t=tm+8.5;anm(loco,'sweep',8.5);shout(loco,'¡Aguántame ahí que voy a empatar esto!',3)}
+  const loco={x:clamp(px+10.5,-36,102),z:clamp(pz+4.0,-108,35),k:210,c:'#f59e0b',mv:0,fx:-1,tg:{x:px+.95,z:pz+.95},sp:2.1,n:'Tito Voltaje (Loco del Poste)',d:'Tito mira el transformador echando chispas. No sube sin que le paguen.',o:()=>[
+    ...(BLK_EV&&!BLK_EV.paid?[['💵 Pagar $10 pa que intente empatar (+4 Barrio)',()=>{if(S.m<10)return 'No tienes $10 encima.';S.m-=10;BLK_EV.paid=1;H('g',4);BLK_EV.st='fix';BLK_EV.t=tm+9;anm(loco,'sweep',9);shout(loco,'¡Ahora sí! Aguántame ahí que subo.',2.8);return 'Le pagas $10 a Tito. Sube al poste a intentar empatar el cable (+4 Barrio).'}]]:[]),
+    ['⚠️ Advertirle que es peligroso',()=>{shout(loco,'¡Sin cuartos ni me acerco, tranquilo!',2.6);return 'Tito dice que solo se arriesga si le pagan.'}]]};
+  PD.push(loco);BLK_EV.peds.push(loco);shout(loco,'¡Se fue la luz! Si juntan $10 yo empato eso.',3.2);
+  loco.cb=()=>{if(!BLK_EV||BLK_EV.mode!=='loco'||BLK_EV.paid)return;BLK_EV.st='wait_pay';BLK_EV.t=tm+32;anm(loco,'talk',4);shout(loco,'¿Nadie va a poner $10? Sin cuartos no subo.',3.2)}
 }else startBrigade(BLK_EV)}
 function blkTick(dt){if(!BLK_EV){blkCd-=dt;if(blkCd<0){blkCd=95+Math.random()*80;if(S.t>1080||S.t<360||S.ev==='apagon')triggerBlackout()}return}
 const ev=BLK_EV;
 if(ev.st==='waiting_hours'){if(isBrigadeHours()){toast('🚚 07:00 — La Brigada del Consorcio Cero salió a reparar el transformador.');startBrigade(ev)}return}
+if(ev.st==='wait_pay'&&tm>=ev.t){
+  const loco=ev.peds[0];
+  if(Math.random()<.2){
+    ev.paid=1;ev.st='fix';ev.t=tm+9;
+    if(loco){anm(loco,'sweep',9);shout(loco,'¡Al fin juntaron los $10 los vecinos! Allá voy.',3)}
+  }else{
+    if(loco){loco.o=null;shout(loco,'Sin cuartos no me electrocuto. Ahí se quedan sin luz.',3.2);loco.tg={x:clamp(ev.x+16,-36,102),z:clamp(ev.z+8,-108,35)};loco.cb=()=>{loco.gone=1}}
+    startBrigade(ev);
+  }
+  return;
+}
 if(ev.st==='fix'&&tm>=ev.t){
   if(ev.mode==='loco'){
-    const loco=ev.peds[0],ok=Math.random()<(ev.paid?.85:.7);
+    const loco=ev.peds[0],ok=Math.random()<.55;
     if(ok){BLK=false;if(loco){loco.o=null;anm(loco,'cheer',3);shout(loco,'¡LISTO! ¡Que se haga la luz!',3.5);loco.tg={x:clamp(ev.x+14,-36,102),z:clamp(ev.z+6,-108,35)};loco.cb=()=>{loco.gone=1}}toast('💡 ¡Tito Voltaje empató el cable! Volvió la luz.');news('El Loco del Poste arregló el transformador del barrio.');witAt(ev.x,ev.z,['¡VOLVIÓ LA LUZ!','¡Ese loco resuelve más que el Consorcio!']);BLK_EV=null}
-    else{flash=.85;if(loco){loco.o=null;tumble(loco,3.5);shout(loco,'¡AY MI MADRE, ME DIO CORRIENTE!',3.5)}spawnAmb(ev.x,ev.z,'¡Corrientazo en el poste, abran paso!');toast('⚡ ¡El Loco del Poste recibió un corrientazo! Vienen la ambulancia y la brigada.');news('Un vecino recibió un corrientazo arreglando un poste.');ev.st='zapped';ev.t=tm+4}
+    else{flash=.85;if(loco){loco.o=null;tumble(loco,3.5);shout(loco,'¡AY MI MADRE, ME DIO CORRIENTE!',3.5)}spawnAmb(ev.x,ev.z,'¡Corrientazo en el poste, abran paso!');toast('⚡ ¡Tito Voltaje falló y recibió un corrientazo! El sector sigue sin luz.');news('Un vecino recibió un corrientazo intentando arreglar un poste.');ev.st='zapped';ev.t=tm+4}
   }else{
     BLK=false;PM=Math.max(PM,1.15);toast('💡 La brigada del Consorcio restauró la luz (+15% ajuste tarifario).');news('Brigada del Consorcio Cero reparó la avería eléctrica.');
     ev.peds.forEach(t=>{shout(t,'Trabajo facturado.',2);if(ev.truck){t.tg={x:ev.truck.x,z:ev.truck.z};t.cb=()=>{t.gone=1}}else t.gone=1});BLK_EV=null
