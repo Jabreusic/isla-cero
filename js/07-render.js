@@ -352,8 +352,10 @@ function clerkErrand(o){const L=o.L,di=distAt(o.hx,o.hz);
 function witAt(x,z,l){NP.concat(AM).forEach(o=>{if(!o.vis||o.t==='dog')return;const q=pp(o);if(Math.hypot(q[0]-x,q[1]-z)<10&&Math.random()<.6)shout(o,l[Math.random()*l.length|0],2.5)})}
 function goal(o,x,z,act,tx){if(o.t==='sit'){o.t0='sit';o.t='stand'}o.L.gl={x,z,act,tx}}
 function done(o){o.L.gl={x:o.hx,z:o.hz,act:'back'}}
+function findShelter(x,z){let best=null,bd=32;for(const b of B){if(!b.int)continue;const d=Math.hypot(b.x-x,b.z-z);if(d<bd){bd=d;best=b}}return best?[best.x+((x*7%1)-.5)*1.2,best.z+best.d/2-1.1]:null}
 function decide(o,hs){const L=o.L,p=pp(o),M=NP[2];
 if(o.sAct&&L.hp>=40&&L.h>=18&&L.e>=15)return;
+if(RAIN>.35&&!o.clerk&&(o.k%3!==0)&&!bldAt(p[0],p[1],.15)){const shP=findShelter(p[0],p[1]);if(shP){goal(o,shP[0],shP[1],'shelter');o.sp=2.05;shout(o,['¡Qué aguacero!','¡A buscar techo!','¡Me voy a empapar!'][o.k%3],2.4);return}}
 if(L.hp<35){goal(o,o.hx,o.hz,'rest');shout(o,'Me siento mal, voy a descansar.',2.5);return}
 if(L.h<25){if(L.m>=8||L.d<200){const c=Math.hypot(p[0]+13,p[1]+9)<Math.hypot(p[0]+12,p[1]+21.2)?[-13,-9]:[-12,-21.2];goal(o,c[0],c[1],'eat');shout(o,o.clerk?'¡Vuelvo ahora, voy a comer algo!':'¡Tengo hambre!',2.4)}else{const r=hs.filter(q=>q!==o&&q.L.m>40).sort((a,b)=>b.L.m-a.L.m)[0];if(r){const q=pp(r);goal(o,q[0],q[1],'beg',r);shout(o,'¿Me prestas pa comer?',2)}}return}
 if(L.e<18){goal(o,o.hx,o.hz,'rest');shout(o,o.clerk?'Cierro un ratico, estoy agotado.':'Estoy muerto de sueño.',2.4);return}
@@ -365,6 +367,7 @@ else if(a==='bank'||a==='med'){if(!L.rs)L.rs=tm+6;if(tm>L.rs){L.rs=0;if(a==='med
 else if(a==='pay'){if(L.d>0&&L.m>=Math.min(L.d,40)){const c=Math.min(L.m-5,L.d);L.m-=c;L.d-=c;M.L.m+=c;shout(o,'¡Aquí tienes, Mikey!',2)}else{argue(M,o,5,['¡Ya venció lo mío!','¡El viernes o te busco!'],['¡Dame hasta mañana!','¡No tengo, Mikey!']);L.d=Math.round(L.d*1.05)}done(o)}
 else if(a==='beg'){const d=g.tx;if(d&&d.L.m>25&&Math.random()<.6){d.L.m-=12;L.m+=12;shout(d,'Toma, pero es pa comida.',2);shout(o,'¡Dios te lo pague!',2)}else{if(d)shout(d,'No tengo, mano.',2);if(d&&Math.random()<.2)argue(o,d,4,['¡Eres un tacaño!'],['¡Trabaja, pues!'])}done(o)}
 else if(a==='rest'){L.e=Math.min(100,L.e+3*dt);L.hp=Math.min(100,L.hp+1.2*dt);if(!L.rs)L.rs=tm+10;if(tm>L.rs){L.rs=0;L.e=Math.max(L.e,65);L.hp=Math.max(L.hp,60);done(o)}}
+else if(a==='shelter'){if(RAIN<.15){o.sp=o.clerk?1.55:1.4;done(o)}}
 else if(a==='watch'){if(tm>g.tx||!ACC.length)done(o)}else if(a==='back'){L.gl=null;if(o.t0){o.t=o.t0;o.t0=null}}}
 function bump(a,b){a.bc=b.bc=tm+4;anm(a,'hit',.5);anm(b,'hit',.5);shout(a,'¡Fíjate!',1.5);shout(b,'¡Ay, cuidado!',1.5);const k=a.t==='kid'?a:b.t==='kid'?b:null;if(k&&Math.random()<.5)trip(k);else if(Math.random()<.2)argue(a,b,4,['¡Mira por dónde caminas!'],['¡Tú me empujaste!'])}
 function knockH(h,v){h.L.hp-=20;tumble(h,3.5);shout(h,'¡Ay, me pegó!',3);v.hold=8;v.v=0;shout(v,'¡Se me atravesó!',3);if(v.t==='moto')v.dn=tm+8;news(`${h.n} fue atropellado por un ${v.t==='moto'?'motorista':'vehículo'}.`);const p=pp(h);spawnAmb(p[0],p[1],'¡Atropello en la calle!');witAt(p[0],p[1],['¡Lo atropellaron!','¡Llamen a alguien!'])}
@@ -392,10 +395,10 @@ if(px>0&&pz>0){const pen=Math.min(px,pz),rv=Math.abs(a.v-b.v)+(a.ax!==b.ax?Math.
 if(px<pz){const sg=dx>=0?1:-1,mv=px*.55;a.x+=sg*mv;b.x-=sg*mv;if(a.ax==='x')a.pos=a.x;if(b.ax==='x')b.pos=b.x}
 else{const sg=dz>=0?1:-1,mv=pz*.55;a.z+=sg*mv;b.z-=sg*mv;if(a.ax==='z')a.pos=a.z;if(b.ax==='z')b.pos=b.z}
 if(sev>1.3)tcrash2(a,b,sev);else{a.v*=.65;b.v*=.65;a.cd=b.cd=tm+1.5}}}
-if(a.v>1){for(const h of hv){const q=pp(h);if((h.at>tm&&['down','fall'].includes(h.aa)))continue;const dx=q[0]-a.x,dz=q[1]-a.z;
-if(Math.abs(dx)<ax+.4&&Math.abs(dz)<az+.4){knockH(h,a);openAcc([a],6,{vic:h});break}
-const ah=(zx?dz:dx)*a.dir,lt=Math.abs(zx?dx:dz);if(a.v>3&&ah>0&&ah<5&&lt<a.wd/2+1&&!(h.dg>tm)){h.dg=tm+2;if(Math.random()<(a.dis>tm?.5:.95)){anm(h,'dodge',.9);shout(h,'¡CUIDADO!',1.5);const s2=(zx?dx:dz)>=0?1:-1;movo(h,zx?s2*1.8:0,zx?0:s2*1.8)}}}}
-if(!riding&&!upFloor&&!(pl.stun>tm)&&a.v>2&&Math.abs(pl.x-a.x)<ax+.4&&Math.abs(pl.z-a.z)<az+.4){tumble(pl,3);pl.stun=tm+5;S.hp-=Math.round(8+a.v);a.hold=6;a.v=0;shout(a,'¡Se me atravesó!',3);toast('¡Un vehículo te atropelló!');news('Alguien fue atropellado en la calle.')}}}
+if(a.v>=4.0){for(const h of hv){const q=pp(h);if((h.at>tm&&['down','fall'].includes(h.aa)))continue;const dx=q[0]-a.x,dz=q[1]-a.z,ah=(zx?dz:dx)*a.dir;
+if(Math.abs(dx)<ax+.18&&Math.abs(dz)<az+.18&&ah>-.2){knockH(h,a);openAcc([a],6,{vic:h});break}
+const lt=Math.abs(zx?dx:dz);if(ah>0&&ah<5&&lt<a.wd/2+1&&!(h.dg>tm)){h.dg=tm+2;if(Math.random()<(a.dis>tm?.5:.95)){anm(h,'dodge',.9);shout(h,'¡CUIDADO!',1.5);const s2=(zx?dx:dz)>=0?1:-1;movo(h,zx?s2*1.8:0,zx?0:s2*1.8)}}}}
+if(!riding&&!upFloor&&!(pl.stun>tm)&&Math.abs(pl.x-a.x)<ax+.15&&Math.abs(pl.z-a.z)<az+.15){const alP=(zx?(pl.z-a.z):(pl.x-a.x))*a.dir;if(a.v>=4.4&&alP>-.25){tumble(pl,3);pl.stun=tm+5;S.hp-=Math.round(8+a.v);a.hold=6;a.v=0;shout(a,'¡Se me atravesó!',3);toast('¡Un vehículo te atropelló!');news('Alguien fue atropellado en la calle.')}else if(a.v>.5&&!(a.sht>tm)){a.v*=.4;shout(a,'¡Cuidado, mano!',1.5)}}}}
 // ---------- Accidentes: gravedad, bajarse del carro, cómo se resuelven ----------
 const ACC=[],PD=[];LO[200]={hs:'cap',hc:'#1a1410',bd:'mustache',sk:'#c68642',pe:2,cc:'#1d3557'};
 function mkPed(v){const zx=v.ax==='z',sd=(v.wd||1)/2+.8,p={x:v.x+(zx?sd:-.3),z:v.z+(zx?-.3:sd),k:100+PD.length+(v.k||0),c:v.c,v,mv:0,fx:1,tg:null,sp:2.2,n:'el conductor'};PD.push(p);return p}
@@ -613,12 +616,44 @@ function copTick(dt){COPS=COPS.filter(c=>!c.gone);
   if(!seen){evadeT-=dt;if(evadeT<=0){COPS.forEach(c=>{c.gone=1});COPS=[];
     if(S.wanted===1){S.wanted=0;toast('🕵️ Despistaste a la patrulla. La alerta bajó.')}
     else{S.wanted=Math.max(1,S.wanted-1);evadeT=18;toast('🕵️ Los despistaste por ahora, pero tu expediente sigue abierto en Comisaría.')}}}}
+let robCd=55;
+function spawnNpcMug(){
+  const cands=AM.filter(o=>o.vis&&!o.clerk&&o.t!=='dog'&&o.t!=='kid'&&o.L&&!bldAt(o.x,o.z,.2)&&Math.hypot(o.x-pl.x,o.z-pl.z)<38);
+  if(!cands.length)return false;
+  const vic=cands[Math.random()*cands.length|0],mug={x:vic.x+1.1,z:vic.z+.3,k:240+(PD.length%10),c:'#1e293b',mv:0,fx:-1,tg:null,sp:3.2,n:'Asaltante callejero',crimeDone:0};
+  mug.o=()=>mug.crimeDone?[]:[
+    ['🛡️ Defender a '+vic.n+' (+$25, +10 Barrio, +6 Policía)',()=>{mug.crimeDone=1;mug.gone=1;anm(pl,'punch',1.2);S.m+=25;H('g',10);H('p',6);addR(vic.n,15);toast(`🛡️ Frustraste el asalto a ${vic.n} (+$25).`);news(`Un vecino impidió un asalto callejero contra ${vic.n}.`);return `${vic.n} respira aliviado: «¡Me salvaste, hermano! Toma $25 de agradecimiento.»`}],
+    ['🕶️ Dejarlo pasar',()=>{return 'Decides no intervenir en el asalto.'}]
+  ];
+  PD.push(mug);anm(mug,'punch',4);anm(vic,'hit',4);
+  shout(mug,'¡Suelta el celular y el efectivo!',3.5);shout(vic,'¡Auxilio, me están atracando!',3.5);
+  toast(`🚨 Asalto en la calle cerca de ${vic.n}! Puedes intervenir.`);
+  afterGame(10,()=>{if(mug.crimeDone||mug.gone)return;mug.crimeDone=1;const st=Math.min(vic.L.m,15+Math.round(Math.random()*20));vic.L.m=Math.max(0,vic.L.m-st);shout(vic,'¡Me quitaron todo!',3);mug.tg={x:clamp(mug.x+18,-35,102),z:clamp(mug.z-12,-108,35)};mug.cb=()=>{mug.gone=1};news(`Asaltaron a ${vic.n} en plena calle (-$${st}).`);if(typeof ECO!=='undefined')ECO.addHeat(distAt(vic.x,vic.z),8)});
+  return true}
+function spawnShopRaid(){
+  const shops=B.filter(b=>b.int&&['rosa','nuevo','botica','cafe','pawn'].includes(b.int.id)&&Math.hypot(b.x-pl.x,b.z-pl.z)<42);
+  if(!shops.length)return false;
+  const b=shops[Math.random()*shops.length|0],st0=b.int.st&&b.int.st.find(s=>s.seller),slName=(st0&&st0.seller)||'el vendedor';
+  const slNpc=findNpc(slName);if(slNpc&&!slNpc.vis)return false;
+  const rob={x:b.x,z:b.z+b.d/2-.9,k:250+(PD.length%10),c:'#7f1d1d',mv:0,fx:1,tg:null,sp:3.3,n:'Ladrón en '+b.n,crimeDone:0};
+  rob.o=()=>rob.crimeDone?[]:[
+    ['🛡️ Detener al ladrón en '+b.n+' (+$35, +8 Comerciantes)',()=>{rob.crimeDone=1;rob.gone=1;anm(pl,'punch',1.2);S.m+=35;H('m',8);H('p',8);H('g',6);addR(slName,12);toast(`🛡️ Detuviste el asalto en ${b.n} (+$35).`);news(`Frustran intento de robo en ${b.n}.`);return `${slName} te agradece emocionado: «¡Gracias por defender mi negocio! Toma $35.»`}],
+    ['🏃 Salir del local',()=>{return 'Te apartas mientras el ladrón actúa.'}]
+  ];
+  PD.push(rob);anm(rob,'punch',4);
+  shout(rob,'¡Vacía la caja rápido!',3.5);if(slNpc)shout(slNpc,'¡Socorro, me están robando!',3.5);
+  toast(`🚨 ¡Están asaltando ${b.n}!`);
+  afterGame(11,()=>{if(rob.crimeDone||rob.gone)return;rob.crimeDone=1;rob.tg={x:b.x,z:b.z+b.d/2+14};rob.cb=()=>{rob.gone=1};news(`Un ladrón asaltó ${b.n} y huyó.`);if(typeof ECO!=='undefined')ECO.onShopIncident(b.int.id,'theft',{witnessed:1,mask:1})});
+  return true}
+function npcCrimeTick(dt){if(upFloor)return;robCd-=dt;if(robCd>0)return;
+  robCd=(S.t<360||S.t>=1140)?52+Math.random()*28:82+Math.random()*40;
+  if(Math.random()<.5){if(!spawnNpcMug())spawnShopRaid()}else{if(!spawnShopRaid())spawnNpcMug()}}
 function evn(dt){aev-=dt;if(aev<0){aev=45+Math.random()*45;randEv()}sev-=dt;if(sev<0){sev=6+Math.random()*6;anm(AM[Math.random()<.5?0:1],'slam',.7)}
 fev-=dt;if(fev<0){fev=70+Math.random()*60;const a=AM[8],b=AM[9],s0=[a.say,b.say];anm(a,'punch',9);anm(b,'punch',9);a.fx=b.x>a.x?1:-1;b.fx=-a.fx;a.say='¡Te voy a dar!';b.say='¡Prueba, pues!';toast('Se armó una pelea en el callejón.');news('Pelea en el callejón.');afterGame(9,()=>{a.say=s0[0];b.say=s0[1]})}
 if(S.ev==='tormenta')rainT=1;else{wxCd-=dt;if(wxCd<0){if(rainT>0){rainT=0;wxCd=70+Math.random()*60;toast('☀️ Escampa la lluvia en Isla Cero.')}else{rainT=Math.random()<.35?.95:.55;wxCd=28+Math.random()*25;toast(rainT>.8?'⛈️ ¡Cae un aguacero tropical!':'🌧️ Empieza a lloviznar en la isla.');wit(['¡Ay, se me moja la ropa!','¡Tremendo aguacero!','¡A buscar techo!'])}}}
 RAIN+=(rainT-RAIN)*Math.min(1,dt*.6);flash=Math.max(0,flash-dt*2.2);
 if(RAIN>.75&&Math.random()<dt*.06){flash=.85;toast('⚡ ¡Relámpago sobre Isla Cero!')}
-gtTick();blkTick(dt);sectorTick(dt);copTick(dt);ambTick()}
+gtTick();blkTick(dt);sectorTick(dt);copTick(dt);ambTick();npcCrimeTick(dt)}
 function limbF(u,sx,y,st,l,wd,col,shoe){const fwd=st>0,sc=1+st*.18,lift=Math.max(0,-st)*.14;ctx.save();ctx.translate(sx*u,(y-lift)*u);
 ctx.fillStyle=fwd?col:sh(col,.8);ctx.beginPath();ctx.roundRect?ctx.roundRect(-wd*u/2,0,wd*u,l*sc*u,wd*u*.4):ctx.rect(-wd*u/2,0,wd*u,l*sc*u);ctx.fill();ctx.stroke();
 if(shoe){ctx.fillStyle=fwd?shoe:sh(shoe,.82);ctx.beginPath();ctx.roundRect?ctx.roundRect(-wd*u*.58,(l*sc-.11)*u,wd*u*1.16,.15*u,.05*u):ctx.rect(-wd*u*.58,(l*sc-.11)*u,wd*u*1.16,.15*u);ctx.fill();ctx.stroke();ctx.fillStyle='#fff';ctx.fillRect(-wd*u*.56,(l*sc+.01)*u,wd*u*1.12,.032*u)}ctx.restore()}
@@ -634,7 +669,7 @@ ctx.fillStyle=fwd?sl:sh(sl,.8);ctx.beginPath();ctx.roundRect?ctx.roundRect(-.085
 ctx.translate(0,.33*sc*u);ctx.rotate(sx*.06);
 ctx.fillStyle=fwd?skin:sh(skin,.85);ctx.beginPath();ctx.roundRect?ctx.roundRect(-.07*u,-.02*u,.14*u,.31*sc*u,.06*u):ctx.rect(-.07*u,0,.14*u,.31*sc*u);ctx.fill();ctx.stroke();
 ctx.fillStyle=fwd?skin:sh(skin,.85);ctx.beginPath();ctx.arc(0,.31*sc*u,.092*u,0,7);ctx.fill();ctx.stroke();ctx.restore()}
-function sprite(c,x,y,s,k,w,fx,bob,sp,an,bk,fm){ // personaje cartoon 3D articulado (frente, espalda y perfil)
+function sprite(c,x,y,s,k,w,fx,bob,sp,an,bk,fm,umb){ // personaje cartoon 3D articulado (frente, espalda y perfil)
 const u=s,L=look(k),act=an||(w?'walk':sp?'talk':'idle'),P=pose(k,w,act,sp,fx);DR=fx>=0?1:-1;
 const view=bk?'b':(fm||(w?'s':'f'));
 ctx.save();ctx.translate(x,y);
@@ -662,6 +697,7 @@ if(view==='f'||view==='b'){
 }
 if(act==='cheer'){ctx.fillStyle='#ffd166';for(let i=0;i<3;i++){const a2=tm*7+i*2.1;ctx.beginPath();ctx.arc(Math.cos(a2)*.65*u,-2.1*u+Math.sin(a2)*.35*u,.07*u,0,7);ctx.fill()}}
 else if(act==='hit'){ctx.fillStyle='#ffb703';ctx.beginPath();ctx.arc(DR*.38*u,-1.45*u,.18*u,0,7);ctx.fill();ctx.stroke()}
+if(umb&&!['down','fall','punch','hit','dodge'].includes(act)){const uc=['#e63946','#0284c7','#f59e0b','#10b981','#8b5cf6'][k%5];ctx.strokeStyle='#1e293b';ctx.lineWidth=Math.max(1.2,u*.06);ctx.beginPath();ctx.moveTo(.22*u,-1.05*u);ctx.lineTo(.08*u,-2.48*u);ctx.stroke();ctx.fillStyle=uc;ctx.strokeStyle=OL;ctx.lineWidth=Math.max(1.2,u*.07);ctx.beginPath();ctx.arc(.08*u,-2.15*u,.92*u,Math.PI*1.05,Math.PI*1.95);ctx.closePath();ctx.fill();ctx.stroke();ctx.fillStyle='rgba(255,255,255,.22)';ctx.beginPath();ctx.arc(-.18*u,-2.45*u,.36*u,Math.PI*1.1,Math.PI*1.85);ctx.fill()}
 ctx.restore()}
 function palm(x,y,s){ctx.save();ctx.translate(x,y);ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(0,0,.9*s,.25*s,0,0,7);ctx.fill();ctx.strokeStyle=OL;ctx.lineWidth=Math.max(1.2,s*.08);ctx.fillStyle='#a47148';ctx.beginPath();ctx.moveTo(-.18*s,0);ctx.lineTo(.18*s,0);ctx.lineTo(.1*s,-3.4*s);ctx.lineTo(-.1*s,-3.4*s);ctx.closePath();ctx.fill();ctx.stroke();
 ctx.fillStyle='#38b000';for(let i=0;i<5;i++){ctx.save();ctx.translate(0,-3.4*s);ctx.rotate(-1.3+i*.65+Math.sin(tm*1.5+i)*.05);ctx.beginPath();ctx.ellipse(0,-.8*s,.28*s,1*s,0,0,7);ctx.fill();ctx.stroke();ctx.restore()}ctx.restore()}
@@ -800,7 +836,7 @@ ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(.5*s,-.7*s-bb,.05*s,0,7);ctx.fill()
 ctx.fillStyle=sh(a.c,.72);ctx.beginPath();ctx.ellipse(.32*s,-.56*s-bb,.09*s,.17*s,.25+Math.sin(tm*10)*.08,0,7);ctx.fill();ctx.stroke();ctx.restore();return}
 if(k==='sit'){ctx.fillStyle='#f5f5f5';ctx.fillRect(x-.35*s,y-1.1*s,.7*s,.7*s);ctx.strokeRect(x-.35*s,y-1.1*s,.7*s,.7*s)}
 if(k==='cart'){const cx2=x-a.fx*1.3*s;ctx.fillStyle='#c68642';ctx.fillRect(cx2-.6*s,y-.8*s,1.2*s,.6*s);ctx.strokeRect(cx2-.6*s,y-.8*s,1.2*s,.6*s);ctx.fillStyle='#e63946';ctx.beginPath();ctx.arc(cx2,y-1.5*s,.8*s,Math.PI,0);ctx.fill();ctx.stroke()}
-sprite(a.c,x,y-(k==='sit'?.12*s:0),s*(k==='kid'?.7:1),a.k,a.mv,a.fx,a.mv?Math.abs(Math.sin(tm*8))*.1:0,cur===a||!!(a.say&&s>12&&(tm+a.k*4)%14<3.5),a.at>tm?a.aa:(a.t==='kid'&&a.mv?'run':a.k===24&&!a.mv?'laundry':undefined),a.bk,a.fm);
+sprite(a.c,x,y-(k==='sit'?.12*s:0),s*(k==='kid'?.7:1),a.k,a.mv,a.fx,a.mv?Math.abs(Math.sin(tm*8))*.1:0,cur===a||!!(a.say&&s>12&&(tm+a.k*4)%14<3.5),a.at>tm?a.aa:(a.t==='kid'&&a.mv?'run':a.k===24&&!a.mv?'laundry':undefined),a.bk,a.fm,RAIN>.25&&!a.clerk&&!bldAt(a.x,a.z,.15)&&(a.k%3===0));
 if(k==='sit'){ctx.fillStyle='#f5f5f5';ctx.fillRect(x-.4*s,y-.5*s,.8*s,.1*s);ctx.strokeRect(x-.4*s,y-.5*s,.8*s,.1*s)}
 if(k==='kid'){ctx.fillStyle='#e63946';ctx.beginPath();ctx.arc(x+a.fx*.7*s,y-Math.abs(Math.sin(tm*6))*.8*s-.2*s,.18*s,0,7);ctx.fill();ctx.stroke()}
 if(a.say&&s>12&&(tm+a.k*4)%14<3.5){ctx.font=`700 ${Math.max(8,s*.4)}px system-ui`;const tw=ctx.measureText(a.say).width+8,by=y-(k==='kid'?1.9:2.8)*s;ctx.textAlign='center';ctx.fillStyle='#fff';ctx.strokeStyle=OL;ctx.lineWidth=1.5;ctx.fillRect(x-tw/2,by-s*.5,tw,s*.6);ctx.strokeRect(x-tw/2,by-s*.5,tw,s*.6);ctx.fillStyle=OL;ctx.fillText(a.say,x,by-s*.07)}}
