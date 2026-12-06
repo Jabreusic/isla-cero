@@ -421,8 +421,15 @@ const PHYS={
     const total=sub+biz.fee;
     if(S.m<total)return {ok:false,msg:`Fondos insuficientes: total $${total} (comida $${sub} + envío $${biz.fee}).`};
 
-    const dest=destPropId||(S.home&&S.home.ownBarrio?'casa_barrio':S.home&&S.home.ownApto?'apto_ciudad':'cuarto_p2');
-    const door=this.homeDoorCoords(dest);
+    let dest=destPropId;
+    let door;
+    if(dest==='ubicacion_actual'||(!dest&&!(typeof upFloor!=='undefined'&&upFloor)&&typeof pl!=='undefined')){
+      dest='ubicacion_actual';
+      door={x:+pl.x.toFixed(1),z:+pl.z.toFixed(1),label:`tu ubicación actual (${typeof distAt==='function'?DINFO[distAt(pl.x,pl.z)].n:'calle'})`};
+    }else{
+      dest=dest||(typeof upFloor!=='undefined'&&upFloor&&['cuarto_p2','casa_barrio','apto_ciudad'].includes(upFloor.id)?upFloor.id:(S.home&&S.home.ownBarrio?'casa_barrio':S.home&&S.home.ownApto?'apto_ciudad':'cuarto_p2'));
+      door=this.homeDoorCoords(dest);
+    }
     const dist=Math.hypot(biz.x-door.x,biz.z-door.z);
     const etaMins=Math.round(clamp(10+dist*0.22+(RAIN>0.25?6:0),12,35));
 
@@ -437,6 +444,7 @@ const PHYS={
       total,
       fee:biz.fee,
       destProp:dest,
+      destLabel:door.label,
       doorX:door.x,
       doorZ:door.z,
       courierName:courier?courier.name:'Repartidor Local',
@@ -452,7 +460,46 @@ const PHYS={
     if(courier){courier.busy=1;courier.orderId=oid}
     ph.foodOrders.push(order);
     if(typeof AUDIO!=='undefined')AUDIO.play('ui_buy');
-    return {ok:true,order,msg:`🛵 Pedido #${oid} confirmado en ${biz.name} ($${total}).\nPreparando comida · Tiempo estimado: ~${etaMins} min de juego (repartidor: ${order.courierName}).`};
+    return {ok:true,order,msg:`🛵 Pedido #${oid} confirmado en ${biz.name} ($${total}).\nDestino: ${door.label} · Tiempo estimado: ~${etaMins} min de juego (repartidor: ${order.courierName}).`};
+  },
+
+  spawnDeliveryCourier(order){
+    if(typeof PD==='undefined'||!order||order.collected)return null;
+    if(PD.some(p=>p.deliveryOrderId===order.id&&!p.gone))return PD.find(p=>p.deliveryOrderId===order.id);
+    const sp=order.parkSpotId?PARKING_SPOTS.find(s=>s.id===order.parkSpotId):null;
+    const startX=sp&&Math.hypot(sp.x-order.doorX,sp.z-order.doorZ)<22?sp.x:clamp(order.doorX+5.5,-WSIZE+4,WSIZE-4);
+    const startZ=sp&&Math.hypot(sp.x-order.doorX,sp.z-order.doorZ)<22?sp.z:clamp(order.doorZ+4.5,-WSIZE+4,WSIZE-4);
+    const ped={
+      x:startX,z:startZ,k:240+(order.id.length%20),c:'#e11d48',
+      mv:1,fx:order.doorX>=startX?1:-1,sp:2.4,
+      n:`🛵 ${order.courierName} (Delivery)`,
+      deliveryOrderId:order.id,
+      tg:{x:order.doorX,z:order.doorZ},
+      cb:()=>{
+        if(typeof anm==='function')anm(ped,'wave',2.4);
+        if(typeof shout==='function')shout(ped,`¡Delivery de ${order.bizName}! ¡Aquí está tu pedido!`,4);
+      },
+      o:()=>[
+        [`📦 Recibir pedido de ${order.bizName} (${order.items.map(i=>(ITEMS[i]||{n:i}).n).join(', ')})`,()=>{
+          const res=PHYS.collectFoodOrder(order.id);
+          return res.msg;
+        }],
+        ['💬 Preguntar por el pedido',()=>`${order.courierName}: «Traje tu orden #${order.id} de ${order.bizName} calentita. Toca Recibir pedido para entregártela.»`]
+      ]
+    };
+    PD.push(ped);
+    if(typeof shout==='function')shout(ped,`¡Voy llegando con tu pedido de ${order.bizName}!`,3);
+    return ped;
+  },
+
+  syncDoorCouriers(){
+    const ph=this.ensure();
+    ph.foodOrders.filter(o=>o.status==='en_puerta'&&!o.collected).forEach(o=>this.spawnDeliveryCourier(o));
+  },
+
+  pendingDoorOrder(propId){
+    const ph=this.ensure();
+    return ph.foodOrders.find(o=>o.status==='en_puerta'&&!o.collected&&(!propId||o.destProp===propId));
   },
 
   advanceFoodOrders(dm){
@@ -470,7 +517,8 @@ const PHYS={
           o.arrivedAtDoor=1;
           const sp=this.findBestParking('reparto',o.doorX,o.doorZ);
           if(sp){o.parkSpotId=sp.id;this.claimParking(sp.id,o.id,60)}
-          if(typeof msg==='function')msg(`🛵 ${o.courierName}`,`¡Llegué con tu pedido de ${o.bizName} (#${o.id})! Estoy esperando en la puerta de ${o.destProp}.`);
+          this.spawnDeliveryCourier(o);
+          if(typeof msg==='function')msg(`🛵 ${o.courierName}`,`¡Llegué con tu pedido de ${o.bizName} (#${o.id})! Estoy afuera en ${o.destLabel||o.destProp}. Acércate a mí o abre la puerta.`);
         }
       }
     }
@@ -490,8 +538,17 @@ const PHYS={
     });
     const cr=ph.npcCouriers[o.courierName];
     if(cr){cr.busy=0;cr.orderId='';cr.deliveries++;cr.earnings+=o.fee}
+    if(typeof PD!=='undefined'){
+      const ped=PD.find(p=>p.deliveryOrderId===o.id);
+      if(ped){
+        if(typeof shout==='function')shout(ped,'¡Buen provecho! Gracias por pedir en CeroEats.',3);
+        ped.o=null;
+        ped.tg={x:clamp(ped.x+14,-WSIZE+4,WSIZE-4),z:clamp(ped.z+10,-WSIZE+4,WSIZE-4)};
+        ped.cb=()=>{ped.gone=1};
+      }
+    }
     if(typeof anm==='function')anm(pl,'wave',1.2);
-    return {ok:true,items:o.items,msg:`📦 Recibiste tu pedido de ${o.bizName} en la puerta (${o.items.map(i=>ITEMS[i].n).join(', ')}).`};
+    return {ok:true,items:o.items,msg:`📦 Recibiste tu pedido de ${o.bizName} (${o.items.map(i=>ITEMS[i].n).join(', ')}).`};
   },
 
   // Trabajos de repartidor (restaurante, independiente, paquetes)
@@ -739,10 +796,12 @@ const PHYS={
     bizList.forEach(b=>{
       ops.push([`${b.open?'🟢':'🔴'} ${b.name} (${b.foodType} · envío $${b.fee})`,()=>{
         if(!b.open)return `${b.name} está cerrado (${b.openH}:00–${b.closeH}:00).`;
+        const homeId=(typeof upFloor!=='undefined'&&upFloor&&['cuarto_p2','casa_barrio','apto_ciudad'].includes(upFloor.id))?upFloor.id:(S.home&&S.home.ownBarrio?'casa_barrio':S.home&&S.home.ownApto?'apto_ciudad':'cuarto_p2');
         show({n:`🛵 Menú · ${b.name}`,o:()=>[
-          ...b.menu.map(id=>[`Pedir ${ITEMS[id].n} ($${ITEMS[id].c} + $${b.fee} envío)`,()=>{toast(this.placeFoodOrder(b.id,[id]).msg);this.openDeliveryApp();return ''}]),
+          ...b.menu.map(id=>[`📍 Pedir aquí (${ITEMS[id].n} · $${ITEMS[id].c + b.fee})`,()=>{toast(this.placeFoodOrder(b.id,[id],'ubicacion_actual').msg);this.openDeliveryApp();return ''}]),
+          ...b.menu.map(id=>[`🏠 Pedir a mi vivienda (${ITEMS[id].n} · $${ITEMS[id].c + b.fee})`,()=>{toast(this.placeFoodOrder(b.id,[id],homeId).msg);this.openDeliveryApp();return ''}]),
           ['← Volver a CeroEats',()=>{this.openDeliveryApp();return ''}]
-        ]},`Entrega a domicilio desde ${b.name}.`);
+        ]},`Elige si quieres recibir tu pedido de ${b.name} en tu ubicación actual o en la puerta de tu vivienda.`);
         return '';
       }]);
     });
@@ -797,3 +856,4 @@ const PHYS={
 
 PHYS.ensure();
 if(S.intro&&S.playerPos)PHYS.restorePlayerPosition();
+PHYS.syncDoorCouriers();
