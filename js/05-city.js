@@ -50,8 +50,16 @@ const AM=[{t:'sit',x:-6.3,z:-16,c:'#8338ec',fx:1,say:'¡Cierro! Dominó.',night:
 {t:'stand',x:50,z:25.2,c:'#ca8a04',fx:1,say:'Alicates, cables y repuestos al mejor precio.',clerk:1,h0:6,h1:19},
 {t:'stand',x:88,z:12.2,c:'#14b8a6',fx:1,say:'Atención rápida para trabajadores del puerto.',clerk:1,h0:0,h1:24},
 {t:'stand',x:60,z:-48.8,c:'#ec4899',fx:1,say:'¡Moda caribeña frente a la playa!',clerk:1,h0:8,h1:21},
-{t:'stand',x:84,z:-48.8,c:'#06b6d4',fx:1,say:'¡Helado de mango y chinola bien frío!',clerk:1,h0:8,h1:22}];
-const AMN=['Don Pancho','Nando','Tía Nena','Compay Luis','Doña Ñeña','Heladero','Junior','Doña Mireya','El Flaco','Pelao','Abuela Chela','Perro callejero','Doña Lourdes, casera','Tito, colmadero','Don Félix','Elena, recepción','Rubén, cajero','Nico, barista','Capataz Ramón','Doña Clara','Beto, bartender','Don Nico, bombero','Jairo, bombero','Lic. Méndez','Guardia Consorcio','Valeria, ejecutiva','Braulio, mensajero','Activista Marisol','Estibador Cheo','Estibador Kiko','Camionero Papo','Mecánico Naval','Inspector Aduana','Turista Sarah','Turista Hans','Coquero Chicho','Mesero Ricky','DJ Sammy','Sargento Ortiz','Dra. Salcedo','Doña Milagros','El Gato, empeñero','Crupier Renata','Ing. Valdés','Prof. Elena Ríos','Secretaria Magaly','Chimi-Man Wilkin','Doña Mela','Brayan','Manifestante Lucía','Don Chucho, lustrabotas','Vigilante Portuario','Salvavidas Karla','Doña Elsa, cajera','Barbero Eddy','Júnior, tu empleado','Chef Marcos','Vendedora Sofi','Don Ernesto','Enf. Carla','Estilista Valeria','Heladero Nico'];
+{t:'stand',x:84,z:-48.8,c:'#06b6d4',fx:1,say:'¡Helado de mango y chinola bien frío!',clerk:1,h0:8,h1:22},
+{t:'stand',x:94.5,z:-86.5,c:'#f43f5e',fx:1,say:'¡Sube la música que hoy hay coro en Costa Dorada!'},
+{t:'stand',x:96.2,z:-87.2,c:'#facc15',fx:-1,say:'¡Pásame otra fría, que el sol está rico!'},
+{t:'stand',x:95.2,z:-85.2,c:'#38bdf8',fx:1,say:'¡Así se goza en la playa, cero estrés!'},
+{t:'stand',x:96.8,z:-85.6,c:'#a855f7',fx:-1,say:'¡Brindemos con ron y brisa marina!'},
+{t:'swim',x:106.2,z:-96,c:'#ef4444',fx:-1,say:'¡El agua está riquísima!'},
+{t:'swim',x:106.8,z:-85,c:'#06b6d4',fx:-1,say:'¡Ven a darte un chapuzón!'},
+{t:'swim',x:106.0,z:-62,c:'#f59e0b',fx:-1,say:'¡Qué olas más buenas hoy!'},
+{t:'swim',x:106.6,z:-52,c:'#10b981',fx:-1,say:'¡Nada como el Caribe!'}];
+const AMN=['Don Pancho','Nando','Tía Nena','Compay Luis','Doña Ñeña','Heladero','Junior','Doña Mireya','El Flaco','Pelao','Abuela Chela','Perro callejero','Doña Lourdes, casera','Tito, colmadero','Don Félix','Elena, recepción','Rubén, cajero','Nico, barista','Capataz Ramón','Doña Clara','Beto, bartender','Don Nico, bombero','Jairo, bombero','Lic. Méndez','Guardia Consorcio','Valeria, ejecutiva','Braulio, mensajero','Activista Marisol','Estibador Cheo','Estibador Kiko','Camionero Papo','Mecánico Naval','Inspector Aduana','Turista Sarah','Turista Hans','Coquero Chicho','Mesero Ricky','DJ Sammy','Sargento Ortiz','Dra. Salcedo','Doña Milagros','El Gato, empeñero','Crupier Renata','Ing. Valdés','Prof. Elena Ríos','Secretaria Magaly','Chimi-Man Wilkin','Doña Mela','Brayan','Manifestante Lucía','Don Chucho, lustrabotas','Vigilante Portuario','Salvavidas Karla','Doña Elsa, cajera','Barbero Eddy','Júnior, tu empleado','Chef Marcos','Vendedora Sofi','Don Ernesto','Enf. Carla','Estilista Valeria','Heladero Nico','Coro: Braulio DJ','Coro: Nati','Coro: Yandel','Coro: Kenia','Bañista Carlos','Bañista Sofía','Bañista Diego','Bañista Lucía'];
 AM.forEach((a,i)=>{a.k=i<21?i+20:300+i;a.vis=1;a.mv=0;a.fx=a.fx||1;a.fm='f';a.n=AMN[i]||'Vecino';a.d=a.t==='dog'?'Un perro flaco te olfatea.':`${a.n} te mira. «${a.say}»`;a.o=a.t==='dog'?()=>[['Acariciar',()=>{H('g',1);return 'El perro mueve la cola. Hoy tiene un amigo.'}]]:()=>gen(a)});
 const KC=[[-4,7],[9,-5]],PR=[{x:-5.1,z:-16,t:5,r:0}],PO=[],WR=[];
 NP.forEach(n=>n.pts.forEach(q=>KC.push(q)));AM.forEach(a=>{KC.push([a.x,a.z]);(a.pts||[]).forEach(q=>KC.push(q))});PALM.forEach(q=>KC.push(q));
@@ -122,22 +130,22 @@ const LM=[
   {t:'kiosk',x:8,z:22,w:2.8,d:1.8,sol:1},
   {t:'statue',x:11.5,z:-48,w:2.4,d:2.4,sol:1},
   {t:'busstop',x:-5.5,z:-70,w:1.6,d:3.8,sol:1},
-  {t:'silo',x:80,z:22,w:5.4,d:3.4,sol:1},
-  {t:'lifeguard',x:96,z:-72,w:2.4,d:2.4,sol:1},
+  {t:'silo',x:85,z:24,w:5.4,d:3.4,sol:1},
+  {t:'lifeguard',x:96,z:-68,w:2.4,d:2.4,sol:1},
   {t:'stage',x:88,z:-82,w:5.2,d:3.6,sol:1},
   {t:'kiosk',x:-18,z:-56,w:2.6,d:1.8,sol:1},
-  {t:'cont',x:99,z:-2,w:3.2,d:6.2,c1:'#059669',c2:'#f59e0b',sol:1},
+  {t:'cont',x:99,z:7,w:3.2,d:6.2,c1:'#059669',c2:'#f59e0b',sol:1},
   {t:'cont',x:99,z:20,w:3.2,d:6.2,c1:'#7c3aed',c2:'#0284c7',sol:1}
 ];
 LM.forEach(m=>{if(m.sol){const r=[m.x-m.w/2,m.z-m.d/2,m.x+m.w/2,m.z+m.d/2];FP.push(r);CO.push(r)}});
 // Escenas cotidianas y mobiliario por distrito (tinacos, tendederos, farolas, tambores, malecón)
-[[-22,-64],[-30,-64],[-26,-60],[-26,-68],[-6,-58],[6,-58],[-6,-92],[6,-92],[-20,-96],[20,-96],[-10,-80],[10,-80]].forEach(([bx,bz])=>PR.push({x:bx,z:bz,t:8,r:RN()}));
-for(let z=-103;z<=-45;z+=8.5)PR.push({x:99.2+(RN()-.5)*2.2,z,t:9,r:RN()});
+[[-22,-64],[-30,-64],[-26,-60],[-26,-68],[-6,-58],[6,-58],[-6,-92],[6,-92],[-20,-96],[20,-96],[-10,-82],[10,-82]].forEach(([bx,bz])=>PR.push({x:bx,z:bz,t:8,r:RN()}));
+for(let z=-103;z<=-45;z+=8.5)if(Math.abs(z+76)>4.5)PR.push({x:99.2+(RN()-.5)*2.2,z,t:9,r:RN()});
 [[-21,15],[-17,-12],[18,-15],[-7,24],[16,18]].forEach(([tx,tz])=>PR.push({x:tx,z:tz,t:10,r:RN()})); // Tinacos azules comunitarios en Barrio Sur
 [[-24,20],[-16,26],[24,20]].forEach(([cx2,cz2])=>PR.push({x:cx2,z:cz2,t:11,r:RN()})); // Tendederos de ropa en patios
 [[10,-52],[26,-52],[-10,-52],[-22,-70],[8,-70],[24,-70],[-10,-96],[10,-96],[26,-84],[-24,-84]].forEach(([lx,lz])=>PR.push({x:lx,z:lz,t:12,r:RN()})); // Farolas ornamentales en Ciudad
-[[74,16],[86,20],[94,-10],[68,-14],[56,16],[62,26],[82,-6],[92,6]].forEach(([dx,dz])=>PR.push({x:dx,z:dz,t:13,r:RN()})); // Tambores y conos industriales
-[[91,-56],[91,-68],[91,-80],[91,-92],[52,-96],[68,-54],[78,-54],[68,-84],[52,-70]].forEach(([mx,mz])=>PR.push({x:mx,z:mz,t:14,r:RN()})); // Maceteros iluminados Costa Dorada
+[[68,16],[86,20],[94,-10],[68,-14],[56,16],[62,26],[82,-6],[92,6]].forEach(([dx,dz])=>PR.push({x:dx,z:dz,t:13,r:RN()})); // Tambores y conos industriales
+[[91,-56],[91,-68],[91,-82],[91,-92],[52,-96],[68,-54],[81.5,-54],[68,-84],[52,-70]].forEach(([mx,mz])=>PR.push({x:mx,z:mz,t:14,r:RN()})); // Maceteros iluminados Costa Dorada
 // Distrito Central towers
 for(let gx=-34;gx<=34;gx+=9.5)for(let gz=-108;gz<=-42;gz+=9.5){const w=5.2+RN()*2.8,d=4.4+RN()*2.2,h=6+RN()*6.5,x=gx+(RN()-.5)*1.5,z=gz+(RN()-.5)*1.5;
 if(Math.abs(x)-w/2<5.6||Math.abs(z+76)-d/2<5.6||x-w/2<-36.5||x+w/2>36.5||z-d/2<-110.5||z+d/2>-39.5)continue;
@@ -150,7 +158,9 @@ if(FP.some(c=>x-w/2-.8<c[2]&&x+w/2+.8>c[0]&&z-d/2-.8<c[3]&&z+d/2+.8>c[1])||KC.so
 for(let gx=42;gx<=86;gx+=9.5)for(let gz=-108;gz<=-42;gz+=9.5){const w=5.2+RN()*2.8,d=4.4+RN()*2.2,h=4.5+RN()*5,x=gx+(RN()-.5)*1.4,z=gz+(RN()-.5)*1.4;
 if(Math.abs(x-76)-w/2<5.6||Math.abs(z+76)-d/2<5.6||x-w/2<39.5||x+w/2>88.5||z-d/2<-110.5||z+d/2>-39.5)continue;
 if(FP.some(c=>x-w/2-.8<c[2]&&x+w/2+.8>c[0]&&z-d/2-.8<c[3]&&z+d/2+.8>c[1])||KC.some(q=>Math.abs(q[0]-x)<w/2+1.2&&Math.abs(q[1]-z)<d/2+1.2))continue;bld(x,z,w,d,h,PALP[RN()*PALP.length|0],null,null,null,null,'playa')}
-for(let z=-106;z<=-44;z+=6.5){PR.push({x:96.5+(RN()-.5)*3,z,t:7,r:RN()})}
+for(let z=-106;z<=-44;z+=6.5){if(Math.abs(z+76)>4.5)PR.push({x:96.5+(RN()-.5)*3,z,t:7,r:RN()})}
+// Limpiar cualquier prop decorativo que haya caído en las 4 avenidas
+for(let i=PR.length-1;i>=0;i--){const p=PR[i];if(p.t===6)continue;if(Math.abs(p.x)<4.5||Math.abs(p.x-76)<4.5||Math.abs(p.z)<4.5||Math.abs(p.z+76)<4.5)PR.splice(i,1)}
 // Non-walkable surrounding city skyline blocks (West, North, South — NO abrupt water cutoff!)
 for(let z=-124;z<=52;z+=8.5){const isC=z<-38;bld(-44-(RN()*5),z,6+RN()*3,5+RN()*2,isC?7+RN()*6:3.5+RN()*3,(isC?PALC:PAL)[RN()*6|0],null,null,null,null,isC?'ciudad':'barrio',1);bld(-55,z+3,7,6,isC?10+RN()*6:5+RN()*3,(isC?PALC:PAL)[RN()*6|0],null,null,null,null,isC?'ciudad':'barrio',1)}
 for(let x=-46;x<=98;x+=9){const isP=x>=38;bld(x,-119-(RN()*4),6.5+RN()*2.5,5.5,isP?5.5+RN()*4:8+RN()*7,(isP?PALP:PALC)[RN()*6|0],null,null,null,null,isP?'playa':'ciudad',1);bld(x+4,-130,7.5,6,isP?7+RN()*4:11+RN()*6,(isP?PALP:PALC)[RN()*6|0],null,null,null,null,isP?'playa':'ciudad',1)}
@@ -164,5 +174,5 @@ for(let z=-106;z<=-44;z+=14)PO.push([-4.7,z,.2],[4.7,z,.2],[71.3,z,.2],[80.7,z,.
 for(let x=44;x<=98;x+=14)PO.push([x,-4.7,.2],[x,4.7,.2],[x,-80.7,.2],[x,-71.3,.2]);
 B.forEach(b=>{if(b.bg||b.sty!=='barrio'||b.r<.12)return;let q=null,bd=11;PO.forEach(o=>{const d=Math.hypot(o[0]-b.x,o[1]-b.z);if(d<bd){bd=d;q=o}});if(q)WR.push([q[0],5.3,q[1],b.x,b.h+.5,b.z+b.d/2,.3])});
 for(let i=0;i<110;i++){let x,z;const b=B[RN()*Math.min(57,B.length)|0];if(RN()<.65){x=b.x+(RN()-.5)*(b.w+2);z=b.z+b.d/2+.7+RN()*1.5}else{x=(RN()-.5)*72;z=(RN()-.5)*72}
-if(Math.abs(x)>37||Math.abs(z)>37||FP.some(c=>x>c[0]-.3&&x<c[2]+.3&&z>c[1]-.3&&z<c[3]+.3))continue;if((Math.abs(x)<3.8||Math.abs(z)<3.8)&&RN()<.7)continue;PR.push({x,z,t:RN()*5|0,r:RN()})}
+if(Math.abs(x)>37||Math.abs(z)>37||FP.some(c=>x>c[0]-.3&&x<c[2]+.3&&z>c[1]-.3&&z<c[3]+.3))continue;if(Math.abs(x)<4.5||Math.abs(z)<4.5)continue;PR.push({x,z,t:RN()*5|0,r:RN()})}
 

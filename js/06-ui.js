@@ -41,6 +41,7 @@ function faint(){if(cur)closeDlg();if(riding){vel=0;riding=null}
     'Te desplomas sin fuerzas. En segundos llega una ambulancia privada del Consorcio Cero.\n\nEl paramédico prepara el datáfono antes que la camilla: «¿Aprobamos el traslado a Clínica Consorcio Cero?»')}
 function tick(dm,md){S.t+=dm;if(S.t>=360&&S.t-dm<360)toast('Un gallo canta. Amanece en Barrio Sur.');if(S.t>=1200&&S.t-dm<1200)toast('Suena el reguetón en los colmados.');
 const rainOut=(S.ev==='tormenta'||RAIN>.35)&&!inBld&&!upFloor&&!md&&!S.inv.includes('paraguas');
+if(typeof viceTick==='function')viceTick(dm);
 S.h=Math.max(0,S.h-(md==='sleep'?.02:.06)*dm);
 if(md!=='sleep'&&md!=='work'){const er=(S.h<20?.08:.04)+(rainOut?.025:0)+(S.ill?.022:0);S.e=Math.max(0,S.e-er*dm);S.y=Math.max(0,S.y-(.03+(rainOut?.03:0))*dm);
   if(!S.ill&&tm>illCd&&((rainOut&&Math.random()<dm*.0025)||(S.y<18&&Math.random()<dm*.002))){S.ill='fiebre';illCd=tm+90;toast('🤒 Cogiste fiebre por la humedad/higiene. Pasa por la Botica o la Clínica.')}}
@@ -412,6 +413,7 @@ if(phTab==='hoy'){
   drawMap();if(typeof HUELLA!=='undefined')HUELLA.learn('rutas_isla','Mapa CERO-TEL');
   body=`Estás en: ${dn.n} (${dn.sub})\n🔵 Tú · 🟡 Locales · 🟣 Empeño · 🩷 Casino · 🩵 Planta CERO · 🟦 Comisaría (Licencia/Cédula 24h) · 🏛️ Ayuntamiento (Cédula 8–18h) · 🟩 Salud · 🏦 Cooperativa Sur (7:30–18:30) · 🔴 Bombas\n\nServicios y Trámites:\n• Cédula ($15): Ayuntamiento (20,-48) o Comisaría (15,-64)\n• Licencia ($40 + examen): Comisaría Metropolitana (15,-64)\n• Cooperativa Popular del Sur: Barrio Sur (26,22)`;
   html=`<div class="card"><h4><span>📍 ${esc(dn.n)}</span><span>${esc(dn.sub)}</span></h4><div>🔵 Tú · 🟦 Comisaría (Licencia 24h) · 🟠 Ayuntamiento (Cédula 8–18h) · 🟩 Salud/Coop · 🟣 Empeño · 🔴 Bombas</div><div style="margin-top:4px;color:var(--mut)">• Norte: Distrito Central · Este: Puerto · Noreste: Costa Dorada</div></div>`;
+  opts.push(['🚌 Tomar Transporte Público (Guagua / Concho / Motoconcho)',()=>{transitDlg();return ''}]);
   opts.push(['🧭 Guiar a Comisaría (Licencia / Cédula)',()=>{S.task=S.task||{k:'guide',t:'Ir a Comisaría Metropolitana',x:15,z:-62,pay:0,d:'Tramita Cédula ($15) o Licencia de Conducir ($40 + examen).'};toast('🧭 Marcador puesto en Comisaría Metropolitana (15, -62).');menu('map');return ''}]);
   opts.push(['🧭 Guiar a Ayuntamiento (Registro Civil)',()=>{S.task=S.task||{k:'guide',t:'Ir al Ayuntamiento',x:20,z:-45,pay:0,d:'Registro Civil y trámites municipales (8:00–18:00).'};toast('🧭 Marcador puesto en Ayuntamiento (20, -45).');menu('map');return ''}]);
   opts.push(['← Pantalla de Inicio',()=>{menu('home');return ''}]);

@@ -456,9 +456,9 @@ function closetDlg(){
   show(o,body,html)}
 // ---------- Negocios Propios (Emprendimiento), Barbería, Pintura/Mejoras Vehiculares y Relaciones Profundas ----------
 const BIZ_TYPES={
-  chimi:{n:'🍔 Puesto de Frituras / Chimi',cost:260,maxStock:20,minInc:42,maxInc:68,empWage:15,tax:10,prot:20,needWater:0},
-  colmado:{n:'🛒 Colmado Propio «Mi Colmado Cero»',cost:780,maxStock:40,minInc:95,maxInc:145,empWage:24,tax:18,prot:35,needWater:0},
-  lavadero:{n:'🚿 Lavadero y Taller Exprés',cost:1350,maxStock:50,minInc:155,maxInc:220,empWage:35,tax:26,prot:50,needWater:1}
+  chimi:{n:'🍔 Puesto de Frituras / Chimi',cost:450,maxStock:20,minInc:55,maxInc:85,empWage:18,tax:12,prot:25,needWater:0},
+  colmado:{n:'🛒 Colmado Propio «Mi Colmado Cero»',cost:1400,maxStock:40,minInc:115,maxInc:175,empWage:28,tax:22,prot:40,needWater:0},
+  lavadero:{n:'🚿 Lavadero y Taller Exprés',cost:2600,maxStock:50,minInc:195,maxInc:280,empWage:40,tax:32,prot:55,needWater:1}
 };
 function buyBiz(type,payMode){const bt=BIZ_TYPES[type];if(!bt)return 'Negocio inválido.';
   if(S.biz.type===type)return `Ya tienes abierto tu ${bt.n}.`;

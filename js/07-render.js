@@ -234,7 +234,7 @@ const FK=v=>v.t==='car'?'fuel2':'fuel',IN={l:0,r:0,a:0,b:0},GS={moto:{R:-3,N:0,1
 $('cK').addEventListener('click',()=>toggleEng());$('cU').addEventListener('click',()=>shift(1));$('cD').addEventListener('click',()=>shift(-1));if($('cH'))$('cH').addEventListener('click',()=>honkHorn());
 function honkHorn(){if(!riding)return;shout(pl,riding.t==='bici'?'¡Riiing! ¡Paso!':'¡PIIIIII!',1.6);NP.concat(AM).forEach(o=>{if(!o.vis||o.t==='dog')return;const q=pp(o),d=Math.hypot(q[0]-pl.x,q[1]-pl.z);if(d<8.5&&!(o.dg>tm)){o.dg=tm+2.5;anm(o,'dodge',.8);const sg=(q[0]-pl.x)>=0?1:-1;movo(o,sg*1.5,0)}})}
 function spawnCar(){if(S.impound&&S.impound.car)return;S.fuel2=S.fuel2||0;if(VH.some(v=>v.t==='car'))return;const v=mkV('car',(S.vs&&S.vs.car&&S.vs.car.col)||'#8ecae6',-6.5,-4.8);Object.assign(v,{len:3.8,wd:1.7,ax:'x',wait:0,hold:0,k:90})}
-function buyCar(){if(S.car)return 'Ya tienes carro.';if(S.m<1500)return 'El sedán usado cuesta $1500.';S.m-=1500;S.car=1;S.fuel2=30;spawnCar();H('g',2);news('Compraste un sedán usado.');return '«Es tuyo.» El sedán está estacionado cerca del colmado de Rosa.'}
+function buyCar(){if(S.car)return 'Ya tienes carro.';if(S.m<2400)return 'El sedán usado cuesta $2400.';S.m-=2400;S.car=1;S.fuel2=30;spawnCar();H('g',2);news('Compraste un sedán usado.');return '«Es tuyo.» El sedán está estacionado cerca del colmado de Rosa.'}
 function refuelC(){const c=p(18);if(S.fuel2>=100)return 'El tanque está lleno.';if(S.m<c)return 'No te alcanza para gasolina.';S.m-=c;S.fuel2=Math.min(100,S.fuel2+50);return 'Llenas medio tanque del sedán.'}
 function nextLight(){const ax=Math.abs(Math.sin(ang))>=Math.abs(Math.cos(ang))?'x':'z',dir=(ax==='x'?Math.sign(Math.sin(ang)):Math.sign(Math.cos(ang)))||1;
   for(const[ix,iz]of ICS){const onLn=ax==='z'?Math.abs(pl.x-ix)<4.5:Math.abs(pl.z-iz)<4.5;if(!onLn)continue;const al=((ax==='z'?iz-pl.z:ix-pl.x))*dir;if(al>-1.8&&al<16)return{ix,iz,ax,dir,al,ph:tlPhase(ix,iz,ax)}}return null}
@@ -256,6 +256,7 @@ function lawTick(dt){const v=riding;if(!v||v.t==='bici'||cur)return;
   if(vel>5.2&&copNear&&tm>lawCd){const ax=Math.abs(Math.sin(ang))>=Math.abs(Math.cos(ang))?'x':'z',dir=(ax==='x'?Math.sign(Math.sin(ang)):Math.sign(Math.cos(ang)))||1;
     const lnC=ax==='z'?(Math.abs(pl.x)<3.6?0:Math.abs(pl.x-76)<3.6?76:null):(Math.abs(pl.z)<3.6?0:Math.abs(pl.z+76)<3.6?-76:null);
     if(lnC!==null){const latOff=(ax==='z'?pl.x-lnC:pl.z-lnC)*dir;if(latOff<-.55){lawCd=tm+16;addCrime(1,'Conducir en contravía',30,true);toast('🚔 ¡Contravía! La patrulla te abrió multa (+$30).');return}}
+    if(S.vices&&S.vices.drunk>=40&&tm>lawCd){lawCd=tm+20;addCrime(2,'Conducir bajo efectos del alcohol',55,true);toast('🚔 ¡DUI! Conducías borracho frente a una patrulla (+$55).');return}
     if(!S.lic&&Math.random()<.15){lawCd=tm+22;addCrime(1,'Conducir sin licencia',40,true);toast('🚔 Patrulla detectó que conduces sin Licencia (+$40). Saca tu licencia en Comisaría.')}}}
 function ride2(dt){const v=riding,t=v.t,fk=FK(v),stV=t!=='bici'?S.vs[t]:null,eng=t==='bici'||v.on,baseMx=GS[t][v.g],gn=typeof v.g==='number'?v.g:0;
 const capK=stV?((stV.tir<25?.72:1)*(stV.eng<25?.75:1)*(stV.turbo?1.25:1)):1,mx=baseMx*capK;
@@ -441,7 +442,7 @@ function accDlg(acc,p){const cost=Math.round(acc.sev*22+30),o={n:'Accidente',d:'
 ['Discutir',()=>{H('g',-2);if(Math.random()<.45)return endPl(acc,'Discuten tanto que el conductor se cansa y se va.');anm(p,'punch',2.5);S.hp-=6;anm(pl,'hit',1.5);return 'El conductor te suelta una trompada. Sigues en el lío.'}],
 ['Esperar al agente',()=>{if(S.car&&S.vs.car.glove.includes('papeles'))return endPl(acc,'Muestras tus papeles y seguro de la guantera. El agente refunfuña y te deja seguir sin pagar.');const c=Math.round(cost*1.4);if(S.m<c)return 'El agente pide $'+c+' de «colaboración» y no los tienes.';S.m-=c;return endPl(acc,'El agente de la AMET llegó, anotó algo y se llevó $'+c+'.')}],
 ['Darte a la fuga',()=>{H('p',-8);H('g',-8);addCrime(2,'Fuga de accidente',55,true);shout(p,'¡Agarren a ese!',3);wit(['¡Se escapó!','¡Agarren al motorista!']);return endPl(acc,'Aceleras y te vas. La policía abre expediente por fuga.')}]]};show(o)}
-function crash2(q,imp,sev){const v=riding,bk=v.t!=='car',lv=sev<4?'leve':sev<8?'medio':'fuerte';q.v=0;q.cd=tm+8;if(v.t!=='bici'){const stV=S.vs[v.t];stV.eng=Math.max(0,stV.eng-sev*2.6);stV.tir=Math.max(0,stV.tir-sev*1.4)}
+function crash2(q,imp,sev){const v=riding,bk=v.t!=='car',lv=sev<4?'leve':sev<8?'medio':'fuerte';q.v=0;q.cd=tm+8;if(v.t!=='bici'){const stV=S.vs[v.t],armK=stV.armor?.65:1;stV.eng=Math.max(0,stV.eng-sev*2.6*armK);stV.tir=Math.max(0,stV.tir-sev*1.4*armK)}
 shout(q,sev<4?['¡Ey, cuidado!','¡Me rayaste, mano!'][Math.random()*2|0]:['¡Mira por dónde vas!','¡Ay, mi carro!','¡Te vas a matar, mano!'][Math.random()*3|0],3);H('g',-2);S.hp-=Math.round(sev*(bk?1.4:.6));S.e=Math.max(0,S.e-5);vel=-vel*.2;
 if(sev>=7){S.inj='fractura';spawnAmb(pl.x,pl.z,'¡Choque grave, ambulancia en camino!')}else if(sev>=4.5&&!S.inj)S.inj='golpe';
 if(bk&&sev>=4)fall();else if(bk){anm(pl,'hit',.6);toast('¡Casi te caes! Rozaste un carro.')}else{toast('¡Choque '+lv+'!');if(sev>8)v.on=false}
@@ -518,7 +519,7 @@ function cqcAction(act){if(!CQC)return 'No estás en combate.';const c=CQC,n=c.f
     S.e=Math.max(0,S.e-cost);c.plCd=tm+(act==='heavy'?.7:.36);anm(pl,'punch',act==='heavy'?.8:.45);
     if(dist>reach){log=`Golpe al aire (${dist.toFixed(1)}m > alcance ${reach}m): acércate más.`}
     else if(c.foeSt==='block'){const dmg=act==='heavy'?8:4;c.foeHp=Math.max(0,c.foeHp-dmg);anm(n,'hit',.4);log=`${n.n} bloqueó parcialmente tu golpe (-${dmg} HP).`}
-    else{const dmg=act==='heavy'?Math.round(22+Math.random()*7):Math.round(12+Math.random()*5);c.foeHp=Math.max(0,c.foeHp-dmg);
+    else{const wDmg=(S.weapon&&ITEMS[S.weapon]&&ITEMS[S.weapon].dmg)||0,dmg=(act==='heavy'?Math.round(22+Math.random()*7):Math.round(12+Math.random()*5))+wDmg;c.foeHp=Math.max(0,c.foeHp-dmg);
       if(act==='heavy'){c.foeSt='stun';c.foeCd=tm+1.4;anm(n,'dazed',1.2);shout(n,'¡Ugh! Me aturdiste...',1.6)}else anm(n,'hit',.6);
       log=`🥊 ${act==='heavy'?'¡Golpe fuerte':'¡Golpe rápido'} conectado a ${n.n}! (-${dmg} HP${act==='heavy'?' · aturdido':''})`;
       if(S.social&&S.social.allies.length&&!S.social.allies.includes(n.n)&&Math.random()<.4){const al=S.social.allies[0];c.foeHp=Math.max(0,c.foeHp-12);log+=`\n🤝 ¡Tu pana ${al} se mete a respaldarte y conecta un golpe (-12 HP)!`}}
@@ -848,6 +849,7 @@ ctx.fillStyle='#f3e5c8';ctx.beginPath();ctx.ellipse(.62*s,-.58*s-bb,.13*s,.09*s,
 ctx.fillStyle=OL;ctx.beginPath();ctx.arc(.7*s,-.61*s-bb,.045*s,0,7);ctx.fill();
 ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(.5*s,-.7*s-bb,.05*s,0,7);ctx.fill();ctx.fillStyle=OL;ctx.beginPath();ctx.arc(.52*s,-.7*s-bb,.028*s,0,7);ctx.fill();
 ctx.fillStyle=sh(a.c,.72);ctx.beginPath();ctx.ellipse(.32*s,-.56*s-bb,.09*s,.17*s,.25+Math.sin(tm*10)*.08,0,7);ctx.fill();ctx.stroke();ctx.restore();return}
+if(k==='swim'){const bob=Math.sin(tm*3.2+a.k)*.08*s;ctx.save();if(ctx.clip){ctx.beginPath();ctx.rect(x-2*s,y-3.5*s,4*s,2.95*s);ctx.clip()}sprite(a.c,x,y+.55*s+bob,s,a.k,0,a.fx,0,cur===a,'wave',false,'f');ctx.restore();ctx.strokeStyle='rgba(255,255,255,.78)';ctx.lineWidth=Math.max(1.2,s*.06);ctx.beginPath();ctx.ellipse(x,y-.52*s,.75*s+Math.sin(tm*4+a.k)*.12*s,.22*s,0,0,7);ctx.stroke();return}
 if(k==='sit'){ctx.fillStyle='#f5f5f5';ctx.fillRect(x-.35*s,y-1.1*s,.7*s,.7*s);ctx.strokeRect(x-.35*s,y-1.1*s,.7*s,.7*s)}
 if(k==='cart'){const cx2=x-a.fx*1.3*s;ctx.fillStyle='#c68642';ctx.fillRect(cx2-.6*s,y-.8*s,1.2*s,.6*s);ctx.strokeRect(cx2-.6*s,y-.8*s,1.2*s,.6*s);ctx.fillStyle='#e63946';ctx.beginPath();ctx.arc(cx2,y-1.5*s,.8*s,Math.PI,0);ctx.fill();ctx.stroke()}
 sprite(a.c,x,y-(k==='sit'?.12*s:0),s*(k==='kid'?.7:1),a.k,a.mv,a.fx,a.mv?Math.abs(Math.sin(tm*8))*.1:0,cur===a||!!(a.say&&s>12&&(tm+a.k*4)%14<3.5),a.at>tm?a.aa:(a.t==='kid'&&a.mv?'run':a.k===24&&!a.mv?'laundry':undefined),a.bk,a.fm,RAIN>.25&&!a.clerk&&!bldAt(a.x,a.z,.15)&&(a.k%3===0));

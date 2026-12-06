@@ -9,10 +9,10 @@ const LOT_BIZ_POOL={
 const LOT_DEFS=[
   {id:'LOT_01',x:-26,z:-10,w:6.2,d:4.8,dist:'barrio',initSt:'house_poor',owner:'Familia Morales',val:240,use:'Casa deteriorada'},
   {id:'LOT_02',x:26,z:-24,w:6.4,d:4.8,dist:'barrio',initSt:'vacant',owner:'Ayuntamiento',val:210,use:'Solar vacío'},
-  {id:'LOT_03',x:-28,z:-50,w:6.8,d:5.2,dist:'ciudad',initSt:'empty_shop',owner:'Inversiones Cero',val:520,use:'Local comercial vacío'},
+  {id:'LOT_03',x:-28,z:-102,w:6.8,d:5.2,dist:'ciudad',initSt:'empty_shop',owner:'Inversiones Cero',val:920,use:'Local comercial vacío'},
   {id:'LOT_04',x:31,z:-48,w:6.8,d:5.2,dist:'ciudad',initSt:'vacant',owner:'Constructora Sur',val:560,use:'Solar comercial'},
   {id:'LOT_05',x:48,z:-28,w:6.8,d:5,dist:'puerto',initSt:'vacant',owner:'Consorcio Industrial',val:360,use:'Solar industrial'},
-  {id:'LOT_06',x:74,z:14,w:6.2,d:4.8,dist:'puerto',initSt:'house_poor',owner:'Obreros del Muelle',val:280,use:'Vivienda obrera deteriorada'},
+  {id:'LOT_06',x:66,z:26,w:6.2,d:4.8,dist:'puerto',initSt:'house_poor',owner:'Obreros del Muelle',val:480,use:'Vivienda obrera deteriorada'},
   {id:'LOT_07',x:48,z:-64,w:6.8,d:5,dist:'playa',initSt:'vacant',owner:'Grupo Costa Dorada',val:640,use:'Solar turístico'},
   {id:'LOT_08',x:48,z:-89,w:6.6,d:5,dist:'playa',initSt:'empty_shop',owner:'Sol Inversiones',val:600,use:'Local turístico vacío'}
 ];
