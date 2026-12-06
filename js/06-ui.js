@@ -28,7 +28,7 @@ else if(r<.36){PM=1.3;S.ev='alza';rows.push('Alza de precios: «ajuste del Conso
 else if(r<.5){S.ev='huelga';rows.push('Huelga de transporte: las carreras y repartos pagan extra.')}
 else if(r<.62){S.ev='tormenta';rainT=1;rows.push('Tormenta tropical sobre Isla Cero. Abrígate bajo techo.')}
 else if(r<.72){S.ev='redada';rows.push('Redada policial en el norte. Cuidado con encargos turbios.')}
-bizDailyTick();socialDailyTick();if(typeof EDU!=='undefined')EDU.dailyTick();if(typeof LIFE!=='undefined')LIFE.dailyTick();if(typeof BIZ_ECO!=='undefined')BIZ_ECO.dailyTick();if(typeof CRIM!=='undefined')CRIM.dailyTick();if(typeof HOME!=='undefined')HOME.dailyTick();if(typeof INTERIOR!=='undefined')INTERIOR.dailyTick();if(typeof VEH_WORLD!=='undefined')VEH_WORLD.dailyTick();if(typeof COMBAT!=='undefined')COMBAT.dailyTick();if(typeof scheduledBlackoutCheck==='function'&&Math.random()<.55)scheduledBlackoutCheck();if(typeof CAST_SYS!=='undefined')CAST_SYS.dailyTick();if(typeof HUELLA!=='undefined')HUELLA.dailyOpportunity();if(typeof ECO!=='undefined')ECO.dailyTick();if(typeof URBAN!=='undefined')URBAN.dailyTick();if(typeof MD!=='undefined'&&MD.dynamicTick)MD.dynamicTick();
+bizDailyTick();socialDailyTick();if(typeof EDU!=='undefined')EDU.dailyTick();if(typeof LIFE!=='undefined')LIFE.dailyTick();if(typeof BIZ_ECO!=='undefined')BIZ_ECO.dailyTick();if(typeof CRIM!=='undefined')CRIM.dailyTick();if(typeof HOME!=='undefined')HOME.dailyTick();if(typeof INTERIOR!=='undefined')INTERIOR.dailyTick();if(typeof VEH_WORLD!=='undefined')VEH_WORLD.dailyTick();if(typeof COMBAT!=='undefined')COMBAT.dailyTick();if(typeof PHYS!=='undefined')PHYS.dailyTick();if(typeof scheduledBlackoutCheck==='function'&&Math.random()<.55)scheduledBlackoutCheck();if(typeof CAST_SYS!=='undefined')CAST_SYS.dailyTick();if(typeof HUELLA!=='undefined')HUELLA.dailyOpportunity();if(typeof ECO!=='undefined')ECO.dailyTick();if(typeof URBAN!=='undefined')URBAN.dailyTick();if(typeof MD!=='undefined'&&MD.dynamicTick)MD.dynamicTick();
 if((S.moto||S.car)&&Math.random()<.12){const vk=S.car?'car':'moto';if(S.vs[vk].alarm)msg('Alarma Antirrobo',`🚨 Alguien intentó forzar tu ${vk==='car'?'carro':'moto'} de noche, pero la alarma lo ahuyentó.`);else{S.vs[vk].eng=Math.max(15,S.vs[vk].eng-12);msg('Barrio Sur',`⚠️ Alguien intentó abrir tu ${vk==='car'?'carro':'moto'} sin alarma (-12% motor). Instala una Alarma en Taller de Chino.`)}}
 if(rows.length){news(rows[0]);toast(rows.join(' '))}}
 function faint(){if(cur)closeDlg();if(riding){vel=0;riding=null}
@@ -322,6 +322,8 @@ function openApp(id){if(S.phone.bat<=0){phoneDeadScreen();return}
   if(id==='gente')return menu('gente');
   if(id==='radio')return menu('radio');
   if(id==='perfil')return typeof appPerfil!=='undefined'?appPerfil('resumen'):menu('hoy');
+  if(id==='eats')return typeof PHYS!=='undefined'?PHYS.openDeliveryApp():menu('home');
+  if(id==='shop')return typeof PHYS!=='undefined'?PHYS.openOnlineShopApp():menu('home');
   if(id==='cfg')return appAjustes();
   return menu('home')}
 const CREATOR_NAMES=['Alex','Dani','Santi','Cris','Leo','Camila','Valeria','Mateo'];
@@ -378,6 +380,8 @@ function menu(tab){if(S.phone&&S.phone.bat<=0&&tab!=='force'){phoneDeadScreen();
       ['msg','💬','Mensajes','#7c3aed',unr?String(unr):''],
       ['map','🗺️','Mapa','#d97706',''],
       ['inv','🎒','Inventario','#ea580c',''],
+      ['eats','🛵','CeroEats','#e11d48',''],
+      ['shop','📦','CeroShop','#0284c7',''],
       ['hoy','📋','Diario','#475569',''],
       ['perfil','🧬','Mi Perfil','#0d9488',''],
       ['gente','🤝','Facciones','#db2777',''],
@@ -528,7 +532,7 @@ if(upFloor){
   for(const n of upFloor.npcs){const d=Math.hypot(n.x-pl.x,n.z-pl.z);if(d<2.1&&d<bd){bd=d;best=n}}
   return best
 }
-for(const s of ST){if(!s.b||s.b.open<.2)continue;const dx=Math.max(Math.abs(pl.x-s.x)-s.w/2,0),dz=Math.max(Math.abs(pl.z-s.z)-s.d/2,0),d=Math.hypot(dx,dz);if(d<1.6&&d<bd){bd=d;best=s}}
+for(const s of ST){if(!s.outdoor&&(!s.b||s.b.open<.2))continue;const dx=Math.max(Math.abs(pl.x-s.x)-s.w/2,0),dz=Math.max(Math.abs(pl.z-s.z)-s.d/2,0),d=Math.hypot(dx,dz);if(d<(s.outdoor?2.1:1.6)&&d<bd){bd=d;best=s}}
 for(const u of UBOX){const d=Math.hypot(u.x-pl.x,u.z-pl.z);if(d<1.75&&d<bd){bd=d;best=u}}
 for(const n of NP){if(!n.vis)continue;const ib=bldAt(n.px,n.pz);if(ib&&ib.open<.2)continue;const d=Math.hypot(n.px-pl.x,n.pz-pl.z);if(d<2.4&&d<bd){bd=d;best=n}}
 for(const a of AM){if(!a.vis)continue;const ib=bldAt(a.x,a.z);if(ib&&ib.open<.2)continue;const d=Math.hypot(a.x-pl.x,a.z-pl.z);if(d<2.2&&d<bd){bd=d;best=a}}

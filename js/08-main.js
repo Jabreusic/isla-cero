@@ -52,7 +52,7 @@ const p=mkPed(v);v.out=p;p.n='Conductor';p.errand=1;
 shout(p,['Voy rápido a '+pk.n.split(' ')[0],'Una diligencia aquí','Ya vuelvo'][v.k%3],2.6);
 p.tg={x:pk.door[0],z:pk.door[1]};
 p.cb=()=>{p.waitUntil=tm+10+Math.random()*8;p.cb=()=>{p.tg={x:v.x,z:v.z};p.cb=()=>{p.gone=1;v.out=0;departPk(v)}}}}
-function trf(dt){evn(dt);life(dt);cqcTick(dt);tev-=dt;HMN=HUM();pedTick(dt);if(tev<0){tev=45+Math.random()*45;const c=TR.filter(v=>v.t!=='moto'&&v.st==='drive'),v=c[Math.random()*c.length|0];if(v){v.hold=12+Math.random()*10;v.say='¡Se dañó el carro!'}}
+function trf(dt){evn(dt);life(dt);cqcTick(dt);if(typeof PHYS!=='undefined')PHYS.tick(dt);tev-=dt;HMN=HUM();pedTick(dt);if(tev<0){tev=45+Math.random()*45;const c=TR.filter(v=>v.t!=='moto'&&v.st==='drive'),v=c[Math.random()*c.length|0];if(v){v.hold=12+Math.random()*10;v.say='¡Se dañó el carro!'}}
 for(const v of TR){
   if(v.st==='parked'){v.v=0;if(tm>v.parkEnd)departPk(v);continue}
   const zx=v.ax==='z',mo=v.t==='moto',lat=mo?.65:1.15,need=v.len/2+2.0+v.v*.48;let blk=v.hold>0,atRed=false;if(blk)v.hold-=dt;

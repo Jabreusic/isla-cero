@@ -316,8 +316,12 @@ function remoteWork(flId){const fid=flId||(upFloor&&upFloor.id)||'cuarto_p2';
   if(S.e<22)return 'Estás demasiado cansado para trabajar en pantalla.';
   const base=fid==='apto_ciudad'?75:fid==='casa_barrio'?58:45;
   const bon=(S.idDoc&&!S.wanted&&!S.charges.length?10:0)+(S.util.fibra||fid==='apto_ciudad'?12:0)+(S.edu.courses.prog?28:0);
-  S.m+=base+bon;S.e=Math.max(0,S.e-20);S.shifts++;H('m',2);adv(180,'work');checkCh();
-  return `💻 Turno freelance remoto completado (3h): +$${base+bon}${bon?' (incluye bonos Cédula/Fibra/Informática)':''}.`}
+  const total=base+bon;
+  if(typeof PHYS!=='undefined'){
+    PHYS.payToBank({bank:'cero',amount:total,employer:'Clientes Remotos Cero-Net',concept:`Trabajo remoto freelance (${fid})`});
+  }else{S.banks=S.banks||{cero:0,coop:0};S.banks.cero=(S.banks.cero||0)+total;syncBankTotal()}
+  S.e=Math.max(0,S.e-20);S.shifts++;H('m',2);adv(180,'work');checkCh();
+  return `💻 Turno freelance remoto completado (3h): +$${total} depositados en Banco de Cero${bon?' (incluye bonos Cédula/Fibra/Informática)':''}.`}
 function gridPanelDlg(src){const eSt=BLK?'⚠️ Apagón general':S.grid.eliteCut&&!S.grid.fairMode?'🔴 Desviada a Costa Dorada (Barrio Sur a oscuras)':'🟢 Estable';
   const wSt=S.grid.watCut&&!S.grid.fairMode?'🔴 Escasez en Barrio Sur (desviada a Hotel/Casino)':'🟢 Presión normal';
   const nSt=S.grid.netCut?'🔴 Restringida por Consorcio':'🟢 Cero-Net activa';
@@ -443,7 +447,9 @@ function arrestPlayer(){closeDlg();
   news('La Policía Metropolitana te detuvo y llevó a los calabozos.');
   show({n:'🚔 Detenido — Comisaría Metropolitana',o:()=>[]},`Te esposan y te meten en la Celda A (${S.jail}h de custodia).\nCargos: ${S.charges.join(', ')||'Disturbio público'}${seizedW.length?`\n🔫 Armas incautadas (${seizedW.length}): ${seizedW.map(w=>w.name).join(', ')}`:''}\nMulta/Fianza: $${S.fines}\n\nDesde aquí puedes hablar con tu compañero de celda, trabajar para reducir condena o acercarte a la reja para pagar fianza / llamar a un contacto.`)}
 function spawnAmb(tx,tz,reason){if(AMB_EV)return;
-  const ax='x',x0=clamp(tx+(tx>0?-3.2:3.2),-35,101),z0=clamp(tz+2.6,-108,35);
+  const pk=typeof PHYS!=='undefined'?PHYS.findBestParking('ambulancia',tx,tz):null;
+  const ax=pk?pk.ax:'x',x0=pk?pk.x:clamp(tx+(tx>0?-3.2:3.2),-35,101),z0=pk?pk.z:clamp(tz+2.6,-108,35);
+  if(pk&&typeof PHYS!=='undefined')PHYS.claimParking(pk.id,'amb',18);
   const truck={x:x0,z:z0,ax,dir:1,len:5.2,wd:2,c:'#f8fafc',t:'truck',k:221,amb:1,v:0,wait:0,hold:0};
   const p1={x:x0-.9,z:z0+1.1,k:217,c:'#f8fafc',mv:0,fx:1,tg:{x:tx-.9,z:tz+.8},sp:2.6,n:'Paramédico'};
   const p2={x:x0+.9,z:z0+1.1,k:218,c:'#f8fafc',mv:0,fx:-1,tg:{x:tx+.9,z:tz+.8},sp:2.6,n:'Paramédico'};
@@ -451,7 +457,7 @@ function spawnAmb(tx,tz,reason){if(AMB_EV)return;
   AMB_EV={truck,peds:[p1,p2],end:tm+14}}
 function ambTick(){if(!AMB_EV)return;if(tm>AMB_EV.end){AMB_EV.peds.forEach(p2=>{p2.gone=1});AMB_EV=null}}
 function consDocs(){if(S.docs)return 'Ya decidiste el destino de los archivos del Consorcio Cero.';if(S.ch<2&&R('Sofía, periodista')<12)return 'Acceso restringido. Necesitas más reputación en la isla (Cap. 2+) o confianza con Sofía la periodista.';S.ch=4;return 'Encuentras carpetas con contratos falsificados y tarifas pactadas del Consorcio Cero. Habla con Sofía (exponerlos) o Lic. Vargas (negociarlos/venderlos) en Distrito Central.'}
-function fridgeDlg(flId){const fid=flId||(upFloor&&upFloor.id)||'cuarto_p2',pwr=homePower(fid),cap=fid==='apto_ciudad'?16:fid==='casa_barrio'?12:8;
+function fridgeDlg(flId){if(typeof PHYS!=='undefined'){PHYS.openStorageDlg(flId);return}const fid=flId||(upFloor&&upFloor.id)||'cuarto_p2',pwr=homePower(fid),cap=fid==='apto_ciudad'?16:fid==='casa_barrio'?12:8;
   const body=`Nevera / Despensa (${S.fridge.length}/${cap}) · Refrigeración: ${pwr?'❄️ Activa (4× más duración)':'⚠️ SIN LUZ (comida se daña rápido)'}\nGuardado: ${S.fridge.length?S.fridge.map(id=>(ITEMS[id]||{n:id}).n).join(', '):'vacía'}`;
   const html=`<div class="card"><h4><span>🧊 Nevera / Despensa</span><span>${pwr?'❄️ Fría':'🔴 Sin luz'} · ${S.fridge.length}/${cap}</span></h4><div>${S.fridge.length?S.fridge.map(id=>{const it=ITEMS[id]||{n:id};const fr=it.perish?` ${Math.round(S.foodFresh[id]!==undefined?S.foodFresh[id]:100)}%`:'';return `<span class="pill">${esc(it.n)}${fr}</span>`}).join(''):'<span style="color:var(--mut)">Nevera vacía</span>'}</div></div>`;
   const o={n:'🧊 Nevera y Despensa',o:()=>{const ops=[];

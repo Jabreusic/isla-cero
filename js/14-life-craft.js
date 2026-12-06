@@ -47,9 +47,17 @@ const CRAFT_RECIPES=[
 
 function hasReqs(req){const cnt={};req.forEach(r=>cnt[r]=(cnt[r]||0)+1);return Object.entries(cnt).every(([k,n])=>S.inv.filter(x=>x===k).length>=n)}
 function consumeReqs(req){req.forEach(r=>{const i=S.inv.indexOf(r);if(i>=0)S.inv.splice(i,1)})}
-function craftItem(id){
+function craftItem(id,stationType){
   const rec=CRAFT_RECIPES.find(r=>r.id===id);if(!rec)return 'Receta inválida.';
-  if(rec.cat==='cook'&&!(S.appliances&&S.appliances.estufa)&&!(upFloor&&['cuarto_p2','casa_barrio','apto_ciudad'].includes(upFloor.id)))return 'Necesitas una Estufa en tu vivienda (cómprala en Galería Norte o Ferretería) para cocinar.';
+  const stInfo=typeof PHYS!=='undefined'?PHYS.recipeStationInfo(rec):{station:'mesa_trabajo',label:'Mesa de Trabajo',where:'tu vivienda o taller'};
+  const stOk=typeof PHYS!=='undefined'?PHYS.stationSupports(stationType,stInfo.station):!!stationType&&stationType!=='phone';
+  if(!stOk){
+    return `🔒 No puedes fabricar ni cocinar desde el teléfono o en medio de la calle. Esta receta requiere: ${stInfo.label} (encuéntrala en ${stInfo.where}).`;
+  }
+  if(rec.cat==='cook'){
+    const hasExpired=rec.req.some(r=>S.foodFresh&&S.foodFresh[r]===0);
+    if(hasExpired)return '⚠️ Uno de los ingredientes está VENCIDO y no sirve para cocinar una receta fresca.';
+  }
   if(!hasReqs(rec.req))return 'Te faltan ingredientes/piezas: '+rec.req.map(r=>(ITEMS[r]||{n:r}).n).join(' + ')+'.';
   if(rec.vehMod){
     const vk=S.car?'car':S.moto?'moto':null;
@@ -57,22 +65,31 @@ function craftItem(id){
     if(S.vs[vk][rec.vehMod])return `Tu ${vk==='car'?'carro':'moto'} ya tiene esa modificación instalada.`;
     consumeReqs(rec.req);S.vs[vk][rec.vehMod]=1;S.e=Math.max(0,S.e-10);
     if(typeof HUELLA!=='undefined')HUELLA.practice(rec.trade,'craft_'+rec.id,{diff:2,tool:1});
-    adv(25,'work');return `🚗 ¡Modificación crafteada e instalada: ${rec.n} en tu ${vk==='car'?'carro':'moto'}!`;
+    if(typeof anm==='function')anm(pl,'hammer',2.0);
+    adv(25,'work');return `🚗 ¡Modificación instalada en taller: ${rec.n} en tu ${vk==='car'?'carro':'moto'}!`;
   }
   consumeReqs(rec.req);S.inv.push(rec.out);if(ITEMS[rec.out]&&ITEMS[rec.out].perish)S.foodFresh[rec.out]=100;
   S.e=Math.max(0,S.e-6);if(typeof HUELLA!=='undefined')HUELLA.practice(rec.trade,'craft_'+rec.id,{diff:2,tool:1});
-  adv(15,'work');return `🛠️ ¡Crafteaste ${ITEMS[rec.out].n}! Guardado en tu inventario.`;
+  if(typeof anm==='function')anm(pl,rec.cat==='cook'?'wave':'hammer',1.6);
+  adv(15,'work');return rec.cat==='cook'?`🍳 ¡Cocinaste ${ITEMS[rec.out].n} en la estufa!`:`🛠️ ¡Fabricaste ${ITEMS[rec.out].n} en la estación física!`;
 }
-function craftDlg(cat){
-  const c=cat||'cook',tabs=[['cook','🍳 Cocina'],['tool','🔧 Herramientas'],['veh','🚗 Mods Vehículo'],['weap','🏏 Armas CQC']];
+function craftDlg(cat,stationType){
+  const c=cat||'cook',st=stationType||'phone',readOnly=(st==='phone');
+  const tabs=[['cook','🍳 Cocina'],['tool','🔧 Herramientas'],['veh','🚗 Mods Vehículo'],['weap','🏏 Armas CQC']];
   const recs=CRAFT_RECIPES.filter(r=>r.cat===c);
-  const body=`🛠️ MESA DE CRAFTEO · ${(tabs.find(t=>t[0]===c)||['',''])[1]}\n`+recs.map(r=>`${hasReqs(r.req)?'✅':'⬜'} ${r.n}\n  Requiere: ${r.req.map(x=>(ITEMS[x]||{n:x}).n).join(' + ')}`).join('\n');
-  const html=`<div class="card"><h4><span>🛠️ Crafteo · ${esc((tabs.find(t=>t[0]===c)||['',''])[1])}</span><span>${S.inv.length}/${invCap()} esp</span></h4>`
-    +recs.map(r=>`<div style="padding:4px 0;border-bottom:1px solid var(--bd)"><b>${hasReqs(r.req)?'✅':'⬜'} ${esc(r.n)}</b><div style="font-size:11px;color:var(--mut)">Piezas: ${esc(r.req.map(x=>(ITEMS[x]||{n:x}).n).join(' + '))} · ${esc(r.d)}</div></div>`).join('')+`</div>`;
-  show({n:'🛠️ Sistema de Crafteo',o:()=>[
-    ...recs.map(r=>[`${hasReqs(r.req)?'🛠️ Fabricar: ':'🔒 Faltan piezas: '}${r.n}`,()=>{toast(craftItem(r.id));craftDlg(c);return ''}]),
-    ...tabs.filter(t=>t[0]!==c).map(t=>[`Cambiar a ${t[1]}`,()=>{craftDlg(t[0]);return ''},'cat']),
-    ['← Volver a Inventario',()=>{invDlg();return ''},'cls']
+  const stLabel={phone:'📱 Consulta de Planos (solo lectura)',cocina:'🍳 Estufa / Cocina Física',mesa_trabajo:'🛠️ Mesa de Trabajo',taller_mecanico:'🔧 Taller Mecánico',banco_reparacion:'🔨 Banco de Reparación'}[st]||st;
+  const body=`${stLabel} · ${(tabs.find(t=>t[0]===c)||['',''])[1]}\n`+recs.map(r=>`${hasReqs(r.req)?'✅':'⬜'} ${r.n}\n  Requiere: ${r.req.map(x=>(ITEMS[x]||{n:x}).n).join(' + ')}`).join('\n');
+  const html=`<div class="card"><h4><span>${esc(stLabel)}</span><span>${S.inv.length}/${invCap()} esp</span></h4>`
+    +(readOnly?`<div style="font-size:11px;color:#fbbf24;margin-bottom:6px">ℹ️ Modo consulta: para fabricar o cocinar acércate físicamente a una Estufa, Mesa de Trabajo o Taller.</div>`:'')
+    +recs.map(r=>{const info=typeof PHYS!=='undefined'?PHYS.recipeStationInfo(r):{label:'Estación'};return `<div style="padding:4px 0;border-bottom:1px solid var(--bd)"><b>${hasReqs(r.req)?'✅':'⬜'} ${esc(r.n)}</b><div style="font-size:11px;color:var(--mut)">Piezas: ${esc(r.req.map(x=>(ITEMS[x]||{n:x}).n).join(' + '))} · Estación: <b>${esc(info.label)}</b></div></div>`}).join('')+`</div>`;
+  show({n:readOnly?'📋 Planos y Recetas (CERO-TEL)':'🛠️ Estación Física de Fabricación',o:()=>[
+    ...recs.map(r=>{
+      const info=typeof PHYS!=='undefined'?PHYS.recipeStationInfo(r):{station:'mesa_trabajo',label:'Mesa'};
+      const canHere=!readOnly&&(typeof PHYS==='undefined'||PHYS.stationSupports(st,info.station));
+      return [`${canHere?(hasReqs(r.req)?'🛠️ Fabricar aquí: ':'🔒 Faltan piezas: '):'📋 Ver requisito: '}${r.n}`,()=>{toast(craftItem(r.id,st));craftDlg(c,st);return ''}];
+    }),
+    ...tabs.filter(t=>t[0]!==c).map(t=>[`Cambiar a ${t[1]}`,()=>{craftDlg(t[0],st);return ''},'cat']),
+    ['← Volver',()=>{readOnly?invDlg():closeDlg();return ''},'cls']
   ]},body,html);
 }
 
