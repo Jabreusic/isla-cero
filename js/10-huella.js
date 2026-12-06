@@ -9,7 +9,9 @@ const TRADES={
   seg:{n:'Seguridad',specs:['Defensa personal','Vigilancia','Control de riesgo','Combate callejero'],desc:['Reaccionas por instinto','Mantienes la guardia en peleas','Lees golpes y esquivas con calma','Dominas bloqueos y contraataques','Veterano respetado en conflictos']},
   adm:{n:'Administración',specs:['Finanzas personales','Gestión municipal','Contabilidad','Dirección comercial'],desc:['Llevas cuentas de cabeza','Controlas facturas y bancos','Organizas negocios e impuestos','Optimizas contratos y márgenes','Estratega financiero de la isla']},
   med:{n:'Primeros auxilios',specs:['Curación básica','Emergencias','Remedios locales','Atención paramédica'],desc:['Sabes usar una venda','Aplicas botiquines con eficacia','Estabilizas golpes y fiebre','Apoyas emergencias clínicas','Referente sanitario comunitario']},
-  inf:{n:'Informática',specs:['Ofimática','Redes Cero-Net','Seguridad digital','Análisis de sistemas'],desc:['Navegas lo básico','Manejas correo y trámites online','Trabajas remoto con solvencia','Auditas sistemas y cámaras','Especialista en infraestructura digital']}
+  inf:{n:'Informática',specs:['Ofimática','Redes Cero-Net','Seguridad digital','Análisis de sistemas'],desc:['Navegas lo básico','Manejas correo y trámites online','Trabajas remoto con solvencia','Auditas sistemas y cámaras','Especialista en infraestructura digital']},
+  plom:{n:'Fontanería',specs:['Tuberías domésticas','Bombas y tinacos','Redes de presión','Saneamiento urbano'],desc:['Apenas ajustas una llave','Sellas fugas sencillas y empaques','Instalas tinacos y válvulas check','Resuelves redes de presión complejas','Maestro fontanero de Isla Cero']},
+  electro:{n:'Electrodomésticos',specs:['Abanicos y motores','Neveras y compresores','Inversores domésticos','Aires Inverter'],desc:['Solo cambias enchufes','Reparas abanicos y cables simples','Diagnosticas neveras y microondas','Reparas tarjetas e inversores','Especialista técnico en electrodomésticos']}
 };
 const APT_INFO={
   str:{n:'Fuerza',desc:'Aumenta peso máximo de carga y potencia física'},
@@ -43,16 +45,29 @@ const HUELLA={
   gradeName(v){return['Novato','Aprendiz','Competente','Experimentado','Especialista'][this.gradeIdx(v)]},
   aptLabel(v){return v>=42?'Sobresaliente':v>=30?'Alta':v>=20?'Buena':v>=10?'Normal':'Baja'},
   repLabel(v){return v>=35?'Excelente':v>=15?'Muy buena':v>=4?'Buena':v>-8?'Neutral':v>-22?'Mala':'Hostil'},
-  // Aprendizaje por Experiencia Real (contextual + rendimientos decrecientes por repetición)
+  // Aprendizaje por Experiencia Real (contextual + rendimientos decrecientes + tope diario + techo por dificultad)
   practice(trade,actionKey,opts){
     const h=this.ensure();if(!TRADES[trade])return 0;
+    if(!h.dailyCap)h.dailyCap={};
     const o=opts||{},diff=clamp(o.diff||1,1,4),key=`${trade}:${actionKey}`;
+    const curV=h.trades[trade]||0;
+    // Techo natural según dificultad: tareas triviales (diff 1) no llevan a Especialista
+    const diffCeil=[0,26,56,88,140][diff]||140;
+    if(curV>=diffCeil)return 0;
+    // Tope diario por oficio (evita farmeo infinito en un solo día)
+    const dKey=`${trade}_${S.d}`;
+    const usedToday=h.dailyCap[dKey]||0;
+    const maxDaily=10;
+    if(usedToday>=maxDaily)return 0;
     const prev=h.repLog[key]||0;h.repLog[key]=prev+1;
-    const isNew=prev===0,diminish=1/(1+prev*.45);
-    const mult=(isNew?1.35:1)*(o.tool?1.2:1)*(o.solo?1.15:1)*(o.fail?.45:1);
-    const gain=Math.max(.4,+(diff*3.2*diminish*mult).toFixed(1));
-    const oldG=this.gradeIdx(h.trades[trade]||0);
-    h.trades[trade]=Math.min(140,+((h.trades[trade]||0)+gain).toFixed(1));
+    const isNew=prev===0,diminish=1/(1+prev*.65);
+    const mult=(isNew?1.25:1)*(o.tool?1.15:1)*(o.solo?1.1:1)*(o.fail?.4:1);
+    const rawGain=Math.max(.15,+(diff*2.6*diminish*mult).toFixed(2));
+    const gain=+Math.min(rawGain,maxDaily-usedToday,diffCeil-curV).toFixed(2);
+    if(gain<=0)return 0;
+    h.dailyCap[dKey]=+(usedToday+gain).toFixed(2);
+    const oldG=this.gradeIdx(curV);
+    h.trades[trade]=Math.min(140,+(curV+gain).toFixed(1));
     const newG=this.gradeIdx(h.trades[trade]);
     if(newG>oldG){
       const gn=this.gradeName(h.trades[trade]);
@@ -110,15 +125,15 @@ function appPerfil(sub){if(S.phone&&S.phone.bat<=0){phoneDeadScreen();return}dra
       +`<div class="card"><h4>🤝 Reputación y Contactos</h4><div style="font-size:11.5px">Vecinal: <b>${HUELLA.repLabel(S.hon.g)}</b> · Comercial: <b>${HUELLA.repLabel(S.hon.m)}</b> · Laboral: <b>${HUELLA.repLabel(S.shifts*5)}</b> · Institucional: <b>${HUELLA.repLabel(Math.round((S.hon.p+S.hon.k)/2))}</b> · Criminal: <b>${S.hon.c>5?HUELLA.repLabel(S.hon.c):'Desconocida'}</b></div><div style="margin-top:4px;font-size:11px;color:var(--mut)">${knownCnt} conocidos · ${trustCnt} de confianza · ${confCnt} conflictos · ${Math.round(h.km||0)} km conducidos</div></div>`;
   }else if(tab==='oficios'){
     body=topTrades.map(k=>{const v=h.trades[k]||0,gi=HUELLA.gradeIdx(v);return `${TRADES[k].n}: ${HUELLA.gradeName(v)} — ${TRADES[k].desc[gi]}`}).join('\n');
-    html=`<div class="card"><h4>🔧 Todos los Oficios (10)</h4>${topTrades.map(k=>{const v=h.trades[k]||0,gi=HUELLA.gradeIdx(v);return `<div style="padding:4px 0;border-bottom:1px solid var(--bd)"><b>${TRADES[k].n}</b> — <span style="color:var(--ac)">${HUELLA.gradeName(v)}</span>${h.specs[k]?` (${esc(h.specs[k])})`:''}<div style="font-size:11px;color:var(--mut)">${esc(TRADES[k].desc[gi])}</div></div>`}).join('')}</div>`;
+    html=`<div class="card"><h4>🔧 Todos los Oficios (${topTrades.length})</h4>${topTrades.map(k=>{const v=h.trades[k]||0,gi=HUELLA.gradeIdx(v);return `<div style="padding:4px 0;border-bottom:1px solid var(--bd)"><b>${TRADES[k].n}</b> — <span style="color:var(--ac)">${HUELLA.gradeName(v)}</span>${h.specs[k]?` (${esc(h.specs[k])})`:''}<div style="font-size:11px;color:var(--mut)">${esc(TRADES[k].desc[gi])}</div></div>`}).join('')}</div>`;
   }else{
     body=h.log.length?h.log.join('\n'):'Aún no hay aprendizajes registrados. Trabaja, investiga, entrena o busca un mentor.';
     html=`<div class="card"><h4>📓 Historial de Aprendizajes</h4>${h.log.length?h.log.map(x=>`<div style="padding:3px 0;border-bottom:1px solid var(--bd);font-size:11.5px">• ${esc(x)}</div>`).join(''):'<span style="color:var(--mut)">Aún sin hitos de aprendizaje registrados.</span>'}</div>`;
   }
   show({n:'🧬 Mi Perfil (HUELLA) · CERO-TEL',phone:1,o:()=>[
     ['📋 Resumen del Perfil',()=>{appPerfil('resumen');return ''}],
-    ['🔧 Ver los 10 Oficios en detalle',()=>{appPerfil('oficios');return ''}],
+    ['🔧 Ver los 12 Oficios en detalle',()=>{appPerfil('oficios');return ''}],
     ['📓 Registro de Aprendizajes',()=>{appPerfil('log');return ''}],
-    ['🏃 Entrenamiento físico rápido (-12 energía · +Fuerza/Resistencia)',()=>{if(S.e<15)return 'Estás agotado para entrenar.';S.e=Math.max(0,S.e-12);S.y=Math.max(0,S.y-6);adv(30,'work');HUELLA.trainApt('str',1.8);HUELLA.trainApt('end',2.0);HUELLA.trainApt('coo',1.0);toast('🏃 Entrenamiento completado: mejoras Fuerza, Resistencia y Coordinación.');appPerfil('resumen');return ''}],
+    ['🏃 Entrenamiento físico diario (-12 energía · +Fuerza/Resistencia)',()=>{if(h.trainDay===S.d)return 'Ya entrenaste hoy. El cuerpo necesita descanso para progresar — vuelve mañana.';if(S.e<15)return 'Estás agotado para entrenar.';h.trainDay=S.d;S.e=Math.max(0,S.e-12);S.y=Math.max(0,S.y-6);adv(45,'work');HUELLA.trainApt('str',1.4);HUELLA.trainApt('end',1.5);HUELLA.trainApt('coo',0.8);toast('🏃 Entrenamiento completado: mejoras Fuerza, Resistencia y Coordinación.');appPerfil('resumen');return ''}],
     ['← Pantalla de Inicio',()=>{menu('home');return ''}]
   ]},body,html)}

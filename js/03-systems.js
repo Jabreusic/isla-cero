@@ -231,55 +231,45 @@ function uboxDlg(ub){const id=ub.bId;
       return `¡Chas! Abriste la caja con tu herramienta y bajaste el breaker de ${ub.b.n}. Sus luces, cámaras y máquinas quedan apagadas por 2 minutos.${trapMsg?'\n'+trapMsg:''}${rx.ownerAngry?'\n⚠️ El encargado salió protestando y reportó el sabotaje.':rx.witnesses?`\n⚠️ ${rx.witnesses} vecino(s) te vieron manipular el tablero.`:''}`}]);
     return ops}};
   show(o,body,html)}
-// ---------- Sistema de Educación, Cursos Técnicos y Carrera Laboral ----------
-const COURSES={
-  mec:{n:'🔧 Mecánica Automotriz',c:85,d:'+$20/turno en Taller de Chino y reparaciones más baratas'},
-  elec:{n:'⚡ Electricidad y Redes CERO',c:110,d:'Desbloquea Técnico Red CERO ($88–$115) y servicio a cajas (+$32)'},
-  hosp:{n:'🌴 Hotelería e Idiomas',c:95,d:'Concierge Sol Dorado ($84+propinas) y Crupier Casino ($92)'},
-  med:{n:'🩺 Primeros Auxilios y Paramédico',c:130,d:'Sube turno Clínica a $92 y mejora curación de botiquines'},
-  fin:{n:'📊 Contabilidad y Finanzas',c:120,d:'Desbloquea Analista Bancario en Banco de Cero ($96 + bonos)'},
-  prog:{n:'💻 Informática y Redes',c:145,d:'+$28 en trabajo remoto y Analista Sistemas Consorcio ($112–$135)'}
-};
-function eduMult(){return S.edu.lvl>=2?1.3:S.edu.lvl===1?1.15:1}
-function takeClass(online){const lvl=S.edu.lvl||0;if(lvl>=2)return 'Ya tienes Título Técnico Universitario (nivel máximo).';
-  if(online&&!homeNet((upFloor&&upFloor.id)||'cuarto_p2'))return 'Necesitas Internet Cero-Net activo para estudiar online.';
-  const cost=lvl===0?45:130;if(S.m<cost)return `La clase cuesta $${cost}.`;if(S.e<18)return 'Estás demasiado cansado para estudiar.';
-  S.m-=cost;S.e=Math.max(0,S.e-16);adv(120,'work');S.edu.prog=(S.edu.prog||0)+1;
-  if(S.edu.prog>=2){S.edu.lvl=lvl+1;S.edu.prog=0;H('m',6);H('g',4);news(S.edu.lvl===1?'¡Te graduaste de Bachillerato en el Instituto Técnico Cero!':'¡Obtuviste tu Título Técnico Universitario en Isla Cero!');return S.edu.lvl===1?'🎓 ¡GRADUADO DE BACHILLERATO! Ahora ganas +15% en trabajos formales y puedes aspirar al Título Técnico.':'🎓 ¡TÍTULO TÉCNICO UNIVERSITARIO OBTENIDO! +30% salario en empleos profesionales.'}
-  return `📚 Clase completada (${S.edu.prog}/2 para ${lvl===0?'Bachillerato':'Título Técnico'}).`}
-function takeCourse(id,online){const cr=COURSES[id];if(!cr)return 'Curso no encontrado.';if(S.edu.courses[id])return 'Ya completaste ese curso.';
-  if(online&&!homeNet((upFloor&&upFloor.id)||'cuarto_p2'))return 'Necesitas Internet Cero-Net activo para cursos online.';
-  if(S.m<cr.c)return `El curso cuesta $${cr.c}.`;if(S.e<20)return 'Necesitas al menos 20% energía para cursarlo.';
-  S.m-=cr.c;S.e=Math.max(0,S.e-18);adv(150,'work');S.edu.courses[id]=1;H('m',4);if(typeof HUELLA!=='undefined'){const tm2={mec:'mec',elec:'elec',hosp:'com',med:'med',fin:'adm',prog:'inf'}[id];if(tm2)HUELLA.practice(tm2,'curso_'+id,{diff:4,tool:1})}news(`Completaste el curso certificado: ${cr.n}.`);return `🏅 ¡Certificado obtenido en ${cr.n}! ${cr.d}.`}
-function eduDlg(online){const lvN=['Sin título (empleos básicos)','Bachillerato (+15% salario)','Título Técnico Universitario (+30% salario)'][S.edu.lvl||0];
-  const done=Object.keys(S.edu.courses).filter(k=>S.edu.courses[k]).map(k=>COURSES[k].n);
-  const body=`CV Y FORMACIÓN (${online?'Estudio Online · Cero-Net':'Instituto Técnico Cero'}):\nNivel: ${lvN}${S.edu.lvl<2?` (${S.edu.prog||0}/2 clases)`:''}\nCursos: ${done.length?done.join(', '):'Ninguno aún'}`;
-  const html=`<div class="card"><h4><span>🎓 Tu Nivel Académico</span><span>${S.edu.lvl>=2?'MAX':`${S.edu.prog||0}/2 clases`}</span></h4><div><b>${esc(lvN)}</b></div><div style="margin-top:5px">${done.length?done.map(x=>`<span class="pill">${esc(x)}</span>`).join(''):'<span style="color:var(--mut)">Sin cursos técnicos todavía — estudia para desbloquear mejores empleos.</span>'}</div></div>`;
-  const o={n:online?'💻 Aula Virtual Cero-Net':'🎓 Instituto Técnico y Academia Cero',o:()=>{const ops=[];
-    if((S.edu.lvl||0)<2)ops.push([S.edu.lvl===0?`📚 Clase de Bachillerato ($45 · ${S.edu.prog||0}/2)`:`🎓 Clase de Título Universitario ($130 · ${S.edu.prog||0}/2)`,()=>{const r=takeClass(online);toast(r);eduDlg(online);return ''}]);
-    Object.entries(COURSES).forEach(([k,cr])=>{if(!S.edu.courses[k])ops.push([`${cr.n} ($${cr.c})`,()=>{const r=takeCourse(k,online);toast(r);eduDlg(online);return ''}])});
-    return ops}};
-  show(o,body,html)}
+// ---------- Sistema de Educación, Cursos Técnicos y Carrera Laboral (delegado al motor EDU en 16-education.js) ----------
+function eduMult(trade){if(typeof EDU!=='undefined')return EDU.salaryMult(trade);return S.edu.lvl>=2?1.3:S.edu.lvl===1?1.15:1}
+function eduDlg(online){if(typeof EDU!=='undefined'){EDU.openMenu(!!online,'resumen');return}show({n:'🎓 Instituto Técnico Cero',o:()=>[]},'Sistema educativo cargando...')}
 function workBank(){const h=S.t/60;if(h<7.5||h>18)return 'El Banco atiende turnos de 7:30 a 18:00.';
-  if(!S.edu.courses.fin)return 'Requisito: completa el curso 📊 Contabilidad y Finanzas en el Instituto Técnico Cero.';
+  const acc=typeof EDU!=='undefined'?EDU.checkJobAccess('adm',3,60,false):{ok:!!S.edu.courses.fin,payFactor:1,reason:'Requisito: certificación Contabilidad y Finanzas.'};
+  if(!acc.ok)return `Requisito: ${acc.reason}`;
   if(!S.idDoc||S.wanted||S.charges.length)return 'El Banco exige Cédula Insular y expediente policial limpio.';
   if(S.y<55)return 'Higiene mínima 55% para atención bancaria.';if(S.e<26)return 'Estás agotado.';
-  const pay=Math.round(96*eduMult())+10;S.m+=pay;S.e=Math.max(0,S.e-22);S.y=Math.max(0,S.y-6);S.shifts++;H('m',4);H('k',2);adv(240,'work');checkCh();
-  return `📊 Turno de Analista Bancario completado: +$${pay} (incluye bono estudios y Cédula).`}
+  const pay=Math.round(96*eduMult('adm')*acc.payFactor)+10;S.m+=pay;S.e=Math.max(0,S.e-22);S.y=Math.max(0,S.y-6);S.shifts++;H('m',4);H('k',2);
+  if(typeof HUELLA!=='undefined')HUELLA.practice('adm','work_bank',{diff:3,tool:1});
+  if(typeof EDU!=='undefined')EDU.recordWorkExp('adm',1);
+  adv(240,'work');checkCh();
+  return `📊 Turno de Analista Bancario (${acc.mode==='empirical'?'experiencia práctica':'certificado'}) completado: +$${pay}.`}
 function workSysCorp(){const h=S.t/60;if(h<7||h>19)return 'Turnos de Sistemas de 7:00 a 19:00.';
-  if(!S.edu.courses.prog||(S.edu.lvl||0)<1)return 'Requisito: Curso 💻 Informática y Redes + Bachillerato (Instituto Técnico Cero).';
+  const acc=typeof EDU!=='undefined'?EDU.checkJobAccess('inf',3,55,true):{ok:!!(S.edu.courses.prog&&(S.edu.lvl||0)>=1),payFactor:1,reason:'Requisito: Informática + Bachillerato.'};
+  if(!acc.ok)return `Requisito: ${acc.reason}`;
   if(S.y<50)return 'Higiene mínima 50%.';if(S.e<26)return 'Estás agotado.';
-  const pay=Math.round(104*eduMult())+(S.idDoc&&!S.wanted?10:0);S.m+=pay;S.e=Math.max(0,S.e-22);S.y=Math.max(0,S.y-6);S.shifts++;H('k',4);H('m',3);adv(240,'work');checkCh();
-  return `💻 Turno Analista de Sistemas en Torre Consorcio: +$${pay}.`}
+  const pay=Math.round(104*eduMult('inf')*acc.payFactor)+(S.idDoc&&!S.wanted?10:0);S.m+=pay;S.e=Math.max(0,S.e-22);S.y=Math.max(0,S.y-6);S.shifts++;H('k',4);H('m',3);
+  if(typeof HUELLA!=='undefined')HUELLA.practice('inf','work_syscorp',{diff:3,tool:1});
+  if(typeof EDU!=='undefined')EDU.recordWorkExp('inf',1);
+  adv(240,'work');checkCh();
+  return `💻 Turno Analista de Sistemas en Torre Consorcio (${acc.mode==='empirical'?'por experiencia':'certificado'}): +$${pay}.`}
 function workTechGrid(){const h=S.t/60;if(h<6||h>20)return 'Turnos técnicos de 6:00 a 20:00.';
-  if(!S.edu.courses.elec)return 'Requisito: Curso ⚡ Electricidad y Redes CERO (Instituto Técnico Cero).';
+  const acc=typeof EDU!=='undefined'?EDU.checkJobAccess('elec',3,45,false):{ok:!!S.edu.courses.elec,payFactor:1,reason:'Requisito: Electricidad y Redes.'};
+  if(!acc.ok)return `Requisito: ${acc.reason}`;
   if(S.e<26)return 'Estás agotado.';
-  const pay=Math.round(88*eduMult())+(S.idDoc&&!S.wanted?10:0);S.m+=pay;S.e=Math.max(0,S.e-24);S.y=Math.max(0,S.y-12);S.shifts++;H('g',3);H('k',2);adv(240,'work');checkCh();
-  return `⚡ Turno Técnico en Planta Cero-Agua y Luz completado: +$${pay}.`}
+  const pay=Math.round(88*eduMult('elec')*acc.payFactor)+(S.idDoc&&!S.wanted?10:0);S.m+=pay;S.e=Math.max(0,S.e-24);S.y=Math.max(0,S.y-12);S.shifts++;H('g',3);H('k',2);
+  if(typeof HUELLA!=='undefined')HUELLA.practice('elec','work_grid',{diff:3,tool:1});
+  if(typeof EDU!=='undefined')EDU.recordWorkExp('elec',1);
+  adv(240,'work');checkCh();
+  return `⚡ Turno Técnico en Planta Cero-Agua y Luz (${acc.mode==='empirical'?'práctico':'certificado'}): +$${pay}.`}
 function workCasino(){const h=S.t/60;if(h<10||h>23.5)return 'El Casino opera turnos de 10:00 a 23:30.';
-  if(!S.edu.courses.hosp)return 'Requisito: Curso 🌴 Hotelería e Idiomas (Instituto Técnico Cero).';
+  const acc=typeof EDU!=='undefined'?EDU.checkJobAccess('hosp',3,45,false):{ok:!!S.edu.courses.hosp,payFactor:1,reason:'Requisito: Hotelería e Idiomas.'};
+  if(!acc.ok)return `Requisito: ${acc.reason}`;
   if(S.y<50&&S.outfit!==2)return 'Código VIP: higiene ≥ 50% o ropa Ejecutivo Negro.';if(S.e<24)return 'Estás agotado.';
-  const tip=Math.round(10+Math.random()*22),pay=Math.round(92*eduMult())+tip;S.m+=pay;S.e=Math.max(0,S.e-20);S.y=Math.max(0,S.y-8);S.shifts++;H('m',3);adv(240,'work');checkCh();
+  const tip=Math.round(10+Math.random()*22),pay=Math.round(92*eduMult('hosp')*acc.payFactor)+tip;S.m+=pay;S.e=Math.max(0,S.e-20);S.y=Math.max(0,S.y-8);S.shifts++;H('m',3);
+  if(typeof HUELLA!=='undefined')HUELLA.practice('com','work_casino',{diff:3});
+  if(typeof EDU!=='undefined')EDU.recordWorkExp('hosp',1);
+  adv(240,'work');checkCh();
   return `🃏 Turno Crupier / Host VIP en Casino Sol Dorado: +$${pay} (incluye $${tip} en fichas de propina).`}
 function muniAid(){if(S.st.aidD&&S.d-S.st.aidD<3)return `Ya cobraste ayuda social recientemente. Vuelve el día ${S.st.aidD+3}.`;
   if(!S.idDoc)return 'Secretaria Magaly: «Sin Cédula Insular no existe usted en el padrón municipal.»';
