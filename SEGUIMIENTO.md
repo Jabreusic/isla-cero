@@ -338,3 +338,14 @@ Registro de verificación, incidencias corregidas y hoja de ruta para las próxi
   - Los avisos sin acciones (`0` opciones) ya no abren ventanas `#dlg` vacías: se muestran directamente en el subtítulo flotante no bloqueante `#sub`.
   - **Seguimiento en vivo (`updatePiePos`)**: en `loop()`, el anillo radial acompaña en tiempo real la posición proyectada de NPCs en movimiento.
 - **Verificación**: `verify_ux_v39.js` (10/10) + suites de regresión completas.
+
+## 2026-12-06 — Vida Caribeña, Equipamiento Comercial, Basura/Zafacones, Betas, Dominó y Conchos (`CARIB`, v4.2)
+- Nuevo módulo [js/34-caribbean-life.js](./js/34-caribbean-life.js) (`CARIB`) persistido en `S.carib`:
+  - **Anti-inundación visual en pantalla** ([js/08-main.js](./js/08-main.js), [js/06-ui.js](./js/06-ui.js)): límite estricto de **máximo 2 globos 3D simultáneos** priorizados por conversación activa y proximidad (`<10m`), eliminación del botón innecesario «Catálogo de Objetos 3D» en [js/31-objects-3d.js](./js/31-objects-3d.js) y sujeción segura de pétalos del anillo radial `#pie` en pantallas móviles.
+  - **Cajas de Fusibles (`UBOX`) funcionales en TODOS los edificios transitables y casas** + tablero eléctrico interior (`fusebox`) en viviendas.
+  - **Equipamiento comercial 3D y habitaciones extra (`FLOORS`)**: **Cajas Registradoras** (`register`), **Vitrinas** (`vitrina`), **Bóvedas/Cajas Fuertes** (`vault`), **Neveras comerciales** y **5 habitaciones extra de negocios** (`banco_boveda`, `pawn_trastienda`, `casino_oficina`, `colmado_almacen`, `cafe_cocina`).
+  - **Acumulación de Basura, 12 Zafacones 3D y Camiones de Basura (`Aseo Urbano`)**: acumulación progresiva con bolsas desbordadas y moscas, reciclaje/limpieza remunerada, camiones que se detienen en el carril causando **tapones reales** al recoger y retrasos realistas de días en pasar.
+  - **Crianza y Jugadas de Peces Beta (`betta_tank`)**: 4 razas, alimentación, cambio de agua real (`hasWater`), entrenamiento con espejo, cruce/crianza genética y apuestas en jugadas.
+  - **Dominó Caribeño jugable (`CARIB.openDomino`)**: 28 fichas reales, mano de 7 fichas, pase, tranca, apuestas y animación `slam`.
+  - **Guaguas Concho y Carros Concho con 3 Sindicatos (`FENATRACERO`, `Ruta Sur`, `Puerto`)**: cobradores voceando la ruta, abordables/usables (`¡Parada!`), afiliación sindical, turnos de chofer/cobrador y paros.
+- **Verificación**: `verify_carib_v42.js` (10/10) + todas las suites de regresión (34 módulos).

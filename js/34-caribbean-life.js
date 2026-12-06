@@ -1,0 +1,753 @@
+// ISLA CERO — 34: Vida Caribeña, Equipamiento Comercial, Basura/Zafacones, Betas, Dominó y Conchos/Sindicatos (v4.2)
+const CARIB = (() => {
+  const UNIONS = {
+    ruta_sur: { id:'ruta_sur', n:'Sindicato Ruta Sur', col:'#ef4444', route:'Barrio Sur ↔ Ciudad ↔ Ensanche Sur', fare:10, fee:12, shouts:['¡Barrio Sur — Ciudad! ¡Sube!','¡Concho Ruta Sur, queda uno!','¡Baja pa Barrio Sur!'] },
+    fenatracero: { id:'fenatracero', n:'FENATRACERO', col:'#facc15', route:'Ciudad ↔ Costa Dorada ↔ Norte', fare:15, fee:15, shouts:['¡Ciudad — Costa Dorada! ¡Sube, sube!','¡Guagua directa a la Playa!','¡Avanza atrás que caben dos!'] },
+    puerto_union: { id:'puerto_union', n:'Unión Choferes del Puerto', col:'#38bdf8', route:'Puerto ↔ Industrial ↔ Ciudad', fare:12, fee:14, shouts:['¡Puerto — Zona Industrial! ¡Rápido!','¡Concho al Muelle!','¡Sube que nos vamos pal Puerto!'] }
+  };
+
+  const BETTA_BREEDS = [
+    { id:'plakat', n:'Plakat Criollo', price:25, col:'#ef4444', str:14, agg:16, sta:15 },
+    { id:'corona', n:'Cola Corona', price:45, col:'#38bdf8', str:18, agg:20, sta:18 },
+    { id:'halfmoon', n:'Halfmoon Azul', price:70, col:'#6366f1', str:22, agg:22, sta:24 },
+    { id:'dragon', n:'Dragón Rojo', price:110, col:'#f59e0b', str:28, agg:29, sta:26 }
+  ];
+
+  const EXTRA_FLOORS = {
+    banco_boveda: {
+      id:'banco_boveda', n:'🏦 Bóveda · Banco de Cero', w:14, d:9, h:3.5, wc:'#cbd5e1', sp:[0,2.2], win:'#94a3b8',
+      zones:[{x:-7,z:-4.5,w:7,d:9,c:'#475569',lb:'Bóveda Blindada'},{x:0,z:-4.5,w:7,d:9,c:'#94a3b8',lb:'Oficina Gerencia'}],
+      walls:[[0,-4.5,.25,1.2,3,'#334155']],
+      st:[
+        {k:'vault',n:'🏦 Bóveda Central',x:-4.2,z:-2.2,w:2.2,d:1.4,h:2.1,c:'#334155',sol:1,pieChip:'🔒 Seguridad Máxima',o:()=>CARIB.vaultOpts('banco_boveda','Bóveda Central del Banco',220)},
+        {k:'desk',n:'Escritorio de Gerencia',x:4.0,z:-2.4,w:2.2,d:1.0,h:.9,c:'#1e293b',sol:1,o:()=>[['📋 Consultar estado de cuenta',()=>{return `Saldo bancario: $${S.bank||0} · Efectivo: $${S.m}.`}]]},
+        {k:'door',down:1,n:'Salir al Banco',x:0,z:3.5,w:1.5,d:.8,h:2,c:'#475569',sol:1,o:()=>[['🚪 Volver al Banco',()=>{exitFloor();return ''}]]}
+      ], npcs:[]
+    },
+    pawn_trastienda: {
+      id:'pawn_trastienda', n:'📦 Trastienda · Empeño El Gato', w:12, d:8, h:3.2, wc:'#e2e8f0', sp:[0,2.0], win:'#94a3b8',
+      zones:[{x:-6,z:-4,w:12,d:8,c:'#64748b',lb:'Bodega y Caja Fuerte'}], walls:[],
+      st:[
+        {k:'vault',n:'🔐 Caja Fuerte El Gato',x:-3.8,z:-2.2,w:1.6,d:1.2,h:1.6,c:'#1e293b',sol:1,pieChip:'🔐 Objetos de valor',o:()=>CARIB.vaultOpts('pawn_trastienda','Caja Fuerte de El Gato',120)},
+        {k:'vitrina',n:'🪟 Vitrina de Empeños Raros',x:3.2,z:-2.2,w:2.2,d:.9,h:1.3,c:'#a855f7',sol:1,o:()=>[['💎 Ver piezas empeñadas',()=>'Relojes antiguos, cadenas doradas y herramientas usadas a buen precio.']]},
+        {k:'door',down:1,n:'Salir a Empeño El Gato',x:0,z:3.2,w:1.5,d:.8,h:2,c:'#7f5539',sol:1,o:()=>[['🚪 Volver al local',()=>{exitFloor();return ''}]]}
+      ], npcs:[]
+    },
+    casino_oficina: {
+      id:'casino_oficina', n:'🎰 Oficina VIP · Casino Sol Dorado', w:14, d:9, h:3.4, wc:'#312e81', sp:[0,2.2], win:'#818cf8',
+      zones:[{x:-7,z:-4.5,w:14,d:9,c:'#1e1b4b',lb:'Contabilidad y Caja Fuerte VIP'}], walls:[],
+      st:[
+        {k:'vault',n:'🔐 Caja Fuerte Sol Dorado',x:-4.4,z:-2.3,w:2.0,d:1.3,h:1.9,c:'#0f172a',sol:1,pieChip:'💰 Recaudación VIP',o:()=>CARIB.vaultOpts('casino_oficina','Caja Fuerte del Casino',260)},
+        {k:'desk',n:'Consola CCTV del Casino',x:3.8,z:-2.3,w:2.2,d:1.0,h:.95,c:'#334155',sol:1,o:()=>[['💻 Desactivar cámaras 3m (USB)',()=>{if(!S.inv.includes('usb'))return 'Necesitas un USB Cero-OS.';S.camOff=tm+180;return '💻 Cámaras del Casino cegadas por 3 minutos.'}]]},
+        {k:'door',down:1,n:'Salir al Casino',x:0,z:3.5,w:1.5,d:.8,h:2,c:'#be185d',sol:1,o:()=>[['🚪 Volver al salón VIP',()=>{exitFloor();return ''}]]}
+      ], npcs:[]
+    },
+    colmado_almacen: {
+      id:'colmado_almacen', n:'🧊 Almacén · Colmado El Nuevo', w:12, d:8, h:3.2, wc:'#fef3c7', sp:[0,2.0], win:'#fde68a',
+      zones:[{x:-6,z:-4,w:12,d:8,c:'#d6a77a',lb:'Almacén y Cuarto Frío'}], walls:[],
+      st:[
+        {k:'fridge',n:'🧊 Cuarto Frío Comercial',x:-3.8,z:-2.3,w:1.8,d:1.1,h:2.0,c:'#38bdf8',sol:1,o:()=>[['🌡️ Revisar temperatura frío',()=>{const p=typeof hasPower==='function'?hasPower('nuevo','barrio'):!BLK;return p?'🧊 Cuarto frío operando a 3°C. Mercancía segura.':'⚠️ Sin electricidad: el cuarto frío se está calentando.'}]]},
+        {k:'vault',n:'🔐 Caja Chica del Colmado',x:3.6,z:-2.3,w:1.3,d:1.0,h:1.3,c:'#475569',sol:1,pieChip:'💵 Caja Chica',o:()=>CARIB.vaultOpts('colmado_almacen','Caja Chica de El Nuevo',75)},
+        {k:'door',down:1,n:'Salir al Colmado',x:0,z:3.2,w:1.5,d:.8,h:2,c:'#7f5539',sol:1,o:()=>[['🚪 Volver al mostrador',()=>{exitFloor();return ''}]]}
+      ], npcs:[]
+    },
+    cafe_cocina: {
+      id:'cafe_cocina', n:'☕ Cocina · Café Cristal', w:12, d:8, h:3.3, wc:'#f8fafc', sp:[0,2.0], win:'#bae6fd',
+      zones:[{x:-6,z:-4,w:12,d:8,c:'#e2e8f0',lb:'Cocina y Tostador'}], walls:[],
+      st:[
+        {k:'stove',n:'☕ Tostador y Cocina Café Cristal',x:-3.5,z:-2.3,w:1.8,d:1.0,h:1.0,c:'#334155',sol:1,o:()=>[['☕ Preparar café artesanal (+$18 turno rápido)',()=>{if(S.e<12)return 'Estás cansado.';S.e=Math.max(0,S.e-10);S.m+=18;adv(25,'work');return 'Preparas espresso y panini en cocina (+$18).'}]]},
+        {k:'fridge',n:'🧊 Nevera de Postres',x:3.5,z:-2.3,w:1.4,d:1.0,h:1.9,c:'#e0f2fe',sol:1,o:()=>[['🧁 Revisar frescura',()=>'Postres y leche fría conservados a 4°C.']]},
+        {k:'door',down:1,n:'Salir a Café Cristal',x:0,z:3.2,w:1.5,d:.8,h:2,c:'#0284c7',sol:1,o:()=>[['🚪 Volver al salón',()=>{exitFloor();return ''}]]}
+      ], npcs:[]
+    }
+  };
+
+  let ridingTransit = null;
+  let dominoState = null;
+  let booted = false;
+
+  function ensure() {
+    if (!S.carib || typeof S.carib !== 'object') {
+      S.carib = {
+        trash: {
+          bins: [
+            { id:'bin_bs_1', x:-7.5, z:-10.2, dist:'barrio', n:'Zafacón Colmado Rosa', fill:52 },
+            { id:'bin_bs_2', x:6.8, z:10.5, dist:'barrio', n:'Zafacón Esquina Sur', fill:68 },
+            { id:'bin_bs_3', x:-18.5, z:6.2, dist:'barrio', n:'Zafacón Callejón Oeste', fill:82 },
+            { id:'bin_bs_4', x:19.5, z:-18.2, dist:'barrio', n:'Zafacón Taller Chino', fill:44 },
+            { id:'bin_cd_1', x:-6.2, z:-64.5, dist:'ciudad', n:'Zafacón Café Cristal', fill:28 },
+            { id:'bin_cd_2', x:6.4, z:-82.0, dist:'ciudad', n:'Zafacón Torre Consorcio', fill:22 },
+            { id:'bin_pt_1', x:69.5, z:-8.5, dist:'puerto', n:'Zafacón Almacén Puerto', fill:60 },
+            { id:'bin_pt_2', x:82.5, z:12.0, dist:'puerto', n:'Zafacón Cantina Muelle', fill:74 },
+            { id:'bin_pl_1', x:69.5, z:-68.0, dist:'playa', n:'Zafacón Costa Dorada', fill:30 },
+            { id:'bin_pl_2', x:86.5, z:-84.0, dist:'playa', n:'Zafacón Malecón Playa', fill:36 },
+            { id:'bin_lo_1', x:-81.5, z:-12.0, dist:'lomas_oeste', n:'Zafacón Lomas Oeste', fill:58 },
+            { id:'bin_es_1', x:6.5, z:76.0, dist:'ensanche_sur', n:'Zafacón Ensanche Sur', fill:76 }
+          ],
+          delayUntilDay: 1,
+          collectedTotal: 0,
+          complaints: 0
+        },
+        bettas: {
+          roster: [],
+          wins: 0,
+          losses: 0,
+          tankClean: 90,
+          lastBreedDay: 0
+        },
+        domino: { played: 0, wins: 0 },
+        union: { member: '', shifts: 0, feePaidDay: 0, strike: 0 },
+        vaultsRobbed: {},
+        registersRobbed: {}
+      };
+    }
+    return S.carib;
+  }
+
+  // 1. Garantizar cajas de fusibles (UBOX) en TODOS los edificios transitables + casas
+  function ensureAllUBoxes() {
+    if (typeof B === 'undefined' || typeof UBOX === 'undefined') return;
+    B.forEach(b => {
+      if (!b.int || !b.int.id) return;
+      const id = b.int.id;
+      if (UBOX.some(u => u.id === id)) return;
+      if (typeof BIZ_UTIL !== 'undefined' && !BIZ_UTIL[id]) {
+        BIZ_UTIL[id] = { luz: b.sty === 'barrio' ? 'legal' : 'legal', agua: 'legal', net: 'legal', gen: b.sty === 'ciudad' || b.sty === 'playa' ? 1 : 0 };
+      }
+      UBOX.push({
+        ubox: 1, id, b, sty: b.sty || 'barrio',
+        x: b.x + b.w / 2 + 0.25, z: b.z + b.d / 2 - 0.15,
+        cutUntil: 0, n: `⚡ Caja de Fusibles · ${b.n}`
+      });
+    });
+  }
+
+  // 2. Añadir habitaciones extra (FLOORS) + cajas registradoras, vitrinas, bóvedas y fusibles interiores
+  function upgradeInteriors() {
+    if (typeof FLOORS !== 'undefined') {
+      Object.entries(EXTRA_FLOORS).forEach(([k, fl]) => { if (!FLOORS[k]) FLOORS[k] = fl; });
+      // Caja de fusibles interior en viviendas
+      ['cuarto_p2', 'casa_barrio', 'apto_ciudad'].forEach(fid => {
+        const fl = FLOORS[fid];
+        if (!fl || fl.st.some(s => s.k === 'fusebox')) return;
+        fl.st.push({
+          k:'fusebox', n:'⚡ Caja de Fusibles Doméstica', x: -fl.w/2 + 1.1, z: fl.d/2 - 1.4, w:.65, d:.45, h:1.3, c:'#f59e0b', sol:0,
+          pieChip:'⚡ Tablero eléctrico',
+          o:()=>[
+            ['⚡ Revisar fusibles y breaker',()=>{const p=typeof homePower==='function'?homePower(fid):!BLK;return p?'✅ Breakers arriba: circuito doméstico estable.':'⚠️ Sin corriente en la acometida (apagón o corte del sector).'}],
+            ['🔌 Panel de Servicios y Mejoras',()=>{if(typeof utilDlg==='function')utilDlg(fid);return ''}]
+          ]
+        });
+      });
+      // Pecera de Betas + Caja Fuerte en Tu Casa Propia
+      if (FLOORS.casa_barrio && !FLOORS.casa_barrio.st.some(s => s.k === 'betta_tank')) {
+        FLOORS.casa_barrio.st.push({
+          k:'betta_tank', n:'🐟 Pecera de Betas', x: 6.4, z: 2.3, w:1.3, d:.75, h:1.15, c:'#0ea5e9', sol:1,
+          pieChip:'🐟 Crianza de Betas', o:()=>CARIB.bettaTankOpts('casa_barrio')
+        });
+        FLOORS.casa_barrio.st.push({
+          k:'vault', n:'🔐 Caja Fuerte Personal', x: -6.8, z: 0.4, w:.9, d:.75, h:1.05, c:'#334155', sol:1,
+          pieChip:'💵 Ahorro seguro', o:()=>[
+            ['💵 Guardar $50 en caja fuerte',()=>{if(S.m<50)return 'No tienes $50.';S.m-=50;S.stashCash=(S.stashCash||0)+50;return `Guardaste $50. Total en caja fuerte: $${S.stashCash}.`}],
+            ['💵 Retirar todo ($'+(S.stashCash||0)+')',()=>{const g=S.stashCash||0;if(!g)return 'La caja fuerte está vacía.';S.m+=g;S.stashCash=0;return `Retiraste $${g} de tu caja fuerte.`}]
+          ]
+        });
+      }
+    }
+
+    // Equipamiento comercial 3D en planta baja (sin superposiciones, verificado por distancia)
+    if (typeof B === 'undefined' || typeof ST === 'undefined') return;
+    const roomBackMap = {
+      banco: ['banco_boveda', '🏦 Entrar a Bóveda del Banco'],
+      pawn: ['pawn_trastienda', '📦 Entrar a Trastienda'],
+      casino: ['casino_oficina', '🎰 Entrar a Oficina VIP'],
+      nuevo: ['colmado_almacen', '🧊 Entrar al Almacén'],
+      cafe: ['cafe_cocina', '☕ Entrar a la Cocina']
+    };
+    const registerIds = new Set(['rosa','nuevo','cafe','pawn','botica','cantina','bar','hotel','banco','super_lomas','mercado_valle','plaza_norte']);
+    const vitrinaIds = new Set(['rosa','nuevo','cafe','pawn','botica','super_lomas','plaza_norte']);
+
+    const placeInBld = (b, item) => {
+      if (!b.int.st) b.int.st = [];
+      const blocked = b.int.st.some(e => Math.abs(e.x - item.x) < (e.w + item.w) * .48 && Math.abs(e.z - item.z) < (e.d + item.d) * .48);
+      if (blocked) return false;
+      item.b = b;
+      b.int.st.push(item);
+      ST.push(item);
+      return true;
+    };
+
+    B.forEach(b => {
+      if (!b.int || !b.int.id) return;
+      const id = b.int.id;
+      const x0 = b.x - b.w / 2, x1 = b.x + b.w / 2, z0 = b.z - b.d / 2, z1 = b.z + b.d / 2;
+      if (registerIds.has(id) && !(b.int.st || []).some(s => s.k === 'register')) {
+        placeInBld(b, {
+          k:'register', n:`💵 Caja Registradora · ${b.n}`, x: x1 - 1.15, z: z0 + 1.55, w:.85, d:.65, h:1.05, c:'#334155', sol:1,
+          pieChip:'💵 Cobro y Arqueo', o:()=>CARIB.registerOpts(id, b.n, b.sty || 'barrio')
+        });
+      }
+      if (vitrinaIds.has(id) && !(b.int.st || []).some(s => s.k === 'vitrina')) {
+        placeInBld(b, {
+          k:'vitrina', n:`🪟 Vitrina · ${b.n}`, x: x0 + 1.25, z: z0 + 1.35, w:1.4, d:.7, h:1.25, c:'#38bdf8', sol:1,
+          pieChip:'🛒 Productos en exhibición', o:()=>CARIB.vitrinaOpts(id, b.n)
+        });
+      }
+      if (roomBackMap[id] && !(b.int.st || []).some(s => s._backDoor)) {
+        const [flId, lbl] = roomBackMap[id];
+        placeInBld(b, {
+          _backDoor:1, k:'door', n:lbl, x: x0 + 1.15, z: z1 - 1.45, w:1.0, d:.6, h:1.95, c:'#475569', sol:0,
+          pieChip:'🚪 Habitación extra', o:()=>[[lbl, ()=>{ enterFloor(flId); return ''; }, 'pri']]
+        });
+      }
+    });
+
+    // Estaciones exteriores: Mesa de Dominó (Barrio Sur) + Patio de Betas (Barrio Sur)
+    if (!ST.some(s => s._domino)) {
+      ST.push({
+        _domino:1, outdoor:1, k:'table', n:'🁢 Mesa de Dominó · Barrio Sur', x:-5.1, z:-16.0, w:1.25, d:1.05, h:.76, c:'#b45309', sol:1,
+        pieChip:'🁢 Dominó Caribeño', o:()=>[
+          ['🁢 Jugar Dominó ($10)',()=>{CARIB.openDomino(10);return ''},'pri'],
+          ['🁢 Jugar Dominó ($25)',()=>{CARIB.openDomino(25);return ''}],
+          ['🁢 Partida Fuerte ($50)',()=>{CARIB.openDomino(50);return ''}]
+        ]
+      });
+    }
+    if (!ST.some(s => s._bettaClub)) {
+      ST.push({
+        _bettaClub:1, outdoor:1, k:'betta_tank', n:'🐟 Patio de Betas · Barrio Sur', x:-17.2, z:-15.2, w:1.6, d:.9, h:1.15, c:'#0284c7', sol:1,
+        pieChip:'🐟 Crianza y Jugadas', o:()=>CARIB.bettaClubOpts()
+      });
+    }
+  }
+
+  // Opciones de Caja Registradora
+  function registerOpts(bId, bName, dist) {
+    const c = ensure();
+    return [
+      ['🧾 Consultar ventas del día', () => {
+        const pwr = typeof hasPower === 'function' ? hasPower(bId, dist) : !BLK;
+        return pwr ? `💵 Caja de ${bName} operativa. Efectivo estimado en gaveta: $${45 + (bId.length * 13) % 90}.` : `⚡ Caja registradora de ${bName} sin electricidad: operando en efectivo manual.`;
+      }],
+      ['🕶️ Vaciar caja registradora (robo)', () => {
+        if (c.registersRobbed[bId] === S.d) return 'Esta caja registradora ya fue vaciada hoy.';
+        const pwr = typeof hasPower === 'function' ? hasPower(bId, dist) : !BLK;
+        const loot = 35 + Math.floor(Math.random() * 55);
+        c.registersRobbed[bId] = S.d;
+        S.m += loot; H('c', 6); H('m', -8);
+        if (pwr && !(S.camOff > tm)) { addCrime(2, `Robo a caja en ${bName}`, 65, true); return `¡Forzaste la gaveta y sacaste $${loot}, pero la cámara te grabó!` }
+        return `Aprovechaste el descuido y sacaste $${loot} de la caja registradora de ${bName}.`;
+      }, 'dng']
+    ];
+  }
+
+  // Opciones de Vitrina comercial
+  function vitrinaOpts(bId, bName) {
+    const items = bId === 'pawn' ? ['ganzua','linterna','llave_inglesa'] : bId === 'botica' ? ['botiquin','agua'] : ['fritura','agua','refresco','cafe'];
+    return items.filter(id => typeof ITEMS !== 'undefined' && ITEMS[id]).map(id => {
+      const it = ITEMS[id], price = typeof p === 'function' ? p(it.c) : it.c;
+      return [`🛒 ${it.n} ($${price})`, () => {
+        if (S.m < price) return `Necesitas $${price}.`;
+        const err = typeof addItem === 'function' ? addItem(id) : '';
+        if (err) return err;
+        S.m -= price;
+        return `Tomaste ${it.n} de la vitrina de ${bName} (-$${price}).`;
+      }, 'pri'];
+    });
+  }
+
+  // Opciones de Bóveda / Caja Fuerte
+  function vaultOpts(vId, vName, baseLoot) {
+    const c = ensure();
+    return [
+      ['🔍 Inspeccionar cerradura', () => c.vaultsRobbed[vId] === S.d ? `${vName} ya fue abierta hoy.` : `${vName}: cerradura reforzada. Requiere Ganzúa o USB Cero-OS para forzarla.`],
+      ['🔓 Forzar bóveda / caja fuerte', () => {
+        if (c.vaultsRobbed[vId] === S.d) return 'La bóveda ya está vacía hoy.';
+        const hasUsb = S.inv.includes('usb'), hasPick = S.inv.includes('ganzua');
+        if (!hasUsb && !hasPick) return '🔒 Necesitas una Ganzúa o un USB Cero-OS para abrir esta bóveda.';
+        if (S.e < 16) return 'Estás muy cansado para forzar la bóveda.';
+        S.e = Math.max(0, S.e - 14);
+        const ok = Math.random() < (hasUsb ? .82 : .55);
+        if (!ok) { addCrime(2, `Intento de robo en ${vName}`, 80, true); return '🚨 ¡Saltó la alarma silenciosa! No lograste abrir la bóveda.' }
+        c.vaultsRobbed[vId] = S.d;
+        S.m += baseLoot; H('c', 12);
+        if (!(S.camOff > tm)) addCrime(3, `Robo mayor en ${vName}`, 120, true);
+        news(`¡Golpe millonario! Abrieron ${vName}.`);
+        return `💰 ¡Bóveda abierta! Te llevas $${baseLoot} en efectivo.`;
+      }, 'dng']
+    ];
+  }
+
+  // 3. Sistema de Basura, Zafacones y Camiones de Basura (Aseo Urbano)
+  function spawnTransitAndGarbage() {
+    if (typeof TR === 'undefined') return;
+    // 2 Camiones de Basura 3D (Aseo Urbano)
+    if (!TR.some(v => v.garbage)) {
+      const lanes = [
+        { ax:'z', dir:1, laneC:0, pos:-20, mn:-110, mx:36 },
+        { ax:'x', dir:-1, laneC:0, pos:48, mn:-36, mx:102 }
+      ];
+      lanes.forEach((ln, i) => {
+        const v = {
+          ax:ln.ax, dir:ln.dir, t:'truck', garbage:1, c:'#15803d',
+          laneC:ln.laneC, off:ln.laneC + ln.dir * 1.2, pos:ln.pos, mn:ln.mn, mx:ln.mx,
+          v:0, sp:4.8, len:6.4, wd:2.2, hold:0, wait:0, st:'drive', k:300 + i,
+          n:'🚛 Camión de Basura (Aseo Urbano)'
+        };
+        v.x = v.ax === 'z' ? v.off : v.pos;
+        v.z = v.ax === 'z' ? v.pos : v.off;
+        TR.push(v);
+      });
+    }
+    // 3 Guaguas Concho + 3 Carros Concho con Sindicatos
+    if (!TR.some(v => v.guagua)) {
+      const specs = [
+        { guagua:1, union:'fenatracero', ax:'z', dir:1, laneC:0, pos:-62, c:'#0ea5e9', n:'🚌 Guagua Concho (FENATRACERO)' },
+        { guagua:1, union:'ruta_sur', ax:'x', dir:1, laneC:0, pos:-14, c:'#e11d48', n:'🚌 Guagua Concho (Ruta Sur)' },
+        { guagua:1, union:'puerto_union', ax:'z', dir:-1, laneC:76, pos:8, c:'#0284c7', n:'🚌 Guagua Concho (Puerto)' },
+        { concho:1, union:'ruta_sur', ax:'z', dir:-1, laneC:0, pos:12, c:'#dc2626', n:'🚕 Carro Concho (Ruta Sur)' },
+        { concho:1, union:'fenatracero', ax:'x', dir:-1, laneC:-76, pos:24, c:'#eab308', n:'🚕 Carro Concho (FENATRACERO)' },
+        { concho:1, union:'puerto_union', ax:'x', dir:1, laneC:0, pos:62, c:'#2563eb', n:'🚕 Carro Concho (Puerto)' }
+      ];
+      specs.forEach((sp, i) => {
+        const isBus = !!sp.guagua;
+        const v = {
+          ax:sp.ax, dir:sp.dir, t:isBus ? 'bus' : 'car', guagua:sp.guagua || 0, concho:sp.concho || 0,
+          union:sp.union, c:sp.c, laneC:sp.laneC, off:sp.laneC + sp.dir * 1.2, pos:sp.pos,
+          mn:sp.ax === 'z' ? -110 : -36, mx:sp.ax === 'z' ? 36 : 102,
+          v:0, sp:isBus ? 5.8 : 6.8, len:isBus ? 6.8 : 3.9, wd:isBus ? 2.25 : 1.7,
+          hold:0, wait:0, st:'drive', k:320 + i, n:sp.n, shoutCd:0
+        };
+        v.x = v.ax === 'z' ? v.off : v.pos;
+        v.z = v.ax === 'z' ? v.pos : v.off;
+        TR.push(v);
+      });
+    }
+  }
+
+  function trashBinOpts(bin) {
+    const c = ensure();
+    return [
+      ['🗑️ Botar basura', () => {
+        bin.fill = Math.min(100, bin.fill + 6);
+        H('g', 1);
+        return `Botaste tus desperdicios en ${bin.n} (llenado: ${Math.round(bin.fill)}%).`;
+      }],
+      ['♻️ Reciclar botellas (+$8–$14)', () => {
+        if (bin.fill < 15) return 'Este zafacón está casi vacío, no hay botellas útiles.';
+        if (S.e < 6) return 'Estás muy cansado.';
+        S.e = Math.max(0, S.e - 5);
+        S.y = Math.max(0, S.y - 4);
+        const pay = 8 + Math.floor(Math.random() * 7);
+        bin.fill = Math.max(0, bin.fill - 14);
+        S.m += pay; adv(12, 'work');
+        return `♻️ Recolectaste botellas y latas reciclables (+$${pay}).`;
+      }, 'pri'],
+      ['🧹 Limpiar acumulación (+$15 · +4 Barrio)', () => {
+        if (bin.fill < 35) return 'No hay suficiente basura acumulada aquí.';
+        if (S.e < 12) return 'Estás cansado.';
+        S.e = Math.max(0, S.e - 10);
+        S.y = Math.max(0, S.y - 6);
+        bin.fill = Math.max(0, bin.fill - 45);
+        S.m += 15; H('g', 4); adv(20, 'work');
+        return `🧹 Limpiaste la basura desbordada en ${bin.n} (+$15, +4 Barrio).`;
+      }],
+      ['📞 Reportar retraso del camión', () => {
+        c.trash.complaints++;
+        c.trash.delayUntilDay = Math.min(c.trash.delayUntilDay, S.d);
+        return `📞 Reportaste ${bin.n} (${Math.round(bin.fill)}%). El Ayuntamiento promete enviar el camión pronto.`;
+      }]
+    ];
+  }
+
+  // 4. Crianza y Jugadas de Peces Beta
+  function mkBetta(breedObj, customName) {
+    const b = breedObj || BETTA_BREEDS[0];
+    return {
+      id: 'bt_' + Math.random().toString(36).slice(2, 7),
+      name: customName || `${b.n} #${Math.floor(10 + Math.random() * 89)}`,
+      breed: b.n, col: b.col,
+      str: b.str + Math.floor(Math.random() * 4),
+      agg: b.agg + Math.floor(Math.random() * 4),
+      sta: b.sta + Math.floor(Math.random() * 4),
+      hp: 100, hunger: 85, wins: 0, val: b.price
+    };
+  }
+
+  function bettaTankOpts(locId) {
+    const c = ensure(), bt = c.bettas;
+    const ops = [];
+    if (bt.roster.length) {
+      const top = bt.roster[0];
+      ops.push([`🍽️ Alimentar Betas ($4 · ${bt.roster.length})`, () => {
+        if (S.m < 4) return 'Necesitas $4 para alimento.';
+        S.m -= 4;
+        bt.roster.forEach(f => { f.hunger = 100; f.hp = Math.min(100, f.hp + 20); f.sta = Math.min(45, f.sta + 1); });
+        return `🐟 Alimentaste a tus ${bt.roster.length} betas. Energía y salud al máximo.`;
+      }, 'pri']);
+      ops.push([`💧 Cambiar agua (${Math.round(bt.tankClean)}%)`, () => {
+        const wOk = typeof hasWater === 'function' ? hasWater(locId, 'barrio') : true;
+        if (!wOk) return '💧 No hay agua corriente para cambiar las peceras.';
+        bt.tankClean = 100;
+        bt.roster.forEach(f => { f.hp = Math.min(100, f.hp + 15); });
+        return '💧 Agua limpia renovada en tus peceras (100%).';
+      }]);
+      ops.push([`🪞 Entrenar a ${top.name} con espejo`, () => {
+        if (S.e < 8) return 'Estás cansado.';
+        S.e = Math.max(0, S.e - 6);
+        top.agg = Math.min(48, top.agg + 2);
+        top.str = Math.min(48, top.str + 1);
+        adv(15, 'work');
+        return `🪞 ${top.name} se luce frente al espejo: Fuerza ${top.str}, Agresividad ${top.agg}.`;
+      }]);
+      if (bt.roster.length >= 2) {
+        ops.push(['🥚 Cruzar Betas (Crianza)', () => {
+          if (bt.lastBreedDay === S.d) return 'Tus betas ya se reprodujeron hoy. Espera a mañana.';
+          if (bt.roster.length >= 6) return 'Tienes el máximo de 6 betas en tus peceras.';
+          const [a, b] = bt.roster;
+          bt.lastBreedDay = S.d;
+          const baby = {
+            id: 'bt_' + Math.random().toString(36).slice(2, 7),
+            name: `Cría ${a.breed.split(' ')[0]}×${b.breed.split(' ')[0]}`,
+            breed: 'Híbrido Criollo', col: '#10b981',
+            str: Math.min(50, Math.round((a.str + b.str) / 2) + 3),
+            agg: Math.min(50, Math.round((a.agg + b.agg) / 2) + 3),
+            sta: Math.min(50, Math.round((a.sta + b.sta) / 2) + 3),
+            hp: 100, hunger: 90, wins: 0, val: Math.round((a.val + b.val) * .75)
+          };
+          bt.roster.push(baby);
+          return `🥚 ¡Crianza exitosa! Nació ${baby.name} (Fza ${baby.str} · Agr ${baby.agg} · Val $${baby.val}).`;
+        }]);
+      }
+      ops.push([`💵 Vender ${top.name} ($${top.val + top.wins * 12})`, () => {
+        const pay = top.val + top.wins * 12;
+        bt.roster.shift(); S.m += pay;
+        return `💵 Vendiste a ${top.name} por $${pay}.`;
+      }]);
+    }
+    ops.push(['🐟 Comprar Beta (Criadero)', () => {
+      show({
+        n: '🐟 Comprar Peces Beta', x: pl.x, z: pl.z, pieChip: `💵 $${S.m} · ${bt.roster.length}/6`,
+        o: () => BETTA_BREEDS.map(br => [`🐟 ${br.n} ($${br.price})`, () => {
+          if (bt.roster.length >= 6) return 'Máximo 6 betas en tu pecera.';
+          if (S.m < br.price) return `Necesitas $${br.price}.`;
+          S.m -= br.price;
+          const nb = mkBetta(br);
+          bt.roster.push(nb);
+          return `🐟 Compraste a ${nb.name} (Fza ${nb.str}, Agr ${nb.agg}, Res ${nb.sta}).`;
+        }, 'pri'])
+      });
+      return '';
+    }]);
+    return ops;
+  }
+
+  function runBettaMatch(bet) {
+    const c = ensure(), bt = c.bettas;
+    if (S.m < bet) return `Necesitas $${bet} para entrar a la jugada.`;
+    const mine = bt.roster[0] || null;
+    const pPower = mine ? (mine.str * 1.2 + mine.agg * 1.1 + mine.sta + mine.hp * .25) : 52;
+    const oppName = ['El Rayo Azul', 'Tiburón de Rosa', 'Sombra Negra', 'Furia Roja'][Math.floor(Math.random() * 4)];
+    const oPower = 44 + Math.floor(Math.random() * 28);
+    const pRoll = pPower * (.82 + Math.random() * .38);
+    const oRoll = oPower * (.82 + Math.random() * .38);
+    adv(15);
+    if (pRoll >= oRoll) {
+      const win = Math.round(bet * 1.85);
+      S.m += win - bet; bt.wins++; H('c', 2);
+      if (mine) { mine.wins++; mine.hp = Math.max(35, mine.hp - 18); mine.val += 10; }
+      return `🏆 ¡Ganó ${mine ? mine.name : 'tu gallo azul'} contra ${oppName}! Cobras +$${win - bet} netos.`;
+    } else {
+      S.m -= bet; bt.losses++;
+      if (mine) mine.hp = Math.max(20, mine.hp - 30);
+      return `💧 Perdió ${mine ? mine.name : 'tu apuesta'} contra ${oppName}. Pierdes $${bet}.`;
+    }
+  }
+
+  function bettaClubOpts() {
+    const c = ensure(), mine = c.bettas.roster[0];
+    return [
+      [`🏆 Jugada de Betas $15${mine ? ` (${mine.name})` : ''}`, () => runBettaMatch(15), 'pri'],
+      ['🏆 Jugada Fuerte $40', () => runBettaMatch(40)],
+      ['🏆 Jugada Mayor $80', () => runBettaMatch(80), 'dng'],
+      ...bettaTankOpts('barrio')
+    ];
+  }
+
+  // 5. Juego de Dominó Caribeño Jugable (28 fichas)
+  function openDomino(bet) {
+    if (S.m < bet) { toast(`Necesitas $${bet} para sentarte a jugar dominó.`); return; }
+    const deck = [];
+    for (let i = 0; i <= 6; i++) for (let j = i; j <= 6; j++) deck.push([i, j]);
+    for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+    dominoState = {
+      bet,
+      player: deck.slice(0, 7),
+      cpu: deck.slice(7, 14),
+      board: [],
+      left: null, right: null,
+      log: 'Empieza la mano. Tira tu mejor ficha.',
+      done: 0
+    };
+    S.m -= bet;
+    renderDomino();
+  }
+
+  function playDominoTile(idx) {
+    const st = dominoState; if (!st || st.done) return '';
+    const tile = st.player[idx]; if (!tile) return '';
+    if (st.board.length === 0) {
+      st.board.push(tile); st.left = tile[0]; st.right = tile[1];
+    } else if (tile[0] === st.left) {
+      st.board.unshift([tile[1], tile[0]]); st.left = tile[1];
+    } else if (tile[1] === st.left) {
+      st.board.unshift([tile[0], tile[1]]); st.left = tile[0];
+    } else if (tile[0] === st.right) {
+      st.board.push([tile[0], tile[1]]); st.right = tile[1];
+    } else if (tile[1] === st.right) {
+      st.board.push([tile[1], tile[0]]); st.right = tile[0];
+    } else {
+      st.log = `⚠️ La ficha [${tile[0]}|${tile[1]}] no cuadra con ${st.left} ni ${st.right}.`;
+      renderDomino(); return '';
+    }
+    st.player.splice(idx, 1);
+    if (typeof anm === 'function') anm(pl, 'slam', 1.2);
+    if (typeof shout === 'function') shout(pl, `¡Toma [${tile[0]}|${tile[1]}]!`, 2.2);
+    if (!st.player.length) return finishDomino('win', '🎉 ¡DOMINÓ! Ganaste la mano.');
+    cpuDominoTurn();
+    return '';
+  }
+
+  function passDomino() {
+    const st = dominoState; if (!st || st.done) return '';
+    st.log = 'Pasaste turno («¡Agua!»). Le toca a Don Pancho.';
+    if (typeof shout === 'function') shout(pl, '¡Paso!', 1.8);
+    cpuDominoTurn(true);
+    return '';
+  }
+
+  function cpuDominoTurn(playerPassed) {
+    const st = dominoState; if (!st || st.done) return;
+    const matchIdx = st.cpu.findIndex(t => st.left === null || t[0] === st.left || t[1] === st.left || t[0] === st.right || t[1] === st.right);
+    if (matchIdx >= 0) {
+      const t = st.cpu.splice(matchIdx, 1)[0];
+      if (t[0] === st.left) { st.board.unshift([t[1], t[0]]); st.left = t[1]; }
+      else if (t[1] === st.left) { st.board.unshift([t[0], t[1]]); st.left = t[0]; }
+      else if (t[0] === st.right) { st.board.push([t[0], t[1]]); st.right = t[1]; }
+      else { st.board.push([t[1], t[0]]); st.right = t[0]; }
+      st.log = `Don Pancho tira [${t[0]}|${t[1]}]. Puntas: ${st.left} y ${st.right}.`;
+      if (!st.cpu.length) { finishDomino('loss', 'Don Pancho cerró con dominó.'); return; }
+    } else {
+      if (playerPassed) {
+        const pSum = st.player.reduce((a, t) => a + t[0] + t[1], 0);
+        const cSum = st.cpu.reduce((a, t) => a + t[0] + t[1], 0);
+        if (pSum <= cSum) finishDomino('win', `🔒 ¡TRANCA! Ganas por puntos (${pSum} vs ${cSum}).`);
+        else finishDomino('loss', `🔒 ¡TRANCA! Pierdes por puntos (${pSum} vs ${cSum}).`);
+        return;
+      }
+      st.log = 'Don Pancho dice «¡Paso!». Te toca de nuevo.';
+    }
+    renderDomino();
+  }
+
+  function finishDomino(res, reason) {
+    const st = dominoState, c = ensure();
+    st.done = 1; c.domino.played++;
+    adv(18);
+    if (res === 'win') {
+      c.domino.wins++;
+      const prize = st.bet * 2;
+      S.m += prize; H('g', 3);
+      st.log = `${reason} Cobras $${prize}.`;
+    } else {
+      st.log = `${reason} Perdiste $${st.bet}.`;
+    }
+    renderDomino();
+    return '';
+  }
+
+  function renderDomino() {
+    const st = dominoState; if (!st) return;
+    const canPlay = t => st.left === null || t[0] === st.left || t[1] === st.left || t[0] === st.right || t[1] === st.right;
+    const boardHtml = st.board.length ? st.board.slice(-8).map(t => `<span class="pcard">[${t[0]}|${t[1]}]</span>`).join('') : '<span style="color:var(--mut)">Mesa vacía — tira primero</span>';
+    const html = `<div class="card"><h4><span>🁢 Mesa de Dominó · Apuesta $${st.bet}</span><span>Rival: ${st.cpu.length} fichas</span></h4><div style="margin:6px 0">${boardHtml}</div><div style="font-size:12px;color:var(--ac)">${esc(st.log)}</div></div>`
+      + `<div class="card"><h4><span>Tus Fichas (${st.player.length})</span><span>Puntas: ${st.left ?? '-'} · ${st.right ?? '-'}</span></h4><div>${st.player.map(t => `<span class="pcard${canPlay(t)?'':' red'}">[${t[0]}|${t[1]}]</span>`).join('')}</div></div>`;
+    const ops = st.done
+      ? [['🁢 Jugar otra ($' + st.bet + ')', () => { openDomino(st.bet); return ''; }, 'pri']]
+      : [
+          ...st.player.map((t, i) => canPlay(t) ? [`🁢 Tirar [${t[0]}|${t[1]}]`, () => playDominoTile(i), 'pri'] : null).filter(Boolean),
+          ['✋ Pasar turno', () => passDomino()]
+        ];
+    show({ n: '🁢 Dominó Caribeño', modal: 1, o: () => ops }, st.log, html);
+  }
+
+  // 6. Guaguas Concho y Carros Concho con Sindicatos
+  function transitOpts(v) {
+    const c = ensure(), u = UNIONS[v.union] || UNIONS.ruta_sur;
+    const isMem = c.union.member === u.id;
+    const fare = isMem ? 0 : u.fare;
+    return [
+      [`${v.guagua ? '🚌' : '🚕'} Abordar (${fare ? '$' + fare : 'Gratis socio'})`, () => {
+        if (c.union.strike) return `✊ ${u.n} está en huelga hoy. No hay servicio.`;
+        if (S.m < fare) return `El pasaje cuesta $${fare}.`;
+        S.m -= fare;
+        ridingTransit = v;
+        if (typeof shout === 'function') shout(pl, '¡Sube ahí, chofer!', 1.8);
+        return `Subiste a ${v.n} (${u.route}). Pulsa E / Acción para pedir parada.`;
+      }, 'pri'],
+      [`✊ ${isMem ? `Trabajar turno (${u.n} · +$${v.guagua ? 38 : 52})` : `Afiliarse a ${u.n} ($${u.fee})`}`, () => {
+        if (!isMem) {
+          if (S.m < u.fee) return `La inscripción sindical cuesta $${u.fee}.`;
+          S.m -= u.fee; c.union.member = u.id; c.union.feePaidDay = S.d; H('g', 3);
+          return `✊ Te afiliaste a ${u.n} (${u.route}). Pasajes gratis y acceso a turnos de chofer/cobrador.`;
+        }
+        if (S.e < 16) return 'Estás muy cansado para echar turno.';
+        S.e = Math.max(0, S.e - 14);
+        const pay = v.guagua ? 38 : 52;
+        S.m += pay; c.union.shifts++; adv(45, 'work');
+        return `🚌 Completaste un turno en ${u.n} (+$${pay}).`;
+      }]
+    ];
+  }
+
+  function exitTransit() {
+    if (!ridingTransit) return false;
+    const v = ridingTransit;
+    ridingTransit = null;
+    pl.x = clamp(v.x + (v.ax === 'z' ? 1.9 : 0), -134, 104);
+    pl.z = clamp(v.z + (v.ax === 'x' ? 1.9 : 0), -194, 122);
+    if (typeof col === 'function') col(pl, .5);
+    if (typeof shout === 'function') shout(pl, '¡En la esquina, gracias!', 2.0);
+    toast('🚏 Pediste parada y te bajaste del transporte público.');
+    return true;
+  }
+
+  // Tick principal (basura, camiones con tapón, voceo de guaguas/conchos y viaje como pasajero)
+  function tick(dt) {
+    const c = ensure();
+    // 1. Acumulación de basura en zafacones
+    const rate = dt * 0.14;
+    c.trash.bins.forEach(bin => {
+      const mult = (bin.dist === 'barrio' || bin.dist === 'ensanche_sur') ? 1.45 : .75;
+      bin.fill = Math.min(100, bin.fill + rate * mult);
+    });
+    // Retrasos realistas del camión de basura (a veces dura mucho sin pasar)
+    const delayed = S.d < (c.trash.delayUntilDay || 1);
+    if (typeof TR !== 'undefined') {
+      TR.forEach(v => {
+        if (v.garbage) {
+          // Detenerse en zafacones llenos causando tapón real
+          if (!delayed && v.hold <= 0 && v.st === 'drive') {
+            const nearBin = c.trash.bins.find(b => b.fill >= 35 && Math.hypot(b.x - v.x, b.z - v.z) < 6.5);
+            if (nearBin) {
+              v.hold = 15;
+              v.say = '♻️ Recogiendo basura...';
+              nearBin.fill = 0;
+              c.trash.collectedTotal++;
+              if (Math.random() < .28) c.trash.delayUntilDay = S.d + 2; // A veces tarda días en volver a pasar
+              if (Math.hypot(v.x - pl.x, v.z - pl.z) < 12 && typeof shout === 'function') shout(v, '♻️ Aseo Urbano: recogiendo zafacón', 2.6);
+            }
+          }
+        }
+        if (v.guagua || v.concho) {
+          if (c.union.strike) { v.hold = Math.max(v.hold, 4); v.say = '✊ Paro sindical'; }
+          v.shoutCd = (v.shoutCd || 0) - dt;
+          if (v.shoutCd <= 0 && !c.union.strike && Math.hypot(v.x - pl.x, v.z - pl.z) < 10.5) {
+            v.shoutCd = 11 + Math.random() * 6;
+            const u = UNIONS[v.union] || UNIONS.ruta_sur;
+            if (typeof shout === 'function') shout(v, u.shouts[Math.floor(Math.random() * u.shouts.length)], 2.8);
+          }
+        }
+      });
+    }
+    // 2. Si el jugador viaja en Guagua / Carro Concho
+    if (ridingTransit) {
+      pl.x = ridingTransit.x;
+      pl.z = ridingTransit.z;
+      pl.mv = 0;
+    }
+  }
+
+  function nearExtra() {
+    const c = ensure();
+    if (!upFloor) {
+      for (const bin of c.trash.bins) {
+        if (Math.hypot(bin.x - pl.x, bin.z - pl.z) < 2.1) {
+          return {
+            _trashBin: bin, x: bin.x, z: bin.z, n: `🗑️ ${bin.n}`,
+            pieChip: `🗑️ Basura: ${Math.round(bin.fill)}%${bin.fill >= 80 ? ' · 🪰 Desbordado' : ''}`,
+            o: () => trashBinOpts(bin)
+          };
+        }
+      }
+      if (typeof TR !== 'undefined') {
+        for (const v of TR) {
+          if ((v.guagua || v.concho) && Math.hypot(v.x - pl.x, v.z - pl.z) < 3.6) {
+            const u = UNIONS[v.union] || UNIONS.ruta_sur;
+            return {
+              _transit: v, x: v.x, z: v.z, n: v.n,
+              pieChip: `🚏 ${u.route}`,
+              o: () => transitOpts(v)
+            };
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  function drawWorldExtras(L, P, vis) {
+    const c = ensure();
+    for (const bin of c.trash.bins) {
+      if (!vis(bin.x, bin.z)) continue;
+      L.push([bin.z + .1, () => {
+        const g = P(bin.x, bin.z); if (!g || g[2] < 2) return;
+        const x = g[0], y = g[1], s = g[2];
+        ctx.save(); ctx.translate(x, y); ctx.strokeStyle = OL; ctx.lineWidth = Math.max(1, s * .06);
+        ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(0, 0, .55 * s, .18 * s, 0, 0, 7); ctx.fill();
+        // Cuerpo del zafacón
+        ctx.fillStyle = bin.fill >= 80 ? '#78350f' : '#166534';
+        ctx.fillRect(-.38 * s, -1.05 * s, .76 * s, 1.05 * s); ctx.strokeRect(-.38 * s, -1.05 * s, .76 * s, 1.05 * s);
+        ctx.fillStyle = '#14532d'; ctx.fillRect(-.44 * s, -1.18 * s, .88 * s, .14 * s); ctx.strokeRect(-.44 * s, -1.18 * s, .88 * s, .14 * s);
+        // Bolsas desbordadas si fill >= 55%
+        if (bin.fill >= 55) {
+          ctx.fillStyle = '#1e293b';
+          ctx.beginPath(); ctx.ellipse(.48 * s, -.22 * s, .28 * s, .24 * s, 0, 0, 7); ctx.fill(); ctx.stroke();
+        }
+        if (bin.fill >= 80) {
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath(); ctx.ellipse(-.46 * s, -.2 * s, .25 * s, .22 * s, 0, 0, 7); ctx.fill(); ctx.stroke();
+          // Moscas animadas
+          ctx.fillStyle = '#111';
+          for (let i = 0; i < 3; i++) {
+            const a2 = tm * 6 + i * 2.1;
+            ctx.beginPath(); ctx.arc(Math.cos(a2) * .42 * s, -1.35 * s + Math.sin(a2 * 1.4) * .16 * s, Math.max(1.2, s * .045), 0, 7); ctx.fill();
+          }
+        }
+        ctx.restore();
+      }]);
+    }
+  }
+
+  function init() {
+    if (booted) return;
+    booted = true;
+    ensure();
+    ensureAllUBoxes();
+    upgradeInteriors();
+    spawnTransitAndGarbage();
+  }
+
+  init();
+
+  return {
+    UNIONS, BETTA_BREEDS, EXTRA_FLOORS,
+    ensure, init, tick, nearExtra, drawWorldExtras,
+    vaultOpts, registerOpts, vitrinaOpts, trashBinOpts,
+    bettaTankOpts, bettaClubOpts, runBettaMatch,
+    openDomino, playDominoTile, passDomino,
+    transitOpts, exitTransit,
+    isRidingTransit: () => !!ridingTransit,
+    getRidingTransit: () => ridingTransit
+  };
+})();

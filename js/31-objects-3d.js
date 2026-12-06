@@ -352,12 +352,11 @@ var OBJ3D={
     const spec=this.CATALOG[inst.kind];if(!spec)return;
     const stObj={
       obj3dId:inst.id,k:spec.k,n:spec.n,
-      i:`${spec.n}${spec.powerW>0?` · ⚡${spec.powerW}W`:''}${spec.waterL>0?` · 💧${spec.waterL}L`:''}${spec.needsNet?' · 📡Red':''}`,
+      pieChip:`${spec.powerW>0?`⚡${spec.powerW}W`:''}${spec.waterL>0?` 💧${spec.waterL}L`:''}${inst.broken?' · ⚠️ Averiado':''}`.trim()||spec.cat,
       x:inst.x,z:inst.z,w:spec.w,d:spec.d,h:spec.h,c:spec.c,sol:1,
       o:()=>[
-        [`⚙️ Usar / Operar ${spec.n}`,()=>OBJ3D.interact(inst.id,'use').msg],
-        ...(inst.health<95||inst.broken?[[`🔧 Reparar ${spec.n} ($${spec.repairCost})`,()=>OBJ3D.interact(inst.id,'repair').msg]]:[]),
-        ['📋 Catálogo de Objetos 3D (8 Categorías)',()=>{OBJ3D.openCatalogDlg(inst.locId);return ''}]
+        [`⚙️ Usar ${spec.n}`,()=>OBJ3D.interact(inst.id,'use').msg,'pri'],
+        ...(inst.health<95||inst.broken?[[`🔧 Reparar ($${spec.repairCost})`,()=>OBJ3D.interact(inst.id,'repair').msg]]:[])
       ]
     };
     if(typeof FLOORS!=='undefined'&&FLOORS[inst.locId]){
