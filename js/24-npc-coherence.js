@@ -101,16 +101,16 @@ const NPC_COH={
     return prof;
   },
 
-  // ---------- Detección Geográfica Real de Agua (solo mar de Costa Dorada) ----------
+  // ---------- Detección Geográfica Real de Agua (mar de Costa Dorada y Bahía Esmeralda) ----------
   isWaterZone(x,z){
-    // El mar real de Isla Cero está únicamente en x >= 102.0 a lo largo de la playa (-114.. -32)
+    // El mar real de Isla Cero está únicamente en x >= 102.0 a lo largo de la costa (-196..-32)
     // Nunca en calles, aceras, interiores, estacionamientos o distritos urbanos
     if(typeof upFloor!=='undefined'&&upFloor)return false;
-    return x>=102.0&&z>=-114&&z<=-32;
+    return x>=102.0&&z>=-196&&z<=-32;
   },
 
   isShoreZone(x,z){
-    return x>=98.5&&x<102.0&&z>=-114&&z<=-32;
+    return x>=98.5&&x<102.0&&z>=-196&&z<=-32;
   },
 
   // ---------- Máquina de Estados de Natación y Validación General de Animaciones ----------

@@ -53,6 +53,35 @@ var EXP_LIFE={
       desc:'El generador principal de la fábrica falló y los obreros amenazan con parar el turno. Jefa Mirella necesita apoyo técnico y mediación.',
       pay:72,repG:6,repM:6,energy:18,mins:75,
       doneMsg:'Estabilizaste el generador y mediaste un bono de seguridad para los obreros (+$72, +6 Barrio, +6 Comerciantes).'
+    },
+    // Problemas comunitarios para los 4 distritos del núcleo (Fase 7)
+    {
+      id:'prob_barrio_cancha',district:'barrio',bldId:'rosa',
+      title:'🏀 Torneo y brigada eléctrica en Barrio Sur',
+      desc:'El reflector de la cancha comunitaria falló justo antes del torneo vecinal. Doña Rosa organiza colecta y reparación rápida.',
+      pay:44,repG:10,repM:4,energy:14,mins:50,
+      doneMsg:'Arreglaste el reflector y apoyaste el torneo de Barrio Sur (+$44, +10 Barrio, +4 Comerciantes).'
+    },
+    {
+      id:'prob_ciudad_protesta',district:'ciudad',bldId:'ayuntamiento',
+      title:'📢 Protesta por obras paralizadas en Distrito Central',
+      desc:'Vecinos exigen explicaciones frente al Ayuntamiento por baches y desvíos. Puedes mediar un acta pública o documentar las quejas.',
+      pay:55,repG:8,repM:5,energy:14,mins:55,
+      doneMsg:'Documentaste y mediaste el pliego vecinal ante el Ayuntamiento (+$55, +8 Barrio, +5 Comerciantes).'
+    },
+    {
+      id:'prob_puerto_carga',district:'puerto',bldId:'puerto',
+      title:'⚓ Despacho atrasado en El Puerto hacia Complejo Sur',
+      desc:'Dos camiones pesados del Complejo Industrial Sur esperan piezas atrapadas en el muelle portuario.',
+      pay:62,repG:5,repM:8,energy:16,mins:60,
+      doneMsg:'Liberaste el despacho portuario hacia Complejo Industrial Sur (+$62, +8 Comerciantes, +5 Barrio).'
+    },
+    {
+      id:'prob_playa_malecon',district:'playa',bldId:'oasis',
+      title:'🌴 Jornada de mantenimiento y seguridad en Costa Dorada',
+      desc:'La brisa salina dañó luminarias del malecón antes del evento nocturno en Playa Oasis.',
+      pay:50,repG:6,repM:7,energy:14,mins:50,
+      doneMsg:'Reparaste las luminarias del malecón de Costa Dorada (+$50, +7 Comerciantes, +6 Barrio).'
     }
   ],
 
@@ -300,7 +329,8 @@ var EXP_LIFE={
           ['🏡 Comprar vivienda propia ($1650)',()=>EXP_LIFE.buySuburban('lomas','Residencial Colina Verde',1650)],
           ['💻 Trabajo remoto desde Lomas (req. Portátil)',()=>remoteWork('casa_barrio')],
           ['🎓 Estudiar cursos online',()=>{eduDlg(true);return ''}]
-        ]}
+        ]},
+        {k:'stairs',n:'Escalera 2.º Piso (Colina Verde)',i:'Sube al apartamento residencial completo con cocina, nevera, baño y oficina PC.',x:-106.8,z:-10.2,w:1.2,d:1.0,h:1.9,c:'#92400e',sol:1,o:()=>[['🏠 Subir al 2.º Piso (Colina Verde)',()=>{enterFloor('lomas_home');return ''}]]}
       ]}
     });
 
@@ -479,7 +509,8 @@ var EXP_LIFE={
           ['🏡 Comprar apartamento propio ($1400)',()=>EXP_LIFE.buySuburban('ensanche','Condominio Brisas del Sur',1400)],
           ['💻 Trabajo remoto (req. Portátil)',()=>remoteWork('casa_barrio')],
           ['🎓 Estudiar cursos online',()=>{eduDlg(true);return ''}]
-        ]}
+        ]},
+        {k:'stairs',n:'Escalera Apartamentos 2.º Piso',i:'Sube al pasillo residencial con apartamentos y vecinos.',x:8.5,z:71.4,w:1.2,d:1.0,h:1.9,c:'#4338ca',sol:1,o:()=>[['🏢 Subir al 2.º Piso (Brisas del Sur)',()=>{enterFloor('ensanche_apto');return ''}]]}
       ]}
     });
 
@@ -543,49 +574,181 @@ var EXP_LIFE={
       ]}
     });
 
-    // --- 2. Casas residenciales, fincas y naves secundarias validadas por WSD ---
+    // --- 1b. Edificios transitables adicionales de Fase 2 y Fase 7 (Valle, Norte, Bahía, Ensanche, Industrial y Núcleo) ---
+    this.addBuilding({
+      id:'mercado_valle',district:'valle_verde',cat:'comercial',sty:'barrio',ownerNpc:'Doña Carmen Rural',
+      x:-50,z:-66,w:8.5,d:5.5,h:3.8,col:'#84cc16',name:'Granero y Mercadillo Campesino',
+      info:'Acopio de cosechas, precios agrícolas por oferta/demanda y comercio directo entre distritos.',
+      int:{fl:'wood',wc:'#ecfccb',dw:2.2,st:[
+        {k:'counter',n:'Báscula Mercadillo Campesino',seller:'Doña Carmen Rural',i:'Compra/venta agrícola con precios dinámicos según oferta y demanda de la isla.',x:-50,z:-67.3,w:3.6,d:.9,h:1.05,c:'#4d7c0f',sol:1,o:()=>EXP_LIFE.agroMenuOpts('valle_verde')}
+      ]}
+    });
+
+    this.addBuilding({
+      id:'peaje_norte',district:'centro_norte',cat:'institucional',sty:'ciudad',ownerNpc:'Agente AMET Cruz',gen:1,
+      x:12,z:-164,w:8.5,d:5.5,h:4.4,col:'#1e3a8a',name:'Puesto Policial y Peaje Norte',
+      info:'Control de tránsito de la Autopista Periférica, pago de multas y reportes viales.',
+      int:{fl:'marble',wc:'#e2e8f0',dw:2.2,st:[
+        {k:'desk',n:'Caseta AMET y Tránsito Norte',seller:'Agente AMET Cruz',i:'Trámites de tránsito, multas, licencia y vigilancia de autopista.',x:12,z:-165.4,w:3.6,d:.9,h:1.05,c:'#1e40af',sol:1,o:()=>[
+          ...(S.fines>0||S.wanted>0?[[`Pagar multas y limpiar expediente ($${Math.max(35,S.fines)})`,payFines]]:[]),
+          ...(!S.lic?[['🚗 Tramitar Licencia de Conducir ($40 + Prueba)',()=>{drivingTestDlg(0,0);return ''}]]:[]),
+          ['🚦 Turno Control Vial Autopista 3h (+$50, +4 Policía)',()=>EXP_LIFE.shiftWork('Puesto Policial Norte',50,15,180,'adm','p',4)]
+        ]}
+      ]}
+    });
+
+    this.addBuilding({
+      id:'parador_norte',district:'centro_norte',cat:'comercial',sty:'puerto',ownerNpc:'Doña Miriam, parador',gen:1,
+      x:-28,z:-164,w:8.0,d:5.5,h:4.0,col:'#ea580c',name:'Parador de Camioneros 24h',
+      info:'Comida caliente a toda hora, café fuerte, duchas y tablón de fletes pesados.',
+      int:{fl:'tile',wc:'#ffedd5',dw:2.0,st:[
+        {k:'counter',n:'Barra Parador 24h',seller:'Doña Miriam, parador',i:'Abierto 24h para choferes y viajeros de la periférica.',x:-28,z:-165.4,w:3.4,d:.9,h:1.05,c:'#c2410c',sol:1,o:()=>[
+          [`🍛 Comida de carretera $${p(11)} (+55 hambre)`,()=>buy(11,'h',55,'Moro con pollo guisado recién hecho en el parador.')],
+          [`☕ Café camionero $${p(4)} (+28 energía)`,()=>buy(4,'e',28,'Café negro 24 horas para no dormirse al volante.')],
+          ...(!S.task?[['🚛 Flete pesado hacia Puerto / Sur (+$78+)',()=>EXP_LIFE.startRegionalRun('Parador de Camioneros 24h','centro_norte')]]:[])
+        ]}
+      ]}
+    });
+
+    this.addBuilding({
+      id:'mercado_bahia',district:'bahia_norte',cat:'comercial',sty:'playa',ownerNpc:'Artesana Solange',
+      x:48,z:-142,w:8.0,d:5.5,h:4.0,col:'#ec4899',name:'Mercado Artesanal Esmeralda',
+      info:'Artesanías caribeñas, productos agrícolas de Valle Verde a precio turístico y recuerdos.',
+      int:{fl:'tile',wc:'#fdf2f8',dw:2.2,st:[
+        {k:'counter',n:'Puesto Artesanal Esmeralda',seller:'Artesana Solange',i:'Comercio legal de artesanía y café premium con turistas.',x:48,z:-143.4,w:3.4,d:.9,h:1.05,c:'#be185d',sol:1,o:()=>[
+          ...EXP_LIFE.agroMenuOpts('bahia_norte'),
+          [`🎨 Comprar Artesanía $${p(14)}`,()=>buyItem('artesania')],
+          ['💼 Turno Vendedor Artesanal 3h (+$48)',()=>EXP_LIFE.shiftWork('Mercado Artesanal Esmeralda',48,14,180,'com','m',3)]
+        ]}
+      ]}
+    });
+
+    this.addBuilding({
+      id:'panaderia_ensanche',district:'ensanche_sur',cat:'comercial',sty:'barrio',ownerNpc:'Panadero Ramón',
+      x:-28,z:70,w:8.0,d:5.2,h:3.9,col:'#d97706',name:'Panadería y Barbería El Ensanche',
+      info:'Pan caliente, café vecinal y cortes de pelo para los residentes del nuevo sur.',
+      int:{fl:'tile',wc:'#fef3c7',dw:2.0,st:[
+        {k:'counter',n:'Mostrador Panadería Sur',seller:'Panadero Ramón',i:'Pan sobao, empanadas, barbería rápida y turnos.',x:-28,z:68.7,w:3.4,d:.9,h:1.05,c:'#b45309',sol:1,o:()=>[
+          [`🥐 Empanada recién horneada $${p(4)} (+22 hambre)`,()=>buy(4,'h',22,'Calientita directa del horno de Ensanche Sur.')],
+          ['💈 Corte de pelo y barba (Barbería)',()=>{barberDlg();return ''}],
+          ['👨‍🍳 Turno Panadero 3h (+$40)',()=>EXP_LIFE.shiftWork('Panadería El Ensanche',40,16,180,'coc','g',3)]
+        ]}
+      ]}
+    });
+
+    this.addBuilding({
+      id:'reciclaje_sur',district:'parque_ind_sur',cat:'industrial',sty:'puerto',ownerNpc:'Don Chucho, reciclador',
+      x:48,z:94,w:8.5,d:5.5,h:4.4,col:'#0f766e',name:'Planta de Reciclaje y Chatarra Sur',
+      info:'Compra, venta y recuperación de cobre, chatarra, tubos y piezas para crafteo.',
+      int:{fl:'cement',wc:'#ccfbf1',dw:2.4,st:[
+        {k:'bench',n:'Prensa de Reciclaje y Metales',seller:'Don Chucho, reciclador',i:'Materiales de crafteo a precio industrial y trabajo de clasificación.',x:48,z:92.6,w:3.8,d:1.0,h:1.05,c:'#115e59',sol:1,o:()=>[
+          ['♻️ Turno Clasificación y Desmantelamiento 3h (+$52 + Chatarra)',()=>{const r=EXP_LIFE.shiftWork('Planta de Reciclaje Sur',52,18,180,'const','m',3);if(r.startsWith('✅')&&typeof addItem==='function'&&ITEMS.chatarra)addItem('chatarra');return r}],
+          ['🔩 Comprar Cobre, Chatarra, Tubos y Celdas',()=>{marketSuppliesDlg('parts');return ''}],
+          ['🛠️ Banco de Fabricación Industrial',()=>{craftDlg('tool','taller_mecanico');return ''}],
+          ...(!S.task?[['🚛 Llevar lote reciclado al Almacén del Puerto (+$68)',()=>{S.task={k:'taxi',t:'Lote reciclado al Puerto',to:null,destN:'Almacén del Puerto',x:89,z:-8,pay:68,d:'Lleva metales recuperados desde Complejo Sur al Almacén del Puerto ($68).'};toast('🚛 Flete de reciclaje aceptado → Almacén del Puerto');return 'Cargas cobre y chatarra prensada hacia Almacén del Puerto (+$68).'}]]:[])
+        ]}
+      ]}
+    });
+
+    // Fase 7: 2 nuevos edificios transitables en parcelas libres del Núcleo Original (Ciudad y Costa Dorada)
+    this.addBuilding({
+      id:'cine_centro',district:'ciudad',cat:'recreativa',sty:'ciudad',ownerNpc:'Proyeccionista Lucas',gen:1,
+      x:-12,z:-55,w:7.6,d:5.0,h:5.8,col:'#7c3aed',name:'Cine-Teatro Cero',
+      info:'Espacio cultural de Distrito Central: cine caribeño, descanso mental y empleo nocturno.',
+      int:{fl:'marble',wc:'#ede9fe',dw:2.2,st:[
+        {k:'counter',n:'Taquilla Cine-Teatro Cero',seller:'Proyeccionista Lucas',i:'Funciones de cine (+energía/ánimo) y turnos de taquilla.',x:-12,z:-56.3,w:3.4,d:.9,h:1.05,c:'#5b21b6',sol:1,o:()=>[
+          [`🎬 Ver función de cine $${p(14)} (+32 energía, +10 salud)`,()=>{const c=p(14);if(S.m<c)return `Necesitas $${c}.`;S.m-=c;S.e=Math.min(100,S.e+32);S.hp=Math.min(100,S.hp+10);adv(110);return 'Disfrutas una película caribeña en pantalla grande con aire frío (+32 energía, +10 salud).'}],
+          ['🎟️ Turno Taquilla / Proyección 4h (+$56)',()=>EXP_LIFE.shiftWork('Cine-Teatro Cero',56,15,240,'hosp','m',3)]
+        ]}
+      ]}
+    });
+
+    this.addBuilding({
+      id:'farmacia_playa',district:'playa',cat:'comercial',sty:'playa',ownerNpc:'Farmacéutica Irene',gen:1,
+      x:48,z:-48,w:7.5,d:5.0,h:4.2,col:'#10b981',name:'Farmacia del Malecón',
+      info:'Medicinas, bloqueador, botiquines y primeros auxilios rápidos en Costa Dorada.',
+      int:{fl:'tile',wc:'#ecfdf5',dw:2.0,st:[
+        {k:'counter',n:'Mostrador Farmacia Malecón',seller:'Farmacéutica Irene',i:'Curación rápida y medicamentos sin colas de clínica.',x:48,z:-49.3,w:3.2,d:.9,h:1.05,c:'#059669',sol:1,o:()=>[
+          [`💊 Primeros auxilios y vitaminas $${p(16)} (+45 salud, cura fiebre/golpe)`,()=>{const c=p(16);if(S.m<c)return `Necesitas $${c}.`;S.m-=c;S.hp=Math.min(100,S.hp+45);S.ill='';if(S.inj==='golpe')S.inj='';return 'Irene te atiende al momento en Farmacia del Malecón (+45 salud).'}],
+          [`🩹 Comprar Botiquín $${p(20)}`,()=>buyItem('botiquin')],
+          ['💼 Turno Auxiliar de Farmacia 3h (+$48)',()=>EXP_LIFE.shiftWork('Farmacia del Malecón',48,14,180,'sal','m',2)]
+        ]}
+      ]}
+    });
+
+    // --- 2. Casas residenciales, villas, fincas, bodegas y naves validadas por WSD (clave dist corregida) ---
     const fillSpecs=[
-      // Lomas del Oeste (viviendas periféricas)
-      {d:'lomas_oeste',x:-124,z:-12,w:6.4,d:5.0,h:3.6,col:'#fb923c',sty:'barrio',cat:'residencial',sg:'Vivero Lomas'},
-      {d:'lomas_oeste',x:-124,z:10,w:6.2,d:4.8,h:3.8,col:'#f4a261',sty:'barrio',cat:'residencial',sg:'Se alquila'},
-      {d:'lomas_oeste',x:-50,z:-12,w:6.5,d:5.0,h:4.0,col:'#e9c46a',sty:'barrio',cat:'residencial',sg:'Repostería'},
-      {d:'lomas_oeste',x:-50,z:10,w:6.2,d:4.8,h:3.6,col:'#2a9d8f',sty:'barrio',cat:'residencial'},
-      {d:'lomas_oeste',x:-72,z:28,w:6.6,d:5.0,h:4.2,col:'#f472b6',sty:'barrio',cat:'residencial',sg:'Estética'},
-      {d:'lomas_oeste',x:-104,z:28,w:6.4,d:4.8,h:3.7,col:'#38bdf8',sty:'barrio',cat:'residencial'},
-      // Valle Verde (fincas y casas rurales fuera de la reserva forestal)
-      {d:'valle_verde',x:-50,z:-66,w:6.4,d:5.0,h:3.4,col:'#84cc16',sty:'barrio',cat:'rural',sg:'Miel fresca'},
-      {d:'valle_verde',x:-72,z:-46,w:6.2,d:4.8,h:3.5,col:'#a3e635',sty:'barrio',cat:'rural',sg:'Queso de hoja'},
-      {d:'valle_verde',x:-50,z:-46,w:6.0,d:4.8,h:3.6,col:'#ca8a04',sty:'barrio',cat:'rural'},
-      // Parque Logístico Norte (almacenes y depósitos)
-      {d:'centro_norte',x:12,z:-164,w:8.0,d:5.6,h:4.8,col:'#64748b',sty:'puerto',cat:'industrial',sg:'Bodega B2'},
-      {d:'centro_norte',x:-28,z:-142,w:7.2,d:5.4,h:4.6,col:'#475569',sty:'puerto',cat:'industrial',sg:'Importadora'},
-      {d:'centro_norte',x:28,z:-142,w:7.2,d:5.4,h:5.0,col:'#334155',sty:'puerto',cat:'industrial',sg:'Frío Cero'},
-      // Bahía Esmeralda (villas turísticas fuera de la playa virgen protegida)
-      {d:'bahia_norte',x:48,z:-142,w:6.8,d:5.2,h:4.4,col:'#38bdf8',sty:'playa',cat:'residencial',sg:'Villa Coral'},
-      {d:'bahia_norte',x:48,z:-122,w:6.6,d:5.0,h:4.2,col:'#f472b6',sty:'playa',cat:'residencial',sg:'Villa Brisa'},
-      {d:'bahia_norte',x:64,z:-122,w:6.8,d:5.0,h:4.6,col:'#fbbf24',sty:'playa',cat:'residencial',sg:'Suites Mar'},
-      // Ensanche Sur (casas y pequeños comercios)
-      {d:'ensanche_sur',x:-28,z:70,w:6.4,d:5.0,h:3.8,col:'#f59e0b',sty:'barrio',cat:'residencial',sg:'Banca Sur'},
-      {d:'ensanche_sur',x:28,z:70,w:6.4,d:5.0,h:4.0,col:'#10b981',sty:'barrio',cat:'residencial',sg:'Farmacia'},
-      {d:'ensanche_sur',x:12,z:94,w:6.6,d:5.0,h:4.2,col:'#ec4899',sty:'barrio',cat:'residencial',sg:'Peluquería'},
-      {d:'ensanche_sur',x:-28,z:94,w:6.2,d:4.8,h:3.6,col:'#fb923c',sty:'barrio',cat:'residencial'},
-      {d:'ensanche_sur',x:28,z:94,w:6.2,d:4.8,h:3.8,col:'#3b82f6',sty:'barrio',cat:'residencial'},
-      // Complejo Industrial Sur (naves y silos)
-      {d:'parque_ind_sur',x:88,z:70,w:8.2,d:5.6,h:5.2,col:'#52525b',sty:'puerto',cat:'industrial',sg:'Planta Empaque'},
-      {d:'parque_ind_sur',x:88,z:94,w:8.0,d:5.6,h:4.8,col:'#78716c',sty:'puerto',cat:'industrial',sg:'Metales Sur'},
-      {d:'parque_ind_sur',x:48,z:94,w:7.4,d:5.2,h:4.4,col:'#57534e',sty:'puerto',cat:'industrial',sg:'Logística Sur'}
+      // Lomas del Oeste (10 viviendas y conjuntos residenciales)
+      {dist:'lomas_oeste',x:-126,z:-12,w:6.2,d:4.8,h:3.6,col:'#fb923c',sty:'barrio',cat:'residencial',sg:'Vivero Lomas'},
+      {dist:'lomas_oeste',x:-126,z:10,w:6.2,d:4.8,h:3.8,col:'#f4a261',sty:'barrio',cat:'residencial',sg:'Se alquila'},
+      {dist:'lomas_oeste',x:-126,z:-28,w:6.2,d:4.8,h:3.8,col:'#e9c46a',sty:'barrio',cat:'residencial'},
+      {dist:'lomas_oeste',x:-104,z:-28,w:6.4,d:4.8,h:4.2,col:'#38bdf8',sty:'barrio',cat:'residencial',sg:'Conjunto Mirador'},
+      {dist:'lomas_oeste',x:-72,z:-28,w:6.4,d:4.8,h:4.0,col:'#2a9d8f',sty:'barrio',cat:'residencial'},
+      {dist:'lomas_oeste',x:-50,z:-28,w:6.2,d:4.8,h:3.8,col:'#f472b6',sty:'barrio',cat:'residencial'},
+      {dist:'lomas_oeste',x:-50,z:-12,w:6.4,d:4.8,h:4.0,col:'#e9c46a',sty:'barrio',cat:'residencial',sg:'Repostería'},
+      {dist:'lomas_oeste',x:-50,z:10,w:6.2,d:4.8,h:3.6,col:'#2a9d8f',sty:'barrio',cat:'residencial'},
+      {dist:'lomas_oeste',x:-72,z:28,w:6.4,d:4.8,h:4.2,col:'#f472b6',sty:'barrio',cat:'residencial',sg:'Estética Lomas'},
+      {dist:'lomas_oeste',x:-104,z:28,w:6.4,d:4.8,h:3.7,col:'#38bdf8',sty:'barrio',cat:'residencial'},
+      // Valle Verde (6 fincas y casas rurales fuera de Reserva Forestal)
+      {dist:'valle_verde',x:-72,z:-46,w:6.2,d:4.8,h:3.5,col:'#84cc16',sty:'barrio',cat:'rural',sg:'Queso de hoja'},
+      {dist:'valle_verde',x:-50,z:-46,w:6.2,d:4.8,h:3.6,col:'#a3e635',sty:'barrio',cat:'rural',sg:'Miel fresca'},
+      {dist:'valle_verde',x:-72,z:-104,w:6.2,d:4.8,h:3.4,col:'#ca8a04',sty:'barrio',cat:'rural',sg:'Finca El Roble'},
+      {dist:'valle_verde',x:-50,z:-104,w:6.2,d:4.8,h:3.6,col:'#65a30d',sty:'barrio',cat:'rural',sg:'Huerto Sur'},
+      {dist:'valle_verde',x:-104,z:-46,w:6.0,d:4.6,h:3.5,col:'#854d0e',sty:'barrio',cat:'rural',sg:'Veterinaria Rural'},
+      {dist:'valle_verde',x:-124,z:-46,w:6.0,d:4.6,h:3.4,col:'#4d7c0f',sty:'barrio',cat:'rural',sg:'Vivero Valle'},
+      // Parque Logístico Norte (8 naves y bodegas)
+      {dist:'centro_norte',x:-28,z:-142,w:7.0,d:5.2,h:4.6,col:'#475569',sty:'puerto',cat:'industrial',sg:'Importadora'},
+      {dist:'centro_norte',x:28,z:-142,w:7.0,d:5.2,h:5.0,col:'#334155',sty:'puerto',cat:'industrial',sg:'Frío Cero'},
+      {dist:'centro_norte',x:28,z:-164,w:7.2,d:5.2,h:4.8,col:'#64748b',sty:'puerto',cat:'industrial',sg:'Bodega B2'},
+      {dist:'centro_norte',x:-28,z:-122,w:7.0,d:5.0,h:4.5,col:'#52525b',sty:'puerto',cat:'industrial',sg:'Depósito N1'},
+      {dist:'centro_norte',x:-12,z:-122,w:7.2,d:5.0,h:4.6,col:'#475569',sty:'puerto',cat:'industrial',sg:'Cargas Express'},
+      {dist:'centro_norte',x:12,z:-122,w:7.2,d:5.0,h:4.8,col:'#334155',sty:'puerto',cat:'industrial',sg:'Aduana Norte'},
+      {dist:'centro_norte',x:28,z:-122,w:7.0,d:5.0,h:4.6,col:'#64748b',sty:'puerto',cat:'industrial',sg:'Almacén N4'},
+      {dist:'centro_norte',x:12,z:-186,w:7.4,d:5.2,h:5.0,col:'#52525b',sty:'puerto',cat:'industrial',sg:'Nave Norte 8'},
+      // Bahía Esmeralda (6 villas turísticas fuera de la playa virgen)
+      {dist:'bahia_norte',x:48,z:-122,w:6.6,d:5.0,h:4.2,col:'#38bdf8',sty:'playa',cat:'residencial',sg:'Villa Coral'},
+      {dist:'bahia_norte',x:64,z:-122,w:6.8,d:5.0,h:4.6,col:'#fbbf24',sty:'playa',cat:'residencial',sg:'Villa Brisa'},
+      {dist:'bahia_norte',x:48,z:-186,w:6.6,d:5.0,h:4.4,col:'#f472b6',sty:'playa',cat:'residencial',sg:'Suites Mar'},
+      {dist:'bahia_norte',x:64,z:-186,w:6.6,d:5.0,h:4.5,col:'#22d3ee',sty:'playa',cat:'residencial',sg:'Villa Palma'},
+      {dist:'bahia_norte',x:82,z:-122,w:6.0,d:4.8,h:4.0,col:'#fb923c',sty:'playa',cat:'residencial',sg:'Cabaña Sol'},
+      {dist:'bahia_norte',x:82,z:-186,w:6.0,d:4.8,h:4.0,col:'#34d399',sty:'playa',cat:'residencial',sg:'Posada Norte'},
+      // Ensanche Sur (12 viviendas en expansión)
+      {dist:'ensanche_sur',x:-28,z:48,w:6.2,d:4.8,h:3.8,col:'#f59e0b',sty:'barrio',cat:'residencial',sg:'Casa Sur 1'},
+      {dist:'ensanche_sur',x:28,z:48,w:6.2,d:4.8,h:4.0,col:'#10b981',sty:'barrio',cat:'residencial',sg:'Casa Sur 2'},
+      {dist:'ensanche_sur',x:28,z:70,w:6.2,d:4.8,h:4.0,col:'#10b981',sty:'barrio',cat:'residencial',sg:'Farmacia Sur'},
+      {dist:'ensanche_sur',x:12,z:94,w:6.4,d:4.8,h:4.2,col:'#ec4899',sty:'barrio',cat:'residencial',sg:'Peluquería'},
+      {dist:'ensanche_sur',x:-28,z:94,w:6.2,d:4.8,h:3.6,col:'#fb923c',sty:'barrio',cat:'residencial'},
+      {dist:'ensanche_sur',x:28,z:94,w:6.2,d:4.8,h:3.8,col:'#3b82f6',sty:'barrio',cat:'residencial'},
+      {dist:'ensanche_sur',x:-28,z:114,w:6.2,d:4.8,h:3.8,col:'#e9c46a',sty:'barrio',cat:'residencial'},
+      {dist:'ensanche_sur',x:-12,z:114,w:6.2,d:4.8,h:4.0,col:'#f4a261',sty:'barrio',cat:'residencial',sg:'Se alquila'},
+      {dist:'ensanche_sur',x:12,z:114,w:6.2,d:4.8,h:3.9,col:'#2a9d8f',sty:'barrio',cat:'residencial'},
+      {dist:'ensanche_sur',x:28,z:114,w:6.2,d:4.8,h:3.7,col:'#f472b6',sty:'barrio',cat:'residencial'},
+      {dist:'ensanche_sur',x:-34,z:70,w:5.0,d:4.6,h:3.6,col:'#38bdf8',sty:'barrio',cat:'residencial'},
+      {dist:'ensanche_sur',x:-34,z:94,w:5.0,d:4.6,h:3.6,col:'#facc15',sty:'barrio',cat:'residencial'},
+      // Complejo Industrial Sur (8 naves industriales)
+      {dist:'parque_ind_sur',x:88,z:70,w:8.0,d:5.4,h:5.2,col:'#52525b',sty:'puerto',cat:'industrial',sg:'Planta Empaque'},
+      {dist:'parque_ind_sur',x:88,z:94,w:8.0,d:5.4,h:4.8,col:'#78716c',sty:'puerto',cat:'industrial',sg:'Metales Sur'},
+      {dist:'parque_ind_sur',x:48,z:48,w:7.4,d:5.2,h:4.6,col:'#57534e',sty:'puerto',cat:'industrial',sg:'Nave Ind. 3'},
+      {dist:'parque_ind_sur',x:64,z:48,w:7.6,d:5.2,h:5.0,col:'#475569',sty:'puerto',cat:'industrial',sg:'Química Cero'},
+      {dist:'parque_ind_sur',x:88,z:48,w:7.8,d:5.2,h:4.8,col:'#334155',sty:'puerto',cat:'industrial',sg:'Plásticos Sur'},
+      {dist:'parque_ind_sur',x:48,z:114,w:7.4,d:5.0,h:4.5,col:'#64748b',sty:'puerto',cat:'industrial',sg:'Bodega Sur 6'},
+      {dist:'parque_ind_sur',x:64,z:114,w:7.6,d:5.0,h:4.8,col:'#52525b',sty:'puerto',cat:'industrial',sg:'Sindicato Sur'},
+      {dist:'parque_ind_sur',x:88,z:114,w:7.8,d:5.0,h:4.6,col:'#78716c',sty:'puerto',cat:'industrial',sg:'Caseta Seguridad'},
+      // Fase 7: 2 viviendas obreras en parcelas libres de Zona Industrial (El Puerto)
+      {dist:'puerto',x:48,z:-12,w:6.2,d:4.8,h:3.6,col:'#b45309',sty:'puerto',cat:'residencial',sg:'Vivienda Obrera'},
+      {dist:'puerto',x:66,z:-28,w:6.2,d:4.8,h:3.8,col:'#78716c',sty:'puerto',cat:'residencial',sg:'Residencia Muelle'}
     ];
     fillSpecs.forEach((sp,idx)=>{
       const id=`exp_fill_${idx+1}`;
       if(typeof WSD!=='undefined'){
-        const val=WSD.validatePlacement({x:sp.x,z:sp.z,w:sp.w,d:sp.d,h:sp.h,district:sp.d,category:sp.cat,name:sp.sg||`Edificio ${sp.d}`});
+        const val=WSD.validatePlacement({x:sp.x,z:sp.z,w:sp.w,d:sp.d,h:sp.h,district:sp.dist,category:sp.cat,name:sp.sg||`Edificio ${sp.dist}`});
         if(!val.ok)return;
       }
       const b=bld(sp.x,sp.z,sp.w,sp.d,sp.h,sp.col,null,null,null,null,sp.sty);
       if(sp.sg)b.sg=sp.sg;
-      b.expDistrict=sp.d;
+      b.expDistrict=sp.dist;
       if(typeof WSD!=='undefined'){
-        WSD.registerEntity({id,name:sp.sg||`Edificio ${sp.d} #${idx+1}`,category:sp.cat,x:sp.x,z:sp.z,w:sp.w,d:sp.d,h:sp.h,district:sp.d,bldRef:b,hasInterior:false,custom:false});
+        WSD.registerEntity({id,name:sp.sg||`Edificio ${sp.dist} #${idx+1}`,category:sp.cat,x:sp.x,z:sp.z,w:sp.w,d:sp.d,h:sp.h,district:sp.dist,bldRef:b,hasInterior:false,custom:false});
       }
       if(typeof paintBldToGround==='function')paintBldToGround(b);
     });
@@ -686,7 +849,28 @@ var EXP_LIFE={
       {n:'Maestro Tito',district:'parque_ind_sur',bldId:'taller_sur',x:62.5,z:91.8,c:'#334155',clerk:1,h0:6.5,h1:21,say:'Aquí reparamos desde motoconchos hasta camiones pesados.'},
       {n:'Doña Nidia',district:'parque_ind_sur',bldId:'comedor_sur',x:48,z:68.0,c:'#dc2626',clerk:1,h0:5.5,h1:19.5,say:'Plato obrero caliente a ocho pesos, sin lujos pero sabroso.'},
       {n:'Obrero Samuel',district:'parque_ind_sur',x:56,z:76,pts:[[56,76],[70,76]],sp:1.4,int:80,c:'#64748b',say:'El generador de CeroTex vibra raro desde ayer; ojo con eso.'},
-      {n:'Chofer de Grúa Lalo',district:'parque_ind_sur',x:58,z:99,pts:[[58,99],[70,99]],sp:1.3,int:85,c:'#eab308',say:'Si te quedas botado en la periférica, te jalamos al taller.'}
+      {n:'Chofer de Grúa Lalo',district:'parque_ind_sur',x:58,z:99,pts:[[58,99],[70,99]],sp:1.3,int:85,c:'#eab308',say:'Si te quedas botado en la periférica, te jalamos al taller.'},
+      // --- Fase 2 & 7: NPCs adicionales (dueños nuevos, familias, niños, perros, bañistas, AMET, veterinario, recicladores) ---
+      {n:'Doña Carmen Rural',district:'valle_verde',bldId:'mercado_valle',x:-50,z:-68.0,c:'#65a30d',clerk:1,h0:6,h1:19,say:'Comercio justo directo del campo a la mesa.'},
+      {n:'Veterinario Dr. Iván',district:'valle_verde',x:-104,z:-42,pts:[[-104,-42],[-96,-42]],sp:1.2,int:80,c:'#0d9488',say:'Revisando el ganado y los perritos de las fincas del valle.'},
+      {n:'Senderista Lucía',district:'valle_verde',x:-94,z:-64,pts:[[-94,-64],[-94,-84]],sp:1.4,int:75,c:'#f97316',say:'¡Qué aire más limpio junto a la Reserva Forestal!'},
+      {t:'dog',n:'Perro Pastor del Valle',district:'valle_verde',x:-68,z:-60,pts:[[-68,-60],[-56,-60],[-62,-52]],sp:1.5,int:45,c:'#a47148',say:'¡Guau!'},
+      {n:'Agente AMET Cruz',district:'centro_norte',bldId:'peaje_norte',x:12,z:-166.1,c:'#1e3a8a',clerk:1,h0:0,h1:24,say:'Licencia y papeles al día en la Autopista Periférica.'},
+      {n:'Doña Miriam, parador',district:'centro_norte',bldId:'parador_norte',x:-28,z:-166.1,c:'#ea580c',clerk:1,h0:0,h1:24,say:'Comida caliente las 24 horas para los choferes.'},
+      {n:'Camionero Chino Sur',district:'centro_norte',x:4,z:-158,pts:[[4,-158],[22,-158]],sp:1.3,int:85,c:'#334155',say:'Salgo con contenedor refrigerado rumbo al Puerto.'},
+      {n:'Artesana Solange',district:'bahia_norte',bldId:'mercado_bahia',x:48,z:-144.1,c:'#ec4899',clerk:1,h0:8,h1:21,say:'Artesanías hechas a mano y café de Valle Verde.'},
+      {n:'Salvavidas Bruno',district:'bahia_norte',x:95,z:-146,pts:[[95,-146],[95,-166]],sp:1.3,int:80,c:'#ef4444',say:'Bandera verde hoy en Bahía Esmeralda.'},
+      {t:'swim',n:'Bañista Marina (Bahía)',district:'bahia_norte',x:105.5,z:-136,c:'#06b6d4',fx:-1,say:'¡Qué agua cristalina en Bahía Esmeralda!'},
+      {t:'swim',n:'Bañista Tomás (Bahía)',district:'bahia_norte',x:105.8,z:-158,c:'#f59e0b',fx:-1,say:'¡Aquí se nada mejor que en ningún lado!'},
+      {t:'swim',n:'Bañista Valeria (Bahía)',district:'bahia_norte',x:105.4,z:-174,c:'#ec4899',fx:-1,say:'¡Pura paz en la bahía virgen!'},
+      {n:'Panadero Ramón',district:'ensanche_sur',bldId:'panaderia_ensanche',x:-28,z:68.0,c:'#d97706',clerk:1,h0:6,h1:21,say:'Pan sobao y corte limpio en El Ensanche.'},
+      {t:'kid',n:'Niño Kevin (Ensanche)',district:'ensanche_sur',x:-18,z:64,pts:[[-18,64],[-14,64],[-16,66]],sp:1.9,int:25,c:'#38bdf8',say:'¡Tira el balón, que estoy libre!'},
+      {t:'kid',n:'Niña Sofi (Ensanche)',district:'ensanche_sur',x:-15,z:66,pts:[[-15,66],[-19,65],[-17,63]],sp:1.8,int:28,c:'#f472b6',say:'¡Aquí en la plaza jugamos toda la tarde!'},
+      {n:'Vecina Rosa (Lomas)',district:'lomas_oeste',x:-82,z:22,pts:[[-82,22],[-68,22]],sp:1.2,int:85,c:'#a855f7',say:'El parque de Lomas le dio vida a toda la urbanización.'},
+      {t:'dog',n:'Perrito Toby (Lomas)',district:'lomas_oeste',x:-80,z:23,pts:[[-80,23],[-70,23],[-75,25]],sp:1.6,int:40,c:'#d97706',say:'¡Guau!'},
+      {n:'Don Chucho, reciclador',district:'parque_ind_sur',bldId:'reciclaje_sur',x:48,z:91.9,c:'#0f766e',clerk:1,h0:6,h1:20,say:'Todo cobre y chatarra tiene segunda vida aquí.'},
+      {n:'Proyeccionista Lucas',district:'ciudad',bldId:'cine_centro',x:-12,z:-57.0,c:'#7c3aed',clerk:1,h0:11,h1:23.5,say:'Hoy estrenamos documental sobre Isla Cero.'},
+      {n:'Farmacéutica Irene',district:'playa',bldId:'farmacia_playa',x:48,z:-50.0,c:'#10b981',clerk:1,h0:7,h1:22,say:'Medicinas y primeros auxilios frente a Costa Dorada.'}
     ];
     specs.forEach(s=>this.addNpc(s));
 
@@ -725,31 +909,30 @@ var EXP_LIFE={
     }
   },
 
-  // --- 5. Ambientación natural y urbana en los 6 distritos (palmas, farolas, sombrillas, mobiliario) ---
+  // --- 5. Ambientación natural y urbana en los 6 distritos + núcleo (palmas, farolas, sombrillas, mobiliario) ---
   buildRegionalProps(){
-    // Palmas y árboles en Valle Verde, Lomas y Bahía Esmeralda
     const palms=[
-      [-118,-96],[-108,-98],[-102,-82],[-112,-64],[-124,-74],[-100,-58],
-      [-96,-24],[-80,-24],[-60,-24],[-114,24],[-80,24],
-      [90,-124],[90,-138],[90,-156],[90,-172],[90,-184],[82,-124],[82,-176],
-      [-26,50],[26,50],[-26,112],[26,112]
+      [-118,-96],[-108,-98],[-102,-82],[-112,-64],[-124,-74],[-100,-58],[-96,-92],[-96,-64],[-60,-98],[-60,-52],
+      [-96,-24],[-80,-24],[-60,-24],[-114,24],[-80,24],[-60,24],[-118,-22],[-118,22],
+      [90,-124],[90,-138],[90,-156],[90,-172],[90,-184],[82,-124],[82,-176],[94,-132],[94,-166],
+      [-26,50],[26,50],[-26,112],[26,112],[-18,62],[18,62]
     ];
     if(typeof PALM!=='undefined'){
       palms.forEach(q=>{
         if(!PALM.some(p=>Math.hypot(p[0]-q[0],p[1]-q[1])<2))PALM.push(q);
       });
     }
-    // Sombrillas en la playa virgen de Bahía Esmeralda y farolas/mobiliario seguro fuera de vías
     if(typeof PR!=='undefined'){
-      for(let z=-186;z<=-120;z+=12){
+      // Sombrillas playa virgen Bahía Esmeralda
+      for(let z=-186;z<=-120;z+=10){
         if(Math.abs(z+152)>5)PR.push({x:94.5,z,t:7,r:RN()});
       }
-      [[-76,-6],[-68,-6],[-16,-138],[16,-138],[58,-138],[-16,74],[16,74],[58,74]].forEach(([x,z])=>{
-        PR.push({x,z,t:12,r:RN()});
-      });
-      [[42,74],[78,74],[42,96],[78,96]].forEach(([x,z])=>PR.push({x,z,t:13,r:RN()}));
+      // Bancas de parque (t:8), farolas (t:12), tambores industriales (t:13) y tinacos (t:10)
+      [[-82,23],[-76,23],[-70,23],[-18,63],[-14,63],[-60,-62],[-56,-62],[84,-138],[84,-162]].forEach(([x,z])=>PR.push({x,z,t:8,r:RN()}));
+      [[-76,-6],[-68,-6],[-108,-6],[-16,-138],[16,-138],[58,-138],[-16,74],[16,74],[58,74],[-76,22],[-16,96],[16,96]].forEach(([x,z])=>PR.push({x,z,t:12,r:RN()}));
+      [[42,74],[78,74],[42,96],[78,96],[42,54],[78,54],[54,18],[64,18],[82,-18],[82,18]].forEach(([x,z])=>PR.push({x,z,t:13,r:RN()}));
+      [[-120,14],[-54,14],[-22,96],[22,96]].forEach(([x,z])=>PR.push({x,z,t:10,r:RN()}));
     }
-    // Postes a lo largo de la Autopista Norte, Periférica Sur y Carretera Oeste
     if(typeof PO!=='undefined'){
       for(let x=-124;x<=88;x+=24){
         PO.push([x,-156.5,.2],[x,79.5,.2]);
@@ -758,7 +941,6 @@ var EXP_LIFE={
         PO.push([-92.5,z,.2]);
       }
     }
-    // Etiquetas de sectores eléctricos para los 6 nuevos distritos
     if(typeof SEC_LABELS!=='undefined'){
       const names={lomas_oeste:'Lomas del Oeste',valle_verde:'Valle Verde',centro_norte:'Parque Logístico Norte',bahia_norte:'Bahía Esmeralda',ensanche_sur:'Ensanche Sur',parque_ind_sur:'Complejo Industrial Sur'};
       Object.entries(names).forEach(([did,nm])=>{
@@ -767,13 +949,270 @@ var EXP_LIFE={
     }
   },
 
-  // --- 6. Tick en tiempo real (avisos de problemas cercanos + vida cotidiana) ---
+  // --- 5b. Interiores Multi-Habitación en Expansión (FLOORS.lomas_home & FLOORS.ensanche_apto) ---
+  buildFloors(){
+    if(typeof FLOORS==='undefined')return;
+    if(!FLOORS.lomas_home){
+      FLOORS.lomas_home={
+        id:'lomas_home',n:'🏡 Residencial Colina Verde · 2.º Piso (Lomas del Oeste)',w:16,d:10,h:3.5,wc:'#fef3c7',sp:[0,2.2],win:'#93c5fd',
+        zones:[{x:-8,z:-5,w:5.8,d:6.6,c:'#c28b5b',lb:'Dormitorio'},{x:-2.2,z:-5,w:4.4,d:6.6,c:'#bae6fd',lb:'Baño Privado'},{x:2.2,z:-5,w:5.8,d:6.6,c:'#fde68a',lb:'Cocina y Oficina'},{x:-8,z:1.6,w:16,d:3.4,c:'#d6a77a',lb:'Balcón Lomas'}],
+        walls:[[-2.35,-5,-2.05,1.5,2.8,'#e5cfa8'],[2.05,-5,2.35,1.5,2.8,'#e5cfa8']],
+        st:[
+          {k:'bed',n:'Dormitorio Colina Verde',i:'Descansa con brisa de las colinas.',x:-5.5,z:-2.7,w:2.3,d:1.5,h:.68,c:'#2563eb',sol:1,o:()=>[['🛌 Dormir en Colina Verde',()=>EXP_LIFE.restSuburban('lomas','Residencial Colina Verde',95,25)]]},
+          {k:'shower',n:'Baño Privado Lomas',i:'Ducha con agua fresca.',x:0,z:-3.4,w:1.8,d:1.3,h:2.2,c:'#0ea5e9',sol:1,o:()=>[['🚿 Ducharte (+90 higiene)',()=>{S.y=Math.min(100,S.y+90);adv(15);return 'Te refrescas en tu baño de Colina Verde (+90 higiene).'}]]},
+          {k:'chest',n:'Cocina y Nevera Lomas',i:'Prepara comidas, guarda alimentos en frío y usa tu armario.',x:3.8,z:-3.6,w:1.8,d:.95,h:.9,c:'#78350f',sol:1,o:()=>[['🍳 Estufa / Cocina Física',()=>{craftDlg('cook','cocina');return ''}],['🧊 Nevera, Congelador y Despensa',()=>{fridgeDlg('lomas_home');return ''}],['👕 Armario de Ropa',()=>{closetDlg();return ''}]]},
+          {k:'desk',n:'Oficina PC Colina Verde',i:'Trabajo remoto y cursos online desde Lomas del Oeste.',x:6.2,z:-1.6,w:2.0,d:.9,h:.95,c:'#1e3a8a',sol:1,o:()=>[['💻 Trabajo remoto freelance (pago a banco)',()=>remoteWork('casa_barrio')],['🎓 Estudiar cursos online',()=>{eduDlg(true);return ''}],['🔋 Cargar CERO-TEL (gratis)',()=>chargePhone(0,'lomas_home')]]},
+          {k:'stairs',down:1,n:'Bajar a Recepción Colina Verde',i:'Regresa a la planta baja en Lomas del Oeste.',x:0,z:3.7,w:1.5,d:1.1,h:1.9,c:'#92400e',sol:1,o:()=>{const po=typeof PHYS!=='undefined'?PHYS.pendingDoorOrder('lomas_home'):null;return [...(po?[[`🛵 Recibir delivery en puerta (${po.bizName})`,()=>PHYS.collectFoodOrder(po.id).msg]]:[]),['Bajar a Lomas del Oeste',()=>{exitFloor();return ''}]]}}
+        ],
+        npcs:[]
+      };
+    }
+    if(!FLOORS.ensanche_apto){
+      FLOORS.ensanche_apto={
+        id:'ensanche_apto',n:'🏢 Condominio Brisas del Sur · 2.º Piso (Ensanche Sur)',w:16,d:10,h:3.5,wc:'#eef2ff',sp:[0,2.2],win:'#93c5fd',
+        zones:[{x:-8,z:-5,w:5.6,d:6.6,c:'#c7d2fe',lb:'Tu Apto 201'},{x:-2.4,z:-5,w:4.4,d:6.6,c:'#bae6fd',lb:'Baño'},{x:2.0,z:-5,w:6.0,d:6.6,c:'#e2e8f0',lb:'Apto 202 (Vecinos)'},{x:-8,z:1.6,w:16,d:3.4,c:'#cbd5e1',lb:'Pasillo Común'}],
+        walls:[[-2.55,-5,-2.25,1.5,2.8,'#94a3b8'],[1.85,-5,2.15,1.5,2.8,'#94a3b8']],
+        st:[
+          {k:'bed',n:'Tu Cama Apto 201',i:'Apartamento accesible en Ensanche Sur.',x:-5.6,z:-2.7,w:2.2,d:1.5,h:.68,c:'#4f46e5',sol:1,o:()=>[['🛌 Dormir en Brisas del Sur',()=>EXP_LIFE.restSuburban('ensanche','Condominio Brisas del Sur',90,22)]]},
+          {k:'chest',n:'Cocina y Nevera Apto 201',i:'Cocina física y nevera para tus víveres.',x:-3.5,z:-3.7,w:1.4,d:.9,h:.9,c:'#4338ca',sol:1,o:()=>[['🍳 Estufa / Cocina Física',()=>{craftDlg('cook','cocina');return ''}],['🧊 Nevera y Despensa',()=>{fridgeDlg('ensanche_apto');return ''}],['👕 Armario de Ropa',()=>{closetDlg();return ''}]]},
+          {k:'desk',n:'Escritorio Remoto Apto 201',i:'Estudia cursos o trabaja remoto desde Ensanche Sur.',x:-6.6,z:-.2,w:1.5,d:.9,h:.9,c:'#1e3a8a',sol:1,o:()=>[['💻 Trabajo remoto freelance',()=>remoteWork('casa_barrio')],['🎓 Estudiar cursos online',()=>{eduDlg(true);return ''}],['🔋 Cargar CERO-TEL (gratis)',()=>chargePhone(0,'ensanche_apto')]]},
+          {k:'shower',n:'Baño Brisas del Sur',i:'Ducha limpia del edificio.',x:-.2,z:-3.5,w:1.8,d:1.3,h:2.2,c:'#0ea5e9',sol:1,o:()=>[['🚿 Ducharte (+88 higiene)',()=>{S.y=Math.min(100,S.y+88);adv(15);return 'Te duchas en Brisas del Sur (+88 higiene).'}]]},
+          {k:'bed',n:'Cama Vecino Apto 202',x:5.6,z:-2.7,w:2.2,d:1.5,h:.65,c:'#0d9488',sol:1},
+          {k:'stairs',down:1,n:'Bajar al 1.er Piso',i:'Regresa a la recepción de Brisas del Sur.',x:0,z:3.7,w:1.5,d:1.1,h:1.9,c:'#4338ca',sol:1,o:()=>{const po=typeof PHYS!=='undefined'?PHYS.pendingDoorOrder('ensanche_apto'):null;return [...(po?[[`🛵 Recibir delivery en puerta (${po.bizName})`,()=>PHYS.collectFoodOrder(po.id).msg]]:[]),['Bajar a Ensanche Sur',()=>{exitFloor();return ''}]]}}
+        ],
+        npcs:[
+          {n:'Vecino Andrés (202)',k:372,c:'#0d9488',x:4.4,z:-.4,fx:-1,d:'Andrés toma café antes de salir hacia Complejo Industrial Sur.',o:()=>[['Conversar con Andrés',()=>{addR('Vecino Andrés (202)',3);return 'Andrés sonríe: «Vivir en Ensanche Sur cuesta la mitad que el centro y en guagua llegas rápido a cualquier distrito.»'}]]},
+          {n:'Vecina Elena (202)',k:373,c:'#f43f5e',x:5.8,z:.4,fx:-1,d:'Elena organiza el grupo comunitario del condominio.',o:()=>[['Conversar con Elena',()=>{addR('Vecina Elena (202)',3);return 'Elena comenta: «Entre todos logramos que avanzaran las obras de la esquina. ¡Aquí se construye futuro!»'}]]}
+        ]
+      };
+    }
+  },
+
+  // --- 5c. Fase 3: 8 Cruces Regionales con Semáforos 3D (TL + ICS) + Hitos 3D (LM) + Parqueos extra Costa Dorada ---
+  buildLandmarksAndTrafficLights(){
+    // 8 cruces regionales con semáforos 3D reales conectados a tlPhase() y trf()
+    const regIcs=[[-88,0,2],[-88,-76,7],[-88,-152,12],[-88,84,17],[0,-152,4],[76,-152,9],[0,84,14],[76,84,19]];
+    if(typeof ICS!=='undefined'&&typeof TL!=='undefined'){
+      regIcs.forEach(([ix,iz,off])=>{
+        if(!ICS.some(q=>q[0]===ix&&q[1]===iz))ICS.push([ix,iz,off]);
+        if(!TL.some(t=>t.ix===ix&&t.iz===iz)){
+          TL.push({x:ix-4.3,z:iz-4.3,ix,iz,ax:'z',off},{x:ix+4.3,z:iz+4.3,ix,iz,ax:'x',off});
+        }
+      });
+    }
+    // Hitos 3D (LM) en los 6 distritos expandidos (todos fuera de carreteras y edificios)
+    const newLms=[
+      // Lomas del Oeste: cancha vecinal y parada techada
+      {t:'hoop',x:-78,z:25,w:1.8,d:1.2,sol:1},
+      {t:'busstop',x:-62,z:-5.2,w:1.6,d:3.6,sol:1},
+      // Valle Verde: kiosco de mercadillo campesino
+      {t:'kiosk',x:-60,z:-64,w:2.8,d:1.8,sol:1},
+      // Parque Logístico Norte: contenedores, grúa, vallas de autopista y parada
+      {t:'cont',x:26,z:-184,w:3.2,d:6.2,c1:'#dc2626',c2:'#2563eb',sol:1},
+      {t:'crane',x:32,z:-184,w:2.6,d:2.6,sol:1},
+      {t:'billboard',x:-26,z:-157.5,w:5.2,d:1.2,sol:1},
+      {t:'busstop',x:-5.5,z:-146,w:1.6,d:3.6,sol:1},
+      // Bahía Esmeralda: torre de salvavidas, kiosco y embarcaciones
+      {t:'lifeguard',x:95,z:-158,w:2.4,d:2.4,sol:1},
+      {t:'kiosk',x:82,z:-142,w:2.8,d:1.8,sol:1},
+      {t:'yacht',x:112,z:-142,w:4.8,d:11,sol:0},
+      {t:'ship',x:114,z:-176,w:6.5,d:15,sol:0},
+      // Ensanche Sur: plaza con fuente y aro comunitario
+      {t:'fountain',x:-16,z:65,w:4.0,d:4.0,sol:1},
+      {t:'hoop',x:16,z:64,w:1.8,d:1.2,sol:1},
+      // Complejo Industrial Sur: silos y contenedores pesados
+      {t:'silo',x:96,z:70,w:5.2,d:3.4,sol:1},
+      {t:'cont',x:96,z:94,w:3.2,d:6.2,c1:'#d97706',c2:'#059669',sol:1}
+    ];
+    if(typeof LM!=='undefined'){
+      newLms.forEach(m=>{
+        if(LM.some(q=>Math.hypot(q.x-m.x,q.z-m.z)<2))return;
+        LM.push(m);
+        if(m.sol){
+          const r=[m.x-m.w/2,m.z-m.d/2,m.x+m.w/2,m.z+m.d/2];
+          FP.push(r);CO.push(r);
+        }
+      });
+    }
+    // Fase 7: 2 bahías de parqueo extra en Costa Dorada
+    this.addParkingBay({x:48,z:-54,ax:'x',dir:1,lane:{ax:'x',c:-76},bId:'farmacia_playa',door:[48,-45.5],n:'Farmacia del Malecón'});
+    this.addParkingBay({x:84,z:-54,ax:'x',dir:-1,lane:{ax:'x',c:-76},bId:'heladeria',door:[84,-45.5],n:'Heladería del Malecón'});
+  },
+
+  // --- 5d. Fase 3: 6 Cajeros ATM Físicos conectados a PHYS y economía real ---
+  buildRegionalAtms(){
+    if(typeof ST==='undefined'||typeof ATM_DEFAULTS==='undefined')return;
+    const ids=['atm_lomas','atm_valle','atm_norte','atm_bahia','atm_ensanche','atm_ind_sur'];
+    ids.forEach(id=>{
+      const def=ATM_DEFAULTS[id];
+      if(!def||ST.some(s=>s.atmId===id))return;
+      const st={
+        k:'atm',outdoor:1,atmId:id,n:`🏧 ${def.name}`,
+        i:'Cajero automático 24h conectado a tu cuenta real (retiro, depósito, saldo y seguridad).',
+        x:def.x,z:def.z,w:.95,d:.85,h:1.95,c:def.bank==='coop'?'#047857':'#1e3a8a',sol:1,
+        o:()=>typeof PHYS!=='undefined'?[['🏧 Operar Cajero ATM (Saldo / Retiro / Depósito / Seguridad)',()=>{PHYS.openAtmDlg(id);return ''}]]:[]
+      };
+      ST.push(st);
+      if(typeof CO!=='undefined')CO.push([st.x-st.w/2,st.z-st.d/2,st.x+st.w/2,st.z+st.d/2]);
+    });
+  },
+
+  // --- 5e. Fase 5: Economía Agrícola y Comercial Conectada entre Distritos (oferta/demanda diaria) ---
+  agroPrice(itemId,distId){
+    const base={cafe_grano:18,coco:8,pescado:20,artesania:16}[itemId]||14;
+    const mult={
+      valle_verde:{cafe_grano:0.65,coco:0.6,pescado:1.25,artesania:0.9},
+      lomas_oeste:{cafe_grano:1.3,coco:1.2,pescado:1.15,artesania:1.1},
+      ciudad:{cafe_grano:1.95,coco:1.4,pescado:1.45,artesania:1.35},
+      bahia_norte:{cafe_grano:2.1,coco:0.75,pescado:0.75,artesania:1.85},
+      playa:{cafe_grano:2.0,coco:0.85,pescado:0.85,artesania:1.75}
+    }[distId]||{};
+    const wave=1+Math.sin((S.d||1)*1.7+itemId.length)*0.12;
+    return Math.max(4,Math.round(base*(mult[itemId]||1)*wave));
+  },
+
+  agroMenuOpts(distId){
+    const ops=[];
+    const isProducer=(distId==='valle_verde');
+    ['cafe_grano','coco','pescado'].forEach(id=>{
+      const it=ITEMS[id];if(!it)return;
+      const pr=this.agroPrice(id,distId);
+      if(isProducer){
+        ops.push([`🌱 Comprar ${it.n} al productor ($${pr})`,()=>{if(S.m<pr)return `Necesitas $${pr}.`;if(typeof addItem==='function'){const err=addItem(id);if(err)return err}else S.inv.push(id);S.m-=pr;H('m',2);return `Compraste ${it.n} en Valle Verde por $${pr}. Véndelo en Ciudad, Lomas o Bahía Esmeralda para ganar margen.`}]);
+      }
+      if(S.inv.includes(id)){
+        const sellPr=Math.round(pr*(S.perm?1.15:1));
+        ops.push([`💰 Vender ${it.n} (demanda local +$${sellPr})`,()=>sellLegal(id,sellPr,DINFO[distId]?DINFO[distId].n:distId)]);
+      }
+    });
+    return ops;
+  },
+
+  // --- 5f. Fase 4: Eventos Urbanos Autónomos (máx. 2 activos, duración, intervención del jugador) ---
+  EVENT_TEMPLATES:[
+    {id:'ev_mercado_valle',district:'valle_verde',title:'🌽 Mercado Campesino Móvil en Valle Verde',x:-60,z:-64,dur:180,pay:35,repG:5,desc:'Productores venden café y víveres a mitad de precio en la plaza rural.'},
+    {id:'ev_torneo_sur',district:'ensanche_sur',title:'🏀 Torneo Comunitario en Ensanche Sur',x:16,z:64,dur:150,pay:40,repG:8,desc:'Jóvenes y vecinos arman partido 3 vs 3 en la plaza de Ensanche Sur.'},
+    {id:'ev_coro_bahia',district:'bahia_norte',title:'🎶 Festival Acústico en Bahía Esmeralda',x:82,z:-142,dur:180,pay:45,repG:6,desc:'Músicos locales y turistas celebran atardecer en la playa virgen.'},
+    {id:'ev_inspeccion_norte',district:'centro_norte',title:'🚦 Operativo Vial en Autopista Norte',x:12,z:-158,dur:140,pay:50,repG:4,desc:'Agentes AMET revisan camiones y controlan el flujo de la periférica.'},
+    {id:'ev_asamblea_ind',district:'parque_ind_sur',title:'🏭 Asamblea Obrera en Complejo Industrial Sur',x:64,z:74,dur:160,pay:55,repG:7,desc:'Trabajadores debaten mejoras de seguridad industrial frente a CeroTex.'},
+    {id:'ev_feria_lomas',district:'lomas_oeste',title:'🛍️ Feria Vecinal en el Parque de Lomas',x:-78,z:25,dur:160,pay:38,repG:6,desc:'Familias de Lomas del Oeste intercambian artesanías y comida casera.'}
+  ],
+
+  getActiveEvents(){
+    const we=this.ensureState();
+    we.autoEvents=we.autoEvents||[];
+    return we.autoEvents;
+  },
+
+  spawnAutonomousEvent(){
+    const we=this.ensureState();
+    we.autoEvents=we.autoEvents||[];
+    if(we.autoEvents.length>=2)return null;
+    const avail=this.EVENT_TEMPLATES.filter(t=>!we.autoEvents.some(e=>e.id===t.id));
+    if(!avail.length)return null;
+    const pick=avail[Math.floor(Math.random()*avail.length)];
+    const ev=Object.assign({},pick,{startedAt:Math.round(S.t||420),day:S.d||1,rem:pick.dur});
+    we.autoEvents.push(ev);
+    news(`📍 Evento en ${(DINFO[ev.district]&&DINFO[ev.district].n)||ev.district}: ${ev.title}`);
+    return ev;
+  },
+
+  participateEvent(evId){
+    const we=this.ensureState();
+    const idx=(we.autoEvents||[]).findIndex(e=>e.id===evId);
+    if(idx<0)return 'Ese evento urbano ya terminó.';
+    const ev=we.autoEvents[idx];
+    we.autoEvents.splice(idx,1);
+    S.m+=ev.pay;H('g',ev.repG);adv(45);
+    news(`Participaste en ${ev.title}.`);
+    return `🎉 Participaste en ${ev.title} (+$${ev.pay}, +${ev.repG} Barrio).`;
+  },
+
+  // --- 5g. Fase 6: 6 Misiones Secundarias Regionales integradas en MISSIONS (MD / CERO-TEL Diario) ---
+  buildRegionalMissions(){
+    if(typeof MISSIONS==='undefined')return;
+    const regMissions={
+      reg_lomas_luz:{
+        id:'reg_lomas_luz',title:'Tensión Vecinal en Lomas del Oeste',type:'side',district:'lomas_oeste',chapter:1,
+        giver:'Don Ramiro, gerente',
+        summary:'Los cortes eléctricos y de agua dividen a las familias recién mudadas en Lomas del Oeste. Habla con los vecinos y decide cómo resolver el conflicto.',
+        requirements:{minChapter:1,flags:[],notFlags:[]},minClues:1,
+        clues:{vecinos:'Los vecinos de Colina Verde organizaron un fondo común para reparar la red.',ramiro:'Don Ramiro ofrece financiar repuestos si alguien coordina la brigada.'},
+        resolutions:{
+          brigada:{lb:'🔧 Organizar brigada comunitaria (+$65, +12 Barrio)',effects:{money:65,hon:{g:12,m:5},flags:['lomas_luz_ok'],news:'Brigada comunitaria estabilizó servicios en Lomas del Oeste.'},msg:'Coordinas a los vecinos y dejan estable el suministro de Lomas (+$65, +12 Barrio).'},
+          consorcio:{lb:'💼 Tramitar contrato privado con Consorcio (+$85, +8 Consorcio)',effects:{money:85,hon:{k:8,g:-3},flags:['lomas_consorcio'],news:'Lomas del Oeste firmó tarifa especial con Consorcio Cero.'},msg:'Firmas acuerdo privado con el Consorcio: cobras comisión de $85 aunque suben las tarifas.'}
+        }
+      },
+      reg_valle_cosecha:{
+        id:'reg_valle_cosecha',title:'Cosecha y Comercio Justo en Valle Verde',type:'side',district:'valle_verde',chapter:1,
+        giver:'Don Tobías, agricultor',
+        summary:'Intermediarios intentan comprar el café de Valle Verde a precio de miseria. Ayuda a Don Tobías a colocar la cosecha directamente en los comercios.',
+        requirements:{minChapter:1,flags:[],notFlags:[]},minClues:1,
+        clues:{finca:'Don Tobías tiene sacos listos de café de altura de primera calidad.',coop:'La Cooperativa Campesina respalda la venta directa sin intermediarios.'},
+        resolutions:{
+          directo:{lb:'🌱 Cerrar trato directo con Eco-Resort y Ciudad (+$78, +10 Comerciantes)',effects:{money:78,hon:{m:10,g:8},flags:['valle_comercio_justo'],news:'Agricultores de Valle Verde logran venta directa sin intermediarios.'},msg:'Conectas a Valle Verde directo con los comercios de la isla (+$78, +10 Comerciantes).'},
+          intermediario:{lb:'💰 Aceptar comisión rápida del intermediario (+$95, -6 Barrio)',effects:{money:95,hon:{c:5,g:-6},flags:['valle_intermediario']},msg:'Cobras $95 rápido del acaparador, pero el campo pierde margen.'}
+        }
+      },
+      reg_norte_carga:{
+        id:'reg_norte_carga',title:'Mercancía Desaparecida en Parque Norte',type:'side',district:'centro_norte',chapter:1,
+        giver:'Sup. Alejandro',
+        summary:'Desaparecieron cajas de repuestos electrónicos en CeroLogística. Investiga las rampas de la Autopista Norte y decide a quién reportar el hallazgo.',
+        requirements:{minChapter:1,flags:[],notFlags:[]},minClues:1,
+        clues:{rampa:'Los sellos de dos camiones fueron alterados cerca del parador.',amet:'El Agente AMET Cruz registró un desvío no autorizado.'},
+        resolutions:{
+          entregar_amet:{lb:'🚔 Entregar pruebas al Puesto Policial Norte (+$82, +10 Policía)',effects:{money:82,hon:{p:10,m:6},flags:['norte_carga_recuperada'],news:'Recuperan mercancía robada en Parque Logístico Norte.'},msg:'Recuperan el lote completo y recibes recompensa oficial de $82 (+10 Policía).'},
+          negociar_calle:{lb:'🕶️ Negociar devolución discreta (+$110, +8 Calle)',effects:{money:110,hon:{c:8,p:-4},flags:['norte_trato_calle']},msg:'Acuerdas una entrega silenciosa sin escándalo y te quedas con $110.'}
+        }
+      },
+      reg_bahia_costa:{
+        id:'reg_bahia_costa',title:'Defensa de la Playa Virgen · Bahía Esmeralda',type:'side',district:'bahia_norte',chapter:1,
+        giver:'Capitán Anselmo',
+        summary:'Vertidos de embarcaciones amenazan la pesca artesanal en Bahía Esmeralda. Ayuda a los pescadores o negocia con el turismo local.',
+        requirements:{minChapter:1,flags:[],notFlags:[]},minClues:1,
+        clues:{pesca:'Los pescadores encontraron bidones arrastrados por la corriente.',resort:'El Eco-Resort apoya una zona de protección marina.'},
+        resolutions:{
+          proteger:{lb:'🌊 Impulsar brigada y zona marina protegida (+$75, +12 Barrio)',effects:{money:75,hon:{g:12,m:6},flags:['bahia_protegida'],news:'Bahía Esmeralda declara zona de protección pesquera y costera.'},msg:'Pescadores y Eco-Resort firman protección costera (+$75, +12 Barrio).'},
+          multa_turismo:{lb:'💼 Cobrar fondo de compensación turística (+$90, +6 Comerciantes)',effects:{money:90,hon:{m:6,k:4},flags:['bahia_fondo']},msg:'Gestionas un fondo de compensación rápida (+$90).'}
+        }
+      },
+      reg_ensanche_vecinos:{
+        id:'reg_ensanche_vecinos',title:'Barrio en Construcción · Ensanche Sur',type:'side',district:'ensanche_sur',chapter:1,
+        giver:'Prof. Darío',
+        summary:'Las nuevas obras y el rápido crecimiento generan roces entre familias en Ensanche Sur. Media entre constructores y vecinos.',
+        requirements:{minChapter:1,flags:[],notFlags:[]},minClues:1,
+        clues:{obra:'Los constructores de LOT_09 necesitan materiales para no detener la obra.',escuela:'La escuela nocturna pide respetar horarios de descanso.'},
+        resolutions:{
+          acuerdo_vecinal:{lb:'🤝 Pacto de horarios y empleo local (+$70, +12 Barrio)',effects:{money:70,hon:{g:12,m:5},flags:['ensanche_pacto'],news:'Ensanche Sur logra pacto vecinal con empleo local en las obras.'},msg:'Acuerdan horarios respetuosos y contratación de vecinos (+$70, +12 Barrio).'},
+          acelerar_obra:{lb:'🏗️ Priorizar entrega rápida con bono (+$92, +6 Comerciantes)',effects:{money:92,hon:{m:6,g:-3},flags:['ensanche_rapido']},msg:'Las obras avanzan a doble turno y cobras bono de $92.'}
+        }
+      },
+      reg_ind_reciclaje:{
+        id:'reg_ind_reciclaje',title:'Operación Reciclaje Limpio · Industrial Sur',type:'side',district:'parque_ind_sur',chapter:1,
+        giver:'Don Chucho, reciclador',
+        summary:'Sobrantes metálicos y residuos industriales se acumulan detrás de CeroTex. Organiza su recuperación en la Planta de Reciclaje.',
+        requirements:{minChapter:1,flags:[],notFlags:[]},minClues:1,
+        clues:{planta:'Don Chucho puede convertir el desecho en cobre y chatarra útil.',fabrica:'Jefa Mirella prefiere evitar multas ambientales.'},
+        resolutions:{
+          reciclar:{lb:'♻️ Canalizar todo a Planta de Reciclaje (+$84, +10 Barrio, +Chatarra)',effects:{money:84,hon:{g:10,m:8},flags:['ind_reciclaje_ok'],news:'Complejo Industrial Sur inaugura circuito de reciclaje industrial.'},msg:'Transforman residuos en insumos de crafteo y empleo (+$84, +10 Barrio).'},
+          vender_lote:{lb:'💵 Liquidar lote de metales en el Puerto (+$105, +6 Calle)',effects:{money:105,hon:{c:6,m:4},flags:['ind_lote_vendido']},msg:'Vendes el lote recuperado directo en el muelle por $105.'}
+        }
+      }
+    };
+    Object.entries(regMissions).forEach(([k,v])=>{if(!MISSIONS[k])MISSIONS[k]=v});
+  },
+
+  // --- 6. Tick en tiempo real (avisos de problemas cercanos + eventos autónomos + estado de natación) ---
   tick(dt){
     if(!this._inited)return;
     this._probCd-=dt;
     if(this._probCd<=0){
       this._probCd=75;
       this.refreshProblems(false);
+      // Generar evento autónomo ocasional (máx 2 activos)
+      const evs=this.getActiveEvents();
+      for(let i=evs.length-1;i>=0;i--){evs[i].rem-=75;if(evs[i].rem<=0)evs.splice(i,1)}
+      if(evs.length<1)this.spawnAutonomousEvent();
       if(typeof pl!=='undefined'){
         const curD=distAt(pl.x,pl.z);
         const localProb=this.getActiveProblems().find(p=>p.district===curD);
@@ -789,11 +1228,16 @@ var EXP_LIFE={
     if(this._inited)return;
     this._inited=true;
     this.ensureState();
+    this.buildFloors();
     this.buildExpansionDistricts();
     this.buildRegionalTrafficAndParking();
+    this.buildLandmarksAndTrafficLights();
+    this.buildRegionalAtms();
     this.buildRegionalNpcsAndLife();
     this.buildRegionalProps();
+    this.buildRegionalMissions();
     this.refreshProblems(false);
+    this.spawnAutonomousEvent();
     if(typeof rebakeGround==='function')rebakeGround();
   }
 };

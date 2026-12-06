@@ -4,7 +4,8 @@ const LOT_BIZ_POOL={
   barrio:['Colmado','Ferretería','Farmacia','Taller Mecánico'],
   ciudad:['Sucursal Bancaria','Supermercado','Gimnasio','Centro Médico','Oficina'],
   puerto:['Ferretería Industrial','Taller Pesado','Almacén Comercial','Estación de Servicio'],
-  playa:['Restaurante Caribeño','Tienda de Ropa','Hotel Boutique','Gimnasio VIP']
+  playa:['Restaurante Caribeño','Tienda de Ropa','Hotel Boutique','Gimnasio VIP'],
+  ensanche_sur:['Apartamentos Populares','Colmado Vecinal','Panadería Sur','Farmacia Comunitaria']
 };
 const LOT_DEFS=[
   {id:'LOT_01',x:-26,z:-10,w:6.2,d:4.8,dist:'barrio',initSt:'house_poor',owner:'Familia Morales',val:240,use:'Casa deteriorada'},
@@ -14,13 +15,15 @@ const LOT_DEFS=[
   {id:'LOT_05',x:48,z:-28,w:6.8,d:5,dist:'puerto',initSt:'vacant',owner:'Consorcio Industrial',val:360,use:'Solar industrial'},
   {id:'LOT_06',x:66,z:26,w:6.2,d:4.8,dist:'puerto',initSt:'house_poor',owner:'Obreros del Muelle',val:480,use:'Vivienda obrera deteriorada'},
   {id:'LOT_07',x:48,z:-64,w:6.8,d:5,dist:'playa',initSt:'vacant',owner:'Grupo Costa Dorada',val:640,use:'Solar turístico'},
-  {id:'LOT_08',x:48,z:-89,w:6.6,d:5,dist:'playa',initSt:'empty_shop',owner:'Sol Inversiones',val:600,use:'Local turístico vacío'}
+  {id:'LOT_08',x:48,z:-89,w:6.6,d:5,dist:'playa',initSt:'empty_shop',owner:'Sol Inversiones',val:600,use:'Local turístico vacío'},
+  {id:'LOT_09',x:-12,z:48,w:6.6,d:5.0,dist:'ensanche_sur',initSt:'building',owner:'Cooperativa Constructora Sur',val:320,use:'En obra: Apartamentos Populares'},
+  {id:'LOT_10',x:12,z:48,w:6.6,d:5.0,dist:'ensanche_sur',initSt:'vacant',owner:'Fideicomiso Ensanche Sur',val:290,use:'Solar residencial en expansión'}
 ];
 const LOT_BLDS={};
 const URBAN={
   ensure(){if(!S.city)S.city=defaultCity();if(!S.city.lots)S.city.lots={};if(!S.city.distVal)S.city.distVal={barrio:1,ciudad:1,puerto:1,playa:1};if(!Array.isArray(S.city.paper))S.city.paper=[];
     LOT_DEFS.forEach(df=>{if(!S.city.lots[df.id]){
-      S.city.lots[df.id]={id:df.id,dist:df.dist,st:df.initSt,phase:0,owner:df.owner,playerOwned:0,rented:0,val:df.val,use:df.use,funds:df.initSt==='vacant'?90:65,mats:3,profit:0,hist:[{d:1,txt:`Estado inicial: ${df.use}`}]}}});
+      S.city.lots[df.id]={id:df.id,dist:df.dist,st:df.initSt,phase:df.initSt==='building'?2:0,targetUse:df.initSt==='building'?'Apartamentos Populares':'',owner:df.owner,playerOwned:0,rented:0,val:df.val,use:df.use,funds:df.initSt==='vacant'?90:85,mats:4,profit:0,hist:[{d:1,txt:`Estado inicial: ${df.use}`}]}}});
     return S.city},
   publish(headline){const c=this.ensure();const entry=`Día ${S.d} (${dayN()}): ${headline}`;if(!c.paper.includes(entry))c.paper.unshift(entry);c.paper=c.paper.slice(0,20);news(headline)},
   logHist(lot,txt){lot.hist=lot.hist||[];lot.hist.unshift({d:S.d,txt});lot.hist=lot.hist.slice(0,12)},

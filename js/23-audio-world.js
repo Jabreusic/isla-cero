@@ -85,7 +85,13 @@ const DISTRICT_SOUNDSCAPES={
   barrio:{n:'Barrio Sur (Residencial)',layers:['env_dog','app_tv','veh_engine_moto','biz_colmado','voice_murmur']},
   ciudad:{n:'Distrito Central (Ciudad)',layers:['env_traffic_far','veh_horn','biz_office','step_asphalt','voice_murmur']},
   playa:{n:'Costa Dorada (Playa)',layers:['env_waves','env_wind','env_birds','voice_laugh']},
-  puerto:{n:'Puerto Industrial',layers:['env_industry','veh_engine_truck','tool_hit','biz_workshop']}
+  puerto:{n:'Puerto Industrial',layers:['env_industry','veh_engine_truck','tool_hit','biz_workshop']},
+  lomas_oeste:{n:'Lomas del Oeste (Residencial)',layers:['env_birds','env_dog','env_wind','voice_murmur','veh_engine_car']},
+  valle_verde:{n:'Valle Verde (Rural y Bosque)',layers:['env_birds','env_wind','env_dog','tool_hit']},
+  centro_norte:{n:'Parque Logístico Norte (Autopista)',layers:['env_traffic_far','veh_engine_truck','veh_horn','biz_workshop']},
+  bahia_norte:{n:'Bahía Esmeralda (Costa Virgen)',layers:['env_waves','env_wind','env_birds','voice_laugh']},
+  ensanche_sur:{n:'Ensanche Sur (Barrio en Expansión)',layers:['tool_hit','voice_murmur','veh_engine_moto','biz_colmado','env_dog']},
+  parque_ind_sur:{n:'Complejo Industrial Sur',layers:['env_industry','veh_engine_truck','tool_hit','biz_workshop']}
 };
 
 // Emisoras ficticias de radio (sin música protegida; programación conectada al estado real del mundo)

@@ -53,6 +53,18 @@ const WSD={
     {id:'road_ew_north',name:'Avenida Norte (E-O)',x0:-76,x1:105,z0:-79.6,z1:-72.4}
   ],
 
+  // Prioridades de ocupación espacial (impide conflictos antes de colocar entidades; nunca borra existentes)
+  PRIORITY:{
+    infraestructura_vial:1,
+    servicios_esenciales:2,
+    edificios_principales:3,
+    viviendas_comercios:4,
+    parques_publicos:5,
+    decoracion_mobiliario:6
+  },
+
+  PARCEL_STATES:['disponible','libre','ocupada','protegida','reservada','en_construccion','bloqueada_temp'],
+
   // Estado en memoria + índice espacial por distrito
   entities:{},       // id -> SpatialEntity
   parcels:{},        // parcelId -> Parcel
@@ -200,6 +212,13 @@ const WSD={
     };
     this.entities[id]=ent;
     if(this.index[dist]&&!this.index[dist].includes(id))this.index[dist].push(id);
+    // Marcar todas las parcelas libres cubiertas por la huella real (soporte multi-parcela)
+    for(const p of Object.values(this.parcels)){
+      if(p.district!==dist||p.restricted)continue;
+      if(this.boxesOverlap(box,p.bounds,-0.15)){
+        p.status='ocupada';p.buildingId=id;
+      }
+    }
     if(parcel&&!parcel.restricted){parcel.status='ocupada';parcel.buildingId=id}
     return ent;
   },
@@ -261,6 +280,19 @@ const WSD={
     const hitProt=this.PROTECTED.find(pr=>this.boxesOverlap(box,pr,0.35));
     if(hitProt){
       return {ok:false,code:'protected_zone',reason:`Prohibido construir sobre zona protegida: ${hitProt.name}.`};
+    }
+    // 3b. Hitos 3D y mobiliario urbano sólido (nunca sobrescribir fuentes, parques, canchas, silos o grúas)
+    if(typeof LM!=='undefined'&&!r.ignoreLandmarks){
+      const hitLm=LM.find(m=>m&&m.sol&&this.boxesOverlap(box,this.boxFromCenter(m.x,m.z,m.w||2,m.d||2,0.3),0.2));
+      if(hitLm){
+        return {ok:false,code:'landmark_collision',reason:`Colisión con hito urbano existente (${hitLm.t}).`};
+      }
+    }
+    // 3c. Verificar estado de parcelas cubiertas (bloquea en_construccion o bloqueada_temp; colisión exacta edificio-edificio se valida en paso 4)
+    const touchedParcels=Object.values(this.parcels).filter(p=>p.district===distId&&this.boxesOverlap(box,p.bounds,-0.15));
+    const blockedParcel=touchedParcels.find(p=>p.status==='en_construccion'||p.status==='bloqueada_temp');
+    if(blockedParcel){
+      return {ok:false,code:'parcel_unavailable',parcelId:blockedParcel.id,reason:`Parcela ${blockedParcel.id} no disponible (${blockedParcel.status}).`};
     }
     // 4. Colisión con edificios existentes en el mismo distrito (consulta indexada)
     const entryBox={x0:box.x0,x1:box.x1,z0:box.z0,z1:box.z1+0.9}; // Espacio frontal de entrada
@@ -923,6 +955,34 @@ const WSD={
         }
       }
       return {interiorsCount:Object.keys(this.interiors).length,objectsCount,conflictsCount:conflicts.length,conflicts};
+    },
+
+    // --- Auditoría de Plantas Superiores / Interiores Multi-Habitación (FLOORS) ---
+    auditAllFloors(){
+      const conflicts=[];
+      let floorsCount=0,objectsCount=0;
+      if(typeof FLOORS==='undefined')return {floorsCount:0,objectsCount:0,conflictsCount:0,conflicts};
+      for(const fl of Object.values(FLOORS)){
+        floorsCount++;
+        const hw=fl.w/2,hd=fl.d/2;
+        const st=fl.st||[];
+        objectsCount+=st.length;
+        const hasExit=st.some(s=>s.down||s.k==='door'||s.k==='stairs');
+        if(!hasExit)conflicts.push({type:'floor_no_exit',floorId:fl.id});
+        for(let i=0;i<st.length;i++){
+          const a=st[i],ab=WSD.boxFromCenter(a.x,a.z,a.w||1,a.d||1,0);
+          if(ab.x0<-hw-0.25||ab.x1>hw+0.25||ab.z0<-hd-0.25||ab.z1>hd+0.25){
+            conflicts.push({type:'floor_out_of_bounds',floorId:fl.id,name:a.n});
+          }
+          for(let j=i+1;j<st.length;j++){
+            const b=st[j],bb=WSD.boxFromCenter(b.x,b.z,b.w||1,b.d||1,0);
+            if(WSD.boxesOverlap(ab,bb,-0.08)){
+              conflicts.push({type:'floor_furniture_overlap',floorId:fl.id,a:a.n,b:b.n});
+            }
+          }
+        }
+      }
+      return {floorsCount,objectsCount,conflictsCount:conflicts.length,conflicts};
     }
   },
 

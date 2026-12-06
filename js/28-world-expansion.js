@@ -175,22 +175,36 @@ var WORLD_EXP={
 
   buildParcelsForDistrict(d){
     if(typeof WSD==='undefined'||!d||!d.bounds)return 0;
-    const step=16; // Parcelas regionales de 16x16m (eficiente para escalas amplias)
+    const step=8; // Parcelas inteligentes de 8x8m alineadas a manzanas reales
+    const overlapArea=(a,b)=>{
+      const ox=Math.max(0,Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0));
+      const oz=Math.max(0,Math.min(a.z1,b.z1)-Math.max(a.z0,b.z0));
+      return ox*oz;
+    };
     let idx=1,added=0;
     for(let x=d.bounds.x0+step/2;x<=d.bounds.x1-step/2;x+=step){
       for(let z=d.bounds.z0+step/2;z<=d.bounds.z1-step/2;z+=step){
         const pid=`${d.id}_p${String(idx++).padStart(3,'0')}`;
         if(WSD.parcels[pid])continue;
         const box=WSD.boxFromCenter(x,z,step,step,0);
-        const hitRoad=WSD.ROADS.some(r=>WSD.boxesOverlap(box,r,-0.2));
-        const hitProt=WSD.PROTECTED.find(pr=>WSD.boxesOverlap(box,pr,-0.2));
+        const area=step*step;
+        let roadCov=0,protCov=0,hitProt=null;
+        for(const r of WSD.ROADS){const oa=overlapArea(box,r);if(oa>roadCov)roadCov=oa}
+        for(const pr of WSD.PROTECTED){const oa=overlapArea(box,pr);if(oa>protCov){protCov=oa;hitProt=pr}}
+        const centerOnRoad=WSD.ROADS.some(r=>x>=r.x0&&x<=r.x1&&z>=r.z0&&z<=r.z1);
+        const centerOnProt=WSD.PROTECTED.some(pr=>x>=pr.x0&&x<=pr.x1&&z>=pr.z0&&z<=pr.z1);
+        const isRoad=centerOnRoad||(roadCov/area)>0.35;
+        const isProt=centerOnProt||(protCov/area)>0.35;
+        const roadAdjacent=!isRoad&&WSD.ROADS.some(r=>WSD.boxesOverlap(box,r,2.2));
         WSD.parcels[pid]={
           id:pid,district:d.id,regionId:d.regionId||'',
-          x,z,w:step,d:step,area:step*step,bounds:box,
-          terrain:hitRoad?'vial':hitProt?hitProt.cat:(d.terrainType||'urbano'),
-          zoning:hitRoad?'infraestructura':hitProt?'recreativa':(d.zoningDefault||'urbano'),
-          status:(hitRoad||hitProt)?'protegida':'disponible',
-          restricted:!!(hitRoad||hitProt),
+          x,z,w:step,d:step,area,bounds:box,
+          usableRatio:+(Math.max(0,1-(roadCov+protCov)/area)).toFixed(2),
+          roadAdjacent,
+          terrain:isRoad?'vial':isProt?(hitProt&&hitProt.cat||'natural'):(d.terrainType||'urbano'),
+          zoning:isRoad?'infraestructura':isProt?'recreativa':(d.zoningDefault||'urbano'),
+          status:(isRoad||isProt)?'protegida':'disponible',
+          restricted:!!(isRoad||isProt),
           buildingId:''
         };
         added++;

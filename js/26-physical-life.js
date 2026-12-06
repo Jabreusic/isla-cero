@@ -4,7 +4,9 @@
 const STORAGE_CAPS={
   cuarto_p2:{nevera:6,congelador:4,despensa:6,general:8},
   casa_barrio:{nevera:10,congelador:6,despensa:10,general:14},
-  apto_ciudad:{nevera:14,congelador:10,despensa:14,general:20}
+  apto_ciudad:{nevera:14,congelador:10,despensa:14,general:20},
+  lomas_home:{nevera:12,congelador:8,despensa:12,general:16},
+  ensanche_apto:{nevera:10,congelador:6,despensa:10,general:14}
 };
 
 const PARKING_SPOTS=[
@@ -60,7 +62,13 @@ const ATM_DEFAULTS={
   atm_ciudad:{id:'atm_ciudad',name:'ATM Banco de Cero · Distrito Central',bank:'cero',district:'ciudad',x:21.2,z:-83.2,status:'operativo',cashReserve:1800,maxReserve:2400,hasInkProtection:true,alarmActive:0,damaged:0,repairDay:0,history:[]},
   atm_barrio:{id:'atm_barrio',name:'ATM Cooperativa Sur · Barrio Sur',bank:'coop',district:'barrio',x:21.5,z:22.0,status:'operativo',cashReserve:950,maxReserve:1400,hasInkProtection:false,alarmActive:0,damaged:0,repairDay:0,history:[]},
   atm_playa:{id:'atm_playa',name:'ATM Banco de Cero · Costa Dorada',bank:'cero',district:'playa',x:53.0,z:-86.5,status:'operativo',cashReserve:2100,maxReserve:2600,hasInkProtection:true,alarmActive:0,damaged:0,repairDay:0,history:[]},
-  atm_puerto:{id:'atm_puerto',name:'ATM Cooperativa · Puerto Industrial',bank:'coop',district:'puerto',x:55.5,z:22.0,status:'operativo',cashReserve:1100,maxReserve:1600,hasInkProtection:false,alarmActive:0,damaged:0,repairDay:0,history:[]}
+  atm_puerto:{id:'atm_puerto',name:'ATM Cooperativa · Puerto Industrial',bank:'coop',district:'puerto',x:55.5,z:22.0,status:'operativo',cashReserve:1100,maxReserve:1600,hasInkProtection:false,alarmActive:0,damaged:0,repairDay:0,history:[]},
+  atm_lomas:{id:'atm_lomas',name:'ATM Lomas Express · Lomas del Oeste',bank:'coop',district:'lomas_oeste',x:-67.0,z:-9.2,status:'operativo',cashReserve:1250,maxReserve:1800,hasInkProtection:true,alarmActive:0,damaged:0,repairDay:0,history:[]},
+  atm_valle:{id:'atm_valle',name:'ATM Cooperativa Campesina · Valle Verde',bank:'coop',district:'valle_verde',x:-67.2,z:-87.2,status:'operativo',cashReserve:900,maxReserve:1400,hasInkProtection:false,alarmActive:0,damaged:0,repairDay:0,history:[]},
+  atm_norte:{id:'atm_norte',name:'ATM Terminal Regional · Parque Norte',bank:'cero',district:'centro_norte',x:-6.6,z:-139.2,status:'operativo',cashReserve:2000,maxReserve:2600,hasInkProtection:true,alarmActive:0,damaged:0,repairDay:0,history:[]},
+  atm_bahia:{id:'atm_bahia',name:'ATM Eco-Resort · Bahía Esmeralda',bank:'cero',district:'bahia_norte',x:58.6,z:-139.2,status:'operativo',cashReserve:1900,maxReserve:2400,hasInkProtection:true,alarmActive:0,damaged:0,repairDay:0,history:[]},
+  atm_ensanche:{id:'atm_ensanche',name:'ATM Plaza Sur · Ensanche Sur',bank:'coop',district:'ensanche_sur',x:-7.4,z:72.8,status:'operativo',cashReserve:1100,maxReserve:1600,hasInkProtection:false,alarmActive:0,damaged:0,repairDay:0,history:[]},
+  atm_ind_sur:{id:'atm_ind_sur',name:'ATM CeroTex · Complejo Industrial Sur',bank:'cero',district:'parque_ind_sur',x:58.6,z:72.8,status:'operativo',cashReserve:1500,maxReserve:2000,hasInkProtection:true,alarmActive:0,damaged:0,repairDay:0,history:[]}
 };
 
 const PHYS={
@@ -404,7 +412,11 @@ const PHYS={
       {id:'rosa',name:'Colmado de Rosa',foodType:'Fritura y Comida Criolla',x:-13,z:-10,openH:6,closeH:22,fee:5,menu:['empanada','fritura','mangu','agua','refresco']},
       {id:'comedor',name:'Comedor Ejecutivo',foodType:'Platos del Día',x:-30,z:-48,openH:8,closeH:20,fee:7,menu:['plato_criollo','mangu','cafe_taza','agua']},
       {id:'cafe',name:'Café Cristal',foodType:'Cafetería y Snacks',x:-15,z:-64,openH:7,closeH:21,fee:8,menu:['cafe_taza','empanada','refresco']},
-      {id:'oasis',name:'Bar Playa Oasis',foodType:'Mariscos y Coco',x:84,z:-64,openH:9,closeH:23,fee:10,menu:['pescado','coco','refresco']}
+      {id:'oasis',name:'Bar Playa Oasis',foodType:'Mariscos y Coco',x:84,z:-64,openH:9,closeH:23,fee:10,menu:['pescado','coco','refresco']},
+      {id:'super_lomas',name:'Supermercado Lomas Express',foodType:'Mercado y Comida Fresca',x:-72,z:-12,openH:7,closeH:22,fee:6,menu:['plato_criollo','empanada','agua','refresco']},
+      {id:'chiringuito_bahia',name:'Chiringuito El Pescador',foodType:'Mariscos Bahía Esmeralda',x:64,z:-164,openH:7,closeH:21,fee:9,menu:['pescado','coco','agua']},
+      {id:'colmado_ensanche',name:'Colmado El Ensanche',foodType:'Comida Casera Sur',x:-12,z:70,openH:6,closeH:22,fee:5,menu:['plato_criollo','mangu','empanada','refresco']},
+      {id:'comedor_sur',name:'Comedor Industrial El Obrero',foodType:'Platos Obreros',x:48,z:70,openH:6,closeH:20,fee:6,menu:['plato_criollo','cafe_taza','agua']}
     ];
     return base.map(b=>Object.assign({},b,{open:h>=b.openH&&h<b.closeH}));
   },
@@ -412,6 +424,8 @@ const PHYS={
   homeDoorCoords(propId){
     if(propId==='apto_ciudad')return {x:-28,z:-84,label:'Residencial Mirador (Apto VIP)'};
     if(propId==='casa_barrio')return {x:28,z:15.2,label:'Casa Propia (Barrio Sur)'};
+    if(propId==='lomas_home')return {x:-104,z:-8.5,label:'Residencial Colina Verde (Lomas del Oeste)'};
+    if(propId==='ensanche_apto')return {x:12,z:73.5,label:'Condominio Brisas del Sur (Ensanche Sur)'};
     return {x:-13,z:14.8,label:'Casa de Cuartos (Barrio Sur)'};
   },
 
