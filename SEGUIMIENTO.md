@@ -287,3 +287,10 @@ Registro de verificación, incidencias corregidas y hoja de ruta para las próxi
   - **Alimentos, Bebidas y Refrigeración**: marcas ficticias, inventarios finitos en 12 comercios, camiones de `CEROLOGÍSTICA` y temperatura de neveras (`fridgeTemp`) con deterioro real en apagones prolongados y sabotajes `UBOX`.
   - **Puerto (Import/Export)**, **9 Empresas** (públicas, privadas y mixtas), **5 Crisis Sistémicas Encadenadas**, jugabilidad emergente (vender respaldo eléctrico, repartir agua, reparar averías, importar/exportar) y **App «🌐 Redes» en CERO-TEL** con mapa visual de 4 capas ([js/06-ui.js](./js/06-ui.js)).
 - **Verificación**: `verify_infra_economy.js` (**18/18** pruebas obligatorias) + 7 suites de regresión superadas (30 módulos ordenados).
+
+## 2026-12-06 — Catálogo de Objetos 3D Funcionales (`OBJ3D`, v3.4)
+- Nuevo módulo [js/31-objects-3d.js](./js/31-objects-3d.js) (`OBJ3D`) persistido en `S.obj3d` ([js/01-state.js](./js/01-state.js)):
+  - **54 objetos 3D funcionales en 8 categorías** (*Hogar, Baño, Mobiliario, Tecnología, Comercio, Infraestructura, Industria, Ciudad*) con consumo eléctrico (`powerW`), consumo de agua (`waterL`), conectividad (`needsNet`), capacidad, desgaste, averías, reparación y temperatura real.
+  - **11 nuevos renderizadores cartoon 3D** en `furn(it)` ([js/08-main.js](./js/08-main.js)): `stove`, `washer`, `ac_unit`, `fan`, `tv`, `toilet`, `sink`, `router`/`pos`, `vending`, `hydrant`, `generator`/`compressor`/`boiler`/`solar_panel`/`forklift`.
+  - **Efectos sistémicos reales** conectados a `INFRA`: neveras/congeladores pierden conservación al cortarse la luz; inodoro/lavamanos/ducha consumen agua real (ducha detecta `calentador` para agua caliente); lavadora exige electricidad + agua + detergente; aire acondicionado/abanico modifican temperatura interior; router y terminal POS responden a CERORED; NPCs usan objetos sin atravesarlos (`OBJ3D.npcUseObject`).
+- **Verificación**: `verify_objects_3d.js` (**11/11** pruebas obligatorias) + `verify_infra_economy.js` (18/18) + `verify_v32_full.js` (10/10) + `verify_modules.js` (31 módulos) + `verify_phase1.js`.
