@@ -155,15 +155,24 @@ function triggerActionVisuals(o,label,resTxt){
     }
     return;
   }
-  let pAnim='talk',pDur=2.0,aAnim=actor?'talk':'',aDur=3.2,pBub='';
-  if(/comer|fritura|criolla|mangú|pescado|plato|arroz|empanada|almuerz|cenar|desayun/i.test(lb)){pAnim='eat';pDur=2.2;pBub='😋 ¡Buen provecho!'}
+  let pAnim='talk',pDur=2.0,aAnim=actor?'talk':'',aDur=3.0,pBub='';
+  if(/cocin|estufa|microondas|cafetera|freír/i.test(lb)){pAnim='cook';pDur=2.5}
+  else if(/duchar|bañar|lavar|inodoro|lavamanos|jabón/i.test(lb)){pAnim='shower';pDur=2.6}
+  else if(/dormir|siesta|descansar|acostar/i.test(lb)){pAnim='sleep';pDur=2.5}
+  else if(/barrer|limpi/i.test(lb)){pAnim='sweep';pDur=2.5}
+  else if(/tocar la puerta/i.test(lb)){pAnim='knock';pDur=1.8}
+  else if(/pelear|amenazar|asaltar|hurtar|bolsillear|estafa|golpe/i.test(lb)){pAnim='punch';pDur=1.8;aAnim='argue';aDur=3.0}
+  else if(/repar|arregl|instala|conect|sabote|breaker|forzar|ganzúa|constru|cortar|balancear|válvula/i.test(lb)){pAnim='wrench';pDur=2.4}
+  else if(/trabaj|cargar|turno/i.test(lb)){pAnim='hammer';pDur=2.4}
+  else if(/leer|consultar|revisar|ficha|ver |hack|computadora|router|terminal|atm|cajero|reiniciar nodo|planos|recetas/i.test(lb)){pAnim='phone';pDur=2.2}
+  else if(/comprar|pagar|abonar|alquilar|dar \$|entregar|recoger|pedir|para llevar/i.test(lb)){pAnim='pay';pDur=2.1;if(actor){aAnim='handshake';aDur=2.2}}
+  else if(/comer|fritura|criolla|mangú|pescado|plato|arroz|empanada|almuerz|cenar|desayun/i.test(lb)){pAnim='eat';pDur=2.2;pBub='😋 ¡Buen provecho!'}
   else if(/beber|tomar|agua|refresco|café|jugo|coco|cerveza|ron|trago/i.test(lb)){pAnim='drink';pDur=2.2;pBub='🥤 ¡Qué bien cae!'}
   else if(/fumar|vapear|cigarr|tabaco/i.test(lb)){pAnim='smoke';pDur=2.5}
-  else if(/pelear|amenazar|asaltar|hurtar|bolsillear|estafa|golpe/i.test(lb)){pAnim='punch';pDur=1.8;aAnim='argue';aDur=3.0}
-  else if(/trabaj|repar|arregl|instala|conect|limpi|barrer|lavar|cocin|sabote|breaker|hack|forzar|ganzúa|constru|cortar/i.test(lb)){pAnim='hammer';pDur=2.4}
-  else if(/saludar|ayudar|entregar|recoger|pagar|abonar|comprar|alquilar|pedir|dar \$/i.test(lb)){pAnim='wave';pDur=1.9;if(actor){aAnim='cheer';aDur=2.2}}
-  else if(/dormir|descansar|siesta|duchar|bañar|sentar|celebrar/i.test(lb)){pAnim='cheer';pDur=1.9}
-  else if(/hablar|conversar|preguntar|chisme|historia|cap\.|misión|favor|disculp|cita|pana|pareja/i.test(lb)){pAnim='talk';pDur=2.6;if(actor){aAnim='talk';aDur=3.6}}
+  else if(/saludar/i.test(lb)){pAnim='wave';pDur=2.0;if(actor){aAnim='wave';aDur=2.2}}
+  else if(/ayudar/i.test(lb)){pAnim='handshake';pDur=2.2;if(actor){aAnim='talk';aDur=2.6}}
+  else if(/celebrar|aplaudir|ganar/i.test(lb)){pAnim='cheer';pDur=2.2;if(actor){aAnim='cheer';aDur=2.2}}
+  else if(/hablar|conversar|preguntar|chisme|historia|cap\.|misión|favor|disculp|cita|pana|pareja/i.test(lb)){pAnim='talk';pDur=2.6;if(actor){aAnim='talk';aDur=3.4}}
   anm(pl,pAnim,pDur);
   if(pBub&&typeof shout==='function')shout(pl,pBub,2.2);
   if(actor){
