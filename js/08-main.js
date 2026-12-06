@@ -294,7 +294,10 @@ if(!riding&&typeof HOME!=='undefined'&&tm>(typeof homeExitCooldown==='number'?ho
 }
 const nd=distAt(pl.x,pl.z);if(nd!==curDist){curDist=nd;toast(`📍 ${DINFO[nd].n} — ${DINFO[nd].sub}`)}}
 else if((upFloor.id==='casa_bano'||upFloor.id==='casa_extra')&&tm>(typeof homeExitCooldown==='number'?homeExitCooldown:0)&&Math.abs(pl.x)<1.25&&pl.z>=3.15){homeExitCooldown=tm+1.2;exitFloor()}
-D+=((upFloor?6.4:inBld?6.75:9)-D)*Math.min(1,dt*5);CH+=((upFloor?5.6:inBld?6.0:8)-CH)*Math.min(1,dt*5);
+const isLand=SW>=SH,spdZoom=riding?Math.min(2.2,Math.abs(vel)*.18):0;
+const tD=isLand?(upFloor?5.3:inBld?5.6:riding?7.5+spdZoom:7.1):(upFloor?6.4:inBld?6.75:9);
+const tCH=isLand?(upFloor?3.7:inBld?3.9:riding?5.2+spdZoom*.65:4.95):(upFloor?5.6:inBld?6.0:8);
+D+=(tD-D)*Math.min(1,dt*5);CH+=(tCH-CH)*Math.min(1,dt*5);
 for(const n of NP){const sc=schedNP(n,h);const wantVis=!!sc.vis;if(!wantVis&&n.vis&&Math.hypot(n.px-pl.x,n.pz-pl.z)<28&&Math.hypot(n.px-(n.hx||n.px),n.pz-(n.hz||n.pz))>1.8){navStep(n,n.hx||n.px,n.hz||n.pz,1.9,dt);continue}n.vis=wantVis;n.sAct=sc.act;if(!n.vis)continue;const q=(n.L&&n.L.gl&&!sc.chase)?[n.L.gl.x,n.L.gl.z]:[sc.x,sc.z];
 if(!(n.at>tm&&(n.aa==='down'||n.aa==='fall')))navStep(n,q[0],q[1],sc.chase?2.8:1.8,dt);
 if(sc.prot&&Math.hypot(n.px-(-13.2),n.pz-(-8.8))<1.8&&tm>protCd){protCd=tm+22;S.st.sawProt=1;if(Math.hypot(pl.x-n.px,pl.z-n.pz)<10){shout(n,'Rosa, la cuota de protección no espera.',3);shout(NP[0],'El Consorcio me ahorca y tú también, Mikey.',3);checkCh()}}
