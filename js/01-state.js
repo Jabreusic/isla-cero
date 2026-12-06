@@ -262,7 +262,7 @@ const DINFO={
   parque_ind_sur:{n:'Complejo Industrial Sur',sub:'Región Sur · Fábricas y logística pesada'}
 };
 let distAt=(x,z)=>x<38?(z<-38?'ciudad':'barrio'):(z<-38?'playa':'puerto');
-let PM=1,BLK=false,tm=0,hngCd=0,protCd=0,curDist='barrio',RAIN=0,rainT=0,wxCd=50,flash=0,BLK_EV=null,blkCd=85,COPS=[],evadeT=0,retCd=45,illCd=0,AMB_EV=null,lawCd=0,spdT=0,camOff=0;
+let PM=1,BLK=false,tm=0,hngCd=0,protCd=0,curDist='barrio',RAIN=0,rainT=0,wxCd=180,flash=0,BLK_EV=null,blkCd=85,COPS=[],evadeT=0,retCd=45,illCd=0,AMB_EV=null,lawCd=0,spdT=0,camOff=0;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const H=(k,v)=>{S.hon[k]=clamp((S.hon[k]||0)+v,-100,100)};
 const R=n=>S.rel[n]||0,addR=(n,v)=>{S.rel[n]=clamp(R(n)+v,-100,100);if(S.social){const r=S.rel[n];if(r<=-20){if(!S.social.enemies.includes(n))S.social.enemies.push(n);S.social.allies=S.social.allies.filter(x=>x!==n);if(S.social.partner===n)S.social.partner=''}else if(r>-10){S.social.enemies=S.social.enemies.filter(x=>x!==n)}}};

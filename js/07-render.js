@@ -743,9 +743,9 @@ function npcCrimeTick(dt){if(upFloor)return;robCd-=dt;if(robCd>0)return;
   if(Math.random()<.5){if(!spawnNpcMug())spawnShopRaid()}else{if(!spawnShopRaid())spawnNpcMug()}}
 function evn(dt){aev-=dt;if(aev<0){aev=45+Math.random()*45;randEv()}sev-=dt;if(sev<0){sev=6+Math.random()*6;anm(AM[Math.random()<.5?0:1],'slam',.7)}
 fev-=dt;if(fev<0){fev=70+Math.random()*60;const a=AM[8],b=AM[9],s0=[a.say,b.say];anm(a,'punch',9);anm(b,'punch',9);a.fx=b.x>a.x?1:-1;b.fx=-a.fx;a.say='¡Te voy a dar!';b.say='¡Prueba, pues!';toast('Se armó una pelea en el callejón.');news('Pelea en el callejón.');afterGame(9,()=>{a.say=s0[0];b.say=s0[1]})}
-if(S.ev==='tormenta')rainT=1;else{wxCd-=dt;if(wxCd<0){if(rainT>0){rainT=0;wxCd=70+Math.random()*60;toast('☀️ Escampa la lluvia en Isla Cero.')}else{rainT=Math.random()<.35?.95:.55;wxCd=28+Math.random()*25;toast(rainT>.8?'⛈️ ¡Cae un aguacero tropical!':'🌧️ Empieza a lloviznar en la isla.');wit(['¡Ay, se me moja la ropa!','¡Tremendo aguacero!','¡A buscar techo!'])}}}
-RAIN+=(rainT-RAIN)*Math.min(1,dt*.6);flash=Math.max(0,flash-dt*2.2);
-if(RAIN>.75&&Math.random()<dt*.06){flash=.85;toast('⚡ ¡Relámpago sobre Isla Cero!')}
+if(S.ev==='tormenta')rainT=.9;else{wxCd-=dt;if(wxCd<0){if(rainT>0){rainT=0;wxCd=190+Math.random()*140;toast('☀️ Escampa la lluvia y despeja el cielo en Isla Cero.')}else if(Math.random()<.22){rainT=Math.random()<.28?.82:.42;wxCd=22+Math.random()*20;toast(rainT>.7?'⛈️ Chubasco tropical pasajero en Isla Cero.':'🌧️ Llovizna ligera en la isla.')}else{wxCd=140+Math.random()*110}}}
+RAIN+=(rainT-RAIN)*Math.min(1,dt*.45);flash=Math.max(0,flash-dt*2.2);
+if(RAIN>.78&&Math.random()<dt*.035){flash=.75}
 gtTick();blkTick(dt);sectorTick(dt);copTick(dt);ambTick();npcCrimeTick(dt);if(typeof nightCoroTick==='function')nightCoroTick(dt)}
 function limbF(u,sx,y,st,l,wd,col,shoe){const fwd=st>0,sc=1+st*.18,lift=Math.max(0,-st)*.14;ctx.save();ctx.translate(sx*u,(y-lift)*u);
 ctx.fillStyle=fwd?col:sh(col,.8);ctx.beginPath();ctx.roundRect?ctx.roundRect(-wd*u/2,0,wd*u,l*sc*u,wd*u*.4):ctx.rect(-wd*u/2,0,wd*u,l*sc*u);ctx.fill();ctx.stroke();
