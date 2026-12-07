@@ -737,7 +737,8 @@ function emoteDlg(){
       [wd.topOn?'🏖️ Quitar camisa':'👕 Poner camisa',()=>toggleGarment('top')],
       [wd.pantsOn?'🩲 Quitar pantalón (calzones)':'👖 Poner pantalón',()=>toggleGarment('pants')],
       [wd.shoesOn?'🦶 Quitar zapatos':'👟 Poner zapatos',()=>toggleGarment('shoes')],
-      ['🧼 Lavar ropa actual',()=>{if(!homeId&&!(inBld&&inBld.int&&inBld.int.id==='ducha'))return 'Ve a tu vivienda o a la Ducha pública para lavar tu ropa.';return washClothes()},'pri'],
+      ['🧼 Lavar ropa actual',()=>{const placeId=inBld&&inBld.int&&inBld.int.id;if(!homeId&&!['ducha','lavanderia_barrio','lavanderia_ciudad'].includes(placeId))return 'Ve a tu vivienda, a una lavandería autoservicio o a la Ducha pública para lavar tu ropa.';return placeId&&placeId.indexOf('lavanderia_')===0?PERSONAL_CARE.openLaundry(5):washClothes()},'pri'],
+      ...(homeId||inBld&&inBld.int&&inBld.int.id==='ducha'?[['🚻 Ir al baño (necesidad cada 3 días)',useToilet,'pri']]:[]),
       ...(homeId?[['✂️ Recortar pelo (Nv.'+Math.max(0,(gr.hairLen||0)-1)+')',()=>trimGroom('hair',Math.max(0,(gr.hairLen||0)-1))],['🪒 Recortar barba (Nv.'+Math.max(0,(gr.beardLen||0)-1)+')',()=>trimGroom('beard',Math.max(0,(gr.beardLen||0)-1))]]:[])
     ]});
     return '';

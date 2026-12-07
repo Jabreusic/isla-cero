@@ -78,6 +78,13 @@ var NPC_MIND={
       {id:'ducha',n:'Ducha pública',district:'barrio',cost:3},
       {id:'rosa',n:'Agua embotellada (Colmado de Rosa)',district:'barrio',cost:3}
     ],
+    sanitario:[
+      {id:'ducha',n:'Baño público',district:'barrio',cost:0}
+    ],
+    lavanderia:[
+      {id:'lavanderia_barrio',n:'Lavandería Autoservicio Barrio Sur',district:'barrio',cost:5},
+      {id:'lavanderia_ciudad',n:'Lavandería Autoservicio Central',district:'ciudad',cost:5}
+    ],
     ocio:[
       {id:'rosa',n:'Colmado de Rosa',district:'barrio',cost:0},
       {id:'nuevo',n:'Colmado El Nuevo',district:'barrio',cost:0},
@@ -134,6 +141,8 @@ var NPC_MIND={
       money:25+(hash%75),income:35+(hash%45),
       homeLoc:dist==='lomas_oeste'?'lomas_home':dist==='ensanche_sur'?'ensanche_apto':'casa_barrio',
       needs:{hambre:72,sed:75,sueno:78,higiene:76,salud:88,temperatura:75,entretenimiento:70,comunicacion:75,social:72},
+      clothes:{dirty:0,daysSame:0,lastDay:S.d||1},
+      toiletDueAt:(S.d||1)*1440+(S.t||0)+4320,
       knownPlaces:Array.from(known),
       knownFacts:[],
       memory:[],
@@ -146,6 +155,7 @@ var NPC_MIND={
 
   normalizeMind(mind,npcObj){
     mind.needs=Object.assign({hambre:72,sed:75,sueno:78,higiene:76,salud:88,temperatura:75,entretenimiento:70,comunicacion:75,social:72},mind.needs||{});
+    if(!mind.clothes||typeof mind.clothes!=='object')mind.clothes={dirty:0,daysSame:0,lastDay:S.d||1};
     if(!Array.isArray(mind.knownPlaces))mind.knownPlaces=[];
     if(!Array.isArray(mind.memory))mind.memory=[];
     if(!Array.isArray(mind.knownFacts))mind.knownFacts=[];
@@ -168,6 +178,11 @@ var NPC_MIND={
   syncLiveNpc(npc,restore){
     if(!npc||!npc.L||npc.t==='dog')return null;
     const mind=this.getMind(npc.n,npc),L=npc.L,n=mind.needs;
+    if(!Number.isFinite(mind.toiletDueAt))mind.toiletDueAt=(S.d||1)*1440+(S.t||0)+4320;
+    if(!Number.isFinite(L.toiletDueAt))L.toiletDueAt=mind.toiletDueAt;
+    if(!Number.isFinite(L.clothesDirty))L.clothesDirty=mind.clothes.dirty||0;
+    if(!Number.isFinite(L.clothesDaysSame))L.clothesDaysSame=mind.clothes.daysSame||0;
+    if(!Number.isFinite(L.clothesLastDay))L.clothesLastDay=mind.clothes.lastDay||S.d||1;
     if(restore&&(mind.liveInitialized||!mind.simVersion)){
       L.h=n.hambre;L.e=n.sueno;L.hp=n.salud;L.m=Number.isFinite(mind.money)?mind.money:L.m;
       L.thirst=n.sed;L.y=n.higiene;L.social=n.social;L.fun=n.entretenimiento;
@@ -192,6 +207,10 @@ var NPC_MIND={
     n.social=L.social;n.entretenimiento=L.fun;n.comunicacion=L.communication;n.temperatura=L.comfort;
     mind.money=L.m;mind.illness=L.ill||'';mind.injury=L.inj||'';
     mind.illnessRest=L.illnessRest||0;mind.injuryRest=L.injuryRest||0;
+    mind.toiletDueAt=L.toiletDueAt;
+    mind.clothes.dirty=L.clothesDirty;
+    mind.clothes.daysSame=L.clothesDaysSame;
+    mind.clothes.lastDay=L.clothesLastDay||mind.clothes.lastDay||S.d||1;
     return mind;
   },
 
@@ -203,10 +222,12 @@ var NPC_MIND={
       {need:'lesion',value:L.inj?150:0},
       {need:'enfermedad',value:L.ill?140:0},
       {need:'salud',value:score(L.hp,35,3.8)},
+      {need:'toilet',value:(S.d||1)*1440+(S.t||0)>=L.toiletDueAt?70:0},
       {need:'sed',value:score(L.thirst,24,3.3)},
       {need:'hambre',value:score(L.h,25,3)},
       {need:'sueno',value:score(L.e,18,3.1)},
       {need:'higiene',value:score(L.y,20,2.1)},
+      {need:'ropa',value:score(100-(L.clothesDirty||0),25,1.2)},
       {need:'temperatura',value:score(L.comfort,22,1.8)},
       {need:'social',value:score(L.social,23,1.15+extro/250)},
       {need:'entretenimiento',value:score(L.fun,20,1.1)},
@@ -222,8 +243,13 @@ var NPC_MIND={
     const district=typeof distAt==='function'?distAt(pos[0],pos[1]):mind.district;
     const list=this.PLACE_DIRECTORY[category]||[];
     const known=new Set(mind.knownPlaces||[]);
-    let candidates=list.filter(place=>(known.has(place.id)||place.district===district)&&(category!=='higiene'||place.id==='ducha'&&!this.hasBadMemoryOf(mind,place.id)));
-    if(!candidates.length)candidates=list.filter(place=>category!=='higiene'||place.id==='ducha'&&!this.hasBadMemoryOf(mind,place.id));
+    let candidates=list.filter(place=>(known.has(place.id)||place.district===district)
+      &&(category!=='higiene'||place.id==='ducha'&&!this.hasBadMemoryOf(mind,place.id))
+      &&(category!=='sanitario'||place.id==='ducha')
+      &&(category!=='lavanderia'||place.id.indexOf('lavanderia_')===0));
+    if(!candidates.length)candidates=list.filter(place=>(category!=='higiene'||place.id==='ducha'&&!this.hasBadMemoryOf(mind,place.id))
+      &&(category!=='sanitario'||place.id==='ducha')
+      &&(category!=='lavanderia'||place.id.indexOf('lavanderia_')===0));
     const resolved=candidates.map(place=>{
       const building=B.find(b=>b.int&&b.int.id===place.id);
       if(!building)return null;
@@ -257,6 +283,30 @@ var NPC_MIND={
     const best=resolved[0]||null;
     if(category==='higiene'&&best&&Math.hypot(best.x-pos[0],best.z-pos[1])>45)return null;
     return best;
+  },
+
+  homeFixtureDestination(npc,kind){
+    if(!npc)return null;
+    const settlement=npc.settlement||(typeof NPC_SETTLEMENTS!=='undefined'&&NPC_SETTLEMENTS.get(npc.n));
+    const home=settlement&&settlement.home;
+    const building=home&&typeof NPC_SETTLEMENTS!=='undefined'&&NPC_SETTLEMENTS.buildingById(home.buildingId);
+    const floor=home&&typeof FLOORS!=='undefined'&&FLOORS[home.floorId];
+    if(!building)return null;
+    const items=[]
+      .concat(floor&&floor.st||[])
+      .concat(building.int&&building.int.st||[]);
+    const unitNumber=(home.unit||'').match(/\d+/);
+    const fixture=items.find(item=>item&&(
+      kind==='toilet'?item.k==='toilet':
+      kind==='shower'?['shower','sink'].includes(item.k):false
+    )&&(!unitNumber||!item.n||item.n.indexOf(unitNumber[0])>=0))
+      ||items.find(item=>item&&(kind==='toilet'?item.k==='toilet':kind==='shower'&&['shower','sink'].includes(item.k)));
+    if(!fixture)return null;
+    return{
+      x:building.x,z:building.z+building.d/2+1.6,
+      placeId:home.floorId||home.buildingId,placeName:home.name,
+      building,fixture,homeFixture:true
+    };
   },
 
   homeBed(npc){

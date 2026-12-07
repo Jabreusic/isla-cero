@@ -705,11 +705,21 @@ if(need==='sueno'){
   else{goal(o,o.hx,o.hz,'rest');shout(o,'No encuentro mi casa ahora; voy a descansar.',2.5)}
   return;
 }
+if(need==='toilet'){
+  const home=NPC_MIND.homeFixtureDestination(o,'toilet');
+  const restroom=home||needDestination(o,'sanitario');
+  if(restroom){goal(o,restroom.x,restroom.z,'toilet',restroom);shout(o,'Necesito ir al baño; voy a buscar un inodoro.',2.2);return}
+}
 if(need==='higiene'){
-  const shower=needDestination(o,'higiene');
+  const home=NPC_MIND.homeFixtureDestination(o,'shower');
+  const shower=home||needDestination(o,'higiene');
   if(shower){goal(o,shower.x,shower.z,'hygiene',shower);shout(o,'Voy a buscar una ducha.',2.2);return}
   const bottle=needDestination(o,'comida');
   if(bottle){goal(o,bottle.x,bottle.z,'hygiene_bottle',bottle);return}
+}
+if(need==='ropa'){
+  const laundry=needDestination(o,'lavanderia');
+  if(laundry){goal(o,laundry.x,laundry.z,'laundry',laundry);shout(o,'Tengo la ropa sucia; voy a lavarla.',2.2);return}
 }
 if(need==='temperatura'){
   const cool=findShelter(p[0],p[1]);
@@ -830,8 +840,8 @@ else if(a==='work'){
   }
 }
 else if(a==='hygiene'){
-  const shower=place&&place.building&&place.building.int&&place.building.int.st
-    ?place.building.int.st.find(item=>item&&['shower','sink'].includes(item.k))
+  const shower=place&&place.fixture||place&&place.building&&place.building.int&&place.building.int.st
+    ?place.fixture||place.building.int.st.find(item=>item&&['shower','sink'].includes(item.k))
     :null;
   if(!interactNeedObject(o,g,shower||{n:place&&place.placeName||'ducha'},'ducharse','wash',2.8))return;
   if(shower&&shower.obj3dId&&place.building.int.id&&typeof OBJ3D!=='undefined'){
@@ -845,6 +855,33 @@ else if(a==='hygiene'){
   const water=typeof INFRA==='undefined'||INFRA.getBuildingWaterState(district,false).hasWater;
   if(water){const paid=L.m>=3;if(paid)L.m-=3;else if(L.d<200)L.d+=3;L.y=Math.min(100,L.y+(paid?58:24));L.hp=Math.min(100,L.hp+4);shout(o,paid?'Una ducha y quedé como nuevo.':'Me aseé con lo que había.',2.2);done(o)}
   else{if(typeof NPC_MIND!=='undefined')NPC_MIND.remember(NPC_MIND.getMind(o.n,o),'sin_agua','No pude usar la ducha pública porque no había agua.',-1,{placeId:'ducha'});shout(o,'No hay agua en la ducha; compraré agua para asearme.',2.2);L.gl=null;L.nx=tm+3}
+}
+else if(a==='toilet'){
+  const toilet=place&&place.fixture||place&&place.building&&place.building.int&&place.building.int.st
+    ?place.fixture||place.building.int.st.find(item=>item&&item.k==='toilet')
+    :null;
+  if(!interactNeedObject(o,g,toilet||{n:place&&place.placeName||'inodoro'},'ir_al_baño','talk',2.4))return;
+  L.toiletDueAt=(S.d||1)*1440+(S.t||0)+4320;
+  if(typeof NPC_MIND!=='undefined')NPC_MIND.getMind(o.n,o).toiletDueAt=L.toiletDueAt;
+  shout(o,'Ya fui al baño. No tendré que volver hasta dentro de tres días.',2.2);
+  done(o);
+}
+else if(a==='laundry'){
+  const machine=place&&place.fixture||place&&place.building&&place.building.int&&place.building.int.st
+    ?place.fixture||place.building.int.st.find(item=>item&&(item.k==='washer'||/lavadora/i.test(item.n||'')))
+    :null;
+  if(!interactNeedObject(o,g,machine||{n:place&&place.placeName||'lavadora'},'lavar_ropa','wash',3))return;
+  const cost=place&&place.cost||5;
+  if(L.m<cost){shout(o,'No me alcanza para la lavandería; volveré cuando tenga dinero.',2.2);L.gl=null;L.nx=tm+12;return}
+  L.m-=cost;
+  L.clothesDirty=0;
+  L.clothesDaysSame=0;
+  if(typeof NPC_MIND!=='undefined'){
+    const mind=NPC_MIND.getMind(o.n,o);
+    mind.clothes.dirty=0;mind.clothes.daysSame=0;
+  }
+  shout(o,'Ropa lavada y lista. Ya puedo seguir con el día.',2.2);
+  done(o);
 }
 else if(a==='hygiene_bottle'){
   npcShopPurchase(o,g,a);
@@ -866,6 +903,8 @@ function life(dt){const hs=humans();
 if(S.d!==lastD){if(lastD){hs.forEach(o=>{o.L.d=Math.round(o.L.d*1.04)});const w=hs.filter(o=>!o.L.gl&&o.L.d>70&&o!==NP[2]).sort((a,b)=>b.L.d-a.L.d)[0];if(w){const q=pp(NP[2]);goal(w,q[0],q[1],'pay');news(`Mikey fue a cobrarle a ${w.n}.`)}}lastD=S.d}
 for(const o of hs){showNextNpcSpeech(o);const L=o.L,sl=!o.vis,pos0=pp(o),indoors=!!bldAt(pos0[0],pos0[1],.1),scale=sl?.7:1;
 L.h=Math.max(0,L.h-.06*dt);L.e=Math.min(100,Math.max(0,L.e-.04*dt+(sl?.34*dt:0)));
+L.clothesDirty=Math.min(100,(L.clothesDirty||0)+dt*(L.gl&&L.gl.act==='work'?.07:.035));
+if(L.clothesLastDay!==S.d){L.clothesDaysSame=(L.clothesDaysSame||0)+Math.max(1,(S.d||1)-(L.clothesLastDay||S.d||1));L.clothesLastDay=S.d||1}
 L.thirst=Math.max(0,L.thirst-.035*dt*scale);L.y=Math.max(0,L.y-.015*dt*scale);
 L.social=Math.max(0,L.social-(.008+(L.extro||50)*.00004)*dt*scale);L.fun=Math.max(0,L.fun-.008*dt*scale);L.communication=Math.max(0,L.communication-.005*dt*scale);
 const hour=S.t/60,ambient=30+(hour>=10&&hour<17?3:0)-RAIN*5;
@@ -892,7 +931,7 @@ if(o.sleepTask){
 if(L.gl){const g=L.gl;
 if(g.act==='beg'||g.act==='socialize'){if(!g.tx||g.act==='socialize'&&(!g.tx.L||!g.tx.vis||g.tx.sleepTask||g.tx.L.gl)){abandonGoal(o,'target_gone');continue}const q=pp(g.tx);if(g.act==='beg'){g.x=q[0];g.z=q[1]}else{const dx=pp(o)[0]-q[0],dz=pp(o)[1]-q[1],d=Math.hypot(dx,dz)||1;g.x=q[0]+dx/d*1.6;g.z=q[1]+dz/d*1.6}}
 // Rutinas inteligentes: abandonar si el negocio destino está cerrado/sin luz, sin dinero o emergencia
-if(['eat','drink','bank','med','hygiene','hygiene_bottle','leisure','communicate'].includes(g.act)){
+if(['eat','drink','bank','med','hygiene','hygiene_bottle','toilet','laundry','leisure','communicate'].includes(g.act)){
   const gb=g.tx&&g.tx.building||bldAt(g.x,g.z,.8);
   if(gb&&gb.int){const st0=gb.int.st&&gb.int.st.find(s=>s.seller);const openOk=!bldClosed(gb)&&(!st0||sellerHere(st0.seller,st0.x,st0.z));const pwrOk=typeof hasPower!=='function'||hasPower(gb.int.id,gb.sty);
     if(!openOk&&!isShopOwner(o,gb)&&Math.hypot(pp(o)[0]-g.x,pp(o)[1]-g.z)<5.5){shout(o,'Está cerrado, vuelvo luego.',2.2);abandonGoal(o,'closed');continue}
