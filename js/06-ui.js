@@ -28,7 +28,7 @@ else if(r<.36){PM=1.3;S.ev='alza';rows.push('Alza de precios: «ajuste del Conso
 else if(r<.5){S.ev='huelga';rows.push('Huelga de transporte: las carreras y repartos pagan extra.')}
 else if(r<.62){S.ev='tormenta';rainT=1;rows.push('Tormenta tropical sobre Isla Cero. Abrígate bajo techo.')}
 else if(r<.72){S.ev='redada';rows.push('Redada policial en el norte. Cuidado con encargos turbios.')}
-bizDailyTick();socialDailyTick();if(typeof EDU!=='undefined')EDU.dailyTick();if(typeof LIFE!=='undefined')LIFE.dailyTick();if(typeof BIZ_ECO!=='undefined')BIZ_ECO.dailyTick();if(typeof CRIM!=='undefined')CRIM.dailyTick();if(typeof HOME!=='undefined')HOME.dailyTick();if(typeof INTERIOR!=='undefined')INTERIOR.dailyTick();if(typeof VEH_WORLD!=='undefined')VEH_WORLD.dailyTick();if(typeof COMBAT!=='undefined')COMBAT.dailyTick();if(typeof PHYS!=='undefined')PHYS.dailyTick();if(typeof WORLD_EXP!=='undefined')WORLD_EXP.dailyTick();if(typeof scheduledBlackoutCheck==='function'&&Math.random()<.55)scheduledBlackoutCheck();if(typeof CAST_SYS!=='undefined')CAST_SYS.dailyTick();if(typeof HUELLA!=='undefined')HUELLA.dailyOpportunity();if(typeof ECO!=='undefined')ECO.dailyTick();if(typeof URBAN!=='undefined')URBAN.dailyTick();if(typeof MD!=='undefined'&&MD.dynamicTick)MD.dynamicTick();
+bizDailyTick();socialDailyTick();if(typeof groomDailyTick==='function')groomDailyTick();if(typeof EDU!=='undefined')EDU.dailyTick();if(typeof LIFE!=='undefined')LIFE.dailyTick();if(typeof BIZ_ECO!=='undefined')BIZ_ECO.dailyTick();if(typeof CRIM!=='undefined')CRIM.dailyTick();if(typeof HOME!=='undefined')HOME.dailyTick();if(typeof INTERIOR!=='undefined')INTERIOR.dailyTick();if(typeof VEH_WORLD!=='undefined')VEH_WORLD.dailyTick();if(typeof COMBAT!=='undefined')COMBAT.dailyTick();if(typeof PHYS!=='undefined')PHYS.dailyTick();if(typeof WORLD_EXP!=='undefined')WORLD_EXP.dailyTick();if(typeof scheduledBlackoutCheck==='function'&&Math.random()<.55)scheduledBlackoutCheck();if(typeof CAST_SYS!=='undefined')CAST_SYS.dailyTick();if(typeof HUELLA!=='undefined')HUELLA.dailyOpportunity();if(typeof ECO!=='undefined')ECO.dailyTick();if(typeof URBAN!=='undefined')URBAN.dailyTick();if(typeof MD!=='undefined'&&MD.dynamicTick)MD.dynamicTick();
 if((S.moto||S.car)&&Math.random()<.12){const vk=S.car?'car':'moto';if(S.vs[vk].alarm)msg('Alarma Antirrobo',`🚨 Alguien intentó forzar tu ${vk==='car'?'carro':'moto'} de noche, pero la alarma lo ahuyentó.`);else{S.vs[vk].eng=Math.max(15,S.vs[vk].eng-12);msg('Barrio Sur',`⚠️ Alguien intentó abrir tu ${vk==='car'?'carro':'moto'} sin alarma (-12% motor). Instala una Alarma en Taller de Chino.`)}}
 if(rows.length){news(rows[0]);toast(rows.join(' '))}}
 function faint(){if(cur)closeDlg();if(riding){vel=0;riding=null}
@@ -43,6 +43,7 @@ function tick(dm,md){S.t+=dm;if(S.t>=360&&S.t-dm<360)toast('Un gallo canta. Aman
 const rainOut=(S.ev==='tormenta'||RAIN>.35)&&!inBld&&!upFloor&&!md&&!S.inv.includes('paraguas');
 if(typeof viceTick==='function')viceTick(dm);
 if(typeof envTick==='function')envTick(dm,md);
+if(S.wardrobe&&(S.wardrobe.topOn||S.wardrobe.pantsOn)&&md!=='sleep'){S.wardrobe.dirty=Math.min(100,(S.wardrobe.dirty||0)+dm*(md==='work'?.32:rainOut?.22:.04))}
 if(typeof LIFE!=='undefined')LIFE.hourlyTick();
 S.h=Math.max(0,S.h-(md==='sleep'?.02:.06)*dm);
 if(md!=='sleep'&&md!=='work'){const er=(S.h<20?.08:.04)+(rainOut?.025:0)+(S.ill?.022:0);S.e=Math.max(0,S.e-er*dm);S.y=Math.max(0,S.y-(.03+(rainOut?.03:0))*dm);
@@ -724,8 +725,20 @@ function emoteDlg(){
   const poseName={sit:'Sentado 🪑',lie:'Recostado 🛋️',crouch:'Agachado / Sigilo 🧎'}[pl.pose||'']||'De pie 🧍';
   const body=`Postura actual: ${poseName}\n• Sentarse o recostarse recupera energía suavemente.\n• Agacharse activa paso sigiloso.\n• También puedes comer, beber, fumar/vapear o echar una siesta rápida.`;
   const homeId=(upFloor&&['cuarto_p2','casa_barrio','apto_ciudad'].includes(upFloor.id))?upFloor.id:(inBld&&inBld.int&&inBld.int.id==='casa_barrio')?'casa_barrio':'';
+  const wd=S.wardrobe||{topOn:1,pantsOn:1,shoesOn:1,dirty:0,daysSame:0},gr=S.groom||{hairLen:2,beardLen:0};
+  const openGarments=()=>{
+    show({n:'👕 Prendas y Aseo',x:pl.x,z:pl.z,pieChip:`Suciedad ${Math.round(wd.dirty||0)}% · ${wd.daysSame||0}d misma ropa · Pelo ${gr.hairLen}/4 · Barba ${gr.beardLen}/4`,o:()=>[
+      [wd.topOn?'🏖️ Quitar camisa':'👕 Poner camisa',()=>toggleGarment('top')],
+      [wd.pantsOn?'🩲 Quitar pantalón (calzones)':'👖 Poner pantalón',()=>toggleGarment('pants')],
+      [wd.shoesOn?'🦶 Quitar zapatos':'👟 Poner zapatos',()=>toggleGarment('shoes')],
+      ['🧼 Lavar ropa actual',()=>{if(!homeId&&!(inBld&&inBld.int&&inBld.int.id==='ducha'))return 'Ve a tu vivienda o a la Ducha pública para lavar tu ropa.';return washClothes()},'pri'],
+      ...(homeId?[['✂️ Recortar pelo (Nv.'+Math.max(0,(gr.hairLen||0)-1)+')',()=>trimGroom('hair',Math.max(0,(gr.hairLen||0)-1))],['🪒 Recortar barba (Nv.'+Math.max(0,(gr.beardLen||0)-1)+')',()=>trimGroom('beard',Math.max(0,(gr.beardLen||0)-1))]]:[])
+    ]});
+    return '';
+  };
   show({n:'🧍 Yo',x:pl.x,z:pl.z,o:()=>[
     ...(homeId&&typeof PHYS!=='undefined'?[['🎨 Decorar Hogar en 3D',()=>{PHYS.openHomeDesignDlg(homeId);return ''},'pri']]:[]),
+    ['👕 Prendas y Aseo',openGarments,'cat'],
     [pl.pose==='sit'?'🧍 Ponerse de pie':'🪑 Sentarse',()=>{pl.pose=pl.pose==='sit'?'':'sit';toast(pl.pose?'🪑 Te sientas a descansar.':'Te pones de pie.');return ''}],
     [pl.pose==='lie'?'🧍 Ponerse de pie':'🛋️ Recostarse',()=>{pl.pose=pl.pose==='lie'?'':'lie';toast(pl.pose?'🛋️ Te recuestas un momento.':'Te levantas.');return ''}],
     [pl.pose==='crouch'?'🧍 Dejar de agacharse':'🧎 Agacharse',()=>{pl.pose=pl.pose==='crouch'?'':'crouch';toast(pl.pose?'🧎 Modo sigilo activado.':'Postura normal.');return ''}],

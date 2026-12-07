@@ -49,11 +49,43 @@ if(v.wait>1.8&&s>10)bub(v.hold>0?v.say:['¡PIIIII!','¡Muévete, mano!','¡Otro 
 function departPk(v){const pk=v.pk;if(!pk)return;if(v.out){v.out.gone=1;v.out=0}pk.occ=null;v.lastPk=pk;v.pk=null;v.st='drive';v.parkCd=tm+22+Math.random()*14;v.pkGoal=pickPk(v);
 const mo=v.t==='moto',ln=pk.lane;v.ax=ln.ax;v.laneC=ln.c;v.dir=Math.random()<.5?1:-1;v.off=ln.c+v.dir*(mo?2.4:1.2);v.mn=v.reg?(ln.ax==='z'?-188:-132):(ln.ax==='z'?-110:-36);v.mx=v.reg?(ln.ax==='z'?116:98):(ln.ax==='z'?36:102);v.pos=clamp(ln.ax==='z'?pk.z:pk.x,v.mn+2,v.mx-2);if(v.ax==='z'){v.x=v.off;v.z=v.pos}else{v.z=v.off;v.x=v.pos}}
 function parkVeh(v,pk){const pb=B.find(b=>b.int&&b.int.id===pk.bId);if(pb&&bldClosed(pb)){v.parkCd=tm+14;v.pkGoal=pickPk(v);return}
-pk.occ=v;v.pk=pk;v.st='parked';v.v=0;v.wait=0;v.ax=pk.ax;v.dir=pk.dir;v.x=pk.x;v.z=pk.z;v.parkEnd=tm+32;
+pk.occ=v;v.pk=pk;v.st='parked';v.v=0;v.wait=0;v.ax=pk.ax;v.dir=pk.dir;v.x=pk.x;v.z=pk.z;v.parkEnd=tm+44;
 const p=mkPed(v);v.out=p;p.n='Conductor';p.errand=1;
-shout(p,['Voy rápido a '+pk.n.split(' ')[0],'Una diligencia aquí','Ya vuelvo'][v.k%3],2.6);
-p.tg={x:pk.door[0],z:pk.door[1]};
-p.cb=()=>{p.waitUntil=tm+10+Math.random()*8;p.cb=()=>{p.tg={x:v.x,z:v.z};p.cb=()=>{p.gone=1;v.out=0;departPk(v)}}}}
+const errandMap={
+  rosa:['Dame un agua y dos plátanos, Rosa.','pay','bag'],
+  nuevo:['Vengo por unas compras rápidas.','pay','bag'],
+  cafe:['Un café negro para llevar, por favor.','pay','drink'],
+  banco:['Necesito retirar efectivo en caja.','phone','bag'],
+  botica:['Busco pastillas para el dolor de cabeza.','pay','bag'],
+  cantina:['Sirve una fría bien rápida.','drink','drink'],
+  pawn:['Vine a revisar una herramienta.','talk','bag'],
+  banca:['Apúntame el 27 y el 04, mi amor.','pay','bag']
+};
+const em=errandMap[pk.bId]||[`Vine a hacer una compra en ${pk.n.split(' ')[0]}.`,'talk','bag'];
+const counterPos=pb&&pb.int?[pb.x,pb.z-.45]:pk.door;
+p.tg={x:counterPos[0],z:counterPos[1]};
+p.cb=()=>{
+  anm(p,'talk',3.5);
+  if(Math.hypot(p.x-pl.x,p.z-pl.z)<11)shout(p,em[0],2.8);
+  const clerk=pb&&pb.int?AM.concat(NP).find(n=>n.vis&&Math.hypot(pp(n)[0]-pb.x,pp(n)[1]-pb.z)<4.5):null;
+  if(clerk){anm(clerk,'talk',3.2);if(Math.hypot(p.x-pl.x,p.z-pl.z)<11)shout(clerk,'¡A la orden! Aquí tiene.',2.4)}
+  // Consumo real de inventario si el local tiene stock en INFRA
+  if(pk.bId&&typeof INFRA!=='undefined'&&INFRA.ensure().shops[pk.bId]&&INFRA.ensure().shops[pk.bId].stock){
+    const stObj=INFRA.ensure().shops[pk.bId].stock,ks=Object.keys(stObj).filter(k=>stObj[k]>0);
+    if(ks.length)stObj[ks[v.k%ks.length]]--;
+  }
+  p.waitUntil=tm+4.2;
+  p.cb=()=>{
+    anm(p,em[1],2.8);
+    if(clerk)anm(clerk,'handshake',2.2);
+    p.waitUntil=tm+3.0;
+    p.cb=()=>{
+      anm(p,em[2]==='drink'?'drink':'carry',12);
+      p.tg={x:v.x,z:v.z};
+      p.cb=()=>{anm(p,'wave',1.1);p.waitUntil=tm+1.2;p.cb=()=>{p.gone=1;v.out=0;departPk(v)}};
+    };
+  };
+}}
 function trf(dt){evn(dt);life(dt);cqcTick(dt);if(typeof PHYS!=='undefined')PHYS.tick(dt);if(typeof EXP_LIFE!=='undefined')EXP_LIFE.tick(dt);if(typeof INFRA!=='undefined')INFRA.tick(dt);if(typeof OBJ3D!=='undefined')OBJ3D.tick(dt);if(typeof NPC_MIND!=='undefined')NPC_MIND.tick(dt);if(typeof CARIB!=='undefined')CARIB.tick(dt);tev-=dt;HMN=HUM();pedTick(dt);if(tev<0){tev=45+Math.random()*45;const c=TR.filter(v=>v.t!=='moto'&&v.st==='drive'),v=c[Math.random()*c.length|0];if(v){v.hold=12+Math.random()*10;v.say='¡Se dañó el carro!'}}
 for(const v of TR){
   if(v.st==='parked'){v.v=0;if(tm>v.parkEnd)departPk(v);continue}
