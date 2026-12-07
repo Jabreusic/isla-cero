@@ -939,7 +939,7 @@ if(['eat','drink','bank','med','hygiene','hygiene_bottle','toilet','laundry','le
   if(g.act==='eat'&&L.m<8&&L.d>=200){shout(o,'No me alcanza ni pa comer...',2.2);abandonGoal(o,'no_money');continue}
 }
 const p=pp(o);if(Math.hypot(p[0]-g.x,p[1]-g.z)<1.35)arrive(o,g,dt)}else if(tm>L.nx){L.nx=tm+(sl?12:3);decide(o,hs)}}
-const hv=hs.filter(o=>o.vis);for(let i=0;i<hv.length;i++)for(let j=i+1;j<hv.length;j++){const a=hv[i],b=hv[j],pa=pp(a),pb=pp(b),dx=pb[0]-pa[0],dz=pb[1]-pa[1],d=Math.hypot(dx,dz);if(d<.7&&d>.01){const ov=.7-d,ux=dx/d,uz=dz/d;if(a.mv&&!b.mv)movo(a,-ux*ov,-uz*ov);else if(b.mv&&!a.mv)movo(b,ux*ov,uz*ov);else{movo(a,-ux*ov/2,-uz*ov/2);movo(b,ux*ov/2,uz*ov/2)}if((a.mv||b.mv)&&!(a.bc>tm)&&!(b.bc>tm))bump(a,b)}}
+const hv=hs.filter(o=>o.vis&&(typeof WORLD_ACTIVITY==='undefined'||WORLD_ACTIVITY.collisionRelevant(o)));for(let i=0;i<hv.length;i++)for(let j=i+1;j<hv.length;j++){const a=hv[i],b=hv[j],pa=pp(a),pb=pp(b),dx=pb[0]-pa[0],dz=pb[1]-pa[1],d=Math.hypot(dx,dz);if(d<.7&&d>.01){const ov=.7-d,ux=dx/d,uz=dz/d;if(a.mv&&!b.mv)movo(a,-ux*ov,-uz*ov);else if(b.mv&&!a.mv)movo(b,ux*ov,uz*ov);else{movo(a,-ux*ov/2,-uz*ov/2);movo(b,ux*ov/2,uz*ov/2)}if((a.mv||b.mv)&&!(a.bc>tm)&&!(b.bc>tm))bump(a,b)}}
 for(const v of TR){if(v.t==='moto'&&!(v.dis>tm)&&Math.random()<dt*.004)v.dis=tm+3;if(v.wait>12){v.pos+=v.dir*3.5;v.wait=0}}
 for(let i=0;i<TR.length;i++){const a=TR[i];if(a.st==='parked')continue;const zx=a.ax==='z',ax=(zx?a.wd:a.len)/2,az=(zx?a.len:a.wd)/2;
 for(let j=i+1;j<TR.length;j++){const b=TR[j];if(b.st==='parked'||a.cd>tm||b.cd>tm||(a.v<1.2&&b.v<1.2))continue;const zb=b.ax==='z',bx2=(zb?b.wd:b.len)/2,bz2=(zb?b.len:b.wd)/2,dx=a.x-b.x,dz=a.z-b.z,px=ax+bx2-Math.abs(dx),pz=az+bz2-Math.abs(dz);

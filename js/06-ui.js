@@ -826,7 +826,7 @@ function segHit(x1,z1,x2,z2,ign){const d=Math.hypot(x2-x1,z2-z1),n=Math.max(2,Ma
   return null}
 function ensureNav(o){if(!o._nav)o._nav={dest:[0,0],path:[],moveState:'idle',navState:'idle',goalAct:'',hist:[],lastHistT:0,stuckT:0,maxStuck:3.0,recovers:0};return o._nav}
 function navStep(o,gx,gz,sp,dt){const p0=pp(o),px=p0[0],pz=p0[1],nv=ensureNav(o);
-  nv.dest=[gx,gz];nv.goalAct=(o.L&&o.L.gl&&o.L.gl.act)||'';
+  if(!nv.dest||nv.dest[0]!==gx||nv.dest[1]!==gz)nv.dest=[gx,gz];nv.goalAct=(o.L&&o.L.gl&&o.L.gl.act)||'';
   const bIn=bldAt(px,pz,.08),bGo=bldAt(gx,gz,-.05);
   // 1. Puntos semánticos de establecimiento (aproximación, entrada, interior, salida, calle) + cola de puerta
   let tx=gx,tz=gz,doorWait=false;
@@ -861,14 +861,26 @@ function navStep(o,gx,gz,sp,dt){const p0=pp(o),px=p0[0],pz=p0[1],nv=ensureNav(o)
   if(doorWait){o.mv=0;o.bk=false;o.fm='f';nv.moveState='waiting';nv.stuckT+=dt*.35;return}
   // 2. Planificación de desvío alrededor de edificios y vehículos estacionados
   if(!bIn){
-    const ign=bGo&&tz<bGo.z+bGo.d/2+.2?FP.find(c=>c[0]===bGo.x-bGo.w/2&&c[1]===bGo.z-bGo.d/2):null;
-    const hit=Math.hypot(tx-px,tz-pz)>1.1?segHit(px,pz,tx,tz,ign):null;
-    if(hit){
-      const cands=[[hit[0]-1.3,hit[1]-1.3],[hit[2]+1.3,hit[1]-1.3],[hit[0]-1.3,hit[3]+1.4],[hit[2]+1.3,hit[3]+1.4],[px,hit[3]+1.45],[px,hit[1]-1.35],[hit[0]-1.35,pz],[hit[2]+1.35,pz]];
-      const ok=cands.filter(([wx,wz])=>Math.hypot(wx-px,wz-pz)>.7&&!FP.some(c=>wx>c[0]-.45&&wx<c[2]+.45&&wz>c[1]-.45&&wz<c[3]+.45)&&!vehBoxAt(wx,wz,.25)&&!segHit(px,pz,wx,wz,null))
-        .map(([wx,wz])=>({wx,wz,sc:Math.hypot(wx-px,wz-pz)+Math.hypot(tx-wx,tz-wz)+(segHit(wx,wz,tx,tz,ign)?12:0)}));
-      if(ok.length){ok.sort((a,b)=>a.sc-b.sc);tx=ok[0].wx;tz=ok[0].wz;nv.path=[[tx,tz],[gx,gz]]}
-    }else nv.path=[[tx,tz]];
+    const bInId=bIn&&bIn.int&&bIn.int.id||'',bGoId=bGo&&bGo.int&&bGo.int.id||'';
+    const routeInterval=typeof WORLD_ACTIVITY!=='undefined'?WORLD_ACTIVITY.routeInterval(o):.18;
+    const refreshPlan=!Number.isFinite(nv.planAt)||tm-nv.planAt>=routeInterval||
+      !Number.isFinite(nv.planInputX)||Math.abs(tx-nv.planInputX)>.35||Math.abs(tz-nv.planInputZ)>.35||
+      Math.abs(gx-nv.planGoalX)>.35||Math.abs(gz-nv.planGoalZ)>.35||
+      nv.planBuildingIn!==bInId||nv.planBuildingGoal!==bGoId||nv.planNavState!==nv.navState;
+    if(refreshPlan){
+      const inputX=tx,inputZ=tz;
+      const ign=bGo&&tz<bGo.z+bGo.d/2+.2?FP.find(c=>c[0]===bGo.x-bGo.w/2&&c[1]===bGo.z-bGo.d/2):null;
+      const hit=Math.hypot(tx-px,tz-pz)>1.1?segHit(px,pz,tx,tz,ign):null;
+      if(hit){
+        const cands=[[hit[0]-1.3,hit[1]-1.3],[hit[2]+1.3,hit[1]-1.3],[hit[0]-1.3,hit[3]+1.4],[hit[2]+1.3,hit[3]+1.4],[px,hit[3]+1.45],[px,hit[1]-1.35],[hit[0]-1.35,pz],[hit[2]+1.35,pz]];
+        const ok=cands.filter(([wx,wz])=>Math.hypot(wx-px,wz-pz)>.7&&!FP.some(c=>wx>c[0]-.45&&wx<c[2]+.45&&wz>c[1]-.45&&wz<c[3]+.45)&&!vehBoxAt(wx,wz,.25)&&!segHit(px,pz,wx,wz,null))
+          .map(([wx,wz])=>({wx,wz,sc:Math.hypot(wx-px,wz-pz)+Math.hypot(tx-wx,tz-wz)+(segHit(wx,wz,tx,tz,ign)?12:0)}));
+        if(ok.length){ok.sort((a,b)=>a.sc-b.sc);tx=ok[0].wx;tz=ok[0].wz;nv.path=[[tx,tz],[gx,gz]]}
+      }else nv.path=[[tx,tz]];
+      nv.planAt=tm;nv.planInputX=inputX;nv.planInputZ=inputZ;nv.planGoalX=gx;nv.planGoalZ=gz;
+      nv.planBuildingIn=bInId;nv.planBuildingGoal=bGoId;nv.planNavState=nv.navState;
+      nv.planTargetX=tx;nv.planTargetZ=tz;
+    }else{tx=nv.planTargetX;tz=nv.planTargetZ}
   }
   const dx=tx-px,dz=tz-pz,d=Math.hypot(dx,dz);
   if(d>.22){
