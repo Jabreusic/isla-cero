@@ -5,6 +5,7 @@
 <div id="hud"><div id="r1"><span id="mo"></span><span id="ti"></span><span id="de"></span></div>
 <div id="bars"><div id="s1"><span>🍗 Hambre</span><i><b id="b1" style="background:linear-gradient(90deg,#ea580c,#fb923c)"></b></i></div><div id="s2"><span>⚡ Energía</span><i><b id="b2" style="background:linear-gradient(90deg,#d97706,#facc15)"></b></i></div><div id="s3"><span>🧼 Higiene</span><i><b id="b3" style="background:linear-gradient(90deg,#0284c7,#38bdf8)"></b></i></div><div id="s4"><span>❤️ Salud</span><i><b id="b4" style="background:linear-gradient(90deg,#059669,#34d399)"></b></i></div></div></div>
 <div id="ob" hidden></div>
+<div id="npcPerception" hidden aria-live="polite"><span id="npcPerceptionEye">🙈</span><span id="npcPerceptionCam">📷</span></div>
 <div id="tk"></div>
 <div id="kh">WASD Mover · E Acción · I Mochila · M Teléfono · Shift Correr</div>
 <div class="btn" id="bM" role="button" aria-label="Abrir teléfono">📱<i id="bdg" hidden></i></div><div class="btn" id="bI" role="button" aria-label="Abrir mochila">🎒<i id="ibdg" hidden></i></div><div class="btn" id="bA" role="button" aria-label="Acción">Acción</div><div class="btn" id="bR" role="button" aria-label="Correr">Correr</div><div class="btn" id="bP" role="button" aria-label="Acciones del personaje">🧍</div><div id="gp" hidden></div><div id="cqcBar" hidden><button id="cqcJ" aria-label="Golpe rápido">👊</button><button id="cqcH" aria-label="Golpe fuerte">💥</button><button id="cqcB" aria-label="Bloquear">🛡️</button><button id="cqcD" aria-label="Esquivar">💨</button><button id="cqcAim" aria-label="Apuntar">🎯</button><button id="cqcFire" aria-label="Disparar">🔫</button></div><div class="btn rc" id="cL" role="button" aria-label="Girar izquierda">◀</div><div class="btn rc" id="cR" role="button" aria-label="Girar derecha">▶</div><div class="btn rc" id="cA" role="button" aria-label="Acelerar">Acelerar</div><div class="btn rc" id="cB" role="button" aria-label="Frenar">Frenar</div><div class="btn rc" id="cK" role="button" aria-label="Encender motor">🔑</div><div class="btn rc" id="cU" role="button" aria-label="Subir marcha">▲</div><div class="btn rc" id="cD" role="button" aria-label="Bajar marcha">▼</div><div class="btn rc" id="cH" role="button" aria-label="Tocar bocina">📢</div>
@@ -12,14 +13,14 @@
 <div id="scrim" hidden></div>
 <div id="dlg" role="dialog" aria-modal="true" hidden><div id="pbar"><span id="pnet">CERO-TEL 4G</span><span id="pclk"></span></div><div id="dh"><div id="dt"></div><button id="dx" type="button" aria-label="Cerrar">✕</button></div><div id="tabs" hidden></div><div id="dbody"><canvas id="mm" width="280" height="280" hidden></canvas><div id="dm"></div><div id="dv" hidden></div></div><div id="do"></div></div>
 <div id="pie" hidden><div id="pieChip" hidden></div><div id="pieHub" role="button" aria-label="Cerrar menú"><b id="pieIc"></b><span id="pieNm"></span></div><div id="pieRing"></div></div><div id="sub" hidden></div>
-<script src="js/01-state.js?v=47"></script>
+<script src="js/01-state.js?v=50"></script>
 <script src="js/02-world.js?v=47"></script>
-<script src="js/03-systems.js?v=47"></script>
-<script src="js/04-floors.js?v=47"></script>
+<script src="js/03-systems.js?v=48"></script>
+<script src="js/04-floors.js?v=51"></script>
 <script src="js/05-city.js?v=47"></script>
-<script src="js/06-ui.js?v=47"></script>
-<script src="js/07-render.js?v=47"></script>
-<script src="js/08-main.js?v=47"></script>
+<script src="js/06-ui.js?v=50"></script>
+<script src="js/07-render.js?v=56"></script>
+<script src="js/08-main.js?v=51"></script>
 <script src="js/09-missions.js?v=47"></script>
 <script src="js/10-huella.js?v=47"></script>
 <script src="js/11-eco.js?v=47"></script>
@@ -28,22 +29,28 @@
 <script src="js/14-life-craft.js?v=47"></script>
 <script src="js/15-nightlife-env.js?v=47"></script>
 <script src="js/16-education.js?v=47"></script>
-<script src="js/17-life-network.js?v=47"></script>
+<script src="js/17-life-network.js?v=50"></script>
 <script src="js/18-business-ecosystem.js?v=47"></script>
 <script src="js/19-criminal-ecosystem.js?v=47"></script>
 <script src="js/20-home-system.js?v=47"></script>
 <script src="js/21-interior-world.js?v=47"></script>
-<script src="js/22-vehicles-world.js?v=47"></script>
+<script src="js/22-vehicles-world.js?v=48"></script>
 <script src="js/23-audio-world.js?v=47"></script>
 <script src="js/24-npc-coherence.js?v=47"></script>
 <script src="js/25-combat-weapons.js?v=47"></script>
 <script src="js/26-physical-life.js?v=47"></script>
 <script src="js/27-spatial-director.js?v=47"></script>
 <script src="js/28-world-expansion.js?v=47"></script>
-<script src="js/29-expansion-life.js?v=47"></script>
+<script src="js/29-expansion-life.js?v=48"></script>
 <script src="js/30-infra-economy.js?v=47"></script>
-<script src="js/31-objects-3d.js?v=47"></script>
-<script src="js/32-npc-mind.js?v=47"></script>
+<script src="js/31-objects-3d.js?v=48"></script>
+<script src="js/32-npc-mind.js?v=54"></script>
 <script src="js/33-info-institutions.js?v=47"></script>
 <script src="js/34-caribbean-life.js?v=47"></script>
+<script src="js/36-model-editor-data.js?v=1"></script>
+<script src="js/37-model-editor-runtime.js?v=2"></script>
+<script src="js/39-npc-settlements.js?v=1"></script>
+<script src="js/40-npc-transport.js?v=1"></script>
+<script src="js/41-npc-public-services.js?v=1"></script>
+<script src="js/42-night-food-stalls.js?v=5"></script>
 </body></html>

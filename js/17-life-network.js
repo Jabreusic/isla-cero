@@ -14,6 +14,33 @@ const LIFE_POOLS={
   secrets:['Tiene una deuda escondida que nadie en su familia conoce','Está buscando mudarse de distrito sin avisar','Guarda resentimiento por una traición laboral pasada','Escribió una denuncia anónima contra el Consorcio','Aún recuerda a una expareja del puerto','Ahorra efectivo escondido porque no confía en los bancos']
 };
 
+const LIFE_NPC_PROFILES={
+  'Doña Rosa':{job:'Comerciante / Dueña de colmado',econ:'Variable según ventas y fiados',eduLvl:'Técnica práctica',aspiration:'Mantener el colmado vivo sin depender de Mikey',speech:'amable y pausado',secret:'Registra la protección y el fiado en una libreta separada',traits:{warmth:88,generous:82,gossip:74}},
+  'Chino, mecánico':{job:'Mecánico y jefe de taller',econ:'Ingreso estable, gasto constante en repuestos',eduLvl:'Técnica práctica',aspiration:'Abrir un taller propio más grande en la carretera',speech:'directo y callejero',secret:'Puede reparar motores que oficialmente ya no tienen piezas',traits:{curious:72,practical:82}},
+  'Mikey':{job:'Cobranza informal y control de protección',econ:'Ingreso irregular en efectivo',eduLvl:'Básica / Bachillerato',aspiration:'Dominar el cobro de toda la zona sur',speech:'cortante y reservado',secret:'Debe una suma mayor a un intermediario del puerto',traits:{distrust:88,impulsive:67,grudging:82}},
+  'Yeyo, ambulante':{job:'Vendedor ambulante e informante callejero',econ:'Ajustada al día a día',eduLvl:'Básica / Bachillerato',aspiration:'Montar un puesto fijo sin pagarle a la calle',speech:'expresivo y bromista',secret:'Cobra comisión por pasar datos útiles a varias personas',traits:{extro:88,gossip:92,humor:90}},
+  'Vecina Carmen':{job:'Vecina, mediadora comunitaria y mensajera',econ:'Modesta con ahorros ocultos',eduLvl:'Básica / Bachillerato',aspiration:'Que el barrio tenga una red solidaria propia',speech:'amable y pausado',secret:'Guarda copias de documentos que podrían comprometer a varios vecinos',traits:{warmth:94,gossip:96,generous:78}},
+  'Sofía, periodista':{job:'Periodista independiente',econ:'Ingreso variable por publicaciones',eduLvl:'Universitario',aspiration:'Publicar una investigación que derrumbe al Consorcio',speech:'formal y medido',secret:'Una fuente dentro del Consorcio conoce su identidad',traits:{curious:96,ambitious:90,distrust:72}},
+  'Lic. Vargas':{job:'Abogado y gestor de favores',econ:'Estable (clase media-alta)',eduLvl:'Universitario',aspiration:'Convertirse en abogado oficial de las grandes empresas',speech:'sarcástico e ingenioso',secret:'Cobra por limpiar expedientes que sabe que deberían existir',traits:{distrust:82,grudging:74,impulsive:28}},
+  'Mateo, sindicalista':{job:'Organizador sindical portuario',econ:'Ingreso sindical modesto',eduLvl:'Universitario / Técnico',aspiration:'Lograr un contrato seguro para todos los estibadores',speech:'directo y callejero',secret:'Tiene una grabación privada de una reunión patronal',traits:{ambitious:88,warmth:76,curious:84}},
+  'El Capitán':{job:'Capitán de carga portuaria',econ:'Ingreso alto con costos ocultos',eduLvl:'Técnica práctica',aspiration:'Controlar rutas marítimas sin quedar registrado',speech:'cortante y reservado',secret:'Algunos contenedores llevan mercancía distinta al manifiesto',traits:{distrust:92,impulsive:44}},
+  'Camila, hotel':{job:'Recepcionista y coordinadora de turnos',econ:'Modesta, con propinas variables',eduLvl:'Técnico',aspiration:'Ahorrar para estudiar administración hotelera',speech:'amable y pausado',secret:'Sabe quién filtra datos de huéspedes VIP',traits:{warmth:81,curious:74,ambitious:78}},
+  'Turista Leo':{job:'Turista extranjero',econ:'Holgada por viaje',eduLvl:'Universitario',aspiration:'Encontrar una historia auténtica que llevar a sus redes',speech:'expresivo y bromista',secret:'La isla no es su primer destino clandestino',traits:{extro:90,curious:88,impulsive:70}},
+  'Inquilino Pablo':{job:'Estudiante e inquilino',econ:'Ajustada a becas y trabajos ocasionales',eduLvl:'Bachillerato técnico',aspiration:'Terminar estudios técnicos sin perder su cuarto',speech:'amable y pausado',secret:'Esconde dinero para mudarse si vuelve el apagón',traits:{shy:68,curious:82,ambitious:74}},
+  'Ing. Morales':{job:'Ingeniero de infraestructura del Consorcio',econ:'Estable (clase media-alta)',eduLvl:'Universitario',aspiration:'Mantener el sistema eléctrico sin asumir más riesgos',speech:'formal y medido',secret:'Conoce qué subestaciones reciben mantenimiento real',traits:{distrust:79,curious:70,ambitious:67}},
+  'Huésped VIP':{job:'Empresario turístico extranjero',econ:'Holgada',eduLvl:'Universitario',aspiration:'Identificar una oportunidad de inversión en la isla',speech:'formal y medido',secret:'Viaja acompañado de intereses que no declaró',traits:{distrust:58,ambitious:91,impulsive:35}},
+  'Mozo Andrés':{job:'Mozo de hotel',econ:'Modesta; paga alquiler por turnos',eduLvl:'Bachillerato',aspiration:'Volverse jefe de servicio sin entregar propinas a gerencia',speech:'cortante y reservado',secret:'Conoce habitaciones que usan empresarios para reuniones secretas',traits:{warmth:63,shy:48,gossip:72}},
+  'Preso Ramón':{job:'Motoconchero detenido por multas',econ:'Sin ingreso mientras permanezca preso',eduLvl:'Básica / Bachillerato',aspiration:'Recuperar la moto y pagar la deuda sin venderla',speech:'sarcástico e ingenioso',secret:'Tiene un testigo que vio manipular su licencia',traits:{grudging:76,impulsive:58,generous:48}},
+  'Enfermero Luis':{job:'Enfermero de turno',econ:'Estable, pero con facturas médicas personales',eduLvl:'Técnico universitario',aspiration:'Trabajar en una clínica sin listas de espera',speech:'amable y pausado',secret:'Se niega a cobrar suministros a vecinos que conoce',traits:{warmth:88,generous:74,shy:45}},
+  'Alcalde Don Aurelio':{job:'Alcalde de Isla Cero',econ:'Alta y opaca',eduLvl:'Universitario',aspiration:'Posicionar a la isla como zona segura para inversión',speech:'formal y medido',secret:'Las obras fantasma tienen cuentas destinadas a su campaña',traits:{distrust:86,ambitious:96,grudging:82}},
+  'Contratista Tapia':{job:'Contratista público',econ:'Alta y irregular',eduLvl:'Técnica práctica',aspiration:'Volver a ganar cada licitación municipal',speech:'sarcástico e ingenioso',secret:'Paga más por silenciar que por construir',traits:{distrust:83,impulsive:43,grudging:68}},
+  'Administradora Lucía':{job:'Administradora de edificios',econ:'Estable (clase media)',eduLvl:'Técnico administrativo',aspiration:'Convertirse en propietaria de varios inmuebles',speech:'formal y medido',secret:'Conoce quién alquila habitaciones con contratos falsos',traits:{distrust:74,curious:66,ambitious:85}}
+};
+const LIFE_ECON_FAMILY_GROUPS=[
+  ['Doña Rosa','Doña Milagros']
+];
+let LIFE_ECON_GROUP_CACHE=null;
+
 const LIFE_NEWS_CATS={
   local:'📍 Local',nacional:'🇩🇴 Nacional',economia:'💵 Economía',politica:'🏛️ Política',
   seguridad:'🚔 Seguridad',sucesos:'⚡ Sucesos',deportes:'🏀 Deportes',cultura:'🎶 Cultura',empresas:'🏪 Empresas'
@@ -58,7 +85,27 @@ const LIFE={
   // Genera o devuelve el perfil persistente y coherente de un NPC (determinístico por nombre)
   profile(name){
     const l=S.life||(S.life=defaultLife());
-    if(l.profiles[name])return l.profiles[name];
+    const custom=LIFE_NPC_PROFILES[name];
+    if(l.profiles[name]){
+      const existing=l.profiles[name];
+      if(custom){
+        existing.job=custom.job||existing.job;
+        existing.econ=custom.econ||existing.econ;
+        existing.eduLvl=custom.eduLvl||existing.eduLvl;
+        existing.aspiration=custom.aspiration||existing.aspiration;
+        existing.speech=custom.speech||existing.speech;
+        existing.traits=Object.assign({},existing.traits||{},custom.traits||{});
+        existing.tastes=Object.assign({},existing.tastes||{},custom.tastes||{});
+        existing.privateInfo=Object.assign({},existing.privateInfo||{},{
+          secret:custom.secret||existing.privateInfo?.secret,
+          fear:custom.fear||existing.privateInfo?.fear,
+          conflict:custom.conflict||existing.privateInfo?.conflict
+        });
+        if(custom.bio)existing.bio=custom.bio;
+      }
+      if(!existing.economy)existing.economy={arrears:0,householdArrears:0,lastExpenseDay:S.d||1,lastWorkDay:0,workEarnings:0,supportGiven:0,supportReceived:0};
+      return l.profiles[name];
+    }
     const seed=lifeHash('ISLACERO_NPC_'+name);
     const r=lifeRng(seed);
     const pick=arr=>arr[Math.floor(r()*arr.length)];
@@ -117,6 +164,24 @@ const LIFE={
       followers:val(14,isBiz||isStreet?240:120),
       avatarCol:['#e76f51','#2a9d8f','#6366f1','#ec4899','#f59e0b','#06b6d4','#10b981','#8b5cf6'][seed%8]
     };
+    if(custom){
+      Object.assign(prof,{
+        job:custom.job||prof.job,
+        econ:custom.econ||prof.econ,
+        eduLvl:custom.eduLvl||prof.eduLvl,
+        aspiration:custom.aspiration||prof.aspiration,
+        speech:custom.speech||prof.speech,
+        bio:custom.bio||`${custom.job}. ${prof.bio}`
+      });
+      prof.traits=Object.assign({},prof.traits,custom.traits||{});
+      prof.tastes=Object.assign({},prof.tastes,custom.tastes||{});
+      prof.privateInfo=Object.assign({},prof.privateInfo,{
+        secret:custom.secret||prof.privateInfo.secret,
+        fear:custom.fear||prof.privateInfo.fear,
+        conflict:custom.conflict||prof.privateInfo.conflict
+      });
+    }
+    prof.economy={arrears:0,householdArrears:0,lastExpenseDay:S.d||1,lastWorkDay:0,workEarnings:0,supportGiven:0,supportReceived:0};
     l.profiles[name]=prof;
     return prof;
   },
@@ -160,6 +225,8 @@ const LIFE={
         if(ab<-15){rel.aToB.rival=Math.abs(ab);rel.bToA.rival=Math.abs(ba)}
       }
     });
+    LIFE_ECON_GROUP_CACHE=null;
+    this.economicTick(false);
 
     // Grupos de chat comunitarios iniciales
     this.ensureThread('grp_barrio','🏘️ Vecinos de Barrio Sur',true,['Doña Rosa','Vecina Carmen','Chino, mecánico','Don Pancho']);
@@ -179,13 +246,321 @@ const LIFE={
   // ---------- Relaciones Bidireccionales (Jugador↔NPC y NPC↔NPC) ----------
   pairKey(a,b){return a<b?`${a}||${b}`:`${b}||${a}`},
 
+  economicGroups(){
+    const day=S.d||1;
+    if(LIFE_ECON_GROUP_CACHE&&LIFE_ECON_GROUP_CACHE.day===day)return LIFE_ECON_GROUP_CACHE;
+    const names=this.allNpcNames(),parent={};
+    names.forEach(name=>parent[name]=name);
+    const find=name=>{
+      if(parent[name]!==name)parent[name]=find(parent[name]);
+      return parent[name];
+    };
+    const join=(a,b)=>{
+      if(parent[a]!==undefined&&parent[b]!==undefined)parent[find(a)]=find(b);
+    };
+    LIFE_ECON_FAMILY_GROUPS.forEach(group=>{
+      for(let i=1;i<group.length;i++)join(group[0],group[i]);
+    });
+    Object.values(this.ensure().rels).forEach(rel=>{
+      if(rel.tag==='familia')join(rel.a,rel.b);
+    });
+    const byName={},groups={};
+    names.forEach(name=>{
+      const members=groups[find(name)]||(groups[find(name)]=[]);
+      members.push(name);
+    });
+    Object.values(groups).forEach(members=>{
+      members.sort();
+      const householdId=`hogar_${lifeHash(members.join('|')).toString(36)}`;
+      members.forEach(name=>byName[name]={id:householdId,members});
+    });
+    LIFE_ECON_GROUP_CACHE={day,byName};
+    return LIFE_ECON_GROUP_CACHE;
+  },
+
+  liveNpc(name){
+    const all=(typeof NP!=='undefined'?NP:[]).concat(typeof AM!=='undefined'?AM:[]);
+    return all.find(n=>n&&n.n===name&&n.t!=='dog'&&n.L)||null;
+  },
+
+  economicRecord(name){
+    const prof=this.profile(name);
+    if(!prof.economy)prof.economy={arrears:0,householdArrears:0,lastExpenseDay:S.d||1,lastWorkDay:0,workEarnings:0,supportGiven:0,supportReceived:0};
+    const rec=prof.economy;
+    if(!Number.isFinite(rec.arrears))rec.arrears=0;
+    if(!Number.isFinite(rec.householdArrears))rec.householdArrears=0;
+    if(!Number.isFinite(rec.lastExpenseDay))rec.lastExpenseDay=S.d||1;
+    if(!Number.isFinite(rec.lastWorkDay))rec.lastWorkDay=0;
+    if(!Number.isFinite(rec.workEarnings))rec.workEarnings=0;
+    if(!Number.isFinite(rec.supportGiven))rec.supportGiven=0;
+    if(!Number.isFinite(rec.supportReceived))rec.supportReceived=0;
+    return rec;
+  },
+
+  economicCosts(npc){
+    const dependent=npc&&npc.t==='kid';
+    const person=dependent?10:14;
+    return {food:Math.round(person*.55),health:Math.round(person*.2),transport:person-Math.round(person*.55)-Math.round(person*.2),household:10};
+  },
+
+  economicGroupsSnapshot(){
+    const {byName}=this.economicGroups(),groups={};
+    Object.entries(byName).forEach(([name,group])=>{
+      const household=groups[group.id]||(groups[group.id]={id:group.id,members:group.members,cash:0,income:0,expenses:0,arrears:0});
+      const npc=this.liveNpc(name),rec=this.economicRecord(name),cost=this.economicCosts(npc);
+      const cash=npc?Math.max(0,npc.L.m||0):Math.max(0,rec.cash||0);
+      const income=npc&&Number.isFinite(npc.L.inc)?Math.max(0,npc.L.inc*1440):Math.max(18,Math.round(cash*.04));
+      household.cash+=cash;
+      household.income+=income;
+      household.expenses+=cost.food+cost.health+cost.transport;
+      household.arrears=Math.max(household.arrears,rec.householdArrears||0);
+      rec.cash=cash;
+      rec.incomeDaily=Math.round(income);
+      rec.costsDaily=cost.food+cost.health+cost.transport;
+      rec.householdId=group.id;
+      rec.householdMembers=group.members.slice();
+    });
+    Object.values(groups).forEach(household=>{
+      household.expenses+=10;
+      household.net=household.income-household.expenses;
+      household.runway=household.cash/Math.max(1,household.expenses);
+      household.status=this.economicStatusLabel(household);
+    });
+    return groups;
+  },
+
+  economicStatusLabel(household){
+    if(household.net<0&&household.cash<household.expenses)return 'en crisis';
+    if(household.net<0||household.runway<3)return 'ajustado';
+    if(household.net>=household.expenses*.35&&household.runway>=30)return 'holgado';
+    return 'estable';
+  },
+
+  economicStatus(name,npcObj){
+    const rec=this.economicRecord(name),npc=npcObj||this.liveNpc(name),groups=this.economicGroupsSnapshot();
+    const household=groups[rec.householdId]||{id:rec.householdId,members:[name],cash:rec.cash||0,income:rec.incomeDaily||0,expenses:(rec.costsDaily||14)+10,arrears:rec.householdArrears||0,net:0,runway:0,status:'ajustado'};
+    const ownCash=npc?Math.max(0,npc.L.m||0):rec.cash||0;
+    const ownIncome=npc&&Number.isFinite(npc.L.inc)?npc.L.inc*1440:rec.incomeDaily||0;
+    const ownCosts=rec.costsDaily||this.economicCosts(npc).food+this.economicCosts(npc).health+this.economicCosts(npc).transport;
+    const runway=household.cash/Math.max(1,household.expenses);
+    const deficit=Math.max(0,(household.expenses-household.income)/Math.max(1,household.expenses));
+    const surplus=Math.max(0,(household.income-household.expenses)/Math.max(1,household.expenses));
+    const motivation=Math.max(0,Math.min(100,Math.round(18+Math.max(0,12-runway)*4+deficit*55+(household.arrears>0?16:0)-Math.max(0,runway-24)*.8-Math.min(40,surplus*8))));
+    const mode=motivation>=42?'buscar ingresos':household.status==='holgado'?'ahorrar y disfrutar':'cubrir necesidades';
+    return {
+      cash:Math.round(ownCash),income:Math.round(ownIncome),expenses:Math.round(ownCosts),
+      status:household.status,householdId:household.id,members:household.members,
+      householdCash:Math.round(household.cash),householdIncome:Math.round(household.income),
+      householdExpenses:Math.round(household.expenses),householdArrears:Math.round(household.arrears),
+      runway:Math.round(runway*10)/10,motivation,mode,
+      personalNet:Math.round(ownIncome-ownCosts),
+      name:npc&&npc.n||name
+    };
+  },
+
+  economicRelationships(name){
+    const groups=this.economicGroups(),group=groups.byName[name];
+    if(!group)return [];
+    const ties={};
+    group.members.forEach(member=>{
+      if(member!==name)ties[member]={name:member,tag:'familia',trust:0};
+    });
+    Object.values(this.ensure().rels).forEach(rel=>{
+      if(rel.a!==name&&rel.b!==name)return;
+      const other=rel.a===name?rel.b:rel.a;
+      if(other==='Jugador')return;
+      const direction=rel.a===name?rel.aToB:rel.bToA;
+      const family=groups.byName[other]&&groups.byName[other].id===group.id;
+      if(family||direction&&direction.trust>=35){
+        ties[other]={name:other,tag:family?'familia':rel.tag,trust:direction&&direction.trust||0};
+      }
+    });
+    return Object.values(ties).sort((a,b)=>(a.tag==='familia'?-1:0)-(b.tag==='familia'?-1:0)||b.trust-a.trust).slice(0,6);
+  },
+
+  settleEconomicHousehold(household){
+    const due=10+household.arrears;
+    let remaining=due;
+    const members=household.members.map(name=>({name,npc:this.liveNpc(name),rec:this.economicRecord(name)}))
+      .sort((a,b)=>((b.npc&&b.npc.L.m)||0)-((a.npc&&a.npc.L.m)||0));
+    members.forEach(member=>{
+      if(!member.npc||remaining<=0)return;
+      const cash=Math.max(0,member.npc.L.m||0),paid=Math.min(cash,remaining);
+      member.npc.L.m=Math.max(0,cash-paid);
+      remaining-=paid;
+    });
+    const arrears=Math.round(remaining);
+    household.members.forEach(name=>{
+      const rec=this.economicRecord(name);
+      rec.householdArrears=arrears;
+      rec.lastExpenseDay=S.d||1;
+    });
+    household.cash=members.reduce((sum,member)=>sum+(member.npc?Math.max(0,member.npc.L.m||0):member.rec.cash||0),0);
+  },
+
+  supportPoorHouseholds(groups){
+    const households=Object.values(groups).sort((a,b)=>a.cash-a.expenses-(b.cash-b.expenses));
+    households.forEach(target=>{
+      if(target.status!=='en crisis'&&target.status!=='ajustado')return;
+      const candidates=[];
+      target.members.forEach(name=>{
+        Object.values(this.ensure().rels).forEach(rel=>{
+          if(rel.a!==name&&rel.b!==name)return;
+          const other=rel.a===name?rel.b:rel.a;
+          if(other==='Jugador'||target.members.includes(other))return;
+          const direction=rel.a===name?rel.aToB:rel.bToA;
+          if(rel.tag!=='familia'&&(!direction||direction.trust<45||rel.tag==='enemigo'))return;
+          const donor=this.liveNpc(other);
+          if(donor&&donor.L.m>55)candidates.push({other,donor,trust:direction&&direction.trust||0});
+        });
+      });
+      candidates.sort((a,b)=>b.trust-a.trust||b.donor.L.m-a.donor.L.m);
+      const candidate=candidates[0];
+      if(!candidate)return;
+      const amount=Math.min(10,Math.floor(candidate.donor.L.m-40));
+      if(amount<4)return;
+      candidate.donor.L.m-=amount;
+      const recipientName=target.members.slice().sort((a,b)=>((this.liveNpc(a)&&this.liveNpc(a).L.m)||0)-((this.liveNpc(b)&&this.liveNpc(b).L.m)||0))[0];
+      const receiver=this.liveNpc(recipientName);
+      if(receiver)receiver.L.m+=amount;
+      this.economicRecord(candidate.other).supportGiven+=amount;
+      this.economicRecord(recipientName).supportReceived+=amount;
+      this.adjustRel(candidate.other,recipientName,{trust:2,aff:1});
+      if(typeof NPC_MIND!=='undefined'){
+        NPC_MIND.remember(NPC_MIND.getMind(candidate.other,candidate.donor),'ayuda_economica',`Compartí $${amount} con ${recipientName} para los gastos del hogar.`,1,{amount,target:recipientName});
+        NPC_MIND.remember(NPC_MIND.getMind(recipientName,receiver),'ayuda_economica',`${candidate.other} aportó $${amount} para los gastos del hogar.`,1,{amount,source:candidate.other});
+      }
+    });
+  },
+
+  economicTick(settle){
+    const names=this.allNpcNames();
+    names.forEach(name=>this.economicRecord(name));
+    let groups=this.economicGroupsSnapshot();
+    if(settle){
+      Object.values(groups).forEach(household=>{
+        const dueToday=household.members.some(name=>this.economicRecord(name).lastExpenseDay<(S.d||1));
+        if(dueToday)this.settleEconomicHousehold(household);
+      });
+      groups=this.economicGroupsSnapshot();
+      this.supportPoorHouseholds(groups);
+      groups=this.economicGroupsSnapshot();
+    }
+    Object.values(groups).forEach(household=>{
+      household.members.forEach(name=>{
+        const rec=this.economicRecord(name),npc=this.liveNpc(name),cost=this.economicCosts(npc);
+        const status=this.economicStatusLabel(household);
+        const runway=household.cash/Math.max(1,household.expenses);
+        const deficit=Math.max(0,(household.expenses-household.income)/Math.max(1,household.expenses));
+        rec.status=status;
+        const surplus=Math.max(0,(household.income-household.expenses)/Math.max(1,household.expenses));
+        rec.motivation=Math.max(0,Math.min(100,Math.round(18+Math.max(0,12-runway)*4+deficit*55+(household.arrears>0?16:0)-Math.max(0,runway-24)*.8-Math.min(40,surplus*8))));
+        rec.mode=rec.motivation>=42?'buscar ingresos':status==='holgado'?'ahorrar y disfrutar':'cubrir necesidades';
+        rec.householdIncome=Math.round(household.income);
+        rec.householdExpenses=Math.round(household.expenses);
+        rec.householdCash=Math.round(household.cash);
+        rec.costBreakdown={food:cost.food,health:cost.health,transport:cost.transport};
+      });
+    });
+    LIFE_ECON_GROUP_CACHE=null;
+  },
+
+  economicWorkAllowed(name){
+    return this.economicRecord(name).lastWorkDay!==(S.d||1);
+  },
+
+  economicWorkplace(npc){
+    const pos=typeof pp==='function'?pp(npc):[npc.hx||0,npc.hz||0];
+    const district=typeof distAt==='function'?distAt(pos[0],pos[1]):'barrio';
+    const buildings=typeof B!=='undefined'?B.filter(b=>b&&b.int&&(typeof bldClosed!=='function'||!bldClosed(b))):[];
+    const candidates=buildings.filter(b=>typeof distAt!=='function'||distAt(b.x,b.z)===district);
+    candidates.sort((a,b)=>Math.hypot(a.x-pos[0],a.z-pos[1])-Math.hypot(b.x-pos[0],b.z-pos[1]));
+    const b=candidates[0]||buildings[0];
+    return b?{x:b.x,z:b.z+b.d/2+1.6,placeName:b.n}: {x:npc.hx||pos[0],z:npc.hz||pos[1],placeName:'un trabajo temporal'};
+  },
+
+  beginEconomicShift(name){
+    const rec=this.economicRecord(name);
+    if(rec.lastWorkDay===(S.d||1))return false;
+    rec.lastWorkDay=S.d||1;
+    return true;
+  },
+
+  finishEconomicShift(name,amount){
+    const rec=this.economicRecord(name),npc=this.liveNpc(name);
+    if(npc){
+      npc.L.m=Math.max(0,(npc.L.m||0)+amount);
+      npc.L.e=Math.max(0,npc.L.e-10);
+      npc.L.fun=Math.max(0,npc.L.fun-8);
+      npc.L.social=Math.max(0,npc.L.social-4);
+    }
+    rec.workEarnings+=amount;
+    rec.cash=npc?Math.max(0,npc.L.m||0):rec.cash||0;
+  },
+
   getRel(a,b){
     const l=this.ensure(),k=this.pairKey(a,b);
     if(!l.rels[k]){
       const mk=()=>({know:0,aff:0,trust:0,respect:0,attract:0,rival:0,resent:0,admire:0,debt:0});
       l.rels[k]={a:a<b?a:b,b:a<b?b:a,aToB:mk(),bToA:mk(),tag:'desconocido',sinceD:S.d};
     }
+    if(a==='Jugador'||b==='Jugador'){
+      const name=a==='Jugador'?b:a,rel=l.rels[k],side=rel.a==='Jugador'?rel.aToB:rel.bToA;
+      if(side.aff===0&&side.know===0&&Number.isFinite(S.rel&&S.rel[name])&&S.rel[name]!==0){
+        side.aff=clamp(S.rel[name],-100,100);
+      }
+    }
     return l.rels[k];
+  },
+
+  playerAffinity(name){
+    return this.relSide('Jugador',name).aff;
+  },
+
+  syncLegacyRelationship(name){
+    const affinity=this.playerAffinity(name);
+    S.rel[name]=affinity;
+    if(!S.social)return affinity;
+    if(affinity<=-20){
+      if(!S.social.enemies.includes(name))S.social.enemies.push(name);
+      S.social.allies=S.social.allies.filter(item=>item!==name);
+      if(S.social.partner===name)S.social.partner='';
+    }else if(affinity>-10){
+      S.social.enemies=S.social.enemies.filter(item=>item!==name);
+    }
+    return affinity;
+  },
+
+  transferItem(npcName,itemId,mode){
+    const npc=(typeof NP!=='undefined'?NP:[]).concat(typeof AM!=='undefined'?AM:[])
+      .find(actor=>actor&&actor.n===npcName&&actor.L&&actor.t!=='dog');
+    const item=typeof ITEMS!=='undefined'?ITEMS[itemId]:null;
+    const inventoryIndex=S.inv.indexOf(itemId);
+    if(!npc||!item||inventoryIndex<0)return 'No puedes hacer esa transferencia.';
+    if(isEnemy(npcName))return `${npcName} no acepta intercambios mientras siga enemistado contigo.`;
+    const mind=typeof NPC_MIND!=='undefined'?NPC_MIND.getMind(npcName,npc):null;
+    if(!mind)return 'No se pudo registrar la transferencia.';
+    mind.inventory=Array.isArray(mind.inventory)?mind.inventory:[];
+    const value=Math.max(1,Math.floor((Number(item.c)||1)*.65));
+    if(mode!=='gift'&&mode!=='sell')return 'Tipo de transferencia no válido.';
+    if(mode==='sell'&&(!Number.isFinite(npc.L.m)||npc.L.m<value))return `${npcName} no tiene suficiente dinero para pagar $${value}.`;
+    S.inv.splice(inventoryIndex,1);
+    mind.inventory.push(itemId);
+    if(mode==='sell'){
+      npc.L.m-=value;
+      mind.money=npc.L.m;
+      S.m+=value;
+      this.onPlayerAction('trade',npcName,`Vendiste ${item.n} a ${npcName} por $${value}.`);
+    }else{
+      this.onPlayerAction('gift_item',npcName,`Le regalaste ${item.n} a ${npcName}.`);
+    }
+    if(typeof NPC_MIND!=='undefined'){
+      NPC_MIND.remember(mind,mode==='sell'?'compra':'regalo',`${mode==='sell'?'Compré':'Recibí'} ${item.n} ${mode==='sell'?'por $'+value:'como regalo'}.`,1,{itemId});
+    }
+    save();
+    return mode==='sell'
+      ?`Le vendiste ${item.n} a ${npcName} por $${value}.`
+      :`${npcName} recibió ${item.n} como regalo.`;
   },
 
   // Vista direccional desde `from` hacia `to`
@@ -205,14 +580,10 @@ const LIFE={
     });
     if(newTag)r.tag=newTag;
     else this.recomputeTag(r);
-    // Sincronizar con S.rel si involucra al jugador
+    // Mantener los campos legados como proyección de la relación canónica.
     if(from==='Jugador'||to==='Jugador'){
       const other=from==='Jugador'?to:from;
-      const npcToP=this.relSide(other,'Jugador');
-      if(typeof S.rel[other]==='number'){
-        const blend=Math.round((npcToP.aff+npcToP.trust)/2);
-        if(Math.abs(blend-S.rel[other])>8)S.rel[other]=clamp(Math.round((S.rel[other]+blend)/2),-100,100);
-      }
+      this.syncLegacyRelationship(other);
     }
     return r;
   },
@@ -232,6 +603,16 @@ const LIFE={
     const l=this.ensure();
     if(!l.knowledge[name])l.knowledge[name]={level:0,revealed:[],misconceptions:[],lastTalkD:0};
     return l.knowledge[name];
+  },
+
+  canProgressSocial(name,kind,minutes){
+    const knowledge=this.getKnowledge(name);
+    const now=((S.d||1)-1)*1440+(S.t||0);
+    knowledge.lastSocialProgress=knowledge.lastSocialProgress||{};
+    const last=knowledge.lastSocialProgress[kind];
+    if(Number.isFinite(last)&&now-last<(minutes||15))return false;
+    knowledge.lastSocialProgress[kind]=now;
+    return true;
   },
 
   revealClue(name,amount,source){
@@ -549,12 +930,20 @@ const LIFE={
   // ---------- Vida Social Autónoma (NPC ↔ NPC sin intervención del jugador) ----------
   autonomousSocialStep(){
     const l=this.ensure(),names=this.allNpcNames();
-    if(names.length<4)return;
+    const active=(typeof NP!=='undefined'?NP:[]).concat(typeof AM!=='undefined'?AM:[])
+      .filter(n=>n&&n.n&&n.t!=='dog'&&n.vis&&!n.sleepTask&&n.L&&!(n.clerk&&n.L.gl));
+    const nearbyPairs=[];
+    for(let i=0;i<active.length;i++){
+      for(let j=i+1;j<active.length;j++){
+        const a=active[i],b=active[j],pa=typeof pp==='function'?pp(a):[a.x||0,a.z||0],
+          pb=typeof pp==='function'?pp(b):[b.x||0,b.z||0];
+        if(Math.hypot(pa[0]-pb[0],pa[1]-pb[1])<=10)nearbyPairs.push([a.n,b.n]);
+      }
+    }
     // 1. Amistad o cercanía espontánea entre dos vecinos con gustos/barrio afines
-    for(let tries=0;tries<4;tries++){
-      const a=names[Math.floor(Math.random()*names.length)];
-      const b=names[Math.floor(Math.random()*names.length)];
-      if(a===b)continue;
+    for(let tries=0;tries<Math.min(4,nearbyPairs.length);tries++){
+      if(!nearbyPairs.length)break;
+      const [a,b]=nearbyPairs[Math.floor(Math.random()*nearbyPairs.length)];
       const pa=this.profile(a),pb=this.profile(b),rel=this.getRel(a,b);
       const compat=(pa.tastes.music===pb.tastes.music?25:0)+(pa.tastes.place===pb.tastes.place?20:0)+(pa.traits.warmth+pb.traits.warmth)/5;
       if(compat>=28&&rel.tag!=='enemigo'){
@@ -567,11 +956,10 @@ const LIFE={
     }
     // 2. Posible fricción o discusión entre dos NPCs (impulsivos o rivales)
     if(Math.random()<.55){
-      const imp=names.filter(n=>this.profile(n).traits.impulsive>=45);
-      if(imp.length>=2){
-        const a=imp[Math.floor(Math.random()*imp.length)];
-        const b=imp.find(x=>x!==a);
-        if(b){
+      const impulsivePairs=nearbyPairs.filter(([a,b])=>
+        this.profile(a).traits.impulsive>=45&&this.profile(b).traits.impulsive>=45);
+      if(impulsivePairs.length){
+        const [a,b]=impulsivePairs[Math.floor(Math.random()*impulsivePairs.length)];
           const rel=this.getRel(a,b);
           if(rel.tag!=='familia'){
             this.adjustRel(a,b,{know:10,aff:-24,rival:22,resent:20});
@@ -579,7 +967,6 @@ const LIFE={
             this.addMemory('discusion',[a,b],`${a} y ${b} tuvieron una discusión fuerte en público.`,3,-55,[a,b]);
             this.startRumor(a,b,`${a} y ${b} discutieron fuerte frente a varios vecinos`, -1, 'barrio', [a,b]);
           }
-        }
       }
     }
     // 3. Publicaciones autónomas en CeroRed (2–3 NPCs activos por día)
@@ -605,12 +992,35 @@ const LIFE={
     const l=this.ensure();
     if(!npcName||npcName==='Jugador')return;
     this.profile(npcName);
-    if(kind==='help'||kind==='gift'){
+    if(kind==='help'||kind==='gift'||kind==='gift_item'){
       this.adjustRel(npcName,'Jugador',{know:8,aff:12,trust:10,respect:6});
       this.adjustRel('Jugador',npcName,{know:8,aff:8,trust:8});
       this.addMemory('favor',[npcName,'Jugador'],context||`Ayudaste a ${npcName} cuando lo necesitaba.`,4,65,[npcName,'Jugador']);
       this.revealClue(npcName,12,'favor');
       this.addRep('barrio',2);
+    }else if(kind==='trade'){
+      this.adjustRel(npcName,'Jugador',{know:2,aff:1});
+      this.adjustRel('Jugador',npcName,{know:2,aff:1});
+    }else if(kind==='apology'){
+      const rel=this.getRel(npcName,'Jugador');
+      rel.aToB.aff=Math.max(rel.aToB.aff,-9);
+      rel.bToA.aff=Math.max(rel.bToA.aff,-9);
+      rel.aToB.trust=Math.max(rel.aToB.trust,10);
+      rel.bToA.trust=Math.max(rel.bToA.trust,10);
+      rel.aToB.rival=rel.bToA.rival=0;
+      rel.aToB.resent=rel.bToA.resent=0;
+      rel.aToB.know=Math.max(rel.aToB.know,15);
+      rel.bToA.know=Math.max(rel.bToA.know,15);
+      this.recomputeTag(rel);
+      this.syncLegacyRelationship(npcName);
+      this.addMemory('reconciliacion',[npcName,'Jugador'],context||`Te disculpaste con ${npcName} y trataste de reparar la relación.`,3,35,[npcName,'Jugador']);
+      this.addRep('barrio',1);
+    }else if(kind==='greet'){
+      const first=!S.met[npcName];
+      this.adjustRel(npcName,'Jugador',{know:first?8:2,aff:first?4:1,trust:1});
+      this.adjustRel('Jugador',npcName,{know:first?8:2,aff:first?4:1});
+      S.met[npcName]=1;
+      if(first){this.addRep('barrio',1);this.revealClue(npcName,8,'saludo')}
     }else if(kind==='argue'||kind==='threat'||kind==='fight'){
       this.adjustRel(npcName,'Jugador',{know:10,aff:-28,trust:-25,rival:26,resent:30});
       this.adjustRel('Jugador',npcName,{know:10,aff:-20,rival:20});
@@ -624,53 +1034,123 @@ const LIFE={
       this.revealClue(npcName,18,'salida');
       this.addRep('amigos',3);
     }
+    if(typeof NPC_MIND!=='undefined'){
+      const npc=(typeof NP!=='undefined'?NP.find(n=>n.n===npcName):null)||(typeof AM!=='undefined'?AM.find(n=>n.n===npcName):null)||{n:npcName};
+      const effect=(kind==='help'||kind==='gift'||kind==='gift_item'||kind==='date'||kind==='hangout'||kind==='apology')?'benefit':
+        (kind==='fight'||kind==='damage')?'damage':
+        (kind==='argue'||kind==='threat')?'harm':'neutral';
+      const amount=(effect==='damage'?kind==='fight'?18:0:effect==='benefit'?1:0);
+      let cameraOn=false;
+      if(npc.bldId&&typeof camActive==='function')cameraOn=camActive(npc.bldId);
+      NPC_MIND.recordPlayerAction(npcName,npc,{
+        action:kind,
+        effect,
+        detail:context||`${kind==='help'||kind==='gift'?'La acción te benefició':effect==='harm'||effect==='damage'?'La acción te perjudicó':'Fue una acción neutral'}.`,
+        amount,
+        cameraRelevant:!!npc.bldId||cameraOn,
+        cameraOn
+      });
+    }
     save();
   },
 
   // ---------- Conversación Contextual No Repetitiva ----------
-  converse(npc){
+  converse(npc,topic){
     const name=npc.n,pr=this.profile(name),kn=this.getKnowledge(name);
     const rel=this.relSide(name,'Jugador');
     const mems=this.memoriesFor(name,'Jugador');
-    const h=S.t/60,dn=DINFO[distAt(pl.x,pl.z)]?.n||'la isla';
-    const greet=h<12?'Buenos días':h<19?'Buenas tardes':'Buenas noches';
+    const position=typeof pp==='function'?pp(npc):[npc.x||0,npc.z||0];
+    const district=DINFO[distAt(position[0],position[1])]?.n||'la isla';
+    const hour=S.t/60;
+    const greet=hour<12?'Buen día':hour<19?'Buenas tardes':'Buenas noches';
+    const topics=['barrio','trabajo','musica','comida','familia','planes'];
+    const selectedTopic=topics.includes(topic)?topic:'general';
+    const knownRumor=this.ensure().rumors.find(r=>r.knownBy.includes(name));
 
-    // Registrar interacción y descubrimiento progresivo
-    S.met[name]=1;
-    this.adjustRel(name,'Jugador',{know:6,aff:rel.aff<-20?0:3});
-    this.adjustRel('Jugador',name,{know:6});
-    const clue=this.revealClue(name,10,'conversación');
+    const canProgress=this.canProgressSocial(name,'conversación',15);
+    let clue=null;
+    if(canProgress){
+      S.met[name]=1;
+      this.adjustRel(name,'Jugador',{know:6,aff:rel.aff<-20?0:3});
+      this.adjustRel('Jugador',name,{know:6});
+      clue=this.revealClue(name,10,'conversación');
+    }
 
-    // Construir respuesta contextual (evitando repetir la última frase)
-    const lines=[];
+    const contextual=[];
     if(typeof NPC_MIND!=='undefined'){
-      const ctxLine=NPC_MIND.contextualDialogue(npc);
-      if(ctxLine)lines.push(ctxLine);
+      const line=NPC_MIND.contextualDialogue(npc);
+      if(line){
+        const start=line.indexOf('«'),end=line.lastIndexOf('»');
+        contextual.push(start>=0&&end>start?line.slice(start+1,end):line);
+      }
     }
     if(mems.length&&mems[0].importance>=3){
-      const m=mems[0];
-      if(m.emotion>20)lines.push(`${greet}. Todavía me acuerdo del día ${m.d} cuando me echaste la mano (${m.context}). Eso no se olvida.`);
-      else if(m.emotion<-20)lines.push(`No creas que olvidé lo del día ${m.d}: ${m.context}. Conmigo anda suave.`);
+      const memory=mems[0];
+      if(memory.emotion>20)contextual.push(`Todavía me acuerdo de cuando me echaste la mano (${memory.context}). Eso no se olvida.`);
+      else if(memory.emotion<-20)contextual.push(`No creas que olvidé lo que pasó: ${memory.context}.`);
     }
-    if(kn.level<20){
-      lines.push(`${greet}, vecino/a. Por aquí en ${dn} todo el mundo anda corriendo. (${pr.speech}).`);
-    }else if(kn.level<50){
-      lines.push(`Oye, ya que nos vemos seguido: a mí me despeja la mente ${pr.tastes.hobby.toLowerCase()} y escuchar ${pr.tastes.music}.`);
-    }else if(kn.level<80){
-      lines.push(`Te digo la verdad porque ya hay confianza: ${pr.econ}. Mi meta es ${pr.aspiration.toLowerCase()}.`);
+
+    const style=pr.speech==='formal y medido'
+      ?'Buenas, ¿cómo marcha todo?'
+      :pr.speech==='cortante y reservado'
+        ?'Dime, ¿qué lo qué?'
+        :pr.traits.humor>=75
+          ?'¡Qué lo qué! ¿Y ese coro?'
+          :pr.traits.warmth>=75
+            ?'¡Dime, qué bueno verte!'
+            :'Oye, ¿cómo va la cosa?';
+    const responses={
+      barrio:[
+        `${style} Por ${district} la gente está fajada, pero siempre aparece quien resuelva. ¿Qué se comenta por tu lado?`,
+        `La vuelta por ${district} sigue igual: mucho movimiento y poco descanso. Hay que apoyarse entre vecinos, ¿tú sabes?`
+      ],
+      trabajo:[
+        `${style} Yo ando en lo mío como ${pr.job.toLowerCase()}. La cosa es trabajar y que el dinero rinda, porque todo está caro.`,
+        `Aquí uno se busca la vuelta con ${pr.job.toLowerCase()}. Si sale un turno bueno, hay que aprovecharlo; no se puede vivir de bulto.`
+      ],
+      musica:[
+        `${style} Ponme ${pr.tastes.music} y ya cambia el ambiente. Si se arma un coro tranquilo, me apunto.`,
+        `Cuando termino lo mío, me despejo con ${pr.tastes.music.toLowerCase()} y ${pr.tastes.hobby.toLowerCase()}. Un chin de música ayuda pila.`
+      ],
+      comida:[
+        `${style} A mí me gusta ${pr.tastes.food.toLowerCase()}. Con buen sazón y una fría, uno queda jevi.`,
+        `Si aparece ${pr.tastes.food.toLowerCase()}, guarda un chin pa' mí. En esta isla siempre hay alguien inventando algo rico.`
+      ],
+      familia:[
+        rel.trust>=25
+          ?`${style} La familia y la gente cercana son quienes aparecen cuando la cosa se pone fea. Yo trato de cuidar ese vínculo.`
+          :`${style} La familia es un tema serio; prefiero coger confianza antes de hablar mucho de eso. ¿Y tú, tienes gente cerca?`,
+        rel.trust>=25
+          ?`Uno aprende a valorar a los suyos, aunque a veces haya diferencias. Lo importante es hablar claro y no dejar que el orgullo mande.`
+          :`Hay cosas personales que no se cuentan de una vez, tú sabes. Vamos hablando y después habrá más confianza.`
+      ],
+      planes:[
+        rel.trust>=20
+          ?`${style} Si todo sale bien, quiero ${pr.aspiration.toLowerCase()}. Paso a paso, sin vender sueños de humo.`
+          :`${style} Uno siempre tiene sus planes, pero primero hay que resolver el día a día. ¿Qué te gustaría lograr a ti?`,
+        `A mí me gustaría ${pr.aspiration.toLowerCase()}. Está difícil, pero quedándose quieto no se llega a ningún lado.`
+      ]
+    };
+
+    let lines;
+    if(selectedTopic==='general'){
+      lines=contextual.slice();
+      if(kn.level<20)lines.push(`${greet}, vecino/a. Por aquí en ${district} todo el mundo anda corriendo. (${pr.speech}).`);
+      else if(kn.level<50)lines.push(`${style} A mí me despeja la mente ${pr.tastes.hobby.toLowerCase()} y escuchar ${pr.tastes.music}.`);
+      else if(kn.level<80)lines.push(`${style} Te cuento: ${pr.econ}. Mi meta es ${pr.aspiration.toLowerCase()}.`);
+      else lines.push(`${style} Entre tú y yo, sin que salga de aquí: ${pr.privateInfo.secret}. Confío en que lo guardes.`);
+      if(knownRumor)lines.push(`Por cierto, ¿escuchaste? ${knownRumor.currentText}`);
     }else{
-      lines.push(`Entre tú y yo, sin que salga de aquí: ${pr.privateInfo.secret}. Confío en que lo guardes.`);
+      lines=responses[selectedTopic].slice();
+      if(selectedTopic==='trabajo'&&rel.trust>=20)lines.push(`Te hablo claro: ${pr.econ}. Uno hace malabares pa' que alcance.`);
+      if(selectedTopic==='planes'&&rel.trust>=40)lines.push(`No te voy a vender sueños: ${pr.aspiration}. Ojalá se dé, pero hay que meter mano.`);
     }
-    // Rumor que este NPC conoce
-    const l=this.ensure();
-    const myRum=l.rumors.find(r=>r.knownBy.includes(name));
-    if(myRum)lines.push(`Por cierto, ¿escuchaste? ${myRum.currentText}`);
 
-    const filt=lines.filter(x=>x!==npc._lastLifeSay);
-    const pick=(filt.length?filt:lines)[Math.floor(Math.random()*(filt.length?filt.length:lines.length))];
-    npc._lastLifeSay=pick;
-
-    return `${name} (${this.getRel(name,'Jugador').tag} · Conocimiento ${kn.level}%):\n«${pick}»${clue?`\n\n🔍 Descubriste sobre ${name}: ${clue.txt}.`:''}`;
+    const freshLines=lines.filter(line=>line!==npc._lastLifeSay);
+    const response=(freshLines.length?freshLines:lines)[Math.floor(Math.random()*(freshLines.length?freshLines.length:lines.length))];
+    npc._lastLifeSay=response;
+    const topicLabel=selectedTopic==='general'?'':` · ${selectedTopic==='musica'?'música':selectedTopic}`;
+    return `${name} (${this.getRel(name,'Jugador').tag} · Conocimiento ${kn.level}%${topicLabel}):\n«${response}»${clue?`\n\n🔍 Descubriste sobre ${name}: ${clue.txt}.`:''}`;
   },
 
   // Tick diario y horario (ligero, basado en eventos — nunca por fotograma!)
@@ -678,6 +1158,7 @@ const LIFE={
     const l=this.ensure();
     if(l.lastDailyD===S.d)return;
     l.lastDailyD=S.d;
+    this.economicTick(true);
     this.propagateRumors();
     this.autonomousSocialStep();
     this.syncWorldNews();
@@ -700,6 +1181,8 @@ const LIFE={
 
     if(curTab==='perfil'&&targetNpc){
       const pr=this.profile(targetNpc),kn=this.getKnowledge(targetNpc);
+      const eco=this.economicStatus(targetNpc);
+      const econTies=this.economicRelationships(targetNpc);
       const r=this.getRel('Jugador',targetNpc),npcToP=this.relSide(targetNpc,'Jugador');
       const isFol=l.following.includes(targetNpc);
       const npcPosts=l.posts.filter(p=>p.author===targetNpc).slice(0,4);
@@ -709,9 +1192,38 @@ const LIFE={
           return `<div>• ${esc(map[k]||k)}</div>`;
         }).join('')
         :'<span style="color:var(--mut)">🔒 Información privada oculta. Conversa y convive más para descubrir quién es realmente.</span>';
+      const traitsHtml=[
+        `Extraversión ${pr.traits.extro}`,
+        `Cálida/e ${pr.traits.warmth}`,
+        `Ambición ${pr.traits.ambitious}`,
+        `Desconfianza ${pr.traits.distrust}`
+      ].map(v=>`<div style="padding:2px 0">• ${esc(v)}</div>`).join('');
+      const tieHtml=econTies.length
+        ?econTies.map(t=>`<div>• ${esc(t.name)} (${esc(t.tag)}${t.trust?` · confianza ${t.trust}`:''})</div>`).join('')
+        :'<div>• Sin familia o red de apoyo económica registrada.</div>';
+      const settlement=typeof NPC_SETTLEMENTS!=='undefined'?NPC_SETTLEMENTS.get(targetNpc):pr.settlement;
+      const residence=settlement&&settlement.home;
+      const workplace=settlement&&settlement.work;
+      const transport=typeof NPC_TRANSPORT!=='undefined'?NPC_TRANSPORT.vehicleFor(targetNpc):null;
+      const homeDistrictName=residence&&DINFO[residence.district]?DINFO[residence.district].n:residence&&residence.district;
+      const settlementHtml=`<div>• Hogar: ${residence?`${esc(residence.name)} · ${esc(residence.unit)} (${esc(homeDistrictName)})`:'Sin asignar'}</div>`
+        +`<div>• Interior: ${residence&&FLOORS[residence.floorId]?`${esc(FLOORS[residence.floorId].n)} · ${esc(residence.access||'entrada habilitada')}`:'No disponible'}</div>`
+        +`<div>• Trabajo/negocio: ${workplace?`${esc(workplace.name)} · ${esc(workplace.role)}`:settlement&&settlement.workStatus==='sin empleo'?'Sin empleo asignado':'No aplica'}</div>`
+        +`${transport?`<div>• Vehículo/ruta: ${esc(transport.name)} · ${esc(transport.company)}${transport.route?` · ${esc(transport.route)}`:''}</div>`:''}`;
       const html=`<div class="card"><h4><span style="color:${pr.avatarCol}">● ${esc(targetNpc)}</span><span>${pr.followers} seg.</span></h4>`
         +`<div style="font-size:12px;margin-bottom:4px">${esc(pr.bio)}</div>`
         +`<div style="font-size:11px;color:var(--mut)">Relación: <b>${esc(r.tag)}</b> · Cómo te ve: Afinidad ${npcToP.aff} · Confianza ${npcToP.trust} · Descubrimiento ${kn.level}%</div></div>`
+        +`<div class="card"><h4>📋 Ficha del NPC</h4><div style="font-size:11.5px">`
+        +`<div>• Oficio: ${esc(pr.job)}</div><div>• Economía: ${esc(pr.econ)}</div><div>• Educación: ${esc(pr.eduLvl)}</div>`
+        +`<div>• Forma de hablar: ${esc(pr.speech)}</div></div><h4 style="margin-top:7px">Rasgos principales</h4><div style="font-size:11.5px">${traitsHtml}</div></div>`
+        +`<div class="card"><h4>💵 Economía y motivación</h4><div style="font-size:11.5px">`
+        +`<div>• Estado: <b>${esc(eco.status)}</b> · Motivación: ${eco.motivation}/100</div>`
+        +`<div>• Efectivo: $${eco.cash} · Ingreso estimado: $${eco.income}/día</div>`
+        +`<div>• Subsistencia individual: $${eco.expenses}/día · ${eco.personalNet>=0?'cubre sus gastos':'no cubre sus gastos'}</div>`
+        +`<div>• Hogar (${eco.members.length}): $${eco.householdCash} disponibles · $${eco.householdIncome} ingresos / $${eco.householdExpenses} gastos diarios</div>`
+        +`<div>• Deuda del hogar: $${eco.householdArrears} · Prioridad: ${esc(eco.mode)}</div>`
+        +`</div><h4 style="margin-top:7px">Familia y red de apoyo</h4><div style="font-size:11.5px">${tieHtml}</div></div>`
+        +`<div class="card"><h4>🏠 Hogar, empleo e interiores</h4><div style="font-size:11.5px">${settlementHtml}</div></div>`
         +`<div class="card"><h4>🔍 Lo que has descubierto (Privacidad)</h4><div style="font-size:11.5px">${privHtml}</div></div>`
         +`<div class="card"><h4>📸 Publicaciones recientes</h4>${npcPosts.length?npcPosts.map(p=>`<div style="padding:4px 0;border-bottom:1px solid var(--bd);font-size:11.5px"><b>Día ${p.d}</b> · ${esc(p.text)} <small style="color:var(--mut)">(${p.likes.length} ❤️)</small></div>`).join(''):'<span style="color:var(--mut)">No suele publicar a menudo.</span>'}</div>`;
       show({n:`👤 Perfil CeroRed · ${targetNpc}`,phone:1,o:()=>[
@@ -768,7 +1280,7 @@ const LIFE={
     ];
     if(feed[0]){
       const fp=feed[0];
-      ops.push([`❤️ Reaccionar y comentar post de ${fp.author}`,()=>{if(!fp.likes.includes('Jugador'))fp.likes.push('Jugador');fp.comments.push({author:'Jugador',text:'¡Buena esa! 👏',d:S.d});if(fp.author!=='Jugador')this.adjustRel(fp.author,'Jugador',{aff:3,know:2});toast(`Reaccionaste a la publicación de ${fp.author}.`);this.openSocialApp('feed');return ''}]);
+      ops.push([fp.likes.includes('Jugador')?'✓ Ya reaccionaste a esta publicación':`❤️ Reaccionar y comentar post de ${fp.author}`,()=>{if(fp.likes.includes('Jugador')){toast('Ya reaccionaste a esta publicación.');return ''}fp.likes.push('Jugador');fp.comments.push({author:'Jugador',text:'¡Buena esa! 👏',d:S.d});if(fp.author!=='Jugador'){this.adjustRel(fp.author,'Jugador',{aff:3,know:2});this.onPlayerAction('react',fp.author,`Reaccionaste a la publicación de ${fp.author}.`)}toast(`Reaccionaste a la publicación de ${fp.author}.`);this.openSocialApp('feed');return ''}]);
       if(fp.author!=='Jugador')ops.push([`👤 Ver perfil de ${fp.author}`,()=>{this.openSocialApp('perfil',fp.author);return ''}]);
     }
     ops.push(['📰 Ir al Portal Diario Cero',()=>{this.openNewsPortal();return ''}]);

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <title>ISLA CERO · Sandbox de Mundo</title>
+  <style>
+    *{box-sizing:border-box}
+    html,body{width:100%;height:100%;margin:0;overflow:hidden;font:14px/1.35 system-ui,sans-serif;background:#0b1220;color:#e2e8f0}
+    #game{position:absolute;inset:0;width:100%;height:100%;border:0}
+    #tools{position:fixed;z-index:20;top:12px;right:12px;width:min(360px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:14px;background:rgba(15,23,42,.96);border:1px solid #475569;border-radius:14px;box-shadow:0 12px 40px #0009;touch-action:pan-y}
+    #selectionOverlay{position:fixed;inset:0;z-index:10;width:100%;height:100%;pointer-events:none}
+    h1{font-size:16px;margin:0 0 4px;color:#facc15}
+    .toolLink{display:block;padding:8px;margin:0 0 8px;text-align:center;background:#075985;border-radius:7px;color:#e0f2fe;text-decoration:none;font-weight:700}
+    p{margin:0 0 12px;color:#94a3b8;font-size:12px}
+    section{border-top:1px solid #334155;padding:10px 0}
+    section h2{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:#7dd3fc}
+    label{display:block;font-size:11px;color:#cbd5e1;margin:7px 0 3px}
+    .row{display:flex;gap:6px;align-items:center}
+    .row>*{min-width:0;flex:1}
+    input,select,button{font:inherit;color:#e2e8f0;background:#1e293b;border:1px solid #475569;border-radius:7px;padding:7px}
+    button{cursor:pointer;font-size:12px;font-weight:700}
+    button:hover{background:#334155}
+    button.active{background:#075985;border-color:#38bdf8;color:#e0f2fe}
+    #selectionDetails{white-space:pre-wrap;overflow-wrap:anywhere;background:#020617;padding:8px;border-radius:7px;font:10px/1.45 ui-monospace,monospace}
+    #editSelection[aria-disabled="true"]{opacity:.5;pointer-events:none}
+    .actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+    #status{min-height:18px;color:#86efac;font-size:11px}
+    #masterState{white-space:pre-wrap;background:#020617;padding:8px;border-radius:7px;font:10px/1.45 ui-monospace,monospace}
+    button:disabled{opacity:.45;cursor:not-allowed}
+    #result{white-space:pre-wrap;overflow-wrap:anywhere;max-height:150px;overflow:auto;background:#020617;padding:8px;border-radius:7px;font:10px/1.4 ui-monospace,monospace}
+    @media(max-width:600px){#tools{top:auto;bottom:10px;right:10px;max-height:56dvh}}
+  </style>
+</head>
+<body>
+  <iframe id="game" src="index.html?sandbox=1" title="Isla Cero en modo de pruebas"></iframe>
+  <canvas id="selectionOverlay" aria-hidden="true"></canvas>
+  <aside id="tools">
+    <h1>🧪 Sandbox de Mundo</h1>
+    <p>Observador independiente. Dinero y estados de prueba son temporales y no se guardan en la partida principal.</p>
+    <a class="toolLink" href="model-editor.html">Abrir editor visual 3D</a>
+    <div id="status">Cargando mundo…</div>
+    <section>
+      <h2>Vista y celdas</h2>
+      <div class="actions">
+        <button id="mode3d">Terreno 3D: activo</button>
+        <button id="grid">Cuadrícula: mostrar</button>
+      </div>
+      <label for="cellSize">Tamaño de celda maestra</label>
+      <div class="row"><input id="cellSize" type="number" min="1" max="8" step="1" value="2"><span>m · 16 subceldas 4×4</span></div>
+      <button id="applyCell" style="width:100%;margin-top:6px">Aplicar tamaño de celda</button>
+    </section>
+    <section>
+      <h2>Teletransporte</h2>
+      <label for="district">Distrito / región</label>
+      <div class="row"><select id="district"></select><button id="goDistrict">Ir al distrito</button></div>
+      <label>Coordenadas del mundo (X, Z)</label>
+      <div class="row"><input id="coordX" type="number" step="0.25" value="0"><input id="coordZ" type="number" step="0.25" value="0"><button id="goCoords">Ir</button></div>
+    </section>
+    <section>
+      <h2>Pruebas rápidas</h2>
+      <div class="actions">
+        <button id="inspect">Inspeccionar celda actual</button>
+        <button id="weather">Alternar lluvia</button>
+        <button id="blackout">Alternar apagón</button>
+        <button id="water">Alternar corte de agua</button>
+        <button id="internet">Alternar corte de internet</button>
+        <button id="resetView">Centrar cámara</button>
+      </div>
+    </section>
+    <section>
+      <h2>Acciones maestras</h2>
+      <div id="masterState">Cargando estado del jugador…</div>
+      <label for="masterAmount">Cantidad de dinero</label>
+      <input id="masterAmount" type="number" min="1" max="1000000" step="1" value="100" style="width:100%">
+      <div class="actions" style="margin-top:6px">
+        <button id="givePlayerMoney">Dar dinero al jugador</button>
+        <button id="removePlayerMoney">Quitar dinero al jugador</button>
+        <button id="makePlayerSick">Enfermar: fiebre</button>
+        <button id="injurePlayer">Herir al jugador</button>
+        <button id="depletePlayer">Vaciar necesidades</button>
+        <button id="restorePlayer">Restaurar jugador</button>
+      </div>
+    </section>
+    <section>
+      <h2>Selección del mundo</h2>
+      <p>Activa la selección y pulsa un objeto, vehículo o NPC dentro del mundo.</p>
+      <button id="selectMode" style="width:100%">Activar selección</button>
+      <div id="selectionInspector" hidden>
+        <h3 id="selectionName" style="margin:10px 0 4px;color:#facc15"></h3>
+        <div id="selectionDetails"></div>
+        <div class="actions" style="margin-top:7px">
+          <button id="centerSelection">Centrar cámara</button>
+          <a id="editSelection" class="toolLink" href="model-editor.html" target="_blank" rel="noopener">Editar modelo</a>
+        </div>
+        <button id="testInteraction" style="width:100%;margin-top:6px">Probar interacción real</button>
+        <div id="interactionHint" style="margin-top:4px;color:#94a3b8;font-size:10px"></div>
+        <div id="npcTools" hidden>
+          <label>Pruebas del NPC seleccionado</label>
+          <div class="actions">
+            <button id="giveNpcMoney">Dar dinero al NPC</button>
+            <button id="removeNpcMoney">Quitar dinero al NPC</button>
+            <button id="makeNpcSick">Simular enfermedad</button>
+            <button id="injureNpc">Herir NPC</button>
+            <button id="restoreNpc">Recuperar NPC</button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section>
+      <h2>Inspección espacial</h2>
+      <div id="result">Selecciona “Inspeccionar” para ver distrito, parcela, celda y subcelda.</div>
+    </section>
+  </aside>
+  <script src="js/35-world-sandbox.js"></script>
+</body>
+</html>

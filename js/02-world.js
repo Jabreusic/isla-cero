@@ -1,11 +1,11 @@
 // ISLA CERO — 02: Edificios, 23 interiores transitables, vehículos y economía base
 // ---------- Mundo (4 Distritos) e Interiores ----------
-const CO=[],FP=[],ST=[],B=[],pl={x:0,z:6,fx:1,mv:0};let sd=7,inBld=null,upFloor=null,retPos=null,fadeA=0;const RN=()=>(sd=sd*16807%2147483647)/2147483647;
+const CO=[],FP=[],ST=[],MOBJ=[],B=[],pl={x:0,z:6,fx:1,mv:0};let sd=7,inBld=null,upFloor=null,retPos=null,fadeA=0;const RN=()=>(sd=sd*16807%2147483647)/2147483647;
 function bld(x,z,w,d,h,col,name,info,o,int,sty,bg){const x0=x-w/2,x1=x+w/2,z0=z-d/2,z1=z+d/2,b={x,z,w,d,h,col,n:name,i:info,o,r:RN(),int:int||null,open:0,sty:sty||'barrio',bg:!!bg};B.push(b);if(bg)return b;FP.push([x0,z0,x1,z1]);
-if(!int){CO.push([x0,z0,x1,z1]);return b}
+if(!int){const r=[x0,z0,x1,z1];r.modelOwner=b;b._collisionRect=r;CO.push(r);return b}
 const t=.28,dw=int.dw||1.9;
 CO.push([x0,z0,x1,z0+t],[x0,z0,x0+t,z1],[x1-t,z0,x1,z1],[x0,z1-t,x-dw/2,z1],[x+dw/2,z1-t,x1,z1]);
-if(int.st)int.st.forEach(s=>{s.b=b;if(s.sol)CO.push([s.x-s.w/2,s.z-s.d/2,s.x+s.w/2,s.z+s.d/2]);if(s.o)ST.push(s)});return b}
+if(int.st)int.st.forEach(s=>{s.b=b;if(s.sol){const r=[s.x-s.w/2,s.z-s.d/2,s.x+s.w/2,s.z+s.d/2];r.modelOwner=s;s._collisionRect=r;CO.push(r);MOBJ.push(s)}if(s.o)ST.push(s)});return b}
 function bldAt(x,z,pad=0){for(const b of B){if(!b.int)continue;if(x>b.x-b.w/2-pad&&x<b.x+b.w/2+pad&&z>b.z-b.d/2-pad&&z<b.z+b.d/2+pad)return b}return null}
 
 bld(11.5,-31.5,6.5,3,3.2,'#6a4c93','Esquina de los muchachos','Mikey y los suyos vigilan esta esquina.');B[B.length-1].o=null;
@@ -214,7 +214,7 @@ function sleepHome(flId){const fid=flId||(upFloor&&upFloor.id)||'cuarto_p2';
   const pwr=homePower(fid),isVip=fid==='apto_ciudad',isOwn=fid==='casa_barrio';
   const hasAC=isVip||(pwr&&S.appliances&&S.appliances.ac),hasFan=pwr&&S.appliances&&S.appliances.ventilador;
   const noisy=!hasAC&&typeof NOISE_EV!=='undefined'&&!!NOISE_EV&&fid!=='apto_ciudad';
-  let m=(420-S.t+1440)%1440;if(m<300)m+=300;adv(m,'sleep');
+  advanceToHour(7,'sleep');
   S.e=hasAC?100:pwr?(noisy?86:100):(noisy?64:76);S.hp=Math.min(100,S.hp+(hasAC?32:(S.util.cama||isOwn||hasFan)?25:15));S.y=Math.max(0,S.y-(hasAC?1:hasFan?2:pwr?4:9));
   if(hasAC&&!isVip)S.bill=(S.bill||0)+4;
   if(noisy)return `Dormiste con el escándalo del carro chipeado afuera (${S.e}% energía). Un Aire Acondicionado aísla el ruido.`;
@@ -225,7 +225,7 @@ function washHome(flId){const fid=flId||(upFloor&&upFloor.id)||'cuarto_p2';
   if(!hasWater(fid==='apto_ciudad'?'ciudad':'barrio',true))return '🚰 Abres la llave y solo sale aire: hay escasez de agua en Barrio Sur (o no tienes conexión). Instala un Tinaco/Cisterna, conéctate o redirige el acueducto en la Planta Cero-Agua.';
   if(fid==='apto_ciudad'||fid==='casa_barrio'||S.rent>=S.d){S.y=Math.min(100,S.y+(fid==='apto_ciudad'?95:75));adv(15);return fid==='apto_ciudad'?'Ducha caliente con presión VIP 24/7 (+95 higiene).':'Te duchas en casa con buena presión (+75 higiene).'}
   return buy(2,'y',65,'Te cuelas rápido en el baño compartido por $2.')}
-function sleepStreet(){adv(480,'sleep');S.e=Math.min(100,S.e+45);S.hp=Math.max(1,S.hp-8);const gotIll=!S.ill&&Math.random()<.28;if(gotIll)S.ill='fiebre';if(Math.random()<.4){const l=Math.round(S.m*.3);S.m-=l;news('Te robaron durmiendo en la calle.');return `Alguien te robó $${l} mientras dormías.`+(gotIll?' Además amaneces con fiebre.':'')}return gotIll?'Dormiste con frío a la intemperie y amaneces con fiebre. Pasa por la Botica de Doña Milagros.':'Dormiste mal, con frío y un ojo abierto.'}
+function sleepStreet(){advanceToHour(7,'sleep');S.e=Math.min(100,S.e+45);S.hp=Math.max(1,S.hp-8);const gotIll=!S.ill&&Math.random()<.28;if(gotIll)S.ill='fiebre';if(Math.random()<.4){const l=Math.round(S.m*.3);S.m-=l;news('Te robaron durmiendo en la calle.');return `Alguien te robó $${l} mientras dormías.`+(gotIll?' Además amaneces con fiebre.':'')}return gotIll?'Dormiste con frío a la intemperie y amaneces con fiebre. Pasa por la Botica de Doña Milagros.':'Dormiste mal, con frío y un ojo abierto.'}
 function payDebt(amt){const c=Math.min(amt||50,S.debt);if(!S.debt)return 'Ya no debes nada.';if(S.m<c)return `No tienes $${c} para pagar.`;S.m-=c;S.debt-=c;S.paidW+=c;S.st.paid=1;H('c',2);addR('Mikey',4);checkCh();return S.debt?`Pagas $${c}. Deuda restante: $${S.debt}.`:'¡Saldaste toda la deuda con Mikey! El barrio comenta que cumples tu palabra.'}
 function payBill(){if(!S.bill)return 'No tienes recibos pendientes.';if(S.m<S.bill)return `No te alcanza para pagar los $${S.bill} del Consorcio.`;const c=S.bill;S.m-=c;S.bill=0;H('k',3);return `Pagaste $${c} al Consorcio Cero. «Gracias por financiar el futuro.»`}
 function workCorp(){const h=S.t/60;if(h<7||h>15)return 'Oficina abierta de 7:00 a 15:00.';if(S.y<50)return 'Seguridad te frena: «Código de higiene corporativa mínimo: 50%.»';if(S.hon.g<5&&S.hon.k<0)return 'Recursos Humanos: «Necesitamos mejores referencias en la isla.»';if(S.e<28)return 'Estás muy cansado para oficina.';const base=Math.round(68*eduMult()),bon=(S.idDoc&&!S.wanted&&!S.charges.length)?10:0;S.m+=base+bon;S.e=Math.max(0,S.e-24);S.y=Math.max(0,S.y-8);S.shifts++;H('k',3);H('g',1);adv(240,'work');checkCh();return `Turno administrativo completado: +$${base+bon}${bon?' (incluye +$10 bono ciudadano verificado)':''}${S.edu.lvl?' (bono estudios)':''}.`}
@@ -276,7 +276,7 @@ if(id==='parche'){if(st.tir>=100)return 'Las ruedas están bien.';st.tir=Math.mi
 if(id==='botiquin'){S.hp=Math.min(100,S.hp+45);src.splice(idx,1);return 'Usas el botiquín (+45 salud).'}
 if(id==='agua'){S.h=Math.min(100,S.h+10);S.e=Math.min(100,S.e+8);src.splice(idx,1);return 'Tomas agua fría (+10 hambre, +8 energía).'}
 return 'Guarda los papeles en la guantera para mostrarlos a la AMET.'}
-function vehDlg(v){if(v.down){v.down=false;toast('Levantas el vehículo del suelo.');return}if(v.t==='bici'){mount2(v);return}
+function vehDlg(v,part){if(v.down){v.down=false;toast('Levantas el vehículo del suelo.');return}if(v.t==='bici'){mount2(v);return}
 const st=S.vs[v.t],fk=FK(v),tCap=v.t==='car'?6:2,gCap=v.t==='car'?3:0;
 const summary=()=>`Estado de tu ${v.n}:\n• Motor: ${Math.round(st.eng)}% ${st.eng<25?'⚠️ (echa humo)':''}\n• Ruedas: ${Math.round(st.tir)}% ${st.tir<25?'⚠️ (goma baja)':''}\n• Aceite: ${Math.round(st.oil)}% ${st.oil<20?'⚠️ (bajo)':''}\n• Gasolina: ${Math.round(S[fk])}%\n\nMaletero${v.t==='moto'?' / Parrilla':''}: ${st.trunk.length}/${tCap}${gCap?` · Guantera: ${st.glove.length}/${gCap} ($${S.gCash||0})`:''}`;
 const openBox=(kind)=>{const arr=kind==='trunk'?st.trunk:st.glove,cap=kind==='trunk'?tCap:gCap,nm=kind==='trunk'?(v.t==='moto'?'Parrilla de Moto':'Maletero del Carro'):'Guantera del Carro';
@@ -292,7 +292,9 @@ const vHtml=`<div class="card"><h4><span>Estado mecánico</span><span>⛽ ${Math
   +`<div class="kvi"><small>Aceite</small><strong>${Math.round(st.oil)}%${st.oil<20?' ⚠️':''}</strong><div class="mbar"><span style="width:${st.oil}%;background:${st.oil<20?'#f43f5e':'#facc15'}"></span></div></div>`
   +`<div class="kvi"><small>Gasolina</small><strong>${Math.round(S[fk])}%</strong><div class="mbar"><span style="width:${S[fk]}%;background:${S[fk]<20?'#f43f5e':'#fb923c'}"></span></div></div></div></div>`
   +`<div class="card"><h4><span>Almacenamiento</span><span>${st.trunk.length}/${tCap}${gCap?` · Guantera ${st.glove.length}/${gCap}`:''}</span></h4><div>${st.trunk.length?st.trunk.map(id=>`<span class="pill">${esc((ITEMS[id]||{n:id}).n)}</span>`).join(''):'<span style="color:var(--mut)">Maletero vacío</span>'}${gCap&&st.glove.includes('papeles')?'<span class="pill" style="border-color:var(--ok)">✅ Papeles AMET</span>':''}${gCap&&S.gCash?`<span class="pill">💵 $${S.gCash}</span>`:''}</div></div>`;
-const o={n:`🚘 ${v.n}`,x:v.x,z:v.z,pieChip:`${v.locked?'🔒 Seguro · ':''}⛽${Math.round(S[fk])}% · 🔧${Math.round(st.eng)}% · 🛞${Math.round(st.tir)}%`,o:()=>[
+const partLabel=part&&typeof vehicleSectionLabel==='function'?vehicleSectionLabel(v,part):'';
+const o={n:`🚘 ${v.n}${partLabel?` · ${partLabel}`:''}`,x:v.x,z:v.z,pieChip:`${partLabel?`📍 ${partLabel} · `:''}${v.locked?'🔒 Seguro · ':''}⛽${Math.round(S[fk])}% · 🔧${Math.round(st.eng)}% · 🛞${Math.round(st.tir)}%`,o:()=>[
+  ...(partLabel?[[`🔍 Inspeccionar ${partLabel}`,()=>vehicleSectionDescription(v,part)]]:[]),
   ['🔑 Conducir',()=>{v.locked=0;closeDlg();mount2(v);return ''},'pri'],
   [`🧭 Manejo: ${(S.driveMode||'simple')==='simple'?'Simple (Carriles)':'Libre'}`,()=>{S.driveMode=(S.driveMode||'simple')==='simple'?'libre':'simple';return `🧭 Modo de manejo cambiado a: ${S.driveMode==='simple'?'Simple (Carriles e intersecciones)':'Libre'}.`}],
   [v.locked?'🔓 Quitar seguro':'🔒 Poner seguro',()=>{v.locked=v.locked?0:1;return v.locked?'🔒 Pusiste seguro a las puertas de tu vehículo.':'🔓 Quitaste el seguro de las puertas.'}],
@@ -305,4 +307,4 @@ const o={n:`🚘 ${v.n}`,x:v.x,z:v.z,pieChip:`${v.locked?'🔒 Seguro · ':''}�
   ['📊 Ficha técnica',()=>{show({n:`🚘 ${v.n} · Ficha`,o:()=>[['← Volver',()=>{vehDlg(v);return ''},'cls']]},summary(),vHtml);return ''}]
 ]};
 show(o)}
-function hotelSleep(){if(S.m<110)return 'La suite cuesta $110.';S.m-=110;let m=(450-S.t+1440)%1440;if(m<300)m+=300;adv(m,'sleep');S.e=100;S.hp=100;S.y=100;S.h=Math.max(S.h,80);return 'Duermes con aire acondicionado y desayuno incluido. Todo al 100%.'}
+function hotelSleep(){if(S.m<110)return 'La suite cuesta $110.';S.m-=110;advanceToHour(7.5,'sleep');S.e=100;S.hp=100;S.y=100;S.h=Math.max(S.h,80);return 'Duermes con aire acondicionado y desayuno incluido. Todo al 100%.'}

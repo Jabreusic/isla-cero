@@ -705,7 +705,7 @@ const CARIB = (() => {
         S.m -= fare;
         ridingTransit = v;
         if (typeof shout === 'function') shout(pl, '¡Sube ahí, chofer!', 1.8);
-        return `Subiste a ${v.n} (${u.route}). Pulsa E / Acción para pedir parada.`;
+        return `Subiste a ${v.n} (${u.route})${v.driverNpc?` · Conduce ${v.driverNpc}`:''}. Pulsa E / Acción para pedir parada.`;
       }, 'pri'],
       [`✊ ${isMem ? `Trabajar turno (${u.n} · +$${v.guagua ? 38 : 52})` : `Afiliarse a ${u.n} ($${u.fee})`}`, () => {
         if (!isMem) {
@@ -749,15 +749,19 @@ const CARIB = (() => {
       TR.forEach(v => {
         if (v.garbage) {
           // Detenerse en zafacones llenos causando tapón real
-          if (!delayed && v.hold <= 0 && v.st === 'drive') {
+          if (!delayed && v.hold <= 0 && v.st === 'drive' && !v.garbageState) {
             const nearBin = c.trash.bins.find(b => b.fill >= 35 && Math.hypot(b.x - v.x, b.z - v.z) < 6.5);
             if (nearBin) {
-              v.hold = 15;
-              v.say = '♻️ Recogiendo basura...';
-              nearBin.fill = 0;
-              c.trash.collectedTotal++;
-              if (Math.random() < .28) c.trash.delayUntilDay = S.d + 2; // A veces tarda días en volver a pasar
-              if (Math.hypot(v.x - pl.x, v.z - pl.z) < 12 && typeof shout === 'function') shout(v, '♻️ Aseo Urbano: recogiendo zafacón', 2.6);
+              if (typeof NPC_SERVICES !== 'undefined') {
+                if (NPC_SERVICES.startGarbageCollection(v, nearBin) && Math.random() < .28) c.trash.delayUntilDay = S.d + 2;
+              } else {
+                v.hold = 15;
+                v.say = '♻️ Recogiendo basura...';
+                nearBin.fill = 0;
+                c.trash.collectedTotal++;
+                if (Math.random() < .28) c.trash.delayUntilDay = S.d + 2;
+                if (Math.hypot(v.x - pl.x, v.z - pl.z) < 12 && typeof shout === 'function') shout(v, '♻️ Aseo Urbano: recogiendo zafacón', 2.6);
+              }
             }
           }
         }
@@ -775,11 +779,7 @@ const CARIB = (() => {
                 const stObj = INFRA.ensure().shops[sid].stock;
                 Object.keys(stObj).forEach(k => { stObj[k] = Math.min(45, (stObj[k] || 0) + 12); });
               }
-              if (typeof PD !== 'undefined') {
-                const dp = { x:v.x, z:v.z + 1.1, k:345, c:'#f97316', mv:0, fx:1, tg:{ x:shopB.x, z:shopB.z + shopB.d / 2 + .6 }, sp:2.1, n:'Repartidor Proveedor' };
-                dp.cb = () => { anm(dp, 'hammer', 4); shout(dp, `¡Mercancía lista para ${shopB.n}!`, 2.5); dp.waitUntil = tm + 4; dp.cb = () => { dp.tg = { x:v.x, z:v.z }; dp.cb = () => { dp.gone = 1; }; }; };
-                PD.push(dp);
-              }
+              if (typeof shout === 'function') shout(v, `📦 ${v.driverNpc||'Conductor de reparto'} entrega mercancía a ${shopB.n}.`, 2.5);
             }
           }
         }
@@ -820,7 +820,7 @@ const CARIB = (() => {
             const u = UNIONS[v.union] || UNIONS.ruta_sur;
             return {
               _transit: v, x: v.x, z: v.z, n: v.n,
-              pieChip: `🚏 ${u.route}`,
+              pieChip: `🚏 ${u.route}${v.driverNpc?` · Conduce ${v.driverNpc}`:''}`,
               o: () => transitOpts(v)
             };
           }
@@ -928,16 +928,21 @@ const CARIB = (() => {
     return '🔓 ¡Chas! Botaste el seguro de la puerta. Ahora puedes robar el vehículo o revisar el maletero.';
   }
 
-  function npcVehDlg(v) {
+  function npcVehDlg(v, part) {
     if (!v) return;
-    const label = v.t === 'moto' ? '🏍️ Moto estacionada' : '🚗 Carro estacionado';
+    const typeLabel = v.t === 'moto' ? 'Moto' : v.t === 'truck' ? 'Camión' : v.t === 'bus' ? 'Autobús' : 'Carro';
+    const label = `${v.t === 'moto' ? '🏍️' : v.t === 'truck' ? '🚚' : v.t === 'bus' ? '🚌' : '🚗'} ${typeLabel} estacionado`;
+    const partLabel = part && typeof vehicleSectionLabel === 'function' ? vehicleSectionLabel(v, part) : '';
     const chip = `${v.locked ? '🔒 Con seguro' : '🔓 Sin seguro'}${v.alarm ? ' · 🚨 Alarma' : ''}${v.keysInside ? ' · 🔑 Llaves puestas' : ''}`;
     show({
-      n: label, x: v.x, z: v.z, pieChip: chip,
+      n: `${label}${partLabel ? ` · ${partLabel}` : ''}`, x: v.x, z: v.z, pieChip: `${partLabel ? `📍 ${partLabel} · ` : ''}${chip}`,
       o: () => [
-        ...(!v.locked ? [[`🔑 Subir y robar${v.keysInside ? ' (llaves puestas)' : ' (puente)'}`, () => stealNpcVeh(v), 'dng']] : [['🔓 Forzar cerradura (Ganzúa/Herramienta)', () => forceNpcVehLock(v), 'dng']]),
-        ['🧰 Revisar maletero', () => {
+        ...(partLabel ? [[`🔍 Inspeccionar ${partLabel}`, () => vehicleSectionDescription(v, part)]] : []),
+        ...(['car','moto'].includes(v.t) ? (!v.locked ? [[`🔑 Subir y robar${v.keysInside ? ' (llaves puestas)' : ' (puente)'}`, () => stealNpcVeh(v), 'dng']] : [['🔓 Forzar cerradura (Ganzúa/Herramienta)', () => forceNpcVehLock(v), 'dng']]) : (v.locked ? [['🔓 Forzar puerta de cabina', () => forceNpcVehLock(v), 'dng']] : [])),
+        [v.t === 'truck' ? '📦 Revisar compartimiento de carga' : v.t === 'bus' ? '🚪 Revisar acceso de pasajeros' : '🧰 Revisar maletero', () => {
           if (v.locked) return '🔒 El maletero tiene seguro puesto. Fuerza la cerradura primero.';
+          if (v.t === 'truck') return 'La caja de carga está cerrada y requiere la llave del conductor.';
+          if (v.t === 'bus') return 'Las puertas de pasajeros están cerradas; no hay compartimiento personal.';
           if (v.trunkLooted) return 'El maletero ya está vacío.';
           v.trunkLooted = 1;
           const loot = 12 + Math.floor(Math.random() * 28);
@@ -970,6 +975,7 @@ const CARIB = (() => {
       return { ok: true };
     },
     openPrompt() {
+      if (!location.pathname.endsWith('sandbox.html')) return;
       let pin = '';
       const renderPin = (err) => {
         const html = `<div class="card" style="text-align:center"><h4><span>🧪 Acceso Modo Sandbox</span><span>Clave 4 dígitos</span></h4><div style="font-size:24px;letter-spacing:8px;font-weight:900;color:var(--ac);margin:8px 0">${pin.padEnd(4, '•')}</div>${err ? `<div style="color:#f43f5e;font-size:11.5px">${esc(err)}</div>` : '<div style="font-size:11px;color:var(--mut)">Modo caja de arena sin jugador para probar NPCs, clima y servicios.</div>'}</div>`;
@@ -1027,7 +1033,7 @@ const CARIB = (() => {
             show({
               n: '➕ Spawner Sandbox', modal: 1,
               o: () => [
-                ['🧑 Spawnear NPC Vecino aquí', () => { AM.push({ t:'stand', n:'Vecino Sandbox', x:pl.x + 2, z:pl.z, hx:pl.x + 2, hz:pl.z, sp:1.5, c:'#38bdf8', fx:1, say:'¡Probando vida en Isla Cero!', vis:1, k:500 + AM.length, L:{ h:80, e:80, hp:100, m:50, d:0, inc:.02, nx:0, errCd:30, gl:null } }); return '🧑 NPC spawneado.'; }],
+                ['🧑 Spawnear NPC Vecino aquí', () => { AM.push({ t:'stand', n:'Vecino Sandbox', x:pl.x + 2, z:pl.z, hx:pl.x + 2, hz:pl.z, sp:1.5, c:'#38bdf8', fx:1, say:'¡Probando vida en Isla Cero!', vis:1, k:500 + AM.length, L:{ h:80, e:80, hp:100, m:50, d:0, inc:.02, nx:0, errCd:30, gl:null } }); if(typeof NPC_SETTLEMENTS!=='undefined')NPC_SETTLEMENTS.assignNpc(AM[AM.length-1]); return '🧑 NPC spawneado.'; }],
                 ['🗑️ Spawnear Zafacón Desbordado', () => { ensure().trash.bins.push({ id:'sb_bin_' + Date.now(), x:pl.x + 2, z:pl.z, dist:distAt(pl.x, pl.z), n:'Zafacón Sandbox', fill:95 }); return '🗑️ Zafacón lleno spawneado.'; }],
                 ['🚗 Spawnear Carro Estacionado (Sin seguro)', () => { TR.push({ ax:'x', dir:1, t:'car', c:'#e63946', x:pl.x + 2.5, z:pl.z, len:3.8, wd:1.7, v:0, sp:6, st:'parked', locked:false, keysInside:true, alarm:false, k:550 + TR.length }); return '🚗 Carro estacionado spawneado.'; }],
                 ['← Volver al Panel Sandbox', () => { this.openTools(); return ''; }, 'cls']

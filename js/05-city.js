@@ -155,7 +155,7 @@ const LM=[
   {t:'cont',x:99,z:7,w:3.2,d:6.2,c1:'#059669',c2:'#f59e0b',sol:1},
   {t:'cont',x:99,z:20,w:3.2,d:6.2,c1:'#7c3aed',c2:'#0284c7',sol:1}
 ];
-LM.forEach(m=>{if(m.sol){const r=[m.x-m.w/2,m.z-m.d/2,m.x+m.w/2,m.z+m.d/2];FP.push(r);CO.push(r)}});
+LM.forEach(m=>{if(m.sol){const r=[m.x-m.w/2,m.z-m.d/2,m.x+m.w/2,m.z+m.d/2];r.modelOwner=m;m._collisionRect=r;FP.push(r);CO.push(r);MOBJ.push(m)}});
 // Escenas cotidianas y mobiliario por distrito (tinacos, tendederos, farolas, tambores, malecón)
 [[-22,-64],[-30,-64],[-26,-60],[-26,-68],[-6,-58],[6,-58],[-6,-92],[6,-92],[-20,-96],[20,-96],[-10,-82],[10,-82]].forEach(([bx,bz])=>PR.push({x:bx,z:bz,t:8,r:RN()}));
 for(let z=-103;z<=-45;z+=8.5)if(Math.abs(z+76)>4.5)PR.push({x:99.2+(RN()-.5)*2.2,z,t:9,r:RN()});

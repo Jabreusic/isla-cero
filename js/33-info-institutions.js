@@ -11,6 +11,7 @@ var INFO_GOV={
   // 9 instituciones y dominios organizacionales (reutilizan INFRA, URBAN, S.charges y B sin duplicar datos)
   ORGS:{
     ceroenergia:{id:'ceroenergia',n:'CEROENERGÍA',kind:'mixta',scope:'institucional',hq:'planta',desc:'Generación eléctrica, subestaciones, consumo, facturación y cuadrillas.'},
+    aseo_urbano:{id:'aseo_urbano',n:'Aseo Urbano',kind:'publica',scope:'institucional',hq:'ayuntamiento',desc:'Recolección de residuos, rutas, camiones y personal de saneamiento.'},
     ceroagua:{id:'ceroagua',n:'CEROAGUA',kind:'publica',scope:'institucional',hq:'planta',desc:'Captación, tratamiento, depósitos, bombeo, presión y fugas.'},
     cerored:{id:'cerored',n:'CERORED',kind:'privada',scope:'institucional',hq:'consorcio',desc:'Centro de datos, fibra óptica, antenas, cobertura y nodos.'},
     municipio:{id:'municipio',n:'Gobierno Municipal',kind:'publica',scope:'institucional',hq:'ayuntamiento',desc:'Permisos, construcciones, impuestos, obras públicas y denuncias administrativas.'},
@@ -277,18 +278,25 @@ var INFO_GOV={
     const pub=this.getPublicCitizenFeed();
     const curD=typeof pl!=='undefined'&&typeof distAt==='function'?distAt(pl.x,pl.z):'barrio';
     const dn=(typeof DINFO!=='undefined'&&DINFO[curD]&&DINFO[curD].n)||curD;
+    const serviceStatus=typeof NPC_SERVICES!=='undefined'?NPC_SERVICES.publicStatus():null;
+    const electricianAccess=typeof NPC_SERVICES!=='undefined'?NPC_SERVICES.playerEligibility():{ok:false,reason:'Formación técnica no disponible.'};
+    const hasElectricianRole=!!ig.playerRoles.ceroenergia;
     const html=`<div class="card"><h4><span>🏛️ Servicios Ciudadanos · ${esc(dn)}</span><span>Público</span></h4>`
       +(pub.advisories.length
         ?pub.advisories.map(a=>`<div style="font-size:11px;padding:3px 0;border-bottom:1px solid var(--bd)">${esc(a.text)}</div>`).join('')
         :'<div style="font-size:11.5px;color:var(--mut)">🟢 Sin avisos públicos de interrupción en este momento.</div>')
       +`</div><div class="card"><h4><span>📰 Boletines y Rumores Públicos</span><span>${pub.publicFeed.length}</span></h4>`
       +pub.publicFeed.slice(0,5).map(f=>`<div style="font-size:11px;padding:2px 0;border-bottom:1px solid var(--bd)"><b>[${esc(f.kind.toUpperCase())}]</b> ${esc(f.text)}</div>`).join('')
-      +`</div>`;
+      +`</div>`
+      +(serviceStatus?`<div class="card"><h4>👷 Cobertura y Turnos de Servicios</h4><div style="font-size:11.5px">🚛 Aseo Urbano: ${esc(serviceStatus.garbage)}<br>⚡ CEROENERGÍA: ${esc(serviceStatus.electrical)}</div><div style="font-size:10.5px;color:var(--mut);margin-top:4px">${hasElectricianRole?'Tienes acreditación de técnico de campo.':electricianAccess.ok?'Tu perfil ya cumple los requisitos para postular a la cuadrilla eléctrica.':'Estudia Electricidad y Redes o demuestra práctica HUELLA para calificar a trabajos técnicos.'}</div></div>`:'');
     const ops=[
       [`⚡ Reportar avería eléctrica en ${dn}`,()=>{toast(this.reportPublicFault('electricidad',curD).msg);this.openCitizenServicesApp();return ''}],
       [`💧 Reportar fuga / falta de agua en ${dn}`,()=>{toast(this.reportPublicFault('agua',curD).msg);this.openCitizenServicesApp();return ''}],
       [`📡 Reportar falla de internet en ${dn}`,()=>{toast(this.reportPublicFault('internet',curD).msg);this.openCitizenServicesApp();return ''}]
     ];
+    if(!hasElectricianRole&&electricianAccess.ok){
+      ops.push(['⚡ Postular a técnico de campo CEROENERGÍA',()=>{toast(NPC_SERVICES.applyPlayerElectricianRole());this.openCitizenServicesApp();return ''}]);
+    }
     // Si el jugador tiene empleo o autorización en alguna institución, puede abrir SU terminal autorizada
     Object.keys(ig.playerRoles).forEach(orgId=>{
       const org=this.ORGS[orgId];

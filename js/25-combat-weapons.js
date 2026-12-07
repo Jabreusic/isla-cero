@@ -415,6 +415,16 @@ const COMBAT={
     ai.hp=Math.max(0,ai.hp-dmg);
     if(CQC&&CQC.foe===foe)CQC.foeHp=ai.hp;
     cs.stats.hits++;
+    if(typeof NPC_MIND!=='undefined'){
+      NPC_MIND.recordPlayerAction(foe.n,foe,{
+        action:type==='shove'?'empujon':type==='heavy'?'golpe_fuerte':'golpe',
+        effect:'damage',
+        damage:dmg,
+        amount:dmg,
+        detail:`Recibí ${dmg} de daño en combate cuerpo a cuerpo.`,
+        kind:'damage'
+      });
+    }
 
     // Interrupción de ataque enemigo + retroceso físico real (knockback)
     const nx=(q[0]-pl.x)/(dist||1),nz=(q[1]-pl.z)/(dist||1);
@@ -618,6 +628,16 @@ const COMBAT={
     ai.hp=Math.max(0,ai.hp-dmg);
     if(CQC&&CQC.foe===foe)CQC.foeHp=ai.hp;
     w.crimesLinked=(w.crimesLinked||0)+1;
+    if(typeof NPC_MIND!=='undefined'){
+      NPC_MIND.recordPlayerAction(foe.n,foe,{
+        action:'disparo',
+        effect:'damage',
+        damage:dmg,
+        amount:dmg,
+        detail:`Recibí un disparo que me causó ${dmg} de daño.`,
+        kind:'damage'
+      });
+    }
     if(typeof anm==='function')anm(foe,'hit',0.6);
 
     if(ai.hp<=0){
@@ -657,6 +677,18 @@ const COMBAT={
       this.live.reactions[a.n]={type:react,until:tm+18,sourceX:x,sourceZ:z};
       reactions.push({npc:a.n,reaction:react,dist:+d.toFixed(1)});
       if(d<32)witnesses.push(a.n);
+      if(typeof NPC_MIND!=='undefined'){
+        NPC_MIND.recordPlayerAction(a.n,a,{
+          action:'disparo',
+          effect:'harm',
+          witnessed:true,
+          witnessOnly:true,
+          direct:false,
+          cameraRelevant:false,
+          detail:d<16?`Vi claramente la detonación de ${S.playerName||'Alex'} desde cerca.`:`Escuché disparos y vi movimiento, pero no tengo certeza de lo que pasó.`,
+          amount:0
+        });
+      }
 
       // Comportamiento físico en el mundo
       if(react==='flee'&&a.L&&typeof goal==='function'){
@@ -687,6 +719,17 @@ const COMBAT={
     if(typeof CRIM!=='undefined'&&typeof CRIM.openCase==='function'&&(witnesses.length>0||isIllegal||hit)){
       const evList=[];
       if(witnesses.length>0)evList.push({type:'testigo',desc:`${witnesses.length} testigo(s) escucharon/vieron disparos`,strength:Math.min(0.8,0.25+witnesses.length*0.12)});
+      if(typeof NPC_MIND!=='undefined'){
+        for(const witnessName of witnesses){
+          const witness=(typeof AM!=='undefined'?AM.find(n=>n.n===witnessName):null)||(typeof NP!=='undefined'?NP.find(n=>n.n===witnessName):null);
+          if(witness){
+            const report=NPC_MIND.getPoliceReport(witnessName,witness,S.playerName||'Jugador',typeof pl!=='undefined'?pl:null);
+            if(report.certainty>=35){
+              evList.push({type:'identificacion_visual',desc:`Descripción policial: ${report.desc}`,pointsTo:report.record.namedIdentity?report.identity:'',strength:Math.min(0.72,report.certainty/100)});
+            }
+          }
+        }
+      }
       evList.push({type:'balistica',desc:`Casquillos calibre ${weapon?weapon.caliber:'desconocido'} en ${dist}`,strength:0.45});
       policeCase=CRIM.openCase({
         type:hit&&hit.kind==='npc'?'agresion_armada':'disparo_via_publica',

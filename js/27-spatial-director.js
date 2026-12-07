@@ -992,6 +992,8 @@ const WSD={
   // =========================================================================
   GRID:{
     cellSize:2, // 2m x 2m configurable (equilibrio entre precisión y rendimiento)
+    subCellsPerSide:4,
+    subCellsPerCell:16,
     blocks:{},
     debug:{enabled:false,grid:true,parcels:true,blocks:true,footprints:true,roads:true,protected:true,coords:true},
     manual:{active:false,name:'',category:'comercial',w:6,d:5,h:4,rotation:0,color:'#38bdf8',parcelId:''},
@@ -1003,6 +1005,10 @@ const WSD={
       return v;
     },
 
+    subCellSize(){
+      return (this.cellSize||2)/this.subCellsPerSide;
+    },
+
     // --- Conversión bidireccional exacta Mundo Lógico <-> Celdas <-> Pantalla Mode 7 ---
     worldToCell(x,z){
       const cs=this.cellSize||2;
@@ -1012,6 +1018,11 @@ const WSD={
     cellToWorld(cx,cz){
       const cs=this.cellSize||2;
       return {x:+(cx*cs+cs/2).toFixed(2),z:+(cz*cs+cs/2).toFixed(2),x0:cx*cs,x1:(cx+1)*cs,z0:cz*cs,z1:(cz+1)*cs};
+    },
+
+    worldToSubCell(x,z){
+      const ss=this.subCellSize();
+      return {sx:Math.floor(x/ss),sz:Math.floor(z/ss),id:`s_${Math.floor(x/ss)}_${Math.floor(z/ss)}`};
     },
 
     // Proyección exacta Mundo (x,y,z) -> Pantalla Mode 7 (sx,sy,scale), independiente de datos lógicos
@@ -1218,7 +1229,17 @@ const WSD={
       const zStart=Math.floor((pl.z-rad)/cs)*cs,zEnd=Math.ceil((pl.z+rad)/cs)*cs;
       // 1. Cuadrícula lógica proyectada con Mode 7 real
       if(this.debug.grid){
-        ctx.strokeStyle='rgba(56,189,248,0.22)';ctx.lineWidth=1;
+        const ss=this.subCellSize();
+        ctx.strokeStyle='rgba(56,189,248,0.12)';ctx.lineWidth=1;
+        for(let gx=Math.floor((pl.x-rad)/ss)*ss;gx<=Math.ceil((pl.x+rad)/ss)*ss;gx+=ss){
+          const a=this.worldToScreen(gx,0.018,zStart),b=this.worldToScreen(gx,0.018,zEnd);
+          if(a&&b){ctx.beginPath();ctx.moveTo(a.sx,a.sy);ctx.lineTo(b.sx,b.sy);ctx.stroke()}
+        }
+        for(let gz=Math.floor((pl.z-rad)/ss)*ss;gz<=Math.ceil((pl.z+rad)/ss)*ss;gz+=ss){
+          const a=this.worldToScreen(xStart,0.018,gz),b=this.worldToScreen(xEnd,0.018,gz);
+          if(a&&b){ctx.beginPath();ctx.moveTo(a.sx,a.sy);ctx.lineTo(b.sx,b.sy);ctx.stroke()}
+        }
+        ctx.strokeStyle='rgba(56,189,248,0.32)';ctx.lineWidth=1.4;
         for(let gx=xStart;gx<=xEnd;gx+=cs){
           const a=this.worldToScreen(gx,0.02,zStart),b=this.worldToScreen(gx,0.02,zEnd);
           if(a&&b){ctx.beginPath();ctx.moveTo(a.sx,a.sy);ctx.lineTo(b.sx,b.sy);ctx.stroke()}
@@ -1257,7 +1278,8 @@ const WSD={
       // 5. Panel compacto de inspección de celda actual del jugador
       if(this.debug.coords&&typeof SW==='number'){
         const info=this.inspectAt(pl.x,pl.z);
-        const txt=`[F3 GRID Mode7] (${info.x}, ${info.z}) · ${info.cell.id} · ${info.district}${info.parcel?` · Parcela ${info.parcel.id} [${info.parcel.status}]`:''}${info.building?` · ${info.building.name}`:''}`;
+        const sub=this.worldToSubCell(pl.x,pl.z);
+        const txt=`[F3 GRID] (${info.x}, ${info.z}) · ${info.cell.id} / ${sub.id} · 16 subceldas · ${info.district}${info.parcel?` · Parcela ${info.parcel.id} [${info.parcel.status}]`:''}${info.building?` · ${info.building.name}`:''}`;
         ctx.font='700 10.5px system-ui';ctx.textAlign='center';
         const tw=ctx.measureText(txt).width+16;
         ctx.fillStyle='rgba(15,23,42,0.86)';ctx.fillRect(SW/2-tw/2,10,tw,18);

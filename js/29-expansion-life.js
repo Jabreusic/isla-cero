@@ -998,6 +998,7 @@ var EXP_LIFE={
         if(!TL.some(t=>t.ix===ix&&t.iz===iz)){
           TL.push({x:ix-4.3,z:iz-4.3,ix,iz,ax:'z',off},{x:ix+4.3,z:iz+4.3,ix,iz,ax:'x',off});
         }
+        if(typeof paintCrosswalk==='function')paintCrosswalk(ix,iz);
       });
     }
     // Hitos 3D (LM) en los 6 distritos expandidos (todos fuera de carreteras y edificios)

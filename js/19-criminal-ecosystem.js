@@ -214,6 +214,15 @@ const CRIM={
     }else{
       if(sec.camWorking&&!o.masked)evidence.push({desc:`Grabación CCTV de ${biz.name}`,pointsTo:thiefName,strength:42});
       if(witnesses.length)evidence.push({desc:`Testimonio de ${witnesses.join(', ')}`,pointsTo:o.masked?'':thiefName,strength:35});
+      if(typeof NPC_MIND!=='undefined'){
+        for(const witnessName of witnesses){
+          const witness=(typeof AM!=='undefined'?AM.find(n=>n.n===witnessName):null)||(typeof NP!=='undefined'?NP.find(n=>n.n===witnessName):null);
+          if(witness&&thiefName==='Jugador'){
+            const report=NPC_MIND.getPoliceReport(witnessName,witness,'Jugador',typeof pl!=='undefined'?pl:null);
+            if(report.certainty>=35) evidence.push({desc:`Identificación visual: ${report.desc}`,pointsTo:report.record.namedIdentity?'Jugador':'',strength:Math.min(55,Math.round(report.certainty*.55))});
+          }
+        }
+      }
     }
 
     // Descubrimiento del faltante por el comerciante + mejora posterior de seguridad
@@ -401,7 +410,7 @@ const CRIM={
     c.playerRecord.daysServed+=dCount;
     c.playerRecord.status='antecedentes';
     c.playerRecord.inPrisonUntil=S.d+dCount;
-    S.d+=dCount;
+    advanceGameDays(dCount,'sleep');
     S.t=480;
     S.wanted=0;S.charges=[];
     S.e=80;S.h=75;

@@ -5,8 +5,10 @@
 // ---------- FASE 1: Red Vial Jerarquizada y Zonas de Estacionamiento ----------
 const ROAD_TYPES={
   autopista:{id:'autopista',n:'Autopista Costera',width:14,lanes:4,speedLimit:100,surface:'asfalto',signals:true},
+  periferica:{id:'periferica',n:'Carretera Periférica',width:8,lanes:2,speedLimit:70,surface:'asfalto',signals:true},
   avenida:{id:'avenida',n:'Avenida Principal Doble Sentido',width:11,lanes:4,speedLimit:70,surface:'asfalto',signals:true},
   interurbana:{id:'interurbana',n:'Carretera Interurbana',width:9,lanes:2,speedLimit:80,surface:'asfalto',signals:true},
+  rural:{id:'rural',n:'Carretera Rural',width:7,lanes:2,speedLimit:55,surface:'deteriorada',signals:false},
   industrial:{id:'industrial',n:'Carretera Industrial',width:10,lanes:2,speedLimit:60,surface:'deteriorada',signals:true},
   comercial:{id:'comercial',n:'Calle Comercial',width:8.5,lanes:2,speedLimit:45,surface:'asfalto',signals:true},
   barrio:{id:'barrio',n:'Calle de Barrio',width:7,lanes:2,speedLimit:35,surface:'deteriorada',signals:false},
@@ -26,6 +28,42 @@ const ROAD_SEGMENTS=[
   {id:'acceso_residencial_sur',n:'Acceso Residencial Casas del Sur',type:'residencial',from:'barrio',to:'barrio',ax:'x',coord:16,min:-24,max:34,distKm:0.6},
   {id:'muelle_carga',n:'Zona de Carga y Descarga del Puerto',type:'carga',from:'puerto',to:'puerto',ax:'z',coord:88,min:-20,max:20,distKm:0.5}
 ];
+
+const PEDESTRIAN_ZONES=[
+  {id:'parque_barrio_sur',x0:-32,z0:16,x1:-20,z1:22.2},
+  {id:'parque_civico',x0:-33,z0:-71,x1:-19,z1:-57},
+  {id:'paseo_costero',x0:86,z0:-86,x1:89.5,z1:-70}
+];
+
+function pedestrianZoneAt(x,z){return PEDESTRIAN_ZONES.find(zone=>x>=zone.x0&&x<=zone.x1&&z>=zone.z0&&z<=zone.z1)||null}
+
+function roadAt(x,z){
+  const pedestrianZone=pedestrianZoneAt(x,z);
+  if(pedestrianZone)return{id:pedestrianZone.id,n:'Zona peatonal',type:'peatonal',speedLimit:0,lanes:0,signals:false,restricted:true};
+
+  const regionalRoads=typeof EXP_LIFE!=='undefined'&&Array.isArray(EXP_LIFE.REGIONAL_ROADS)?EXP_LIFE.REGIONAL_ROADS:[];
+  const regional=regionalRoads.find(road=>x>=road.x0&&x<=road.x1&&z>=road.z0&&z<=road.z1);
+  if(regional){
+    const type=ROAD_TYPES[regional.type]||ROAD_TYPES.avenida;
+    return Object.assign({},type,regional,{n:regional.name,isRegional:true});
+  }
+
+  let nearest=null;
+  for(const segment of ROAD_SEGMENTS){
+    const type=ROAD_TYPES[segment.type];
+    if(!type||segment.ax==='diag')continue;
+    const inRange=segment.ax==='z'?z>=segment.min&&z<=segment.max:x>=segment.min&&x<=segment.max;
+    const offset=segment.ax==='z'?Math.abs(x-segment.coord):Math.abs(z-segment.coord);
+    if(!inRange||offset>type.width/2)continue;
+    if(!nearest||offset<nearest.offset||offset===nearest.offset&&type.speedLimit<nearest.road.speedLimit){
+      nearest={offset,road:Object.assign({},type,segment)};
+    }
+  }
+  if(nearest)return nearest.road;
+
+  const district=distAt(x,z),fallbackType={barrio:'barrio',ciudad:'comercial',puerto:'industrial',playa:'residencial'}[district]||'comercial';
+  return Object.assign({},ROAD_TYPES[fallbackType],{district,isFallback:true});
+}
 
 const SURFACE_MODS={
   asfalto:{grip:1.0,wear:1.0,spd:1.0},
@@ -74,7 +112,8 @@ const VEH_WORLD={
     if(!w.units)w.units={};
     if(!Array.isArray(w.logistics))w.logistics=[];
     if(!Array.isArray(w.accidents))w.accidents=[];
-    if(!w.inited)this.initWorld();
+    const coreUnits=['npc_v_chino','npc_v_vargas','npc_v_camila','npc_v_papo','npc_v_frio','npc_v_taxi1','npc_v_bus1','npc_v_patrulla','npc_v_abandonado'];
+    if(!w.inited||coreUnits.some(id=>!w.units[id]))this.initWorld();
     return w;
   },
 
@@ -101,6 +140,12 @@ const VEH_WORLD={
       pos:{x:o.x??0,z:o.z??0,dist:o.dist||distAt(o.x??0,o.z??0)},
       parked:o.parked!==undefined?!!o.parked:true,
       parkZoneId:o.parkZoneId||'',
+      purpose:o.purpose||(o.legalStatus==='abandonado'?'abandoned':!o.owner?'ambient_traffic':o.owner==='Jugador'?'personal':spec.cat==='comercial'?'distribution':spec.cat==='publico'?'public_transport':spec.cat==='especial'?'public_service':'personal'),
+      driverNpc:o.driverNpc||'',
+      company:o.company||'',
+      companyId:o.companyId||'',
+      routeId:o.routeId||'',
+      workplaceId:o.workplaceId||'',
       engineOn:false,lights:false,hazard:false,handbrake:true,
       doorsLocked:o.doorsLocked!==undefined?!!o.doorsLocked:true,
       alarm:o.alarm!==undefined?!!o.alarm:(spec.secLvl>=2),
@@ -124,15 +169,15 @@ const VEH_WORLD={
     const w=S.vehWorld;
     w.inited=1;
     // Poblar vehículos persistentes de NPCs reales, transporte público, policía y logística (sin duplicar)
-    this.createUnit({id:'npc_v_chino',model:'pickup',owner:'Chino, mecánico',color:'#2a9d8f',x:10.5,z:-5.4,dist:'barrio',parkZoneId:'pk_taller_chino',driverStyle:'experimentado'});
-    this.createUnit({id:'npc_v_vargas',model:'deportivo',owner:'Lic. Vargas',color:'#1e293b',x:-14,z:-82,dist:'ciudad',driverStyle:'rapido',alarm:true});
-    this.createUnit({id:'npc_v_camila',model:'compacto',owner:'Camila, hotel',color:'#ec4899',x:64,z:-81.6,dist:'playa',driverStyle:'prudente'});
-    this.createUnit({id:'npc_v_papo',model:'camion_carga',owner:'Camionero Papo',color:'#f59e0b',x:84,z:-5.4,dist:'puerto',parkZoneId:'pk_puerto_carga',driverStyle:'experimentado'});
-    this.createUnit({id:'npc_v_frio',model:'camion_frio',owner:'Distribuidora Caribe',color:'#f8fafc',x:86,z:-7,dist:'puerto',driverStyle:'prudente'});
-    this.createUnit({id:'npc_v_taxi1',model:'taxi',owner:'Chofer Urbano',color:'#facc15',x:0,z:-24,dist:'barrio',driverStyle:'impaciente',parked:false});
-    this.createUnit({id:'npc_v_bus1',model:'autobus',owner:'Transporte Público Cero',color:'#0284c7',x:0,z:-60,dist:'ciudad',driverStyle:'prudente',parked:false});
-    this.createUnit({id:'npc_v_patrulla',model:'patrulla',owner:'Policía Metropolitana',color:'#1d4ed8',x:15,z:-70.4,dist:'ciudad',driverStyle:'experimentado',parked:false});
-    this.createUnit({id:'npc_v_abandonado',model:'compacto',owner:'Desconocido',legalStatus:'abandonado',color:'#78716c',x:-22,z:20,dist:'barrio',doorsLocked:false,alarm:false,motor:35,fuel:8});
+    this.createUnit({id:'npc_v_chino',model:'pickup',owner:'Chino, mecánico',driverNpc:'Chino, mecánico',purpose:'personal',color:'#2a9d8f',x:10.5,z:-5.4,dist:'barrio',parkZoneId:'pk_taller_chino',driverStyle:'experimentado'});
+    this.createUnit({id:'npc_v_vargas',model:'deportivo',owner:'Lic. Vargas',driverNpc:'Lic. Vargas',purpose:'personal',color:'#1e293b',x:-14,z:-82,dist:'ciudad',driverStyle:'rapido',alarm:true});
+    this.createUnit({id:'npc_v_camila',model:'compacto',owner:'Camila, hotel',driverNpc:'Camila, hotel',purpose:'personal',color:'#ec4899',x:64,z:-81.6,dist:'playa',driverStyle:'prudente'});
+    this.createUnit({id:'npc_v_papo',model:'camion_carga',owner:'CeroLogística',driverNpc:'Camionero Papo',purpose:'distribution',company:'CeroLogística',companyId:'cerologistica',workplaceId:'cerologistica',color:'#f59e0b',x:84,z:-5.4,dist:'puerto',parkZoneId:'pk_puerto_carga',driverStyle:'experimentado'});
+    this.createUnit({id:'npc_v_frio',model:'camion_frio',owner:'Distribuidora Caribe Alimentos',driverNpc:'Camionero Héctor',purpose:'distribution',company:'Distribuidora Caribe Alimentos',companyId:'dist_alimentos',workplaceId:'puerto',color:'#f8fafc',x:86,z:-7,dist:'puerto',driverStyle:'prudente'});
+    this.createUnit({id:'npc_v_taxi1',model:'taxi',owner:'Sindicato Ruta Sur',purpose:'public_transport',company:'Sindicato Ruta Sur',companyId:'ruta_sur',routeId:'ruta_sur',workplaceId:'terminal_norte',color:'#facc15',x:0,z:-24,dist:'barrio',driverStyle:'impaciente',parked:false});
+    this.createUnit({id:'npc_v_bus1',model:'autobus',owner:'FENATRACERO',purpose:'public_transport',company:'FENATRACERO',companyId:'fenatracero',routeId:'fenatracero',workplaceId:'terminal_norte',color:'#0284c7',x:0,z:-60,dist:'ciudad',driverStyle:'prudente',parked:false});
+    this.createUnit({id:'npc_v_patrulla',model:'patrulla',owner:'Policía Metropolitana',driverNpc:'Sargento Ortiz',purpose:'public_service',company:'Policía Metropolitana',companyId:'policia_metropolitana',workplaceId:'comisaria',color:'#1d4ed8',x:15,z:-70.4,dist:'ciudad',driverStyle:'experimentado',parked:false});
+    this.createUnit({id:'npc_v_abandonado',model:'compacto',owner:'Desconocido',purpose:'abandoned',legalStatus:'abandonado',color:'#78716c',x:-22,z:20,dist:'barrio',doorsLocked:false,alarm:false,motor:35,fuel:8});
 
     // Migrar vehículos previos del jugador si existen en partidas guardadas antiguas (100% compatibilidad!)
     if(S.moto&&!w.units.player_moto){
@@ -286,6 +331,8 @@ const VEH_WORLD={
     const pay=Math.max(120,Math.round(spec.price*0.62*avgCond));
     S.m+=pay;
     u.owner='Concesionario Isla Cero';
+    u.purpose='dealer_stock';
+    u.driverNpc='';
     u.history.push(`Día ${S.d}: Vendido por Jugador ($${pay}).`);
     save();
     return{ok:true,pay,msg:`💵 Vendiste ${u.n} (${u.plate}) por +$${pay}.`};
@@ -318,11 +365,12 @@ const VEH_WORLD={
     if(!biz)return{ok:false,msg:'Negocio no encontrado.'};
     const isCold=biz.cat==='A';
     const truck=Object.values(w.units).find(u=>u.model===(isCold?'camion_frio':'camion_carga'))||w.units.npc_v_papo;
+    if(!truck||!truck.driverNpc)return{ok:false,msg:'No se puede despachar: la unidad no tiene un conductor asignado.'};
     const spec=VEH_CATALOG[truck.model];
     const load=Math.min(spec.cargoCap,Math.max(5,unitsQty||15));
     const order={
       id:`log_${S.d}_${w.logistics.length}`,
-      truckId:truck.id,bizId:biz.id,bizName:biz.name,
+      truckId:truck.id,driverNpc:truck.driverNpc,companyId:truck.companyId||'',bizId:biz.id,bizName:biz.name,
       qty:load,origin:'puerto',dest:biz.dist,
       status:'en_ruta',dispatchedD:S.d,deliveredD:0
     };
@@ -416,7 +464,7 @@ const VEH_WORLD={
     // 3. Conducción autónoma de NPCs propietarios (simulación ligera por distrito/eventos)
     const dists=['barrio','ciudad','puerto','playa'];
     Object.values(w.units).forEach(u=>{
-      if(u.owner==='Jugador'||u.legalStatus==='abandonado'||u.components.motor<=15)return;
+      if(u.owner==='Jugador'||u.purpose==='dealer_stock'||u.legalStatus==='abandonado'||u.components.motor<=15)return;
       if(u.fuel<4)this.refuelUnit(u.id,20);
       const nextDist=dists[(S.d+u.km|0)%dists.length];
       u.pos.dist=nextDist;
@@ -439,8 +487,11 @@ const VEH_WORLD={
     const myUnits=Object.values(w.units).filter(u=>u.owner==='Jugador'||w.activeUnitId===u.id);
     const activeLogs=w.logistics.filter(l=>l.status==='en_ruta').length;
     const activeAcc=w.accidents.filter(a=>a.active).length;
+    const purposeLabels={personal:'Personal',distribution:'Distribución',public_transport:'Transporte público',public_service:'Servicio público',ambient_traffic:'Tráfico ambiental',abandoned:'Abandonado',dealer_stock:'En venta'};
+    const fleetHtml=Object.values(w.units).map(u=>`<div style="font-size:11.5px">• <b>${esc(u.n)}</b> · ${esc(purposeLabels[u.purpose]||u.purpose)} · ${esc(u.company||u.owner)} · ${u.driverNpc?`Conduce ${esc(u.driverNpc)}`:u.owner==='Jugador'?'Lo conduces tú':'Sin conductor'}${u.routeId?` · Ruta ${esc(u.routeId)}`:''}</div>`).join('');
     const html=`<div class="card"><h4><span>🚘 Mundo Vehicular y Red Vial</span><span>⛽ x${w.fuelPrice}</span></h4>`
       +`<div class="kv"><div class="kvi"><small>Tus Vehículos</small><strong>${myUnits.length}</strong></div><div class="kvi"><small>Flota Isla</small><strong>${Object.keys(w.units).length} uds</strong></div><div class="kvi"><small>Logística</small><strong>${activeLogs} en ruta</strong></div><div class="kvi"><small>Accidentes</small><strong>${activeAcc} activos</strong></div></div></div>`
+      +`<div class="card"><h4>🚚 Propósito y conductores de la flota</h4>${fleetHtml}</div>`
       +`<div class="card"><h4>🛣️ Red Vial (${ROAD_SEGMENTS.length} vías)</h4>${ROAD_SEGMENTS.slice(0,5).map(r=>`<div style="font-size:11.5px">• <b>${esc(r.n)}</b> (${ROAD_TYPES[r.type].speedLimit} km/h · ${ROAD_TYPES[r.type].surface})</div>`).join('')}</div>`;
     const ops=[];
     if(myUnits.length){

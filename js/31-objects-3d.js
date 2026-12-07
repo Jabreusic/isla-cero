@@ -418,24 +418,46 @@ var OBJ3D={
   },
 
   // --- Vida Autónoma NPC: usar objeto disponible sin atravesarlo ---
-  npcUseObject(npc,locId){
-    if(!npc)return {ok:false};
+  npcUseObject(npc,locId,uid){
+    if(!npc||!npc.L||!locId)return {ok:false,msg:'El NPC o la ubicación no son válidos.'};
     const o=this.ensure();
+    const position=typeof pp==='function'?pp(npc):[npc.px||npc.x||0,npc.pz||npc.z||0];
     const candidates=Object.values(o.instances).filter(it=>{
       const sp=this.CATALOG[it.kind];
-      return sp&&sp.npcUsable&&!it.broken&&(!it.inUseBy||it.inUseBy===npc.n)&&(locId?it.locId===locId:true);
-    });
+      return sp&&sp.npcUsable&&!it.broken&&it.locId===locId&&(!uid||it.id===uid)
+        &&(!it.inUseBy||it.inUseBy===npc.n)
+        &&Math.hypot(position[0]-it.x,position[1]-it.z)<=3.2;
+    }).sort((a,b)=>Math.hypot(position[0]-a.x,position[1]-a.z)-Math.hypot(position[0]-b.x,position[1]-b.z));
     if(!candidates.length)return {ok:false};
-    const pick=candidates[Math.floor(Math.random()*candidates.length)];
-    const sp=this.CATALOG[pick.kind];
+    const pick=candidates[0];
+    if(pick.kind==='expendedora'&&npc.L.m<4)return {ok:false,msg:'El NPC no tiene dinero para usar la máquina.'};
     pick.inUseBy=npc.n;
-    // Posicionar al NPC frente al objeto (z + d/2 + 0.55) para nunca atravesarlo
-    const targetX=pick.x,targetZ=pick.z+(sp.d||0.8)/2+0.55;
-    if(typeof npc.x==='number'){npc.x=targetX;npc.z=targetZ}
-    if(typeof npc.px==='number'){npc.px=targetX;npc.pz=targetZ}
-    const res=this.interact(pick.id,'use',npc.n);
-    pick.inUseBy='';
-    return {ok:res.ok,objectId:pick.id,kind:pick.kind,x:targetX,z:targetZ,msg:res.msg};
+    try{
+      const res=this.interact(pick.id,'use',npc.n);
+      if(!res.ok)return {ok:false,objectId:pick.id,kind:pick.kind,msg:res.msg};
+      const L=npc.L;
+      if(pick.kind==='expendedora'){
+        L.m=Math.max(0,L.m-4);L.h=Math.min(100,L.h+12);L.e=Math.min(100,L.e+8);
+      }else if(['sofa','silla','banca_urbana'].includes(pick.kind)){
+        L.e=Math.min(100,L.e+14);L.social=Math.min(100,(L.social||0)+4);
+      }else if(['tv','radio','consola'].includes(pick.kind)){
+        L.fun=Math.min(100,(L.fun||0)+14);
+      }else if(pick.kind==='ducha'||pick.kind==='banera'){
+        L.y=Math.min(100,L.y+(res.hotWater?90:65));
+        if(res.hotWater)L.e=Math.min(100,L.e+12);
+        L.hp=Math.min(100,L.hp+4);
+      }else if(pick.kind==='lavamanos'){
+        L.y=Math.min(100,L.y+18);
+      }else if(pick.kind==='inodoro'){
+        L.y=Math.min(100,L.y+8);
+      }
+      if(typeof NPC_MIND!=='undefined'&&NPC_MIND.recordObjectInteraction){
+        NPC_MIND.recordObjectInteraction(npc,pick,'usar',res.msg);
+      }
+      return {ok:true,objectId:pick.id,kind:pick.kind,x:pick.x,z:pick.z,msg:res.msg};
+    }finally{
+      pick.inUseBy='';
+    }
   },
 
   // --- Interfaz del Catálogo 3D ---

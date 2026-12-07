@@ -832,7 +832,7 @@ var INFRA={
     inf.resources.pesqueros.stock=Math.min(inf.resources.pesqueros.cap,inf.resources.pesqueros.stock+75);
     inf.resources.industriales.stock=Math.min(inf.resources.industriales.cap,inf.resources.industriales.stock+85);
     // 4. Reparación automática progresiva por cuadrillas de empresas
-    if(inf.power.thermo.fault&&Math.random()<0.45){inf.power.thermo.fault=0;inf.power.thermo.health=82;news('⚡ Cuadrillas de CEROENERGÍA repararon la Central Termoeléctrica.')}
+    if(inf.power.thermo.fault&&typeof NPC_SERVICES==='undefined'&&Math.random()<0.45){inf.power.thermo.fault=0;inf.power.thermo.health=82;news('⚡ Cuadrillas de CEROENERGÍA repararon la Central Termoeléctrica.')}
     if(inf.water.plant.fault&&Math.random()<0.45){inf.water.plant.fault=0;inf.water.plant.health=85;news('💧 Técnicos de CEROAGUA restablecieron el bombeo principal.')}
     if(inf.net.dataCenter.fault&&Math.random()<0.5){inf.net.dataCenter.fault=0;inf.net.dataCenter.health=90;news('📡 Ingenieros de CERORED recuperaron el Centro de Datos.')}
   },

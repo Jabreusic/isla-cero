@@ -1,11 +1,10 @@
-// ISLA CERO — 32: SISTEMA DE INTELIGENCIA, CONOCIMIENTO Y COMPORTAMIENTO DE NPCs (NPC_MIND · v3.5)
+// ISLA CERO — 32: SISTEMA DE INTELIGENCIA, CONOCIMIENTO Y COMPORTAMIENTO DE NPCs (NPC_MIND · v4.0)
 // Conocimiento semántico de objetos, necesidades + planificación, adquisición real sobre inventarios finitos,
 // personalidad + conocimiento parcial, memoria compacta, conversaciones contextuales y aprendizaje social.
 
 var NPC_MIND={
   _inited:false,
   _accDt:0,
-  _cursor:0,
 
   // 1. Conocimiento semántico estructurado de objetos funcionales (conectado a OBJ3D e INFRA)
   OBJECT_SEMANTICS:{
@@ -27,6 +26,19 @@ var NPC_MIND={
     generador:{fn:'Proveer energía de respaldo durante apagones',satisfies:['electricidad','temperatura'],requires:['combustible'],whereToBuy:['ferreteria','taller_sur'],alternatives:['bateria_inv','panel_solar']}
   },
 
+  SHOP_PRODUCTS:{
+    alimentos:[
+      {id:'arroz_criollo',name:'Arroz y habichuelas del Valle'},
+      {id:'leche_valle',name:'Leche fresca del Valle'},
+      {id:'filete_esm',name:'Pescado fresco de Bahía Esmeralda'}
+    ],
+    bebidas:[
+      {id:'agua_pura',name:'Agua Pura Cero'},
+      {id:'sol_tropical',name:'Jugo Sol Tropical'},
+      {id:'cero_cola',name:'Refresco Cero-Cola'}
+    ]
+  },
+
   // Directorio de lugares/servicios por categoría para planificación y recomendaciones
   PLACE_DIRECTORY:{
     comida:[
@@ -39,7 +51,10 @@ var NPC_MIND={
       {id:'finca_valle',n:'Finca Don Tobías',district:'valle_verde',cost:7,shopId:'finca_valle',cat:'alimentos'},
       {id:'chiringuito_bahia',n:'Chiringuito El Pescador',district:'bahia_norte',cost:14,shopId:'chiringuito_bahia',cat:'alimentos'},
       {id:'colmado_ensanche',n:'Colmado El Ensanche',district:'ensanche_sur',cost:9,shopId:'colmado_ensanche',cat:'alimentos'},
-      {id:'comedor_sur',n:'Comedor Industrial El Obrero',district:'parque_ind_sur',cost:8,shopId:'comedor_sur',cat:'alimentos'}
+      {id:'comedor_sur',n:'Comedor Industrial El Obrero',district:'parque_ind_sur',cost:8,shopId:'comedor_sur',cat:'alimentos'},
+      {id:'puesto_empanadas',n:'Puesto nocturno Las Empanadas',district:'barrio',cost:4,shopId:'puesto_empanadas',cat:'alimentos',productId:'empanada'},
+      {id:'puesto_hotdogs',n:'Puesto nocturno Hot Dogs',district:'barrio',cost:6,shopId:'puesto_hotdogs',cat:'alimentos',productId:'hotdog'},
+      {id:'puesto_chimi',n:'Puesto nocturno El Chimi',district:'barrio',cost:7,shopId:'puesto_chimi',cat:'alimentos',productId:'chimi'}
     ],
     internet:[
       {id:'cafe',n:'Café Cristal',district:'ciudad',cost:6},
@@ -62,6 +77,18 @@ var NPC_MIND={
     higiene:[
       {id:'ducha',n:'Ducha pública',district:'barrio',cost:3},
       {id:'rosa',n:'Agua embotellada (Colmado de Rosa)',district:'barrio',cost:3}
+    ],
+    ocio:[
+      {id:'rosa',n:'Colmado de Rosa',district:'barrio',cost:0},
+      {id:'nuevo',n:'Colmado El Nuevo',district:'barrio',cost:0},
+      {id:'cafe',n:'Café Cristal',district:'ciudad',cost:0,requiresPower:true},
+      {id:'cantina',n:'Cantina del Muelle',district:'puerto',cost:0},
+      {id:'cine_centro',n:'Cine-Teatro Cero',district:'ciudad',cost:14,requiresPower:true},
+      {id:'casino',n:'Casino Sol Dorado',district:'playa',cost:0,requiresPower:true},
+      {id:'oasis',n:'Bar Playa Oasis',district:'playa',cost:0},
+      {id:'club_vip',n:'Club Nocturno Neón Cero',district:'ciudad',cost:0,requiresPower:true},
+      {id:'centro_ensanche',n:'Centro Comunitario Ensanche Sur',district:'ensanche_sur',cost:0},
+      {id:'plaza_norte',n:'Plaza Norte',district:'centro_norte',cost:0}
     ]
   },
 
@@ -82,7 +109,7 @@ var NPC_MIND={
   // Perfil cognitivo, conocimiento parcial por ocupación/distrito y memoria compacta
   getMind(npcName,npcObj){
     const nm=this.ensure();
-    if(nm.agents[npcName])return nm.agents[npcName];
+    if(nm.agents[npcName])return this.normalizeMind(nm.agents[npcName],npcObj);
     const hash=Array.from(String(npcName||'NPC')).reduce((a,c)=>a*31+c.charCodeAt(0),7)>>>0;
     const dist=(npcObj&&(npcObj.district||npcObj.expDistrict))||(npcObj&&typeof distAt==='function'?distAt(npcObj.px||npcObj.x||0,npcObj.pz||npcObj.z||0):'barrio');
     const occ=/mecánico|taller|tito/i.test(npcName)?'mecanico':/colmad|rosa|julio|ramiro|gerente|cajer/i.test(npcName)?'comerciante':/elec|ing\.|valdés|mateo/i.test(npcName)?'tecnico':/dra\.|enf\.|milagros|irene/i.test(npcName)?'salud':/agricult|tobías|campesin/i.test(npcName)?'agricultor':/obrero|estibador|mirella/i.test(npcName)?'industrial':'residente';
@@ -102,6 +129,7 @@ var NPC_MIND={
 
     const mind={
       name:npcName,district:dist,occupation:occ,personality:pers,
+      simVersion:2,
       education:['basica','bachiller','tecnico','universitario'][hash%4],
       money:25+(hash%75),income:35+(hash%45),
       homeLoc:dist==='lomas_oeste'?'lomas_home':dist==='ensanche_sur'?'ensanche_apto':'casa_barrio',
@@ -113,7 +141,160 @@ var NPC_MIND={
       lastDecisionDay:S.d||1
     };
     nm.agents[npcName]=mind;
+    return this.normalizeMind(mind,npcObj);
+  },
+
+  normalizeMind(mind,npcObj){
+    mind.needs=Object.assign({hambre:72,sed:75,sueno:78,higiene:76,salud:88,temperatura:75,entretenimiento:70,comunicacion:75,social:72},mind.needs||{});
+    if(!Array.isArray(mind.knownPlaces))mind.knownPlaces=[];
+    if(!Array.isArray(mind.memory))mind.memory=[];
+    if(!Array.isArray(mind.knownFacts))mind.knownFacts=[];
+    if(!Array.isArray(mind.inventory))mind.inventory=[];
+    if(!mind.dialogueHistory||typeof mind.dialogueHistory!=='object')mind.dialogueHistory={};
+    mind.playerAwareness=Object.assign({benefit:0,harm:0,damage:0,neutral:0,events:[]},mind.playerAwareness||{});
+    if(!Array.isArray(mind.playerAwareness.events))mind.playerAwareness.events=[];
+    if(!Array.isArray(mind.observedActions))mind.observedActions=[];
+    if(!mind.identityRecords||typeof mind.identityRecords!=='object')mind.identityRecords={};
+    if(!mind.observedIdentities||typeof mind.observedIdentities!=='object')mind.observedIdentities={};
+    if(npcObj&&typeof LIFE!=='undefined'&&LIFE.profile){
+      const profile=LIFE.profile(npcObj.n||mind.name);
+      mind.profileName=profile.job;
+      mind.traits=profile.traits;
+      mind.tastes=profile.tastes;
+    }
     return mind;
+  },
+
+  syncLiveNpc(npc,restore){
+    if(!npc||!npc.L||npc.t==='dog')return null;
+    const mind=this.getMind(npc.n,npc),L=npc.L,n=mind.needs;
+    if(restore&&(mind.liveInitialized||!mind.simVersion)){
+      L.h=n.hambre;L.e=n.sueno;L.hp=n.salud;L.m=Number.isFinite(mind.money)?mind.money:L.m;
+      L.thirst=n.sed;L.y=n.higiene;L.social=n.social;L.fun=n.entretenimiento;
+      L.communication=n.comunicacion;L.comfort=n.temperatura;
+      L.ill=mind.illness||'';L.inj=mind.injury||'';
+      L.illnessRest=mind.illnessRest||0;L.injuryRest=mind.injuryRest||0;
+    }else if(!mind.liveInitialized){
+      n.hambre=L.h;n.sueno=L.e;n.salud=L.hp;n.sed=L.thirst;n.higiene=L.y;
+      n.social=L.social;n.entretenimiento=L.fun;n.comunicacion=L.communication;n.temperatura=L.comfort;
+      mind.money=L.m;mind.illness=L.ill||'';mind.injury=L.inj||'';
+      mind.simVersion=2;
+    }
+    if(!mind.liveInitialized){
+      mind.liveInitialized=1;
+    }
+    L.extro=mind.traits&&mind.traits.extro||L.extro||50;
+    L.profileName=mind.profileName||mind.occupation;
+    L.personality=mind.personality;
+    L.tastes=mind.tastes||{};
+    L.lastDecision=mind.lastDecision||'rutina_normal';
+    n.hambre=L.h;n.sueno=L.e;n.salud=L.hp;n.sed=L.thirst;n.higiene=L.y;
+    n.social=L.social;n.entretenimiento=L.fun;n.comunicacion=L.communication;n.temperatura=L.comfort;
+    mind.money=L.m;mind.illness=L.ill||'';mind.injury=L.inj||'';
+    mind.illnessRest=L.illnessRest||0;mind.injuryRest=L.injuryRest||0;
+    return mind;
+  },
+
+  priorityFor(npc){
+    if(!npc||!npc.L)return null;
+    const L=npc.L,mind=this.getMind(npc.n,npc),traits=mind.traits||{},extro=traits.extro||50;
+    const score=(value,threshold,weight)=>value<threshold?(threshold-value)*weight+8:0;
+    const choices=[
+      {need:'lesion',value:L.inj?150:0},
+      {need:'enfermedad',value:L.ill?140:0},
+      {need:'salud',value:score(L.hp,35,3.8)},
+      {need:'sed',value:score(L.thirst,24,3.3)},
+      {need:'hambre',value:score(L.h,25,3)},
+      {need:'sueno',value:score(L.e,18,3.1)},
+      {need:'higiene',value:score(L.y,20,2.1)},
+      {need:'temperatura',value:score(L.comfort,22,1.8)},
+      {need:'social',value:score(L.social,23,1.15+extro/250)},
+      {need:'entretenimiento',value:score(L.fun,20,1.1)},
+      {need:'comunicacion',value:score(L.communication,18,.85)}
+    ];
+    choices.sort((a,b)=>b.value-a.value);
+    return choices[0].value>=10?choices[0].need:null;
+  },
+
+  findNeedDestination(npc,category){
+    if(typeof B==='undefined'||!Array.isArray(B))return null;
+    const mind=this.getMind(npc.n,npc),pos=typeof pp==='function'?pp(npc):[npc.px||npc.x||0,npc.pz||npc.z||0];
+    const district=typeof distAt==='function'?distAt(pos[0],pos[1]):mind.district;
+    const list=this.PLACE_DIRECTORY[category]||[];
+    const known=new Set(mind.knownPlaces||[]);
+    let candidates=list.filter(place=>(known.has(place.id)||place.district===district)&&(category!=='higiene'||place.id==='ducha'&&!this.hasBadMemoryOf(mind,place.id)));
+    if(!candidates.length)candidates=list.filter(place=>category!=='higiene'||place.id==='ducha'&&!this.hasBadMemoryOf(mind,place.id));
+    const resolved=candidates.map(place=>{
+      const building=B.find(b=>b.int&&b.int.id===place.id);
+      if(!building)return null;
+      if(typeof bldClosed==='function'&&bldClosed(building))return null;
+      if(place.requiresPower&&typeof hasPower==='function'&&!hasPower(building.int.id,building.sty))return null;
+      if(category==='internet'&&typeof INFRA!=='undefined'&&INFRA.getDistrictNetState(place.district).status==='caido')return null;
+      if(category==='comida'&&this.hasBadMemoryOf(mind,place.id))return null;
+      if(Number.isFinite(npc.L.m)&&place.cost>npc.L.m&&category!=='higiene'&&!(category==='comida'&&npc.L.d<200))return null;
+      const counter=(building.int.st||[]).find(item=>item&&item.seller&&['counter','grille','desk'].includes(item.k));
+      return {
+        x:counter?counter.x:building.x,
+        z:building.z+building.d/2+1.6,
+        placeId:place.id,placeName:place.n,shopId:place.shopId||'',cost:place.cost||0,
+        building,counterName:counter&&counter.n||'',counterId:counter&&counter.k||''
+      };
+    }).filter(Boolean);
+    if(category==='ocio'&&typeof ST!=='undefined'&&Array.isArray(ST)){
+      ST.filter(s=>s.k==='bench_park'&&s.outdoor).forEach(s=>{
+        const distance=Math.hypot(s.x-pos[0],s.z-pos[1]);
+        if(distance<45)resolved.push({x:s.x,z:s.z+s.d/2+1,placeId:'parque',placeName:s.n,cost:0,building:null});
+      });
+    }
+    const destinationScore=place=>{
+      let score=Math.hypot(place.x-pos[0],place.z-pos[1]);
+      if(category==='ocio'&&mind.tastes&&mind.tastes.place===place.placeName)score-=14;
+      if(category==='ocio'&&mind.personality==='sociable'&&['parque','plaza_norte','centro_ensanche'].includes(place.placeId))score-=8;
+      if(mind.personality==='ahorrador')score+=(place.cost||0)*.8;
+      return score;
+    };
+    resolved.sort((a,b)=>destinationScore(a)-destinationScore(b));
+    const best=resolved[0]||null;
+    if(category==='higiene'&&best&&Math.hypot(best.x-pos[0],best.z-pos[1])>45)return null;
+    return best;
+  },
+
+  homeBed(npc){
+    if(!npc||typeof FLOORS==='undefined')return null;
+    const settlement=npc.settlement||(typeof NPC_SETTLEMENTS!=='undefined'&&NPC_SETTLEMENTS.get(npc.n));
+    const floorId=npc.homeInteriorId||settlement&&settlement.home&&settlement.home.floorId;
+    const floor=floorId&&FLOORS[floorId];
+    if(!floor)return null;
+    const beds=(floor.st||[]).filter(item=>item&&(item.k==='bed'||item.func==='sleep'));
+    if(!beds.length)return null;
+    const unit=settlement&&settlement.home&&settlement.home.unit||'';
+    const unitNumber=unit.match(/\d+/);
+    return unitNumber&&beds.find(item=>item.n&&item.n.includes(unitNumber[0]))||beds[0];
+  },
+
+  recordObjectInteraction(npc,object,action,detail){
+    if(!npc||!object)return;
+    const name=object.n||object.name||object.kind||'objeto';
+    const mind=this.getMind(npc.n,npc);
+    const interaction={d:S.d||1,object:name,action,detail:detail||''};
+    mind.lastObjectInteraction=interaction;
+    npc.lastObjectInteraction=interaction;
+    this.remember(mind,'interaccion_objeto',`${action} con ${name}${detail?`: ${detail}`:''}.`,1,{object:name,action});
+  },
+
+  selectShopProduct(npc,category,need,placeId){
+    const place=Object.values(this.PLACE_DIRECTORY).flat().find(item=>item.id===placeId);
+    const stockedItem=place&&place.productId&&typeof ITEMS!=='undefined'?ITEMS[place.productId]:null;
+    if(stockedItem)return{id:place.productId,name:stockedItem.n,h:stockedItem.h,e:stockedItem.e};
+    const options=this.SHOP_PRODUCTS[category]||[];
+    if(!options.length)return null;
+    const mind=this.getMind(npc.n,npc);
+    if(category==='bebidas'&&need==='sed'){
+      const water=options.find(item=>item.id==='agua_pura');
+      if(water)return water;
+    }
+    const hash=Array.from(String(npc.n||'NPC')).reduce((value,char)=>(value*31+char.charCodeAt(0))>>>0,7);
+    return options[(hash+(S.d||1))%options.length];
   },
 
   remember(mind,type,detail,sentiment,meta){
@@ -121,6 +302,276 @@ var NPC_MIND={
     mind.memory=mind.memory||[];
     mind.memory.unshift(Object.assign({d:S.d||1,type,detail,sentiment:sentiment||0},meta||{}));
     mind.memory=mind.memory.slice(0,12);
+  },
+
+  chooseReaction(npcName,npcObj,event,choices){
+    const entries=[];
+    const seen=new Set();
+    if(Array.isArray(choices))choices.forEach((choice,index)=>{
+      const text=typeof choice==='string'?choice:choice&&typeof choice.text==='string'?choice.text:'';
+      const voice=typeof choice==='string'?'':String(choice.voice||'');
+      const key=`${voice}|${text}`;
+      if(text.trim()&&!seen.has(key)){seen.add(key);entries.push({text,voice,index})}
+    });
+    if(!entries.length)return '';
+    const mind=this.getMind(npcName,npcObj);
+    mind.dialogueHistory=mind.dialogueHistory||{};
+    const profile=typeof LIFE!=='undefined'?LIFE.profile(npcName):null;
+    const voice=profile&&profile.speech||'';
+    const voicedEntries=entries.filter(entry=>!entry.voice||entry.voice===voice);
+    const pool=voicedEntries.length?voicedEntries:entries;
+    const key=String(event||'general');
+    const history=Array.isArray(mind.dialogueHistory[key])?mind.dialogueHistory[key]:[];
+    const avoidCount=Math.min(3,pool.length-1);
+    const avoid=avoidCount?history.slice(-avoidCount):[];
+    const available=pool.filter(entry=>!avoid.includes(entry.index));
+    const selected=(available.length?available:pool)[Math.floor(Math.random()*(available.length||pool.length))];
+    history.push(selected.index);
+    mind.dialogueHistory[key]=history.slice(-4);
+    return selected.text;
+  },
+
+  // Analiza una acción desde la perspectiva de este NPC.
+  // No asume omnisciencia: solo registra eventos si el NPC los presenció o fue su objetivo directo.
+  analyzeAction(npcName,npcObj,opts){
+    const mind=this.getMind(npcName,npcObj),o=opts||{};
+    const actor=String(o.actor||o.actorName||(o.player?'Jugador':'Alguien'));
+    const target=String(o.target||o.targetName||npcName||'NPC');
+    const direct=typeof o.direct==='boolean'?o.direct:!!(actor===target&&o.actorName!==undefined)||(target===npcName&&!o.witnessOnly);
+    const perception=this.evaluatePerception(npcObj,Object.assign({},o,{witnessed:direct||!!o.witnessed,cameraRelevant:!!o.cameraRelevant||!!o.cameraOn}));
+    if(actor==='Jugador'||actor===String(S.playerName||'')){
+      this.observeIdentity(npcName,npcObj,S.playerName||'Jugador',typeof pl!=='undefined'?pl:null,{
+        witnessed:direct||!!o.witnessed,
+        cameraOn:perception.cameraOn,
+        cameraRelevant:!!o.cameraRelevant,
+        closeRange:perception.distance<=18
+      });
+    }
+    let effect=o.effect||o.impact||'neutral';
+    if(!['benefit','neutral','harm','damage'].includes(effect)){
+      effect=o.damage>0?'damage':(o.sentiment||0)>0?'benefit':(o.sentiment||0)<0?'harm':'neutral';
+    }
+    if(direct===false&&!o.witnessed)return null;
+
+    const detail=String(o.detail||o.context||`${actor} realizó una acción.`).trim();
+    const action=String(o.action||o.kind||'accion').trim();
+    const event={
+      d:S.d||1,
+      actor,target,action,
+      effect,detail,
+      direct:!!direct,
+      witnessed:!!o.witnessed,
+      perception,
+      seen:perception.state,
+      cameraOn:perception.cameraOn,
+      amount:Number.isFinite(o.amount||o.damage)?Number(o.amount||o.damage):0
+    };
+    const awareness=mind.playerAwareness||(mind.playerAwareness={benefit:0,harm:0,damage:0,neutral:0,events:[]});
+    awareness.events=awareness.events||[];
+    const duplicate=awareness.events.some(e=>e.d===event.d&&e.actor===actor&&e.action===action&&e.detail===detail);
+    if(!duplicate){
+      awareness.events.unshift(event);
+      awareness.events=awareness.events.slice(0,20);
+      awareness[effect]=(awareness[effect]||0)+1;
+      const sentiment=effect==='benefit'?1:effect==='neutral'?0:-1;
+      const meta={actor,target,action,effect,direct:event.direct,witnessed:event.witnessed,amount:event.amount};
+      this.remember(mind,`accion_${effect}`,detail,sentiment,meta);
+    }
+    return event;
+  },
+
+  recordPlayerAction(npcName,npcObj,opts){
+    const o=Object.assign({},opts||{},{
+      actor:(opts&&opts.actor)|| (typeof S!=='undefined'? (S.playerName||'Jugador'):'Jugador'),
+      direct:opts&&typeof opts.direct==='boolean'?opts.direct:true
+    });
+    return this.analyzeAction(npcName,npcObj,o);
+  },
+
+  getPlayerAwareness(npcName,npcObj){
+    const mind=this.getMind(npcName,npcObj);
+    const awareness=mind.playerAwareness||{benefit:0,harm:0,damage:0,neutral:0,events:[]};
+    const total=(awareness.benefit||0)-(awareness.harm||0)-(awareness.damage||0)*2;
+    return {
+      mind,events:awareness.events||[],
+      balance:total,
+      label:total>=3?'te ve como alguien de confianza':total<=-4?'te considera peligroso':total<0?'desconfía de ti':'no tiene una opinión clara'
+    };
+  },
+
+  getVisualProfile(subjectName,subjectObj){
+    if(subjectName==='Jugador'||subjectObj===pl){
+      const look=S.look||{};
+      const outfit=typeof OUTFITS!=='undefined'?(OUTFITS[S.outfit||0]||OUTFITS[0]):null;
+      return {name:S.playerName||subjectName||'Jugador',faceMasked:!!S.mask,skin:look.sk||'#c68642',
+        hair:look.hs||'short',hairColor:look.hc||'#1a1410',beard:look.bd||'none',accessory:look.ac||'none',
+        outfit:outfit?(outfit.n||outfit.ot||'ropa urbana'):'ropa urbana',pants:outfit&&outfit.pt?outfit.pt:'pantalón',
+        shoes:outfit&&outfit.sh?outfit.sh:'calzado',build:S.look&&S.look.build?S.look.build:'complexión normal'};
+    }
+    let prof=null;
+    if(subjectObj&&typeof NPC_COH!=='undefined')prof=NPC_COH.resolveNpcLook(subjectObj.k||0,subjectName,typeof LO!=='undefined'?LO[subjectObj.k]:null);
+    if(!prof&&S.npcProfiles&&subjectObj)prof=S.npcProfiles[String(subjectObj.k||subjectName)];
+    prof=prof||{gender:'male',build:'medio',age:'adulto',hs:'short',hc:'#1a1410',bd:'none',ac:'none',ot:'hoodie',pt:'#2b3a55',sh:'#1e293b',sk:'#c68642'};
+    return {name:subjectName||'NPC',faceMasked:!!subjectObj.mask,gender:prof.gender,skin:prof.sk,hair:prof.hs,
+      hairColor:prof.hc,beard:prof.bd,accessory:prof.ac,outfit:prof.ot,pants:prof.pt,shoes:prof.sh,
+      build:prof.build||'medio',age:prof.age||'adulto'};
+  },
+
+  describeVisualProfile(profile){
+    if(!profile)return '';
+    const hairMap={short:'cabello corto',bald:'rapado',afro:'afro',cap:'gorra',mohawk:'mohawk',bun:'moño',long:'cabello largo',braids:'trenzas',fade:'cabello fade',med:'cabello medio'};
+    const beardMap={none:'sin barba',stubble:'sombra de barba',mustache:'bigote',goatee:'candado',full:'barba completa',full_long:'barba larga',long:'barba larga',mid:'barba media'};
+    const face=profile.faceMasked?'rostro cubierto':[
+      profile.gender?`persona ${profile.gender==='female'?'femenina':'masculina'}`:'',
+      profile.age||'',profile.build||'',hairMap[profile.hair]||profile.hair||'',
+      profile.beard&&profile.beard!=='none'?beardMap[profile.beard]||profile.beard:'',
+      profile.accessory&&profile.accessory!=='none'?`accesorio ${profile.accessory}`:''
+    ].filter(Boolean).join(', ');
+    const clothes=[
+      profile.outfit&&profile.outfit!=='none'?`ropa ${profile.outfit}`:'',
+      profile.pants&&typeof profile.pants==='string'&&profile.pants.indexOf('#')<0?`pantalón ${profile.pants}`:'',
+      profile.shoes&&typeof profile.shoes==='string'&&profile.shoes.indexOf('#')<0?`calzado ${profile.shoes}`:''
+    ].filter(Boolean).join(', ');
+    return `${face}${clothes?' · vestimenta: '+clothes:''}`;
+  },
+
+  observeIdentity(viewerName,viewerObj,subjectName,subjectObj,opts){
+    const o=opts||{},mind=this.getMind(viewerName,viewerObj);
+    const perception=this.evaluatePerception(viewerObj,Object.assign({witnessed:!!o.witnessed!==false},o));
+    const profile=this.getVisualProfile(subjectName,subjectObj);
+    const state=perception.state;
+    const faceSeen=state==='seen'&&!profile.faceMasked;
+    const facePartial=state==='partial'||(state==='seen'&&profile.faceMasked);
+    const clothingSeen=state==='seen'||state==='partial';
+    let knownName=false;
+    if(typeof LIFE!=='undefined'&&LIFE.ensure().met)knownName=!!LIFE.ensure().met[subjectName];
+    if(typeof S!=='undefined'&&S.met)knownName=knownName||!!S.met[subjectName];
+    if(typeof R==='function'&&typeof subjectName==='string')knownName=knownName||R(subjectName)!==0;
+    const certainty=clamp(Math.round(perception.confidence*(faceSeen?1:facePartial?.55:.15)+(knownName&&faceSeen?12:0)),0,100);
+    const record={d:S.d||1,subjectName,faceSeen,facePartial,clothingSeen,namedIdentity:!!knownName&&faceSeen,
+      identityKnown:knownName&&faceSeen?subjectName:'',certainty,perception:perception.state,cameraOn:perception.cameraOn,
+      descriptor:this.describeVisualProfile(profile),profile};
+    if(viewerObj)viewerObj.lastIdentity=record;
+    mind.identityRecords=Object.assign({},mind.identityRecords||{}, {[subjectName]:record});
+    mind.observedIdentities=Object.assign({},mind.observedIdentities||{}, {[subjectName]:record});
+    return record;
+  },
+
+  getPoliceReport(viewerName,viewerObj,subjectName,subjectObj){
+    const mind=this.getMind(viewerName,viewerObj);
+    const record=(mind.identityRecords&&mind.identityRecords[subjectName])||this.observeIdentity(viewerName,viewerObj,subjectName,subjectObj,{witnessed:true});
+    const identity=record.namedIdentity?subjectName:'persona no identificada';
+    const visual=record.faceSeen?'vio el rostro':record.facePartial?'tuvo una vista parcial':'no vio claramente el rostro';
+    const clothes=record.clothingSeen?' · ropa visible':' · ropa no confirmada';
+    return {identity,certainty:record.certainty,desc:`${identity}: ${visual}${clothes}. ${record.descriptor}`,record};
+  },
+
+  // Percepción visual: distinguimos confirmación visual, certeza parcial y falta de visión.
+  evaluatePerception(npcObj,opts){
+    const o=opts||{},npc=npcObj||{};
+    let cameraOn=!!o.cameraOn;
+    if(!cameraOn&&typeof camActive==='function'&&npc.bldId)cameraOn=camActive(npc.bldId);
+    if(typeof camOff!=='undefined'&&typeof tm!=='undefined'&&tm<camOff)cameraOn=false;
+    if(typeof BLK!=='undefined'&&BLK)cameraOn=false;
+
+    let state='unseen';
+    let confidence=0;
+    const pos=npc.px!==undefined||npc.x!==undefined?[
+      typeof npc.px==='number'?npc.px:(typeof npc.x==='number'?npc.x:0),
+      typeof npc.pz==='number'?npc.pz:(typeof npc.z==='number'?npc.z:0)
+    ]:[0,0];
+    const playerPos=(typeof pl!=='undefined'&&pl)?[pl.x||0,pl.z||0]:[0,0];
+    const distance=Math.hypot(pos[0]-playerPos[0],pos[1]-playerPos[1]);
+    const masked=!!(typeof S!=='undefined'&&S.mask);
+    const indoors=(typeof upFloor!=='undefined'&&upFloor)||(typeof inBld!=='undefined'&&inBld);
+
+    if(o.witnessed){
+      if(masked){state='partial';confidence=45}
+      else if(distance<=8&&!indoors){state='seen';confidence=96}
+      else if(distance<=18||o.closeRange){state='partial';confidence=64}
+      else if(distance<=32){state='partial';confidence=38}
+      else{state='unseen';confidence=12}
+      if(typeof RAIN!=='undefined'&&RAIN>.45&&state==='seen'){state='partial';confidence=72}
+      if(typeof S!=='undefined'&&typeof S.t==='number'){
+        const hour=S.t/60;
+        if((hour<6||hour>20)&&state==='seen'){state='partial';confidence=68}
+      }
+    }
+
+    if(cameraOn){
+      if(masked)state=state==='seen'?'partial':state;
+      else if(!masked&&o.cameraWitness!==false){
+        if(state==='unseen'){state='partial';confidence=Math.max(confidence,58)}
+        if(o.cameraClear===true||o.cameraWitness==='clear'){state='seen';confidence=100}
+      }
+    }else if(o.cameraRelevant){
+      state=state==='seen'?'seen':'unseen';
+      confidence=Math.min(confidence,20);
+    }
+
+    if(o.effect==='damage'||o.action==='disparo'||o.action==='golpe'||o.action==='golpe_fuerte'||o.action==='empujon'){
+      if(o.witnessed&&state==='unseen'&&distance<32)state='partial';
+    }
+
+    const perception={
+      state,
+      confidence,
+      cameraOn,
+      cameraRelevant:!!o.cameraRelevant,
+      masked,
+      distance:+distance.toFixed(1),
+      icon:state==='seen'?'👁️':state==='partial'?'👁️‍🗨️':'🙈',
+      cameraIcon:cameraOn?'📹 ENCENDIDA':'📷 APAGADA',
+      label:state==='seen'?`VISTO (${confidence}%)`:state==='partial'?`MEDIO VISTO (${confidence}%)`:`NO VISTO (${confidence}% seguro)`
+    };
+    npc.lastPerception=perception;
+    return perception;
+  },
+
+  formatPerception(npcObj){
+    const npc=npcObj||{};
+    const p=npc.lastPerception||this.evaluatePerception(npc,{});
+    return `${p.icon} ${p.label} · ${p.cameraIcon}`;
+  },
+
+  updatePerceptionHud(){
+    const el=typeof $==='function'?$('npcPerception'):document.getElementById?document.getElementById('npcPerception'):null;
+    if(!el)return;
+    const eye=typeof $==='function'?$('npcPerceptionEye'):document.getElementById?document.getElementById('npcPerceptionEye'):null;
+    const cam=typeof $==='function'?$('npcPerceptionCam'):document.getElementById?document.getElementById('npcPerceptionCam'):null;
+    if(typeof pl==='undefined')return;
+
+    const actors=(typeof NP!=='undefined'?NP:[]).concat(typeof AM!=='undefined'?AM:[]);
+    let nearest=null,bestDistance=32;
+    for(const npc of actors){
+      if(!npc||npc.t==='dog'||!npc.vis)continue;
+      const px=npc.px!==undefined?npc.px:(npc.x||0);
+      const pz=npc.pz!==undefined?npc.pz:(npc.z||0);
+      const distance=Math.hypot(px-pl.x,pz-pl.z);
+      if(distance<bestDistance){bestDistance=distance;nearest=npc}
+    }
+
+    let cameraOn=false;
+    if(typeof camActive==='function'){
+      const nearby=(typeof B!=='undefined'?B:[]).filter(b=>b&&b.int&&Math.hypot(b.x-pl.x,b.z+b.d/2-pl.z)<14);
+      for(const b of nearby){if(camActive(b.int.id)){cameraOn=true;break}}
+    }
+
+    if(!nearest&&!cameraOn){el.hidden=true;return}
+    const p=nearest?this.evaluatePerception(nearest,{witnessed:bestDistance<=18,cameraOn,cameraRelevant:cameraOn})
+      :this.evaluatePerception({n:'Zona vigilada'}, {cameraOn,cameraRelevant:true,cameraWitness:'clear'});
+
+    el.hidden=false;
+    el.className=p.state;
+    if(eye){
+      eye.textContent=p.state==='seen'?'👁':p.state==='partial'?'◉':'×';
+      const identity=nearest&&nearest.lastIdentity?` · Cara: ${nearest.lastIdentity.faceSeen?'vista':nearest.lastIdentity.facePartial?'parcial':'no vista'} · Ropa: ${nearest.lastIdentity.clothingSeen?'vista':'no confirmada'}`:'';
+      eye.title=p.label+identity;
+    }
+    if(cam){
+      cam.textContent=cameraOn?'●':'○';
+      cam.title=p.cameraIcon;
+    }
   },
 
   learnFact(mind,topic,text,extra){
@@ -135,7 +586,7 @@ var NPC_MIND={
   },
 
   hasBadMemoryOf(mind,placeId){
-    return (mind.memory||[]).some(m=>(m.type==='mala_experiencia'||m.type==='agotado')&&m.placeId===placeId&&(S.d||1)-m.d<=3);
+    return (mind.memory||[]).some(m=>(m.type==='mala_experiencia'||m.type==='agotado'||m.type==='sin_agua')&&m.placeId===placeId&&(S.d||1)-m.d<=3);
   },
 
   // 2. Motor de Planificación y Adquisición Real
@@ -279,25 +730,93 @@ var NPC_MIND={
   // 4. Conversación entre dos NPCs con transmisión real de información y aprendizaje
   npcToNpcTalk(npcAName,npcBName){
     const a=this.getMind(npcAName),b=this.getMind(npcBName);
+    const npcA=(typeof NP!=='undefined'?NP.find(n=>n.n===npcAName):null)||(typeof AM!=='undefined'?AM.find(n=>n.n===npcAName):null)||{n:npcAName,k:0};
+    const npcB=(typeof NP!=='undefined'?NP.find(n=>n.n===npcBName):null)||(typeof AM!=='undefined'?AM.find(n=>n.n===npcBName):null)||{n:npcBName,k:0};
+    this.observeIdentity(npcAName,npcA,npcBName,npcB,{witnessed:true});
+    this.observeIdentity(npcBName,npcB,npcAName,npcA,{witnessed:true});
     const nm=this.ensure();
-    let shared=a.knownFacts[0];
+    const factHistoryKey=`sharedWith:${npcBName}`;
+    const factHistory=Array.isArray(a.dialogueHistory[factHistoryKey])?a.dialogueHistory[factHistoryKey]:[];
+    const unseenFacts=a.knownFacts.filter(f=>!b.knownFacts.some(known=>known.topic===f.topic&&known.text===f.text));
+    const freshFacts=unseenFacts.filter(f=>!factHistory.includes(`${f.topic}|${f.text}`));
+    let shared=freshFacts[0]||unseenFacts[Math.floor(Math.random()*unseenFacts.length)];
+    let learnable=!!shared;
     if(!shared){
-      // Compartir un lugar que A conoce y B aún no conoce
-      const newPlace=a.knownPlaces.find(pid=>!b.knownPlaces.includes(pid));
+      const newPlaces=a.knownPlaces.filter(pid=>!b.knownPlaces.includes(pid));
+      const placeHistoryKey=`placesWith:${npcBName}`;
+      const placeHistory=Array.isArray(a.dialogueHistory[placeHistoryKey])?a.dialogueHistory[placeHistoryKey]:[];
+      const freshPlaces=newPlaces.filter(pid=>!placeHistory.includes(pid));
+      const newPlace=freshPlaces[0]||newPlaces[Math.floor(Math.random()*newPlaces.length)];
       if(newPlace){
         const info=Object.values(this.PLACE_DIRECTORY).flat().find(p=>p.id===newPlace);
-        shared={topic:'recomendacion',placeId:newPlace,text:`Te recomiendo ${info?info.n:newPlace}, atienden bien.`};
+        shared={topic:'recomendacion',placeId:newPlace,text:`Te recomiendo ${info?info.n:newPlace}; atienden bien.`};
+        placeHistory.push(newPlace);
+        a.dialogueHistory[placeHistoryKey]=placeHistory.slice(-5);
       }else{
-        shared={topic:'barrio',text:`Las cosas en ${DINFO[a.district]?DINFO[a.district].n:a.district} están movidas hoy.`};
+        const topicHistoryKey=`topicsWith:${npcBName}`;
+        const topicHistory=Array.isArray(a.dialogueHistory[topicHistoryKey])?a.dialogueHistory[topicHistoryKey]:[];
+        const topics=['musica','comida','barrio','pelota'];
+        const availableTopics=topics.filter(topic=>!topicHistory.slice(-2).includes(topic));
+        const topic=availableTopics[Math.floor(Math.random()*availableTopics.length)]||topics[Math.floor(Math.random()*topics.length)];
+        const profile=typeof LIFE!=='undefined'?LIFE.profile(npcAName):null;
+        const tastes=profile&&profile.tastes||a.tastes||{};
+        const smallTalk={
+          musica:`A mí me despeja escuchar ${tastes.music||'música'} después de un día largo.`,
+          comida:`Con hambre no se piensa; yo no le digo que no a ${tastes.food||'un buen plato criollo'}.`,
+          barrio:`Por ${DINFO[a.district]?DINFO[a.district].n:a.district} siempre aparece algo nuevo que comentar.`,
+          pelota:`Cuando se arma la pelota, el barrio entero tiene una opinión.`
+        };
+        shared={topic,text:smallTalk[topic],learnable:false};
+        topicHistory.push(topic);
+        a.dialogueHistory[topicHistoryKey]=topicHistory.slice(-5);
       }
     }
-    this.learnFact(b,shared.topic,shared.text,{placeId:shared.placeId,from:a.name});
+    if(shared.learnable!==false)learnable=true;
+    if(learnable){
+      this.learnFact(b,shared.topic,shared.text,{placeId:shared.placeId,from:a.name});
+      if(shared.topic==='recomendacion'&&shared.placeId){
+        const placeHistoryKey=`placesWith:${npcBName}`;
+        const placeHistory=a.dialogueHistory[placeHistoryKey]||[];
+        if(!placeHistory.includes(shared.placeId))a.dialogueHistory[placeHistoryKey]=placeHistory.concat(shared.placeId).slice(-5);
+      }else{
+        factHistory.push(`${shared.topic}|${shared.text}`);
+        a.dialogueHistory[factHistoryKey]=factHistory.slice(-5);
+      }
+    }
+    const profileA=typeof LIFE!=='undefined'?LIFE.profile(npcAName):null;
+    const profileB=typeof LIFE!=='undefined'?LIFE.profile(npcBName):null;
+    const speechA=profileA&&profileA.speech||'directo y callejero';
+    const factText=String(shared.text||'').trim();
+    const openerLines={
+      'directo y callejero':[`Oye, te paso este dato: ${factText} ¿Tú qué sabes?`,`Mira, ${factText} ¿Has oído algo de eso?`],
+      'amable y pausado':[`Dime, qué lo qué. ${factText} ¿Cómo tú lo ves?`,`Oye, quería comentarte algo: ${factText} ¿Qué te parece?`],
+      'sarcástico e ingenioso':[`¡Qué lo qué! ${factText} A ver si tú tienes otra versión.`,`Mira la vuelta: ${factText} ¿Tú te lo crees?`],
+      'formal y medido':[`Buenas. Quería comentarte esto: ${factText} ¿Tienes algún dato más?`,`Te comparto algo que escuché: ${factText} ¿Cómo lo ves?`],
+      'expresivo y bromista':[`¡Ey, oye esto! ${factText} ¿Y tú qué dices?`,`¡Dime, qué lo qué! ${factText} Se prendió el tema, ¿verdad?`],
+      'cortante y reservado':[`Oye. ${factText} ¿Tú sabes algo más?`,`Te digo algo: ${factText} No sé qué pensar todavía.`]
+    };
+    const opener=openerLines[speechA]||openerLines['directo y callejero'];
+    const dialogueA=this.chooseReaction(npcAName,npcA,`npc_charla_${npcBName}_${shared.topic}`,opener);
+    const regard=typeof LIFE!=='undefined'?LIFE.relSide(npcBName,npcAName).aff:0;
+    const speechB=profileB&&profileB.speech||'directo y callejero';
+    const replyStyle=speechB==='formal y medido'
+      ?['Gracias por comentármelo; lo tendré presente.','Comprendo. Voy a verificarlo antes de sacar conclusiones.','Es un dato importante; conviene confirmarlo.']
+      :speechB==='cortante y reservado'
+        ?['Puede ser. Voy a averiguar por mi cuenta.','Ajá. Lo voy a tener en mente.','No me convence del todo; mejor lo confirmo.']
+        :speechB==='sarcástico e ingenioso'
+          ?['Mira tú, la isla nunca se queda sin cuento. Voy a averiguar.','Con razón el barrio está como está. Déjame confirmar esa vuelta.','Eso suena a lío; no me cojas de sorpresa después.']
+          :regard>=20
+            ?['Gracias por el dato, mi gente. Siempre aparece algo que resolver.','Qué bueno que me lo cuentas; voy a estar pendiente.','Duro, lo voy a tener presente.']
+            :regard<=-15
+              ?['No sé, con tanto cuento uno no sabe qué creer. Lo averiguo.','Puede ser, pero voy con cuidado hasta confirmarlo.','Ajá, lo voy a comprobar por mi cuenta.']
+              :['¿En serio? Voy a averiguar, porque no había oído eso.','Gracias por avisarme; uno tiene que estar al tanto.','Voy a preguntar por ahí a ver qué se sabe.'];
+    const dialogueB=this.chooseReaction(npcBName,npcB,`npc_respuesta_${npcAName}_${shared.topic}`,replyStyle);
     this.remember(a,'conversacion',`Hablé con ${b.name} sobre: ${shared.text}`,1,{with:b.name});
     this.remember(b,'conversacion',`${a.name} me contó: ${shared.text}`,1,{with:a.name});
-    const entry={d:S.d||1,from:a.name,to:b.name,topic:shared.topic,text:shared.text};
+    const entry={d:S.d||1,from:a.name,to:b.name,topic:shared.topic,text:shared.text,dialogue:[dialogueA,dialogueB]};
     nm.gossipLog.unshift(entry);
     nm.gossipLog=nm.gossipLog.slice(0,25);
-    return {ok:true,entry,learnedPlace:shared.placeId||''};
+    return {ok:true,entry,dialogue:entry.dialogue,learnedPlace:shared.placeId||''};
   },
 
   // 5. Informe real de comerciante sobre stock agotado/escaso
@@ -320,6 +839,18 @@ var NPC_MIND={
     if(!npc)return '';
     const mind=this.getMind(npc.n,npc);
     const d=mind.district||'barrio';
+    const awareness=this.getPlayerAwareness(npc.n,npc);
+    const recent=(awareness.events||[]).find(e=>{
+      const age=(S.d||1)-e.d;
+      return e.actor==='Jugador'&&age<=7;
+    });
+    if(recent){
+      const vision=recent.perception?`${recent.perception.icon} ${recent.perception.label} · ${recent.perception.cameraIcon}`:'';
+      if(recent.effect==='damage')return `${npc.n}: «Todavía recuerdo que me hiciste daño el día ${recent.d}. ${recent.detail}${vision?' '+vision:''}»`;
+      if(recent.effect==='harm')return `${npc.n}: «No me convino lo que hiciste el día ${recent.d}. ${recent.detail}${vision?' '+vision:''}»`;
+      if(recent.effect==='benefit')return `${npc.n}: «Recuerdo que me ayudaste el día ${recent.d}. ${recent.detail} Gracias por eso.${vision?' '+vision:''}»`;
+      return `${npc.n}: «Recuerdo la situación del día ${recent.d}: ${recent.detail}${vision?' '+vision:''}»`;
+    }
     // Si es comerciante y su local tiene stock agotado o nevera caliente, lo informa primero
     if(npc.bldId){
       const rep=this.merchantStockReport(npc.bldId,npc.n);
@@ -345,32 +876,25 @@ var NPC_MIND={
     return rec.ok?rec.msg:`${npc.n}: «Todo tranquilo hoy por ${DINFO[d]?DINFO[d].n:d}.»`;
   },
 
-  // 7. Tick escalable (simula 2 NPCs cercanos por intervalo de 6s sin impacto de FPS)
+  // 7. Persistencia ligera de necesidades y condiciones para todos los NPCs vivos
   tick(dt){
     if(!this._inited)return;
     this._accDt+=dt;
-    if(this._accDt<6.0)return;
+    this.updatePerceptionHud();
+    if(this._accDt<1.5)return;
     this._accDt=0;
-    const pool=(typeof AM!=='undefined'?AM:[]).filter(a=>a&&a.t!=='dog'&&a.t!=='swim');
-    if(!pool.length)return;
-    for(let i=0;i<2;i++){
-      const npc=pool[(this._cursor++)%pool.length];
-      const mind=this.getMind(npc.n,npc);
-      // Desgaste gradual de necesidades
-      mind.needs.hambre=Math.max(5,mind.needs.hambre-4);
-      mind.needs.sed=Math.max(5,mind.needs.sed-5);
-      mind.needs.higiene=Math.max(10,mind.needs.higiene-2);
-      mind.needs.comunicacion=Math.max(15,mind.needs.comunicacion-2);
-      if(Object.values(mind.needs).some(v=>v<35)){
-        this.decideAndAct(npc.n,npc);
-      }
-    }
+    const pool=(typeof NP!=='undefined'?NP:[]).concat(typeof AM!=='undefined'?AM:[]);
+    pool.forEach(npc=>this.syncLiveNpc(npc));
   },
 
   init(){
     if(this._inited)return;
     this._inited=true;
-    this.ensure();
+    const nm=this.ensure();
+    nm.inited=1;
+    const pool=(typeof NP!=='undefined'?NP:[]).concat(typeof AM!=='undefined'?AM:[]);
+    pool.forEach(npc=>this.syncLiveNpc(npc,true));
+    this.updatePerceptionHud();
   }
 };
 

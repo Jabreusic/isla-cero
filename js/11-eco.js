@@ -9,9 +9,10 @@ const TRUNK_PROFILES={
 };
 const ECO={
   ensure(){if(!S.eco)S.eco=defaultEco();return S.eco},
+  addHeat(dist,amount){const e=this.ensure(),key=dist||'barrio',value=Math.max(0,Number(amount)||0);e.heat[key]=Math.min(100,(e.heat[key]||0)+value);return e.heat[key]},
   biz(bId){const e=this.ensure();if(!e.bizSec[bId])e.bizSec[bId]={incidents:0,lastDay:0,budget:120,cam:0,alarm:0,bars:0,guard:0,lockBox:0,cashCap:1,suspicion:0,recognized:0,cutCount:0,fixCount:0,refusePay:0,trap:0,alertMode:0};return e.bizSec[bId]},
   npcMem(name){const e=this.ensure();if(!e.npcMem[name])e.npcMem[name]={events:[],suspicion:0,recognized:0,grudge:0};return e.npcMem[name]},
-  logEvent(kind,bId,dist,details){const e=this.ensure();e.events.unshift({d:S.d,kind,bId:bId||'',dist:dist||'barrio',masked:!!S.mask,wit:details.wit||0,cam:!!details.cam,recognized:!!details.recognized});e.events=e.events.slice(0,40)},
+  logEvent(kind,bId,dist,details){const e=this.ensure();e.events.unshift({d:S.d,kind,bId:bId||'',dist:dist||'barrio',masked:details.masked!==undefined?!!details.masked:!!S.mask,wit:details.wit||0,cam:!!details.cam,recognized:!!details.recognized});e.events=e.events.slice(0,40)},
   addRumor(txt){const e=this.ensure();if(!e.rumors.includes(txt))e.rumors.unshift(`Día ${S.d}: ${txt}`);e.rumors=e.rumors.slice(0,18)},
   scheduleDelayed(delayDays,kind,data){const e=this.ensure();e.delayed.push({dueD:S.d+delayDays,kind,data})},
   // Escenario B: Robo o hurto en comercio -> memoria, sospecha vs reconocimiento (sin omnisciencia!)
@@ -27,6 +28,15 @@ const ECO={
     this.scheduleDelayed(2,'shop_rumor',{bId,nm,dist:d,recognized});
     if(recognized||bs.incidents>=2){this.scheduleDelayed(4,'police_lead',{bId,nm,dist:d,recognized})}
     save();return{recognized,suspicion:bs.suspicion}},
+  onShopIncident(bId,kind,details={}){
+    const e=this.ensure(),bs=this.biz(bId),b=B.find(x=>x.int&&x.int.id===bId),d=b?b.sty:'barrio',nm=b?b.n:bId;
+    bs.incidents++;bs.lastDay=S.d;
+    e.heat[d]=Math.min(100,(e.heat[d]||0)+(kind==='theft'?8:12));
+    this.logEvent(kind,bId,d,{wit:details.witnessed?1:0,cam:!!details.cam,recognized:false,masked:!!details.mask});
+    this.scheduleDelayed(2,'shop_rumor',{bId,nm,dist:d,recognized:false});
+    if(bs.incidents>=2)this.scheduleDelayed(4,'police_lead',{bId,nm,dist:d,recognized:false});
+    save();return{recognized:false,suspicion:bs.suspicion}
+  },
   // Al regresar a un comercio tras incidentes (Día 2 / Día 6 de la Prueba de los 7 Días)
   onVisitShop(bId,sellerName){const bs=this.biz(bId);
     if(!bs.incidents)return '';

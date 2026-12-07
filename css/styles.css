@@ -41,6 +41,11 @@ body.hud-hide-ob #ob{opacity:0;transform:translateY(-6px)}
 body.hud-sleep #kh{opacity:0}
 #ob,#kh{transition:opacity .45s ease,transform .45s ease}
 #ob{position:fixed;top:calc(env(safe-area-inset-top,0px) + 46px);left:12px;max-width:min(360px,calc(100vw - 24px));background:rgba(15,20,28,.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1.5px solid var(--bd);border-left:4px solid var(--ac);border-radius:10px;padding:4px 10px;font-size:11px;font-weight:800;color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 3px 10px rgba(0,0,0,.32);pointer-events:none}
+#npcPerception{position:fixed;right:12px;top:calc(env(safe-area-inset-top,0px) + 82px);height:32px;display:flex;align-items:center;gap:3px;padding:3px 5px;border-radius:99px;background:rgba(15,20,28,.58);border:1px solid rgba(255,255,255,.12);box-shadow:0 3px 10px rgba(0,0,0,.28);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);pointer-events:none;z-index:5;opacity:.82;transition:opacity .35s ease,transform .35s ease}
+#npcPerception.hidden{opacity:0;transform:translateX(8px)}
+#npcPerception span{display:flex;align-items:center;justify-content:center;height:24px;min-width:24px;font-size:14px;line-height:1;border-radius:50%;background:rgba(255,255,255,.06)}
+#npcPerceptionCam{font-size:11px!important;min-width:26px!important;border-radius:99px!important}
+#npcPerception.seen{border-color:rgba(244,63,94,.38)}#npcPerception.partial{border-color:rgba(250,204,21,.32)}
 #tk{position:fixed;top:calc(env(safe-area-inset-top,0px) + 108px);left:50%;transform:translateX(-50%);max-width:min(92vw,440px);background:rgba(18,22,32,.92);border:2px solid var(--ac);border-radius:99px;padding:6px 14px;text-align:center;font-size:12.5px;font-weight:800;color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.45);pointer-events:none}
 #tk:empty{display:none}
 .btn{position:fixed;border-radius:50%;border:2.5px solid var(--ol);background:var(--ui);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:var(--tx);font-weight:800;display:flex;align-items:center;justify-content:center;text-align:center;box-shadow:0 4px 0 rgba(0,0,0,.42),inset 0 1px 0 var(--bd);cursor:pointer;transition:transform .08s ease,box-shadow .08s ease,opacity .15s ease}

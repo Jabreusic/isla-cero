@@ -1,6 +1,6 @@
 # ISLA CERO
 
-Juego de simulación y supervivencia urbana en navegador ambientado en **Barrio Sur (República de Cero, 2041)**. Construido en un único archivo HTML autocontenido con suelo pseudo-3D estilo Mode 7, sprites de cartón animados, tráfico autónomo, vida propia para los NPCs y guardado local.
+Juego de simulación y supervivencia urbana en navegador ambientado en **Barrio Sur (República de Cero, 2041)**. Construido en un único archivo HTML autocontenido con terreno experimental 3D por celdas o suelo estilo Mode 7, sprites de cartón animados, tráfico autónomo, vida propia para los NPCs y guardado local.
 
 ## Archivo principal
 
@@ -12,9 +12,13 @@ Juego de simulación y supervivencia urbana en navegador ambientado en **Barrio 
 - **Economía del barrio**: trabajo por turnos en el Taller de Chino, colmados, ducha pública, alquiler semanal de cuarto, banca de lotería (quiniela), recados ilegales y deuda con intereses con Mikey.
 - **Reputación**: honor general, policía y calle con impacto en precios y rumores.
 - **Vehículos y conducción**: bicicleta, moto usada y sedán usado con encendido de motor, caja de marchas (`R`, `N`, `1`–`4`), frenos, gasolina y caídas.
-- **Barrio vivo**: 5 NPCs principales, 12 personajes ambientales, 16 vehículos de tráfico, necesidades/deudas autónomas de vecinos y resolución de accidentes (acuerdo, pelea, fuga o agente de la AMET).
-- **Los 4 distritos conectados sin cortes**: **Barrio Sur** (suroeste), **Distrito Central** (norte), **Zona Industrial / El Puerto** (este) y **Costa Dorada / La Playa** (noreste), con perímetro de ciudad no transitable al Norte/Oeste/Sur y costa del Mar Caribe al Este.
-- **13 interiores sin cortes (diorama de cartón)**: colmados, taller, cuartos, banca, ducha, Torre Consorcio Cero, Banco de Cero, Café Cristal, Almacén del Puerto, Cantina del Muelle, Hotel Sol Dorado y Bar Playa Oasis con pisos en `TD`, fachada abatible, zoom suave y muebles 3D interactivos.
+- **Tránsito y seguridad vial**: límites de velocidad según la vía, 12 cruces con semáforos y pasos peatonales, prioridad a peatones y parques protegidos de autos; controles AMET en cruces principales y en la caseta norte.
+- **Barrio vivo**: NPCs con perfiles persistentes, hambre, sed, sueño, higiene, salud, temperatura, entretenimiento y necesidades sociales; buscan comida, agua, atención médica, duchas y espacios de ocio reales. Conversan, comparten conocimiento y pueden enfermarse o lesionarse.
+- **Interacciones cotidianas de NPCs**: al comprar se acercan al mostrador, eligen un producto, pagan y descuentan una unidad del inventario del negocio; cuando tienen sueño vuelven a su vivienda y descansan en una cama asignada.
+- **Puestos nocturnos**: puestos reales de empanadas, hot dogs y chimi en Barrio Sur abren de 18:00 a 02:00 con vendedores rotativos elegidos entre los NPCs existentes que buscan ingresos extra. Las ventas consumen inventario y se suman al pago del turno; sin personal presente, el puesto permanece cerrado.
+- **Servicios públicos con personal existente**: cuadrillas rotativas de recolección de basura y reparación eléctrica, asignadas a conductores y trabajadores del mundo según sus habilidades, sin generar NPCs adicionales.
+- **4 distritos principales + 6 zonas de expansión**: el núcleo conecta sin cortes **Barrio Sur** (suroeste), **Distrito Central** (norte), **Zona Industrial / El Puerto** (este) y **Costa Dorada / La Playa** (noreste), y se amplía con Lomas Oeste, Valle Verde, Centro Norte, Bahía Norte, Ensanche Sur y Parque Industrial Sur. El perímetro de ciudad no es transitable al Norte/Oeste/Sur y el Mar Caribe limita al Este.
+- **Interiores transitables sin cortes (diorama de cartón)**: colmados, taller, viviendas, banca, ducha, servicios públicos, bancos, comercio, hotel, casino y locales industriales cuentan con pisos, fachada abatible, zoom suave y muebles 3D interactivos.
 - **Teléfono (`📱`) con Minimapa**: pestañas Hoy, Mensajes, Mapa en vivo de la isla, Gente/Facciones y Radio.
 - **Guardado automático**: persistencia local en `localStorage` bajo la clave `islacero2`.
 
@@ -30,10 +34,18 @@ Juego de simulación y supervivencia urbana en navegador ambientado en **Barrio 
 - `E` o `Enter`: interactuar / subir / bajar.
 - `K`: encender/apagar motor.
 - `R` / `Q`: subir / bajar marcha.
+- `F3`: mostrar u ocultar la cuadrícula espacial (cada celda contiene 16 subceldas 4×4).
+- `F4`: alternar entre terreno Mode 7 y terreno 3D por celdas.
 
 ## Uso
 
-Abrir `index.html` directamente en un navegador moderno o servir la carpeta `isla-cero/` con cualquier servidor estático.
+Abrir `index.html` directamente en un navegador moderno o servir la carpeta `isla-cero/` con `node serve.mjs`.
+
+## Herramientas de pruebas
+
+- `sandbox.html`: observador separado para probar terreno 3D/Mode 7, cuadrícula 4×4, teletransporte por distrito o coordenadas e interrupciones de servicios. El modo de selección inspecciona objetos, edificios, vehículos y NPCs; permite abrir sus interacciones reales, editar el modelo y aplicar pruebas temporales de dinero, necesidades, fiebre o fractura. En NPCs también muestra perfil, intereses, condición y decisión actual. El estado del Sandbox no se guarda en la partida principal.
+- `model-editor.html`: editor visual de vehículos, edificios, muebles, props del mapa e hitos. La vista «Original del juego» llama a los mismos renderizadores procedurales del juego; las vistas de órbita 3D y cámara del juego muestran la geometría personalizada editable. Cambia el frente de los vehículos, selecciona caras y muestra colisionadores. También guarda apariencia y proporciones visuales de NPCs con el sprite articulado original, y permite previsualizar poses sin cambiar colisiones ni IA. Usa `serve.mjs` para guardar geometría o apariencia en `js/36-model-editor-data.js`; recarga el juego para aplicarlos.
+- `index.html`: juego normal, sin acceso al modo Sandbox.
 
 ## Documentación
 

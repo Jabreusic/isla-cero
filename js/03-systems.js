@@ -19,7 +19,7 @@ function payMedBill(){if(!S.medBill)return 'No debes nada a la Clínica.';const 
 function buyLicense(k,cost,okTxt){if(S[k])return 'Ya tienes ese documento.';if(S.m<cost)return `Necesitas $${cost}.`;S.m-=cost;S[k]=1;H('p',3);H('m',2);news(`Tramitaste tu documentación oficial en Comisaría.`);return okTxt}
 const DRV_Q=[
   {q:'1/3 · ¿Qué debes hacer ante un semáforo en rojo en Distrito Central o Costa Dorada?',opts:[['Detenerte antes del cruce (evitas fotomulta $30)',1],['Acelerar antes de que te vean',0],['Tocar bocina y cruzar',0]]},
-  {q:'2/3 · ¿Cuál es el límite de velocidad en zonas vigiladas antes de recibir multa?',opts:[['42 km/h',1],['90 km/h',0],['No existe límite en Isla Cero',0]]},
+  {q:'2/3 · ¿Cómo se determina el límite de velocidad?',opts:[['Según el tipo de vía y su señalización (por ejemplo, residencial o autopista)',1],['Es siempre 42 km/h en toda la isla',0],['No existe límite en Isla Cero',0]]},
   {q:'3/3 · ¿Qué documentos debes presentar en un retén AMET para pasar sin multa?',opts:[['Licencia de Conducir + papeles y seguro del vehículo',1],['Solo decir que conoces al Alcalde',0],['Un billete doblado siempre',0]]}
 ];
 function drivingTestDlg(step,score){
@@ -62,10 +62,11 @@ function pickpocket(n){if(S.e<10)return 'Estás demasiado cansado para meter la 
   S.e=Math.max(0,S.e-8);const d=distAt(pl.x,pl.z);
   const ch=clamp(.58+(S.mask?.08:0)+(S.hon.c>=15?.08:0)-(d==='ciudad'?.1:0),.25,.88);
   if(Math.random()<ch){
-    if(n.pkt.items.length&&Math.random()<.65){const itId=n.pkt.items[0],err=addItem(itId);if(!err){n.pkt.items.shift();H('c',3);H('g',-2);return `¡Limpieza total! Le sacaste ${ITEMS[itId].n} del bolsillo a ${n.n} sin que lo note.`}}
-    if(n.pkt.cash>0){const got=Math.min(n.pkt.cash,Math.max(8,Math.round(n.pkt.cash*(.35+Math.random()*.45))));n.pkt.cash-=got;S.m+=got;H('c',3);H('g',-2);return `¡Mano de seda! Le sacaste $${got} del bolsillo a ${n.n} sin levantar sospechas.`}
+    if(n.pkt.items.length&&Math.random()<.65){const itId=n.pkt.items[0],err=addItem(itId);if(!err){n.pkt.items.shift();H('c',3);H('g',-2);if(typeof NPC_MIND!=='undefined')NPC_MIND.recordPlayerAction(n.n,n,{action:'bolsilleo',effect:'harm',witnessed:false,direct:false,cameraRelevant:false,detail:`No vi cómo me sacaron ${ITEMS[itId].n} del bolsillo.`});return `¡Limpieza total! Le sacaste ${ITEMS[itId].n} del bolsillo a ${n.n} sin que lo note.`}}
+    if(n.pkt.cash>0){const got=Math.min(n.pkt.cash,Math.max(8,Math.round(n.pkt.cash*(.35+Math.random()*.45))));n.pkt.cash-=got;S.m+=got;H('c',3);H('g',-2);if(typeof NPC_MIND!=='undefined')NPC_MIND.recordPlayerAction(n.n,n,{action:'bolsilleo',effect:'harm',witnessed:false,direct:false,cameraRelevant:false,detail:`Me sacaron $${got} del bolsillo sin que me diera cuenta.`});return `¡Mano de seda! Le sacaste $${got} del bolsillo a ${n.n} sin levantar sospechas.`}
     return 'Tienes los bolsillos o la mochila al tope: no pudiste llevarte el objeto.'}
   shout(n,'¡LADRÓN! ¡Me metió la mano al bolsillo!',3);anm(n,'argue',3);addR(n.n,-20);H('g',-6);H('c',1);
+  if(typeof NPC_MIND!=='undefined')NPC_MIND.recordPlayerAction(n.n,n,{action:'bolsilleo',effect:'damage',witnessed:true,direct:true,cameraRelevant:false,detail:S.mask?'Me sorprendieron intentándome sacar el bolsillo, pero no vi bien el rostro.':'Me atraparon claramente intentando sacarme el bolsillo.',amount:1});
   if(!S.mask){addCrime(1,'Intento de bolsilleo',40,d!=='barrio');return `¡${n.n} te atrapó la mano! Grita a todo pulmón y te vio la cara.`}
   addCrime(1,'Sospechoso enmascarado',25,false);return `¡${n.n} te descubrió y gritó, pero tu máscara ocultó tu rostro! Aléjate rápido.`}
 function scamNpc(n){if(S.e<12)return 'Necesitas energía para montar el cuento.';

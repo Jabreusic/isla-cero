@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ISLA CERO · Editor 3D</title>
+  <style>
+    *{box-sizing:border-box}
+    :root{color-scheme:dark;font:14px/1.4 system-ui,sans-serif;background:#080e19;color:#e2e8f0}
+    body{margin:0;min-height:100vh}
+    header{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 18px;background:#111b2c;border-bottom:1px solid #334155}
+    h1{font-size:18px;margin:0;color:#facc15}
+    header p{margin:2px 0 0;color:#94a3b8;font-size:12px}
+    a{color:#7dd3fc}
+    button,input,select{font:inherit;color:#e2e8f0;background:#172337;border:1px solid #475569;border-radius:6px;padding:7px}
+    button{cursor:pointer;font-weight:650}
+    button:hover{background:#26374f}
+    button.primary{background:#0369a1;border-color:#0284c7}
+    button.danger{color:#fecaca}
+    main{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:12px;padding:12px;min-height:calc(100vh - 70px)}
+    .panel{background:#101a2a;border:1px solid #334155;border-radius:10px;overflow:hidden}
+    #viewportPanel{display:flex;flex-direction:column;min-height:560px}
+    .toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px;border-bottom:1px solid #334155}
+    .toolbar label{font-size:11px;color:#94a3b8}
+    .previewTools{padding:7px 10px}
+    #geometryPreviewTools[hidden]{display:none}
+    .previewTools select{width:auto;min-width:118px}
+    .previewTools .check{display:flex;align-items:center;gap:5px;margin:0;color:#cbd5e1}
+    .previewTools input[type=checkbox]{width:auto;margin:0;accent-color:#38bdf8}
+    #family{min-width:132px}
+    #model{flex:1;min-width:180px}
+    #viewport{width:100%;flex:1;min-height:430px;display:block;touch-action:none;cursor:grab}
+    #viewport:active{cursor:grabbing}
+    .hint{padding:9px 12px;color:#94a3b8;font-size:11px;border-top:1px solid #334155}
+    #editor{padding:12px;overflow:auto;max-height:calc(100vh - 94px)}
+    h2{margin:0 0 10px;font-size:13px;color:#7dd3fc;text-transform:uppercase;letter-spacing:.06em}
+    h3{margin:14px 0 6px;font-size:12px;color:#cbd5e1}
+    .warning{padding:8px;background:#422006;color:#fde68a;border:1px solid #854d0e;border-radius:7px;font-size:11px;margin-bottom:12px}
+    .note{padding:8px;background:#0c3144;color:#bae6fd;border:1px solid #075985;border-radius:7px;font-size:11px;margin-bottom:10px}
+    .row{display:flex;gap:7px;align-items:center}
+    .row>*{min-width:0;flex:1}
+    label{display:block;color:#aab8ca;font-size:11px;margin:7px 0 3px}
+    input[type=number]{width:100%;min-width:0}
+    input[type=color]{height:34px;padding:2px;width:100%}
+    select{width:100%}
+    .xyz{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+    .actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:8px}
+    .line{height:1px;background:#334155;margin:12px 0}
+    #status{min-height:20px;margin-top:9px;font-size:11px;color:#86efac}
+    #status.error{color:#fca5a5}
+    #sourceNote{font-size:11px;color:#94a3b8;margin-top:8px}
+    iframe{position:fixed;left:-1200px;top:0;width:900px;height:600px;border:0;opacity:.001;pointer-events:none}
+    @media(max-width:900px){main{grid-template-columns:1fr}#editor{max-height:none}#viewportPanel{min-height:460px}#viewport{min-height:350px}}
+  </style>
+</head>
+<body>
+  <header>
+    <div><h1 id="editorTitle">Editor visual 3D</h1><p id="editorSubtitle">Geometría por piezas, caras y colisionadores · cambios guardados como fuente del juego</p></div>
+    <a href="sandbox.html">Volver al Sandbox</a>
+  </header>
+  <main>
+    <section class="panel" id="viewportPanel">
+      <div class="toolbar">
+        <label for="family">Familia</label><select id="family">
+          <option value="vehicle">Vehículos</option>
+          <option value="building">Edificios</option>
+          <option value="furniture">Muebles y objetos</option>
+          <option value="prop">Props del mapa</option>
+          <option value="landmark">Hitos del mundo</option>
+          <option value="character">Personajes (NPC)</option>
+        </select>
+        <select id="model" aria-label="Modelo"></select>
+        <button id="newModel">Crear plantilla</button>
+      </div>
+      <div class="toolbar previewTools" id="geometryPreviewTools">
+        <label for="previewMode">Vista</label>
+        <select id="previewMode" aria-label="Modo de vista"><option value="native">Original del juego</option><option value="orbit">Geometría editable · órbita 3D</option><option value="game">Geometría editable · cámara del juego</option></select>
+        <label for="modelFacing">Frente del objeto</label>
+        <select id="modelFacing" aria-label="Orientación en el juego">
+          <option value="z+">Hacia +Z</option><option value="z-">Hacia -Z</option>
+          <option value="x+">Hacia +X</option><option value="x-">Hacia -X</option>
+        </select>
+        <label class="check"><input id="showColliders" type="checkbox" checked> Colisiones</label>
+        <label class="check"><input id="showFaceLabels" type="checkbox" checked> Etiquetas de caras</label>
+      </div>
+      <canvas id="viewport" aria-label="Vista tridimensional editable"></canvas>
+      <div class="hint" id="viewHint">Arrastra para orbitar · rueda para zoom · clic en una cara para seleccionarla</div>
+    </section>
+    <aside class="panel" id="editor">
+      <div id="editorWarning" class="warning">La vista «Original del juego» muestra el renderizador real del objeto. Las vistas de geometría son una malla personalizada editable; al guardarla, reemplaza el dibujo procedural original. No guardes una plantilla de una sola caja si quieres conservar la apariencia del juego. Los edificios con interiores conservan sus paredes y accesos.</div>
+      <div id="characterControls" hidden>
+        <div class="note">Vista fiel al sprite articulado del juego. Se guardan apariencia y proporciones visuales; pose y orientación solo se previsualizan. No cambia colisiones, IA ni lógica.</div>
+        <h2>Apariencia del personaje</h2>
+        <label for="characterName">Etiqueta en el editor</label><input id="characterName" type="text" maxlength="60">
+        <div class="row">
+          <div><label for="characterShirt">Camisa</label><input id="characterShirt" type="color"></div>
+          <div><label for="characterSkin">Piel</label><input id="characterSkin" type="color"></div>
+        </div>
+        <div class="row">
+          <div><label for="characterHairColor">Cabello</label><input id="characterHairColor" type="color"></div>
+          <div><label for="characterPants">Pantalón</label><input id="characterPants" type="color"></div>
+        </div>
+        <div class="row">
+          <div><label for="characterShoes">Zapatos</label><input id="characterShoes" type="color"></div>
+          <div><label for="characterCap">Gorra / accesorio de pelo</label><input id="characterCap" type="color"></div>
+        </div>
+        <label for="characterHair">Peinado</label>
+        <select id="characterHair">
+          <option value="bald">Calvo</option><option value="short">Corto</option><option value="afro">Afro</option>
+          <option value="mohawk">Mohicano</option><option value="bun">Moño</option><option value="long">Largo</option>
+          <option value="braids">Trenzas</option><option value="cap">Gorra</option><option value="ponytail">Cola de caballo</option>
+        </select>
+        <div class="row">
+          <div><label for="characterBeard">Barba</label><select id="characterBeard">
+            <option value="none">Ninguna</option><option value="stubble">Sombra</option><option value="full">Completa</option>
+            <option value="goatee">Perilla</option><option value="mustache">Bigote</option><option value="long">Larga</option>
+          </select></div>
+          <div><label for="characterAccessory">Accesorio</label><select id="characterAccessory">
+            <option value="none">Ninguno</option><option value="glasses">Lentes</option><option value="shades">Lentes de sol</option><option value="hoops">Aros</option>
+          </select></div>
+        </div>
+        <label for="characterOutfit">Estilo de ropa</label>
+        <select id="characterOutfit">
+          <option value="casual">Casual</option><option value="hoodie">Sudadera</option><option value="guayabera">Guayabera</option>
+          <option value="denim">Mezclilla</option><option value="sport">Deportivo</option><option value="tank">Camiseta sin mangas</option>
+          <option value="apron">Delantal</option><option value="overalls">Overol</option><option value="chain">Cadena</option>
+          <option value="vest">Chaleco</option><option value="suit">Traje</option><option value="press">Prensa</option>
+          <option value="hivis">Alta visibilidad</option><option value="hawaii">Hawaiano</option><option value="police">Policía</option>
+          <option value="captain">Capitán</option><option value="doctor">Médico</option><option value="dress">Vestido</option>
+        </select>
+        <div class="row">
+          <div><label for="characterWidth">Ancho corporal</label><input id="characterWidth" type="number" min=".65" max="1.45" step=".05"></div>
+          <div><label for="characterHeight">Altura</label><input id="characterHeight" type="number" min=".65" max="1.45" step=".05"></div>
+        </div>
+        <h3>Previsualización de pose</h3>
+        <div class="row">
+          <div><label for="characterPose">Animación</label><select id="characterPose">
+            <option value="idle">De pie</option><option value="walk">Caminar</option><option value="run">Correr</option>
+            <option value="talk">Hablar</option><option value="sit">Sentado</option><option value="cheer">Celebrar</option>
+          </select></div>
+          <div><label for="characterFacing">Orientación</label><select id="characterFacing">
+            <option value="front">Frontal</option><option value="side">Perfil</option><option value="back">Espalda</option>
+          </select></div>
+        </div>
+      </div>
+      <div id="geometryControls">
+      <h2>Dimensiones del modelo</h2>
+      <div class="xyz">
+        <div><label for="boundX">Ancho X</label><input id="boundX" type="number" step=".1" min=".1"></div>
+        <div><label for="boundY">Alto Y</label><input id="boundY" type="number" step=".1" min=".1"></div>
+        <div><label for="boundZ">Largo Z</label><input id="boundZ" type="number" step=".1" min=".1"></div>
+      </div>
+      <div class="line"></div>
+      <h2>Piezas y colisión</h2>
+      <label for="shapeList">Elemento seleccionado</label><select id="shapeList"></select>
+      <div class="actions">
+        <button id="addPart">Añadir pieza</button><button id="deletePart" class="danger">Quitar pieza</button>
+        <button id="addCollider">Añadir colisionador</button><button id="deleteCollider" class="danger">Quitar colisionador</button>
+      </div>
+      <label for="shapeName">Nombre</label><input id="shapeName" type="text" maxlength="60">
+      <h3>Centro local (X, Y, Z)</h3>
+      <div class="xyz">
+        <input id="posX" type="number" step=".05" aria-label="Centro X">
+        <input id="posY" type="number" step=".05" aria-label="Centro Y">
+        <input id="posZ" type="number" step=".05" aria-label="Centro Z">
+      </div>
+      <h3>Tamaño (ancho, alto, largo)</h3>
+      <div class="xyz">
+        <input id="sizeX" type="number" step=".05" min=".05" aria-label="Ancho">
+        <input id="sizeY" type="number" step=".05" min=".05" aria-label="Alto">
+        <input id="sizeZ" type="number" step=".05" min=".05" aria-label="Largo">
+      </div>
+      <div id="facesPanel">
+        <h3>Color de cada cara</h3>
+        <div class="row"><select id="faceName" aria-label="Cara"><option value="front">Frontal +Z</option><option value="back">Trasera -Z</option><option value="left">Lateral -X</option><option value="right">Lateral +X</option><option value="top">Superior</option><option value="bottom">Inferior</option></select><input id="faceColor" type="color" aria-label="Color de cara"></div>
+        <div id="faceInfo" class="hint">Frontal local +Z · se aplica a la cara delantera del objeto.</div>
+      </div>
+      </div>
+      <div class="line"></div>
+      <div class="actions">
+        <button id="save" class="primary">Guardar en código fuente</button>
+        <button id="export">Exportar JSON</button>
+      </div>
+      <button id="revert" style="width:100%;margin-top:7px">Descartar cambios y recargar</button>
+      <div id="status" role="status"></div>
+      <div id="sourceNote">El guardado solo está disponible desde el servidor local del proyecto. Recarga el juego para aplicar los cambios.</div>
+    </aside>
+  </main>
+  <iframe id="catalog" src="index.html?model-catalog=1" title="Catálogo de modelos"></iframe>
+  <script src="js/36-model-editor-data.js"></script>
+  <script src="js/38-model-editor.js?v=2"></script>
+</body>
+</html>

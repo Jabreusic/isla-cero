@@ -33,6 +33,7 @@ const ITEMS={
   botiquin:{n:'Botiquín',c:22,w:1.2,d:'+45 salud, alivia golpe'},
   agua:{n:'Agua fría',c:3,w:.5,food:1,h:10,e:8,perish:0,d:'+10 hambre, +8 energía'},
   empanada:{n:'Empanada tibia',c:4,w:.25,food:1,h:18,e:4,perish:1,d:'+18 hambre (perecedero)'},
+  hotdog:{n:'Hot dog callejero',c:6,w:.35,food:1,h:28,e:5,perish:1,d:'+28 hambre (perecedero)'},
   fritura:{n:'Fritura del barrio',c:6,w:.3,food:1,h:25,e:4,perish:1,d:'+25 hambre (perecedero)'},
   chimi:{n:'Chimi callejero',c:7,w:.4,food:1,h:36,e:6,perish:1,d:'+36 hambre (perecedero)'},
   mangu:{n:'Mangú con salami',c:11,w:.6,food:1,h:45,e:8,perish:1,d:'+45 hambre (perecedero)'},
@@ -302,7 +303,7 @@ function invDlg(cat){
     ops.push([`🛍️ Guardarropa (${S.ownedOutfits.length}/${OUTFITS.length})`,()=>{clothCatalogDlg(!canChangeClothesHere());return ''}]);
     return ops}};
   show(o,body,html)}
-const save=()=>{try{if(typeof PHYS!=='undefined'&&PHYS.capturePlayerPosition)PHYS.capturePlayerPosition();S.saveVersion=2;const raw=JSON.stringify(S);localStorage.setItem('islacero2',raw);try{localStorage.setItem('islacero2_bak',raw)}catch(e2){}}catch(e){}};
+const save=()=>{if(new URLSearchParams(location.search).get('sandbox')==='1')return;try{if(typeof PHYS!=='undefined'&&PHYS.capturePlayerPosition)PHYS.capturePlayerPosition();S.saveVersion=2;const raw=JSON.stringify(S);localStorage.setItem('islacero2',raw);try{localStorage.setItem('islacero2_bak',raw)}catch(e2){}}catch(e){}};
 const DAYS=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'],dayN=()=>DAYS[(S.d-1)%7];
 const DINFO={
   barrio:{n:'Barrio Sur',sub:'Núcleo Urbano · La Zona Olvidada'},
@@ -320,7 +321,7 @@ let distAt=(x,z)=>x<38?(z<-38?'ciudad':'barrio'):(z<-38?'playa':'puerto');
 let PM=1,BLK=false,tm=0,hngCd=0,protCd=0,curDist='barrio',RAIN=0,rainT=0,wxCd=180,flash=0,BLK_EV=null,blkCd=85,COPS=[],evadeT=0,retCd=45,illCd=0,AMB_EV=null,lawCd=0,spdT=0,camOff=0;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const H=(k,v)=>{S.hon[k]=clamp((S.hon[k]||0)+v,-100,100)};
-const R=n=>S.rel[n]||0,addR=(n,v)=>{S.rel[n]=clamp(R(n)+v,-100,100);if(S.social){const r=S.rel[n];if(r<=-20){if(!S.social.enemies.includes(n))S.social.enemies.push(n);S.social.allies=S.social.allies.filter(x=>x!==n);if(S.social.partner===n)S.social.partner=''}else if(r>-10){S.social.enemies=S.social.enemies.filter(x=>x!==n)}}};
+const R=n=>typeof LIFE!=='undefined'&&LIFE.playerAffinity?LIFE.playerAffinity(n):(S.rel[n]||0),addR=(n,v)=>{if(typeof LIFE!=='undefined'&&LIFE.adjustRel)LIFE.adjustRel('Jugador',n,{aff:v});else S.rel[n]=clamp((S.rel[n]||0)+v,-100,100);if(S.social){const r=R(n);S.rel[n]=r;if(r<=-20){if(!S.social.enemies.includes(n))S.social.enemies.push(n);S.social.allies=S.social.allies.filter(x=>x!==n);if(S.social.partner===n)S.social.partner=''}else if(r>-10)S.social.enemies=S.social.enemies.filter(x=>x!==n)}};
 const relTag=v=>v<=-20?'Enemigo 💀':v<6?'Desconocido':v<20?'Conocido':v<35?'Confianza':v<50?'Pana 🤝':'Muy Cercano ❤️';
 const isAlly=n=>!!(S.social&&(S.social.allies.includes(n)||S.social.partner===n));
 const isEnemy=n=>!!(S.social&&S.social.enemies.includes(n));

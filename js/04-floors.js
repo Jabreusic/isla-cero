@@ -90,6 +90,8 @@ const FLOORS={
     walls:[[1.85,-5.5,2.15,1.8,3.0,'#f5deb3']],
     st:[
       {k:'bed',n:'Cama King Presidencial',i:'Sábanas importadas frente al Mar Caribe.',x:-4.8,z:-3.4,w:2.8,d:1.8,h:.7,c:'#f59e0b',sol:1,o:()=>[['Dormir en Suite de lujo ($110, todo 100%)',hotelSleep]]},
+      {k:'bed',n:'Cama Unidad 101',x:-7.1,z:.1,w:2.4,d:1.5,h:.68,c:'#0284c7',sol:1},
+      {k:'bed',n:'Cama Unidad 102',x:-1.1,z:.1,w:2.4,d:1.5,h:.68,c:'#0f766e',sol:1},
       {k:'sofa',n:'Salón con vista al mar',x:-1,z:-3.5,w:2.3,d:1,h:.5,c:'#0891b2',sol:1},
       {k:'shower',n:'Jacuzzi / Ducha VIP',i:'Aguas termales artificiales de hotel.',x:-7.6,z:-3.4,w:1.6,d:1.3,h:2.2,c:'#38bdf8',sol:1,o:()=>[['Ducha rápida de cortesía $12 (+85 higiene)',()=>buy(12,'y',85,'Jabón de coco importado y toalla tibia.')]]},
       {k:'table',n:'Mesa de lavandería',i:'Sábanas amontonadas y un cartel: «Sonría: las cámaras graban».',x:5.6,z:-3.4,w:2.4,d:1,h:.85,c:'#94a3b8',sol:1,o:()=>[['Ayudar en lavandería (+$24)',()=>{if(S.st.hotHelp===S.d)return 'Ya cubriste el apoyo de lavandería hoy.';if(S.e<16)return 'Estás agotado.';S.st.hotHelp=S.d;S.m+=24;S.e=Math.max(0,S.e-15);S.y=Math.max(0,S.y-6);H('g',2);H('m',1);adv(60,'work');return 'Doblas montañas de sábanas mientras el aire acondicionado no llega a este cuarto. +$24.'}]]},
@@ -147,6 +149,8 @@ const FLOORS={
     zones:[{x:-9,z:-5,w:6,d:6.2,c:'#fde68a',lb:'Apto 101 · Luis'},{x:-3,z:-5,w:6,d:6.2,c:'#bae6fd',lb:'Apto 102 · Elena'},{x:3,z:-5,w:6,d:6.2,c:'#dcfce7',lb:'Apto 103 · Alquiler'},{x:-9,z:1.2,w:18,d:3.8,c:'#cbd5e1',lb:'Pasillo Común'}],
     walls:[[-3.1,-5,-2.9,1.2,2.8,'#94a3b8'],[2.9,-5,3.1,1.2,2.8,'#94a3b8']],
     st:[
+      {k:'bed',n:'Cama Apto 101',i:'Cama del apartamento 101.',x:-6,z:-2.2,w:2.2,d:1.5,h:.68,c:'#2563eb',sol:1},
+      {k:'bed',n:'Cama Apto 102',i:'Cama del apartamento 102.',x:0,z:-2.2,w:2.2,d:1.5,h:.68,c:'#0f766e',sol:1},
       {k:'door',n:'🚪 Apto 101 (Panadero Don Luis)',i:'Vivienda privada del Panadero Don Luis.',x:-6,z:1.2,w:1.3,d:.6,h:2.1,c:'#b45309',sol:0,o:()=>[['🚪 Tocar puerta Apto 101',()=>R('Panadero Don Luis')>=10?'Don Luis te invita un café y conversan sobre el barrio (+5 energía).':'Don Luis responde desde adentro: «Ahora estoy descansando, nos vemos en la panadería.»']]},
       {k:'door',n:'🚪 Apto 102 (Elena, recepción)',i:'Vivienda privada de Elena.',x:0,z:1.2,w:1.3,d:.6,h:2.1,c:'#0284c7',sol:0,o:()=>[['🚪 Tocar puerta Apto 102',()=>R('Elena, recepción')>=12?'Elena te recibe brevemente y comparte consejos sobre empleos en Distrito Central.':'Nadie abre en el Apto 102 (requiere confianza con Elena).']]},
       {k:'bed',n:'🛏️ Apto 103 (Disponible · $95/7d)',i:'Apartamento independiente en Barrio Sur con cama y cocina.',x:6,z:-2.2,w:2.2,d:1.5,h:.68,c:'#059669',sol:1,o:()=>[S.st.torresRent>=S.d?['🛌 Dormir en Apto 103',()=>sleepHome('cuarto_p2')]:['🔑 Alquilar Apto 103 ($95 / 7 días)',()=>{if(S.m<95)return 'Necesitas $95 para alquilar el Apto 103.';S.m-=95;S.st.torresRent=Math.max(S.st.torresRent||0,S.d)+7;return `✅ Alquilaste Apto 103 en Torres del Sur hasta el día ${S.st.torresRent}.`}]]},
@@ -155,6 +159,7 @@ const FLOORS={
   casa_carmen:{id:'casa_carmen',n:'🏡 Casa de Doña Carmen · Barrio Sur',w:12,d:8,h:3.2,wc:'#ffedd5',sp:[0,2.1],win:'#fde68a',
     zones:[{x:-6,z:-4,w:6,d:8,c:'#fed7aa',lb:'Sala'},{x:0,z:-4,w:6,d:8,c:'#fef3c7',lb:'Cocina de Carmen'}],walls:[],
     st:[
+      {k:'bed',n:'Cama de hogar familiar',i:'Cama de la vivienda de Doña Carmen.',x:-4.8,z:-3.1,w:2.0,d:1.4,h:.65,c:'#be123c',sol:1},
       {k:'sofa',n:'Sofá de Doña Carmen',x:-3.2,z:-1.5,w:2.2,d:1.0,h:.55,c:'#ea580c',sol:1},
       {k:'table',n:'Mesa con café colado',i:'Doña Carmen siempre tiene café recién hecho para sus amigos.',x:2.6,z:-1.8,w:1.6,d:1.0,h:.78,c:'#92400e',sol:1,o:()=>[['☕ Aceptar tacita de café (+15 energía)',()=>{S.e=Math.min(100,S.e+15);adv(10);return 'Doña Carmen te sirve un cafecito colado bien bueno (+15 energía).'}]]},
       {k:'door',down:1,n:'Salir a Barrio Sur',x:0,z:3.4,w:1.4,d:.8,h:2.0,c:'#7f5539',sol:1,o:()=>[['🚪 Salir a la calle',()=>{exitFloor();return ''}]]}],
@@ -218,9 +223,48 @@ function gen(n){return taskOpts(n.n).concat([
   ...(R(n.n)>=35&&!isAlly(n.n)&&!isEnemy(n.n)?[['🤝 Hacerse Pana / Aliado (descuentos, avisos redada, apoyo CQC)',()=>makeAlly(n)]]:[]),
   ...(R(n.n)>=50&&S.social&&S.social.partner!==n.n&&!isEnemy(n.n)?[['❤️ Proponer ser Pareja',()=>proposePartner(n)]]:[]),
   ...(R(n.n)>=22&&!isEnemy(n.n)?[[S.social&&S.social.partner===n.n?'❤️ Salir en Cita Romántica ($15 · +25 energía, +15 salud)':'🍻 Salir a pasar el rato ($15 · +25 energía, +8 confianza)',()=>dateNpc(n)]]:[]),
-  ['Saludar',()=>{anm(pl,'wave',1.5);anm(n,'wave',1.5);if(S.y<25)return `${n.n} te saluda de lejos: «¡Ey! Date un bañito cuando puedas, mano.»`;if(S.met[n.n]){addR(n.n,1);if(typeof LIFE!=='undefined')LIFE.adjustRel(n.n,'Jugador',{know:2,aff:1});return `${n.n} (${relTag(R(n.n))}) te saluda con una sonrisa.`}S.met[n.n]=1;addR(n.n,4);H('g',1);if(typeof LIFE!=='undefined'){LIFE.adjustRel(n.n,'Jugador',{know:8,aff:4});LIFE.revealClue(n.n,8,'saludo')}return `Te presentas. ${n.n} te mira con curiosidad. +Confianza`}],['Hablar',()=>typeof LIFE!=='undefined'?LIFE.converse(n):rumor(n)],...(typeof LIFE!=='undefined'?[['👤 Ver perfil digital (CeroRed)',()=>{LIFE.openSocialApp('perfil',n.n);return ''}],['💬 Escribir por Cero-Chat',()=>{LIFE.ensureThread('dm_'+n.n,n.n,false,[n.n]);LIFE.openChatApp('dm_'+n.n);return ''}]]:[]),...(/Lil Jey|Yei-B|DJ Menor/i.test(n.n)?[['🎤 Tirar freestyle con el coro y apoyar ($5 · +10 Barrio, +15 energía)',()=>{if(S.m<5)return 'Necesitas $5 para apoyar las pilas del radio.';S.m-=5;S.e=Math.min(100,S.e+15);H('g',10);addR(n.n,12);anm(pl,'cheer',2);anm(n,'cheer',2);shout(n,'¡Eeeeey! ¡Esa rima partió el bloque!',3);return `${n.n} sube el volumen del radio: «¡Duro, mano! Con este dembow salimos de Barrio Sur y ponemos a sonar República de Cero.»`}]] : []),['Ayudar (cargar cajas)',()=>{if(S.e<15)return 'Estás agotado.';S.e=Math.max(0,S.e-10);S.m+=6;addR(n.n,5);H('g',2);H('m',1);if(typeof LIFE!=='undefined')LIFE.onPlayerAction('help',n.n,`Ayudaste a ${n.n} cargando cajas.`);adv(30,'work');news(`Alguien ayudó a ${n.n}.`);return `Ayudas con unas cajas. Propina $6. ${n.n} te toma más confianza.`}],...(/Wilkin/i.test(n.n)?[[`🍔 Comprar Chimi callejero $${p(7)} (+36 hambre)`,()=>buy(7,'h',36,'Pan tibio con repollo, salsa rosa y carne bien sazonada. Gloria de Barrio Sur.')]]:[]),...(/Don Pancho|Nando|El Flaco|Pelao/i.test(n.n)?[['🎲 Apostar en Dados Callejeros (7-11)',()=>{diceDlg(n.n);return ''}]]:[]),...(/Yeyo|Pelao/i.test(n.n)?[['🥤 Jugar 3 Vasitos Callejeros (Trileros)',()=>{cupsDlg(10);return ''}]]:[]),...(!n.clerk&&n.t!=='dog'?[['🤏 Bolsillear (sigilo)',()=>pickpocket(n)]]:[]),...(!n.clerk&&n.t!=='dog'&&(n.rich||/Turista|Ejecutiva|Lic\.|Vargas/i.test(n.n))?[['🎭 Intentar estafa callejera',()=>scamNpc(n)]]:[]),['Amenazar',()=>{anm(pl,'punch',1.2);anm(n,'hit',1.6);addR(n.n,-18);H('g',-5);H('c',2);if(typeof LIFE!=='undefined')LIFE.onPlayerAction('threat',n.n,`Amenazaste a ${n.n} en la calle.`);return `${n.n} retrocede. Esto se va a saber.`}],['Pelear',()=>{if(typeof LIFE!=='undefined')LIFE.onPlayerAction('fight',n.n,`Peleaste públicamente con ${n.n}.`);return fight(n)}],['Dar $10',()=>{if(!n.L)return 'No lo aceptan.';if(S.m<10)return 'No tienes $10.';S.m-=10;n.L.m+=10;addR(n.n,10);H('g',3);if(typeof LIFE!=='undefined')LIFE.onPlayerAction('gift',n.n,`Le regalaste $10 a ${n.n} cuando los necesitaba.`);return `${n.n} te lo agradece de corazón. +Mucha confianza.`}]])}
+  ['Saludar',()=>{anm(pl,'wave',1.5);anm(n,'wave',1.5);if(S.y<25)return `${n.n} te saluda de lejos: «¡Ey! Date un bañito cuando puedas, mano.»`;if(S.met[n.n]){addR(n.n,1);if(typeof LIFE!=='undefined')LIFE.adjustRel(n.n,'Jugador',{know:2,aff:1});return `${n.n} (${relTag(R(n.n))}) te saluda con una sonrisa.`}S.met[n.n]=1;addR(n.n,4);H('g',1);if(typeof LIFE!=='undefined'){LIFE.adjustRel(n.n,'Jugador',{know:8,aff:4});LIFE.revealClue(n.n,8,'saludo')}return `Te presentas. ${n.n} te mira con curiosidad. +Confianza`}],['Hablar',()=>typeof LIFE!=='undefined'?LIFE.converse(n):rumor(n)],...(typeof NPC_MIND!=='undefined'?[['👁️ Estado de visión / cámaras',()=>NPC_MIND.formatPerception(n)]]:[]),...(typeof LIFE!=='undefined'?[['👤 Ver perfil digital (CeroRed)',()=>{LIFE.openSocialApp('perfil',n.n);return ''}],['💬 Escribir por Cero-Chat',()=>{LIFE.ensureThread('dm_'+n.n,n.n,false,[n.n]);LIFE.openChatApp('dm_'+n.n);return ''}]]:[]),...(/Lil Jey|Yei-B|DJ Menor/i.test(n.n)?[['🎤 Tirar freestyle con el coro y apoyar ($5 · +10 Barrio, +15 energía)',()=>{if(S.m<5)return 'Necesitas $5 para apoyar las pilas del radio.';S.m-=5;S.e=Math.min(100,S.e+15);H('g',10);addR(n.n,12);anm(pl,'cheer',2);anm(n,'cheer',2);shout(n,'¡Eeeeey! ¡Esa rima partió el bloque!',3);return `${n.n} sube el volumen del radio: «¡Duro, mano! Con este dembow salimos de Barrio Sur y ponemos a sonar República de Cero.»`}]] : []),['Ayudar (cargar cajas)',()=>{if(S.e<15)return 'Estás agotado.';S.e=Math.max(0,S.e-10);S.m+=6;addR(n.n,5);H('g',2);H('m',1);if(typeof LIFE!=='undefined')LIFE.onPlayerAction('help',n.n,`Ayudaste a ${n.n} cargando cajas.`);adv(30,'work');news(`Alguien ayudó a ${n.n}.`);return `Ayudas con unas cajas. Propina $6. ${n.n} te toma más confianza.`}],...(/Wilkin/i.test(n.n)?[[`🍔 Comprar Chimi callejero $${p(7)} (+36 hambre)`,()=>buy(7,'h',36,'Pan tibio con repollo, salsa rosa y carne bien sazonada. Gloria de Barrio Sur.')]]:[]),...(/Don Pancho|Nando|El Flaco|Pelao/i.test(n.n)?[['🎲 Apostar en Dados Callejeros (7-11)',()=>{diceDlg(n.n);return ''}]]:[]),...(/Yeyo|Pelao/i.test(n.n)?[['🥤 Jugar 3 Vasitos Callejeros (Trileros)',()=>{cupsDlg(10);return ''}]]:[]),...(!n.clerk&&n.t!=='dog'?[['🤏 Bolsillear (sigilo)',()=>pickpocket(n)]]:[]),...(!n.clerk&&n.t!=='dog'&&(n.rich||/Turista|Ejecutiva|Lic\.|Vargas/i.test(n.n))?[['🎭 Intentar estafa callejera',()=>scamNpc(n)]]:[]),['Amenazar',()=>{anm(pl,'punch',1.2);anm(n,'hit',1.6);addR(n.n,-18);H('g',-5);H('c',2);if(typeof LIFE!=='undefined')LIFE.onPlayerAction('threat',n.n,`Amenazaste a ${n.n} en la calle.`);return `${n.n} retrocede. Esto se va a saber.`}],['Pelear',()=>{if(typeof LIFE!=='undefined')LIFE.onPlayerAction('fight',n.n,`Peleaste públicamente con ${n.n}.`);return fight(n)}],['Dar $10',()=>{if(!n.L)return 'No lo aceptan.';if(S.m<10)return 'No tienes $10.';S.m-=10;n.L.m+=10;addR(n.n,10);H('g',3);if(typeof LIFE!=='undefined')LIFE.onPlayerAction('gift',n.n,`Le regalaste $10 a ${n.n} cuando los necesitaba.`);return `${n.n} te lo agradece de corazón. +Mucha confianza.`}]])}
+const npcOptionsWithItemTransfers=gen;
+gen=function(n){
+  const options=npcOptionsWithItemTransfers(n);
+  if(n&&n.L&&n.t!=='dog'&&typeof LIFE!=='undefined'){
+    const apology=options.find(([label])=>label.startsWith('🕊️'));
+    if(apology)apology[1]=()=>{
+      if(S.m<25)return 'Necesitas $25 para compensar el daño.';
+      S.m-=25;
+      LIFE.onPlayerAction('apology',n.n,`Te disculpaste con ${n.n} y compensaste el daño.`);
+      return `${n.n} acepta tus disculpas a regañadientes. Ya no son enemigos.`;
+    };
+    const greeting=options.find(([label])=>label==='Saludar');
+    if(greeting)greeting[1]=()=>{
+      anm(pl,'wave',1.5);anm(n,'wave',1.5);
+      if(S.y<25)return `${n.n} te saluda de lejos: «¡Ey! Date un bañito cuando puedas, mano.»`;
+      if(!LIFE.canProgressSocial(n.n,'saludo',15))return `${n.n} ya te saludó hace poco.`;
+      const first=!S.met[n.n];
+      LIFE.onPlayerAction('greet',n.n,`Saludaste a ${n.n}.`);
+      return first?`Te presentas. ${n.n} te mira con curiosidad.`:`${n.n} (${relTag(R(n.n))}) te saluda con una sonrisa.`;
+    };
+    options.push(
+      ['Hablar del barrio',()=>LIFE.converse(n,'barrio')],
+      ['Hablar de trabajo y dinero',()=>LIFE.converse(n,'trabajo')],
+      ['Hablar de música y el coro',()=>LIFE.converse(n,'musica')],
+      ['Hablar de comida',()=>LIFE.converse(n,'comida')],
+      ['Hablar de familia',()=>LIFE.converse(n,'familia')],
+      ['Hablar de planes',()=>LIFE.converse(n,'planes')]
+    );
+    const itemIds=Array.from(new Set(S.inv));
+    itemIds.forEach(itemId=>{
+      const item=ITEMS[itemId];
+      if(!item)return;
+      options.push([`🎁 Regalar ${item.n}`,()=>LIFE.transferItem(n.n,itemId,'gift')]);
+      const value=Math.max(1,Math.floor((Number(item.c)||1)*.65));
+      options.push([`💱 Vender ${item.n} ($${value})`,()=>LIFE.transferItem(n.n,itemId,'sell')]);
+    });
+  }
+  return options;
+};
 const NP=[
-{n:'Doña Rosa',c:'#e76f51',pts:[[-14.4,-11.9],[-11.8,-11.9]],d:'Rosa atiende el colmado desde las 6.',x:()=>[...(!S.task?[['Pedir encargo (reparto)',startDeliv]]:[]),...(S.fiado>0?[[`Pagar fiado ($${S.fiado})`,payFiado]]:[])]},
+{n:'Doña Rosa',c:'#e76f51',pts:[[-13.2,-9.2]],clerk:1,h0:6,h1:22,d:'Rosa atiende el colmado desde las 6.',x:()=>[...(!S.task?[['Pedir encargo (reparto)',startDeliv]]:[]),...(S.fiado>0?[[`Pagar fiado ($${S.fiado})`,payFiado]]:[])]},
 {n:'Chino, mecánico',c:'#2a9d8f',pts:[[14.2,-10.3],[12.0,-10.3]],d:'Chino te mira con aceite hasta los codos.',x:()=>[['Pedir trabajo',()=>{if(S.job)return 'Ya trabajas con él.';S.job=1;addR('Chino, mecánico',6);H('g',2);news('Chino te dio trabajo en el taller.');msg('Chino','Ya estás en nómina. Ven al banco del taller entre 6:00 y 14:00 (y pasa por la ducha si llegas sucio).');return '«Desde las 6 hasta las 14 te doy turno. Si vienes sucio o faltas, te busco reemplazo.» Ya puedes trabajar en el banco del taller.'}],...(!S.task?[['Pedir mandado de repuestos',startParts]]:[])]},
 {n:'Mikey',c:'#6a4c93',pts:[[7.8,-29.2],[11.5,-29.2]],d:'Mikey vigila la esquina. «Alguien pregunta por ti.»',x:()=>[...(!S.task?[['Encargo discreto (+$65)',()=>startDrop(false)]]:[]),[`Pagar deuda $50 (debes $${S.debt})`,()=>payDebt(50)]]},
 {n:'Yeyo, ambulante',c:'#f4a261',pts:[[4.5,6.4],[-6.8,-5.2],[7.2,-16.2]],d:'Yeyo vende de todo en la calle, menos garantías.',x:()=>[[`Jabón y colonia rápida $${p(4)} (+35 higiene)`,()=>buy(4,'y',35,'Te aseas rápido en una esquina. Hueles decente.')],[`Empanada tibia $${p(4)} (+18 hambre)`,()=>buy(4,'h',18,'No preguntes de qué es, pero llena.')],[`Chisme útil del barrio $${p(5)}`,()=>{const c=p(5);if(S.m<c)return 'Sin $'+c+' no suelto prenda.';S.m-=c;addR('Yeyo, ambulante',4);return S.ev==='huelga'?'Yeyo susurra: «Hoy hay huelga de transporte: las carreras desde la parada pagan el doble.»':S.debt>0?'Yeyo baja la voz: «Los viernes después de las 15:00 Mikey sale a cobrar. Si le abonas antes te evitas líos.»':'Yeyo guiña: «Si te ganas la confianza de Rosa, ella fía comida en su libreta.»'}]]},
