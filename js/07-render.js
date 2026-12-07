@@ -325,12 +325,45 @@ else if(br&&vel>0.18){a=-Math.min(vel/Math.max(dt,.016),t==='car'?15:17)}
 else{a=-Math.sign(vel)*Math.min(Math.abs(vel)/Math.max(dt,.016),v.g==='N'||!eng?1.1:2.6)}
 const v0=vel;vel+=a*dt;if(!ok&&!revActive&&v0*vel<0)vel=0;
 if(t!=='bici'&&v.on){const spA=Math.abs(vel),condG=typeof HUELLA!=='undefined'?HUELLA.gradeIdx((S.huella&&S.huella.trades.cond)||0):0;S[fk]=Math.max(0,S[fk]-(.025+spA*.03)*dt);stV.oil=Math.max(0,stV.oil-spA*dt*.015);stV.tir=Math.max(0,stV.tir-spA*dt*(distAt(pl.x,pl.z)==='barrio'?.018:.01)*(1-condG*.08));if(S.huella&&spA>1){S.huella.km=(S.huella.km||0)+spA*dt/1000;if(Math.random()<dt*.06)HUELLA.practice('cond','drive_'+t,{diff:t==='car'?2:1,solo:1})}if(stV.oil<=0){stV.eng=Math.max(0,stV.eng-spA*dt*.12);if(Math.random()<dt*.3)toast('⚠️ ¡Sin aceite! El motor se recalienta.')}if(stV.eng<=0){v.on=false;toast('¡Se fundió el motor!')}if(S[fk]<=0){v.on=false;toast('Se acabó la gasolina.')}}else if(t==='bici')S.e=Math.max(0,S.e-Math.abs(vel)*dt*.012);
-// Dirección suavizada con respuesta ágil a baja velocidad y estable en recta
-v.steer=(v.steer||0)+(rawSt-(v.steer||0))*Math.min(1,dt*10);
-v.lean+=((vel>0?v.steer*clamp(vel/7,0,1):0)-v.lean)*Math.min(1,dt*9);
-const wob=stV&&stV.tir<25?Math.sin(tm*12)*.18:0,spK=Math.abs(vel)<.15?0:(Math.sign(vel)*clamp(0.45+Math.abs(vel)/6.5,0.45,1.15));
-ang-=(v.steer+wob)*(t==='car'?2.15:2.75)*dt*spK;
-pl.x+=Math.sin(ang)*vel*dt;pl.z+=Math.cos(ang)*vel*dt;pl.fx=Math.sin(ang);pl.mv=Math.abs(vel)>.4?1:0;const bx=pl.x,bz=pl.z;col(pl,t==='car'?1:t==='moto'?.6:.5);if(Math.hypot(pl.x-bx,pl.z-bz)>.08){vel*=.65;if(stV&&Math.abs(vel)>4)stV.eng=Math.max(0,stV.eng-1.0)}lawTick(dt);crashes()}
+// Dirección: Modo Simple por carriles/intersecciones o Modo Libre
+const isSimple=(S.driveMode||'simple')==='simple'&&t!=='bici';
+if(isSimple){
+  const zLanes=[-88,0,76],xLanes=[-152,-76,0,84];
+  const nearV=(arr,val)=>arr.reduce((b,c)=>Math.abs(c-val)<Math.abs(b-val)?c:b,arr[0]);
+  if(!v._slAx){
+    const dZ=Math.abs(pl.x-nearV(zLanes,pl.x)),dX=Math.abs(pl.z-nearV(xLanes,pl.z));
+    v._slAx=dZ<=dX?'z':'x';
+    v._slLane=v._slAx==='z'?nearV(zLanes,pl.x):nearV(xLanes,pl.z);
+    v._slDir=v._slAx==='z'?(Math.cos(ang)>=0?1:-1):(Math.sin(ang)>=0?1:-1);
+    v._turnIntent=0;v._turnCd=0;
+  }
+  if(rawSt<0)v._turnIntent=-1;else if(rawSt>0)v._turnIntent=1;
+  const targAng=v._slAx==='z'?(v._slDir>0?0:Math.PI):(v._slDir>0?Math.PI/2:-Math.PI/2);
+  let da=targAng-ang;while(da>Math.PI)da-=Math.PI*2;while(da<-Math.PI)da+=Math.PI*2;
+  ang+=da*Math.min(1,dt*10);
+  // Giro limpio al llegar a la intersección si el jugador indicó izquierda o derecha
+  const crossArr=v._slAx==='z'?xLanes:zLanes,curPos=v._slAx==='z'?pl.z:pl.x,nearIc=nearV(crossArr,curPos);
+  if(v._turnIntent&&Math.abs(curPos-nearIc)<2.1&&tm>=(v._turnCd||0)&&Math.abs(vel)>.25){
+    const ti=v._turnIntent;
+    if(v._slAx==='z'){v._slAx='x';v._slLane=nearIc;v._slDir=v._slDir>0?-ti:ti}
+    else{v._slAx='z';v._slLane=nearIc;v._slDir=v._slDir>0?ti:-ti}
+    v._turnIntent=0;v._turnCd=tm+1.1;
+  }
+  pl.x+=Math.sin(ang)*vel*dt;pl.z+=Math.cos(ang)*vel*dt;
+  // Mantener suavemente en el carril derecho correspondiente
+  const laneOff=v._slLane+v._slDir*1.2;
+  if(v._slAx==='z')pl.x+=(laneOff-pl.x)*Math.min(1,dt*4.5);
+  else pl.z+=(laneOff-pl.z)*Math.min(1,dt*4.5);
+  v.steer=v._turnIntent*.5;v.lean=0;
+}else{
+  v._slAx=null;
+  v.steer=(v.steer||0)+(rawSt-(v.steer||0))*Math.min(1,dt*10);
+  v.lean+=((vel>0?v.steer*clamp(vel/7,0,1):0)-v.lean)*Math.min(1,dt*9);
+  const wob=stV&&stV.tir<25?Math.sin(tm*12)*.18:0,spK=Math.abs(vel)<.15?0:(Math.sign(vel)*clamp(0.45+Math.abs(vel)/6.5,0.45,1.15));
+  ang-=(v.steer+wob)*(t==='car'?2.15:2.75)*dt*spK;
+  pl.x+=Math.sin(ang)*vel*dt;pl.z+=Math.cos(ang)*vel*dt;
+}
+pl.fx=Math.sin(ang);pl.mv=Math.abs(vel)>.4?1:0;const bx=pl.x,bz=pl.z;col(pl,t==='car'?1:t==='moto'?.6:.5);if(Math.hypot(pl.x-bx,pl.z-bz)>.08){vel*=.65;if(stV&&Math.abs(vel)>4)stV.eng=Math.max(0,stV.eng-1.0)}lawTick(dt);crashes()}
 function rider(m,t,k,c,pv,hc){const g=PJ(m.wx,0,m.wz);if(!g)return;const s=F/(CZ0-m.wz),u=s*.88,L=look(k),sk=L.sk,pt=L.pt||'#33415c',shC=L.sh||'#f8fafc',mo=t!=='bici',ph=tm*Math.max(2.5,Math.abs(pv)*2.4),side=m.ax==='x',bk=!side&&m.dir<0,J=(uu,y,w)=>T3(m,uu,y,w);
 ctx.save();ctx.strokeStyle=OL;ctx.lineWidth=Math.max(1.2,u*.075);
 const capSeg=(p,q,wd,col)=>{if(!p||!q)return;ctx.lineCap='round';ctx.strokeStyle=OL;ctx.lineWidth=wd*s+Math.max(2,s*.085);ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);ctx.stroke();ctx.strokeStyle=col;ctx.lineWidth=wd*s;ctx.stroke();ctx.lineCap='butt'};
@@ -548,17 +581,42 @@ if(tool==='bag'){ctx.fillStyle='#d97706';ctx.fillRect(-.18*u,.34*u,.36*u,.42*u);
 ctx.fillStyle=dim?sh(skin,.84):skin;ctx.beginPath();ctx.arc(0,.34*u,.095*u,0,7);ctx.fill();ctx.stroke();ctx.restore()}
 function outfit(u,c,L,bk,side,isPl){ctx.save();if(side)ctx.scale(.62,1);
 const wd=isPl&&S.wardrobe?S.wardrobe:null,bareTop=!!(wd&&!wd.topOn),dirty=wd?wd.dirty||0:0;
-const torsoC=bareTop?L.sk:c;
-ctx.fillStyle=torsoC;ctx.beginPath();ctx.moveTo(-.43*u,-.45*u);ctx.lineTo(.43*u,-.45*u);ctx.lineTo(.34*u,-1.32*u);ctx.lineTo(-.34*u,-1.32*u);ctx.closePath();ctx.fill();
+if(bareTop){
+  // Torso anatómico real sin camiseta (hombros redondeados, cintura entallada, clavículas, pectorales y ombligo)
+  ctx.fillStyle=L.sk;
+  ctx.beginPath();
+  ctx.moveTo(-.31*u,-.45*u);ctx.quadraticCurveTo(-.35*u,-.88*u,-.36*u,-1.2*u);
+  ctx.quadraticCurveTo(-.36*u,-1.34*u,-.12*u,-1.36*u);ctx.lineTo(-.11*u,-1.44*u);
+  ctx.lineTo(.11*u,-1.44*u);ctx.lineTo(.12*u,-1.36*u);
+  ctx.quadraticCurveTo(.36*u,-1.34*u,.36*u,-1.2*u);
+  ctx.quadraticCurveTo(.35*u,-.88*u,.31*u,-.45*u);ctx.closePath();ctx.fill();
+  ctx.fillStyle='rgba(0,0,0,.11)';ctx.beginPath();ctx.moveTo(.06*u,-.45*u);ctx.lineTo(.31*u,-.45*u);ctx.quadraticCurveTo(.35*u,-.88*u,.36*u,-1.2*u);ctx.lineTo(.08*u,-1.2*u);ctx.closePath();ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle='rgba(0,0,0,.22)';ctx.lineWidth=Math.max(1,u*.038);
+  if(bk){
+    ctx.beginPath();ctx.moveTo(0,-1.3*u);ctx.lineTo(0,-.52*u);
+    ctx.moveTo(-.22*u,-1.18*u);ctx.quadraticCurveTo(-.14*u,-1.04*u,-.07*u,-1.14*u);
+    ctx.moveTo(.22*u,-1.18*u);ctx.quadraticCurveTo(.14*u,-1.04*u,.07*u,-1.14*u);ctx.stroke();
+  }else{
+    ctx.beginPath();
+    ctx.moveTo(-.22*u,-1.26*u);ctx.quadraticCurveTo(-.1*u,-1.22*u,-.03*u,-1.26*u);
+    ctx.moveTo(.22*u,-1.26*u);ctx.quadraticCurveTo(.1*u,-1.22*u,.03*u,-1.26*u);
+    ctx.moveTo(-.24*u,-1.03*u);ctx.quadraticCurveTo(-.13*u,-.96*u,-.03*u,-1.02*u);
+    ctx.moveTo(.24*u,-1.03*u);ctx.quadraticCurveTo(.13*u,-.96*u,.03*u,-1.02*u);
+    ctx.moveTo(0,-1.02*u);ctx.lineTo(0,-.68*u);ctx.stroke();
+    ctx.fillStyle='rgba(0,0,0,.28)';ctx.beginPath();ctx.arc(0,-.6*u,.026*u,0,7);ctx.fill();
+  }
+  ctx.restore();return;
+}
+ctx.fillStyle=c;ctx.beginPath();ctx.moveTo(-.43*u,-.45*u);ctx.lineTo(.43*u,-.45*u);ctx.lineTo(.34*u,-1.32*u);ctx.lineTo(-.34*u,-1.32*u);ctx.closePath();ctx.fill();
 // Cel-shading lateral en torso
 ctx.fillStyle='rgba(0,0,0,.14)';ctx.beginPath();ctx.moveTo(.1*u,-.45*u);ctx.lineTo(.43*u,-.45*u);ctx.lineTo(.34*u,-1.32*u);ctx.lineTo(.08*u,-1.32*u);ctx.closePath();ctx.fill();
 ctx.fillStyle='rgba(255,255,255,.15)';ctx.beginPath();ctx.moveTo(-.34*u,-1.32*u);ctx.lineTo(-.1*u,-1.32*u);ctx.lineTo(-.16*u,-.48*u);ctx.lineTo(-.4*u,-.48*u);ctx.closePath();ctx.fill();
 ctx.stroke();
 // Cuello
 ctx.fillStyle=L.sk;ctx.fillRect(-.11*u,-1.44*u,.22*u,.16*u);ctx.strokeRect(-.11*u,-1.44*u,.22*u,.16*u);
-if(bk){ctx.strokeStyle='rgba(0,0,0,.3)';ctx.lineWidth=Math.max(1,u*.045);ctx.beginPath();ctx.moveTo(0,-1.28*u);ctx.lineTo(0,-.5*u);ctx.stroke();if(!bareTop&&L.ot==='hoodie'){ctx.fillStyle=sh(c,.82);ctx.beginPath();ctx.ellipse(0,-1.25*u,.25*u,.14*u,0,0,7);ctx.fill();ctx.stroke()}else if(!bareTop&&L.ot==='vest'){ctx.fillStyle='#8a6a3a';ctx.fillRect(-.28*u,-1.24*u,.56*u,.62*u);ctx.strokeRect(-.28*u,-1.24*u,.56*u,.62*u)}
+if(bk){ctx.strokeStyle='rgba(0,0,0,.3)';ctx.lineWidth=Math.max(1,u*.045);ctx.beginPath();ctx.moveTo(0,-1.28*u);ctx.lineTo(0,-.5*u);ctx.stroke();if(L.ot==='hoodie'){ctx.fillStyle=sh(c,.82);ctx.beginPath();ctx.ellipse(0,-1.25*u,.25*u,.14*u,0,0,7);ctx.fill();ctx.stroke()}else if(L.ot==='vest'){ctx.fillStyle='#8a6a3a';ctx.fillRect(-.28*u,-1.24*u,.56*u,.62*u);ctx.strokeRect(-.28*u,-1.24*u,.56*u,.62*u)}
 if(isPl&&S.bag){const xl=S.bag==='grande',bc=xl?'#334155':'#c2410c',bp=xl?'#1e293b':'#9a3412';ctx.strokeStyle=OL;ctx.lineWidth=Math.max(1.2,u*.065);ctx.fillStyle=bc;ctx.beginPath();ctx.roundRect?ctx.roundRect(-.3*u,-1.24*u,.6*u,.72*u,.12*u):ctx.rect(-.3*u,-1.24*u,.6*u,.72*u);ctx.fill();ctx.stroke();ctx.fillStyle=bp;ctx.fillRect(-.24*u,-.86*u,.48*u,.26*u);ctx.strokeRect(-.24*u,-.86*u,.48*u,.26*u);ctx.fillStyle='#facc15';ctx.fillRect(-.06*u,-.82*u,.12*u,.06*u)}ctx.restore();return}
-if(bareTop){ctx.strokeStyle='rgba(0,0,0,.22)';ctx.lineWidth=Math.max(1,u*.04);ctx.beginPath();ctx.moveTo(-.18*u,-1.04*u);ctx.lineTo(-.04*u,-1.02*u);ctx.moveTo(.18*u,-1.04*u);ctx.lineTo(.04*u,-1.02*u);ctx.stroke();ctx.restore();return}
 const ot=L.ot;
 if(ot==='hoodie'){ctx.fillStyle=sh(c,.82);ctx.fillRect(-.24*u,-.78*u,.48*u,.26*u);ctx.strokeRect(-.24*u,-.78*u,.48*u,.26*u);ctx.strokeStyle='#f8fafc';ctx.lineWidth=Math.max(1,u*.045);ctx.beginPath();ctx.moveTo(-.09*u,-1.28*u);ctx.lineTo(-.09*u,-1.02*u);ctx.moveTo(.09*u,-1.28*u);ctx.lineTo(.09*u,-1.02*u);ctx.stroke();ctx.strokeStyle=OL;ctx.lineWidth=Math.max(1.2,u*.08)}
 else if(ot==='guayabera'){ctx.strokeStyle='rgba(100,116,139,.45)';ctx.lineWidth=Math.max(1,u*.04);for(const gx of[-.18,.18]){ctx.beginPath();ctx.moveTo(gx*u,-1.26*u);ctx.lineTo(gx*u,-.5*u);ctx.stroke();ctx.fillStyle='rgba(226,232,240,.85)';ctx.fillRect((gx-.09)*u,-1.08*u,.18*u,.16*u);ctx.fillRect((gx-.09)*u,-.74*u,.18*u,.16*u)}ctx.strokeStyle=OL;ctx.lineWidth=Math.max(1.2,u*.08)}
@@ -649,13 +707,22 @@ function fight(n){if(S.e<15)return 'Estás muy cansado para pelear.';
 function isBrigadeHours(){const h=S.t/60;return h>=7&&h<19}
 function startBrigade(ev){ev.mode='brigade';
 if(!isBrigadeHours()){ev.st='waiting_hours';ev.t=tm+999;ev.truck=null;ev.peds=[];toast('⚡ Apagón fuera de horario laboral: la Brigada del Consorcio Cero solo despacha de 07:00 a 19:00.');return}
-ev.st='approach';ev.t=tm+35;
-const tx=clamp(ev.x+(ev.x>0?-2.8:2.8),-35,101),tz=clamp(ev.z+2.8,-108,35);
-ev.truck={x:tx,z:tz,ax:'x',dir:1,len:5.2,wd:2,c:'#f59e0b',t:'truck',k:220,util:1,v:0,wait:0,hold:0};
-const t1={x:tx-1,z:tz+1.2,k:211,c:'#eab308',mv:0,fx:1,tg:{x:ev.x-.85,z:ev.z+.85},sp:2.2,n:'Técnico Consorcio'};
-const t2={x:tx+1,z:tz+1.2,k:212,c:'#eab308',mv:0,fx:-1,tg:{x:ev.x+.85,z:ev.z+.85},sp:2.2,n:'Técnico Consorcio'};
-PD.push(t1,t2);ev.peds=[t1,t2];shout(t1,'Brigada Consorcio Cero: zona de trabajo.',3);
-t1.cb=()=>{if(!BLK_EV||BLK_EV!==ev)return;ev.st='fix';ev.t=tm+24;anm(t1,'wrench',24);anm(t2,'hammer',24);shout(t1,'Reparando transformador (tarifa reconexión +15%).',3.5);shout(t2,'No se acerquen al poste, ciudadanos.',3)}}
+ev.st='driving_to';ev.t=tm+45;
+const laneX=Math.abs(ev.x)<Math.abs(ev.x-76)?0:76;
+const dir=ev.z>0?-1:1;
+ev.tx=laneX+dir*1.4;ev.tz=clamp(ev.z+2.2,-104,32);
+const startZ=clamp(ev.tz-dir*28,-108,35);
+ev.truck={x:ev.tx,z:startZ,ax:'z',dir,len:5.2,wd:2,c:'#f59e0b',t:'truck',k:220,util:1,v:5.8,wait:0,hold:0};
+ev.peds=[];
+toast('🚚 La Brigada del Consorcio Cero salió desde la planta rumbo a la avería.');}
+function deployBrigadeCrew(ev){
+  ev.st='approach';ev.t=tm+35;ev.truck.v=0;
+  const tx=ev.truck.x,tz=ev.truck.z;
+  const t1={x:tx+1.6,z:tz-.6,k:211,c:'#eab308',mv:0,fx:1,tg:{x:ev.x-.85,z:ev.z+.85},sp:2.2,n:'Técnico Consorcio'};
+  const t2={x:tx+1.6,z:tz+.8,k:212,c:'#eab308',mv:0,fx:-1,tg:{x:ev.x+.85,z:ev.z+.85},sp:2.2,n:'Técnico Consorcio'};
+  PD.push(t1,t2);ev.peds=[t1,t2];shout(t1,'Brigada Consorcio Cero: zona de trabajo.',3);
+  t1.cb=()=>{if(!BLK_EV||BLK_EV!==ev)return;ev.st='fix';ev.t=tm+20;anm(t1,'wrench',20);anm(t2,'hammer',20);shout(t1,'Reparando transformador (tarifa reconexión +15%).',3.2)}
+}
 function triggerBlackout(mode){if(BLK_EV||!PO.length)return;let pi=0,bd=1e9;PO.forEach((q,i)=>{const d=Math.hypot(q[0]-pl.x,q[1]-pl.z);if(d<bd){bd=d;pi=i}});
 const px=PO[pi][0],pz=PO[pi][1],dPole=distAt(px,pz);
 const md=mode||((dPole==='barrio'||dPole==='ensanche_sur')&&Math.random()<.35?'loco':'brigade');
@@ -671,6 +738,17 @@ if(md==='loco'){
 function blkTick(dt){if(!BLK_EV){blkCd-=dt;if(blkCd<0){blkCd=95+Math.random()*80;if(S.t>1080||S.t<360||S.ev==='apagon')triggerBlackout()}return}
 const ev=BLK_EV;
 if(ev.st==='waiting_hours'){if(isBrigadeHours()){toast('🚚 07:00 — La Brigada del Consorcio Cero salió a reparar el transformador.');startBrigade(ev)}return}
+if(ev.st==='driving_to'&&ev.truck){
+  const dz=ev.tz-ev.truck.z;
+  if(Math.abs(dz)<=.9){ev.truck.z=ev.tz;deployBrigadeCrew(ev)}
+  else{ev.truck.z+=Math.sign(dz)*6.2*dt;ev.truck.dir=dz>=0?1:-1}
+  return;
+}
+if(ev.st==='returning'&&ev.truck){
+  ev.truck.z+=ev.truck.dir*6.5*dt;
+  if(Math.abs(ev.truck.z-ev.tz)>32||ev.truck.z<-108||ev.truck.z>36){ev.truck=null;BLK_EV=null}
+  return;
+}
 if(ev.st==='wait_pay'&&tm>=ev.t){
   const loco=ev.peds[0];
   if(Math.random()<.2){
@@ -688,8 +766,10 @@ if(ev.st==='fix'&&tm>=ev.t){
     if(ok){BLK=false;if(loco){loco.o=null;anm(loco,'cheer',3);shout(loco,'¡LISTO! ¡Que se haga la luz!',3.5);loco.tg={x:clamp(ev.x+14,-36,102),z:clamp(ev.z+6,-108,35)};loco.cb=()=>{loco.gone=1}}toast('💡 ¡Tito Voltaje empató el cable! Volvió la luz.');news('El Loco del Poste arregló el transformador del barrio.');witAt(ev.x,ev.z,['¡VOLVIÓ LA LUZ!','¡Ese loco resuelve más que el Consorcio!']);BLK_EV=null}
     else{flash=.85;if(loco){loco.o=null;tumble(loco,3.5);shout(loco,'¡AY MI MADRE, ME DIO CORRIENTE!',3.5)}spawnAmb(ev.x,ev.z,'¡Corrientazo en el poste, abran paso!');toast('⚡ ¡Tito Voltaje falló y recibió un corrientazo! El sector sigue sin luz.');news('Un vecino recibió un corrientazo intentando arreglar un poste.');ev.st='zapped';ev.t=tm+4}
   }else{
-    BLK=false;PM=Math.max(PM,1.15);toast('💡 La brigada del Consorcio restauró la luz (+15% ajuste tarifario).');news('Brigada del Consorcio Cero reparó la avería eléctrica.');
-    ev.peds.forEach(t=>{shout(t,'Trabajo facturado.',2);if(ev.truck){t.tg={x:ev.truck.x,z:ev.truck.z};t.cb=()=>{t.gone=1}}else t.gone=1});BLK_EV=null
+    BLK=false;PM=Math.max(PM,1.15);toast('💡 La brigada del Consorcio restauró la luz y regresa a su base.');news('Brigada del Consorcio Cero reparó la avería eléctrica.');
+    ev.st='returning';
+    ev.peds.forEach(t=>{shout(t,'Trabajo facturado. Volvemos a base.',2);if(ev.truck){t.tg={x:ev.truck.x+1.5,z:ev.truck.z};t.cb=()=>{t.gone=1}}else t.gone=1});
+    if(!ev.truck)BLK_EV=null;
   }
 }else if(ev.st==='zapped'&&tm>=ev.t){
   const loco=ev.peds[0];if(loco){loco.tg={x:clamp(ev.x+12,-36,102),z:clamp(ev.z+6,-108,35)};loco.cb=()=>{loco.gone=1}}

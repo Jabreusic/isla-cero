@@ -116,23 +116,65 @@ const CARIB = (() => {
       if (b.int && Math.abs(x - b.x) < (b.int.dw || 1.9) * .65 && z >= b.z + b.d / 2 - .2 && z <= b.z + b.d / 2 + 1.45) return true;
       return false;
     });
+    const onParking = (x, z) => typeof PK !== 'undefined' && PK.some(pk => Math.hypot(x - pk.x, z - pk.z) < 2.25);
     let removedProps = 0, removedPoles = 0, removedPalms = 0;
     if (typeof PR !== 'undefined' && Array.isArray(PR)) {
       for (let i = PR.length - 1; i >= 0; i--) {
-        if (insideAnyBld(PR[i].x, PR[i].z, PR[i].t === 11 ? 1.15 : 0.65)) { PR.splice(i, 1); removedProps++; }
+        if (insideAnyBld(PR[i].x, PR[i].z, PR[i].t === 11 ? 1.15 : 0.65) || onParking(PR[i].x, PR[i].z)) { PR.splice(i, 1); removedProps++; }
       }
     }
     if (typeof PO !== 'undefined' && Array.isArray(PO)) {
       for (let i = PO.length - 1; i >= 0; i--) {
-        if (insideAnyBld(PO[i][0], PO[i][1], 0.55)) { PO.splice(i, 1); removedPoles++; }
+        if (insideAnyBld(PO[i][0], PO[i][1], 0.55) || onParking(PO[i][0], PO[i][1])) { PO.splice(i, 1); removedPoles++; }
       }
     }
     if (typeof PALM !== 'undefined' && Array.isArray(PALM)) {
       for (let i = PALM.length - 1; i >= 0; i--) {
-        if (insideAnyBld(PALM[i][0], PALM[i][1], 0.6)) { PALM.splice(i, 1); removedPalms++; }
+        if (insideAnyBld(PALM[i][0], PALM[i][1], 0.6) || onParking(PALM[i][0], PALM[i][1])) { PALM.splice(i, 1); removedPalms++; }
       }
     }
     return { removedProps, removedPoles, removedPalms };
+  }
+
+  // Poblar distritos que quedaban con poca vida (+20 NPCs con rutinas por distrito)
+  function populateDistricts() {
+    if (typeof AM === 'undefined' || AM.some(a => a._caribPop)) return;
+    const extras = [
+      // Lomas Oeste
+      { n:'Vecina Marisol', x:-72, z:-12, pts:[[-72,-12],[-82,-16],[-74,-4]], c:'#ec4899', say:'En Lomas Oeste todo es cuesta arriba.' },
+      { n:'Mecánico Brayan', x:-96, z:12, pts:[[-96,12],[-84,14],[-92,4]], c:'#2563eb', say:'¿Algún motor fallando por aquí?' },
+      { n:'Vendedor de Frutas', x:-78, z:22, pts:[[-78,22],[-70,18]], c:'#16a34a', say:'¡Aguacate y mangos frescos!' },
+      // Valle Verde
+      { n:'Agricultor Don José', x:-108, z:-56, pts:[[-108,-56],[-96,-64],[-112,-46]], c:'#15803d', say:'La cosecha de plátanos viene buena.' },
+      { n:'Ganadera Lucía', x:-98, z:-82, pts:[[-98,-82],[-110,-76]], c:'#ca8a04', say:'Sin agua de pozo se seca el conuco.' },
+      { n:'Joven Rural', x:-82, z:-62, pts:[[-82,-62],[-92,-52]], c:'#0284c7', say:'Aire limpio en Valle Verde.' },
+      // Parque Logístico Norte
+      { n:'Despachador Norte', x:-12, z:-138, pts:[[-12,-138],[10,-142]], c:'#f97316', say:'Revisando contenedores del Norte.' },
+      { n:'Camionero Héctor', x:16, z:-156, pts:[[16,-156],[-8,-156]], c:'#475569', say:'Cargando mercancía pa la ciudad.' },
+      { n:'Guardia Logístico', x:-24, z:-162, pts:[[-24,-162],[-10,-164]], c:'#1e3a8a', say:'Zona logística vigilada.' },
+      // Bahía Esmeralda
+      { n:'Coquero Bahía', x:72, z:-144, pts:[[72,-144],[84,-138]], c:'#10b981', say:'¡Agua de coco bien fría!' },
+      { n:'Turista Elena', x:84, z:-158, pts:[[84,-158],[76,-168]], c:'#f43f5e', say:'¡Qué hermosa Bahía Esmeralda!' },
+      { n:'Pescador Raúl', x:90, z:-134, pts:[[90,-134],[82,-126]], c:'#0ea5e9', say:'Salió buen pargo esta mañana.' },
+      // Ensanche Sur
+      { n:'Albañil Junior', x:-14, z:72, pts:[[-14,72],[10,74]], c:'#eab308', say:'Levantando bloques en Ensanche Sur.' },
+      { n:'Doña Carmen Sur', x:14, z:86, pts:[[14,86],[-6,88]], c:'#a855f7', say:'Esperando que pase el camión de basura.' },
+      { n:'Estudiante Luis', x:-8, z:96, pts:[[-8,96],[12,92]], c:'#3b82f6', say:'Voy a coger el concho pal centro.' },
+      // Complejo Industrial Sur
+      { n:'Ingeniero Industrial', x:68, z:72, pts:[[68,72],[84,78]], c:'#0f172a', say:'Supervisando la planta del sur.' },
+      { n:'Operario Fábrica', x:82, z:88, pts:[[82,88],[66,84]], c:'#64748b', say:'Turno pesado en el Complejo Sur.' },
+      // Refuerzo Distrito Central / Puerto / Playa
+      { n:'Ejecutiva Paola', x:-16, z:-72, pts:[[-16,-72],[14,-74]], c:'#0f172a', say:'Día movido en Distrito Central.' },
+      { n:'Estibador Félix', x:84, z:-4, pts:[[84,-4],[68,8]], c:'#b45309', say:'Descargando furgones en el muelle.' },
+      { n:'Salvavidas Playa', x:92, z:-74, pts:[[92,-74],[88,-92]], c:'#ef4444', say:'Todo tranquilo en Costa Dorada.' }
+    ];
+    extras.forEach((e, i) => {
+      AM.push({
+        _caribPop: 1, t: 'stand', n: e.n, x: e.x, z: e.z, hx: e.x, hz: e.z,
+        pts: e.pts, sp: 1.45, int: 40 + (i % 4) * 15, c: e.c, fx: 1, say: e.say, vis: 1, k: 420 + i,
+        L: { h: 80, e: 80, hp: 100, m: 45, d: 0, inc: .03, nx: 0, errCd: 40, gl: null }
+      });
+    });
   }
 
   // 1. Garantizar cajas de fusibles (UBOX) en TODOS los edificios transitables + casas
@@ -907,11 +949,104 @@ const CARIB = (() => {
     });
   }
 
+  // 8. Modo Sandbox / Observador sin jugador (Clave: 0099)
+  const SANDBOX = {
+    active: false,
+    code: '0099',
+    enter(pin) {
+      if (String(pin || '').trim() !== this.code) return { ok: false, msg: '❌ Clave incorrecta. Acceso denegado.' };
+      this.active = true;
+      if (typeof riding !== 'undefined' && riding) riding = null;
+      if (typeof upFloor !== 'undefined' && upFloor) upFloor = null;
+      S.intro = 1;
+      closeDlg();
+      toast('🧪 MODO SANDBOX ACTIVADO (Sin jugador · Cámara libre · Pulsa Acción/E para herramientas).');
+      return { ok: true, msg: 'Modo Sandbox activado.' };
+    },
+    exit() {
+      this.active = false;
+      closeDlg();
+      toast('🚪 Saliste del Modo Sandbox. Volviendo al modo normal.');
+      return { ok: true };
+    },
+    openPrompt() {
+      let pin = '';
+      const renderPin = (err) => {
+        const html = `<div class="card" style="text-align:center"><h4><span>🧪 Acceso Modo Sandbox</span><span>Clave 4 dígitos</span></h4><div style="font-size:24px;letter-spacing:8px;font-weight:900;color:var(--ac);margin:8px 0">${pin.padEnd(4, '•')}</div>${err ? `<div style="color:#f43f5e;font-size:11.5px">${esc(err)}</div>` : '<div style="font-size:11px;color:var(--mut)">Modo caja de arena sin jugador para probar NPCs, clima y servicios.</div>'}</div>`;
+        show({
+          n: '🧪 Modo Sandbox · Clave', modal: 1,
+          o: () => [
+            ['0', () => { if (pin.length < 4) pin += '0'; renderPin(); return ''; }],
+            ['9', () => { if (pin.length < 4) pin += '9'; renderPin(); return ''; }],
+            ['⌫ Borrar', () => { pin = pin.slice(0, -1); renderPin(); return ''; }],
+            ['✅ Entrar a Sandbox', () => { const r = this.enter(pin); if (!r.ok) { pin = ''; renderPin(r.msg); } return ''; }, 'pri'],
+            ['← Volver', () => { if (typeof startScreen === 'function') startScreen(); return ''; }, 'cls']
+          ]
+        }, 'Ingresa la clave de acceso.', html);
+      };
+      renderPin();
+    },
+    openTools() {
+      const distCoords = {
+        barrio: [0, 0], ciudad: [0, -76], puerto: [76, 0], playa: [76, -76],
+        lomas_oeste: [-80, 0], valle_verde: [-98, -68], centro_norte: [0, -148],
+        bahia_norte: [78, -148], ensanche_sur: [0, 82], parque_ind_sur: [76, 82]
+      };
+      show({
+        n: '🧪 Panel Sandbox (Caja de Arena)', modal: 1,
+        o: () => [
+          ['📍 Teletransportar a Distrito', () => {
+            show({
+              n: '📍 Teletransporte Sandbox', modal: 1,
+              o: () => Object.entries(distCoords).map(([id, [x, z]]) => [
+                `📍 ${(DINFO[id] && DINFO[id].n) || id}`,
+                () => { pl.x = x; pl.z = z; if (typeof draw !== 'undefined') { draw.cx = x; draw.cz = z; } closeDlg(); toast(`📍 Cámara en ${(DINFO[id] && DINFO[id].n) || id}`); return ''; }
+              ])
+            });
+            return '';
+          }, 'pri'],
+          [BLK ? '💡 Restaurar Electricidad' : '⚡ Provocar Apagón + Avería Poste', () => {
+            if (BLK) { BLK = false; BLK_EV = null; return '💡 Electricidad restaurada.'; }
+            if (typeof triggerBlackout === 'function') triggerBlackout('brigade');
+            return '⚡ Apagón provocado en el poste más cercano.';
+          }],
+          [S.grid.watCut ? '💧 Restaurar Agua' : '💧 Cortar Agua en la Isla', () => {
+            S.grid.watCut = S.grid.watCut ? 0 : 1;
+            return S.grid.watCut ? '💧 Corte de agua activado.' : '💧 Suministro de agua restaurado.';
+          }],
+          [S.grid.netCut ? '📡 Restaurar Internet' : '📡 Cortar Internet (CERORED)', () => {
+            S.grid.netCut = S.grid.netCut ? 0 : 1;
+            return S.grid.netCut ? '📡 Red CERORED cortada.' : '📡 Red CERORED restaurada.';
+          }],
+          [RAIN > .2 ? '☀️ Despejar Clima (Sol)' : '🌧️ Activar Lluvia Tropical', () => {
+            rainT = RAIN > .2 ? 0 : .85;
+            return rainT > 0 ? '🌧️ Lluvia activada.' : '☀️ Cielo despejado.';
+          }],
+          ['⏩ Avanzar +2 Horas', () => { if (typeof adv === 'function') adv(120); return `🕒 Hora actual: ${Math.floor(S.t / 60)}:00`; }],
+          ['➕ Spawnear NPC / Vehículo / Basura', () => {
+            show({
+              n: '➕ Spawner Sandbox', modal: 1,
+              o: () => [
+                ['🧑 Spawnear NPC Vecino aquí', () => { AM.push({ t:'stand', n:'Vecino Sandbox', x:pl.x + 2, z:pl.z, hx:pl.x + 2, hz:pl.z, sp:1.5, c:'#38bdf8', fx:1, say:'¡Probando vida en Isla Cero!', vis:1, k:500 + AM.length, L:{ h:80, e:80, hp:100, m:50, d:0, inc:.02, nx:0, errCd:30, gl:null } }); return '🧑 NPC spawneado.'; }],
+                ['🗑️ Spawnear Zafacón Desbordado', () => { ensure().trash.bins.push({ id:'sb_bin_' + Date.now(), x:pl.x + 2, z:pl.z, dist:distAt(pl.x, pl.z), n:'Zafacón Sandbox', fill:95 }); return '🗑️ Zafacón lleno spawneado.'; }],
+                ['🚗 Spawnear Carro Estacionado (Sin seguro)', () => { TR.push({ ax:'x', dir:1, t:'car', c:'#e63946', x:pl.x + 2.5, z:pl.z, len:3.8, wd:1.7, v:0, sp:6, st:'parked', locked:false, keysInside:true, alarm:false, k:550 + TR.length }); return '🚗 Carro estacionado spawneado.'; }],
+                ['← Volver al Panel Sandbox', () => { this.openTools(); return ''; }, 'cls']
+              ]
+            });
+            return '';
+          }],
+          ['🚪 Salir de Modo Sandbox', () => { this.exit(); return ''; }, 'dng']
+        ]
+      }, 'Modo observador sin jugador. Usa WASD/Joystick para recorrer los 10 distritos.');
+    }
+  };
+
   function init() {
     if (booted) return;
     booted = true;
     ensure();
     sanitizeWorldProps();
+    populateDistricts();
     ensureAllUBoxes();
     upgradeInteriors();
     spawnTransitAndGarbage();
@@ -920,8 +1055,8 @@ const CARIB = (() => {
   init();
 
   return {
-    UNIONS, BETTA_BREEDS, EXTRA_FLOORS,
-    ensure, init, tick, nearExtra, drawWorldExtras, sanitizeWorldProps,
+    UNIONS, BETTA_BREEDS, EXTRA_FLOORS, SANDBOX,
+    ensure, init, tick, nearExtra, drawWorldExtras, sanitizeWorldProps, populateDistricts,
     vaultOpts, registerOpts, vitrinaOpts, trashBinOpts, supplierOpts,
     bettaTankOpts, bettaClubOpts, runBettaMatch,
     openDomino, playDominoTile, passDomino,
