@@ -292,8 +292,10 @@ const vHtml=`<div class="card"><h4><span>Estado mecánico</span><span>⛽ ${Math
   +`<div class="kvi"><small>Aceite</small><strong>${Math.round(st.oil)}%${st.oil<20?' ⚠️':''}</strong><div class="mbar"><span style="width:${st.oil}%;background:${st.oil<20?'#f43f5e':'#facc15'}"></span></div></div>`
   +`<div class="kvi"><small>Gasolina</small><strong>${Math.round(S[fk])}%</strong><div class="mbar"><span style="width:${S[fk]}%;background:${S[fk]<20?'#f43f5e':'#fb923c'}"></span></div></div></div></div>`
   +`<div class="card"><h4><span>Almacenamiento</span><span>${st.trunk.length}/${tCap}${gCap?` · Guantera ${st.glove.length}/${gCap}`:''}</span></h4><div>${st.trunk.length?st.trunk.map(id=>`<span class="pill">${esc((ITEMS[id]||{n:id}).n)}</span>`).join(''):'<span style="color:var(--mut)">Maletero vacío</span>'}${gCap&&st.glove.includes('papeles')?'<span class="pill" style="border-color:var(--ok)">✅ Papeles AMET</span>':''}${gCap&&S.gCash?`<span class="pill">💵 $${S.gCash}</span>`:''}</div></div>`;
-const o={n:`🚘 ${v.n}`,x:v.x,z:v.z,pieChip:`⛽${Math.round(S[fk])}% · 🔧${Math.round(st.eng)}% · 🛞${Math.round(st.tir)}%`,o:()=>[
-  ['🔑 Conducir',()=>{closeDlg();mount2(v);return ''},'pri'],
+const o={n:`🚘 ${v.n}`,x:v.x,z:v.z,pieChip:`${v.locked?'🔒 Seguro · ':''}⛽${Math.round(S[fk])}% · 🔧${Math.round(st.eng)}% · 🛞${Math.round(st.tir)}%`,o:()=>[
+  ['🔑 Conducir',()=>{v.locked=0;closeDlg();mount2(v);return ''},'pri'],
+  [v.locked?'🔓 Quitar seguro':'🔒 Poner seguro',()=>{v.locked=v.locked?0:1;return v.locked?'🔒 Pusiste seguro a las puertas de tu vehículo.':'🔓 Quitaste el seguro de las puertas.'}],
+  ...(v.stolen?[['💰 Vender vehículo robado (+$180)',()=>{const nearFence=Math.hypot(v.x-13,v.z+10)<18||Math.hypot(v.x-26,v.z+10)<18;if(!nearFence)return 'Lleva el vehículo robado cerca del Taller de Chino o Empeño El Gato (Barrio Sur) para venderlo.';const vi=VH.indexOf(v);if(vi>=0)VH.splice(vi,1);S.m+=180;H('c',6);return '💰 Vendiste el vehículo robado por piezas (+$180).'},'pri']]:[]),
   [`🧰 Maletero (${st.trunk.length}/${tCap})`,()=>{openBox('trunk');return ''}],
   ...(gCap?[[`📂 Guantera (${st.glove.length}/${gCap})`,()=>{openBox('glove');return ''}]]:[]),
   ...(['bidon','aceite','parche'].filter(id=>S.inv.includes(id)||st.trunk.includes(id)).map(id=>[`🔧 Usar ${ITEMS[id].n}`,()=>useOnVeh(v,id,st.trunk.includes(id)?st.trunk:S.inv)])),

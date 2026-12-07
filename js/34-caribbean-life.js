@@ -828,6 +828,85 @@ const CARIB = (() => {
     }
   }
 
+  // 7. Sistema de Vehículos NPC Funcionales: Seguro, Alarma, Maletero, Puente Eléctrico y Robo
+  function stealNpcVeh(v) {
+    if (!v || v.stolen) return 'Este vehículo ya no está disponible.';
+    if (v.locked) return '🔒 El vehículo tiene seguro puesto. Fuerza la cerradura primero.';
+    const hasTool = S.inv.includes('destornillador') || S.inv.includes('alicate') || S.inv.includes('ganzua');
+    if (!v.keysInside) {
+      if (S.e < 10) return 'Estás muy cansado para hacer puente eléctrico.';
+      S.e = Math.max(0, S.e - 8);
+      const ok = Math.random() < (hasTool ? .92 : .68);
+      if (!ok) {
+        if (v.alarm) { v.alarmOn = tm + 20; toast('🚨 ¡Sonó la alarma del vehículo!'); }
+        return '⚡ Falló el puente eléctrico. Intenta de nuevo o usa un Destornillador / Alicate.';
+      }
+    }
+    const ownerNear = v.out && !v.out.gone && Math.hypot(v.out.x - v.x, v.out.z - v.z) < 10;
+    const witNear = typeof AM !== 'undefined' && AM.concat(NP || []).some(o => o.vis && o.t !== 'dog' && Math.hypot(pp(o)[0] - v.x, pp(o)[1] - v.z) < 9.5);
+    v.stolen = 1;
+    if (v.pk) { v.pk.occ = null; v.pk = null; }
+    const idx = typeof TR !== 'undefined' ? TR.indexOf(v) : -1;
+    if (idx >= 0) TR.splice(idx, 1);
+    const nv = {
+      veh: 1, stolen: 1, t: v.t === 'moto' ? 'moto' : 'car', c: v.c || '#e63946',
+      x: v.x, z: v.z, ax: v.ax || 'x', dir: v.dir || 1,
+      len: v.t === 'moto' ? 1.9 : 3.8, wd: v.t === 'moto' ? .6 : 1.7,
+      n: v.t === 'moto' ? '🏍️ Moto Robada' : '🚘 Carro Robado', locked: 0, on: 1, g: 1
+    };
+    if (typeof VH !== 'undefined') VH.push(nv);
+    if (nv.t === 'car' && S.fuel2 < 25) S.fuel2 = 55;
+    if (nv.t === 'moto' && S.fuel < 25) S.fuel = 55;
+    H('c', 7);
+    if (ownerNear && v.out) {
+      shout(v.out, '¡EY! ¡ESE ES MI CARRO! ¡POLICÍA!', 3.2);
+      addCrime(2, 'Robo de vehículo', 95, true);
+    } else if (witNear && !S.mask) {
+      addCrime(2, 'Robo de vehículo', 85, true);
+    }
+    if (typeof mount2 === 'function') mount2(nv);
+    return `🔑 ¡Arrancaste ${nv.n}${v.keysInside ? ' (tenía las llaves puestas)' : ' con puente eléctrico'}! Puedes venderlo en Taller de Chino o Empeño.`;
+  }
+
+  function forceNpcVehLock(v) {
+    if (!v || !v.locked) return 'El vehículo ya está abierto (sin seguro).';
+    const hasPick = S.inv.includes('ganzua'), hasTool = hasPick || S.inv.includes('destornillador') || S.inv.includes('alicate');
+    if (!hasTool) return '🔒 Tiene seguro puesto. Necesitas una Ganzúa (Empeño) o Destornillador / Alicate para forzar la puerta.';
+    if (S.e < 8) return 'Estás muy cansado.';
+    S.e = Math.max(0, S.e - 6);
+    const prob = hasPick ? .85 : .58;
+    const ok = Math.random() < prob;
+    if (v.alarm && (!hasPick || !ok)) {
+      v.alarmOn = tm + 22;
+      if (v.out && !v.out.gone) shout(v.out, '¡Mi alarma! ¿Quién toca mi carro?!', 3.0);
+      addCrime(1, 'Intento de robo de vehículo (alarma)', 55, true);
+    }
+    if (!ok) return '🔒 La cerradura resistió. Intenta de nuevo o usa una Ganzúa.';
+    v.locked = false;
+    return '🔓 ¡Chas! Botaste el seguro de la puerta. Ahora puedes robar el vehículo o revisar el maletero.';
+  }
+
+  function npcVehDlg(v) {
+    if (!v) return;
+    const label = v.t === 'moto' ? '🏍️ Moto estacionada' : '🚗 Carro estacionado';
+    const chip = `${v.locked ? '🔒 Con seguro' : '🔓 Sin seguro'}${v.alarm ? ' · 🚨 Alarma' : ''}${v.keysInside ? ' · 🔑 Llaves puestas' : ''}`;
+    show({
+      n: label, x: v.x, z: v.z, pieChip: chip,
+      o: () => [
+        ...(!v.locked ? [[`🔑 Subir y robar${v.keysInside ? ' (llaves puestas)' : ' (puente)'}`, () => stealNpcVeh(v), 'dng']] : [['🔓 Forzar cerradura (Ganzúa/Herramienta)', () => forceNpcVehLock(v), 'dng']]),
+        ['🧰 Revisar maletero', () => {
+          if (v.locked) return '🔒 El maletero tiene seguro puesto. Fuerza la cerradura primero.';
+          if (v.trunkLooted) return 'El maletero ya está vacío.';
+          v.trunkLooted = 1;
+          const loot = 12 + Math.floor(Math.random() * 28);
+          S.m += loot; H('c', 3);
+          return `🧰 Abriste el maletero sin seguro y encontraste $${loot} en efectivo.`;
+        }],
+        ['🔍 Inspeccionar estado', () => `${label}: ${chip}. ${v.locked ? 'Necesitas herramienta para abrirlo.' : 'Puertas sin seguro: puedes entrar directamente.'}`]
+      ]
+    });
+  }
+
   function init() {
     if (booted) return;
     booted = true;
@@ -846,7 +925,7 @@ const CARIB = (() => {
     vaultOpts, registerOpts, vitrinaOpts, trashBinOpts, supplierOpts,
     bettaTankOpts, bettaClubOpts, runBettaMatch,
     openDomino, playDominoTile, passDomino,
-    transitOpts, exitTransit,
+    transitOpts, exitTransit, npcVehDlg, stealNpcVeh, forceNpcVehLock,
     isRidingTransit: () => !!ridingTransit,
     getRidingTransit: () => ridingTransit
   };

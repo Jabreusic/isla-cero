@@ -45,12 +45,20 @@ if(v.garbage){const bl=T3(m,L/2-.85,2.38,0);if(bl){const on=Math.sin(tm*10)>0;ct
 if((v.concho||v.guagua)&&typeof CARIB!=='undefined'&&CARIB.UNIONS[v.union]){const stC=CARIB.UNIONS[v.union].col,rf=T3(m,0,v.guagua?3.02:1.46,0);if(rf){ctx.fillStyle=stC;ctx.fillRect(rf[0]-.42*s,rf[1]-.09*s,.84*s,.18*s);ctx.strokeRect(rf[0]-.42*s,rf[1]-.09*s,.84*s,.18*s)}}
 if(v.smoke>tm)smokeFx(x,y-(bus?2.2:tk?1.9:1.15)*s,s);
 if(v.spark>tm){ctx.strokeStyle='#fde047';ctx.lineWidth=Math.max(1.5,s*.07);for(let i=0;i<5;i++){const a2=tm*22+i*1.3;ctx.beginPath();ctx.moveTo(x,y-.9*s);ctx.lineTo(x+Math.cos(a2)*.65*s,y-.9*s+Math.sin(a2)*.45*s);ctx.stroke()}}
+if(v.alarmOn>tm){const on=Math.sin(tm*20)>0,al=T3(m,0,1.5,0);if(al&&on){GL.push([al[0],al[1],s*2.8,'rgba(239,68,68,.65)']);ctx.fillStyle='#ef4444';ctx.beginPath();ctx.arc(al[0],al[1],Math.max(2,.12*s),0,7);ctx.fill()}if(s>10&&Math.sin(tm*5)>0)bub('🚨 ¡BEEP-BEEP!',x,y-2.4*s,s)}
 if(v.wait>1.8&&s>10)bub(v.hold>0?v.say:['¡PIIIII!','¡Muévete, mano!','¡Otro tapón!'][v.k%3],x,y-(bus?3.5:tk?3.3:2.3)*s,s)}
+function vehDoorPt(v){const zx=v.ax==='z',off=(v.wd||1.7)/2+.85;return zx?[v.x+off,v.z]:[v.x,v.z+off]}
 function departPk(v){const pk=v.pk;if(!pk)return;if(v.out){v.out.gone=1;v.out=0}pk.occ=null;v.lastPk=pk;v.pk=null;v.st='drive';v.parkCd=tm+22+Math.random()*14;v.pkGoal=pickPk(v);
 const mo=v.t==='moto',ln=pk.lane;v.ax=ln.ax;v.laneC=ln.c;v.dir=Math.random()<.5?1:-1;v.off=ln.c+v.dir*(mo?2.4:1.2);v.mn=v.reg?(ln.ax==='z'?-188:-132):(ln.ax==='z'?-110:-36);v.mx=v.reg?(ln.ax==='z'?116:98):(ln.ax==='z'?36:102);v.pos=clamp(ln.ax==='z'?pk.z:pk.x,v.mn+2,v.mx-2);if(v.ax==='z'){v.x=v.off;v.z=v.pos}else{v.z=v.off;v.x=v.pos}}
 function parkVeh(v,pk){const pb=B.find(b=>b.int&&b.int.id===pk.bId);if(pb&&bldClosed(pb)){v.parkCd=tm+14;v.pkGoal=pickPk(v);return}
-pk.occ=v;v.pk=pk;v.st='parked';v.v=0;v.wait=0;v.ax=pk.ax;v.dir=pk.dir;v.x=pk.x;v.z=pk.z;v.parkEnd=tm+44;
-const p=mkPed(v);v.out=p;p.n='Conductor';p.errand=1;
+pk.occ=v;v.pk=pk;v.st='parked';v.v=0;v.wait=0;v.ax=pk.ax;v.dir=pk.dir;v.x=pk.x;v.z=pk.z;v.parkEnd=tm+48;
+const dNow=distAt(v.x,v.z);
+v.locked=Math.random()<(dNow==='barrio'?.52:.72);
+v.alarm=v.t==='car'&&Math.random()<(dNow==='ciudad'||dNow==='playa'?.5:.18);
+v.keysInside=!v.locked&&Math.random()<.3;
+v.stolen=0;v.alarmOn=0;v.trunkLooted=0;
+const dp0=vehDoorPt(v),p=mkPed(v);p.x=dp0[0];p.z=dp0[1];v.out=p;p.n='Conductor';p.errand=1;
+if(v.locked&&Math.hypot(p.x-pl.x,p.z-pl.z)<9)anm(p,'wave',.7);
 const errandMap={
   rosa:['Dame un agua y dos plátanos, Rosa.','pay','bag'],
   nuevo:['Vengo por unas compras rápidas.','pay','bag'],
@@ -69,20 +77,25 @@ p.cb=()=>{
   if(Math.hypot(p.x-pl.x,p.z-pl.z)<11)shout(p,em[0],2.8);
   const clerk=pb&&pb.int?AM.concat(NP).find(n=>n.vis&&Math.hypot(pp(n)[0]-pb.x,pp(n)[1]-pb.z)<4.5):null;
   if(clerk){anm(clerk,'talk',3.2);if(Math.hypot(p.x-pl.x,p.z-pl.z)<11)shout(clerk,'¡A la orden! Aquí tiene.',2.4)}
-  // Consumo real de inventario si el local tiene stock en INFRA
   if(pk.bId&&typeof INFRA!=='undefined'&&INFRA.ensure().shops[pk.bId]&&INFRA.ensure().shops[pk.bId].stock){
     const stObj=INFRA.ensure().shops[pk.bId].stock,ks=Object.keys(stObj).filter(k=>stObj[k]>0);
     if(ks.length)stObj[ks[v.k%ks.length]]--;
   }
-  p.waitUntil=tm+4.2;
+  p.waitUntil=tm+4.0;
   p.cb=()=>{
-    anm(p,em[1],2.8);
+    anm(p,em[1],2.6);
     if(clerk)anm(clerk,'handshake',2.2);
-    p.waitUntil=tm+3.0;
+    p.waitUntil=tm+2.8;
     p.cb=()=>{
       anm(p,em[2]==='drink'?'drink':'carry',12);
-      p.tg={x:v.x,z:v.z};
-      p.cb=()=>{anm(p,'wave',1.1);p.waitUntil=tm+1.2;p.cb=()=>{p.gone=1;v.out=0;departPk(v)}};
+      const retDoor=vehDoorPt(v);
+      p.tg={x:retDoor[0],z:retDoor[1]};
+      p.cb=()=>{
+        if(v.stolen){shout(p,'¡ME ROBARON EL CARRO! ¡POLICÍA!',3.5);addCrime(2,'Robo de vehículo denunciado',90,true);p.waitUntil=tm+3;p.cb=()=>{p.gone=1};return}
+        v.locked=false;anm(p,'wave',1.0);
+        p.waitUntil=tm+1.1;
+        p.cb=()=>{p.gone=1;v.out=0;departPk(v)};
+      };
     };
   };
 }}

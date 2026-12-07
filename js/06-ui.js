@@ -717,7 +717,7 @@ function closedDoorDlg(b){
       if(nearWit){addCrime(1,`Intento de robo en ${b.n}`,40,true);return '¡Clack! Se trabó el candado y un testigo dio aviso a la policía.'}
       return 'El candado se resistió con un ruido metálico. Intenta de nuevo o consigue una Ganzúa.'},'dng']
   ]})}
-let tgt=null;function act(){if(cur)return;if(typeof PHYS!=='undefined'&&PHYS.decorMode&&PHYS.decorMode.active){toast(PHYS.confirmDecorPlace().msg);return}if(typeof CARIB!=='undefined'&&CARIB.isRidingTransit()){CARIB.exitTransit();return}if(riding){dismount2();return}if(!tgt)return;if(tgt.closedBld){closedDoorDlg(tgt.closedBld);return}if(tgt.veh){vehDlg(tgt);return}if(tgt.parkedTr){ECO.inspectParkedTrunk(tgt.parkedTr);return}if(tgt.ubox){uboxDlg(tgt);return}show(tgt)}
+let tgt=null;function act(){if(cur)return;if(typeof PHYS!=='undefined'&&PHYS.decorMode&&PHYS.decorMode.active){toast(PHYS.confirmDecorPlace().msg);return}if(typeof CARIB!=='undefined'&&CARIB.isRidingTransit()){CARIB.exitTransit();return}if(riding){dismount2();return}if(!tgt)return;if(tgt.closedBld){closedDoorDlg(tgt.closedBld);return}if(tgt.veh){vehDlg(tgt);return}if(tgt.parkedTr){if(typeof CARIB!=='undefined'&&CARIB.npcVehDlg)CARIB.npcVehDlg(tgt.parkedTr);else ECO.inspectParkedTrunk(tgt.parkedTr);return}if(tgt.ubox){uboxDlg(tgt);return}show(tgt)}
 function emoteDlg(){
   const foodId=S.inv.find(id=>ITEMS[id]&&ITEMS[id].food&&!/agua|refresco|coco|cafe/i.test(id));
   const drinkId=S.inv.find(id=>ITEMS[id]&&((ITEMS[id].food&&/agua|refresco|coco|cafe/i.test(id))||ITEMS[id].vice==='alc'));
@@ -770,6 +770,7 @@ if($('cv'))$('cv').addEventListener('click',e=>{
     ST.forEach(s=>{if(s.outdoor||(s.b&&s.b.open>=.2))tryPick(s,s.x,s.z,.8,5.0)});
     UBOX.forEach(u=>tryPick(u,u.x,u.z,1.0,4.5));
     VH.forEach(v=>tryPick(v,v.x,v.z,.8,5.0));
+    TR.forEach(v=>{if(v.st==='parked')tryPick({parkedTr:v,n:v.t==='moto'?'🏍️ Moto':'🚗 Carro'},v.x,v.z,.8,4.8)});
   }
   if(pick){tgt=pick;act()}
 });
@@ -791,7 +792,7 @@ for(const q of PD){if(!q.o)continue;const d=Math.hypot(q.x-pl.x,q.z-pl.z);if(d<2
 if(best)return best;
 if(typeof CARIB!=='undefined'){const ce=CARIB.nearExtra();if(ce)return ce}
 for(const v of VH){if(Math.hypot(v.x-pl.x,v.z-pl.z)<2.4)return v}
-for(const v of TR){if(v.st==='parked'&&Math.hypot(v.x-pl.x,v.z-pl.z)<2.5)return{parkedTr:v,n:'Revisar maletero'}}
+for(const v of TR){if(v.st==='parked'&&Math.hypot(v.x-pl.x,v.z-pl.z)<2.8)return{parkedTr:v,n:v.t==='moto'?'🏍️ Moto estacionada':'🚗 Carro estacionado'}}
 for(const b of B){if(b.int&&bldClosed(b)){const zf=b.z+b.d/2;if(Math.hypot(pl.x-b.x,pl.z-zf)<2.3)return{closedBld:b,n:`🔒 ${b.n} (Cerrado)`}}if(!b.o)continue;const dx=Math.max(Math.abs(pl.x-b.x)-b.w/2,0),dz=Math.max(Math.abs(pl.z-b.z)-b.d/2,0);if(Math.hypot(dx,dz)<2.2)return b}return null}
 const DOOR_OCC={},NAV_LOG=[];
 function navPoints(b){if(!b||!b.int)return null;const zf=b.z+b.d/2;
