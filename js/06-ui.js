@@ -746,11 +746,12 @@ function drawCreatorAvatar(look){
     return;
   }
   const sourceContext=source.getContext('2d');
-  const outfit=OUTFITS[0];
+  const outfit=OUTFITS[S.outfit||0]||OUTFITS[0];
   const characterLook={
     hs:look.hs||'short',hc:look.hc||'#1a1410',bd:look.bd||'none',
     sk:look.sk||'#c68642',ac:look.ac||'none',cc:look.cc||'#e63946',
-    pe:0,ot:outfit.ot,pt:outfit.pt,sh:'#f8fafc'
+    eye:look.eye||'normal',nose:look.nose||'normal',mouth:look.mouth||'normal',
+    pe:0,ot:outfit.ot,pt:outfit.pt,sh:outfit.sh||'#f8fafc',pants:outfit.pants||'regular',shoes:outfit.shoes||'sneakers'
   };
   const gameData=win.ISLA_MODEL_DATA||(win.ISLA_MODEL_DATA={version:1,models:{}});
   if(!gameData.characters)gameData.characters={};
@@ -793,14 +794,15 @@ function charCreatorDlg(view){
   S.look=S.look||{hs:'short',hc:'#1a1410',bd:'none',ac:'none',cc:'#e63946',sk:'#c68642'};
   const lk=S.look,nm=S.playerName||'Alex',bg=CREATOR_BGS[_crBg]||CREATOR_BGS[0];
   const hsN=(HAIR_STYLES.find(x=>x[0]===lk.hs)||['','Corto'])[1],hcN=(HAIR_COLS.find(x=>x[0]===lk.hc)||['','Negro'])[1],bdN=(BEARDS.find(x=>x[0]===lk.bd)||['','Sin barba'])[1],acN=(ACCS.find(x=>x[0]===lk.ac)||['','Ninguno'])[1],skN=(CREATOR_SKINS.find(x=>x[0]===lk.sk)||['','Canela'])[1];
+  const eyeN=(EYE_STYLES.find(x=>x[0]===lk.eye)||EYE_STYLES[0])[1],noseN=(NOSE_STYLES.find(x=>x[0]===lk.nose)||NOSE_STYLES[0])[1],mouthN=(MOUTH_STYLES.find(x=>x[0]===lk.mouth)||MOUTH_STYLES[0])[1],outfitN=(OUTFITS[S.outfit||0]||OUTFITS[0]).n;
   const cyc=(arr,curVal)=>arr[(arr.findIndex(x=>x[0]===curVal)+1)%arr.length][0];
   const preview=`<div class="creator-preview-card"><canvas id="creatorAvatar" class="creator-avatar" aria-label="Vista previa fiel del personaje">Vista previa fiel del personaje.</canvas><strong>${esc(nm)}</strong><small>${bg.icon} ${esc(bg.name)}</small><div class="creator-skills">${creatorSkillSummary(bg)}</div></div>`;
   const body=`CREADOR DE PERSONAJE · ISLA CERO\n${page==='origin'?'Elige tu origen: cada trayectoria concede habilidades y aptitudes iniciales.':page==='appearance'?'Personaliza los rasgos de tu personaje.':'Diseña tu personaje y elige con qué experiencia llega a Barrio Sur.'}`;
   const details=page==='origin'
     ?`<div class="creator-detail"><h4>${bg.icon} ${esc(bg.name)}</h4><p>${esc(bg.desc)}</p><b>Al empezar:</b><div class="creator-skills">${creatorSkillSummary(bg)}</div><small>Dinero inicial: $${bg.cash}</small>${creatorBackgroundHistory(bg)}</div>`
-    :`<div class="creator-detail"><h4>${page==='appearance'?'🧍 Apariencia':'🧑‍🎨 Tu personaje'}</h4><p>Nombre: <b>${esc(nm)}</b></p><p>Piel: ${esc(skN)} · Cabello: ${esc(hsN)} (${esc(hcN)})</p><p>Barba: ${esc(bdN)} · Accesorios: ${esc(acN)}</p>${page==='home'?`<p>${esc(bg.desc)}</p>`:''}</div>`;
+    :`<div class="creator-detail"><h4>${page==='appearance'?'🧍 Apariencia':'🧑‍🎨 Tu personaje'}</h4><p>Nombre: <b>${esc(nm)}</b></p><p>Piel: ${esc(skN)} · Cabello: ${esc(hsN)} (${esc(hcN)})</p><p>Ojos: ${esc(eyeN)} · Nariz: ${esc(noseN)} · Boca: ${esc(mouthN)}</p><p>Barba: ${esc(bdN)} · Accesorios: ${esc(acN)}</p><p>Ropa: ${esc(outfitN)}</p>${page==='home'?`<p>${esc(bg.desc)}</p>`:''}</div>`;
   const html=`<div class="creator-layout">${preview}${details}</div>`;
-  const start=()=>{const generated=startGeneratedWorld();if(!generated)return '';applyCreatorOrigin(bg);S.intro=1;applyPlayerLook();if(!S.msgs.length)msg('Vecina Carmen',`Bienvenido a Barrio Sur, ${S.playerName}. Entra al taller de Chino a pedir trabajo; si no tienes cuarto te tocará la banca de la parada. Y cuidado los viernes con Mikey.`);save();closeDlg();toast(`🌴 ¡Bienvenido a Isla Cero, ${S.playerName}! ${generated.message}`);return ''};
+  const start=()=>{const generated=startGeneratedWorld();if(!generated)return '';applyCreatorOrigin(bg);if(!S.ownedOutfits.includes(S.outfit||0))S.ownedOutfits.push(S.outfit||0);S.intro=1;applyPlayerLook();if(!S.msgs.length)msg('Vecina Carmen',`Bienvenido a Barrio Sur, ${S.playerName}. Entra al taller de Chino a pedir trabajo; si no tienes cuarto te tocará la banca de la parada. Y cuidado los viernes con Mikey.`);save();closeDlg();toast(`🌴 ¡Bienvenido a Isla Cero, ${S.playerName}! ${generated.message}`);return ''};
   const options=page==='origin'
     ?CREATOR_BGS.map((origin,index)=>[`${index===_crBg?'✅ ':''}${origin.icon} ${origin.name}`,()=>{_crBg=index;charCreatorDlg('origin');return ''}])
     :page==='appearance'
@@ -808,9 +810,13 @@ function charCreatorDlg(view){
         [`🏷️ Nombre: ${nm} · Cambiar`,()=>{S.playerName=CREATOR_NAMES[(CREATOR_NAMES.indexOf(nm)+1)%CREATOR_NAMES.length];charCreatorDlg('appearance');return ''}],
         [`🎨 Piel: ${skN} · Cambiar`,()=>{lk.sk=cyc(CREATOR_SKINS,lk.sk||'#c68642');applyPlayerLook();charCreatorDlg('appearance');return ''}],
         [`💇 Peinado: ${hsN} · Cambiar`,()=>{lk.hs=cyc(HAIR_STYLES,lk.hs||'short');applyPlayerLook();charCreatorDlg('appearance');return ''}],
+        [`👁️ Ojos: ${eyeN} · Cambiar`,()=>{lk.eye=cyc(EYE_STYLES,lk.eye||'normal');applyPlayerLook();charCreatorDlg('appearance');return ''}],
+        [`👃 Nariz: ${noseN} · Cambiar`,()=>{lk.nose=cyc(NOSE_STYLES,lk.nose||'normal');applyPlayerLook();charCreatorDlg('appearance');return ''}],
+        [`👄 Boca: ${mouthN} · Cambiar`,()=>{lk.mouth=cyc(MOUTH_STYLES,lk.mouth||'normal');applyPlayerLook();charCreatorDlg('appearance');return ''}],
         [`🖌️ Color de pelo: ${hcN} · Cambiar`,()=>{lk.hc=cyc(HAIR_COLS,lk.hc||'#1a1410');applyPlayerLook();charCreatorDlg('appearance');return ''}],
         [`🧔 Barba: ${bdN} · Cambiar`,()=>{lk.bd=cyc(BEARDS,lk.bd||'none');applyPlayerLook();charCreatorDlg('appearance');return ''}],
         [`🕶️ Accesorio: ${acN} · Cambiar`,()=>{lk.ac=cyc(ACCS,lk.ac||'none');applyPlayerLook();charCreatorDlg('appearance');return ''}],
+        [`👕 Ropa inicial: ${outfitN} · Cambiar`,()=>{S.outfit=((S.outfit||0)+1)%OUTFITS.length;applyPlayerLook();charCreatorDlg('appearance');return ''}],
         ['← Volver al creador',()=>{charCreatorDlg();return ''}]
       ]
       :[

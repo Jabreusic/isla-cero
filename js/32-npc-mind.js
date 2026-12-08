@@ -230,8 +230,8 @@ var NPC_MIND={
       {need:'sed',value:score(L.thirst,24,3.3)},
       {need:'hambre',value:score(L.h,25,3)},
       {need:'sueno',value:score(L.e,18,3.1)},
-      {need:'higiene',value:score(L.y,20,2.1)},
-      {need:'ropa',value:score(100-(L.clothesDirty||0),25,1.2)},
+      {need:'higiene',value:score(L.y,28,2.1)},
+      {need:'ropa',value:score(100-(L.clothesDirty||0),40,1.5)+(L.clothesDaysSame>=3?12:0)},
       {need:'temperatura',value:score(L.comfort,22,1.8)},
       {need:'social',value:score(L.social,23,1.15+extro/250)},
       {need:'entretenimiento',value:score(L.fun,20,1.1)},
@@ -259,6 +259,10 @@ var NPC_MIND={
       if(!building)return null;
       if(typeof bldClosed==='function'&&bldClosed(building))return null;
       if(place.requiresPower&&typeof hasPower==='function'&&!hasPower(building.int.id,building.sty))return null;
+      if(category==='lavanderia'){
+        if(typeof hasPower==='function'&&!hasPower(building.int.id,building.sty))return null;
+        if(typeof INFRA!=='undefined'&&INFRA.getBuildingWaterState&&!INFRA.getBuildingWaterState(place.district,false).hasWater)return null;
+      }
       if(category==='internet'&&typeof INFRA!=='undefined'&&INFRA.getDistrictNetState(place.district).status==='caido')return null;
       if(category==='comida'&&this.hasBadMemoryOf(mind,place.id))return null;
       if(Number.isFinite(npc.L.m)&&place.cost>npc.L.m&&category!=='higiene'&&!(category==='comida'&&npc.L.d<200))return null;
@@ -731,7 +735,24 @@ var NPC_MIND={
       return {ok:false,action:'sin_abasto',msg:`${mind.name} encontró los comercios conocidos agotados y busca otra alternativa.`};
     }
 
-    // --- B. HIGIENE (REACCIONA A FALTA DE AGUA) ---
+    // --- B. ROPA: los NPC fuera de pantalla conservan la misma necesidad de lavado ---
+    if(urgent==='ropa'){
+      const places=this.PLACE_DIRECTORY.lavanderia.filter(place=>place.district===d||mind.knownPlaces.includes(place.id));
+      const usable=places.find(place=>{
+        const building=typeof B!=='undefined'&&B.find(b=>b.int&&b.int.id===place.id);
+        if(!building||!(building.int.st||[]).some(item=>item&&item.k==='washer'))return false;
+        if(typeof bldClosed==='function'&&bldClosed(building))return false;
+        if(typeof hasPower==='function'&&!hasPower(building.int.id,building.sty))return false;
+        return typeof INFRA==='undefined'||!INFRA.getBuildingWaterState||INFRA.getBuildingWaterState(place.district,false).hasWater;
+      });
+      if(!usable||mind.money<usable.cost){mind.lastDecision='esperar_lavanderia';return{ok:false,action:'esperar_lavanderia',msg:`${mind.name} espera una lavadora disponible y dinero para lavar la ropa.`}}
+      mind.money-=usable.cost;mind.clothes.dirty=0;mind.clothes.daysSame=0;mind.clothes.lastDay=S.d||1;
+      if(npcObj&&npcObj.L){npcObj.L.m=mind.money;npcObj.L.clothesDirty=0;npcObj.L.clothesDaysSame=0;npcObj.L.clothesLastDay=S.d||1}
+      mind.lastDecision='lavar_ropa';this.remember(mind,'lavanderia',`Lavé mi ropa en ${usable.n}.`,1,{placeId:usable.id});
+      return{ok:true,action:'lavar_ropa',cost:usable.cost,msg:`${mind.name} lavó su ropa en ${usable.n}.`};
+    }
+
+    // --- C. HIGIENE (REACCIONA A FALTA DE AGUA) ---
     if(urgent==='higiene'){
       const watOk=typeof INFRA!=='undefined'?INFRA.getBuildingWaterState(d,true).hasWater:true;
       if(!watOk){

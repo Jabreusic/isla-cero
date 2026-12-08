@@ -31,6 +31,8 @@ class FakeAudio {
 
 function createAudioWorld() {
   FakeAudio.created = [];
+  const rosa = { x: -13, z: -10, sty: 'barrio', n: 'Colmado de Rosa', i: '',
+    int: { id: 'rosa', st: [{ k: 'speaker', x: -13, z: -10 }] } };
   const context = createContext({
     Audio: FakeAudio,
     S: {
@@ -42,12 +44,11 @@ function createAudioWorld() {
       biz: { type: 'colmado' }
     },
     pl: { x: -13, z: -10, mv: 0 },
-    inBld: { int: { id: 'rosa' } },
+    inBld: rosa,
     upFloor: null,
     riding: null,
     VH: [],
-    B: [{ x: -13, z: -10, sty: 'barrio', n: 'Colmado de Rosa', i: '',
-      int: { id: 'rosa', st: [] } }],
+    B: [rosa],
     SOUND_LVLS: [
       { rad: 0, musicGain: 0 }, { rad: 6, musicGain: 0.22 }, { rad: 12, musicGain: 0.3 },
       { rad: 22, musicGain: 0.48 }, { rad: 36, musicGain: 0.68 }
@@ -55,6 +56,7 @@ function createAudioWorld() {
     NOISE_EV: null,
     distAt: () => 'barrio',
     hasPower: () => true,
+    bldClosed: () => false,
     buildingOccludesSegment: () => false,
     clamp: (v, min, max) => Math.max(min, Math.min(max, v)),
     save: () => {},
@@ -68,15 +70,16 @@ test('radio stations point to existing local tracks and retain their district li
   const { RADIO_STATIONS, DISTRICT_RADIO } = createAudioWorld();
   const isla = RADIO_STATIONS.find(station => station.id === 'isla985');
   const caribe = RADIO_STATIONS.find(station => station.id === 'caribe_hits');
+  const salsa = RADIO_STATIONS.find(station => station.id === 'salsa_oro');
 
   assert.equal(isla.tracks.length, 3);
   assert.equal(caribe.tracks.length, 4);
-  for (const track of [...isla.tracks, ...caribe.tracks]) {
+  assert.equal(salsa.tracks.length, 2);
+  for (const track of [...isla.tracks, ...caribe.tracks, ...salsa.tracks]) {
     assert.equal(existsSync(new URL(`../${track}`, import.meta.url)), true, track);
   }
   assert.equal(DISTRICT_RADIO.barrio, 'isla985');
   assert.equal(DISTRICT_RADIO.puerto, 'salsa_oro');
-  assert.equal(RADIO_STATIONS.find(station => station.id === 'salsa_oro').tracks.length, 0);
 });
 
 test('tuning plays the selected station and turning the personal radio off pauses it', () => {
@@ -111,7 +114,7 @@ test('business music is audible inside its venue and fades with distance outdoor
   assert.equal(AUDIO.closestWorldMusicSource(), null);
 
   context.pl.x = -13;
-  context.inBld = { int: { id: 'rosa' } };
+  context.inBld = context.B[0];
   context.hasPower = () => false;
   assert.equal(AUDIO.closestWorldMusicSource(), null);
 });
@@ -130,11 +133,101 @@ test('a running chipeo car broadcasts the selected station within its level radi
   assert.equal(source.gain, 0.68);
 });
 
-test('stations with no packaged audio do not start a made-up replacement track', () => {
+test('a station with no packaged audio does not start a made-up replacement track', () => {
   const { AUDIO } = createAudioWorld();
 
-  const message = AUDIO.tuneRadio(2);
+  const message = AUDIO.tuneRadio(3);
 
-  assert.match(message, /Sin canciones cargadas todavía/);
+  assert.match(message, /Boletín local en pantalla/);
   assert.equal(AUDIO.musicPlayers.radio.el, null);
+});
+
+test('venue music follows its speaker, opening hours and electrical supply', () => {
+  const { AUDIO, context } = createAudioWorld();
+  const rosa = context.B[0];
+  rosa.int.st[0].x = -16;
+  context.inBld = null;
+  context.pl.x = -6;
+  const nearSpeaker = AUDIO.closestWorldMusicSource();
+  assert.equal(nearSpeaker.dist, 10);
+
+  context.bldClosed = () => true;
+  assert.equal(AUDIO.closestWorldMusicSource(), null);
+  context.bldClosed = () => false;
+  context.hasPower = () => false;
+  assert.equal(AUDIO.closestWorldMusicSource(), null);
+  context.hasPower = () => true;
+  context.S.t = 23 * 60;
+  assert.equal(AUDIO.closestWorldMusicSource(), null);
+});
+
+test('street music fades with distance and is reduced behind walls and other interiors', () => {
+  const { AUDIO, context } = createAudioWorld();
+  context.inBld = null;
+  context.pl.x = -8;
+  const street = AUDIO.closestWorldMusicSource();
+  context.buildingOccludesSegment = () => true;
+  const blocked = AUDIO.closestWorldMusicSource();
+  assert.ok(blocked.gain < street.gain);
+  context.inBld = { int: { id: 'other' } };
+  const insideOther = AUDIO.closestWorldMusicSource();
+  assert.ok(insideOther.gain < blocked.gain);
+  context.pl.x = 3;
+  assert.equal(AUDIO.closestWorldMusicSource(), null);
+});
+
+test('player sound upgrade does not turn on every car in the street', () => {
+  const { AUDIO, context } = createAudioWorld();
+  context.inBld = null;
+  context.B = [];
+  context.S.vs.car.sound = 4;
+  context.S.vs.car.musicOn = 1;
+  const npcCar = { t: 'car', x: -13, z: -10, k: 'npc' };
+  const ownCar = { t: 'car', x: -13, z: -10, k: 'mine', veh: 1 };
+  context.VH = [npcCar, ownCar];
+  const sources = AUDIO.worldMusicSources();
+  assert.equal(sources.length, 1);
+  assert.equal(sources[0].vehicle, ownCar);
+  context.S.vs.car.musicOn = 0;
+  assert.equal(AUDIO.worldMusicSources().length, 0);
+});
+
+test('nearby sources keep their selection until a clearly stronger one wins', () => {
+  const { AUDIO, context } = createAudioWorld();
+  context.inBld = null;
+  context.B = [
+    { x: 0, z: 0, int: { id: 'rosa', st: [] } },
+    { x: 10, z: 0, int: { id: 'nuevo', st: [] } }
+  ];
+  context.pl.x = 5;
+  context.pl.z = 0;
+  AUDIO.currentWorldMusic = { id: 'business:rosa' };
+  assert.equal(AUDIO.closestWorldMusicSource().id, 'business:rosa');
+  context.pl.x = 9;
+  assert.equal(AUDIO.closestWorldMusicSource().id, 'business:nuevo');
+});
+
+test('world music fades when leaving a source and stops immediately when muted', () => {
+  const { AUDIO, context } = createAudioWorld();
+  AUDIO.syncMusic();
+  const player = AUDIO.musicPlayers.world;
+  assert.equal(player.el.paused, false);
+  const firstVolume = player.el.volume;
+  AUDIO.syncMusic();
+  assert.ok(player.el.volume > firstVolume);
+
+  context.inBld = null;
+  context.pl.x = 30;
+  AUDIO.syncMusic();
+  assert.equal(player.el.paused, false);
+  assert.ok(player.el.volume < 0.29);
+  for (let i = 0; i < 16; i++) AUDIO.syncMusic();
+  assert.equal(player.el, null);
+
+  context.inBld = context.B[0];
+  context.pl.x = -13;
+  AUDIO.syncMusic();
+  context.S.audioCfg.muteMusic = 1;
+  AUDIO.syncMusic();
+  assert.equal(player.el, null);
 });

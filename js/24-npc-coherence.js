@@ -4,14 +4,20 @@
 // (3) validación general de animaciones y persistencia de perfiles/estados
 
 const NPC_HAIR_BY_GENDER={
-  female:['long','bun','braids','afro','short','cap'],
-  male:['short','bald','afro','cap','mohawk','bun']
+  female:['long','bun','braids','afro','short','cap','curly','ponytail','pixie','sideswept','dreads','waves'],
+  male:['short','bald','afro','cap','mohawk','bun','fade','med','curly','dreads','waves','sideswept']
 };
 const NPC_BEARD_MALE=['none','none','none','stubble','mustache','goatee','full','long'];
 const NPC_OUTFIT_BY_GENDER={
-  female:['dress','hoodie','suit','apron','hawaii','vest'],
-  male:['hoodie','vest','suit','overalls','hawaii','chain','apron']
+  female:['dress','hoodie','suit','apron','hawaii','vest','linen','polo','windbreaker','blouse','striped','travelvest','floral','coat'],
+  male:['hoodie','vest','suit','overalls','hawaii','chain','apron','linen','polo','leather','windbreaker','striped','travelvest','coat','workshirt']
 };
+const NPC_EYES=['normal','wide','narrow','sleepy','sparkle'];
+const NPC_NOSES=['normal','small','round','broad','sharp'];
+const NPC_MOUTHS=['normal','smile','soft','wide','freckles'];
+const NPC_PANTS=['regular','jeans','chinos','cargo','joggers','shorts','skirt'];
+const NPC_SHOES=['sneakers','boots','sandals','loafers'];
+const NPC_ACCESSORIES=['none','none','glasses','shades','roundglasses','visor','studs','hoops','bandana','headband'];
 const NPC_BUILDS=['delgado','medio','robusto','alto'];
 const NPC_AGES=['joven','adulto','mayor'];
 const NPC_FEMALE_RE=/\b(doña|tía|abuela|dra\.|enf\.|vendedora|secretaria|hostess|estilista|casera|vecina|rosa|carmen|mireya|lourdes|elena|clara|valeria|marisol|sarah|salcedo|milagros|renata|magaly|mela|lucía|karla|elsa|sofi|sofía|carla|nati|kenia|maya|luna|raysa|camila|nena|ñeña|chela)\b/i;
@@ -60,7 +66,9 @@ const NPC_COH={
       ot:pick(outfits),
       pt:pick(ptPool),
       sh:pick(shPool),
-      ac:gender==='female'?(r()<.4?'hoops':r()<.2?'glasses':'none'):(r()<.25?'shades':r()<.18?'glasses':'none'),
+      eye:pick(NPC_EYES),nose:pick(NPC_NOSES),mouth:pick(NPC_MOUTHS),
+      pants:pick(NPC_PANTS),shoes:pick(NPC_SHOES),
+      ac:pick(NPC_ACCESSORIES),
       atypical:!!o.allowAtypical
     };
     return this.validateAppearance(prof,!!o.allowAtypical);
@@ -82,6 +90,11 @@ const NPC_COH={
     if(!p.hc)p.hc='#1a1410';
     if(!p.pt)p.pt='#2b3a55';
     if(!p.sh)p.sh='#1e293b';
+    if(!NPC_EYES.includes(p.eye))p.eye=NPC_EYES[Math.abs((p.sk||'').length+(p.hs||'').length)%NPC_EYES.length];
+    if(!NPC_NOSES.includes(p.nose))p.nose=NPC_NOSES[Math.abs((p.hc||'').length+(p.ot||'').length)%NPC_NOSES.length];
+    if(!NPC_MOUTHS.includes(p.mouth))p.mouth='normal';
+    if(!NPC_PANTS.includes(p.pants))p.pants='regular';
+    if(!NPC_SHOES.includes(p.shoes))p.shoes='sneakers';
     return p;
   },
 
@@ -89,7 +102,7 @@ const NPC_COH={
   resolveNpcLook(k,name,baseLo){
     this.ensure();
     const key=String(k);
-    if(S.npcProfiles[key])return this.validateAppearance(S.npcProfiles[key],S.npcProfiles[key].atypical);
+    if(S.npcProfiles[key])return S.npcProfiles[key]=this.validateAppearance(S.npcProfiles[key],S.npcProfiles[key].atypical);
     const gender=this.inferGender(name,k);
     let prof;
     if(baseLo){

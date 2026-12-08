@@ -548,13 +548,16 @@ function bizDlg(){const b=S.biz,bt=b.type?BIZ_TYPES[b.type]:null,pwr=hasPower('m
     if(typeof BIZ_ECO!=='undefined')ops.push(['🏢 Ecosistema Empresarial (Sucursales, Equipamiento y Competencia)',()=>{BIZ_ECO.openManagerDlg('mis_negocios');return ''}]);
     return ops}};
   show(o,body,html)}
-const HAIR_STYLES=[['short','Corto clásico'],['afro','Afro caribeño'],['bun','Moño'],['long','Pelo largo'],['braids','Trenzas'],['mohawk','Mohawk'],['cap','Gorra urbana'],['bald','Rapado / Calvo']];
+const HAIR_STYLES=[['short','Corto clásico'],['afro','Afro caribeño'],['bun','Moño'],['long','Pelo largo'],['braids','Trenzas'],['mohawk','Mohawk'],['cap','Gorra urbana'],['bald','Rapado / Calvo'],['fade','Degradado'],['med','Media melena'],['curly','Rizos'],['dreads','Rastas'],['ponytail','Cola de caballo'],['waves','Ondas cortas'],['pixie','Pixie'],['sideswept','Flequillo lateral']];
 const HAIR_COLS=[['#1a1410','Negro azabache'],['#4a2c17','Castaño'],['#c9a227','Rubio dorado'],['#9b2c1a','Cobrizo'],['#bdbdbd','Platinado'],['#e11d48','Rojo urbano']];
 const BEARDS=[['none','Sin barba'],['stubble','Sombra 3 días'],['full','Barba completa'],['long','Barba larga'],['goatee','Candado'],['mustache','Bigote']];
-const ACCS=[['none','Sin accesorios'],['glasses','Lentes clásicos'],['shades','Lentes de sol VIP'],['hoops','Aros dorados']];
+const ACCS=[['none','Sin accesorios'],['glasses','Lentes clásicos'],['shades','Lentes de sol VIP'],['hoops','Aros dorados'],['roundglasses','Lentes redondos'],['visor','Visor deportivo'],['studs','Aretes pequeños'],['bandana','Pañuelo'],['headband','Diadema']];
+const EYE_STYLES=[['normal','Ojos clásicos'],['wide','Ojos grandes'],['narrow','Ojos finos'],['sleepy','Mirada relajada'],['sparkle','Ojos brillantes']];
+const NOSE_STYLES=[['normal','Nariz clásica'],['small','Nariz pequeña'],['round','Nariz redonda'],['broad','Nariz ancha'],['sharp','Nariz fina']];
+const MOUTH_STYLES=[['normal','Boca clásica'],['smile','Sonrisa'],['soft','Labios suaves'],['wide','Boca ancha'],['freckles','Sonrisa con hoyuelos']];
 function applyPlayerLook(){if(typeof LO==='undefined'||!LO[9])return;const lk=S.look||{hs:'short',hc:'#1a1410',bd:'none',ac:'none',cc:'#e63946',sk:'#c68642'};
-  LO[9].hs=lk.hs||'short';LO[9].hc=lk.hc||'#1a1410';LO[9].bd=lk.bd||'none';LO[9].ac=lk.ac==='none'?undefined:lk.ac;LO[9].cc=lk.cc||'#e63946';if(lk.sk)LO[9].sk=lk.sk;
-  const of=OUTFITS[S.outfit||0]||OUTFITS[0];LO[9].ot=of.ot;LO[9].pt=of.pt;if(typeof LK!=='undefined')delete LK[9]}
+  LO[9].hs=lk.hs||'short';LO[9].hc=lk.hc||'#1a1410';LO[9].bd=lk.bd||'none';LO[9].ac=lk.ac==='none'?undefined:lk.ac;LO[9].cc=lk.cc||'#e63946';LO[9].eye=lk.eye||'normal';LO[9].nose=lk.nose||'normal';LO[9].mouth=lk.mouth||'normal';if(lk.sk)LO[9].sk=lk.sk;
+  const of=OUTFITS[S.outfit||0]||OUTFITS[0];LO[9].ot=of.ot;LO[9].pt=of.pt;LO[9].sh=of.sh||'#f8fafc';LO[9].pants=of.pants||'regular';LO[9].shoes=of.shoes||'sneakers';if(typeof LK!=='undefined')delete LK[9]}
 function setLook(field,val,cost){if(S.m<cost)return `Necesitas $${cost}.`;S.m-=cost;S.look=S.look||{hs:'short',hc:'#1a1410',bd:'none',ac:'none',cc:'#e63946'};S.look[field]=val;applyPlayerLook();H('m',1);return `💈 Estilo actualizado (-$${cost}). ¡Te ves nítido!`}
 function barberDlg(sub){const lk=S.look||{hs:'short',hc:'#1a1410',bd:'none',ac:'none'},tab=sub||'menu';
   const body=`Barbería «Corte Cero» · Barbero Eddy\nPeinado: ${lk.hs} · Barba: ${lk.bd} · Accesorios: ${lk.ac||'none'} · Efectivo: $${S.m}`;

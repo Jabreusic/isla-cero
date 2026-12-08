@@ -121,12 +121,24 @@ const OUTFITS=[
   {n:'Urbano Azul',c:'#3a86ff',ot:'hoodie',pt:'#2b3a55',price:0,cat:'Básico'},
   {n:'Barrio Rojo',c:'#e63946',ot:'chain',pt:'#18181b',price:45,cat:'Calle'},
   {n:'Ejecutivo Negro',c:'#1e293b',ot:'suit',pt:'#0f172a',sh:'#111827',price:120,cat:'Formal / VIP'},
-  {n:'Playa Turquesa',c:'#06b6d4',ot:'hawaii',pt:'#d4a373',sh:'#f59e0b',price:65,cat:'Resort'},
-  {n:'Obrero Verde',c:'#2a9d8f',ot:'overalls',pt:'#1d3557',sh:'#78350f',price:55,cat:'Trabajo'},
+  {n:'Playa Turquesa',c:'#06b6d4',ot:'hawaii',pt:'#d4a373',sh:'#f59e0b',pants:'shorts',shoes:'sandals',price:65,cat:'Resort'},
+  {n:'Obrero Verde',c:'#2a9d8f',ot:'overalls',pt:'#1d3557',sh:'#78350f',shoes:'boots',price:55,cat:'Trabajo'},
   {n:'Guayabera Caribeña',c:'#f8fafc',ot:'guayabera',pt:'#334155',sh:'#92400e',price:85,cat:'Elegante'},
   {n:'Chaqueta Denim',c:'#2563eb',ot:'denim',pt:'#1e293b',sh:'#f8fafc',price:95,cat:'Urbano'},
-  {n:'Deportivo Isla',c:'#ef4444',ot:'sport',pt:'#111827',sh:'#ef4444',price:70,cat:'Deportivo'},
-  {n:'Franela Sin Mangas',c:'#f59e0b',ot:'tank',pt:'#475569',sh:'#cbd5e1',price:35,cat:'Barrio'}
+  {n:'Deportivo Isla',c:'#ef4444',ot:'sport',pt:'#111827',sh:'#ef4444',pants:'joggers',price:70,cat:'Deportivo'},
+  {n:'Franela Sin Mangas',c:'#f59e0b',ot:'tank',pt:'#475569',sh:'#cbd5e1',price:35,cat:'Barrio'},
+  {n:'Camisa de lino',c:'#fef3c7',ot:'linen',pt:'#78350f',sh:'#92400e',pants:'chinos',shoes:'loafers',price:72,cat:'Elegante'},
+  {n:'Polo coral',c:'#fb7185',ot:'polo',pt:'#334155',sh:'#f8fafc',price:52,cat:'Casual'},
+  {n:'Chaqueta de cuero',c:'#292524',ot:'leather',pt:'#111827',sh:'#111827',pants:'jeans',shoes:'boots',price:130,cat:'Urbano'},
+  {n:'Cortaviento lima',c:'#84cc16',ot:'windbreaker',pt:'#1e293b',sh:'#a3e635',pants:'joggers',price:88,cat:'Deportivo'},
+  {n:'Blusa bordada',c:'#f9a8d4',ot:'blouse',pt:'#6d28d9',sh:'#f8fafc',pants:'skirt',shoes:'loafers',price:68,cat:'Casual'},
+  {n:'Camisa a rayas',c:'#38bdf8',ot:'striped',pt:'#0f172a',sh:'#f8fafc',pants:'jeans',price:58,cat:'Calle'},
+  {n:'Chaleco de viaje',c:'#ca8a04',ot:'travelvest',pt:'#365314',sh:'#78350f',price:94,cat:'Resort'},
+  {n:'Vestido tropical',c:'#ec4899',ot:'floral',pt:'#be185d',sh:'#fbbf24',pants:'skirt',shoes:'sandals',price:105,cat:'Resort'},
+  {n:'Abrigo nocturno',c:'#4338ca',ot:'coat',pt:'#1e1b4b',sh:'#111827',price:145,cat:'Formal / VIP'},
+  {n:'Sudadera crema',c:'#e7e5e4',ot:'hoodie',pt:'#78716c',sh:'#fafaf9',price:62,cat:'Básico'},
+  {n:'Uniforme de taller',c:'#f97316',ot:'workshirt',pt:'#334155',sh:'#78350f',pants:'cargo',shoes:'boots',price:76,cat:'Trabajo'},
+  {n:'Conjunto de verano',c:'#22d3ee',ot:'tank',pt:'#0e7490',sh:'#f59e0b',pants:'shorts',shoes:'sandals',price:49,cat:'Resort'}
 ];
 const invCap=()=>S.bag==='grande'?12:S.bag==='peq'?8:4;
 const maxW=()=>+( (S.bag==='grande'?24:S.bag==='peq'?14:6) + (S.huella&&S.huella.apt?Math.max(0,Math.floor(((S.huella.apt.str||10)-10)/8)):0) ).toFixed(1);
@@ -150,7 +162,7 @@ function buyOutfit(idx,payMode,toCloset){const of=OUTFITS[idx];if(!of)return 'Pr
 function changeOutfit(idx){const of=OUTFITS[idx%OUTFITS.length],realIdx=idx%OUTFITS.length;
   if(!S.ownedOutfits.includes(realIdx))return `🔒 No eres dueño de «${of.n}» ($${of.price}). Cómprala en Empeño El Gato, Boutique Sol Dorado o en el Catálogo del teléfono.`;
   const prev=S.outfit;
-  S.outfit=realIdx;LO[9].ot=of.ot;LO[9].pt=of.pt;if(of.sh)LO[9].sh=of.sh;delete LK[9];
+  S.outfit=realIdx;LO[9].ot=of.ot;LO[9].pt=of.pt;LO[9].sh=of.sh||'#f8fafc';LO[9].pants=of.pants||'regular';LO[9].shoes=of.shoes||'sneakers';delete LK[9];
   if(!S.wardrobe)S.wardrobe=defaultWardrobe();
   S.wardrobe.topOn=1;S.wardrobe.pantsOn=1;S.wardrobe.shoesOn=1;
   if(prev!==realIdx){S.wardrobe.daysSame=0;S.wardrobe.dirty=0;S.wardrobe.lastOutfit=realIdx}

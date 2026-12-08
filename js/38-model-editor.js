@@ -283,8 +283,13 @@
         sk: colorValue(look.sk, '#c68642'),
         pt: colorValue(look.pt, '#33415c'),
         sh: colorValue(look.sh, '#f8fafc'),
+        pants: look.pants || 'regular',
+        shoes: look.shoes || 'sneakers',
         ot: look.ot || 'casual',
         ac: look.ac || 'none',
+        eye: look.eye || 'normal',
+        nose: look.nose || 'normal',
+        mouth: look.mouth || 'normal',
         cc: colorValue(look.cc, '#e63946')
       },
       body: { width: 1, height: 1 }
@@ -295,10 +300,10 @@
     const base = fallback || defaultCharacter(modelKey());
     const input = value && typeof value === 'object' ? value : {};
     const inputLook = input.look && typeof input.look === 'object' ? input.look : {};
-    const hairStyles = ['bald', 'short', 'afro', 'mohawk', 'bun', 'long', 'braids', 'cap', 'ponytail'];
+    const hairStyles = ['bald', 'short', 'afro', 'mohawk', 'bun', 'long', 'braids', 'cap', 'ponytail', 'fade', 'med', 'curly', 'dreads', 'waves', 'pixie', 'sideswept'];
     const beards = ['none', 'stubble', 'full', 'goatee', 'mustache', 'long'];
-    const accessories = ['none', 'glasses', 'shades', 'hoops'];
-    const outfits = ['casual', 'hoodie', 'guayabera', 'denim', 'sport', 'tank', 'apron', 'overalls', 'chain', 'vest', 'suit', 'press', 'hivis', 'hawaii', 'police', 'captain', 'doctor', 'dress'];
+    const accessories = ['none', 'glasses', 'shades', 'hoops', 'roundglasses', 'visor', 'studs', 'bandana', 'headband'];
+    const outfits = ['casual', 'hoodie', 'guayabera', 'denim', 'sport', 'tank', 'apron', 'overalls', 'chain', 'vest', 'suit', 'press', 'hivis', 'hawaii', 'police', 'captain', 'doctor', 'dress', 'linen', 'polo', 'leather', 'windbreaker', 'blouse', 'striped', 'travelvest', 'floral', 'coat', 'workshirt'];
     const body = input.body && typeof input.body === 'object' ? input.body : {};
     const bounded = (number, defaultValue) => {
       const parsed = typeof number === 'string' && !number.trim() ? NaN : Number(number);
@@ -314,8 +319,13 @@
         sk: colorValue(inputLook.sk, base.look.sk),
         pt: colorValue(inputLook.pt, base.look.pt),
         sh: colorValue(inputLook.sh, base.look.sh),
+        pants: ['regular', 'jeans', 'chinos', 'cargo', 'joggers', 'shorts', 'skirt'].includes(inputLook.pants) ? inputLook.pants : base.look.pants,
+        shoes: ['sneakers', 'boots', 'sandals', 'loafers'].includes(inputLook.shoes) ? inputLook.shoes : base.look.shoes,
         ot: outfits.includes(inputLook.ot) ? inputLook.ot : base.look.ot,
         ac: accessories.includes(inputLook.ac) ? inputLook.ac : base.look.ac,
+        eye: ['normal', 'wide', 'narrow', 'sleepy', 'sparkle'].includes(inputLook.eye) ? inputLook.eye : base.look.eye,
+        nose: ['normal', 'small', 'round', 'broad', 'sharp'].includes(inputLook.nose) ? inputLook.nose : base.look.nose,
+        mouth: ['normal', 'smile', 'soft', 'wide', 'freckles'].includes(inputLook.mouth) ? inputLook.mouth : base.look.mouth,
         cc: colorValue(inputLook.cc, base.look.cc)
       },
       body: {
@@ -429,8 +439,13 @@
       characterHairColor: currentCharacter.look.hc,
       characterPants: currentCharacter.look.pt,
       characterShoes: currentCharacter.look.sh,
+      characterPantsStyle: currentCharacter.look.pants,
+      characterShoesStyle: currentCharacter.look.shoes,
       characterCap: currentCharacter.look.cc,
       characterHair: currentCharacter.look.hs,
+      characterEyes: currentCharacter.look.eye,
+      characterNose: currentCharacter.look.nose,
+      characterMouth: currentCharacter.look.mouth,
       characterBeard: currentCharacter.look.bd,
       characterAccessory: currentCharacter.look.ac,
       characterOutfit: currentCharacter.look.ot,
@@ -447,11 +462,16 @@
       shirt: $('characterShirt').value,
       look: {
         hs: $('characterHair').value,
+        eye: $('characterEyes').value,
+        nose: $('characterNose').value,
+        mouth: $('characterMouth').value,
         hc: $('characterHairColor').value,
         bd: $('characterBeard').value,
         sk: $('characterSkin').value,
         pt: $('characterPants').value,
         sh: $('characterShoes').value,
+        pants: $('characterPantsStyle').value,
+        shoes: $('characterShoesStyle').value,
         cc: $('characterCap').value,
         ac: $('characterAccessory').value,
         ot: $('characterOutfit').value
@@ -1061,9 +1081,9 @@
   for (const id of ['characterName', 'characterShirt', 'characterSkin', 'characterHairColor', 'characterPants', 'characterShoes', 'characterCap', 'characterWidth', 'characterHeight']) {
     $(id).addEventListener('input', updateCharacterFromFields);
   }
-  for (const id of ['characterHair', 'characterBeard', 'characterAccessory', 'characterOutfit', 'characterPose', 'characterFacing']) {
+  for (const id of ['characterHair', 'characterEyes', 'characterNose', 'characterMouth', 'characterPantsStyle', 'characterShoesStyle', 'characterBeard', 'characterAccessory', 'characterOutfit', 'characterPose', 'characterFacing']) {
     $(id).addEventListener('change', () => {
-      if (id === 'characterHair' || id === 'characterBeard' || id === 'characterAccessory' || id === 'characterOutfit') {
+      if (id !== 'characterPose' && id !== 'characterFacing') {
         updateCharacterFromFields();
       } else {
         draw();

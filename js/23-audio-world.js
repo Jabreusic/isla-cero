@@ -14,10 +14,10 @@ const AUDIO_CATALOG={
   mission_done:{id:'mission_done',cat:'evento',bus:'music',vol:0.75,prio:9,maxDist:0,dur:0.6,freq:523,wave:'triangle',cooldown:1.0},
 
   // Movimiento, puertas y acciones de NPC / Jugador
-  step_asphalt:{id:'step_asphalt',cat:'npc',bus:'sfx',vol:0.28,prio:2,maxDist:12,dur:0.06,freq:140,wave:'noise',cooldown:0.22},
-  step_interior:{id:'step_interior',cat:'npc',bus:'sfx',vol:0.24,prio:2,maxDist:10,dur:0.05,freq:190,wave:'noise',cooldown:0.22},
-  step_dirt:{id:'step_dirt',cat:'npc',bus:'sfx',vol:0.26,prio:2,maxDist:12,dur:0.06,freq:125,wave:'noise',cooldown:0.22},
-  step_water:{id:'step_water',cat:'npc',bus:'sfx',vol:0.34,prio:3,maxDist:14,dur:0.12,freq:260,wave:'noise',cooldown:0.24},
+  step_asphalt:{id:'step_asphalt',cat:'npc',bus:'sfx',vol:0.58,prio:3,maxDist:12,dur:0.12,freq:140,wave:'noise',cooldown:0.2},
+  step_interior:{id:'step_interior',cat:'npc',bus:'sfx',vol:0.54,prio:3,maxDist:10,dur:0.12,freq:190,wave:'noise',cooldown:0.2},
+  step_dirt:{id:'step_dirt',cat:'npc',bus:'sfx',vol:0.58,prio:3,maxDist:12,dur:0.12,freq:125,wave:'noise',cooldown:0.2},
+  step_water:{id:'step_water',cat:'npc',bus:'sfx',vol:0.64,prio:3,maxDist:14,dur:0.16,freq:260,wave:'noise',cooldown:0.2},
   door_open:{id:'door_open',cat:'edificio',bus:'sfx',vol:0.55,prio:5,maxDist:16,dur:0.18,freq:210,wave:'triangle',cooldown:0.2},
   door_close:{id:'door_close',cat:'edificio',bus:'sfx',vol:0.55,prio:5,maxDist:16,dur:0.14,freq:140,wave:'triangle',cooldown:0.2},
   chest_open:{id:'chest_open',cat:'interaccion',bus:'sfx',vol:0.55,prio:5,maxDist:12,dur:0.22,freq:220,wave:'triangle',cooldown:0.2},
@@ -82,16 +82,16 @@ const AUDIO_CATALOG={
 
 // Perfiles acústicos por distrito
 const DISTRICT_SOUNDSCAPES={
-  barrio:{n:'Barrio Sur (Residencial)',layers:['env_dog','app_tv','veh_engine_moto','biz_colmado','voice_murmur']},
-  ciudad:{n:'Distrito Central (Ciudad)',layers:['env_traffic_far','veh_horn','biz_office','step_asphalt','voice_murmur']},
-  playa:{n:'Costa Dorada (Playa)',layers:['env_waves','env_wind','env_birds','voice_laugh']},
-  puerto:{n:'Puerto Industrial',layers:['env_industry','veh_engine_truck','tool_hit','biz_workshop']},
-  lomas_oeste:{n:'Lomas del Oeste (Residencial)',layers:['env_birds','env_dog','env_wind','voice_murmur','veh_engine_car']},
-  valle_verde:{n:'Valle Verde (Rural y Bosque)',layers:['env_birds','env_wind','env_dog','tool_hit']},
+  barrio:{n:'Barrio Sur (Residencial)',layers:['app_tv','veh_engine_moto','biz_colmado']},
+  ciudad:{n:'Distrito Central (Ciudad)',layers:['env_traffic_far','veh_horn','biz_office','step_asphalt']},
+  playa:{n:'Costa Dorada (Playa)',layers:['env_waves','env_wind','env_birds']},
+  puerto:{n:'Puerto Industrial',layers:['env_industry','veh_engine_truck','biz_workshop']},
+  lomas_oeste:{n:'Lomas del Oeste (Residencial)',layers:['env_birds','env_wind','veh_engine_car']},
+  valle_verde:{n:'Valle Verde (Rural y Bosque)',layers:['env_birds','env_wind']},
   centro_norte:{n:'Parque Logístico Norte (Autopista)',layers:['env_traffic_far','veh_engine_truck','veh_horn','biz_workshop']},
-  bahia_norte:{n:'Bahía Esmeralda (Costa Virgen)',layers:['env_waves','env_wind','env_birds','voice_laugh']},
-  ensanche_sur:{n:'Ensanche Sur (Barrio en Expansión)',layers:['tool_hit','voice_murmur','veh_engine_moto','biz_colmado','env_dog']},
-  parque_ind_sur:{n:'Complejo Industrial Sur',layers:['env_industry','veh_engine_truck','tool_hit','biz_workshop']}
+  bahia_norte:{n:'Bahía Esmeralda (Costa Virgen)',layers:['env_waves','env_wind','env_birds']},
+  ensanche_sur:{n:'Ensanche Sur (Barrio en Expansión)',layers:['veh_engine_moto','biz_colmado']},
+  parque_ind_sur:{n:'Complejo Industrial Sur',layers:['env_industry','veh_engine_truck','biz_workshop']}
 };
 
 // Emisoras ficticias de radio (sin música protegida; programación conectada al estado real del mundo)
@@ -107,7 +107,10 @@ const RADIO_STATIONS=[
     'musica/caribe-hits-1013/Mandado_a_mandado_dembow.mp3',
     'musica/caribe-hits-1013/Uniforme_afuera_pop_dorada.mp3'
   ]},
-  {id:'salsa_oro',n:'🎺 Salsa & Bachata Clásica 94.1',genre:'Bachata de amargue, romántica y salsa de orquesta',bpm:96,baseHz:196,tracks:[]},
+  {id:'salsa_oro',n:'🎺 Salsa & Bachata Clásica 94.1',genre:'Bachata de amargue, romántica y salsa de orquesta',bpm:96,baseHz:196,tracks:[
+    'musica/salsa-bachata-941/Boleto_Partido.mp3',
+    'musica/salsa-bachata-941/Mi_nombre_y_mi_verdad.mp3'
+  ]},
   {id:'cero_info',n:'🏛️ Cero Informa · Tráfico y Economía',genre:'Boletines en vivo',bpm:84,baseHz:174,tracks:[]}
 ];
 
@@ -120,7 +123,7 @@ const MUSIC_PLACE_RULES={
   rosa:{station:'isla985',gain:0.29,radius:14,hours:[6,22],requiresPower:true},
   nuevo:{station:'caribe_hits',gain:0.25,radius:13,hours:[6,22],requiresPower:true},
   taller:{station:'isla985',gain:0.34,radius:17,hours:[6,19],requiresPower:true},
-  cantina:{station:'salsa_oro',gain:0.34,radius:18,hours:[5,27],requiresPower:true},
+  cantina:{station:'salsa_oro',gain:0.34,radius:18,hours:[10,26],requiresPower:true},
   oasis:{station:'caribe_hits',gain:0.42,radius:24,hours:[8,26],requiresPower:true},
   drink_sur:{station:'caribe_hits',gain:0.48,radius:26,hours:[18,28],requiresPower:true},
   club_vip:{station:'caribe_hits',gain:0.38,radius:22,hours:[19,28],requiresPower:true}
@@ -152,7 +155,7 @@ const AUDIO_SAMPLE_MAP={
   lock_unlock:[`${_TOM}SFX/Doors Gates and Chests/Lock Unlock.ogg`],
   // Comida, bebida, cocina y herramientas
   drink_sip:[_RPG+'inventory/bottle.wav',_RPG+'inventory/bubble.wav'],
-  eat_bite:[_RPG+'inventory/wood-small.wav',_RPG+'misc/random1.wav'],
+  eat_bite:[_RPG+'inventory/wood-small.wav'],
   tool_hit:[`${_TOM}SFX/Chopping and Mining/mine 1.ogg`,`${_TOM}SFX/Chopping and Mining/mine 2.ogg`,`${_TOM}SFX/Chopping and Mining/chop 1.ogg`],
   biz_fryer:[`${_TOM}SFX/Torch/Light Torch 1.ogg`],
   app_fan:[`${_TOM}SFX/Torch/Torch Loop.ogg`],
@@ -160,7 +163,11 @@ const AUDIO_SAMPLE_MAP={
   app_fridge:[`${_TOM}BGS Loops/Interior Night/Inside Night.ogg`],
   app_tv:[_RPG+'interface/interface5.wav'],
   app_washer:[_RPG+'inventory/chainmail1.wav',_RPG+'inventory/chainmail2.wav'],
-  power_cut:[_RPG+'battle/magic1.wav',_RPG+'misc/random6.wav'],
+  power_cut:[
+    `${_TOM}SFX/Spells/Spell Impact 1.ogg`,
+    `${_TOM}SFX/Torch/Torch Impact 1.ogg`,
+    _RPG+'inventory/metal-ringing.wav'
+  ],
   biz_colmado:[_RPG+'interface/interface3.wav'],
   biz_workshop:[`${_TOM}SFX/Chopping and Mining/mine 3.ogg`,`${_TOM}SFX/Chopping and Mining/mine 4.ogg`],
   biz_office:[_RPG+'interface/interface2.wav'],
@@ -180,7 +187,6 @@ const AUDIO_SAMPLE_MAP={
   env_wind:[`${_TOM}BGS Loops/Beach/Beach.ogg`],
   env_waves:[`${_TOM}BGS Loops/Sea/Sea.ogg`],
   env_birds:[`${_TOM}BGS Loops/Forest Day/Forest Day.ogg`],
-  env_dog:[_RPG+'NPC/misc/wolfman.wav'],
   env_crickets:[`${_TOM}BGS Loops/Forest Night/Forest Night.ogg`],
   env_traffic_far:[`${_TOM}BGS Loops/Interior Day/Inside Day.ogg`],
   env_industry:[`${_TOM}BGS Loops/Cave/Cave.ogg`],
@@ -191,10 +197,6 @@ const AUDIO_SAMPLE_MAP={
   gun_pistol:[_RPG+'battle/magic1.wav',_RPG+'misc/random5.wav'],
   gun_rifle:[_RPG+'battle/spell.wav',_RPG+'misc/random6.wav'],
   gun_shotgun:[_RPG+'battle/magic1.wav',_RPG+'battle/spell.wav'],
-  voice_greet:[_RPG+'NPC/misc/wolfman.wav',_RPG+'interface/interface2.wav'],
-  voice_laugh:[_RPG+'NPC/beetle/bite-small.wav',_RPG+'interface/interface3.wav'],
-  voice_argue:[_RPG+'NPC/ogre/ogre1.wav',_RPG+'NPC/gutteral beast/mnstr1.wav'],
-  voice_murmur:[_RPG+'NPC/slime/slime1.wav',_RPG+'NPC/slime/slime2.wav'],
   weapon_reload:[`${_TOM}SFX/Doors Gates and Chests/Lock Unlock.ogg`,_RPG+'inventory/metal-small1.wav'],
   weapon_empty:[_RPG+'inventory/metal-small3.wav']
 };
@@ -310,6 +312,9 @@ const AUDIO={
   play(soundId,opts){
     const def=AUDIO_CATALOG[soundId];
     if(!def)return{played:false,reason:'unknown_sound'};
+    if(!AUDIO_SAMPLE_MAP[soundId]||!AUDIO_SAMPLE_MAP[soundId].length){
+      return{played:false,reason:'no_audio_asset'};
+    }
     const c=this.cfg(),o=opts||{};
     if(S.phone&&!S.phone.sound&&def.cat==='telefono')return{played:false,reason:'phone_muted'};
     if(def.bus==='music'&&c.muteMusic)return{played:false,reason:'music_muted'};
@@ -358,14 +363,49 @@ const AUDIO={
   _bufLoading:{},
   _bgsEl:null,
   _bgsKey:'',
+  _applianceLoops:{},
+
+  syncApplianceLoops(placed){
+    const active=new Set(),c=this.cfg();
+    const map={
+      abanico_pedestal:'app_fan',abanico_techo:'app_fan',abanico_pared:'app_fan',
+      aire_ac:'app_ac',nevera:'app_fridge'
+    };
+    if(placed&&this.unlocked&&typeof Audio!=='undefined'){
+      placed.forEach(p=>{
+        const sid=p.on&&map[p.itemId],url=sid&&AUDIO_SAMPLE_MAP[sid]&&AUDIO_SAMPLE_MAP[sid][0];
+        if(!url)return;
+        active.add(p.uid);
+        let loop=this._applianceLoops[p.uid];
+        if(!loop||loop.sid!==sid){
+          if(loop)loop.el.pause();
+          try{
+            const el=new Audio(encodeURI(url));
+            el.loop=true;
+            loop=this._applianceLoops[p.uid]={sid,el};
+          }catch(e){return}
+        }
+        const def=AUDIO_CATALOG[sid];
+        loop.el.volume=c.muteAmbient?0:clamp(def.vol*c.ambient*c.master*0.3,0,0.5);
+        if(loop.el.volume>0.005&&loop.el.paused)loop.el.play().catch(()=>{});
+        else if(loop.el.volume<=0.005&&!loop.el.paused)loop.el.pause();
+      });
+    }
+    Object.keys(this._applianceLoops).forEach(uid=>{
+      if(active.has(uid))return;
+      const loop=this._applianceLoops[uid];
+      loop.el.pause();
+      loop.el.src='';
+      delete this._applianceLoops[uid];
+    });
+  },
 
   playSample(soundId,vol,sp,o){
     const list=AUDIO_SAMPLE_MAP[soundId];
     if(!list||!list.length)return false;
-    if(typeof fetch!=='function'||!this.ctx||this.ctx.state!=='running')return false;
     const url=list[Math.floor(Math.random()*list.length)];
     const buf=this._bufCache[url];
-    if(buf){
+    if(buf&&this.ctx&&this.ctx.state==='running'){
       try{
         const ctx=this.ctx,t0=ctx.currentTime;
         const src=ctx.createBufferSource();
@@ -388,7 +428,7 @@ const AUDIO={
         return true;
       }catch(e){return false}
     }
-    if(!this._bufLoading[url]){
+    if(typeof fetch==='function'&&this.ctx&&this.ctx.state==='running'&&!this._bufLoading[url]){
       this._bufLoading[url]=1;
       try{
         fetch(encodeURI(url)).then(r=>r.ok?r.arrayBuffer():null).then(ab=>ab&&this.ctx?this.ctx.decodeAudioData(ab):null).then(dec=>{
@@ -459,10 +499,14 @@ const AUDIO={
     return decodeURIComponent(player.url.split('/').pop()).replace(/_/g,' ').replace(/\.mp3$/i,'');
   },
 
-  syncMusicPlayer(kind,stationId,gain){
+  syncMusicPlayer(kind,stationId,gain,immediate){
     const player=this.musicPlayers[kind],station=this.stationById(stationId);
     const tracks=station&&Array.isArray(station.tracks)?station.tracks:[];
     if(!player)return;
+    if(kind==='world'&&!stationId&&!immediate&&player.el&&!player.el.paused){
+      player.el.volume=Math.max(0,player.el.volume*0.55-0.004);
+      if(player.el.volume>0.01)return;
+    }
     if(player.stationId!==stationId){
       if(player.el){player.el.pause();player.el=null}
       player.stationId=stationId||'';
@@ -502,7 +546,9 @@ const AUDIO={
         return;
       }
     }
-    player.el.volume=clamp(gain,0,1);
+    const target=clamp(gain,0,1);
+    player.el.volume=kind==='world'&&!immediate
+      ?clamp(player.el.volume+(target-player.el.volume)*0.4,0,1):target;
     if(player.el.paused){
       try{
         const result=player.el.play();
@@ -530,9 +576,13 @@ const AUDIO={
     const sources=[],seenVehicles=new Set();
     const addBuilding=(b,rule)=>{
       if(!b||!b.int||!rule||!this.musicHourOpen(rule.hours))return;
+      if(typeof bldClosed==='function'&&bldClosed(b))return;
       const district=typeof distAt==='function'?distAt(b.x,b.z):(b.sty||'barrio');
       if(rule.requiresPower&&typeof hasPower==='function'&&!hasPower(b.int.id,district))return;
-      sources.push({id:`business:${b.int.id}`,station:rule.station||this.districtStation(district),x:b.x,z:b.z,
+      const speaker=Array.isArray(b.int.st)&&b.int.st.find(item=>item&&item.k==='speaker'&&
+        Number.isFinite(item.x)&&Number.isFinite(item.z));
+      sources.push({id:`business:${b.int.id}`,station:rule.station||this.districtStation(district),
+        x:speaker?speaker.x:b.x,z:speaker?speaker.z:b.z,
         radius:rule.radius||16,gain:rule.gain||0.3,businessId:b.int.id,building:b});
     };
     if(typeof B!=='undefined'&&Array.isArray(B)){
@@ -556,11 +606,12 @@ const AUDIO={
     const stationId=RADIO_STATIONS[(this.cfg().radioStation||0)%RADIO_STATIONS.length].id;
     const addVehicle=(vehicle,vehicleId,isEvent)=>{
       if(!vehicle||vehicle.stolen||seenVehicles.has(vehicle))return;
+      if(!isEvent&&!vehicle.veh)return;
       seenVehicles.add(vehicle);
       const type=vehicle.t==='moto'?'moto':vehicle.t==='car'?'car':'';
       const cfg=type&&S.vs&&S.vs[type];
-      const level=vehicle.chipeo?4:(cfg&&cfg.sound||0);
-      const isOn=!!vehicle.chipeo||!!(cfg&&cfg.musicOn);
+      const level=isEvent?(vehicle.sound||4):(cfg&&cfg.sound||0);
+      const isOn=isEvent?!!vehicle.musicOn:!!(cfg&&cfg.musicOn);
       if(!isOn||level<1)return;
       const soundProfile=typeof SOUND_LVLS!=='undefined'&&SOUND_LVLS[Math.min(4,level)];
       const radius=soundProfile?soundProfile.rad:[0,6,12,22,36][Math.min(4,level)];
@@ -576,32 +627,38 @@ const AUDIO={
 
   closestWorldMusicSource(){
     if(typeof pl==='undefined')return null;
-    const currentBuilding=inBld&&inBld.int?inBld.int.id:upFloor&&upFloor.id;
+    const currentBuilding=typeof inBld!=='undefined'?inBld:null;
+    const inside=!!(currentBuilding||(typeof upFloor!=='undefined'&&upFloor));
     let best=null,bestGain=0;
+    let previous=null;
     this.worldMusicSources().forEach(source=>{
       if(!this.stationHasTracks(source.station))return;
-      let sameVehicle=!!(source.vehicle&&typeof riding!=='undefined'&&riding===source.vehicle);
-      let sameBuilding=!!(currentBuilding&&source.businessId&&
-        (currentBuilding===source.businessId||currentBuilding.indexOf(`${source.businessId}_`)===0));
+      const sameVehicle=!!(source.vehicle&&typeof riding!=='undefined'&&riding===source.vehicle);
+      const sameBuilding=!!(currentBuilding&&source.building===currentBuilding);
       const dist=sameVehicle||sameBuilding?0:Math.hypot(pl.x-source.x,pl.z-source.z);
       if(!sameVehicle&&!sameBuilding&&dist>source.radius)return;
       let fade=sameVehicle?1:sameBuilding?1:Math.pow(Math.max(0,1-dist/source.radius),1.35);
       if(!sameVehicle&&!sameBuilding&&source.building&&typeof buildingOccludesSegment==='function'&&
         buildingOccludesSegment(source.x,source.z,pl.x,pl.z))fade*=0.38;
+      if(inside&&!sameBuilding&&!sameVehicle)fade*=0.4;
       const gain=source.gain*fade;
-      if(gain>bestGain){best=Object.assign({},source,{gain,dist});bestGain=gain}
+      const candidate=Object.assign({},source,{gain,dist});
+      if(gain>bestGain){best=candidate;bestGain=gain}
+      if(this.currentWorldMusic&&source.id===this.currentWorldMusic.id)previous=candidate;
     });
-    return best;
+    return previous&&best&&previous.gain>=best.gain*0.85?previous:best;
   },
 
   syncMusic(){
     const c=this.cfg(),station=RADIO_STATIONS[(c.radioStation||0)%RADIO_STATIONS.length];
-    const ridingMusic=typeof riding!=='undefined'&&riding&&riding.t!=='bici'&&S.vs&&S.vs[riding.t]&&S.vs[riding.t].musicOn;
+    const ridingMusic=typeof riding!=='undefined'&&riding&&riding.veh&&riding.t!=='bici'&&
+      S.vs&&S.vs[riding.t]&&S.vs[riding.t].musicOn&&(S.vs[riding.t].sound||0)>0;
     const enabled=c.muteMusic?0:1;
     this.syncMusicPlayer('radio',station.id,c.radioOn&&!ridingMusic?c.radio*c.master*enabled:0);
     const world=this.closestWorldMusicSource();
     this.currentWorldMusic=world?{station:world.station,id:world.id,dist:world.dist}:null;
-    this.syncMusicPlayer('world',world&&world.station,world?world.gain*c.music*c.master*enabled:0);
+    this.syncMusicPlayer('world',enabled&&world?world.station:null,
+      world?world.gain*c.music*c.master*enabled:0,!enabled);
   },
 
   // ---------- Voces contextuales de NPC según personalidad y situación ----------
@@ -643,7 +700,7 @@ const AUDIO={
     const h=hour!==undefined?hour:(S.t/60);
     if(h>=5&&h<11)return{id:'manana',intensity:0.75,extra:'env_birds'};
     if(h>=11&&h<15)return{id:'mediodia',intensity:1.0,extra:'env_traffic_far'};
-    if(h>=15&&h<19.5)return{id:'tarde',intensity:0.88,extra:'voice_murmur'};
+    if(h>=15&&h<19.5)return{id:'tarde',intensity:0.88,extra:'env_birds'};
     if(h>=19.5||h<1.5)return{id:'noche',intensity:0.55,extra:'env_crickets'};
     return{id:'madrugada',intensity:0.25,extra:'env_wind'};
   },
@@ -653,6 +710,19 @@ const AUDIO={
     if(this.currentZone===zoneKey)return;
     this.currentZone=zoneKey;
     this.emitters={}; // Libera emisores de la zona anterior
+    this.syncApplianceLoops();
+  },
+
+  updateFootsteps(dt){
+    if(typeof pl==='undefined'||!pl.mv||riding){this.stepTimer=0;return}
+    this.stepTimer-=dt;
+    if(this.stepTimer>0)return;
+    this.stepTimer=0.34;
+    const dNow=typeof distAt==='function'?distAt(pl.x,pl.z):'barrio';
+    const inW=typeof NPC_COH!=='undefined'&&NPC_COH.isWaterZone&&NPC_COH.isWaterZone(pl.x,pl.z);
+    const stepId=(upFloor||inBld)?'step_interior':inW?'step_water':
+      (dNow==='barrio'||dNow==='valle_verde'||dNow==='lomas_oeste')?'step_dirt':'step_asphalt';
+    this.play(stepId);
   },
 
   // ---------- Actualización periódica conectada al mundo real (distrito, clima, casa, negocio, vehículo) ----------
@@ -661,16 +731,6 @@ const AUDIO={
     const zoneKey=`${dNow}:${upFloor?upFloor.id:inBld&&inBld.int?inBld.int.id:'ext'}`;
     this.syncZoneEmitters(zoneKey);
 
-    // Pasos del jugador al caminar según superficie real (interior madera, agua, tierra o asfalto)
-    if(typeof pl!=='undefined'&&pl.mv&&!riding){
-      this.stepTimer-=dt;
-      if(this.stepTimer<=0){
-        this.stepTimer=0.38;
-        const inW=typeof NPC_COH!=='undefined'&&NPC_COH.isWaterZone&&NPC_COH.isWaterZone(pl.x,pl.z);
-        const stepId=(upFloor||inBld)?'step_interior':inW?'step_water':(dNow==='barrio'||dNow==='valle_verde'||dNow==='lomas_oeste')?'step_dirt':'step_asphalt';
-        this.play(stepId,{volMult:0.8});
-      }
-    }
     this.syncAmbientLoop();
     this.musicTimer-=dt;
     if(this.musicTimer<=0){this.musicTimer=0.25;this.syncMusic()}
@@ -691,23 +751,17 @@ const AUDIO={
     if(this.ambTimer>0)return;
     this.ambTimer=1.2;
 
-    const tp=this.timePhase();
-    const isInside=!!(upFloor||inBld);
-
-    // 1. Clima real (lluvia y tormentas)
-    if((typeof RAIN==='number'&&RAIN>0.25)||S.ev==='tormenta'){
-      const heavy=S.ev==='tormenta'||RAIN>0.65;
-      this.play(heavy?'env_rain_heavy':'env_rain_light',{occluded:isInside,volMult:isInside?0.6:1});
-      if(S.ev==='tormenta'&&Math.random()<0.15)this.play('env_thunder');
-    }
+    // La lluvia y la tormenta ya están en el BGS continuo.
 
     // 2. Si está dentro de una vivienda propia: solo suenan electrodomésticos ENCENDIDOS y con LUZ
     if(upFloor&&typeof HOME!=='undefined'&&S.homeSys&&S.homeSys.props[upFloor.id]){
       const pr=S.homeSys.props[upFloor.id];
-      if(HOME.hasPower(upFloor.id)){
+      const powered=HOME.hasPower(upFloor.id);
+      this.syncApplianceLoops(powered?pr.placed:null);
+      if(powered){
         pr.placed.forEach(p=>{
           if(!p.on)return;
-          const map={abanico_pedestal:'app_fan',abanico_techo:'app_fan',abanico_pared:'app_fan',aire_ac:'app_ac',nevera:'app_fridge',tv_smart:'app_tv',lavadora:'app_washer'};
+          const map={tv_smart:'app_tv',lavadora:'app_washer'};
           const sid=map[p.itemId];
           if(sid){
             this.emitters[p.uid]=sid;
@@ -717,22 +771,9 @@ const AUDIO={
       }
       return;
     }
+    this.syncApplianceLoops();
 
-    // 3. Si está dentro de un negocio: perfil acústico según actividad del negocio
-    if(inBld&&inBld.int){
-      const bid=inBld.int.id;
-      const bSound=/taller/.test(bid)?'biz_workshop':/comedor|cantina|oasis|cafe/.test(bid)?'biz_fryer':/banco|consorcio|ayuntamiento|academia/.test(bid)?'biz_office':'biz_colmado';
-      this.emitters[bid]=bSound;
-      this.play(bSound,{inside:true,volMult:0.9});
-      return;
-    }
-
-    // 4. Exterior: identidad acústica del distrito + ciclo día/noche
-    const sc=DISTRICT_SOUNDSCAPES[dNow]||DISTRICT_SOUNDSCAPES.barrio;
-    const pick=sc.layers[Math.floor(Math.random()*sc.layers.length)];
-    this.emitters['dist_'+dNow]=pick;
-    this.play(pick,{volMult:tp.intensity});
-    if(tp.extra&&Math.random()<0.4)this.play(tp.extra,{volMult:tp.intensity*0.8});
+    // Los FX de negocio, vehículos y voces se activan por eventos reales, no al azar por zona.
   },
 
   // ---------- Radio con noticias reales del mundo ----------
