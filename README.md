@@ -1,6 +1,6 @@
 # ISLA CERO
 
-Juego de simulación y supervivencia urbana en navegador ambientado en **Barrio Sur (República de Cero, 2041)**. Construido en un único archivo HTML autocontenido con terreno experimental 3D por celdas o suelo estilo Mode 7, sprites de cartón animados, tráfico autónomo, vida propia para los NPCs y guardado local.
+Juego de simulación y supervivencia urbana en navegador ambientado en **Barrio Sur (República de Cero, 2041)**. Su sátira caribeña toma referencias dominicanas sin copiar el mapa, partidos ni personas reales; el gentilicio ficticio es **ceroño/ceroña** y la moneda de la ficción es **PC$ (peso cero)**, distinta del RD$. Los precios y salarios se muestran en cientos y miles de PC$; los saldos guardados se conservan sin conversión cambiaria ni alteración. Son parámetros de diseño ficticios, no precios dominicanos vigentes. Construido en un único archivo HTML autocontenido con terreno experimental 3D por celdas o suelo estilo Mode 7, sprites de cartón animados, tráfico autónomo, vida propia para los NPCs y guardado local.
 
 ## Archivo principal
 
@@ -52,4 +52,5 @@ Abrir `index.html` directamente en un navegador moderno o servir la carpeta `isl
 ## Documentación
 
 - [LORE.md](./LORE.md) — Biblia oficial del universo, facciones, capítulos y dirección creativa.
+- El apartado «Referente dominicano y límites de la sátira» en `LORE.md` documenta las referencias regionales, políticas, educativas, económicas y de seguridad, y distingue datos reales de ficción.
 - [SEGUIMIENTO.md](./SEGUIMIENTO.md) — Resultados de verificación, bugs resueltos y hoja de ruta alineada al lore.

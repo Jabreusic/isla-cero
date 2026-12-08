@@ -1,8 +1,8 @@
 // ISLA CERO — 42: PUESTOS DE COMIDA NOCTURNOS Y TURNOS ROTATIVOS
 const NPC_STREET_FOOD_STALLS=[
-  {id:'puesto_empanadas',n:'Puesto Las Empanadas',productId:'empanada',cost:4,x:7.5,z:28,color:'#f97316',counterName:'Mostrador de Empanadas'},
-  {id:'puesto_hotdogs',n:'Puesto Hot Dogs',productId:'hotdog',cost:6,x:7.5,z:33,color:'#eab308',counterName:'Mostrador de Hot Dogs'},
-  {id:'puesto_chimi',n:'Puesto El Chimi',productId:'chimi',cost:7,x:7.5,z:38,color:'#dc2626',counterName:'Mostrador de Chimi'}
+  {id:'puesto_empanadas',n:'Puesto Las Empanadas',productId:'empanada',cost:1.5,x:7.5,z:28,color:'#f97316',counterName:'Mostrador de Empanadas'},
+  {id:'puesto_hotdogs',n:'Puesto Hot Dogs',productId:'hotdog',cost:2,x:7.5,z:33,color:'#eab308',counterName:'Mostrador de Hot Dogs'},
+  {id:'puesto_chimi',n:'Puesto El Chimi',productId:'chimi',cost:3,x:7.5,z:38,color:'#dc2626',counterName:'Mostrador de Chimi'}
 ];
 
 const NPC_STREET_FOOD={

@@ -455,7 +455,6 @@ var WORLD_EXP={
   dailyTick(){
     const we=this.ensure();
     if(typeof EXP_LIFE!=='undefined'&&EXP_LIFE.refreshProblems)EXP_LIFE.refreshProblems(true);
-    if(typeof INFRA!=='undefined'&&INFRA.dailyTick)INFRA.dailyTick();
     if((S.d||1)-we.growthDay>=3){
       we.growthDay=S.d||1;
       this.urbanGrowthTick();

@@ -6,7 +6,7 @@ if(S.d%7===0&&S.banks&&S.banks.cero>0){const mt=Math.min(S.banks.cero,BANKS.cero
 if((S.sCash||0)>0&&S.rent>=S.d&&!S.home.ownBarrio&&!S.home.ownApto&&S.debt>100&&Math.random()<.12){const st=Math.min(S.sCash,Math.round(S.sCash*.25));S.sCash-=st;news('Hubo un hurto menor en la Casa de cuartos.');msg('Casera',`Entraron a curiosear al pasillo y te faltaron $${st} de debajo del colchón. Usa un banco.`)}
 if(S.phone&&S.phone.planExp>0&&S.d>S.phone.planExp){S.phone.plan='prepago';S.phone.planExp=0;msg('CERO-NET','Tu plan de datos móviles expiró. Compra una recarga en el colmado, banca o desde tu app Banco.')}
 if(S.d%7===0&&S.debt>0){S.debt=Math.round(S.debt*1.1);rows.push(`La deuda sube por interés a $${S.debt}.`)}
-if(S.rent>0&&S.d>S.rent){S.rent=0;rows.push('Te desalojaron por no pagar el alquiler.');news('Te desalojaron.');msg('Casera','Se venció tu semana. Cambié el candado hasta que traigas $60.')}
+if(S.rent>0&&S.d>S.rent){S.rent=0;rows.push('Te desalojaron por no pagar el alquiler.');news('Te desalojaron.');msg('Casera','Se venció tu semana. Cambié el candado hasta que traigas $45.')}
 if(S.home.aptoRent>0&&S.d>S.home.aptoRent&&!S.home.ownApto){S.home.aptoRent=0;msg('Residencial Mirador','Se venció tu semana VIP. Tu tarjeta de ascensor fue desactivada.')}
 if((S.rent>=S.d||S.home.ownBarrio)&&S.d%4===0){
   let uSum=0;if(S.util.luz==='legal')uSum+=14;if(S.util.agua==='legal')uSum+=10;if(S.util.net==='legal')uSum+=16;
@@ -20,7 +20,7 @@ else{
   if(S.grid.watCut)rows.push('💧 Escasez de agua en Barrio Sur: presión desviada a Costa Dorada.');
 }
 if(S.fiado>0&&S.d-S.fiadoD>=3){addR('Doña Rosa',-4);msg('Doña Rosa',`Oye, llevas días con $${S.fiado} anotados en la libreta. Pasa a abonar cuando puedas.`)}
-if(dw===4&&S.debt>0&&S.paidW<40)msg('Mikey','Hoy es viernes. Pasa a abonar al menos $40 antes de las 15:00 o te busco por el barrio.');
+if(dw===4&&S.debt>0&&S.paidW<20)msg('Mikey','Hoy es viernes. Pasa a abonar al menos $20 antes de las 15:00 o te busco por el barrio.');
 if(S.bet){if(Math.random()<.05){S.prize=(S.prize||0)+S.bet*15;rows.push('¡Salió tu número! Cobra en la banca.');msg('Doña Mireya','¡Mi amor, salió tu número! Ven a cobrar a la banca.')}else rows.push('No salió tu número.');S.bet=0}
 const r=Math.random();PM=1;BLK=false;S.ev='';
 if(r<.2){BLK=true;PM=1.2;S.ev='apagon';rows.push('Apagón del Consorcio. Los precios suben.');blkCd=5}
@@ -28,7 +28,7 @@ else if(r<.36){PM=1.3;S.ev='alza';rows.push('Alza de precios: «ajuste del Conso
 else if(r<.5){S.ev='huelga';rows.push('Huelga de transporte: las carreras y repartos pagan extra.')}
 else if(r<.62){S.ev='tormenta';rainT=1;rows.push('Tormenta tropical sobre Isla Cero. Abrígate bajo techo.')}
 else if(r<.72){S.ev='redada';rows.push('Redada policial en el norte. Cuidado con encargos turbios.')}
-bizDailyTick();socialDailyTick();if(typeof groomDailyTick==='function')groomDailyTick();if(typeof EDU!=='undefined')EDU.dailyTick();if(typeof LIFE!=='undefined')LIFE.dailyTick();if(typeof BIZ_ECO!=='undefined')BIZ_ECO.dailyTick();if(typeof CRIM!=='undefined')CRIM.dailyTick();if(typeof HOME!=='undefined')HOME.dailyTick();if(typeof INTERIOR!=='undefined')INTERIOR.dailyTick();if(typeof VEH_WORLD!=='undefined')VEH_WORLD.dailyTick();if(typeof COMBAT!=='undefined')COMBAT.dailyTick();if(typeof PHYS!=='undefined')PHYS.dailyTick();if(typeof WORLD_EXP!=='undefined')WORLD_EXP.dailyTick();if(typeof scheduledBlackoutCheck==='function'&&Math.random()<.55)scheduledBlackoutCheck();if(typeof CAST_SYS!=='undefined')CAST_SYS.dailyTick();if(typeof HUELLA!=='undefined')HUELLA.dailyOpportunity();if(typeof ECO!=='undefined')ECO.dailyTick();if(typeof URBAN!=='undefined')URBAN.dailyTick();if(typeof MD!=='undefined'&&MD.dynamicTick)MD.dynamicTick();
+bizDailyTick();socialDailyTick();if(typeof groomDailyTick==='function')groomDailyTick();if(typeof EDU!=='undefined')EDU.dailyTick();if(typeof LIFE!=='undefined')LIFE.dailyTick();if(typeof BIZ_ECO!=='undefined')BIZ_ECO.dailyTick();if(typeof CRIM!=='undefined')CRIM.dailyTick();if(typeof HOME!=='undefined')HOME.dailyTick();if(typeof INTERIOR!=='undefined')INTERIOR.dailyTick();if(typeof VEH_WORLD!=='undefined')VEH_WORLD.dailyTick();if(typeof COMBAT!=='undefined')COMBAT.dailyTick();if(typeof PHYS!=='undefined')PHYS.dailyTick();if(typeof INFRA!=='undefined'){}else INFRA.dailyTick();if(typeof WORLD_EXP!=='undefined')WORLD_EXP.dailyTick();if(typeof scheduledBlackoutCheck==='function'&&Math.random()<.55)scheduledBlackoutCheck();if(typeof CAST_SYS!=='undefined')CAST_SYS.dailyTick();if(typeof HUELLA!=='undefined')HUELLA.dailyOpportunity();if(typeof ECO!=='undefined')ECO.dailyTick();if(typeof URBAN!=='undefined')URBAN.dailyTick();if(typeof MD!=='undefined'&&MD.dynamicTick)MD.dynamicTick();
 if((S.moto||S.car)&&Math.random()<.12){const vk=S.car?'car':'moto';if(S.vs[vk].alarm)msg('Alarma Antirrobo',`🚨 Alguien intentó forzar tu ${vk==='car'?'carro':'moto'} de noche, pero la alarma lo ahuyentó.`);else{S.vs[vk].eng=Math.max(15,S.vs[vk].eng-12);msg('Barrio Sur',`⚠️ Alguien intentó abrir tu ${vk==='car'?'carro':'moto'} sin alarma (-12% motor). Instala una Alarma en Taller de Chino.`)}}
 if(rows.length){news(rows[0]);toast(rows.join(' '))}}
 function faint(){if(cur)closeDlg();if(riding){vel=0;riding=null}
@@ -36,20 +36,29 @@ function faint(){if(cur)closeDlg();if(riding){vel=0;riding=null}
   if(!upFloor)spawnAmb(pl.x,pl.z,'¡Emergencia médica, abran paso!');
   let doneE=0;
   show({n:'🚑 Emergencia Médica — Ambulancia Consorcio',lock:()=>!doneE,o:()=>doneE?[]:[
-    [`Subir a la Ambulancia ($${cost}${hasIns?' con Seguro':' · factura médica'})`,()=>{doneE=1;if(S.m>=cost)S.m-=cost;else S.medBill+=cost;S.hp=75;S.h=Math.max(S.h,40);S.e=55;S.inj='';S.ill='';retPos={x:31,z:-63.2};upFloor=FLOORS.clinica_p2;pl.x=-5.2;pl.z=-1.6;draw.cx=pl.x;draw.cz=pl.z;fadeA=1;news('Una ambulancia del Consorcio trasladó a un herido a la Clínica.');return `Despiertas en una camilla de Emergencias.\nFactura: $${cost}${S.medBill?` (pendiente en cuenta: $${S.medBill})`:' pagados'}.`}],
-    ['Negarte a subir (evitar factura · quedas herido)',()=>{doneE=1;S.hp=28;S.h=Math.max(S.h,30);S.e=30;S.inj='golpe';return 'Rechazas la ambulancia para no endeudarte con el Consorcio. Te levantas adolorido y cojeando — busca la Botica de Doña Milagros.'}]]},
+    [`Subir a la Ambulancia ($${cost}${hasIns?' con Seguro':' · factura médica'})`,()=>{doneE=1;if(S.m>=cost)S.m-=cost;else S.medBill+=cost;S.hp=75;S.h=Math.max(S.h,40);S.e=55;ensureMedical();S.medical.ailments={};syncLegacyMedical();retPos={x:31,z:-63.2};upFloor=FLOORS.clinica_p2;pl.x=-5.2;pl.z=-1.6;draw.cx=pl.x;draw.cz=pl.z;fadeA=1;news('Una ambulancia del Consorcio trasladó a un herido a la Clínica.');return `Despiertas en una camilla de Emergencias.\nFactura: $${cost}${S.medBill?` (pendiente en cuenta: $${S.medBill})`:' pagados'}.`}],
+    ['Negarte a subir (evitar factura · quedas herido)',()=>{doneE=1;S.hp=28;S.h=Math.max(S.h,30);S.e=30;addMedicalAilment('golpe',55,'rechazo de ambulancia');addMedicalAilment('hematoma',45,'rechazo de ambulancia');return 'Rechazas la ambulancia para no endeudarte con el Consorcio. Te levantas adolorido y cojeando — busca la Botica de Doña Milagros.'}]]},
     'Te desplomas sin fuerzas. En segundos llega una ambulancia privada del Consorcio Cero.\n\nEl paramédico prepara el datáfono antes que la camilla: «¿Aprobamos el traslado a Clínica Consorcio Cero?»')}
 function tick(dm,md){S.t+=dm;if(S.t>=360&&S.t-dm<360)toast('Un gallo canta. Amanece en Barrio Sur.');if(S.t>=1200&&S.t-dm<1200)toast('Suena el reguetón en los colmados.');
 const rainOut=(S.ev==='tormenta'||RAIN>.35)&&!inBld&&!upFloor&&!md&&!S.inv.includes('paraguas');
+const bodyBonuses=typeof HUELLA!=='undefined'?HUELLA.bonuses():{fatigue:1,immunity:1,energyMax:100};
 if(typeof viceTick==='function')viceTick(dm);
+if(typeof medicalTick==='function')medicalTick(dm);
 if(typeof envTick==='function')envTick(dm,md);
 if(S.wardrobe&&(S.wardrobe.topOn||S.wardrobe.pantsOn)&&md!=='sleep'){S.wardrobe.dirty=Math.min(100,(S.wardrobe.dirty||0)+dm*(md==='work'?.32:rainOut?.22:.04))}
 if(typeof LIFE!=='undefined')LIFE.hourlyTick();
 S.h=Math.max(0,S.h-(md==='sleep'?.02:.06)*dm);
 S.thirst=Math.max(0,(S.thirst===undefined?100:S.thirst)-(md==='sleep'?.025:.045)*dm);
+S.e=Math.min(bodyBonuses.energyMax,S.e);
 if(md==='sleep'&&S.h<=0){S.hp=Math.max(1,S.hp-.25*dm)}
-if(md!=='sleep'&&md!=='work'){const er=(S.h<20?.08:.04)+(rainOut?.025:0)+(S.ill?.022:0);S.e=Math.max(0,S.e-er*dm);S.y=Math.max(0,S.y-(.03+(rainOut?.03:0))*dm);
-  if(!S.ill&&tm>illCd&&((rainOut&&Math.random()<dm*.0025)||(S.y<18&&Math.random()<dm*.002))){S.ill='fiebre';illCd=tm+90;toast('🤒 Cogiste fiebre por la humedad/higiene. Pasa por la Botica o la Clínica.')}}
+if(md!=='sleep'&&md!=='work'){const er=((S.h<20?.08:.04)+(rainOut?.025:0)+(S.ill?.022:0))*bodyBonuses.fatigue;S.e=Math.max(0,S.e-er*dm);S.y=Math.max(0,S.y-(.03+(rainOut?.03:0))*dm);
+  if(!S.ill&&tm>illCd&&((rainOut&&Math.random()<dm*.0025)||(S.y<18&&Math.random()<dm*.002))){
+    if(Math.random()<bodyBonuses.immunity){
+    const ill=rainOut&&Math.random()<.45?'gripe_tropical':'fiebre_tropical';
+    addMedicalAilment(ill,MEDICAL_CONDITIONS[ill].severity,'clima/higiene');illCd=tm+90;
+    toast(ill==='gripe_tropical'?'🤧 Comenzaste una gripe tropical.':'🤒 Subiste con fiebre tropical.');
+    }
+  }}
 if(md!=='sleep'){if(S.h<=0||S.e<=0||S.thirst<=0)S.hp-=.15*dm;else if(S.h>40&&S.e>25&&S.thirst>20)S.hp=Math.min(100,S.hp+.02*dm)}
 // Deterioro gradual de alimentos perecederos (4x más lento en nevera con luz)
 const frOn=homePower((upFloor&&upFloor.id)||'cuarto_p2');
@@ -75,13 +84,14 @@ function openPhoneRecents(){if(!cur||!cur.phone||cur.phoneRecent)return;const pr
 function setTheme(t){try{localStorage.setItem('islacero_theme',t)}catch(e){}if(document.documentElement)document.documentElement.setAttribute('data-theme',t)}
 try{const th=localStorage.getItem('islacero_theme');if(th&&document.documentElement)document.documentElement.setAttribute('data-theme',th)}catch(e){}
 let dlgCat=null,dlgObj=null,dlgLastMsg='',piePage=0,subTmr=null,lastPiePos=null;
-function showSub(who,txt,sec){const el=$('sub');if(!el)return;const clean=String(txt||'').replace(/\s+/g,' ').trim();if(!clean){el.hidden=true;return}if($('tk'))$('tk').textContent='';const short=clean.length>130?clean.slice(0,127).trim()+'…':clean;const nm=who?String(who).split(/[·,(]/)[0].trim():'';el.innerHTML=(nm?`<b>${esc(nm)}:</b>`:'')+esc(short);el.hidden=false;clearTimeout(subTmr);subTmr=setTimeout(()=>{if($('sub'))$('sub').hidden=true},(sec||4.2)*1000)}
+function showSub(who,txt,sec){const el=$('sub');if(!el)return;const clean=formatPCMoneyText(String(txt||'').replace(/\s+/g,' ').trim());if(!clean){el.hidden=true;return}if($('tk'))$('tk').textContent='';const short=clean.length>130?clean.slice(0,127).trim()+'…':clean;const nm=who?String(who).split(/[·,(]/)[0].trim():'';el.innerHTML=(nm?`<b>${esc(nm)}:</b>`:'')+esc(short);el.hidden=false;clearTimeout(subTmr);subTmr=setTimeout(()=>{if($('sub'))$('sub').hidden=true},(sec||4.2)*1000)}
 function closeDlg(){if(!cur)return;const invPopup=$('invSelectedActions');if(invPopup)invPopup.remove();cur=null;phoneHistory=[];dlgCat=null;dlgObj=null;dlgLastMsg='';piePage=0;const d=$('dlg'),p=$('pie'),pn=$('phone-nav');if(d){d.hidden=true;if(d.classList){d.classList.toggle('phone',false);d.classList.toggle('phone-launcher',false);d.classList.toggle('phone-recent',false);d.classList.toggle('live-dock',false)}}if(p)p.hidden=true;if(pn)pn.hidden=true;$('scrim').hidden=true;$('tabs').hidden=true;$('mm').hidden=true;$('dv').hidden=true;$('dm').hidden=false;if(document.body&&document.body.classList){document.body.classList.toggle('dlg-open',false);document.body.classList.toggle('dock-open',false)}save()}
 $('dx').addEventListener('click',()=>{if(cur&&!(cur.lock&&cur.lock()))closeDlg()});
 $('scrim').addEventListener('click',()=>{if(cur&&!(cur.lock&&cur.lock()))closeDlg()});
 $('phone-back').addEventListener('click',phoneBack);
 $('phone-home').addEventListener('click',()=>{if(cur&&cur.phone)menu('home')});
 $('phone-recents').addEventListener('click',openPhoneRecents);
+$('dbody').addEventListener('click',phoneCheatTap);
 function sellerHere(name,sx,sz){const n=findNpc(name);if(!n||!n.vis)return false;if(n.at>tm&&(n.aa==='down'||n.aa==='fall'))return false;const q=pp(n);return Math.hypot(q[0]-sx,q[1]-sz)<4.8}
 function groupNpcOpts(raw){
   const g={urgent:[],story:[],work:[],social:[],street:[]};
@@ -294,8 +304,8 @@ function showPie(o,opts,chipTxt){
     const dx=Math.round(clamp(rawX,86,W-86)-px),dy=Math.round(clamp(rawY,86,H-70)-py);
     const bt=document.createElement('button');
     bt.type='button';
-    bt.textContent=shortPieLabel(l);
-    bt.title=l;
+    bt.textContent=shortPieLabel(formatPCMoneyText(l));
+    bt.title=formatPCMoneyText(l);
     let cName='petal';
     if(cls==='cat')cName+=' cat';
     else if(cls==='cls'||/^←/.test(l))cName+=' back';
@@ -322,6 +332,24 @@ function showPie(o,opts,chipTxt){
   });
   return true;
 }
+let phoneCheatTapCount=0,phoneCheatTapHour=null;
+function phoneCheatMenu(){
+  const o={n:'🔓 Trucos ocultos · CERO-TEL',phone:1,phoneCheatMenu:1,o:()=>[
+    ['💵 Recibir PC$10,000',()=>{S.m=(Number(S.m)||0)+100;save();return 'Recibiste PC$10,000 en efectivo.'}],
+    ['❤️ Restaurar salud',()=>{S.hp=100;save();return 'Salud restaurada al 100%.'}],
+    ['✨ Rellenar necesidades',()=>{S.h=100;S.thirst=100;S.e=100;S.y=100;save();return 'Hambre, sed, energía e higiene al máximo.'}],
+    ['🚔 Limpiar búsqueda y multas',()=>{clearPolice();save();return 'Expediente policial limpio.'}],
+    ['📱 Recargar batería y datos',()=>{S.phone.bat=100;S.phone.data=1000;save();return 'CERO-TEL recargado: 100% y 1,000 MB.'}]
+  ]};
+  show(o,'Panel secreto activado con seis toques.');
+}
+function phoneCheatTap(){
+  if(!cur||!cur.phone||cur.phoneCheatMenu)return;
+  const hourKey=`${S.d||1}:${Math.floor((S.t||0)/60)}`;
+  if(hourKey!==phoneCheatTapHour){phoneCheatTapHour=hourKey;phoneCheatTapCount=0}
+  phoneCheatTapCount++;
+  if(phoneCheatTapCount>=6){phoneCheatTapCount=0;phoneCheatMenu()}
+}
 function show(o,m,html){if(phoneFlowDepth&&o.phone===undefined)o={...o,phone:1};const invPopup=$('invSelectedActions');if(invPopup)invPopup.remove();const isNewObj=o!==dlgObj;if(isNewObj){dlgObj=o;dlgCat=null;piePage=0}
 cur=o;const d=$('dlg'),lk=!!(o.lock&&o.lock());
 const isModal=!!(o.phone||o.invModal||lk||typeof o.lock==='function'||o.modal||(o.n&&/Menú Principal|Crear personaje|Gráficos|Controles|CERO-TEL/i.test(o.n)));
@@ -333,6 +361,7 @@ if(!msgTxt||msgTxt==='undefined')msgTxt=o.n||'…';
 if(noSeller&&!m){const sn=findNpc(o.seller);const actN=sn&&sn.L&&sn.L.gl?({eat:'comer al colmado',bank:'hacer una diligencia al banco',med:'la botica',rest:'descansar un momento',back:'volver a su puesto'}[sn.L.gl.act]||'hacer una diligencia'):null;const why=!sn||!sn.vis?'fuera de horario laboral':actN?`salió a ${actN}`:'se alejó del mostrador';msgTxt=`🔒 Mostrador cerrado — Sin vendedor:\n${o.seller} no está atendiendo ahora (${why}).\n\nVuelve más tarde cuando regrese a su puesto.`}
 if(enemySeller&&!m)msgTxt=`💀 Puerta cerrada — Enemistad:\n${o.seller} te niega el servicio por problemas pasados (Relación: ${R(o.seller)}). Disculpa el daño ($25) para volver a ser atendido.`;
 if(!noSeller&&!enemySeller&&!m&&o.b&&o.b.int&&o.seller&&typeof ECO!=='undefined'){const vn=ECO.onVisitShop(o.b.int.id,o.seller);if(vn)msgTxt+='\n\n'+vn}
+msgTxt=formatPCMoneyText(msgTxt);
 dlgLastMsg=msgTxt;
 const initialBubbles=isLiveDock&&isNewObj&&!noSeller?triggerActionVisuals(o,'',msgTxt):[];
 const rawOpts=(enemySeller?[['🕊️ Pedir disculpas a '+o.seller+' ($25)',()=>{if(S.m<25)return 'Necesitas $25.';S.m-=25;addR(o.seller,24);return `${o.seller} acepta tus disculpas. Ya puedes volver a comprar aquí.`}],...(o.theft?o.theft():[])]:noSeller?(o.theft?o.theft():[]):(o.o?o.o():[])).filter(opt=>!o.phone||!/^←\s/.test(String(opt[0]||'')));
@@ -379,16 +408,16 @@ $('dx').hidden=lk||!!o.phone;$('tabs').hidden=true;$('mm').hidden=!(o.phone&&phT
 const phoneNav=$('phone-nav');if(phoneNav)phoneNav.hidden=!o.phone;
 $('phone-home').classList.toggle('on',!!o.phoneLauncher);$('phone-recents').classList.toggle('on',!!o.phoneRecent);
 const catMeta=dlgCat&&(NPC_CATS.find(c=>c[0]===dlgCat)||SHOP_CATS.find(c=>c[0]===dlgCat));
-$('dt').textContent=catMeta?`${o.n} · ${catMeta[1]}`:o.n;
+$('dt').textContent=formatPCMoneyText(catMeta?`${o.n} · ${catMeta[1]}`:o.n);
 if(o.phone)updatePhoneStatusBar();
 const dm=$('dm');dm.textContent=msgTxt;
 if(dm.classList){dm.classList.toggle('pop',false);if(m){void dm.offsetWidth;dm.classList.toggle('pop',true)}}
 const db=$('dbody');if(db)db.scrollTop=0;
-const dv=$('dv');if(html&&!noSeller&&!enemySeller){dv.innerHTML=html;dv.hidden=false;dm.hidden=true}else{dv.innerHTML='';dv.hidden=true;dm.hidden=false}
+const dv=$('dv');if(html&&!noSeller&&!enemySeller){dv.innerHTML=formatPCMoneyText(html);dv.hidden=false;dm.hidden=true}else{dv.innerHTML='';dv.hidden=true;dm.hidden=false}
 const b=$('do');b.innerHTML='';b.scrollTop=0;
 if(!lk&&!o.phone)opts.push(['Cerrar',null]);opts.forEach(([l,f,cls])=>{const x=document.createElement('button');
 if(o.phone){
-  const label=String(l),emoji=/^(\p{Extended_Pictographic}(?:\uFE0F|\uFE0E)?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\uFE0E)?)*)\s+(.+)$/u.exec(label);
+  const label=formatPCMoneyText(String(l)),emoji=/^(\p{Extended_Pictographic}(?:\uFE0F|\uFE0E)?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\uFE0E)?)*)\s+(.+)$/u.exec(label);
   const isBack=label.startsWith('←');
   const icon=emoji?emoji[1]:isBack?'↩':!f||cls==='cls'?'×':cls==='dng'?'!':cls==='cat'?'▦':cls==='pri'?'✦':'◉';
   const title=emoji?emoji[2]:isBack?label.slice(1).trim():label;
@@ -396,7 +425,7 @@ if(o.phone){
   const labelEl=document.createElement('span');labelEl.className='phone-action-label';labelEl.textContent=title;
   x.classList.add('phone-action');x.setAttribute('aria-label',label);x.append(iconEl,labelEl);
   if(isBack)x.classList.add('phone-back');
-}else x.textContent=l;
+}else x.textContent=formatPCMoneyText(l);
 if(cls)x.className=cls;else if(!f)x.className='cls';else if(/amenazar|pelear|negarte|borrar|cancelar|fuga|asaltar|hurtar|bolsillear|estafa|hackear/i.test(l))x.className='dng';else if(/subir|trabajar|entregar|pagar|abonar|reiniciar|alquilar|dormir|duchar|llenar/i.test(l))x.className='pri';
 if(o.phone){x.classList.add('phone-action');if(String(l).startsWith('←'))x.classList.add('phone-back')}
 x.onclick=()=>{if(typeof AUDIO!=='undefined')AUDIO.play('ui_click');if(!f){closeDlg();return}const isNav=cls==='cat'||/^←/.test(l),before=cur,previous=before&&before.phone&&!isNav?capturePhoneView():null;let r;if(before&&before.phone){phoneFlowDepth++;try{r=f()}finally{phoneFlowDepth--}}else r=f();if(cur!==before){if(previous&&cur&&cur.phone&&!isNav&&cur.n!==before.n)phoneHistory.push(previous);return}if(isLiveDock&&!isNav)triggerActionVisuals(o,l,r);if(r===''||r===undefined||r===null||r==='undefined')return;if(o.phoneInline){toast(String(r));return}show(o,String(r))};b.appendChild(x)})}
@@ -418,15 +447,15 @@ g.font='800 10px system-ui';g.textAlign='center';g.fillStyle='#fff';g.strokeStyl
 B.filter(b=>b.int).forEach(b=>{const id=b.int.id;g.fillStyle=id.startsWith('gas')?'#ef4444':id==='comisaria'?'#3b82f6':(id==='clinica'||id==='botica'||id==='coop')?'#10b981':id==='pawn'?'#a855f7':id==='casino'?'#ec4899':id==='planta'?'#06b6d4':id==='academia'?'#6366f1':id==='ayuntamiento'?'#f59e0b':'#ffb703';g.fillRect(mx(b.x)-3,mz(b.z)-3,6,6)});
 const tp=taskPos();if(tp){g.fillStyle='#ffbe0b';g.strokeStyle='#000';g.lineWidth=2;g.beginPath();g.arc(mx(tp[0]),mz(tp[1]),6,0,7);g.fill();g.stroke()}
 g.fillStyle='#3a86ff';g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.arc(mx(pl.x),mz(pl.z),5.5,0,7);g.fill();g.stroke()}
-function fridayDlg(){S.friDone=1;let doneF=0;const o={n:'Mikey — Día de cobro',lock:()=>!doneF,d:'Mikey te cierra el paso con calma fría: «Viernes, compadre. La isla no gira gratis. ¿Trajiste al menos $40 o vas a hacer un trabajito pa quedar a mano?»',o:()=>doneF?[]:[
-[`Abonar $40 de la deuda (tienes $${S.m})`,()=>{if(S.m<40)return 'No tienes $40 encima.';doneF=1;return payDebt(40)}],
+function fridayDlg(){S.friDone=1;let doneF=0;const o={n:'Mikey — Día de cobro',lock:()=>!doneF,d:'Mikey te cierra el paso con calma fría: «Viernes, compadre. La isla no gira gratis. ¿Trajiste al menos $20 o vas a hacer un trabajito pa quedar a mano?»',o:()=>doneF?[]:[
+[`Abonar $20 de la deuda (tienes $${S.m})`,()=>{if(S.m<20)return 'No tienes $20 encima.';doneF=1;return payDebt(20)}],
 ['Aceptar recado al callejón para cubrir la semana',()=>{doneF=1;return startDrop(true)}],
 ['Negarte a pagar',()=>{doneF=1;S.debt=Math.round(S.debt*1.15);H('c',-10);addR('Mikey',-15);anm(NP[2],'punch',2);anm(pl,'hit',2);S.hp=Math.max(10,S.hp-12);news('Mikey te apretó por atrasarte con la deuda.');return `Mikey te empuja contra la pared: «Sube a $${S.debt}. La próxima no vengo solo.»`}]]};show(o)}
 const DATA_PACKS=[
-  {id:'small',n:'Recarga pequeña',price:8,mb:80,days:3},
-  {id:'daily',n:'Paquete diario',price:15,mb:200,days:1},
-  {id:'weekly',n:'Paquete semanal',price:42,mb:700,days:7},
-  {id:'monthly',n:'Plan mensual',price:110,mb:2500,days:30}
+  {id:'small',n:'Recarga pequeña',price:2,mb:80,days:3},
+  {id:'daily',n:'Paquete diario',price:4,mb:200,days:1},
+  {id:'weekly',n:'Paquete semanal',price:8,mb:700,days:7},
+  {id:'monthly',n:'Plan mensual',price:15,mb:2500,days:30}
 ];
 function phoneBatState(){const b=Math.round((S.phone&&S.phone.bat)||0);return b<=0?'agotada':b<15?'critica':b<30?'baja':b<=60?'media':'alta'}
 function drainBat(n){if(!S.phone)S.phone={bat:88,data:120,plan:'prepago',planExp:0,sound:1};S.phone.bat=Math.max(0,+(S.phone.bat-(n||1)).toFixed(1));return S.phone.bat}
@@ -527,7 +556,7 @@ function appInternet(sec){if(S.phone.bat<=0){phoneDeadScreen();return}
       +jobs.map(([icon,title,pay,req,id])=>`<div class="web-job"><span class="web-job-icon">${icon}</span><div><strong>${title}</strong><small>${req}</small><b>${pay}</b></div><button type="button" onclick="phoneWebAction('map','${id}')">Ver lugar</button></div>`).join('');
   }else if(tab==='shop'){
     if(typeof MD!=='undefined')MD.onEvent('phone_net','shop');if(typeof HUELLA!=='undefined')HUELLA.learn('precios_isla','CERO-NET');
-    const goods=[['🍽️','Fritura',6,'rosa'],['🍲','Comida criolla',16,'rosa'],['🔧','Destornillador',18,'taller'],['🛠️','Alicate',28,'taller'],['🔋','Powerbank',38,'pawn']];
+    const goods=[['🍽️','Fritura',ITEMS.fritura.c,'rosa'],['🍲','Comida criolla',ITEMS.plato_criollo.c,'rosa'],['🔧','Destornillador',18,'taller'],['🛠️','Alicate',28,'taller'],['🔋','Powerbank',38,'pawn']];
     content=`<div class="web-page-title"><small>PRECIOS DEL DÍA · ×${PM.toFixed(2)}</small><strong>Compara antes de salir</strong><span>Precios orientativos en comercios de Isla Cero.</span></div>`
       +goods.map(([icon,title,base,id])=>`<div class="web-product"><span>${icon}</span><div><strong>${title}</strong><small>${esc(phoneMapPlace(id)?.n||'Comercio local')}</small></div><b>$${p(base)}</b><button type="button" onclick="phoneWebAction('map','${id}')">Ubicar</button></div>`).join('')
       +`<div class="web-links"><button type="button" onclick="phoneWebAction('catalog')">👕 Catálogo de ropa <span>›</span></button><button type="button" onclick="phoneWebAction('shop')">📦 Comprar en CeroShop <span>›</span></button></div>`;
@@ -849,8 +878,8 @@ function startSettings(){
   ]},'Configura gráficos, pantalla, tema y controles.',`<div class="ph-home"><div style="font-size:20px;font-weight:900">⚙️ Ajustes</div><div style="font-size:12px;color:var(--mut)">Personaliza el juego antes de empezar o desde una partida.</div></div>`)}
 function startScreen(){
   const hasSave=!!S.intro;
-  const body=hasSave?`ISLA CERO · República de Cero, 2041\nPartida guardada: ${S.playerName||'Alex'} · Día ${S.d} (${dayN()}) · Cap. ${S.ch} · $${S.m}`:'ISLA CERO · República de Cero, 2041\nLlegas a Barrio Sur sin trabajo, sin cuarto y con $200 de deuda. Crea tu personaje o configura el juego antes de empezar.';
-  const html=`<div class="ph-home" style="text-align:center"><div style="font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:#fde68a;font-weight:900">República de Cero · Año 2041 · v3.9</div><div style="font-size:26px;font-weight:900;color:#fff;margin:2px 0 4px">🌴 ISLA CERO</div><div style="font-size:12px;color:#cbd5e1">${hasSave?`Partida de <b>${esc(S.playerName||'Alex')}</b> · Día ${S.d} (${dayN()}) · Cap. ${S.ch} · 💵 $${S.m}`:'Sandbox caribeño distópico · Interacción Radial 3D Unificada, Mochila Visual y 10 Distritos'}</div></div>`;
+  const body=hasSave?`ISLA CERO · República de Cero, 2041\nPartida guardada: ${S.playerName||'Alex'} · Día ${S.d} (${dayN()}) · Cap. ${S.ch} · ${formatPCAmount(S.m)} (unidad ficticia)`:'ISLA CERO · República de Cero, 2041\nLlegas a Barrio Sur sin trabajo, sin cuarto y con PC$20,000 de deuda ficticia. Crea tu personaje o configura el juego antes de empezar.';
+  const html=`<div class="ph-home" style="text-align:center"><div style="font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:#fde68a;font-weight:900">República de Cero · Año 2041 · v3.9</div><div style="font-size:26px;font-weight:900;color:#fff;margin:2px 0 4px">🌴 ISLA CERO</div><div style="font-size:12px;color:#cbd5e1">${hasSave?`Partida de <b>${esc(S.playerName||'Alex')}</b> · Día ${S.d} (${dayN()}) · Cap. ${S.ch} · 💵 ${formatPCAmount(S.m)}`:'Sátira caribeña inspirada en RD · gentilicio ceroño/a · moneda ficticia PC$ · 10 distritos'}</div></div>`;
   show({n:'🌴 ISLA CERO — Menú Principal',o:()=>[
     ...(hasSave?[['▶️ Continuar partida',()=>{closeDlg();return ''}]]:[]),
     ['⚡ Nueva partida rápida',()=>{startQuickGame();return ''}],
@@ -896,13 +925,13 @@ if(phTab==='hoy'){
   const chT=['','Cap. 1 · Nadie te conoce','Cap. 2 · La deuda','Cap. 3 · La reputación','Cap. 4 · República de Cero'][S.ch]||'Cap. 1';
   const goals=[
     `${S.job?'✅':'⬜'} Conseguir trabajo en Barrio Sur / Puerto / Ciudad / Playa`,
-    `${S.rent>=S.d?'✅':'⬜'} Alquilar un cuarto ($60 / 7 días)`,
+    `${S.rent>=S.d?'✅':'⬜'} Alquilar un cuarto ($45 / 7 días)`,
     `${S.gigs>=1?'✅':'⬜'} Completar un encargo del barrio o inter-distrito`,
-    `${S.paidW>=40||!S.debt?'✅':'⬜'} Abonar $40 a Mikey antes del viernes (llevas $${S.paidW})`
+    `${S.paidW>=20||!S.debt?'✅':'⬜'} Abonar $20 a Mikey antes del viernes (llevas $${S.paidW})`
   ];
   const vehSt=(S.moto?`\nMoto: ⛽${Math.round(S.fuel)}% · Motor ${Math.round(S.vs.moto.eng)}% · Ruedas ${Math.round(S.vs.moto.tir)}% · Aceite ${Math.round(S.vs.moto.oil)}%`:'')+(S.car?`\nCarro: ⛽${Math.round(S.fuel2)}% · Motor ${Math.round(S.vs.car.eng)}% · Ruedas ${Math.round(S.vs.car.tir)}% · Aceite ${Math.round(S.vs.car.oil)}%`:'');
   const bagTxt=S.inv.length?S.inv.map(id=>(ITEMS[id]||{n:id}).n).join(', '):'vacío';
-  const medTxt=(S.inj?`Lesión: ${S.inj}`:'Sin lesiones')+' · '+(S.ill?`Enfermedad: ${S.ill}`:'Sin fiebre')+(S.ins>=S.d?` · Seguro hasta día ${S.ins}`:' · Sin seguro')+(S.medBill?` · Factura clínica $${S.medBill}`:'');
+  const medTxt=(typeof medAilmentSummary==='function'?medAilmentSummary():((S.inj?`Lesión: ${S.inj}`:'Sin lesiones')+' · '+(S.ill?`Enfermedad: ${S.ill}`:'Sin padecimientos')))+(S.ins>=S.d?` · Seguro hasta día ${S.ins}`:' · Sin seguro')+(S.medBill?` · Factura clínica $${S.medBill}`:'');
   const polTxt=(S.wanted?`BUSCADO Nv.${S.wanted}`:S.fines?'Multas pendientes':'Limpio')+(S.fines?` · Multas $${S.fines}`:'')+(S.charges.length?` · Cargos: ${S.charges.join(', ')}`:'')+((S.impound.moto||S.impound.car)?' · Vehículo incautado':'');
   const secNow=sectorAt(pl.x,pl.z),scNow=S.sectors[secNow]||{st:'normal'};
   const gridTxt=`⚡ Sector ${secNow}: ${scNow.st} · 💧 ${S.grid.watCut&&!S.grid.fairMode?'Escasez Sur':'Normal'} · 📡 ${Math.round(S.phone.data)}MB`;
@@ -925,7 +954,7 @@ if(phTab==='hoy'){
   if(typeof HOME!=='undefined')opts.push(['🏠 Mi Vivienda (Muebles, Electrodomésticos, Expansiones y Directorio)',()=>{HOME.openMyHomeDlg();return ''}]);
   if(typeof VEH_WORLD!=='undefined')opts.push(['🚘 Vehículos, Red Vial y Logística',()=>{VEH_WORLD.openVehWorldDlg();return ''}]);
   if(S.inv.includes('agua'))opts.push(['💧 Tomar Agua fría (+10 hambre, +8 energía)',()=>{toast(eatFood('agua',S.inv));menu('hoy');return ''}]);
-  if(S.inv.includes('botiquin'))opts.push(['🩹 Usar Botiquín (+45 salud, alivia golpe)',()=>{const i=S.inv.indexOf('botiquin');if(i>=0){S.inv.splice(i,1);S.hp=Math.min(100,S.hp+45);if(S.inj==='golpe')S.inj=''}menu('hoy');return ''}]);
+  if(S.inv.includes('botiquin'))opts.push(['🩹 Usar Botiquín (+45 salud, lesiones menores)',()=>{const i=S.inv.indexOf('botiquin');if(i>=0){S.inv.splice(i,1);S.hp=Math.min(100,S.hp+45);ensureMedical();['rasguno','hematoma','golpe'].forEach(k=>removeMedicalAilment(k));syncLegacyMedical()}menu('hoy');return ''}]);
   if(S.bill>0)opts.push([`Pagar recibo Consorcio Cero ($${S.bill})`,payBill]);
   if(S.medBill>0)opts.push([`Pagar factura Clínica Consorcio ($${S.medBill})`,payMedBill]);
   if(S.task&&!S.task.forced)opts.push(['Cancelar encargo activo',()=>{S.task=null;menu('hoy');return ''}]);
@@ -1285,7 +1314,7 @@ function navStep(o,gx,gz,sp,dt){const p0=pp(o),px=p0[0],pz=p0[1],nv=ensureNav(o)
 function schedNP(n,h){if(typeof CAST_SYS!=='undefined'&&!CAST_SYS.isAvailable(n.n))return{vis:0};if(typeof NPC_STREET_FOOD!=='undefined'){const shift=NPC_STREET_FOOD.schedule(n,h);if(shift)return shift}const ph=Math.floor(S.t/90)%2,i=n.idx;
 if(i===0){if(h<6||h>=22)return{vis:0};if(h>=19.5)return{vis:1,x:-12.2,z:-5.8};return{vis:1,x:n.hx,z:n.hz,act:'counter'}}
 if(i===1){if(h<6||h>=22)return{vis:0};if(h>=12.5&&h<13.75)return{vis:1,x:-13,z:-9.1};if(h>=18)return{vis:1,x:-5.1,z:-14.6};return{vis:1,x:ph?12.0:14.2,z:-10.3,act:'hammer'}}
-if(i===2){if(h<10||h>=23.5)return{vis:0};if((S.d-1)%7===4&&h>=15&&S.debt>0&&S.paidW<40&&!S.friDone)return{vis:1,x:pl.x,z:pl.z,chase:1};if(h>=15&&h<16.2)return{vis:1,x:-13.2,z:-8.8,prot:1};if(h>=16.2&&h<17.4)return{vis:1,x:13,z:-22.8};return{vis:1,x:ph?11.5:7.8,z:-29.2}}
+if(i===2){if(h<10||h>=23.5)return{vis:0};if((S.d-1)%7===4&&h>=15&&S.debt>0&&S.paidW<20&&!S.friDone)return{vis:1,x:pl.x,z:pl.z,chase:1};if(h>=15&&h<16.2)return{vis:1,x:-13.2,z:-8.8,prot:1};if(h>=16.2&&h<17.4)return{vis:1,x:13,z:-22.8};return{vis:1,x:ph?11.5:7.8,z:-29.2}}
 if(i===3){if(h<6||h>=21.5)return{vis:0};if(h<11)return{vis:1,x:4.5,z:6.4};if(h<16)return{vis:1,x:-6.8,z:-5.2};return{vis:1,x:7.2,z:-16.2}}
 if(i===4){if(h<6||h>=21.5)return{vis:0};if(h<10.5)return{vis:1,x:-11.2,z:7.2,act:'laundry'};if(h<12.3)return{vis:1,x:-11.6,z:-9.1};if(h<17)return{vis:1,x:-13.2,z:15.2};return{vis:1,x:4.2,z:7.8}}
 if(i===5){if(h<7||h>=22)return{vis:0};return{vis:1,x:h<13?-14.5:-8,z:h<13?-62:-81}}

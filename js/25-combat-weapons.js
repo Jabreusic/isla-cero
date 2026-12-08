@@ -840,7 +840,7 @@ const COMBAT={
           if(typeof AUDIO!=='undefined')AUDIO.play(blk?'melee_block':'melee_hit',{x:pl.x,z:pl.z});
           this.setActionMsg(blk?`🛡️ Bloqueaste a ${foe.n} (-${dmg} HP)`:`💢 ${foe.n} te golpeó (-${dmg} HP)`);
           if(S.hp<=12){
-            if(!S.inj)S.inj='golpe';
+            addMedicalAilment('golpe',60,'derribo en combate');
             if(typeof tumble==='function')tumble(pl,2.5);
             this.disengage(`${foe.n} te derribó en la pelea.`);
           }

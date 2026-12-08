@@ -25,6 +25,10 @@ function game(){
   return world;
 }
 
+function formatSandboxMoney(g,amount){
+  return typeof g.formatPCAmount==='function'?g.formatPCAmount(amount):`$${Math.round(amount)}`;
+}
+
 function withGame(action){
   const g=game();
   if(!g||!g.CARIB||!g.WSD||!g.pl){
@@ -379,7 +383,7 @@ document.getElementById('givePlayerMoney').addEventListener('click',()=>{
   if(amount===null)return;
   withGame(g=>{
     g.S.m=Math.max(0,Math.round((Number(g.S.m)||0)+amount));
-    statusEl.textContent=`Prueba temporal: +$${amount}. Efectivo: $${Math.round(g.S.m)}.`;
+    statusEl.textContent=`Prueba temporal: +${formatSandboxMoney(g,amount)}. Efectivo: ${formatSandboxMoney(g,g.S.m)}.`;
   });
 });
 
@@ -389,20 +393,22 @@ document.getElementById('removePlayerMoney').addEventListener('click',()=>{
   withGame(g=>{
     const before=Math.max(0,Number(g.S.m)||0);
     g.S.m=Math.max(0,Math.round(before-amount));
-    statusEl.textContent=`Prueba temporal: -$${Math.min(amount,before)}. Efectivo: $${Math.round(g.S.m)}.`;
+    statusEl.textContent=`Prueba temporal: -${formatSandboxMoney(g,Math.min(amount,before))}. Efectivo: ${formatSandboxMoney(g,g.S.m)}.`;
   });
 });
 
 document.getElementById('makePlayerSick').addEventListener('click',()=>{
-  withGame(g=>{
-    g.S.ill='fiebre';
+    withGame(g=>{
+    if(typeof g.addMedicalAilment==='function')g.addMedicalAilment('fiebre_tropical',58,'sandbox');
+    else g.S.ill='fiebre';
     statusEl.textContent='Prueba temporal: fiebre activada en el jugador.';
   });
 });
 
 document.getElementById('injurePlayer').addEventListener('click',()=>{
   withGame(g=>{
-    g.S.inj='golpe';
+    if(typeof g.addMedicalAilment==='function')g.addMedicalAilment('golpe',60,'sandbox');
+    else g.S.inj='golpe';
     g.S.hp=Math.min(Number(g.S.hp)||100,45);
     statusEl.textContent='Prueba temporal: lesión y salud reducida.';
   });
@@ -426,6 +432,7 @@ document.getElementById('restorePlayer').addEventListener('click',()=>{
     g.S.y=100;
     g.S.ill='';
     g.S.inj='';
+    if(g.S.medical)g.S.medical.ailments={};
     statusEl.textContent='Jugador restaurado: salud, hambre, energía e higiene al máximo.';
   });
 });
@@ -443,7 +450,7 @@ function changeNpcMoney(delta){
     const before=Math.max(0,Number(life.m)||0);
     life.m=Math.max(0,Math.round(before+delta*amount));
     const changed=Math.abs(life.m-before);
-    statusEl.textContent=`${selectedEntity.label}: ${delta>0?'+':'-'}$${changed}. Efectivo: $${Math.round(life.m)}.`;
+    statusEl.textContent=`${selectedEntity.label}: ${delta>0?'+':'-'}${formatSandboxMoney(g,changed)}. Efectivo: ${formatSandboxMoney(g,life.m)}.`;
   });
 }
 

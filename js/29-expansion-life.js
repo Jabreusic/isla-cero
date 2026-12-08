@@ -307,7 +307,7 @@ var EXP_LIFE={
       info:'Salud vecinal accesible, consultas, botiquines y turnos de enfermería.',
       int:{fl:'marble',wc:'#f0f9ff',dw:2.2,st:[
         {k:'desk',n:'Recepción Clínica Lomas',seller:'Dra. Beatriz',i:'Consultas accesibles para residentes del oeste.',x:-72,z:8.6,w:3.6,d:.9,h:1.05,c:'#0284c7',sol:1,o:()=>[
-          [`🩺 Consulta médica completa $${S.ins>=S.d?6:p(22)} (100% salud, cura golpes/fiebre)`,()=>{const c=S.ins>=S.d?6:p(22);if(S.m<c)return `Necesitas $${c}.`;S.m-=c;S.hp=100;S.inj='';S.ill='';adv(25);return `Dra. Beatriz te atiende con calma en Clínica Lomas (-$${c}). Salud al 100%.`}],
+          [`🩺 Consulta médica completa $${S.ins>=S.d?6:p(22)} (100% salud, cura padecimientos)`,()=>{const c=S.ins>=S.d?6:p(22);if(S.m<c)return `Necesitas $${c}.`;S.m-=c;ensureMedical();S.medical.ailments={};syncLegacyMedical();S.hp=100;adv(25);return `Dra. Beatriz te atiende con calma en Clínica Lomas (-$${c}). Salud al 100%.`}],
           [`🩹 Comprar Botiquín $${p(18)}`,()=>buyItem('botiquin')],
           ['💼 Turno Asistente de Clínica 4h (+$50)',()=>EXP_LIFE.shiftWork('Clínica Comunitaria Lomas',50,18,240,'sal','g',3)]
         ]}
@@ -387,7 +387,7 @@ var EXP_LIFE={
         ]},
         {k:'desk',n:'Mostrador Senderismo',seller:'Guía Mateo Forestal',i:'Turnos de guía ecológico y remedios naturales.',x:-48.2,z:-91.3,w:2.0,d:.9,h:.95,c:'#713f12',sol:1,o:()=>[
           ['🥾 Turno Guía de Sendero 3h (+$44)',()=>EXP_LIFE.shiftWork('Cabaña Ecoturística',44,16,180,'hosp','g',3)],
-          [`🌿 Té curativo de montaña $${p(7)} (cura fiebre, +15 salud)`,()=>{const c=p(7);if(S.m<c)return `Necesitas $${c}.`;S.m-=c;S.ill='';S.hp=Math.min(100,S.hp+15);return 'Infusión de hierbas frescas del valle. Te sientes mucho mejor.'}]
+          [`🌿 Té curativo de montaña $${p(7)} (alivia fiebre, +15 salud)`,()=>{const c=p(7);if(S.m<c)return `Necesitas $${c}.`;S.m-=c;ensureMedical();['fiebre_tropical','gripe_tropical','tos_seca'].forEach(k=>{if(S.medical.ailments[k])S.medical.ailments[k].severity=Math.max(0,S.medical.ailments[k].severity-25)});syncLegacyMedical();S.hp=Math.min(100,S.hp+15);return 'Infusión de hierbas frescas del valle. Te sientes mucho mejor.'}]
         ]}
       ]}
     });
@@ -667,7 +667,7 @@ var EXP_LIFE={
       info:'Medicinas, bloqueador, botiquines y primeros auxilios rápidos en Costa Dorada.',
       int:{fl:'tile',wc:'#ecfdf5',dw:2.0,st:[
         {k:'counter',n:'Mostrador Farmacia Malecón',seller:'Farmacéutica Irene',i:'Curación rápida y medicamentos sin colas de clínica.',x:48,z:-49.3,w:3.2,d:.9,h:1.05,c:'#059669',sol:1,o:()=>[
-          [`💊 Primeros auxilios y vitaminas $${p(16)} (+45 salud, cura fiebre/golpe)`,()=>{const c=p(16);if(S.m<c)return `Necesitas $${c}.`;S.m-=c;S.hp=Math.min(100,S.hp+45);S.ill='';if(S.inj==='golpe')S.inj='';return 'Irene te atiende al momento en Farmacia del Malecón (+45 salud).'}],
+          [`💊 Primeros auxilios y vitaminas $${p(16)} (+45 salud, alivia padecimientos leves)`,()=>{const c=p(16);if(S.m<c)return `Necesitas $${c}.`;S.m-=c;ensureMedical();Object.entries(S.medical.ailments).forEach(([k,a])=>{if((MEDICAL_CONDITIONS[k]&&MEDICAL_CONDITIONS[k].severity)<60)a.severity=Math.max(0,a.severity-35)});syncLegacyMedical();S.hp=Math.min(100,S.hp+45);return 'Irene te atiende al momento en Farmacia del Malecón (+45 salud).'}],
           [`🩹 Comprar Botiquín $${p(20)}`,()=>buyItem('botiquin')],
           ['💼 Turno Auxiliar de Farmacia 3h (+$48)',()=>EXP_LIFE.shiftWork('Farmacia del Malecón',48,14,180,'sal','m',2)]
         ]}

@@ -39,8 +39,15 @@ const MENTORS={
   'Sofía, periodista':{trade:'adm',know:'docs_falsos',spec:'Contabilidad',minR:20,cost:15,lb:'📰 Aprender a detectar documentos falsos con Sofía ($15)'},
   'Camila, hotel':{trade:'com',know:'rutas_isla',spec:'Atención al cliente',minR:20,cost:15,lb:'🌴 Aprender atención profesional con Camila ($15)'}
 };
+const UPGRADES={
+  cardio:{n:'Cardio y resistencia',desc:'+8 energía máxima, menos cansancio al correr y trabajar',cost:75,max:5,apt:'end',gain:1.8},
+  recuperacion:{n:'Recuperación física',desc:'Duermes mejor y pierdes menos salud al descansar mal',cost:55,max:5,apt:'str',gain:1.4},
+  inmunidad:{n:'Sistema inmunológico',desc:'Menor probabilidad de gripe, fiebre y neumonía',cost:65,max:5,apt:'end',gain:1.6},
+  resistencia:{n:'Resistencia al daño',desc:'Menor severidad de golpes, caídas y fracturas',cost:70,max:5,apt:'str',gain:1.5},
+  nutricion:{n:'Nutrición consciente',desc:'Comida y bebidas recuperan mejor hambre y sed',cost:45,max:5,apt:'ctl',gain:1.2}
+};
 const HUELLA={
-  ensure(){if(!S.huella)S.huella=defaultHuella();return S.huella},
+  ensure(){if(!S.huella)S.huella=defaultHuella();const dh=defaultHuella();S.huella.upgrades=Object.assign(dh.upgrades,S.huella.upgrades||{});S.huella.boosts=Object.assign(dh.boosts,S.huella.boosts||{});S.huella.apt=Object.assign(dh.apt,S.huella.apt||{});return S.huella},
   gradeIdx(v){return v>=110?4:v>=75?3:v>=45?2:v>=20?1:0},
   gradeName(v){return['Novato','Aprendiz','Competente','Experimentado','Especialista'][this.gradeIdx(v)]},
   aptLabel(v){return v>=42?'Sobresaliente':v>=30?'Alta':v>=20?'Buena':v>=10?'Normal':'Baja'},
@@ -83,6 +90,34 @@ const HUELLA={
     const newL=this.aptLabel(h.apt[k]);
     if(newL!==oldL){this.record(`Aptitud ${APT_INFO[k].n}: ahora ${newL}`);toast(`🧬 HUELLA · ${APT_INFO[k].n}: ${newL}`)}
     return h.apt[k]},
+  bonuses(){
+    const h=this.ensure();
+    const u=h.upgrades||{},b=h.boosts||{},e=h.apt&&h.apt.end||10,str=h.apt&&h.apt.str||10;
+    const active=key=>b[key]&&b[key]>=S.d;
+    return {
+      energyMax:100+(u.cardio||0)*8+(active('energia')?20:0),
+      fatigue:Math.max(.72,1-Math.min(.28,(e-10)*.008+(u.cardio||0)*.035))*(active('resistencia')?.75:1),
+      immunity:1-Math.min(.55,(e-10)*.012+(u.inmunidad||0)*.08+(active('inmunidad')?.25:0)),
+      damage:1-Math.min(.38,(str-10)*.006+(u.resistencia||0)*.07),
+      recovery:1+Math.min(.5,(u.recuperacion||0)*.12+(e-10)*.006),
+      nutrition:1+Math.min(.35,(u.nutricion||0)*.12+(active('nutricion')?.2:0))
+    };
+  },
+  buyUpgrade(id){
+    const def=UPGRADES[id];if(!def)return 'Mejora no disponible.';
+    const h=this.ensure();h.upgrades=h.upgrades||{};h.boosts=h.boosts||{};
+    const level=h.upgrades[id]||0;
+    if(level>=def.max)return `Ya alcanzaste el nivel máximo de ${def.n}.`;
+    const cost=def.cost+(level*25);
+    if(S.m<cost)return `Necesitas $${cost} para mejorar ${def.n}.`;
+    if(S.e<18)return 'Estás demasiado cansado para entrenar esta mejora.';
+    S.m-=cost;S.e=Math.max(0,S.e-18);h.upgrades[id]=level+1;
+    this.trainApt(def.apt,def.gain);h.trainDay=S.d;
+    adv(75,'work');
+    this.record(`Mejora permanente ${def.n}: nivel ${level+1}/${def.max}`);
+    toast(`💪 ${def.n}: nivel ${level+1}`);
+    return `${def.n} subió al nivel ${level+1}/${def.max}. ${def.desc}.`;
+  },
   learn(knowId,src){const h=this.ensure();if(!KNOW_INFO[knowId]||h.know[knowId])return false;
     h.know[knowId]=1;this.record(`Conocimiento: ${KNOW_INFO[knowId]}${src?` (${src})`:''}`);
     toast(`📘 Aprendido: ${KNOW_INFO[knowId]}`);save();return true},
@@ -122,6 +157,8 @@ function appPerfil(sub){if(S.phone&&S.phone.bat<=0){phoneDeadScreen();return}
     html=`<div class="card"><h4><span>🧬 HUELLA · Perfil Personal</span><span>${esc(idTxt)}</span></h4><div style="font-size:12px;font-weight:800;color:var(--ac)">${esc(HUELLA.archetype())}</div><div style="font-size:11px;color:var(--mut);margin-top:2px">Sin nivel global: te defines por tus oficios, conocimientos y contactos.</div></div>`
       +`<div class="card"><h4>🔧 Oficios y Especializaciones</h4>${topTrades.slice(0,6).map(k=>{const v=h.trades[k]||0,gi=HUELLA.gradeIdx(v);return `<div style="display:flex;justify-content:space-between;padding:2px 0;border-bottom:1px solid var(--bd)"><span><b>${TRADES[k].n}</b>${h.specs[k]?` <small style="color:var(--ac)">· ${esc(h.specs[k])}</small>`:''}</span><b>${HUELLA.gradeName(v)}</b></div>`}).join('')}</div>`
       +`<div class="card"><h4>💪 Aptitudes</h4><div class="kv">${Object.keys(APT_INFO).map(k=>`<div class="kvi"><small>${APT_INFO[k].n}</small><strong>${HUELLA.aptLabel(h.apt[k]||10)}</strong></div>`).join('')}</div></div>`
+      +`<div class="card"><h4><span>⚡ Condición Física Permanente</span><span>${HUELLA.bonuses().energyMax}% energía máx.</span></h4>${Object.keys(UPGRADES).map(k=>{const d=UPGRADES[k],lv=(h.upgrades&&h.upgrades[k])||0;return `<div style="padding:3px 0;border-bottom:1px solid var(--bd);font-size:11.5px"><b>${d.n}</b> · Nivel ${lv}/${d.max}<div style="color:var(--mut)">${esc(d.desc)}</div></div>`}).join('')}</div>`
+      +`<div class="card"><h4>🧪 Pócimas Activas</h4><div style="font-size:11.5px">${['energia','inmunidad','nutricion','resistencia'].map(k=>h.boosts&&h.boosts[k]>=S.d?`✅ ${k==='energia'?'Energía':k==='inmunidad'?'Inmunidad':k==='nutricion'?'Nutrición':'Resistencia'} hasta día ${h.boosts[k]}`:'').filter(Boolean).join('<br>')||'Ninguna poción activa'}</div></div>`
       +`<div class="card"><h4><span>📘 Conocimientos</span><span>${kDone}/${kKeys.length}</span></h4>${kKeys.map(k=>`<div style="font-size:11.5px;padding:1px 0">${h.know[k]?'✅':'⬜'} ${esc(KNOW_INFO[k])}</div>`).join('')}</div>`
       +`<div class="card"><h4>🤝 Reputación y Contactos</h4><div style="font-size:11.5px">Vecinal: <b>${HUELLA.repLabel(S.hon.g)}</b> · Comercial: <b>${HUELLA.repLabel(S.hon.m)}</b> · Laboral: <b>${HUELLA.repLabel(S.shifts*5)}</b> · Institucional: <b>${HUELLA.repLabel(Math.round((S.hon.p+S.hon.k)/2))}</b> · Criminal: <b>${S.hon.c>5?HUELLA.repLabel(S.hon.c):'Desconocida'}</b></div><div style="margin-top:4px;font-size:11px;color:var(--mut)">${knownCnt} conocidos · ${trustCnt} de confianza · ${confCnt} conflictos · ${Math.round(h.km||0)} km conducidos</div></div>`;
   }else if(tab==='oficios'){
@@ -139,5 +176,9 @@ function appPerfil(sub){if(S.phone&&S.phone.bat<=0){phoneDeadScreen();return}
     ['🔧 Ver los 12 Oficios en detalle',()=>{appPerfil('oficios');return ''}],
     ['📓 Registro de Aprendizajes',()=>{appPerfil('log');return ''}],
     ['🏃 Entrenamiento físico diario (-12 energía · +Fuerza/Resistencia)',()=>{if(h.trainDay===S.d)return 'Ya entrenaste hoy. El cuerpo necesita descanso para progresar — vuelve mañana.';if(S.e<15)return 'Estás agotado para entrenar.';h.trainDay=S.d;S.e=Math.max(0,S.e-12);S.y=Math.max(0,S.y-6);adv(45,'work');HUELLA.trainApt('str',1.4);HUELLA.trainApt('end',1.5);HUELLA.trainApt('coo',0.8);toast('🏃 Entrenamiento completado: mejoras Fuerza, Resistencia y Coordinación.');appPerfil('resumen');return ''}],
+    ...Object.keys(UPGRADES).filter(k=>(h.upgrades&&h.upgrades[k]||0)<UPGRADES[k].max).map(k=>{
+      const d=UPGRADES[k],lv=(h.upgrades&&h.upgrades[k])||0,cost=d.cost+(lv*25);
+      return [`⬆️ ${d.n} Nv.${lv+1} ($${cost})`,()=>{toast(HUELLA.buyUpgrade(k));appPerfil('resumen');return ''}];
+    }),
     ['← Pantalla de Inicio',()=>{menu('home');return ''}]
   ]},body,html)}

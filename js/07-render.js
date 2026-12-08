@@ -550,7 +550,7 @@ function argue(a,b,dur,la,lb,event){const A=pp(a),B=pp(b);a.fx=B[0]>A[0]?1:-1;b.
   afterGame(steps*1.7,()=>{if(Math.random()<.35){anm(a,'punch',6);anm(b,'punch',6);shout(a,'¡Ahora sí!',2);news('Una discusión terminó a golpes.')}})}
 function randEv(){const r=Math.random();if(r<.4)argue(AM[0],AM[1],6,['¡Tú hiciste trampa!','¡Eso no se vale!','¡Siempre ganas tú!'],['¡Mentira, mano!','¡Cállate y juega!','¡Paga lo que debes!']);else if(r<.75)trip(AM[6]);else argue(AM[8],AM[9],5,['¡Me debes plata!','¡Esta es mi calle!'],['¡Cuál plata, loco!','¡Vete de aquí!'])}
 function lying(v){const m={wx:v.x,wz:v.z,ax:v.ax||'x',dir:v.dir||1},g=PJ(v.x,0,v.z);if(!g)return;const s=F/(CZ0-v.z);ctx.lineWidth=Math.max(1,s*.05);ctx.strokeStyle=OL;ctx.fillStyle='rgba(0,0,0,.3)';ctx.beginPath();ctx.ellipse(g[0],g[1],s*.9,s*.3,0,0,7);ctx.fill();bxl(m,-.95,.95,-.2,.55,0,.32,v.c);bxl(m,.75,1.05,-.2,.2,0,.4,'#2a2a2a');bxl(m,-1.05,-.75,-.2,.2,0,.4,'#2a2a2a')}
-function fall(){const v=riding;v.down=true;v.ax=Math.abs(Math.sin(ang))>=Math.abs(Math.cos(ang))?'x':'z';v.dir=(v.ax==='x'?Math.sign(Math.sin(ang)):Math.sign(Math.cos(ang)))||1;v.x=pl.x+Math.sin(ang)*.9;v.z=pl.z+Math.cos(ang)*.9;col(v,.6);col(pl);v.on=false;if(v.t!=='bici')v.g='N';riding=null;vel=0;tumble(pl,3);pl.stun=tm+5.3;if(!S.inj)S.inj='golpe';shout(pl,'¡AY!',2);toast('🩹 ¡Te caíste! Quedas adolorido y cojeando.');wit(['¡Se cayó el muchacho!','¿Estás bien?','¡Ay, Dios mío!','¡Levántalo con calma!'],'jugador_caida')}
+function fall(){const v=riding;v.down=true;v.ax=Math.abs(Math.sin(ang))>=Math.abs(Math.cos(ang))?'x':'z';v.dir=(v.ax==='x'?Math.sign(Math.sin(ang)):Math.sign(Math.cos(ang)))||1;v.x=pl.x+Math.sin(ang)*.9;v.z=pl.z+Math.cos(ang)*.9;col(v,.6);col(pl);v.on=false;if(v.t!=='bici')v.g='N';riding=null;vel=0;tumble(pl,3);pl.stun=tm+5.3;addMedicalAilment('rasguno',34,'caída');addMedicalAilment('hematoma',48,'caída');shout(pl,'¡AY!',2);toast('🩹 ¡Te caíste! Quedas adolorido y cojeando.');wit(['¡Se cayó el muchacho!','¿Estás bien?','¡Ay, Dios mío!','¡Levántalo con calma!'],'jugador_caida')}
 function knock(o,imp){const bk=riding.t!=='car';tumble(o,3);variedShout(o,'atropello_jugador_victima',[
   {voice:'directo y callejero',text:'¡Ay! ¿Tú estás loco? Mira cómo me diste.'},
   {voice:'amable y pausado',text:'¡Diache, eso dolió! Ayúdame a levantarme.'},
@@ -1070,7 +1070,7 @@ function accDlg(acc,p){const cost=Math.round(acc.sev*22+30),o={n:'Accidente',d:'
 ['Darte a la fuga',()=>{H('p',-8);H('g',-8);addCrime(2,'Fuga de accidente',55,true);shout(p,'¡Agarren a ese!',3);wit(['¡Se escapó!','¡Agarren al motorista!']);return endPl(acc,'Aceleras y te vas. La policía abre expediente por fuga.')}]]};show(o)}
 function crash2(q,imp,sev){const v=riding,bk=v.t!=='car',lv=sev<4?'leve':sev<8?'medio':'fuerte';q.v=0;q.cd=tm+8;if(v.t!=='bici'){const stV=S.vs[v.t],armK=stV.armor?.65:1;stV.eng=Math.max(0,stV.eng-sev*2.6*armK);stV.tir=Math.max(0,stV.tir-sev*1.4*armK)}
 shout(q,sev<4?['¡Ey, cuidado!','¡Me rayaste, mano!'][Math.random()*2|0]:['¡Mira por dónde vas!','¡Ay, mi carro!','¡Te vas a matar, mano!'][Math.random()*3|0],3);H('g',-2);S.hp-=Math.round(sev*(bk?1.4:.6));S.e=Math.max(0,S.e-5);vel=-vel*.2;
-if(sev>=7){S.inj='fractura';spawnAmb(pl.x,pl.z,'¡Choque grave, ambulancia en camino!')}else if(sev>=4.5&&!S.inj)S.inj='golpe';
+if(sev>=7){addMedicalAilment('fractura',92,'choque vehicular');addMedicalAilment('hematoma',70,'choque vehicular');spawnAmb(pl.x,pl.z,'¡Choque grave, ambulancia en camino!')}else if(sev>=4.5){addMedicalAilment('golpe',50,'choque vehicular');addMedicalAilment('hematoma',55,'choque vehicular')}
 if(bk&&sev>=4)fall();else if(bk){anm(pl,'hit',.6);toast('¡Casi te caes! Rozaste un carro.')}else{toast('¡Choque '+lv+'!');if(sev>8)v.on=false}
 if(sev>=2.5){news('Hubo un choque en la calle.');openAcc([q],sev,{pl:1})}else q.hold=1.5}
 function tcrash2(a,b,sev){a.cd=b.cd=tm+10;a.v=0;b.v=0;if(sev<2.4){a.hold=1.8;b.hold=1.8;shout(a,'¡Ey, cuidado!',2);shout(b,'¡Me rayaste!',2);return}if(sev>=3.2){a.smoke=b.smoke=tm+20;a.spark=b.spark=tm+1.4}shout(a,'¡Ciego!',2.2);shout(b,'¡Mira por dónde vas!',2.2);openAcc([a,b],sev,{})}
@@ -1198,7 +1198,7 @@ function cqcStyle(n){if(/Mikey|Flaco|Pelao|Guardia|Estibador|Capitán|Ramón/i.t
 function cqcEnd(res,txt){if(!CQC)return txt||'';const n=CQC.foe;CQC=null;
   if(res==='win'){H('c',3);H('g',-6);H('p',-3);addR(n.n,-22);tumble(n,4);news(`Hubo una pelea. ${n.n} salió derrotado.`);return txt||`Derribas a ${n.n}. El barrio comenta lo ocurrido.`}
   if(res==='flee'){H('c',1);addR(n.n,-12);shout(n,'¡Auxilio! ¡Llamen a la policía!',3);if(n.L){const q=pp(n);goal(n,clamp(q[0]+(q[0]>pl.x?12:-12),-35,102),clamp(q[1]+8,-108,35),'back')}return txt||`${n.n} huye pidiendo ayuda.`}
-  if(res==='loss'){if(!S.inj)S.inj='golpe';const l=Math.min(S.m,20);S.m-=l;H('g',-4);tumble(pl,3);news('Alguien perdió una pelea en la calle.');return txt||`${n.n} te derriba. Quedas adolorido y pierdes $${l}.`}
+  if(res==='loss'){addMedicalAilment('golpe',48,'pelea callejera');addMedicalAilment('hematoma',42,'pelea callejera');const l=Math.min(S.m,20);S.m-=l;H('g',-4);tumble(pl,3);news('Alguien perdió una pelea en la calle.');return txt||`${n.n} te derriba. Quedas adolorido y pierdes $${l}.`}
   return txt||'Te retiras del combate.'}
 function cqcAction(act){
   if(typeof COMBAT!=='undefined'){

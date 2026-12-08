@@ -7,7 +7,7 @@ const MISSIONS={
     requirements:{minChapter:1,flags:[],notFlags:[]},
     minClues:1,
     clues:{
-      casera:'Doña Lourdes alquila cuartos por $60 la semana en Casa de cuartos, pero no perdona retrasos.',
+      casera:'Doña Lourdes alquila cuartos por $45 la semana en Casa de cuartos, pero no perdona retrasos.',
       rosa:'Doña Rosa te explicó cómo sobrevive Barrio Sur entre apagones, fiado y cuotas.',
       rented:'Ya conseguiste techo alquilando tu propio cuarto en Barrio Sur.'
     },
@@ -243,7 +243,7 @@ const MD={
       }
     }
     if(n.n==='Doña Lourdes, casera'&&c.active.ch1_llegada&&!c.active.ch1_llegada.clues.includes('casera')){
-      ops.push(['🔎 [Llegada a Cero] Preguntar por condiciones de alquiler',()=>{this.clue('ch1_llegada','casera');return 'Doña Lourdes ajusta sus lentes: «Son $60 la semana puntual. Si te atrasas cambio el candado, así funciona Barrio Sur.»'}]);
+      ops.push(['🔎 [Llegada a Cero] Preguntar por condiciones de alquiler',()=>{this.clue('ch1_llegada','casera');return 'Doña Lourdes ajusta sus lentes: «Son $45 la semana puntual. Si te atrasas cambio el candado, así funciona Barrio Sur.»'}]);
     }
     // 2. Un favor pendiente (Chino + Yeyo)
     if(n.n==='Chino, mecánico'){

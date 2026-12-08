@@ -1,19 +1,39 @@
 // ISLA CERO — 03: Salud, Policía, Empeño, Delitos, Red CERO, UBOX, Educación, Apuestas y Ayuntamiento
 // ---------- Sistema Sanitario y Policial (Roleplay) ----------
 function treatBotica(field,val,cost,txt){const c=p(cost);
-  if(field==='inj'&&!S.inj)return 'Doña Milagros te revisa: «No tienes golpes, mi hijo, estás entero.»';
-  if(field==='ill'&&!S.ill)return 'Doña Milagros te toca la frente: «No tienes fiebre ni empacho.»';
+  ensureMedical();
+  if(field==='inj'&&val==='fractura')return 'Doña Milagros mira el brazo: «Una fractura necesita rayos X. Ve a Emergencias.»';
+  if(field==='inj'&&!S.inj)return 'Doña Milagros te revisa: «No tienes lesiones que ella pueda tratar aquí.»';
+  if(field==='ill'&&!S.ill)return 'Doña Milagros te toca la frente: «No tienes ningún padecimiento activo ahora.»';
   const trust=R('Doña Milagros')>=6||S.hon.g>=10;
   if(S.m>=c)S.m-=c;else if(!trust)return `Cuesta $${c}. Gánate la confianza del barrio o trae efectivo.`;
   else txt='No tienes efectivo, pero Doña Milagros te atiende igual: «Primero la salud, después cuadramos.» '+txt;
-  if(field==='inj'){S.inj=S.inj==='fractura'?'golpe':'';S.hp=Math.min(100,S.hp+30)}
-  else{S.ill='';S.hp=Math.min(100,S.hp+22);S.e=Math.min(100,S.e+12)}
+  if(field==='inj'){
+    ['rasguno','hematoma','golpe'].forEach(k=>removeMedicalAilment(k));
+    S.hp=Math.min(100,S.hp+30);
+  }else{
+    const targets={
+      fiebre:['fiebre_tropical','gripe_tropical','tos_seca'],
+      intox:['intoxicacion_alimentaria','intoxicacion_alcohol','deshidratacion'],
+      ameba:['ameba','intoxicacion_alimentaria','deshidratacion']
+    }[val]||[val];
+    targets.forEach(k=>removeMedicalAilment(k));
+    S.hp=Math.min(100,S.hp+22);S.e=Math.min(100,S.e+12);
+  }
+  S.medical.history.unshift({d:S.d||1,t:`Atendida en botica: ${val||field}`,source:'Doña Milagros'});
+  S.medical.history=S.medical.history.slice(0,30);
+  syncLegacyMedical();
   addR('Doña Milagros',3);H('g',1);adv(15);return txt}
 function treatClinic(){const hasIns=S.ins>=S.d,base=hasIns?8:p(55+(BLK?15:0));
-  if(!S.inj&&!S.ill&&S.hp>=95)return 'Dra. Salcedo: «Está sano. Pero igual le cobro $15 si quiere una constancia.»';
+  ensureMedical();
+  if(!Object.keys(S.medical.ailments).length&&S.hp>=95)return 'Dra. Salcedo: «Está sano. Pero igual le cobro $15 si quiere una constancia.»';
   let payNote='';if(S.m>=base){S.m-=base;payNote=`Pagaste $${base}.`}else{S.medBill+=base;payNote=`Sin efectivo: $${base} sumados a tu factura médica (total $${S.medBill}).`}
-  S.inj='';S.ill='';S.hp=100;S.e=Math.max(S.e,75);adv(25);
-  return `Clínica Consorcio Cero — Recibo:\n• Consulta + tratamiento certificado\n${BLK&&!hasIns?'• Recargo planta eléctrica de emergencia: +$15\n':''}${hasIns?'• Cobertura Seguro Médico Cero aplicada\n':''}${payNote}\nSales curado al 100%.`}
+  const summary=medAilmentSummary();
+  S.medical.ailments={};syncLegacyMedical();S.hp=100;S.e=Math.max(S.e,75);
+  S.medical.history.unshift({d:S.d||1,t:`Tratamiento hospitalario: ${summary}`,source:'Clínica Consorcio Cero'});
+  S.medical.history=S.medical.history.slice(0,30);
+  adv(25);
+  return `Clínica Consorcio Cero — Recibo:\n• Diagnóstico: ${summary}\n• Consulta + tratamiento certificado\n${BLK&&!hasIns?'• Recargo planta eléctrica de emergencia: +$15\n':''}${hasIns?'• Cobertura Seguro Médico Cero aplicada\n':''}${payNote}\nSales estabilizado al 100%.`}
 function buyIns(){if(S.ins>=S.d)return `Tu Seguro Médico Cero ya cubre hasta el día ${S.ins}.`;if(S.m<45)return 'El Seguro Médico Cero semanal cuesta $45.';S.m-=45;S.ins=S.d+7;H('k',3);news('Contrataste Seguro Médico Consorcio Cero.');return `Seguro Médico activo hasta el día ${S.ins}. Emergencias y consultas a $8.`}
 function payMedBill(){if(!S.medBill)return 'No debes nada a la Clínica.';const c=Math.min(S.m,S.medBill);if(c<=0)return 'No tienes efectivo para abonar.';S.m-=c;S.medBill-=c;H('k',2);return S.medBill?`Abonas $${c} a tu factura médica. Restan $${S.medBill}.`:'¡Factura médica saldada!'}
 function buyLicense(k,cost,okTxt){if(S[k])return 'Ya tienes ese documento.';if(S.m<cost)return `Necesitas $${cost}.`;S.m-=cost;S[k]=1;H('p',3);H('m',2);news(`Tramitaste tu documentación oficial en Comisaría.`);return okTxt}
@@ -251,7 +271,7 @@ function workBank(){const h=S.t/60;if(h<7.5||h>18)return 'El Banco atiende turno
   if(!acc.ok)return `Requisito: ${acc.reason}`;
   if(!S.idDoc||S.wanted||S.charges.length)return 'El Banco exige Cédula Insular y expediente policial limpio.';
   if(S.y<55)return 'Higiene mínima 55% para atención bancaria.';if(S.e<26)return 'Estás agotado.';
-  const pay=Math.round(96*eduMult('adm')*acc.payFactor)+10;S.m+=pay;S.e=Math.max(0,S.e-22);S.y=Math.max(0,S.y-6);S.shifts++;H('m',4);H('k',2);
+  const pay=Math.round(24*eduMult('adm')*acc.payFactor)+3;S.m+=pay;S.e=Math.max(0,S.e-22);S.y=Math.max(0,S.y-6);S.shifts++;H('m',4);H('k',2);
   if(typeof HUELLA!=='undefined')HUELLA.practice('adm','work_bank',{diff:3,tool:1});
   if(typeof EDU!=='undefined')EDU.recordWorkExp('adm',1);
   adv(240,'work');checkCh();
@@ -260,7 +280,7 @@ function workSysCorp(){const h=S.t/60;if(h<7||h>19)return 'Turnos de Sistemas de
   const acc=typeof EDU!=='undefined'?EDU.checkJobAccess('inf',3,55,true):{ok:!!(S.edu.courses.prog&&(S.edu.lvl||0)>=1),payFactor:1,reason:'Requisito: Informática + Bachillerato.'};
   if(!acc.ok)return `Requisito: ${acc.reason}`;
   if(S.y<50)return 'Higiene mínima 50%.';if(S.e<26)return 'Estás agotado.';
-  const pay=Math.round(104*eduMult('inf')*acc.payFactor)+(S.idDoc&&!S.wanted?10:0);S.m+=pay;S.e=Math.max(0,S.e-22);S.y=Math.max(0,S.y-6);S.shifts++;H('k',4);H('m',3);
+  const pay=Math.round(26*eduMult('inf')*acc.payFactor)+(S.idDoc&&!S.wanted?3:0);S.m+=pay;S.e=Math.max(0,S.e-22);S.y=Math.max(0,S.y-6);S.shifts++;H('k',4);H('m',3);
   if(typeof HUELLA!=='undefined')HUELLA.practice('inf','work_syscorp',{diff:3,tool:1});
   if(typeof EDU!=='undefined')EDU.recordWorkExp('inf',1);
   adv(240,'work');checkCh();
@@ -269,7 +289,7 @@ function workTechGrid(){const h=S.t/60;if(h<6||h>20)return 'Turnos técnicos de 
   const acc=typeof EDU!=='undefined'?EDU.checkJobAccess('elec',3,45,false):{ok:!!S.edu.courses.elec,payFactor:1,reason:'Requisito: Electricidad y Redes.'};
   if(!acc.ok)return `Requisito: ${acc.reason}`;
   if(S.e<26)return 'Estás agotado.';
-  const pay=Math.round(88*eduMult('elec')*acc.payFactor)+(S.idDoc&&!S.wanted?10:0);S.m+=pay;S.e=Math.max(0,S.e-24);S.y=Math.max(0,S.y-12);S.shifts++;H('g',3);H('k',2);
+  const pay=Math.round(22*eduMult('elec')*acc.payFactor)+(S.idDoc&&!S.wanted?3:0);S.m+=pay;S.e=Math.max(0,S.e-24);S.y=Math.max(0,S.y-12);S.shifts++;H('g',3);H('k',2);
   if(typeof HUELLA!=='undefined')HUELLA.practice('elec','work_grid',{diff:3,tool:1});
   if(typeof EDU!=='undefined')EDU.recordWorkExp('elec',1);
   if(typeof INFO_GOV!=='undefined'){INFO_GOV.grantRole('Jugador','ceroenergia','tecnico');INFO_GOV.grantRole('Jugador','ceroagua','tecnico')}
@@ -279,7 +299,7 @@ function workCasino(){const h=S.t/60;if(h<10||h>23.5)return 'El Casino opera tur
   const acc=typeof EDU!=='undefined'?EDU.checkJobAccess('hosp',3,45,false):{ok:!!S.edu.courses.hosp,payFactor:1,reason:'Requisito: Hotelería e Idiomas.'};
   if(!acc.ok)return `Requisito: ${acc.reason}`;
   if(S.y<50&&S.outfit!==2)return 'Código VIP: higiene ≥ 50% o ropa Ejecutivo Negro.';if(S.e<24)return 'Estás agotado.';
-  const tip=Math.round(10+Math.random()*22),pay=Math.round(92*eduMult('hosp')*acc.payFactor)+tip;S.m+=pay;S.e=Math.max(0,S.e-20);S.y=Math.max(0,S.y-8);S.shifts++;H('m',3);
+  const tip=Math.round(1+Math.random()*2),pay=Math.round(24*eduMult('hosp')*acc.payFactor)+tip;S.m+=pay;S.e=Math.max(0,S.e-20);S.y=Math.max(0,S.y-8);S.shifts++;H('m',3);
   if(typeof HUELLA!=='undefined')HUELLA.practice('com','work_casino',{diff:3});
   if(typeof EDU!=='undefined')EDU.recordWorkExp('hosp',1);
   adv(240,'work');checkCh();
@@ -291,7 +311,7 @@ function muniAid(){if(S.st.aidD&&S.d-S.st.aidD<3)return `Ya cobraste ayuda socia
 function workMuni(corrupt){const h=S.t/60;if(h<8||h>18)return 'El Ayuntamiento atiende turnos de 8:00 a 18:00.';
   if((S.edu.lvl||0)<1||!S.idDoc)return 'Requisito: Bachillerato (Instituto Técnico Cero) y Cédula Insular.';
   if(S.y<45)return 'Higiene mínima 45% para representar al Ayuntamiento.';if(S.e<25)return 'Estás agotado.';
-  const pay=Math.round((corrupt?118:86)*eduMult());S.m+=pay;S.e=Math.max(0,S.e-22);S.y=Math.max(0,S.y-8);S.shifts++;if(typeof INFO_GOV!=='undefined')INFO_GOV.grantRole('Jugador','municipio','inspector');adv(240,'work');checkCh();
+  const pay=Math.round((corrupt?30:22)*eduMult());S.m+=pay;S.e=Math.max(0,S.e-22);S.y=Math.max(0,S.y-8);S.shifts++;if(typeof INFO_GOV!=='undefined')INFO_GOV.grantRole('Jugador','municipio','inspector');adv(240,'work');checkCh();
   if(corrupt){H('g',-6);H('k',4);H('c',3);news('Comerciantes denuncian cobros irregulares de inspectores municipales.');return `💰 Turno de Inspector «flexible»: cobraste peajes en comercios (+$${pay}, -6 Barrio).`}
   H('g',5);H('m',3);return `🏛️ Turno de Inspector Municipal honesto completado: +$${pay} (+5 Barrio, +3 Comerciantes).`}
 function mayorDeal(kind){
@@ -301,8 +321,10 @@ function mayorDeal(kind){
   if(kind==='sell'){if(!S.st.muniDocs||S.st.muniSold)return 'No tienes expediente municipal nuevo que negociar.';S.st.muniSold=1;S.m+=220;H('k',10);H('g',-15);news('Una investigación sobre desvíos del Ayuntamiento fue archivada súbitamente.');return 'Don Aurelio quema tus fotos en el cenicero y te pasa $220 en efectivo: «Sabía que eras inteligente.»'}
   return ''}
 function utilDlg(flId){const fid=flId||(upFloor&&upFloor.id)||'cuarto_p2',isVip=fid==='apto_ciudad',pw=homePower(fid),wa=hasWater(isVip?'ciudad':'barrio',true),nt=homeNet(fid);
+  ensureWaterState();
   const lb=v=>v==='legal'?'✅ Legal (CERO)':v==='ilegal'?'⚠️ Ilegal (riesgo multa)':'❌ Desconectado';
-  const body=`Servicios de tu vivienda (${fid==='apto_ciudad'?'Apartamento VIP':fid==='casa_barrio'?'Casa Propia Barrio Sur':'Cuarto alquilado'}):\n• ⚡ Luz: ${isVip?'VIP 24/7':lb(S.util.luz)} ${S.util.inv?'+ 🔋 Inversor':''} → ${pw?'Activa':'SIN LUZ'}\n• 💧 Agua: ${isVip?'VIP 24/7':lb(S.util.agua)} ${S.util.tinaco?'+ 🛢️ Tinaco':''} → ${wa?'Activa':'SIN AGUA'}\n• 📡 Internet: ${isVip?'Fibra VIP':lb(S.util.net)} ${S.util.fibra?'+ 🚀 Fibra':''} → ${nt?'En línea':'Sin red'}`;
+  const ws=S.water.storage;
+  const body=`Servicios de tu vivienda (${fid==='apto_ciudad'?'Apartamento VIP':fid==='casa_barrio'?'Casa Propia Barrio Sur':'Cuarto alquilado'}):\n• ⚡ Luz: ${isVip?'VIP 24/7':lb(S.util.luz)} ${S.util.inv?'+ 🔋 Inversor':''} → ${pw?'Activa':'SIN LUZ'}\n• 💧 Agua: ${isVip?'VIP 24/7':lb(S.util.agua)} ${S.util.tinaco?'+ 🛢️ Tinaco 450L':''} → ${wa?'Activa':'SIN AGUA'}\n• 💧 Almacenamiento: Tinaco ${ws.tinacoLevel||0}/${ws.tinacoCapacity||450}L · Cisterna ${ws.cisternaLevel||0}/${ws.cisternaCapacity||1000}L · Agua potable ${ws.potable||0}L\n• 📡 Internet: ${isVip?'Fibra VIP':lb(S.util.net)} ${S.util.fibra?'+ 🚀 Fibra':''} → ${nt?'En línea':'Sin red'}`;
   const html=`<div class="card"><h4><span>🔌 Conexiones del Hogar</span><span>${isVip?'VIP 24/7':pw&&wa?'OK':'⚠️ Corte activo'}</span></h4><div class="kv">`
     +`<div class="kvi"><small>⚡ Luz</small><strong>${pw?'🟢 Con luz':'🔴 Sin luz'}</strong></div>`
     +`<div class="kvi"><small>💧 Agua</small><strong>${wa?'🟢 Con agua':'🔴 Sin agua'}</strong></div>`
@@ -317,14 +339,16 @@ function utilDlg(flId){const fid=flId||(upFloor&&upFloor.id)||'cuarto_p2',isVip=
       if(S.util.net!=='legal')ops.push(['📡 Contratar Internet Cero-Net ($25 · trabajo remoto)',()=>{if(S.m<25)return 'Necesitas $25.';S.m-=25;S.util.net='legal';H('k',2);utilDlg(fid);return ''}]);
       if(S.util.net!=='ilegal')ops.push(['📡 Piratear Wi-Fi del vecino ($10 · riesgo)',()=>{if(S.m<10)return 'Necesitas $10.';S.m-=10;S.util.net='ilegal';H('c',2);utilDlg(fid);return ''}]);
       if(!S.util.inv)ops.push(['🔋 Instalar Inversor con Baterías ($140 · inmune a apagones)',()=>{if(S.m<140)return 'Necesitas $140.';S.m-=140;S.util.inv=1;toast('🔋 Inversor instalado: inmune a apagones de Barrio Sur.');utilDlg(fid);return ''}]);
-      if(!S.util.tinaco)ops.push(['🛢️ Instalar Tinaco / Cisterna ($90 · inmune a escasez)',()=>{if(S.m<90)return 'Necesitas $90.';S.m-=90;S.util.tinaco=1;toast('🛢️ Cisterna instalada: agua garantizada en casa.');utilDlg(fid);return ''}]);
+      if(!S.util.tinaco)ops.push(['🛢️ Instalar Tinaco de 450L ($180 · reserva doméstica)',()=>{ensureWaterState();if(S.m<180)return 'Necesitas $180.';S.m-=180;S.util.tinaco=1;S.water.storage.tinaco=1;S.water.storage.tinacoLevel=450;S.util.agua='legal';toast('🛢️ Tinaco instalado y lleno: reserva para 450 litros.');utilDlg(fid);return ''}]);
+      if(!S.water.storage.cisterna)ops.push(['🚰 Instalar Cisterna de 1000L ($500 · alta reserva)',()=>{ensureWaterState();if(S.m<500)return 'Necesitas $500.';S.m-=500;S.water.storage.cisterna=1;S.water.storage.cisternaLevel=1000;S.util.agua='legal';toast('🚰 Cisterna instalada y llena: reserva para 1000 litros.');utilDlg(fid);return ''}]);
+      if(S.util.tinaco&&S.water.storage.tinacoLevel<S.water.storage.tinacoCapacity)ops.push(['💧 Llenar Tinaco desde la red ($8)',()=>{ensureWaterState();if(!hasWater(fid==='apto_ciudad'?'ciudad':'barrio',true))return 'No hay presión disponible para llenar el tinaco.';if(S.m<8)return 'Necesitas $8.';S.m-=8;S.water.storage.tinacoLevel=S.water.storage.tinacoCapacity;S.water.storage.potable=Math.max(S.water.storage.potable||0,S.water.storage.tinacoLevel);toast('💧 Tinaco llenado con agua de red.');utilDlg(fid);return ''}]);
       if(!S.util.fibra)ops.push(['🚀 Mejorar a Fibra Óptica ($60 · +$12 remoto + estable)',()=>{if(S.m<60)return 'Necesitas $60.';S.m-=60;S.util.fibra=1;S.util.net='legal';toast('🚀 Fibra óptica instalada.');utilDlg(fid);return ''}]);
       if(!S.util.cama)ops.push(['🛏️ Comprar Colchón Ortopédico ($120 · +25 salud al dormir)',()=>{if(S.m<120)return 'Necesitas $120.';S.m-=120;S.util.cama=1;toast('🛏️ Colchón ortopédico instalado.');utilDlg(fid);return ''}]);
     }
     return ops}};
   show(o,body,html)}
 function remoteWork(flId){const fid=flId||(upFloor&&upFloor.id)||'cuarto_p2';
-  if(fid==='cuarto_p2'&&S.rent<S.d)return '🔒 Primero debes alquilar el cuarto ($60 / 7 días) en la recepción de Casa de Cuartos para usar el escritorio.';
+  if(fid==='cuarto_p2'&&S.rent<S.d)return '🔒 Primero debes alquilar el cuarto ($45 / 7 días) en la recepción de Casa de Cuartos para usar el escritorio.';
   const hasLaptop=S.inv.includes('laptop')||(S.appliances&&S.appliances.laptop)||(fid==='apto_ciudad');
   if(!hasLaptop)return '💻 Necesitas comprar un Portátil CeroBook ($165 en CeroShop online o Empeño El Gato) para hacer trabajo remoto.';
   if(!homePower(fid))return '⚡ No hay luz en tu vivienda para encender la computadora.';

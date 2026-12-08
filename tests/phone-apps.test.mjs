@@ -17,7 +17,8 @@ test('browser sections open distinct pages and use current game state', () => {
     idDoc: 1, lic: 0, perm: 0, ins: 0
   };
   const context = createContext({
-    S, PM: 1, pl: { x: 0, z: 0 }, SEC_LABELS: { b: 'Barrio Sur' },
+    S, PM: 1, ITEMS: { fritura: { c: 1.5 }, plato_criollo: { c: 5 } },
+    pl: { x: 0, z: 0 }, SEC_LABELS: { b: 'Barrio Sur' },
     usePhoneContent: () => true, show: (o, m, html) => { view = { o, m, html }; },
     esc: s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'),
     p: n => n, phoneMapPlace: () => ({ n: 'Taller' }), sectorAt: () => 'b',

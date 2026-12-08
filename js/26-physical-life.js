@@ -1348,12 +1348,12 @@ const PHYS={
       });
     }
     // 4. Préstamos, deudas, alquiler y facturas
-    if((S.debt||0)>0)items.push({cat:'finanzas',prio:((today-1)%7===4)?10:7,day:today,time:'Viernes',title:`💳 Deuda inicial con Mikey ($${S.debt})`,detail:`Abono semanal $40 (llevas $${S.paidW||0})`});
+    if((S.debt||0)>0)items.push({cat:'finanzas',prio:((today-1)%7===4)?10:7,day:today,time:'Viernes',title:`💳 Deuda inicial con Mikey ($${S.debt})`,detail:`Abono semanal $20 (llevas $${S.paidW||0})`});
     (ph.loans||[]).filter(l=>l.status==='activo'||l.status==='mora').forEach(l=>{
       const left=l.dueDay-today;
       items.push({cat:'finanzas',prio:left<=1?10:7,day:l.dueDay,time:left<=0?'¡VENCIDO!':`En ${left}d (Día ${l.dueDay})`,title:`💳 Préstamo ${l.lender}: $${l.remaining}`,detail:l.status==='mora'?'En mora: paga cuanto antes':`Tipo: ${l.kind}`});
     });
-    if(S.rent>0&&S.rent-today<=2)items.push({cat:'vivienda',prio:8,day:S.rent,time:`Día ${S.rent}`,title:'🏠 Vencimiento alquiler de cuarto',detail:S.rent<today?'Alquiler vencido ($60)':'Renueva por $60'});
+    if(S.rent>0&&S.rent-today<=2)items.push({cat:'vivienda',prio:8,day:S.rent,time:`Día ${S.rent}`,title:'🏠 Vencimiento alquiler de cuarto',detail:S.rent<today?'Alquiler vencido ($45)':'Renueva por $45'});
     if((S.bill||0)>0)items.push({cat:'finanzas',prio:7,day:today,time:'Pendiente',title:`⚡ Recibo Consorcio Cero ($${S.bill})`,detail:'Págalo en la app Internet/Servicios'});
     // 5. Pedidos y trámites con fecha
     (ph.onlineOrders||[]).filter(o=>!o.delivered&&o.status!=='cancelado').forEach(o=>{

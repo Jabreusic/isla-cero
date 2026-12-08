@@ -1,7 +1,7 @@
 // ISLA CERO — 05: 53 NPCs ambientales, bahías, tráfico, semáforos, ciudad procedural, hitos y props
 // ---------- Barrio denso: casas, cables, regueros, vida ----------
 const AM=[{t:'sit',x:-6.3,z:-16,c:'#8338ec',fx:1,say:'¡Cierro! Dominó.',night:1},{t:'sit',x:-3.9,z:-16,c:'#fb5607',fx:-1,say:'Tú siempre haces trampa.',night:1},{t:'sit',x:5.2,z:14,c:'#ff006e',fx:-1,say:'¿Y la luz, otra vez?'},{t:'sit',x:5.2,z:21,c:'#3a86ff',fx:-1,say:'Ta caro todo, compadre.'},{t:'stand',x:-5.4,z:20,c:'#ffbe0b',fx:1,say:'Esa ropa no se seca nunca.'},{t:'cart',x:-20,z:1.2,pts:[[-20,1.2],[20,-1.2]],sp:.7,int:240,c:'#06d6a0',say:'¡Frío frío, hay fría!'},{t:'kid',x:10,z:-18,pts:[[8,-18],[14,-17],[10,-20.5]],sp:2,int:30,c:'#ffd166',say:'¡Pásala!'},{t:'stand',x:13,z:-25.2,c:'#d00000',fx:-1,say:'¡Hoy sale el 27, mi amor!',clerk:1,h0:8,h1:20},{t:'stand',x:-20.7,z:-22,c:'#14213d',fx:1,say:'Aquí se resuelve todo, mano.',night:1},{t:'stand',x:-20.2,z:-19.5,c:'#ef233c',fx:-1,say:'Ssst... ¿qué buscas?',night:1},{t:'sit',x:20.3,z:22,c:'#4361ee',fx:1,say:'Esta calle no sale en el mapa.',night:1},{t:'dog',x:-6,z:6,pts:[[-6,6],[-9,18],[6,10],[-2,-12],[-8,-4]],sp:1.4,int:45,c:'#a47148',night:1},
-{t:'stand',x:-10.3,z:9.4,c:'#b56576',fx:-1,say:'Alquiler puntual: $60 la semana.',clerk:1,h0:6,h1:22},
+{t:'stand',x:-10.3,z:9.4,c:'#b56576',fx:-1,say:'Alquiler puntual: $45 la semana.',clerk:1,h0:6,h1:22},
 {t:'stand',x:-12.4,z:-23.7,c:'#f77f00',fx:1,say:'¡Hay mangú caliente y fría!',clerk:1,h0:6,h1:23},
 {t:'stand',x:13,z:12.2,c:'#0096c7',fx:1,say:'Tres pesos y agua tibia.',clerk:1,h0:5.5,h1:22},
 {t:'stand',x:-15,z:-90.6,c:'#1e3a8a',fx:1,say:'Consorcio Cero: un futuro mejor.',clerk:1,h0:7,h1:19},

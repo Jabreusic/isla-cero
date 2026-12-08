@@ -6,12 +6,12 @@ const EDU_MODALITIES={
 };
 
 const ACAD_PROGRAMS={
-  acad_basica:{id:'acad_basica',n:'Educación Básica Acelerada',lvlTarget:0,setsBasic:1,inst:'Instituto Técnico Cero',classes:6,tuition:40,materials:15,minAtt:65,minTheory:45,req:null,onlineOk:1,multDesc:'Base escolar obligatoria para Bachillerato',desc:'Lectura técnica, aritmética aplicada y formación ciudadana (6 sesiones · ~2 semanas).'},
-  acad_bach:{id:'acad_bach',n:'Bachillerato General',lvlTarget:1,inst:'Instituto Técnico Cero',classes:10,tuition:95,materials:35,minAtt:70,minTheory:55,req:'basic',onlineOk:1,multDesc:'+15% salario formal y acceso a estudios superiores',desc:'Ciencias, economía insular, redacción y preparación técnica (10 sesiones · ~3 semanas).'},
-  acad_tec:{id:'acad_tec',n:'Formación Técnica Superior',lvlTarget:2,inst:'Instituto Técnico Cero',classes:12,tuition:180,materials:60,minAtt:70,minTheory:60,req:'lvl1',onlineOk:0,multDesc:'+30% salario formal y puestos de supervisión',desc:'Gestión operativa, calidad técnica y supervisión de proyectos (12 sesiones · ~4 semanas).'},
-  acad_uni:{id:'acad_uni',n:'Carrera Universitaria (Lic./Ing.)',lvlTarget:3,inst:'Facultad Universitaria Cero',classes:18,tuition:380,materials:110,minAtt:72,minTheory:65,req:'lvl1_id',onlineOk:0,multDesc:'+48% salario profesional, dirección y licencias',desc:'Formación universitaria completa con parciales y tesis práctica (18 sesiones · ~6 semanas).'},
-  acad_esp:{id:'acad_esp',n:'Especialización Profesional',lvlTarget:4,inst:'Facultad Universitaria Cero',classes:8,tuition:290,materials:80,minAtt:75,minTheory:72,req:'lvl3',onlineOk:1,multDesc:'+62% salario y acceso a consultoría especializada',desc:'Profundización sectorial en gestión pública, energía o negocios (8 sesiones · ~2.5 semanas).'},
-  acad_maestria:{id:'acad_maestria',n:'Maestría en Gestión e Infraestructura',lvlTarget:5,inst:'Facultad Universitaria Cero',classes:12,tuition:520,materials:140,minAtt:75,minTheory:78,req:'lvl3',onlineOk:0,multDesc:'+80% salario, máxima reputación institucional',desc:'Posgrado superior en liderazgo, economía insular y proyectos (12 sesiones · ~4 semanas).'}
+  acad_basica:{id:'acad_basica',n:'Educación Básica Acelerada',lvlTarget:0,setsBasic:1,inst:'Instituto Técnico Cero',classes:6,tuition:10,materials:5,minAtt:65,minTheory:45,req:null,onlineOk:1,multDesc:'Base escolar obligatoria para Bachillerato',desc:'Lectura técnica, aritmética aplicada y formación ciudadana (6 sesiones · ~2 semanas).'},
+  acad_bach:{id:'acad_bach',n:'Bachillerato General',lvlTarget:1,inst:'Instituto Técnico Cero',classes:10,tuition:25,materials:8,minAtt:70,minTheory:55,req:'basic',onlineOk:1,multDesc:'+15% salario formal y acceso a estudios superiores',desc:'Ciencias, economía insular, redacción y preparación técnica (10 sesiones · ~3 semanas).'},
+  acad_tec:{id:'acad_tec',n:'Formación Técnica Superior',lvlTarget:2,inst:'Instituto Técnico Cero',classes:12,tuition:55,materials:15,minAtt:70,minTheory:60,req:'lvl1',onlineOk:0,multDesc:'+30% salario formal y puestos de supervisión',desc:'Gestión operativa, calidad técnica y supervisión de proyectos (12 sesiones · ~4 semanas).'},
+  acad_uni:{id:'acad_uni',n:'Carrera Universitaria (Lic./Ing.)',lvlTarget:3,inst:'Facultad Universitaria Cero',classes:18,tuition:140,materials:35,minAtt:72,minTheory:65,req:'lvl1_id',onlineOk:0,multDesc:'+48% salario profesional, dirección y licencias',desc:'Formación universitaria completa con parciales y tesis práctica (18 sesiones · ~6 semanas).'},
+  acad_esp:{id:'acad_esp',n:'Especialización Profesional',lvlTarget:4,inst:'Facultad Universitaria Cero',classes:8,tuition:110,materials:30,minAtt:75,minTheory:72,req:'lvl3',onlineOk:1,multDesc:'+62% salario y acceso a consultoría especializada',desc:'Profundización sectorial en gestión pública, energía o negocios (8 sesiones · ~2.5 semanas).'},
+  acad_maestria:{id:'acad_maestria',n:'Maestría en Gestión e Infraestructura',lvlTarget:5,inst:'Facultad Universitaria Cero',classes:12,tuition:200,materials:50,minAtt:75,minTheory:78,req:'lvl3',onlineOk:0,multDesc:'+80% salario, máxima reputación institucional',desc:'Posgrado superior en liderazgo, economía insular y proyectos (12 sesiones · ~4 semanas).'}
 };
 
 const CERT_TRADES={
@@ -30,11 +30,11 @@ const CERT_TRADES={
 
 const CERT_TIERS=[
   null,
-  {tier:1,n:'Principiante',classes:2,tuition:45,materials:15,minPrac:5,minTheory:35,reqBach:0,desc:'Fundamentos teóricos y prácticas iniciales guiadas'},
-  {tier:2,n:'Auxiliar',classes:3,tuition:75,materials:25,minPrac:18,minTheory:50,reqBach:0,desc:'Mantenimiento sencillo y asistencia técnica supervisada'},
-  {tier:3,n:'Técnico',classes:4,tuition:120,materials:40,minPrac:35,minTheory:62,reqBach:0,desc:'Reparaciones generales y habilitación laboral oficial'},
-  {tier:4,n:'Profesional Certificado',classes:5,tuition:185,materials:55,minPrac:58,minTheory:74,reqBach:1,desc:'Reparaciones especializadas, contratos y salario superior'},
-  {tier:5,n:'Especialista',classes:6,tuition:260,materials:75,minPrac:85,minTheory:85,reqBach:1,desc:'Diagnóstico avanzado, docencia y trabajos complejos'}
+  {tier:1,n:'Principiante',classes:2,tuition:10,materials:5,minPrac:5,minTheory:35,reqBach:0,desc:'Fundamentos teóricos y prácticas iniciales guiadas'},
+  {tier:2,n:'Auxiliar',classes:3,tuition:20,materials:8,minPrac:18,minTheory:50,reqBach:0,desc:'Mantenimiento sencillo y asistencia técnica supervisada'},
+  {tier:3,n:'Técnico',classes:4,tuition:35,materials:10,minPrac:35,minTheory:62,reqBach:0,desc:'Reparaciones generales y habilitación laboral oficial'},
+  {tier:4,n:'Profesional Certificado',classes:5,tuition:55,materials:15,minPrac:58,minTheory:74,reqBach:1,desc:'Reparaciones especializadas, contratos y salario superior'},
+  {tier:5,n:'Especialista',classes:6,tuition:80,materials:20,minPrac:85,minTheory:85,reqBach:1,desc:'Diagnóstico avanzado, docencia y trabajos complejos'}
 ];
 
 const EDU_QUESTIONS={

@@ -135,10 +135,10 @@ const TRANSIT_STOPS=[
 ];
 function takeTransit(destId,mode){
   const st=TRANSIT_STOPS.find(s=>s.id===destId);if(!st)return 'Parada inválida.';
-  const cfg={guagua:{cost:3,mins:20,lb:'🚌 Guagua Pública'},concho:{cost:6,mins:12,lb:'🚗 Carro Público (Concho)'},moto:{cost:10,mins:7,lb:'🛵 Motoconcho'}}[mode];
+  const cfg={guagua:{cost:.5,mins:20,lb:'🚌 Guagua Pública'},concho:{cost:1,mins:12,lb:'🚗 Carro Público (Concho)'},moto:{cost:1.5,mins:7,lb:'🛵 Motoconcho'}}[mode];
   if(!cfg)return 'Transporte inválido.';
   const isExp=!['barrio','ciudad','puerto','playa'].includes(destId);
-  const cost=cfg.cost+(isExp?2:0);
+  const cost=cfg.cost+(isExp ? .5 : 0);
   const mins=cfg.mins+(isExp?6:0);
   if(S.m<cost)return `Necesitas $${cost} para tomar ${cfg.lb}.`;
   S.m-=cost;adv(mins);if(upFloor){upFloor=null;retPos=null}
@@ -149,13 +149,13 @@ function takeTransit(destId,mode){
 function transitDlg(mode){
   const curD=distAt(pl.x,pl.z);
   const m=mode||'guagua';
-  const cfg={guagua:{cost:3,mins:20,lb:'🚌 Guagua'},concho:{cost:6,mins:12,lb:'🚗 Concho'},moto:{cost:10,mins:7,lb:'🛵 Motoconcho'}}[m];
+  const cfg={guagua:{cost:.5,mins:20,lb:'🚌 Guagua'},concho:{cost:1,mins:12,lb:'🚗 Concho'},moto:{cost:1.5,mins:7,lb:'🛵 Motoconcho'}}[m];
   const dests=TRANSIT_STOPS.filter(s=>s.id!==curD);
-  const body=`🚌 TRANSPORTE PÚBLICO REGIONAL DE ISLA CERO\nEstás en: ${(DINFO[curD]&&DINFO[curD].n)||curD} · Efectivo: $${S.m}\nModo actual: ${cfg.lb} ($${cfg.cost} núcleo / $${cfg.cost+2} expansión)`;
+  const body=`🚌 TRANSPORTE PÚBLICO REGIONAL DE ISLA CERO\nEstás en: ${(DINFO[curD]&&DINFO[curD].n)||curD} · Efectivo: $${S.m}\nModo actual: ${cfg.lb} ($${cfg.cost} núcleo / $${cfg.cost+.5} expansión)`;
   const html=`<div class="card"><h4><span>🚌 Red de Transporte Insular (10 Distritos)</span><span>💵 $${S.m}</span></h4><div style="font-size:11.5px;color:var(--mut)">Viaja entre el núcleo urbano y las 6 zonas de expansión en Guagua, Concho o Motoconcho.</div></div>`;
   show({n:'🚌 Transporte Público · Isla Cero',o:()=>[
-    ...[['guagua','🚌 Modo Guagua ($3–$5)'],['concho','🚗 Modo Concho ($6–$8)'],['moto','🛵 Modo Motoconcho ($10–$12)']].filter(t=>t[0]!==m).map(t=>[t[1],()=>{transitDlg(t[0]);return ''},'cat']),
-    ...dests.map(d=>{const isExp=!['barrio','ciudad','puerto','playa'].includes(d.id);return [`${cfg.lb} → ${d.n} ($${cfg.cost+(isExp?2:0)} · ${cfg.mins+(isExp?6:0)}m)`,()=>takeTransit(d.id,m)]})
+    ...[['guagua','🚌 Modo Guagua ($0.50–$1)'],['concho','🚗 Modo Concho ($1–$1.50)'],['moto','🛵 Modo Motoconcho ($1.50–$2)']].filter(t=>t[0]!==m).map(t=>[t[1],()=>{transitDlg(t[0]);return ''},'cat']),
+    ...dests.map(d=>{const isExp=!['barrio','ciudad','puerto','playa'].includes(d.id);return [`${cfg.lb} → ${d.n} ($${(cfg.cost+(isExp ? .5 : 0)).toFixed(2).replace(/0$/,'')} · ${cfg.mins+(isExp?6:0)}m)`,()=>takeTransit(d.id,m)]})
   ]},body,html);
 }
 
@@ -171,6 +171,7 @@ function useVice(id){
   if(it.vice==='alc'){
     S.vices.drunk=Math.min(100,(S.vices.drunk||0)+(it.drunk||25));
     S.vices.alc=Math.min(100,(S.vices.alc||0)+(it.dep||8));
+    if(S.vices.drunk>=55&&typeof addMedicalAilment==='function'&&(!S.medical||!S.medical.ailments||!S.medical.ailments.intoxicacion_alcohol))addMedicalAilment('intoxicacion_alcohol',Math.min(85,S.vices.drunk),'consumo de alcohol');
     anm(pl,'drink',2.8);
     return `${it.n} consumido (+${it.e} energía). Nivel de alcohol: ${Math.round(S.vices.drunk)}%${S.vices.drunk>=40?' ⚠️ (no conduzcas borracho)':''}.`;
   }
@@ -183,6 +184,7 @@ function viceTick(dm){
   if(!S.vices)S.vices={drunk:0,nic:0,alc:0,craving:0};
   const v=S.vices;
   if(v.drunk>0)v.drunk=Math.max(0,v.drunk-dm*.28);
+  if(v.drunk>=70&&typeof addMedicalAilment==='function'&&(!S.medical||!S.medical.ailments||!S.medical.ailments.intoxicacion_alcohol))addMedicalAilment('intoxicacion_alcohol',Math.round(v.drunk),'ebriedad prolongada');
   const dep=Math.max(v.nic||0,v.alc||0);
   if(dep>=22){
     v.craving=Math.min(100,(v.craving||0)+dm*(dep/100)*.22);

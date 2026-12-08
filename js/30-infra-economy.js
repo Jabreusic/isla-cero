@@ -196,6 +196,9 @@ var INFRA={
       };
     }
     if(!inf.playerOps)inf.playerOps={hasGen:0,genFuel:20,hasCisterna:0,cisternaWater:100,contracts:[],profit:0};
+    if(!inf.ceroDirector||typeof inf.ceroDirector!=='object'){
+      inf.ceroDirector={inited:1,activeStrategy:'beneficio',strategyUntil:0,activeEvent:null,lastDecisionDay:0,publicApproval:35,corporateProfit:0,unpopularActions:0,history:[]};
+    }
     if(!Array.isArray(inf.crises))inf.crises=[];
   },
 
@@ -740,6 +743,7 @@ var INFRA={
       ['📦 14 Recursos y Escasez',()=>{this.openInfraApp('recursos');return ''},'cat'],
       ['🚢 Puerto (Import/Export)',()=>{this.openInfraApp('puerto');return ''},'cat'],
       ['🏢 Empresas',()=>{this.openInfraApp('empresas');return ''},'cat'],
+      ['🎩 Director CERO',()=>{this.openInfraApp('director');return ''},'cat'],
       ['🛠️ Intervenir / Negocios',()=>{this.openInfraApp('operaciones');return ''},'cat']
     ];
     if(t==='resumen'){
@@ -776,6 +780,19 @@ var INFRA={
       body='Empresas públicas, privadas y mixtas que operan la infraestructura de Isla Cero.';
       html=`<div class="card"><h4><span>🏢 Registro de Empresas</span><span>${Object.keys(inf.companies).length} activas</span></h4>`
         +Object.values(inf.companies).map(c=>`<div style="font-size:11px;padding:2px 0;border-bottom:1px solid var(--bd)"><b>${esc(c.n)}</b> (${esc(c.ownership)}) · ${esc(c.sector)} · 👥${c.employees} · 🚛${c.fleet} · $${c.budget}</div>`).join('')+`</div>`;
+    }else if(t==='director'){
+      const d=inf.ceroDirector||{},ev=d.activeEvent,evInfo=ev?this.directorText(ev.type):null;
+      body=`Director Ejecutivo CERO\nEstrategia: ${d.activeStrategy==='beneficio'?'Lucro máximo':d.activeStrategy==='control'?'Estabilidad social':'Crisis controlada'}\nAprobación pública: ${d.publicApproval||0}% · Beneficio corporativo: $${d.corporateProfit||0}`;
+      html=`<div class="card"><h4><span>🎩 Director de Empresas CERO</span><span>${esc(d.publicApproval||0)}% aprobación</span></h4>`
+        +`<div class="kv"><div class="kvi"><small>Estrategia</small><strong>${esc(d.activeStrategy==='beneficio'?'Lucro máximo':d.activeStrategy==='control'?'Estabilidad social':'Crisis comercial')}</strong></div><div class="kvi"><small>Beneficio acumulado</small><strong>$${d.corporateProfit||0}</strong></div></div></div>`
+        +(ev?`<div class="card"><h4><span>${evInfo.icon} ${esc(evInfo.title)}</span><span>${ev.remaining}d restantes</span></h4><div>${esc(evInfo.text)}</div><div style="font-size:11px;color:var(--mut);margin-top:4px">Severidad ${ev.severity}/3</div></div>`:'<div class="card"><h4>🟢 Sin crisis activa</h4><div>El Director mantiene operaciones ordinarias.</div></div>')
+        +`<div class="card"><h4>Historial de decisiones</h4>${(d.history||[]).slice(0,8).map(x=>`<div style="font-size:11px;padding:2px 0;border-bottom:1px solid var(--bd)">Día ${x.d}: ${esc(x.text||x.type)}${x.days?' · '+x.days+'d':''}</div>`).join('')||'<span style="color:var(--mut)">Sin decisiones registradas.</span>'}</div>`;
+      ops.push(
+        ['💰 Estrategia: Lucro máximo',()=>{toast(this.setDirectorStrategy('beneficio'));this.openInfraApp('director');return ''}],
+        ['⚖️ Estrategia: Estabilidad social',()=>{toast(this.setDirectorStrategy('control'));this.openInfraApp('director');return ''}],
+        ['🌪️ Estrategia: Crisis comercial',()=>{toast(this.setDirectorStrategy('crisis'));this.openInfraApp('director');return ''}],
+        ['📰 Presionar al Director por suministro justo',()=>{const dd=inf.ceroDirector;dd.publicApproval=Math.min(100,(dd.publicApproval||0)+12);dd.corporateProfit=Math.max(0,(dd.corporateProfit||0)-15);if(dd.activeEvent&&dd.activeEvent.severity>1)dd.activeEvent.remaining=1;toast('Presión vecinal registrada: el Director reduce el lucro y anticipa el fin de la medida.');this.openInfraApp('director');return ''}]
+      );
     }else if(t==='operaciones'){
       const curD=typeof pl!=='undefined'&&typeof distAt==='function'?distAt(pl.x,pl.z):'barrio';
       body=`Intervención directa en ${DINFO[curD]?DINFO[curD].n:curD} · Ganancias acumuladas: $${inf.playerOps.profit}`;
@@ -791,6 +808,94 @@ var INFRA={
     ops.push(['← Volver al Teléfono',()=>{menu();return ''},'cls']);
     show({n:'🌐 Infraestructura y Redes · Isla Cero',phone:1,map:t==='redes',o:()=>ops},body,html);
     if(t==='redes')this.drawNetworkMap(this._mapLayer);
+  },
+
+  // =========================================================================
+  // FASE K-2: DIRECTOR DE EMPRESAS CERO · LUCRO Y CRISIS EMERGENTES
+  // =========================================================================
+  directorText(event){
+    const copy={
+      sequia:{title:'Sequía prolongada',icon:'🏜️',text:'CEROAGUA redujo reservas y elevó el costo de agua embotellada.'},
+      apagones:{title:'Apagones prolongados',icon:'⚡',text:'CEROENERGÍA mantiene cortes rotativos para priorizar hoteles y zona VIP.'},
+      inflacion:{title:'Inflación artificial',icon:'📈',text:'CEROLOGÍSTICA y comercios aplicaron ajustes extraordinarios a la isla.'},
+      deflacion:{title:'Liquidación controlada',icon:'📉',text:'Las empresas liberaron inventario con descuentos temporales.'},
+      impuestos:{title:'Nuevo impuesto CERO',icon:'🧾',text:'La Asamblea aprobó tarifas adicionales sobre vivienda y servicios.'},
+      estabilizacion:{title:'Estabilización empresarial',icon:'⚖️',text:'El Director volvió a distribuir recursos con prioridad pública.'}
+    };
+    return copy[event]||copy.estabilizacion;
+  },
+  startDirectorEvent(type,days,severity){
+    const inf=this.ensure(),d=inf.ceroDirector;
+    days=Math.max(2,Math.min(9,days||4));severity=Math.max(1,Math.min(3,severity||2));
+    d.activeEvent={type,remaining:days,severity,startedDay:S.d||1};
+    d.lastDecisionDay=S.d||1;
+    const entry={d:S.d||1,type,text:this.directorText(type).title,days,severity};
+    d.history.unshift(entry);d.history=d.history.slice(0,20);
+    if(type==='sequia'){
+      Object.values(inf.water.reservoirs).forEach(r=>{r.level=Math.max(80,r.level-days*70*severity*.12);r.pressure=Math.max(18,r.pressure-days*4*severity);});
+      inf.resources.agua_potable.price=+(inf.resources.agua_potable.price*(1+.12*severity)).toFixed(2);
+      d.publicApproval=Math.max(0,d.publicApproval-5*severity);
+      d.corporateProfit+=12*severity;
+    }else if(type==='apagones'){
+      Object.entries(inf.power.substations).forEach(([key,sub])=>{if(!['ciudad','playa','centro_norte'].includes(key)&&severity>=2)sub.status='corte_rotativo';sub.outageReason='Plan de lucro CEROENERGÍA';});
+      Object.values(inf.shops).forEach(sh=>{sh.fridgeTemp=Math.min(18,sh.fridgeTemp+6*severity);});
+      d.publicApproval=Math.max(0,d.publicApproval-7*severity);d.corporateProfit+=18*severity;
+    }else if(type==='inflacion'){
+      PM=+(PM*(1+.12*severity)).toFixed(2);
+      Object.values(inf.resources).forEach(r=>r.price=+(r.price*(1+.09*severity)).toFixed(2));
+      d.publicApproval=Math.max(0,d.publicApproval-6*severity);d.corporateProfit+=24*severity;
+    }else if(type==='deflacion'){
+      PM=Math.max(.72,+(PM*(1-.09*severity)).toFixed(2));
+      Object.values(inf.resources).forEach(r=>r.price=Math.max(.65,+(r.price*(1-.08*severity)).toFixed(2)));
+      d.publicApproval=Math.min(100,d.publicApproval+4*severity);d.corporateProfit+=8*severity;
+    }else if(type==='impuestos'){
+      S.ceroTax=(S.ceroTax||0)+(days*severity*4);
+      d.publicApproval=Math.max(0,d.publicApproval-8*severity);d.corporateProfit+=30*severity;
+      if(typeof msg==='function')msg('Dirección de CERO','Nuevo impuesto temporal: cada contrato y recibo pesa más durante la crisis.');
+    }
+    d.unpopularActions++;
+    if(typeof news==='function')news(`${this.directorText(type).icon} ${this.directorText(type).title}: ${this.directorText(type).text}`);
+    return d.activeEvent;
+  },
+  tickDirector(){
+    const inf=this.ensure(),d=inf.ceroDirector;
+    d.history=Array.isArray(d.history)?d.history:[];
+    d.lastDecisionDay=d.lastDecisionDay||0;
+    if(d.activeEvent&&d.activeEvent.type==='inflacion')PM=+(PM*(1+.10*d.activeEvent.severity)).toFixed(2);
+    if(d.activeEvent&&d.activeEvent.type==='deflacion')PM=Math.max(.72,+(PM*(1-.07*d.activeEvent.severity)).toFixed(2));
+    if(d.activeEvent){
+      d.activeEvent.remaining-=1;
+      if(d.activeEvent.remaining<=0){
+        const ended=d.activeEvent.type;
+        d.activeEvent=null;d.strategyUntil=Math.max(d.strategyUntil||0,(S.d||1)+2);
+        if(ended==='sequia')Object.values(inf.water.reservoirs).forEach(r=>r.pressure=Math.min(r.pressure+10,85));
+        if(ended==='apagones')Object.values(inf.power.substations).forEach(sub=>{if(sub.status==='corte_rotativo'){sub.status='ok';sub.outageReason='';}});
+        d.publicApproval=Math.min(100,d.publicApproval+(ended==='deflacion'||ended==='estabilizacion'?8:3));
+        if(typeof news==='function')news(`El Director CERO cerró la medida «${this.directorText(ended).title}».`);
+      }
+    }
+    if(d.lastDecisionDay===S.d||d.activeEvent)return d.activeEvent;
+    d.lastDecisionDay=S.d||1;
+    const score=Math.random();
+    let type;
+    if(d.activeStrategy==='beneficio'){
+      type=score<.26?'inflacion':score<.48?'sequia':score<.68?'apagones':score<.86?'impuestos':'deflacion';
+    }else if(d.activeStrategy==='control'){
+      type=score<.5?'estabilizacion':score<.7?'deflacion':score<.88?'apagones':'sequia';
+    }else{
+      type=score<.22?'sequia':score<.44?'apagones':score<.68?'inflacion':score<.84?'impuestos':'estabilizacion';
+    }
+    if(type==='estabilizacion'){d.publicApproval=Math.min(100,d.publicApproval+5);d.activeEvent={type,remaining:2,severity:1,startedDay:S.d||1};d.history.unshift({d:S.d||1,type,text:'Estabilización empresarial',days:2,severity:1});d.history=d.history.slice(0,20);return d.activeEvent;}
+    return this.startDirectorEvent(type,3+Math.floor(Math.random()*4),1+Math.floor(Math.random()*3));
+  },
+  setDirectorStrategy(strategy){
+    const inf=this.ensure(),d=inf.ceroDirector;
+    if(!['beneficio','control','crisis'].includes(strategy))return 'Estrategia inválida.';
+    d.activeStrategy=strategy;d.strategyUntil=(S.d||1)+7;d.lastDecisionDay=(S.d||1)-1;
+    d.publicApproval=Math.max(0,Math.min(100,d.publicApproval+(strategy==='control'?8:strategy==='beneficio'?-3:-10)));
+    d.history.unshift({d:S.d||1,type:'estrategia',text:strategy==='beneficio'?'Lucro máximo':strategy==='control'?'Estabilidad social':'Crisis comercial controlada',days:7,severity:1});
+    d.history=d.history.slice(0,20);
+    return strategy==='beneficio'?'El Director priorizará tarifas y escasez artificial para maximizar ganancias.':strategy==='control'?'El Director priorizará suministro estable y aprobación pública.':'El Director acelerará crisis aprovechables. Riesgo de descontento masivo.';
   },
 
   // =========================================================================
@@ -811,6 +916,8 @@ var INFRA={
   dailyTick(){
     const inf=this.ensure();
     inf.lastTickD=S.d||1;
+    this.tickDirector();
+    if(S.ceroTax>0){S.m=Math.max(0,S.m-Math.min(S.ceroTax,15));S.bill=(S.bill||0)+Math.round(S.ceroTax*.5);S.ceroTax=Math.max(0,S.ceroTax-Math.ceil(S.ceroTax*.35));}
     // 1. Procesar llegadas portuarias y reponer automáticamente si terminal baja
     if(inf.port.delayedDays>0)inf.port.delayedDays=Math.max(0,inf.port.delayedDays-1);
     this.processPortArrivals();

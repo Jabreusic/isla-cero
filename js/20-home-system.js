@@ -96,11 +96,11 @@ const HOME_EXPANSIONS={
 };
 
 const HOME_PROPERTIES_DEF={
-  casa_barrio:{id:'casa_barrio',n:'Casa Propia · Barrio Sur',dist:'barrio',price:1600,rentWeek:0,floorId:'casa_barrio',powerCap:4500,doorZone:{x:4,z:7,w:2,d:2},baseRooms:[{id:'sala',n:'Sala Principal',w:10,d:8},{id:'dormitorio',n:'Dormitorio',w:8,d:8},{id:'cocina',n:'Cocina',w:7,d:6},{id:'bano',n:'Baño Privado',w:5,d:5}]},
-  apto_ciudad:{id:'apto_ciudad',n:'Apartamento VIP · Residencial Mirador',dist:'ciudad',price:3800,rentWeek:220,floorId:'apto_ciudad',powerCap:8500,doorZone:{x:4,z:7,w:2,d:2},baseRooms:[{id:'sala',n:'Estudio / Sala VIP',w:10,d:8},{id:'dormitorio',n:'Suite Principal',w:9,d:8},{id:'cocina',n:'Cocina Moderna',w:7,d:6},{id:'bano',n:'Baño Spa',w:6,d:6}]},
-  cuarto_p2:{id:'cuarto_p2',n:'Cuarto Alquilado · Barrio Sur',dist:'barrio',price:0,rentWeek:60,floorId:'cuarto_p2',powerCap:2400,doorZone:{x:3,z:5,w:2,d:2},baseRooms:[{id:'dormitorio',n:'Habitación',w:7,d:6}]},
-  casa_puerto:{id:'casa_puerto',n:'Casa Familiar del Muelle (Inversión/Vivienda)',dist:'puerto',price:2200,rentWeek:0,floorId:'casa_barrio',powerCap:5200,doorZone:{x:4,z:7,w:2,d:2},baseRooms:[{id:'sala',n:'Sala',w:9,d:8},{id:'dormitorio',n:'Dormitorio 1',w:8,d:7},{id:'cocina',n:'Cocina',w:7,d:6}]},
-  villa_playa:{id:'villa_playa',n:'Villa Costa Dorada (Inversión/Vivienda)',dist:'playa',price:5400,rentWeek:0,floorId:'apto_ciudad',powerCap:11000,doorZone:{x:4,z:7,w:2,d:2},baseRooms:[{id:'sala',n:'Gran Sala',w:12,d:10},{id:'dormitorio',n:'Suite Mar',w:10,d:8},{id:'cocina',n:'Cocina Gourmet',w:8,d:7},{id:'bano',n:'Baño Lujo',w:6,d:6}]}
+  casa_barrio:{id:'casa_barrio',n:'Casa Propia · Barrio Sur',dist:'barrio',price:16000,rentWeek:0,floorId:'casa_barrio',powerCap:4500,doorZone:{x:4,z:7,w:2,d:2},baseRooms:[{id:'sala',n:'Sala Principal',w:10,d:8},{id:'dormitorio',n:'Dormitorio',w:8,d:8},{id:'cocina',n:'Cocina',w:7,d:6},{id:'bano',n:'Baño Privado',w:5,d:5}]},
+  apto_ciudad:{id:'apto_ciudad',n:'Apartamento VIP · Residencial Mirador',dist:'ciudad',price:38000,rentWeek:90,floorId:'apto_ciudad',powerCap:8500,doorZone:{x:4,z:7,w:2,d:2},baseRooms:[{id:'sala',n:'Estudio / Sala VIP',w:10,d:8},{id:'dormitorio',n:'Suite Principal',w:9,d:8},{id:'cocina',n:'Cocina Moderna',w:7,d:6},{id:'bano',n:'Baño Spa',w:6,d:6}]},
+  cuarto_p2:{id:'cuarto_p2',n:'Cuarto Alquilado · Barrio Sur',dist:'barrio',price:0,rentWeek:45,floorId:'cuarto_p2',powerCap:2400,doorZone:{x:3,z:5,w:2,d:2},baseRooms:[{id:'dormitorio',n:'Habitación',w:7,d:6}]},
+  casa_puerto:{id:'casa_puerto',n:'Casa Familiar del Muelle (Inversión/Vivienda)',dist:'puerto',price:22000,rentWeek:0,floorId:'casa_barrio',powerCap:5200,doorZone:{x:4,z:7,w:2,d:2},baseRooms:[{id:'sala',n:'Sala',w:9,d:8},{id:'dormitorio',n:'Dormitorio 1',w:8,d:7},{id:'cocina',n:'Cocina',w:7,d:6}]},
+  villa_playa:{id:'villa_playa',n:'Villa Costa Dorada (Inversión/Vivienda)',dist:'playa',price:54000,rentWeek:0,floorId:'apto_ciudad',powerCap:11000,doorZone:{x:4,z:7,w:2,d:2},baseRooms:[{id:'sala',n:'Gran Sala',w:12,d:10},{id:'dormitorio',n:'Suite Mar',w:10,d:8},{id:'cocina',n:'Cocina Gourmet',w:8,d:7},{id:'bano',n:'Baño Lujo',w:6,d:6}]}
 };
 
 let homeExitCooldown=0;
