@@ -28,27 +28,40 @@ Object.assign(ITEMS,{
 
 const CRAFT_RECIPES=[
   // Cocina
-  {id:'c_mangu',cat:'cook',n:'🍳 Mangú con los 3 Golpes',req:['platano','salami','huevo'],out:'mangu_3golpes',trade:'coc',d:'Cocina un desayuno dominicano completo (+75 hambre, +22 energía).'},
-  {id:'c_bandera',cat:'cook',n:'🍛 La Bandera Dominicana',req:['arroz','pollo'],out:'bandera_rd',trade:'coc',d:'Arroz, habichuela y pollo guisado (+80 hambre, +18 energía).'},
-  {id:'c_sancocho',cat:'cook',n:'🍲 Sancocho Criollo',req:['platano','pollo','arroz'],out:'sancocho',trade:'coc',d:'Restaura casi toda el hambre y energía (+95 hambre, +30 energía).'},
+  {id:'c_mangu',cat:'cook',n:'🍳 Mangú con los 3 Golpes',req:['platano','salami','huevo'],out:'mangu_3golpes',trade:'coc',learnAt:1,d:'Cocina un desayuno dominicano completo (+75 hambre, +22 energía).'},
+  {id:'c_bandera',cat:'cook',n:'🍛 La Bandera Dominicana',req:['arroz','pollo'],out:'bandera_rd',trade:'coc',learnAt:10,d:'Arroz, habichuela y pollo guisado (+80 hambre, +18 energía).'},
+  {id:'c_sancocho',cat:'cook',n:'🍲 Sancocho Criollo',req:['platano','pollo','arroz'],out:'sancocho',trade:'coc',learnAt:20,d:'Restaura casi toda el hambre y energía (+95 hambre, +30 energía).'},
   // Herramientas
-  {id:'t_dest',cat:'tool',n:'🔧 Destornillador artesanal',req:['chatarra','cable_cobre'],out:'destornillador',trade:'elec',d:'Herramienta aislada para cajas eléctricas y cerraduras.'},
-  {id:'t_ganz',cat:'tool',n:'🗝️ Ganzúa artesanal',req:['chatarra','chatarra'],out:'ganzua',trade:'mec',d:'Para forzar cerraduras nocturnas y hurtos en sigilo.'},
-  {id:'t_pbank',cat:'tool',n:'🔋 Powerbank casero',req:['bateria_celda','cable_cobre'],out:'powerbank',trade:'elec',d:'Recarga +65% de batería a tu CERO-TEL.'},
+  {id:'t_dest',cat:'tool',n:'🔧 Destornillador artesanal',req:['chatarra','cable_cobre'],out:'destornillador',trade:'elec',learnAt:10,d:'Herramienta aislada para cajas eléctricas y cerraduras.'},
+  {id:'t_ganz',cat:'tool',n:'🗝️ Ganzúa artesanal',req:['chatarra','chatarra'],out:'ganzua',trade:'mec',learnAt:10,d:'Para forzar cerraduras nocturnas y hurtos en sigilo.'},
+  {id:'t_pbank',cat:'tool',n:'🔋 Powerbank casero',req:['bateria_celda','cable_cobre'],out:'powerbank',trade:'elec',learnAt:20,d:'Recarga +65% de batería a tu CERO-TEL.'},
   // Mods de vehículos
-  {id:'v_turbo',cat:'veh',n:'🔥 Turbo Artesanal (+25% vel.)',req:['tubo_metal','chatarra','cable_cobre'],vehMod:'turbo',trade:'mec',d:'Instala turbo casero en tu moto o carro.'},
-  {id:'v_alarm',cat:'veh',n:'🚨 Alarma Antirrobo Casera',req:['bateria_celda','cable_cobre'],vehMod:'alarm',trade:'elec',d:'Protege tu vehículo de robos nocturnos.'},
-  {id:'v_armor',cat:'veh',n:'🛡️ Defensa Reforzada (-35% daño)',req:['tubo_metal','chatarra'],vehMod:'armor',trade:'mec',d:'Refuerza el motor/chasis contra choques.'},
+  {id:'v_turbo',cat:'veh',n:'🔥 Turbo Artesanal (+25% vel.)',req:['tubo_metal','chatarra','cable_cobre'],vehMod:'turbo',trade:'mec',learnAt:20,d:'Instala turbo casero en tu moto o carro.'},
+  {id:'v_alarm',cat:'veh',n:'🚨 Alarma Antirrobo Casera',req:['bateria_celda','cable_cobre'],vehMod:'alarm',trade:'elec',learnAt:35,d:'Protege tu vehículo de robos nocturnos.'},
+  {id:'v_armor',cat:'veh',n:'🛡️ Defensa Reforzada (-35% daño)',req:['tubo_metal','chatarra'],vehMod:'armor',trade:'mec',learnAt:35,d:'Refuerza el motor/chasis contra choques.'},
   // Armas básicas CQC
-  {id:'w_tubo',cat:'weap',n:'🏏 Tubo de hierro (CQC +6)',req:['tubo_metal','cinta_aislante'],out:'tubo_arma',trade:'mec',d:'Arma básica cuerpo a cuerpo (+6 daño).'},
-  {id:'w_palo',cat:'weap',n:'🏏 Bate reforzado (CQC +8)',req:['chatarra','tubo_metal'],out:'palo_clavos',trade:'mec',d:'Arma contundente de alto impacto (+8 daño).'},
-  {id:'w_navaja',cat:'weap',n:'🔪 Navaja improvisada (CQC +10)',req:['chatarra','cinta_aislante'],out:'navaja',trade:'mec',d:'Arma ocultable (+10 daño · ilegal ante policía).'}
+  {id:'w_tubo',cat:'weap',n:'🏏 Tubo de hierro (CQC +6)',req:['tubo_metal','cinta_aislante'],out:'tubo_arma',trade:'mec',learnAt:20,d:'Arma básica cuerpo a cuerpo (+6 daño).'},
+  {id:'w_palo',cat:'weap',n:'🏏 Bate reforzado (CQC +8)',req:['chatarra','tubo_metal'],out:'palo_clavos',trade:'mec',learnAt:35,d:'Arma contundente de alto impacto (+8 daño).'},
+  {id:'w_navaja',cat:'weap',n:'🔪 Navaja improvisada (CQC +10)',req:['chatarra','cinta_aislante'],out:'navaja',trade:'mec',learnAt:50,d:'Arma ocultable (+10 daño · ilegal ante policía).'}
 ];
 
+function knownCraftRecipes(){
+  const trades=S.huella&&S.huella.trades||{};
+  return CRAFT_RECIPES.filter(rec=>(trades[rec.trade]||0)>=rec.learnAt);
+}
+function notifyCraftRecipesLearned(trade,previous,current){
+  const learned=CRAFT_RECIPES.filter(rec=>rec.trade===trade&&rec.learnAt>previous&&rec.learnAt<=current);
+  if(!learned.length)return;
+  const names=learned.map(rec=>rec.n).join(', ');
+  if(typeof HUELLA!=='undefined')HUELLA.record(`Aprendiste recetas: ${names}`);
+  toast(`📖 Nueva receta aprendida: ${names}`);
+  save();
+}
 function hasReqs(req){const cnt={};req.forEach(r=>cnt[r]=(cnt[r]||0)+1);return Object.entries(cnt).every(([k,n])=>S.inv.filter(x=>x===k).length>=n)}
 function consumeReqs(req){req.forEach(r=>{const i=S.inv.indexOf(r);if(i>=0)S.inv.splice(i,1)})}
 function craftItem(id,stationType){
   const rec=CRAFT_RECIPES.find(r=>r.id===id);if(!rec)return 'Receta inválida.';
+  if(!knownCraftRecipes().some(known=>known.id===id))return 'Aún no conoces esta receta. Practica el oficio relacionado para aprenderla.';
   const stInfo=typeof PHYS!=='undefined'?PHYS.recipeStationInfo(rec):{station:'mesa_trabajo',label:'Mesa de Trabajo',where:'tu vivienda o taller'};
   const stOk=typeof PHYS!=='undefined'?PHYS.stationSupports(stationType,stInfo.station):!!stationType&&stationType!=='phone';
   if(!stOk){
@@ -76,20 +89,32 @@ function craftItem(id,stationType){
 function craftDlg(cat,stationType){
   const c=cat||'cook',st=stationType||'phone',readOnly=(st==='phone');
   const tabs=[['cook','🍳 Cocina'],['tool','🔧 Herramientas'],['veh','🚗 Mods Vehículo'],['weap','🏏 Armas CQC']];
-  const recs=CRAFT_RECIPES.filter(r=>r.cat===c);
+  const known=knownCraftRecipes();
+  const recipeInfo=rec=>typeof PHYS!=='undefined'?PHYS.recipeStationInfo(rec):{station:'mesa_trabajo',label:'Mesa de Trabajo'};
+  const stationRecipes=readOnly?known:known.filter(rec=>typeof PHYS==='undefined'||PHYS.stationSupports(st,recipeInfo(rec).station));
+  const recs=stationRecipes.filter(r=>r.cat===c);
+  const availableTabs=tabs.filter(([key])=>stationRecipes.some(rec=>rec.cat===key));
   const stLabel={phone:'📱 Consulta de Planos (solo lectura)',cocina:'🍳 Estufa / Cocina Física',mesa_trabajo:'🛠️ Mesa de Trabajo',taller_mecanico:'🔧 Taller Mecánico',banco_reparacion:'🔨 Banco de Reparación'}[st]||st;
-  const body=`${stLabel} · ${(tabs.find(t=>t[0]===c)||['',''])[1]}\n`+recs.map(r=>`${hasReqs(r.req)?'✅':'⬜'} ${r.n}\n  Requiere: ${r.req.map(x=>(ITEMS[x]||{n:x}).n).join(' + ')}`).join('\n');
-  const html=`<div class="card"><h4><span>${esc(stLabel)}</span><span>${S.inv.length}/${invCap()} esp</span></h4>`
-    +(readOnly?`<div style="font-size:11px;color:#fbbf24;margin-bottom:6px">ℹ️ Modo consulta: para fabricar o cocinar acércate físicamente a una Estufa, Mesa de Trabajo o Taller.</div>`:'')
-    +recs.map(r=>{const info=typeof PHYS!=='undefined'?PHYS.recipeStationInfo(r):{label:'Estación'};return `<div style="padding:4px 0;border-bottom:1px solid var(--bd)"><b>${hasReqs(r.req)?'✅':'⬜'} ${esc(r.n)}</b><div style="font-size:11px;color:var(--mut)">Piezas: ${esc(r.req.map(x=>(ITEMS[x]||{n:x}).n).join(' + '))} · Estación: <b>${esc(info.label)}</b></div></div>`}).join('')+`</div>`;
-  show({n:readOnly?'📋 Planos y Recetas (CERO-TEL)':'🛠️ Estación Física de Fabricación',o:()=>[
-    ...recs.map(r=>{
-      const info=typeof PHYS!=='undefined'?PHYS.recipeStationInfo(r):{station:'mesa_trabajo',label:'Mesa'};
-      const canHere=!readOnly&&(typeof PHYS==='undefined'||PHYS.stationSupports(st,info.station));
-      return [`${canHere?(hasReqs(r.req)?'🛠️ Fabricar aquí: ':'🔒 Faltan piezas: '):'📋 Ver requisito: '}${r.n}`,()=>{toast(craftItem(r.id,st));craftDlg(c,st);return ''}];
-    }),
-    ...tabs.filter(t=>t[0]!==c).map(t=>[`Cambiar a ${t[1]}`,()=>{craftDlg(t[0],st);return ''},'cat']),
-    ['← Volver',()=>{readOnly?invDlg():closeDlg();return ''},'cls']
+  const categoryLabel=(tabs.find(t=>t[0]===c)||['','Recetario'])[1];
+  const learnTip=c==='cook'?'Practica cocinando en casa o trabajando en una panadería para aprender nuevas recetas.':'Gana experiencia en Mecánica o Electricidad trabajando y usando sus estaciones.';
+  const emptyText=readOnly
+    ?(known.length?'Aún no has aprendido recetas de esta categoría.':'Aún no conoces recetas. Aprende jugando al practicar Cocina, Mecánica o Electricidad.')
+    :`Todavía no conoces recetas para esta estación. ${learnTip}`;
+  const body=readOnly
+    ?`RECETARIO CERO-TEL · ${known.length}/${CRAFT_RECIPES.length} recetas aprendidas\n${recs.length?recs.map(r=>`${r.n}\n  Requiere: ${r.req.map(x=>(ITEMS[x]||{n:x}).n).join(' + ')}`).join('\n\n'):emptyText}`
+    :`${stLabel} · ${categoryLabel}\n${recs.length?recs.map(r=>`${hasReqs(r.req)?'✅':'⬜'} ${r.n}\n  Requiere: ${r.req.map(x=>(ITEMS[x]||{n:x}).n).join(' + ')}`).join('\n\n'):emptyText}`;
+  const recipeRows=recs.map(r=>{
+    const info=recipeInfo(r);
+    return `<div style="padding:5px 0;border-bottom:1px solid var(--bd)"><b>${readOnly?'📖':hasReqs(r.req)?'✅':'⬜'} ${esc(r.n)}</b><div style="font-size:11px;color:var(--mut)">${esc(r.d)}<br>Piezas: ${esc(r.req.map(x=>(ITEMS[x]||{n:x}).n).join(' + '))} · Estación: <b>${esc(info.label)}</b></div></div>`;
+  }).join('');
+  const html=`<div class="card"><h4><span>${readOnly?'📖 Recetario aprendido':esc(stLabel)}</span><span>${readOnly?`${known.length}/${CRAFT_RECIPES.length} conocidas`:`${S.inv.length}/${invCap()} esp`}</span></h4>`
+    +(readOnly?`<div style="font-size:11px;color:var(--mut);margin-bottom:6px">Las recetas se desbloquean con experiencia real; aquí consultas ingredientes y estación, pero solo fabricas en persona.</div>`:'')
+    +(recs.length?recipeRows:`<div style="font-size:11.5px;color:var(--mut)">${esc(emptyText)}${readOnly?`<br><b>${esc(learnTip)}</b>`:''}</div>`)
+    +`</div>`;
+  show({n:readOnly?'📖 Recetario · CERO-TEL':'🛠️ Estación Física de Fabricación',phone:readOnly?1:0,o:()=>[
+    ...(!readOnly?recs.map(r=>[`${hasReqs(r.req)?'🛠️ Fabricar aquí: ':'🔒 Faltan piezas: '}${r.n}`,()=>{toast(craftItem(r.id,st));craftDlg(c,st);return ''}]):[]),
+    ...availableTabs.filter(t=>t[0]!==c).map(t=>[`Cambiar a ${t[1]}`,()=>{craftDlg(t[0],st);return ''},'cat']),
+    [readOnly?'← Volver a CERO-TEL':'← Salir de la estación',()=>{readOnly?menu('home'):closeDlg();return ''},'cls']
   ]},body,html);
 }
 

@@ -1,10 +1,19 @@
 // ISLA CERO — 02: Edificios, 23 interiores transitables, vehículos y economía base
 // ---------- Mundo (4 Distritos) e Interiores ----------
 const CO=[],FP=[],ST=[],MOBJ=[],B=[],pl={x:0,z:6,fx:1,mv:0};let sd=7,inBld=null,upFloor=null,retPos=null,fadeA=0;const RN=()=>(sd=sd*16807%2147483647)/2147483647;
-function bld(x,z,w,d,h,col,name,info,o,int,sty,bg){const x0=x-w/2,x1=x+w/2,z0=z-d/2,z1=z+d/2,b={x,z,w,d,h,col,n:name,i:info,o,r:RN(),int:int||null,open:0,sty:sty||'barrio',bg:!!bg};B.push(b);if(bg)return b;FP.push([x0,z0,x1,z1]);
+function bld(x,z,w,d,h,col,name,info,o,int,sty,bg){const x0=x-w/2,x1=x+w/2,z0=z-d/2,z1=z+d/2,b={x,z,w,d,h,col,n:name,i:info,o,r:RN(),int:int||null,open:0,sty:sty||'barrio',bg:!!bg};B.push(b);if(bg)return b;const footprint=[x0,z0,x1,z1];footprint.modelOwner=b;b._footprintRect=footprint;FP.push(footprint);
 if(!int){const r=[x0,z0,x1,z1];r.modelOwner=b;b._collisionRect=r;CO.push(r);return b}
-const t=.28,dw=int.dw||1.9;
-CO.push([x0,z0,x1,z0+t],[x0,z0,x0+t,z1],[x1-t,z0,x1,z1],[x0,z1-t,x-dw/2,z1],[x+dw/2,z1-t,x1,z1]);
+const t=.28,side=['north','south','east','west'].includes(int.entrySide)?int.entrySide:'north',
+dw=Math.max(.5,Math.min(int.dw||1.9,(side==='north'||side==='south'?w:d)-2*t));
+int.entrySide=side;
+const wallRects=[],pushWall=(a,b0,c,d0)=>{const r=[a,b0,c,d0];r.modelOwner=b;wallRects.push(r);CO.push(r)};
+const splitX=(lo,hi,za,zb)=>{if(x-dw/2>lo)pushWall(lo,za,x-dw/2,zb);if(x+dw/2<hi)pushWall(x+dw/2,za,hi,zb)};
+const splitZ=(lo,hi,xa,xb)=>{if(z-dw/2>lo)pushWall(xa,lo,xb,z-dw/2);if(z+dw/2<hi)pushWall(xa,z+dw/2,xb,hi)};
+if(side==='south')splitX(x0,x1,z0,z0+t);else pushWall(x0,z0,x1,z0+t);
+if(side==='north')splitX(x0,x1,z1-t,z1);else pushWall(x0,z1-t,x1,z1);
+if(side==='west')splitZ(z0,z1,x0,x0+t);else pushWall(x0,z0,x0+t,z1);
+if(side==='east')splitZ(z0,z1,x1-t,x1);else pushWall(x1-t,z0,x1,z1);
+b._wallCollisionRects=wallRects;b._wallEntrySide=side;
 if(int.st)int.st.forEach(s=>{s.b=b;if(s.sol){const r=[s.x-s.w/2,s.z-s.d/2,s.x+s.w/2,s.z+s.d/2];r.modelOwner=s;s._collisionRect=r;CO.push(r);MOBJ.push(s)}if(s.o)ST.push(s)});return b}
 function bldAt(x,z,pad=0){for(const b of B){if(!b.int)continue;if(x>b.x-b.w/2-pad&&x<b.x+b.w/2+pad&&z>b.z-b.d/2-pad&&z<b.z+b.d/2+pad)return b}return null}
 
@@ -274,7 +283,7 @@ if(id==='bidon'){if(S[fk]>=100)return 'El tanque ya está lleno.';S[fk]=Math.min
 if(id==='aceite'){if(st.oil>=100)return 'El aceite está lleno.';st.oil=Math.min(100,st.oil+55);src.splice(idx,1);return `Echas un cuarto de aceite al motor (${Math.round(st.oil)}%).`}
 if(id==='parche'){if(st.tir>=100)return 'Las ruedas están bien.';st.tir=Math.min(100,st.tir+50);src.splice(idx,1);return `Pone un parche y refuerzas las ruedas (${Math.round(st.tir)}%).`}
 if(id==='botiquin'){S.hp=Math.min(100,S.hp+45);src.splice(idx,1);return 'Usas el botiquín (+45 salud).'}
-if(id==='agua'){S.h=Math.min(100,S.h+10);S.e=Math.min(100,S.e+8);src.splice(idx,1);return 'Tomas agua fría (+10 hambre, +8 energía).'}
+if(id==='agua'){S.h=Math.min(100,S.h+10);S.e=Math.min(100,S.e+8);S.thirst=Math.min(100,S.thirst+35);src.splice(idx,1);return 'Tomas agua fría (+10 hambre, +8 energía, +35 sed).'}
 return 'Guarda los papeles en la guantera para mostrarlos a la AMET.'}
 function vehDlg(v,part){if(v.down){v.down=false;toast('Levantas el vehículo del suelo.');return}if(v.t==='bici'){mount2(v);return}
 const st=S.vs[v.t],fk=FK(v),tCap=v.t==='car'?6:2,gCap=v.t==='car'?3:0;

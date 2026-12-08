@@ -215,33 +215,31 @@ var EXP_LIFE={
 
   // --- Registro seguro de edificio de expansión (conectado a bld + WSD + WSD.INT + BIZ_UTIL + UBOX + ground) ---
   addBuilding(cfg){
-    if(B.some(b=>b.int&&b.int.id===cfg.id))return null;
-    // Asignar dueño en interior
-    const intCfg=cfg.int?Object.assign({id:cfg.id,ownerNpc:cfg.ownerNpc||''},cfg.int):null;
-    const b=bld(cfg.x,cfg.z,cfg.w,cfg.d,cfg.h,cfg.col,cfg.name,cfg.info,cfg.o||null,intCfg,cfg.sty||cfg.district);
-    b.expDistrict=cfg.district;
-    // Registrar en WSD sin duplicados
-    if(typeof WSD!=='undefined'){
-      const eid=`exp_${cfg.id}`;
-      WSD.registerEntity({
-        id:eid,name:cfg.name,category:cfg.cat||'comercial',
-        x:cfg.x,z:cfg.z,w:cfg.w,d:cfg.d,h:cfg.h,
-        district:cfg.district,bldRef:b,owner:cfg.ownerNpc||'',
-        hasInterior:!!intCfg,intId:cfg.id,custom:false
-      });
-      if(intCfg&&WSD.INT&&WSD.INT.registerInterior){
-        WSD.INT.registerInterior(b,eid);
-      }
+    if(typeof WSD==='undefined'||!WSD.requestBuild){
+      console.error(`[WSD] No se pudo generar ${cfg.name||cfg.id}: el director espacial no está disponible.`);
+      return null;
     }
-    // Servicios públicos BIZ_UTIL + caja UBOX
+    const existing=B.find(item=>item.int&&item.int.id===cfg.id);
+    if(existing)return existing;
+    const intCfg=Object.assign({
+      id:cfg.id,ownerNpc:cfg.ownerNpc||'',fl:'cement',dw:1.8,st:[]
+    },cfg.int||{});
+    const result=WSD.requestBuild({
+      id:`exp_${cfg.id}`,name:cfg.name,info:cfg.info,category:cfg.cat||'comercial',
+      subcategory:cfg.subcategory||'general',district:cfg.district,
+      x:cfg.x,z:cfg.z,w:cfg.w,d:cfg.d,h:cfg.h,color:cfg.col||'#64748b',
+      o:cfg.o||null,int:intCfg,owner:cfg.ownerNpc||'Ciudad',persist:false
+    });
+    if(!result.ok){
+      console.warn(`[WSD] Se rechazó ${cfg.name||cfg.id} (${result.code}): ${result.reason}`);
+      return null;
+    }
+    const b=result.building;
+    b.expDistrict=cfg.district;
+    // Servicios públicos BIZ_UTIL; la caja queda anclada por WSD.requestBuild.
     if(typeof BIZ_UTIL!=='undefined'&&!BIZ_UTIL[cfg.id]){
       BIZ_UTIL[cfg.id]={luz:'legal',agua:'legal',net:cfg.net||'legal',gen:cfg.gen?1:0};
     }
-    if(typeof UBOX!=='undefined'&&!UBOX.some(u=>u.bId===cfg.id)){
-      UBOX.push({x:cfg.x-cfg.w/2-.28,z:cfg.z+cfg.d/2-.4,bId:cfg.id,n:cfg.name,sty:cfg.sty||cfg.district,cutUntil:0});
-    }
-    // Pintar piso interior y acera en el mapa Mode 7
-    if(typeof paintBldToGround==='function')paintBldToGround(b);
     this.buildings.push(b);
     return b;
   },
@@ -740,17 +738,19 @@ var EXP_LIFE={
     ];
     fillSpecs.forEach((sp,idx)=>{
       const id=`exp_fill_${idx+1}`;
-      if(typeof WSD!=='undefined'){
-        const val=WSD.validatePlacement({x:sp.x,z:sp.z,w:sp.w,d:sp.d,h:sp.h,district:sp.dist,category:sp.cat,name:sp.sg||`Edificio ${sp.dist}`});
-        if(!val.ok)return;
+      if(B.some(item=>item.int&&item.int.id===id))return;
+      const result=WSD.requestBuild({
+        id,name:sp.sg||`Edificio ${sp.dist} #${idx+1}`,category:sp.cat,
+        district:sp.dist,x:sp.x,z:sp.z,w:sp.w,d:sp.d,h:sp.h,
+        color:sp.col,int:{id,fl:'cement',dw:1.8,st:[]},persist:false
+      });
+      if(!result.ok){
+        console.warn(`[WSD] Se rechazó ${sp.sg||id} (${result.code}): ${result.reason}`);
+        return;
       }
-      const b=bld(sp.x,sp.z,sp.w,sp.d,sp.h,sp.col,null,null,null,null,sp.sty);
+      const b=result.building;
       if(sp.sg)b.sg=sp.sg;
       b.expDistrict=sp.dist;
-      if(typeof WSD!=='undefined'){
-        WSD.registerEntity({id,name:sp.sg||`Edificio ${sp.dist} #${idx+1}`,category:sp.cat,x:sp.x,z:sp.z,w:sp.w,d:sp.d,h:sp.h,district:sp.dist,bldRef:b,hasInterior:false,custom:false});
-      }
-      if(typeof paintBldToGround==='function')paintBldToGround(b);
     });
   },
 

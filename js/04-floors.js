@@ -167,6 +167,18 @@ const FLOORS={
 };
 function enterFloor(id,forceBypass){
   const fl=FLOORS[id];if(!fl)return;
+  if(id&&String(id).startsWith('proc_')){
+    fl.sp=[0,(Number(fl.d)||10)/2-1.2];
+  }
+  if(!Array.isArray(fl.npcs))fl.npcs=[];
+  if(!Array.isArray(fl.zones)||fl.zones.length===0){
+    const w=Number(fl.w)||12,d=Number(fl.d)||10;
+    fl.zones=[
+      {x:-w/2,z:-d/2,w:w/2,d:d,c:'#d6a77a',lb:'Dormitorio'},
+      {x:0,z:-d/2,w:w/2,d:d,c:'#cbd5e1',lb:'Sala'},
+      {x:-w/2,z:0,w:w,d:d/2,c:'#bae6fd',lb:'Servicios'}
+    ];
+  }
   if(!forceBypass&&typeof PHYS!=='undefined'){
     const chk=PHYS.checkRestrictedFloor(id);
     if(!chk.allowed){PHYS.openRestrictedDlg(id,chk);return}

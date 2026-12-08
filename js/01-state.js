@@ -22,11 +22,15 @@ function defaultGroom(){return{hairLen:2,beardLen:0,hairDays:0,beardDays:0}}
 function defaultWardrobe(){return{topOn:1,pantsOn:1,shoesOn:1,underwearCol:'#f8fafc',dirty:0,daysSame:0,lastOutfit:0}}
 function defaultEco(){return{events:[],npcMem:{},bizSec:{},heat:{barrio:0,ciudad:0,puerto:0,playa:0},rumors:[],delayed:[],investigations:[],autoLog:[]}}
 function defaultCity(){return{lots:{},distVal:{barrio:1,ciudad:1,puerto:1,playa:1},paper:[]}}
-const D0={m:30,bank:0,banks:{cero:0,coop:0},cards:{cero:0,coop:0},txLog:[],debt:200,h:75,e:80,y:80,hp:100,t:420,d:1,rent:0,job:0,shifts:0,hon:{g:0,p:0,c:0,m:0,k:0},rel:{},news:[],msgs:[],met:{},intro:0,playerName:'Alex',moto:0,fuel:0,car:0,fuel2:0,bet:0,prize:0,fiado:0,fiadoD:0,paidW:0,friDone:0,bill:0,task:null,gigs:0,ch:1,st:{},ev:'',docs:0,inv:['agua'],fridge:[],foodFresh:{},appliances:{},vices:{drunk:0,nic:0,alc:0,craving:0},env:{temp:29,comfort:'normal'},weapon:'',gCash:0,stash:[],sCash:0,wanted:0,fines:0,charges:[],jail:0,impound:{},inj:'',ill:'',medBill:0,ins:0,bag:'',mask:0,outfit:0,ownedOutfits:[0],closet:[],look:{hs:'short',hc:'#1a1410',bd:'none',ac:'none',cc:'#e63946',sk:'#c68642'},biz:{type:'',stock:0,emp:0,cash:0,taxDue:0,protPaid:0,protRefused:0},social:{partner:'',allies:[],enemies:[],favor:null,lastCallD:0},camp:{active:{},done:{},flags:{},decisions:[],clues:[],docs:[],pending:[]},huella:defaultHuella(),eco:defaultEco(),city:defaultCity(),life:defaultLife(),bizEco:defaultBizEco(),crim:defaultCrim(),homeSys:defaultHomeSys(),interiors:defaultInteriors(),vehWorld:defaultVehWorld(),audioCfg:defaultAudioCfg(),combatSys:defaultCombatSys(),phys:defaultPhys(),spatial:defaultSpatial(),worldExp:defaultWorldExp(),infra:defaultInfra(),obj3d:defaultObj3d(),npcMind:defaultNpcMind(),infoGov:defaultInfoGov(),groom:defaultGroom(),wardrobe:defaultWardrobe(),driveMode:'simple',carib:null,saveVersion:2,playerPos:null,npcProfiles:{},npcStates:{},idDoc:0,lic:0,perm:0,edu:defaultEdu(),home:{ownBarrio:0,ownApto:0,aptoRent:0},util:{luz:'legal',agua:'legal',net:'none',inv:0,tinaco:0,cama:0,fibra:0},grid:{eliteCut:0,watCut:0,netCut:0,fairMode:0},sectors:defaultSectors(),phone:{bat:88,data:120,plan:'prepago',planExp:0,sound:1},vs:{moto:{eng:85,tir:85,oil:80,col:'#2b2d42',turbo:0,alarm:0,trunk:['parche'],glove:[]},car:{eng:90,tir:88,oil:85,col:'#8ecae6',turbo:0,alarm:0,trunk:['bidon','parche'],glove:['papeles','botiquin']}}};
+const D0={m:30,bank:0,banks:{cero:0,coop:0},cards:{cero:0,coop:0},txLog:[],debt:200,h:75,thirst:100,e:80,y:80,hp:100,t:420,d:1,rent:0,job:0,shifts:0,hon:{g:0,p:0,c:0,m:0,k:0},rel:{},news:[],msgs:[],met:{},intro:0,playerName:'Alex',moto:0,fuel:0,car:0,fuel2:0,bet:0,prize:0,fiado:0,fiadoD:0,paidW:0,friDone:0,bill:0,task:null,gigs:0,ch:1,st:{},ev:'',docs:0,inv:['agua'],fridge:[],foodFresh:{},appliances:{},vices:{drunk:0,nic:0,alc:0,craving:0},env:{temp:29,comfort:'normal'},weapon:'',gCash:0,stash:[],sCash:0,wanted:0,fines:0,charges:[],jail:0,impound:{},inj:'',ill:'',medBill:0,ins:0,bag:'',mask:0,outfit:0,ownedOutfits:[0],closet:[],look:{hs:'short',hc:'#1a1410',bd:'none',ac:'none',cc:'#e63946',sk:'#c68642'},biz:{type:'',stock:0,emp:0,cash:0,taxDue:0,protPaid:0,protRefused:0},social:{partner:'',allies:[],enemies:[],favor:null,lastCallD:0},camp:{active:{},done:{},flags:{},decisions:[],clues:[],docs:[],pending:[]},huella:defaultHuella(),eco:defaultEco(),city:defaultCity(),life:defaultLife(),bizEco:defaultBizEco(),crim:defaultCrim(),homeSys:defaultHomeSys(),interiors:defaultInteriors(),vehWorld:defaultVehWorld(),audioCfg:defaultAudioCfg(),combatSys:defaultCombatSys(),phys:defaultPhys(),spatial:defaultSpatial(),worldExp:defaultWorldExp(),infra:defaultInfra(),obj3d:defaultObj3d(),npcMind:defaultNpcMind(),infoGov:defaultInfoGov(),groom:defaultGroom(),wardrobe:defaultWardrobe(),driveMode:'simple',carib:null,saveVersion:2,playerPos:null,npcProfiles:{},npcStates:{},idDoc:0,lic:0,perm:0,edu:defaultEdu(),home:{ownBarrio:0,ownApto:0,aptoRent:0},util:{luz:'legal',agua:'legal',net:'none',inv:0,tinaco:0,cama:0,fibra:0},grid:{eliteCut:0,watCut:0,netCut:0,fairMode:0},sectors:defaultSectors(),phone:{bat:88,data:120,plan:'prepago',planExp:0,sound:1},vs:{moto:{eng:85,tir:85,oil:80,col:'#2b2d42',turbo:0,alarm:0,trunk:['parche'],glove:[]},car:{eng:90,tir:88,oil:85,col:'#8ecae6',turbo:0,alarm:0,trunk:['bidon','parche'],glove:['papeles','botiquin']}}};
+D0.worldGen={version:15,seed:0,generated:false,buildingIds:[],report:null};
 let S=JSON.parse(JSON.stringify(D0));
 function syncBankTotal(){S.banks=S.banks||{cero:S.bank||0,coop:0};S.bank=(S.banks.cero||0)+(S.banks.coop||0)}
 try{const s=localStorage.getItem('islacero2');if(s){const p0=JSON.parse(s);S=Object.assign(S,p0);S.hon=Object.assign({g:0,p:0,c:0,m:0,k:0},p0.hon||{});S.rel=Object.assign({},p0.rel||{});S.st=Object.assign({},p0.st||{});if(!Array.isArray(S.msgs))S.msgs=[];if(!Array.isArray(S.inv))S.inv=['agua'];if(!Array.isArray(S.stash))S.stash=[];if(!Array.isArray(S.fridge))S.fridge=[];S.foodFresh=Object.assign({},p0.foodFresh||{});S.appliances=Object.assign({},p0.appliances||{});S.vices=Object.assign({drunk:0,nic:0,alc:0,craving:0},p0.vices||{});S.env=Object.assign({temp:29,comfort:'normal'},p0.env||{});S.weapon=p0.weapon||'';if(!Array.isArray(S.charges))S.charges=[];S.impound=Object.assign({},p0.impound||{});const deEdu=defaultEdu(),peEdu=p0.edu||{};S.edu=Object.assign(deEdu,peEdu);S.edu.courses=Object.assign({},peEdu.courses||{});S.edu.enrollments=Object.assign({},peEdu.enrollments||{});S.edu.certs=Object.assign(defaultEdu().certs,peEdu.certs||{});S.edu.theory=Object.assign({},peEdu.theory||{});S.edu.workExp=Object.assign({},peEdu.workExp||{});S.edu.instRep=Object.assign(defaultEdu().instRep,peEdu.instRep||{});if(!Array.isArray(S.edu.transcript))S.edu.transcript=[];if(!Array.isArray(S.edu.dropped))S.edu.dropped=[];if(!Array.isArray(S.edu.classmates))S.edu.classmates=[];if(!Array.isArray(S.edu.events))S.edu.events=[];if(S.edu.lvl>=1)S.edu.basic=1;S.home=Object.assign({ownBarrio:0,ownApto:0,aptoRent:0},p0.home||{});S.util=Object.assign({luz:'legal',agua:'legal',net:'none',inv:0,tinaco:0,cama:0,fibra:0},p0.util||{});S.grid=Object.assign({eliteCut:0,watCut:0,netCut:0,fairMode:0},p0.grid||{});S.sectors=Object.assign(defaultSectors(),p0.sectors||{});S.phone=Object.assign({bat:88,data:120,plan:'prepago',planExp:0,sound:1},p0.phone||{});S.look=Object.assign({hs:'short',hc:'#1a1410',bd:'none',ac:'none',cc:'#e63946'},p0.look||{});S.biz=Object.assign({type:'',stock:0,emp:0,cash:0,taxDue:0,protPaid:0,protRefused:0},p0.biz||{});S.social=Object.assign({partner:'',allies:[],enemies:[],favor:null,lastCallD:0},p0.social||{});if(!Array.isArray(S.social.allies))S.social.allies=[];if(!Array.isArray(S.social.enemies))S.social.enemies=[];S.camp=Object.assign({active:{},done:{},flags:{},decisions:[],clues:[],docs:[],pending:[]},p0.camp||{});S.camp.active=Object.assign({},S.camp.active||{});S.camp.done=Object.assign({},S.camp.done||{});S.camp.flags=Object.assign({},S.camp.flags||{});if(!Array.isArray(S.camp.decisions))S.camp.decisions=[];if(!Array.isArray(S.camp.clues))S.camp.clues=[];if(!Array.isArray(S.camp.docs))S.camp.docs=[];if(!Array.isArray(S.camp.pending))S.camp.pending=[];const dh=defaultHuella(),ph=p0.huella||{};S.huella={trades:Object.assign(dh.trades,ph.trades||{}),apt:Object.assign(dh.apt,ph.apt||{}),know:Object.assign({},ph.know||{}),specs:Object.assign({},ph.specs||{}),repLog:Object.assign({},ph.repLog||{}),dailyCap:Object.assign({},ph.dailyCap||{}),trainDay:ph.trainDay||0,mentors:Object.assign({},ph.mentors||{}),log:Array.isArray(ph.log)?ph.log:[],km:ph.km||0};const de=defaultEco(),pe=p0.eco||{};S.eco={events:Array.isArray(pe.events)?pe.events:[],npcMem:Object.assign({},pe.npcMem||{}),bizSec:Object.assign({},pe.bizSec||{}),heat:Object.assign(de.heat,pe.heat||{}),rumors:Array.isArray(pe.rumors)?pe.rumors:[],delayed:Array.isArray(pe.delayed)?pe.delayed:[],investigations:Array.isArray(pe.investigations)?pe.investigations:[],autoLog:Array.isArray(pe.autoLog)?pe.autoLog:[]};const dc=defaultCity(),pc=p0.city||{};S.city={lots:Object.assign({},pc.lots||{}),distVal:Object.assign(dc.distVal,pc.distVal||{}),paper:Array.isArray(pc.paper)?pc.paper:[]};const dl=defaultLife(),pl0=p0.life||{};S.life={inited:pl0.inited||0,profiles:Object.assign({},pl0.profiles||{}),knowledge:Object.assign({},pl0.knowledge||{}),rels:Object.assign({},pl0.rels||{}),memories:Array.isArray(pl0.memories)?pl0.memories:[],posts:Array.isArray(pl0.posts)?pl0.posts:[],newsPortal:Array.isArray(pl0.newsPortal)?pl0.newsPortal:[],chats:Object.assign({},pl0.chats||{}),rumors:Array.isArray(pl0.rumors)?pl0.rumors:[],rep:Object.assign(dl.rep,pl0.rep||{}),following:Array.isArray(pl0.following)?pl0.following:[],blocked:Array.isArray(pl0.blocked)?pl0.blocked:[],lastDailyD:pl0.lastDailyD||0,lastHourKey:pl0.lastHourKey||''};const db=defaultBizEco(),pb=p0.bizEco||{};S.bizEco={inited:pb.inited||0,businesses:Object.assign({},pb.businesses||{}),npcNeeds:Object.assign({},pb.npcNeeds||{}),suppliers:Object.assign({},pb.suppliers||{}),brands:Object.assign({},pb.brands||{}),vacantLots:Array.isArray(pb.vacantLots)?pb.vacantLots:db.vacantLots,lastDailyD:pb.lastDailyD||0,history:Array.isArray(pb.history)?pb.history:[]};const dcr=defaultCrim(),pcr=p0.crim||{};S.crim={inited:pcr.inited||0,cases:Array.isArray(pcr.cases)?pcr.cases:[],stolenItems:Array.isArray(pcr.stolenItems)?pcr.stolenItems:[],heists:Array.isArray(pcr.heists)?pcr.heists:[],npcRecords:Object.assign({},pcr.npcRecords||{}),playerRecord:Object.assign(dcr.playerRecord,pcr.playerRecord||{}),victimLog:Array.isArray(pcr.victimLog)?pcr.victimLog:[],lastDailyD:pcr.lastDailyD||0};const dhs=defaultHomeSys(),phs=p0.homeSys||{};S.homeSys={inited:phs.inited||0,props:Object.assign({},phs.props||{}),storage:Array.isArray(phs.storage)?phs.storage:[],deliveries:Array.isArray(phs.deliveries)?phs.deliveries:[],lastDailyD:phs.lastDailyD||0,elecBill:phs.elecBill||0,watBill:phs.watBill||0,powerCutOverride:phs.powerCutOverride||0};const din=defaultInteriors(),pin=p0.interiors||{};S.interiors={inited:pin.inited||0,blueprints:Object.assign({},pin.blueprints||{}),customMods:Object.assign({},pin.customMods||{}),lastDailyD:pin.lastDailyD||0};const dvw=defaultVehWorld(),pvw=p0.vehWorld||{};S.vehWorld={inited:pvw.inited||0,units:Object.assign({},pvw.units||{}),activeUnitId:pvw.activeUnitId||'',logistics:Array.isArray(pvw.logistics)?pvw.logistics:[],accidents:Array.isArray(pvw.accidents)?pvw.accidents:[],fuelPrice:pvw.fuelPrice||1.0,lastDailyD:pvw.lastDailyD||0,simMode:pvw.simMode||'near'};S.audioCfg=Object.assign(defaultAudioCfg(),p0.audioCfg||{});const dcs=defaultCombatSys(),pcs=p0.combatSys||{};S.combatSys={inited:pcs.inited||0,weapons:Object.assign({},pcs.weapons||{}),equippedUid:pcs.equippedUid||'',holstered:pcs.holstered!==undefined?pcs.holstered:1,ammoStock:Object.assign(dcs.ammoStock,pcs.ammoStock||{}),license:Object.assign(dcs.license,pcs.license||{}),armory:{stock:Object.assign(dcs.armory.stock,(pcs.armory&&pcs.armory.stock)||{}),lastRestockDay:(pcs.armory&&pcs.armory.lastRestockDay)||1,salesLog:Array.isArray(pcs.armory&&pcs.armory.salesLog)?pcs.armory.salesLog:[]},clandestine:{unlocked:(pcs.clandestine&&pcs.clandestine.unlocked)||0,offers:Array.isArray(pcs.clandestine&&pcs.clandestine.offers)?pcs.clandestine.offers:[],lastOfferDay:(pcs.clandestine&&pcs.clandestine.lastOfferDay)||0,heat:(pcs.clandestine&&pcs.clandestine.heat)||0},npcArmed:Object.assign({},pcs.npcArmed||{}),stats:Object.assign(dcs.stats,pcs.stats||{}),incidents:Array.isArray(pcs.incidents)?pcs.incidents:[],nextSeq:pcs.nextSeq||1};if(!Array.isArray(S.combatSys.license.history))S.combatSys.license.history=[];const dph=defaultPhys(),pph=p0.phys||{};S.phys={inited:pph.inited||0,saveVersion:Math.max(2,pph.saveVersion||p0.saveVersion||1),storages:Object.assign(dph.storages,pph.storages||{}),foodOrders:Array.isArray(pph.foodOrders)?pph.foodOrders:[],onlineOrders:Array.isArray(pph.onlineOrders)?pph.onlineOrders:[],deliveriesDone:Array.isArray(pph.deliveriesDone)?pph.deliveriesDone:[],deliveryJob:Object.assign(dph.deliveryJob,pph.deliveryJob||{}),npcCouriers:Object.assign({},pph.npcCouriers||{}),atms:Object.assign({},pph.atms||{}),inkStain:Object.assign(dph.inkStain,pph.inkStain||{}),txIds:Object.assign({},pph.txIds||{}),parkingOcc:Object.assign({},pph.parkingOcc||{}),homeDecor:Object.assign({},pph.homeDecor||{}),hudMode:pph.hudMode||'smart',loans:Array.isArray(pph.loans)?pph.loans:[],creditScore:typeof pph.creditScore==='number'?pph.creditScore:620,agendaNotified:Object.assign({},pph.agendaNotified||{}),nextSeq:pph.nextSeq||1,lastDailyD:pph.lastDailyD||0};const dsp=defaultSpatial(),psp=p0.spatial||{};S.spatial={inited:psp.inited||0,version:Math.max(3,psp.version||1),gridCellSize:psp.gridCellSize||2,blocks:Object.assign({},psp.blocks||{}),customParcels:Object.assign({},psp.customParcels||{}),customBuildings:Object.assign({},psp.customBuildings||{}),reservations:Object.assign({},psp.reservations||{}),demolished:Array.isArray(psp.demolished)?psp.demolished:[],expansions:Object.assign({},psp.expansions||{}),interiors:Object.assign({},psp.interiors||{}),history:Array.isArray(psp.history)?psp.history:[],nextSeq:psp.nextSeq||1};const dwe=defaultWorldExp(),pwe=p0.worldExp||{};S.worldExp={inited:pwe.inited||0,version:Math.max(2,pwe.version||1),mapZoom:typeof pwe.mapZoom==='number'?pwe.mapZoom:2,explored:Object.assign({barrio:1},pwe.explored||{}),regions:Object.assign({},pwe.regions||{}),sectors:Object.assign({},pwe.sectors||{}),growthDay:pwe.growthDay||0,customRegions:Object.assign({},pwe.customRegions||{}),customDistricts:Object.assign({},pwe.customDistricts||{}),npcRegions:Object.assign({},pwe.npcRegions||{}),homes:Object.assign(dwe.homes,pwe.homes||{}),problems:Object.assign(dwe.problems,pwe.problems||{}),autoEvents:Array.isArray(pwe.autoEvents)?pwe.autoEvents:[]};const dinf=defaultInfra(),pinf=p0.infra||{};S.infra={inited:pinf.inited||0,version:pinf.version||1,resources:Object.assign({},pinf.resources||{}),power:pinf.power||null,water:pinf.water||null,net:pinf.net||null,fuel:pinf.fuel||null,shops:Object.assign({},pinf.shops||{}),port:pinf.port||null,companies:Object.assign({},pinf.companies||{}),playerOps:Object.assign(dinf.playerOps,pinf.playerOps||{}),crises:Array.isArray(pinf.crises)?pinf.crises:[],lastTickD:pinf.lastTickD||1,nextSeq:pinf.nextSeq||1};const do3=defaultObj3d(),po3=p0.obj3d||{};S.obj3d={inited:po3.inited||0,version:po3.version||1,instances:Object.assign({},po3.instances||{}),roomTemp:Object.assign({},po3.roomTemp||{}),nextSeq:po3.nextSeq||1};const dnm=defaultNpcMind(),pnm=p0.npcMind||{};S.npcMind={inited:pnm.inited||0,version:pnm.version||1,agents:Object.assign({},pnm.agents||{}),gossipLog:Array.isArray(pnm.gossipLog)?pnm.gossipLog:[],lastTickD:pnm.lastTickD||1};const dig=defaultInfoGov(),pig=p0.infoGov||{};S.infoGov={inited:pig.inited||0,version:pig.version||1,playerRoles:Object.assign({},pig.playerRoles||{}),npcRoles:Object.assign({},pig.npcRoles||{}),workOrders:Array.isArray(pig.workOrders)?pig.workOrders:[],reports:Array.isArray(pig.reports)?pig.reports:[],feed:Array.isArray(pig.feed)?pig.feed:[],npcHeard:Object.assign({},pig.npcHeard||{}),nextSeq:pig.nextSeq||1};S.groom=Object.assign(defaultGroom(),p0.groom||{});S.wardrobe=Object.assign(defaultWardrobe(),p0.wardrobe||{});S.saveVersion=2;S.playerPos=p0.playerPos&&typeof p0.playerPos.x==='number'?Object.assign({},p0.playerPos):null;S.vehPos=p0.vehPos&&typeof p0.vehPos==='object'?Object.assign({},p0.vehPos):{};S.npcProfiles=Object.assign({},p0.npcProfiles||{});S.npcStates=Object.assign({},p0.npcStates||{});S.banks=p0.banks?Object.assign({cero:0,coop:0},p0.banks):{cero:p0.bank||0,coop:0};S.cards=Object.assign({cero:0,coop:0},p0.cards||{});if(!Array.isArray(S.txLog))S.txLog=[];if(!Array.isArray(S.ownedOutfits)||!S.ownedOutfits.length)S.ownedOutfits=[0];if(!S.ownedOutfits.includes(S.outfit||0))S.ownedOutfits.push(S.outfit||0);if(!Array.isArray(S.closet))S.closet=[];syncBankTotal();S.vs={moto:Object.assign({eng:85,tir:85,oil:80,col:'#2b2d42',turbo:0,alarm:0,trunk:['parche'],glove:[]},(p0.vs&&p0.vs.moto)||{}),car:Object.assign({eng:90,tir:88,oil:85,col:'#8ecae6',turbo:0,alarm:0,trunk:['bidon','parche'],glove:['papeles','botiquin']},(p0.vs&&p0.vs.car)||{})}}}catch(e){}
 S.toiletDueDay=Number.isFinite(S.toiletDueDay)?S.toiletDueDay:(S.d||1)+3;
+S.worldGen=Object.assign({version:15,seed:0,generated:false,buildingIds:[],report:null},S.worldGen&&typeof S.worldGen==='object'?S.worldGen:{});
+S.worldGen.version=15;
+if(!Array.isArray(S.worldGen.buildingIds))S.worldGen.buildingIds=[];
 const ITEMS={
   bidon:{n:'Bidón de gasolina',c:16,w:3.0,d:'+45% gasolina'},
   aceite:{n:'Cuarto de aceite',c:14,w:1.2,d:'+55% aceite al motor'},
@@ -93,15 +97,15 @@ function buyAppliance(id){const ap=APPLIANCES[id];if(!ap)return 'Electrodomésti
 function useAppliance(id,place){S.appliances=S.appliances||{};if(!S.appliances[id])return 'No tienes ese electrodoméstico instalado.';
   const pwr=typeof homePower==='function'?homePower(place||'cuarto_p2'):true,wat=typeof homeWater==='function'?homeWater(place||'cuarto_p2'):true;
   if(id==='estufa'){if(S.m<4)return 'Necesitas $4 para ingredientes.';S.m-=4;S.h=Math.min(100,S.h+55);S.e=Math.max(0,S.e-4);if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,'eat',2.2);if(typeof AUDIO!=='undefined')AUDIO.play('eat_bite');if(typeof HUELLA!=='undefined')HUELLA.practice('coc','cocinar_casa',{diff:1,tool:1});adv(25);return '🍳 Cocinas un plato casero caliente (-$4, +55 hambre).'}
-  if(id==='cafetera'){if(!pwr)return '⚡ Necesitas luz eléctrica en tu vivienda para usar la cafetera.';S.e=Math.min(100,S.e+28);if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,'drink',2.0);if(typeof AUDIO!=='undefined')AUDIO.play('drink_sip');adv(10);return '☕ Café recién colado en casa (+28 energía, gratis).'}
+  if(id==='cafetera'){if(!pwr)return '⚡ Necesitas luz eléctrica en tu vivienda para usar la cafetera.';S.e=Math.min(100,S.e+28);S.thirst=Math.min(100,S.thirst+20);if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,'drink',2.0);if(typeof AUDIO!=='undefined')AUDIO.play('drink_sip');adv(10);return '☕ Café recién colado en casa (+28 energía, +20 sed, gratis).'}
   if(id==='ventilador'){if(!pwr)return '⚡ Sin luz no enciende el abanico (instala un Inversor).';S.e=Math.min(100,S.e+12);S.hp=Math.min(100,S.hp+6);if(typeof AUDIO!=='undefined')AUDIO.play('app_fan');adv(15);return '🌀 Te refrescas frente al abanico (-4°C, +12 energía, +6 salud).'}
   if(id==='ac'){if(!pwr)return '⚡ El Aire Acondicionado necesita luz eléctrica activa.';S.e=Math.min(100,S.e+24);S.hp=Math.min(100,S.hp+12);S.y=Math.min(100,S.y+10);if(typeof AUDIO!=='undefined')AUDIO.play('app_ac');adv(20);return '❄️ Aire Acondicionado a 21°C: cero calor y cero ruido callejero (+24 energía, +12 salud).'}
   if(id==='lavadora'){if(!pwr||!wat)return '⚡💧 La lavadora necesita luz y agua activas en tu vivienda.';S.y=100;if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,'wave',1.6);if(typeof AUDIO!=='undefined')AUDIO.play('app_washer');adv(20);return '🧺 Ropa limpia y fresca: tu higiene sube al 100% gratis.'}
   if(id==='tv'){if(!pwr)return '⚡ Sin luz no enciende el Televisor Smart.';S.e=Math.min(100,S.e+10);if(typeof AUDIO!=='undefined')AUDIO.play('app_tv');const bad=Object.values(S.sectors||{}).filter(x=>x.st!=='normal').length;return `📺 Noticias TV CERO (0 MB gastados): ${S.news[0]||'Día tranquilo en la isla.'}\n⚡ Sectores eléctricos con fallo: ${bad}/16 · Clima: ${RAIN>.25?'Lluvia':'Despejado'} (+10 energía).`}
   if(id==='microondas'){if(!pwr)return '⚡ El microondas necesita electricidad.';if(S.m<3)return 'Necesitas $3.';S.m-=3;S.h=Math.min(100,S.h+35);if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,'eat',1.8);if(typeof AUDIO!=='undefined')AUDIO.play('eat_bite');adv(10);return '🍲 Comida caliente en microondas (-$3, +35 hambre).'}
-  if(id==='licuadora'){if(!pwr)return '⚡ La licuadora necesita electricidad.';S.h=Math.min(100,S.h+22);S.e=Math.min(100,S.e+18);if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,'drink',1.8);if(typeof AUDIO!=='undefined')AUDIO.play('drink_sip');adv(10);return '🥤 Batida tropical fresca en casa (+22 hambre, +18 energía).'}
+  if(id==='licuadora'){if(!pwr)return '⚡ La licuadora necesita electricidad.';S.h=Math.min(100,S.h+22);S.e=Math.min(100,S.e+18);S.thirst=Math.min(100,S.thirst+30);if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,'drink',1.8);if(typeof AUDIO!=='undefined')AUDIO.play('drink_sip');adv(10);return '🥤 Batida tropical fresca en casa (+22 hambre, +18 energía, +30 sed).'}
   if(id==='freidora_aire'){if(!pwr)return '⚡ La freidora de aire necesita electricidad.';if(S.m<4)return 'Necesitas $4.';S.m-=4;S.h=Math.min(100,S.h+48);S.hp=Math.min(100,S.hp+10);if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,'eat',2.0);if(typeof AUDIO!=='undefined')AUDIO.play('biz_fryer');adv(18);return '🍟 Tostones y pollo crujiente en freidora de aire (-$4, +48 hambre, +10 salud).'}
-  if(id==='purificador'){S.h=Math.min(100,S.h+15);S.e=Math.min(100,S.e+15);S.hp=Math.min(100,S.hp+12);if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,'drink',1.6);if(typeof AUDIO!=='undefined')AUDIO.play('drink_sip');adv(5);return '💧 Vaso de agua purificada (+15 hambre, +15 energía, +12 salud).'}
+  if(id==='purificador'){S.h=Math.min(100,S.h+15);S.e=Math.min(100,S.e+15);S.hp=Math.min(100,S.hp+12);S.thirst=Math.min(100,S.thirst+40);if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,'drink',1.6);if(typeof AUDIO!=='undefined')AUDIO.play('drink_sip');adv(5);return '💧 Vaso de agua purificada (+15 hambre, +15 energía, +12 salud, +40 sed).'}
   if(id==='tostadora'){if(!pwr)return '⚡ La tostadora necesita electricidad.';if(S.m<2)return 'Necesitas $2.';S.m-=2;S.h=Math.min(100,S.h+26);if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,'eat',1.6);adv(8);return '🍞 Pan tostado crujiente (-$2, +26 hambre).'}
   return ''}
 function homeApplianceDlg(place){S.appliances=S.appliances||{};const owned=Object.keys(APPLIANCES).filter(k=>S.appliances[k]);
@@ -132,8 +136,9 @@ function eatFood(id,arr){const list=arr||S.inv,i=list.indexOf(id),it=ITEMS[id];i
   list.splice(i,1);const fr=it.perish?(S.foodFresh[id]!==undefined?S.foodFresh[id]:100):100;
   if(fr<=15){S.ill='intox';S.h=Math.min(100,S.h+Math.round((it.h||10)*.3));return `🤢 Comiste ${it.n} dañado (${Math.round(fr)}% frescura). Te dio intoxicación.`}
   const mult=fr<50?.65:1;S.h=Math.min(100,S.h+Math.round((it.h||0)*mult));S.e=Math.min(100,S.e+Math.round((it.e||0)*mult));
-  if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,/agua|refresco|coco|cafe/i.test(id)?'drink':'eat',2.6);
-  return `🍽️ Consumiste ${it.n} (${it.h?`+${Math.round(it.h*mult)} hambre`:''}${it.e?` +${Math.round(it.e*mult)} energía`:''}${fr<50?' · algo pasado':''}).`}
+  const isDrink=/agua|refresco|coco|cafe|café|jugo|leche|te|té|batida/i.test(id);if(isDrink)S.thirst=Math.min(100,(S.thirst||0)+30);
+  if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,/agua|refresco|coco|cafe|jugo|leche|te|batida/i.test(id)?'drink':'eat',2.6);
+  return `🍽️ Consumiste ${it.n} (${it.h?`+${Math.round(it.h*mult)} hambre`:''}${it.e?` +${Math.round(it.e*mult)} energía`:''}${isDrink?' +30 sed':''}${fr<50?' · algo pasado':''}).`}
 function plColor(){return (OUTFITS[S.outfit||0]||OUTFITS[0]).c}
 function payFunds(amt,mode){if(amt<=0)return '';
   if(mode==='cero'||mode==='coop'){if(!S.cards[mode])return `No tienes tarjeta activa de ${mode==='cero'?'Banco de Cero':'Cooperativa Sur'}.`;if((S.banks[mode]||0)<amt)return `Fondos insuficientes en tu tarjeta (${mode==='cero'?'Banco de Cero':'Cooperativa Sur'}: $${S.banks[mode]||0}).`;S.banks[mode]-=amt;syncBankTotal();S.txLog.unshift({d:S.d,b:mode,t:'Pago tarjeta',a:-amt});S.txLog=S.txLog.slice(0,20);return ''}
@@ -228,6 +233,24 @@ function clothCatalogDlg(fromPhone){
     if(fromPhone&&!canEq&&S.ownedOutfits.length>1)ops.push(['🏠 Cambiarte de ropa (ve a tu vivienda o tienda física)',()=>{return 'No puedes cambiarte de atuendo en medio de la calle. Pasa por el armario de tu vivienda o por un probador en Empeño El Gato / Hotel Sol Dorado.'}]);
     ops.push([fromPhone?'← Volver a CERO-TEL':'← Volver',()=>{fromPhone?menu('home'):invDlg();return ''}]);return ops}};
   show(o,body,html)}
+let selectedInvItem='';
+function selectInvItem(id,cat){
+  selectedInvItem=selectedInvItem===id?'':id;
+  invDlg(cat)}
+function positionInvItemActions(){
+  const popup=$('invSelectedActions'),card=document.querySelector('.inv-card.selected');
+  if(!popup||!card)return;
+  document.body.appendChild(popup);
+  const cardRect=card.getBoundingClientRect();
+  popup.style.left='0px';popup.style.top='0px';
+  const popupRect=popup.getBoundingClientRect();
+  let left=cardRect.left+(cardRect.width-popupRect.width)/2,top=cardRect.top+(cardRect.height-popupRect.height)/2;
+  left=Math.max(12,Math.min(left,window.innerWidth-popupRect.width-12));
+  top=Math.max(12,Math.min(top,window.innerHeight-popupRect.height-12));
+  popup.style.left=`${left}px`;popup.style.top=`${top}px`;
+}
+window.addEventListener('resize',positionInvItemActions);
+window.addEventListener('scroll',positionInvItemActions,true);
 function invAction(act,arg,cat){
   if(act==='tab'){invDlg(arg||'all');return}
   if(act==='mask'){toast(toggleMask());if(typeof anm==='function')anm(pl,'wave',1.1);invDlg(cat);return}
@@ -253,14 +276,17 @@ function invAction(act,arg,cat){
   }
 }
 function invDlg(cat){
-  const curCat=cat||'all',cap=invCap(),wNow=invW(),wMx=maxW(),of=OUTFITS[S.outfit||0]||OUTFITS[0];
+  if(cat===undefined)selectedInvItem='';
+  let curCat=cat||'all';const cap=invCap(),wNow=invW(),wMx=maxW();
   const bgN=S.bag==='grande'?'Mochila XL':S.bag==='peq'?'Mochila urbana':'Bolsillos';
   const docs=[S.idDoc?'✅ Cédula Insular':'⬜ Sin Cédula',S.lic?'✅ Licencia de Conducir':'⬜ Sin Licencia',S.perm?'✅ Permiso Comercio':'⬜ Sin Permiso'];
   const vc=S.vices||{drunk:0,nic:0,alc:0,craving:0};
   const vTxt=`Alcohol: ${Math.round(vc.drunk||0)}% · Nicotina: ${Math.round(vc.nic||0)}%${vc.craving>=50?' · ⚠️ Ansiedad':''}`;
   const counts={};S.inv.forEach(id=>{counts[id]=(counts[id]||0)+1});
+  const catCounts={food:0,equip:0,parts:0,misc:0};
+  const isDrink=id=>/agua|refresco|coco|cafe|café|jugo|leche|te|té|batida/i.test(id);
   const itemIcon=(id,it)=>{
-    if(it.food)return /agua|refresco|cafe|jugo|coco|leche/i.test(id)?'🥤':'🍽️';
+    if(it.food)return isDrink(id)?'🥤':'🍽️';
     if(it.vice)return /cig|vape|tabaco|puro/i.test(id)?'🚬':'🍺';
     if(it.weap)return '🏏';
     if(id==='botiquin'||/med|pastill/i.test(id))return '🩹';
@@ -271,44 +297,84 @@ function invDlg(cat){
   };
   const itemCat=(id,it)=>{
     if(it.food)return 'food';
-    if(it.weap||it.vice||id==='powerbank'||id==='botiquin'||id==='pasamontanas')return 'equip';
+    if(it.ing||it.part)return 'parts';
+    if(it.weap||it.vice||it.tool||id==='powerbank'||id==='botiquin'||id==='pasamontanas')return 'equip';
     return 'misc';
   };
   const uniqIds=Object.keys(counts);
-  const filtered=uniqIds.filter(id=>{
-    if(curCat==='all')return true;
-    const it=ITEMS[id]||{n:id,w:.5};
-    if(curCat==='food')return !!it.food;
-    if(curCat==='equip')return itemCat(id,it)==='equip'||itemCat(id,it)==='misc';
-    return false;
+  uniqIds.forEach(id=>{
+    const it=ITEMS[id]||{n:id,w:.5},group=itemCat(id,it);
+    catCounts[group]+=counts[id];
   });
-  const tabs=[['all',`📦 Todo (${S.inv.length})`],['food','🍽️ Comida'],['equip','🛠️ Equipo'],['docs','🪪 Docs y Ropa']];
+  if(curCat!=='all'&&curCat!=='docs'&&!catCounts[curCat])curCat='all';
+  const categoryIds=uniqIds.filter(id=>curCat==='all'||itemCat(id,ITEMS[id]||{n:id,w:.5})===curCat);
+  if(!categoryIds.includes(selectedInvItem))selectedInvItem='';
+  const tabs=[['all',`📦 Todo (${S.inv.length})`]];
+  [['food','🍽️ Comida'],['equip','🛠️ Equipo'],['parts','🧩 Piezas'],['misc','📦 Otros']].forEach(([key,label])=>{
+    if(catCounts[key])tabs.push([key,`${label} (${catCounts[key]})`]);
+  });
+  tabs.push(['docs','🪪 Documentos']);
   const tabHtml=`<div class="inv-tabs">${tabs.map(([k,lb])=>`<button type="button" class="inv-tab${curCat===k?' on':''}" onclick="invAction('tab','${k}')">${lb}</button>`).join('')}</div>`;
+  const canUseItem=(id,it)=>!!(it.food||it.vice||it.weap||id==='powerbank'||id==='botiquin'||id==='pasamontanas');
+  const useLabel=(id,it)=>it.food?(isDrink(id)?'Beber':'Comer'):it.vice?'Consumir':it.weap?(S.weapon===id?'Guardar':'Equipar'):id==='pasamontanas'?(S.mask?'Quitar':'Poner'):'Usar';
+  const canDropItem=id=>id!=='papeles'&&id!=='pasamontanas';
   let cardsHtml='';
   if(curCat!=='docs'){
-    if(filtered.length){
-      cardsHtml=`<div class="inv-grid">`+filtered.map(id=>{
+    if(categoryIds.length){
+      cardsHtml=`<div class="inv-grid">`+categoryIds.map(id=>{
         const it=ITEMS[id]||{n:id,w:.5},cnt=counts[id],ic=itemIcon(id,it);
-        const fr=it.food&&it.perish?` · ${Math.round(S.foodFresh[id]!==undefined?S.foodFresh[id]:100)}% fresco`:'';
+        const freshness=it.food&&it.perish?Math.round(S.foodFresh&&S.foodFresh[id]!==undefined?S.foodFresh[id]:100):null;
+        const fr=freshness!==null?` · ${freshness<=15?'⚠️ Vencido':`${freshness}% fresco`}`:'';
         const isEq=S.weapon===id||(id==='pasamontanas'&&S.mask);
-        const canUse=!!(it.food||it.vice||it.weap||id==='powerbank'||id==='botiquin'||id==='pasamontanas');
-        const useLbl=it.food?(/agua|refresco|cafe|jugo|coco/i.test(id)?'Beber':'Comer'):it.vice?'Consumir':it.weap?(S.weapon===id?'Guardar':'Equipar'):id==='pasamontanas'?(S.mask?'Quitar':'Poner'):'Usar';
-        const canDrop=id!=='papeles'&&id!=='pasamontanas';
-        return `<div class="inv-card${isEq?' eq':''}"><div class="ic-top"><span class="ic-em">${ic}</span><span class="ic-nm">${esc(it.n)}${cnt>1?` ×${cnt}`:''}</span></div><div class="ic-meta">${it.w}kg${fr}${isEq?' · ✅ Activo':''}</div><div class="inv-acts">${canUse?`<button type="button" class="pri" onclick="invAction('use','${id}','${curCat}')">${useLbl}</button>`:''}${canDrop?`<button type="button" class="dng" onclick="invAction('drop','${id}','${curCat}')">Soltar</button>`:''}</div></div>`;
+        const selected=selectedInvItem===id;
+        return `<div class="inv-card${isEq?' eq':''}${selected?' selected':''}${freshness!==null&&freshness<=15?' spoiled':''}" role="button" tabindex="0" aria-pressed="${selected}" onclick="selectInvItem('${id}','${curCat}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectInvItem('${id}','${curCat}')}"><div class="ic-top"><span class="ic-em">${ic}</span><span class="ic-nm">${esc(it.n)}${cnt>1?` ×${cnt}`:''}</span></div><div class="ic-meta">${it.w}kg${fr}${isEq?' · ✅ Activo':''}</div>${it.d?`<div class="ic-desc">${esc(it.d)}</div>`:''}</div>`;
       }).join('')+`</div>`;
     }else{
       cardsHtml=`<div class="card" style="text-align:center;color:var(--mut);padding:16px">🎒 No hay objetos en esta categoría.</div>`;
     }
   }
-  const docsHtml=`<div class="card"><h4><span>🪪 Documentos, Ropa y Estado</span><span>${S.mask?'🎭 Cubierto':'👤 Normal'}</span></h4><div>${docs.map(d=>`<span class="pill">${d}</span>`).join('')}</div><div style="margin-top:6px;color:var(--mut);font-size:11.5px">Ropa equipada: <b>${esc(of.n)}</b> (${S.ownedOutfits.length}/${OUTFITS.length}) · Arma CQC: <b>${S.weapon&&ITEMS[S.weapon]?esc(ITEMS[S.weapon].n):'Puños'}</b><br>${esc(vTxt)}</div></div>`;
-  const html=`<div class="card"><h4><span>🎒 ${esc(bgN)}</span><span>${S.inv.length}/${cap} esp · ${wNow}/${wMx} kg</span></h4><div class="mbar"><span style="width:${clamp(wNow/wMx*100,2,100)}%;background:${wNow>wMx*.85?'#f43f5e':'#38bdf8'}"></span></div></div>`
-    +tabHtml+cardsHtml+(curCat==='docs'||curCat==='all'?docsHtml:'');
-  const body=`Mochila (${bgN}): ${S.inv.length}/${cap} espacios · ${wNow}/${wMx} kg`;
-  const o={n:'🎒 Mi Mochila e Inventario',invModal:1,o:()=>{const ops=[];
-    if(typeof craftDlg==='function')ops.push(['📋 Recetas y Planos',()=>{craftDlg('cook','inv');return ''}]);
-    ops.push([`🛍️ Guardarropa (${S.ownedOutfits.length}/${OUTFITS.length})`,()=>{clothCatalogDlg(!canChangeClothesHere());return ''}]);
-    return ops}};
-  show(o,body,html)}
+  const freshFactor=id=>{
+    const it=ITEMS[id]||{},fresh=it.perish?Number(S.foodFresh&&S.foodFresh[id]!==undefined?S.foodFresh[id]:100):100;
+    return fresh<=15?0:fresh<50?.65:1;
+  };
+  const bestFood=(test,need)=>S.inv.filter(id=>ITEMS[id]&&ITEMS[id].food&&test(id)&&freshFactor(id)>0).sort((a,b)=>{
+    const gain=id=>Math.min(Math.max(0,100-(Number(S[need])||0)),need==='thirst'?30:Math.round((ITEMS[id][need]||0)*freshFactor(id)));
+    return gain(b)-gain(a)||((ITEMS[a].w||.5)-(ITEMS[b].w||.5));
+  })[0];
+  let recommendation=null;
+  if(S.hp<55&&S.inv.includes('botiquin'))recommendation={id:'botiquin',title:'Salud baja',detail:'El botiquín restaura 45 de salud.',action:'Usar ahora'};
+  else if((S.thirst||0)<55){
+    const id=bestFood(isDrink,'thirst');
+    if(id)recommendation={id,title:'Sed baja',detail:`${ITEMS[id].n} recupera 30 de sed.`,action:'Beber ahora'};
+  }
+  if(!recommendation&&S.h<55){
+    const id=bestFood(id=>!isDrink(id),'h');
+    if(id)recommendation={id,title:'Hambre baja',detail:`${ITEMS[id].n} recupera hasta ${ITEMS[id].h||0} de hambre.`,action:'Comer ahora'};
+  }
+  if(!recommendation&&S.e<30){
+    const id=bestFood(()=>true,'e');
+    if(id)recommendation={id,title:'Energía baja',detail:`${ITEMS[id].n} recupera hasta ${ITEMS[id].e||0} de energía.`,action:isDrink(id)?'Beber ahora':'Comer ahora'};
+  }
+  if(!recommendation&&(S.phone.bat||0)<25&&S.inv.includes('powerbank'))recommendation={id:'powerbank',title:'Batería del teléfono baja',detail:'El powerbank recarga el CERO-TEL en 65%.',action:'Recargar ahora'};
+  const recommendationGroup=recommendation?itemCat(recommendation.id,ITEMS[recommendation.id]||{n:recommendation.id,w:.5}):'';
+  const recommendationHtml=recommendation&&(curCat==='all'||curCat===recommendationGroup)
+    ?`<div class="inv-advice"><div><b>✨ ${recommendation.title}</b><small>${esc(recommendation.detail)} Selecciona el objeto para ver sus opciones.</small></div></div>`:'';
+  const docsHtml=`<div class="card"><h4><span>🪪 Documentos y Estado</span><span>${S.mask?'🎭 Cubierto':'👤 Normal'}</span></h4><div>${docs.map(d=>`<span class="pill">${d}</span>`).join('')}</div><div style="margin-top:6px;color:var(--mut);font-size:11.5px">Arma CQC: <b>${S.weapon&&ITEMS[S.weapon]?esc(ITEMS[S.weapon].n):'Puños'}</b><br>${esc(vTxt)}</div></div>`;
+  const selectedItem=selectedInvItem&&S.inv.includes(selectedInvItem)?selectedInvItem:'';
+  const selectedActionsHtml=selectedItem?(()=>{
+    const it=ITEMS[selectedItem]||{n:selectedItem},actions=[];
+    if(canUseItem(selectedItem,it))actions.push(`<button type="button" class="pri" onclick="invAction('use','${selectedItem}','${curCat}')">${useLabel(selectedItem,it)}</button>`);
+    if(canDropItem(selectedItem))actions.push(`<button type="button" class="dng" onclick="invAction('drop','${selectedItem}','${curCat}')">Soltar</button>`);
+    return actions.length?`<div class="inv-selected-actions" id="invSelectedActions" role="group" aria-label="Acciones del objeto seleccionado"><div class="inv-acts">${actions.join('')}</div></div>`:'';
+  })():'';
+  const carryHtml=`<div class="card inv-carry"><b>🎒 Lo que llevas</b><span>💵 $${S.m} · 📱 CERO-TEL ${Math.round(S.phone.bat||0)}% · ${Math.round(S.phone.data||0)} MB</span></div>`;
+  const loadPct=Math.min(100,Math.round(Math.max(S.inv.length/cap,wNow/wMx)*100));
+  const loadColor=loadPct>=90?'#f43f5e':loadPct>=75?'#f59e0b':'#38bdf8';
+  const loadLabel=loadPct>=90?'⚠️ Casi llena':loadPct>=75?'Poco espacio':'Espacio disponible';
+  const html=carryHtml+`<div class="card inv-capacity"><h4><span>🎒 ${esc(bgN)}</span><span>${S.inv.length}/${cap} esp · ${wNow}/${wMx} kg</span></h4><div class="mbar"><span style="width:${Math.max(2,loadPct)}%;background:${loadColor}"></span></div><small>${loadLabel} · ${Math.max(0,cap-S.inv.length)} espacios libres</small></div>`
+    +recommendationHtml+tabHtml+cardsHtml+selectedActionsHtml+(curCat==='docs'||curCat==='all'?docsHtml:'');
+  const body=`${bgN}: $${S.m} · ${Math.round(S.phone.bat||0)}% batería · ${Math.round(S.phone.data||0)} MB · ${S.inv.length}/${cap} espacios`;
+  show({n:'🎒 Inventario',invModal:1,o:()=>[]},body,html);positionInvItemActions()}
 const save=()=>{if(new URLSearchParams(location.search).get('sandbox')==='1')return;try{if(typeof PHYS!=='undefined'&&PHYS.capturePlayerPosition)PHYS.capturePlayerPosition();S.saveVersion=2;const raw=JSON.stringify(S);localStorage.setItem('islacero2',raw);try{localStorage.setItem('islacero2_bak',raw)}catch(e2){}}catch(e){}};
 const DAYS=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'],dayN=()=>DAYS[(S.d-1)%7];
 const DINFO={

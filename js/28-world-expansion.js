@@ -298,6 +298,7 @@ var WORLD_EXP={
     if(typeof WSD==='undefined')return {built:0};
     const stages=['terreno_vacio','viviendas','comercio','servicios','barrio_consolidado'];
     let built=0;
+    const failures=[];
     for(const d of Object.values(this.EXPANSION_DISTRICTS)){
       const st=we.sectors[d.id]||(we.sectors[d.id]={id:`sec_${d.id}`,districtId:d.id,stage:d.growthStage||'terreno_vacio',buildings:0});
       if(st.buildings>=3)continue;
@@ -305,15 +306,19 @@ var WORLD_EXP={
       const names={residencial:`Residencial ${d.name} #${st.buildings+1}`,comercial:`Mercado ${d.name}`,institucional:`Centro Comunitario ${d.name}`};
       const res=WSD.requestBuild({
         name:names[cat],category:cat,district:d.id,x:d.ref.x+14,z:d.ref.z+12,
-        w:7,d:5.5,h:4.2,autoRelocate:true
+        w:7,d:5.5,h:4.2,autoRelocate:false
       });
       if(res.ok){
         st.buildings++;
         st.stage=stages[Math.min(stages.length-1,st.buildings)];
         built++;
+        delete st.lastBuildError;
+      }else{
+        st.lastBuildError={code:res.code,reason:res.reason,diagnostic:res.diagnostic};
+        failures.push({district:d.id,name:names[cat],code:res.code,diagnostic:res.diagnostic});
       }
     }
-    return {built};
+    return {built,failures};
   },
 
   // --- Fase 8: Carga y Descarga de Regiones (LOD) preservando 100% de los datos ---

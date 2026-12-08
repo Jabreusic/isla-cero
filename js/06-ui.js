@@ -46,10 +46,11 @@ if(typeof envTick==='function')envTick(dm,md);
 if(S.wardrobe&&(S.wardrobe.topOn||S.wardrobe.pantsOn)&&md!=='sleep'){S.wardrobe.dirty=Math.min(100,(S.wardrobe.dirty||0)+dm*(md==='work'?.32:rainOut?.22:.04))}
 if(typeof LIFE!=='undefined')LIFE.hourlyTick();
 S.h=Math.max(0,S.h-(md==='sleep'?.02:.06)*dm);
+S.thirst=Math.max(0,(S.thirst===undefined?100:S.thirst)-(md==='sleep'?.025:.045)*dm);
 if(md==='sleep'&&S.h<=0){S.hp=Math.max(1,S.hp-.25*dm)}
 if(md!=='sleep'&&md!=='work'){const er=(S.h<20?.08:.04)+(rainOut?.025:0)+(S.ill?.022:0);S.e=Math.max(0,S.e-er*dm);S.y=Math.max(0,S.y-(.03+(rainOut?.03:0))*dm);
   if(!S.ill&&tm>illCd&&((rainOut&&Math.random()<dm*.0025)||(S.y<18&&Math.random()<dm*.002))){S.ill='fiebre';illCd=tm+90;toast('🤒 Cogiste fiebre por la humedad/higiene. Pasa por la Botica o la Clínica.')}}
-if(md!=='sleep'){if(S.h<=0||S.e<=0)S.hp-=.15*dm;else if(S.h>40&&S.e>25)S.hp=Math.min(100,S.hp+.02*dm)}
+if(md!=='sleep'){if(S.h<=0||S.e<=0||S.thirst<=0)S.hp-=.15*dm;else if(S.h>40&&S.e>25&&S.thirst>20)S.hp=Math.min(100,S.hp+.02*dm)}
 // Deterioro gradual de alimentos perecederos (4x más lento en nevera con luz)
 const frOn=homePower((upFloor&&upFloor.id)||'cuarto_p2');
 const perishIds=new Set(S.inv.concat(S.fridge||[]).filter(id=>ITEMS[id]&&ITEMS[id].food&&ITEMS[id].perish));
@@ -69,7 +70,7 @@ function setTheme(t){try{localStorage.setItem('islacero_theme',t)}catch(e){}if(d
 try{const th=localStorage.getItem('islacero_theme');if(th&&document.documentElement)document.documentElement.setAttribute('data-theme',th)}catch(e){}
 let dlgCat=null,dlgObj=null,dlgLastMsg='',piePage=0,subTmr=null,lastPiePos=null;
 function showSub(who,txt,sec){const el=$('sub');if(!el)return;const clean=String(txt||'').replace(/\s+/g,' ').trim();if(!clean){el.hidden=true;return}if($('tk'))$('tk').textContent='';const short=clean.length>130?clean.slice(0,127).trim()+'…':clean;const nm=who?String(who).split(/[·,(]/)[0].trim():'';el.innerHTML=(nm?`<b>${esc(nm)}:</b>`:'')+esc(short);el.hidden=false;clearTimeout(subTmr);subTmr=setTimeout(()=>{if($('sub'))$('sub').hidden=true},(sec||4.2)*1000)}
-function closeDlg(){if(!cur)return;cur=null;dlgCat=null;dlgObj=null;dlgLastMsg='';piePage=0;const d=$('dlg'),p=$('pie');if(d){d.hidden=true;if(d.classList){d.classList.toggle('phone',false);d.classList.toggle('live-dock',false)}}if(p)p.hidden=true;$('scrim').hidden=true;$('tabs').hidden=true;$('mm').hidden=true;$('dv').hidden=true;$('dm').hidden=false;if(document.body&&document.body.classList){document.body.classList.toggle('dlg-open',false);document.body.classList.toggle('dock-open',false)}save()}
+function closeDlg(){if(!cur)return;const invPopup=$('invSelectedActions');if(invPopup)invPopup.remove();cur=null;dlgCat=null;dlgObj=null;dlgLastMsg='';piePage=0;const d=$('dlg'),p=$('pie');if(d){d.hidden=true;if(d.classList){d.classList.toggle('phone',false);d.classList.toggle('live-dock',false)}}if(p)p.hidden=true;$('scrim').hidden=true;$('tabs').hidden=true;$('mm').hidden=true;$('dv').hidden=true;$('dm').hidden=false;if(document.body&&document.body.classList){document.body.classList.toggle('dlg-open',false);document.body.classList.toggle('dock-open',false)}save()}
 $('dx').addEventListener('click',()=>{if(cur&&!(cur.lock&&cur.lock()))closeDlg()});
 $('scrim').addEventListener('click',()=>{if(cur&&!(cur.lock&&cur.lock()))closeDlg()});
 function sellerHere(name,sx,sz){const n=findNpc(name);if(!n||!n.vis)return false;if(n.at>tm&&(n.aa==='down'||n.aa==='fall'))return false;const q=pp(n);return Math.hypot(q[0]-sx,q[1]-sz)<4.8}
@@ -120,8 +121,8 @@ function groupShopOpts(raw){
 function extractBubbleLine(txt,label){
   const lb=String(label||'');
   const s=String(txt||'').trim();
-  const qm=s.match(/«([^»]{2,90})»/)||s.match(/"([^"]{2,90})"/);
-  if(qm){let q=qm[1].trim();return q.length>56?q.slice(0,53).trim()+'…':q}
+  const qm=s.match(/«([^»]{2,})»/)||s.match(/"([^"]{2,})"/);
+  if(qm)return qm[1].trim();
   const isNarrator=/^(Te |Hablas|Ayudas|Saludas|Pagas|Compras|Entregas|Trabajas|Reparas|Comiste|Bebiste|Tocas|Ajustas|Subes|Le das|Intentas|Pides|Recibes|Ganas|Pierdes|No tienes|Necesitas|El |La |Los |Las |Un |Una )/i.test(s)||/\+(Confianza|Pana|Barrio|Policía|Comercio|\$)/i.test(s);
   if(isNarrator||!s){
     if(/saludar/i.test(lb))return '¡Buenas! Mucho gusto.';
@@ -135,8 +136,22 @@ function extractBubbleLine(txt,label){
   }
   let line=s.split(/\n+/).map(x=>x.trim()).filter(x=>x&&!/^(📍|⚡|💧|📡|💵|🔒|💀|Relación:|Estado:)/.test(x))[0]||'';
   line=line.replace(/^[A-Za-zÁÉÍÓÚÑáéíóúñ.\s]{2,22}:\s*/,'').trim();
-  if(line.length>56)line=line.slice(0,53).trim()+'…';
   return line;
+}
+function actionNotificationText(result,bubbles){
+  let message=String(result||'').replace(/\s+/g,' ').trim();
+  const lines=Array.isArray(bubbles)?bubbles:[bubbles];
+  lines.filter(Boolean).forEach(line=>{
+    const phrase=String(line).trim().replace(/[.…]+$/,'');
+    if(phrase)message=message.replace(new RegExp(phrase.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'ig'),' ');
+  });
+  message=message.replace(/[«»"“”]/g,' ').replace(/\s+/g,' ').trim();
+  if(lines.some(Boolean)){
+    message=message.replace(/^(?:(?:[A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑáéíóúñ ,.'-]{0,35}\s+)?(?:te\s+)?(?:salud(?:ó|aste)|agradeci(?:ó|ste)|ayud(?:aste|ó|aron)|hablaste|convers(?:aste|ó)|pregunt(?:aste|ó)|disculp(?:aste|ó))[^.!?]*[.!?]\s*)+/i,'');
+    message=message.replace(/^[A-Za-zÁÉÍÓÚÑáéíóúñ ,.'-]{1,40}:\s*[,.!?…]*$/,'');
+    message=message.replace(/^(?:[A-Za-zÁÉÍÓÚÑáéíóúñ ,.'-]{1,40}:\s*)?(?:te\s+(?:dice|dijo|responde|respondió|contesta|contestó|saluda|saludó)|[A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑáéíóúñ ,.'-]{0,35}\s+(?:dice|dijo|responde|respondió|contesta|contestó))\s*[:,—-]?\s*/i,'');
+  }
+  return message.replace(/^[\s:;,.!?—–-]+/,'').trim();
 }
 function findDialogActor(o){
   if(!o)return null;
@@ -145,8 +160,9 @@ function findDialogActor(o){
   return null;
 }
 function triggerActionVisuals(o,label,resTxt){
-  if(typeof anm!=='function'||typeof pl==='undefined')return;
+  if(typeof anm!=='function'||typeof pl==='undefined')return [];
   const actor=findDialogActor(o);
+  const bubbles=[];
   const lb=String(label||'');
   if(actor){
     const ap=typeof pp==='function'?pp(actor):[actor.px!==undefined?actor.px:actor.x,actor.pz!==undefined?actor.pz:actor.z];
@@ -156,9 +172,9 @@ function triggerActionVisuals(o,label,resTxt){
     if(actor){
       anm(pl,'talk',2.4);anm(actor,'talk',3.0);
       const ln=extractBubbleLine(resTxt,'saludar');
-      if(ln&&typeof shout==='function')shout(actor,ln,4.2);
+      if(ln&&typeof shout==='function'){shout(actor,ln,4.2);bubbles.push(ln)}
     }
-    return;
+    return bubbles;
   }
   let pAnim='talk',pDur=2.0,aAnim=actor?'talk':'',aDur=3.0,pBub='';
   if(/cocin|estufa|microondas|cafetera|freír/i.test(lb)){pAnim='cook';pDur=2.5}
@@ -175,20 +191,22 @@ function triggerActionVisuals(o,label,resTxt){
   else if(/comer|fritura|criolla|mangú|pescado|plato|arroz|empanada|almuerz|cenar|desayun/i.test(lb)){pAnim='eat';pDur=2.2;pBub='😋 ¡Buen provecho!'}
   else if(/beber|tomar|agua|refresco|café|jugo|coco|cerveza|ron|trago/i.test(lb)){pAnim='drink';pDur=2.2;pBub='🥤 ¡Qué bien cae!'}
   else if(/fumar|vapear|cigarr|tabaco/i.test(lb)){pAnim='smoke';pDur=2.5}
+  else if(/sentarse|recostarse|agacharse|ponerse de pie/i.test(lb))return bubbles;
   else if(/saludar/i.test(lb)){pAnim='wave';pDur=2.0;if(actor){aAnim='wave';aDur=2.2}}
   else if(/ayudar/i.test(lb)){pAnim='handshake';pDur=2.2;if(actor){aAnim='talk';aDur=2.6}}
   else if(/celebrar|aplaudir|ganar/i.test(lb)){pAnim='cheer';pDur=2.2;if(actor){aAnim='cheer';aDur=2.2}}
   else if(/hablar|conversar|preguntar|chisme|historia|cap\.|misión|favor|disculp|cita|pana|pareja/i.test(lb)){pAnim='talk';pDur=2.6;if(actor){aAnim='talk';aDur=3.4}}
   anm(pl,pAnim,pDur);
-  if(pBub&&typeof shout==='function')shout(pl,pBub,2.2);
+  if(pBub&&typeof shout==='function'){shout(pl,pBub,2.2);bubbles.push(pBub)}
   if(actor){
     if(aAnim)anm(actor,aAnim,aDur);
     const ln=extractBubbleLine(resTxt,lb);
-    if(ln&&typeof shout==='function')shout(actor,ln,4.8);
+    if(ln&&typeof shout==='function'){shout(actor,ln,4.8);bubbles.push(ln)}
   }else if(resTxt&&!pBub&&typeof shout==='function'){
     const ln=extractBubbleLine(resTxt,lb);
-    if(ln&&ln.length<=42)shout(pl,ln,2.4);
+    if(ln){shout(pl,ln,2.4);bubbles.push(ln)}
   }
+  return bubbles;
 }
 function projectTargetScreen(o){
   const W=typeof innerWidth==='number'?innerWidth:1280,H=typeof innerHeight==='number'?innerHeight:720;
@@ -283,16 +301,19 @@ function showPie(o,opts,chipTxt){
       if(isNav)o._pieNav=1;
       const r=f();
       if(isNav){delete o._pieNav;return}
-      triggerActionVisuals(o,l,r);
+      const bubbles=triggerActionVisuals(o,l,r);
       if(cur!==prevObj)return;
       closeDlg();
-      if(r!==''&&r!==undefined&&r!==null&&r!=='undefined')showSub(o.n,String(r),5.2);
+      if(r!==''&&r!==undefined&&r!==null&&r!=='undefined'){
+        const note=actionNotificationText(r,bubbles);
+        if(note)showSub(o.n,note,5.2);
+      }
     };
     ring.appendChild(bt);
   });
   return true;
 }
-function show(o,m,html){const isNewObj=o!==dlgObj;if(isNewObj){dlgObj=o;dlgCat=null;piePage=0}
+function show(o,m,html){const invPopup=$('invSelectedActions');if(invPopup)invPopup.remove();const isNewObj=o!==dlgObj;if(isNewObj){dlgObj=o;dlgCat=null;piePage=0}
 cur=o;const d=$('dlg'),lk=!!(o.lock&&o.lock());
 const isModal=!!(o.phone||o.invModal||lk||typeof o.lock==='function'||o.modal||(o.n&&/Menú Principal|Crear personaje|Gráficos|Controles|CERO-TEL/i.test(o.n)));
 const isLiveDock=!isModal;
@@ -304,7 +325,7 @@ if(noSeller&&!m){const sn=findNpc(o.seller);const actN=sn&&sn.L&&sn.L.gl?({eat:'
 if(enemySeller&&!m)msgTxt=`💀 Puerta cerrada — Enemistad:\n${o.seller} te niega el servicio por problemas pasados (Relación: ${R(o.seller)}). Disculpa el daño ($25) para volver a ser atendido.`;
 if(!noSeller&&!enemySeller&&!m&&o.b&&o.b.int&&o.seller&&typeof ECO!=='undefined'){const vn=ECO.onVisitShop(o.b.int.id,o.seller);if(vn)msgTxt+='\n\n'+vn}
 dlgLastMsg=msgTxt;
-if(isLiveDock&&isNewObj&&!noSeller)triggerActionVisuals(o,'',msgTxt);
+const initialBubbles=isLiveDock&&isNewObj&&!noSeller?triggerActionVisuals(o,'',msgTxt):[];
 const rawOpts=(enemySeller?[['🕊️ Pedir disculpas a '+o.seller+' ($25)',()=>{if(S.m<25)return 'Necesitas $25.';S.m-=25;addR(o.seller,24);return `${o.seller} acepta tus disculpas. Ya puedes volver a comprar aquí.`}],...(o.theft?o.theft():[])]:noSeller?(o.theft?o.theft():[]):(o.o?o.o():[])).slice();
 const isNpcDlg=!o.phone&&!noSeller&&!enemySeller&&(o.pts||o.hx!==undefined||o.L)&&rawOpts.length>5;
 const isShopDlg=!o.phone&&!noSeller&&!enemySeller&&!isNpcDlg&&!!(o.b&&o.b.int);
@@ -336,7 +357,8 @@ if(usePie){
     if(showPie(o,opts,pieChipText(o,m,noSeller,enemySeller)))return;
   }else{
     closeDlg();
-    showSub(o.n,msgTxt,5.0);
+    const note=actionNotificationText(msgTxt,initialBubbles);
+    if(note)showSub(o.n,note,5.0);
     return;
   }
 }
@@ -479,7 +501,7 @@ function appInternet(sec){if(S.phone.bat<=0){phoneDeadScreen();return}drainBat(2
     ['🏛️ Trámites, Documentos y Horarios',()=>{appInternet('serv');return ''}],
     ['← Pantalla de Inicio',()=>{menu('home');return ''}]
   ]},body,html)}
-function gfxDlg(fromStart){
+function gfxDlg(fromStart,returnToSettings){
   const g=typeof getGfxCfg==='function'?getGfxCfg():{quality:'media',display:'auto'};
   const saveG=ng=>{try{localStorage.setItem('islacero_gfx',JSON.stringify(ng))}catch(e){}if(typeof rs==='function')rs()};
   const qList=['baja','media','alta','ultra'],qLb={baja:'Baja (Máx. FPS)',media:'Media (Estándar)',alta:'Alta (HD)',ultra:'Ultra (Full HD PC)'};
@@ -490,12 +512,12 @@ function gfxDlg(fromStart){
     +`<div class="kvi"><small>Modo Dispositivo</small><strong>${esc(dLb[g.display]||g.display)}</strong></div></div>`
     +`<div style="margin-top:6px;font-size:11.5px;color:var(--mut)">Resolución interna actual: <b>${SW}×${SH} px</b> · Pantalla completa: <b>${isFs?'Activa':'Ventana'}</b></div></div>`;
   show({n:'🖥️ Calidad Gráfica y Pantalla',phone:fromStart?0:1,o:()=>[
-    [`🎨 Calidad Gráfica: ${qLb[g.quality]} (Cambiar)`,()=>{g.quality=qList[(qList.indexOf(g.quality)+1)%qList.length];saveG(g);toast(`🖥️ Calidad gráfica: ${qLb[g.quality]} (${SW}×${SH})`);gfxDlg(fromStart);return ''}],
-    [`💻 Modo Pantalla: ${dLb[g.display]} (Cambiar)`,()=>{g.display=dList[(dList.indexOf(g.display)+1)%dList.length];saveG(g);toast(`💻 Modo: ${dLb[g.display]}`);gfxDlg(fromStart);return ''}],
-    [isFs?'🗗 Salir de Pantalla Completa':'⛶ Activar Pantalla Completa',()=>{try{if(document.fullscreenElement)document.exitFullscreen();else if(document.documentElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen()}catch(e){}setTimeout(()=>{if(typeof rs==='function')rs()},220);gfxDlg(fromStart);return ''}],
-    [`👁️ HUD en Pantalla: ${(typeof PHYS!=='undefined'&&PHYS.hudState.mode==='always')?'Siempre Visible':'Inteligente (estilo RDR2)'}`,()=>{if(typeof PHYS!=='undefined'){const nm=PHYS.setHudMode(PHYS.hudState.mode==='always'?'smart':'always');toast(nm==='smart'?'👁️ HUD Inteligente (RDR2) activado · Pulsa Alt o I para consultar':'👁️ HUD Siempre Visible activado')}gfxDlg(fromStart);return ''}],
-    ['🔊 Activar y Probar Sonido (Audio 3D)',()=>{S.phone.sound=1;if(typeof AUDIO!=='undefined'){AUDIO.unlock();AUDIO.setVolume('master',Math.max(0.75,AUDIO.cfg().master||0.8));AUDIO.play('mission_done');AUDIO.playNpcVoice('Doña Rosa','greet')}toast('🔊 Sonido activado y probado.');gfxDlg(fromStart);return ''}],
-    [fromStart?'← Volver al Menú Principal':'← Volver a Ajustes',()=>{if(fromStart)startScreen();else appAjustes();return ''}]
+    [`🎨 Calidad Gráfica: ${qLb[g.quality]} (Cambiar)`,()=>{g.quality=qList[(qList.indexOf(g.quality)+1)%qList.length];saveG(g);toast(`🖥️ Calidad gráfica: ${qLb[g.quality]} (${SW}×${SH})`);gfxDlg(fromStart,returnToSettings);return ''}],
+    [`💻 Modo Pantalla: ${dLb[g.display]} (Cambiar)`,()=>{g.display=dList[(dList.indexOf(g.display)+1)%dList.length];saveG(g);toast(`💻 Modo: ${dLb[g.display]}`);gfxDlg(fromStart,returnToSettings);return ''}],
+    [isFs?'🗗 Salir de Pantalla Completa':'⛶ Activar Pantalla Completa',()=>{try{if(document.fullscreenElement)document.exitFullscreen();else if(document.documentElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen()}catch(e){}setTimeout(()=>{if(typeof rs==='function')rs()},220);gfxDlg(fromStart,returnToSettings);return ''}],
+    [`👁️ HUD en Pantalla: ${(typeof PHYS!=='undefined'&&PHYS.hudState.mode==='always')?'Siempre Visible':'Inteligente (estilo RDR2)'}`,()=>{if(typeof PHYS!=='undefined'){const nm=PHYS.setHudMode(PHYS.hudState.mode==='always'?'smart':'always');toast(nm==='smart'?'👁️ HUD Inteligente (RDR2) activado · Pulsa Alt o I para consultar':'👁️ HUD Siempre Visible activado')}gfxDlg(fromStart,returnToSettings);return ''}],
+    ['🔊 Activar y Probar Sonido (Audio 3D)',()=>{S.phone.sound=1;if(typeof AUDIO!=='undefined'){AUDIO.unlock();AUDIO.setVolume('master',Math.max(0.75,AUDIO.cfg().master||0.8));AUDIO.play('mission_done');AUDIO.playNpcVoice('Doña Rosa','greet')}toast('🔊 Sonido activado y probado.');gfxDlg(fromStart,returnToSettings);return ''}],
+    ['← Volver a Ajustes',()=>{if(fromStart){if(returnToSettings)startSettings();else startScreen()}else appAjustes();return ''}]
   ]},'Configura calidad gráfica, resolución HD, pantalla completa, modo PC/Móvil y sonido.',html)}
 function appAjustes(){if(S.phone.bat<=0){phoneDeadScreen();return}drainBat(.5);
   const isLight=document.documentElement&&document.documentElement.getAttribute('data-theme')==='light';
@@ -520,6 +542,7 @@ function openApp(id){if(S.phone.bat<=0){phoneDeadScreen();return}
   if(id==='msg')return menu('msg');
   if(id==='map')return menu('map');
   if(id==='inv')return invDlg();
+  if(id==='recipes')return craftDlg('cook','phone');
   if(id==='hoy')return menu('hoy');
   if(id==='gente')return menu('gente');
   if(id==='radio')return menu('radio');
@@ -534,44 +557,224 @@ function openApp(id){if(S.phone.bat<=0){phoneDeadScreen();return}
 const CREATOR_NAMES=['Alex','Dani','Santi','Cris','Leo','Camila','Valeria','Mateo'];
 const CREATOR_SKINS=[['#f1c27d','Claro'],['#e0ac69','Trigueño'],['#c68642','Canela'],['#8d5524','Moreno']];
 const CREATOR_BGS=[
-  {id:'nuevo',lb:'🌴 Recién llegado (Estándar: $30, equilibrado)',apply:()=>{}},
-  {id:'tec',lb:'🔧 Ex-ayudante de taller ($25 · práctica inicial Mecánica/Electricidad)',apply:()=>{S.m=25;if(typeof HUELLA!=='undefined'){HUELLA.practice('mec','origen',{diff:2});HUELLA.practice('elec','origen',{diff:2})}}},
-  {id:'calle',lb:'🕶️ Buscavidas del sur ($50 · +5 Calle, -3 Policía)',apply:()=>{S.m=50;H('c',5);H('p',-3)}}
+  {id:'nuevo',icon:'🌴',name:'Recién llegado',desc:'Empiezas sin un oficio definido, pero sabes moverte y tratar con la gente.',skills:{com:10,seg:10},apt:{soc:11},cash:30,apply:()=>{}},
+  {id:'tec',icon:'🔧',name:'Ayudante de taller',desc:'Aprendiste mantenimiento básico entre motores, herramientas y cables.',skills:{mec:20,elec:12},apt:{coo:12},cash:25,history:{experience:{mec:4,elec:2},knowledge:['mecanica_veh']},apply:()=>{S.m=25}},
+  {id:'calle',icon:'🕶️',name:'Buscavidas del sur',desc:'Conoces las calles, detectas riesgos y sabes cuándo salir de un problema.',skills:{seg:20,cond:12},apt:{per:12,ctl:11},cash:50,history:{experience:{seg:4}},apply:()=>{S.m=50;H('c',5);H('p',-3)}},
+  {id:'comercio',icon:'🛒',name:'Ayudante de colmado',desc:'Tienes práctica atendiendo clientes, calculando precios y ordenando mercancía.',skills:{com:20,adm:12},apt:{soc:12},cash:40,history:{experience:{com:4,adm:2},knowledge:['gestion_inv','precios_isla']},apply:()=>{S.m=40}},
+  {id:'cocina',icon:'🍲',name:'Ayudante de cocina',desc:'Aprendiste a preparar comida criolla y a resolver con lo que hay en la despensa.',skills:{coc:20,com:10},apt:{coo:11},cash:35,history:{experience:{coc:4,com:1}},apply:()=>{S.m=35}},
+  {id:'estudiante',icon:'💻',name:'Estudiante técnico',desc:'Tienes bases de informática y curiosidad por reparar aparatos.',skills:{inf:20,electro:10},apt:{per:12},cash:20,history:{experience:{inf:2,electro:2},courses:[{code:'IC-ORIG-ESTUDIANTE-INF',id:'curso_inf_basico',subject:'inf',title:'Introducción a Informática y Cero-Net',inst:'Aula Comunitaria Cero-Net',grade:86,theory:40}]},apply:()=>{S.m=20}},
+  {id:'chofer',icon:'🛵',name:'Chofer de ruta',desc:'Conoces las rutas, conduces con cuidado y sabes hacer mantenimiento sencillo.',skills:{cond:20,mec:10},apt:{coo:12},cash:40,history:{experience:{cond:4,mec:1},knowledge:['rutas_isla']},apply:()=>{S.m=40}},
+  {id:'obra',icon:'🧱',name:'Ayudante de construcción',desc:'Has cargado materiales y colaborado en reparaciones y tuberías.',skills:{const:20,plom:10},apt:{str:12,end:11},cash:25,history:{experience:{const:4,plom:2}},apply:()=>{S.m=25}},
+  {id:'salud',icon:'🩹',name:'Voluntario comunitario',desc:'Has apoyado a vecinos con cuidados básicos y preparación de remedios.',skills:{med:20,coc:10},apt:{soc:12,ctl:11},cash:30,history:{experience:{med:3,coc:1},courses:[{code:'IC-ORIG-SALUD-MED',id:'curso_primeros_auxilios',subject:'med',title:'Primeros auxilios comunitarios',inst:'Brigada Comunitaria de Salud',grade:84,theory:35}]},apply:()=>{S.m=30}}
 ];
 let _crBg=0;
-function charCreatorDlg(){
+let _pendingWorldCleanupIds=[];
+let _creatorPreviewFrame=null;
+let _creatorPreviewLook=null;
+let _creatorPreviewError=false;
+function resetForNewGame(){
+  const savedIds=Object.keys((S.spatial&&S.spatial.customBuildings)||{});
+  const generatedIds=(S.worldGen&&S.worldGen.buildingIds)||[];
+  _pendingWorldCleanupIds=Array.from(new Set([...savedIds,...generatedIds]));
+  S=JSON.parse(JSON.stringify(D0));
+  _crBg=0;
+}
+function startGeneratedWorld(){
+  if(typeof PROC_WORLD==='undefined'){
+    toast('No se pudo iniciar: el generador procedimental no está cargado.');
+    return null;
+  }
+  const result=PROC_WORLD.generateNew({removeIds:_pendingWorldCleanupIds});
+  _pendingWorldCleanupIds=[];
+  if(!result.ok){
+    toast(`No se pudo generar el mundo: ${result.reason}`);
+    return null;
+  }
+  return result;
+}
+function applyCreatorOrigin(bg){
+  bg.apply();
+  const history=bg.history||{};
+  if(typeof HUELLA!=='undefined'){
+    const h=HUELLA.ensure();
+    Object.keys(h.trades).forEach(trade=>{h.trades[trade]=bg.skills[trade]||0});
+    Object.keys(h.apt).forEach(apt=>{h.apt[apt]=bg.apt[apt]||10});
+    if(!h.know)h.know={};
+    (history.knowledge||[]).forEach(know=>{
+      if(KNOW_INFO[know]&&!h.know[know]){
+        h.know[know]=1;
+        HUELLA.record(`Conocimiento: ${KNOW_INFO[know]} (Origen: ${bg.name})`);
+      }
+    });
+  }
+  if(typeof EDU==='undefined')return;
+  const edu=EDU.ensure();
+  Object.entries(history.experience||{}).forEach(([trade,shifts])=>{
+    edu.workExp[trade]=Math.max(edu.workExp[trade]||0,shifts);
+  });
+  (history.courses||[]).forEach(course=>{
+    edu.theory[course.subject]=Math.max(edu.theory[course.subject]||0,course.theory);
+    if(!edu.transcript.some(record=>record.code===course.code)){
+      edu.transcript.push({code:course.code,id:course.id,title:course.title,inst:course.inst,day:1,grade:course.grade,verified:true,origin:bg.id});
+    }
+  });
+}
+function creatorBackgroundHistory(bg){
+  const history=bg.history||{};
+  const entries=(history.courses||[]).map(course=>`<div>📘 Curso completado: ${esc(course.title)} (${course.grade}/100)</div>`);
+  Object.entries(history.experience||{}).forEach(([trade,shifts])=>{
+    const name=typeof TRADES!=='undefined'&&TRADES[trade]?TRADES[trade].n:trade;
+    entries.push(`<div>🧰 ${esc(name)}: ${shifts} turnos de experiencia previa</div>`);
+  });
+  (history.knowledge||[]).forEach(know=>{
+    if(typeof KNOW_INFO!=='undefined'&&KNOW_INFO[know])entries.push(`<div>🧠 Conocimiento: ${esc(KNOW_INFO[know])}</div>`);
+  });
+  return `<div style="margin-top:7px;padding-top:6px;border-top:1px solid var(--bd);font-size:10px;color:var(--mut)"><b style="color:var(--tx)">Trayectoria previa</b>${entries.length?entries.join(''):'<div>Sin cursos ni experiencia laboral registrada.</div>'}</div>`;
+}
+function drawCreatorAvatar(look){
+  _creatorPreviewLook=look;
+  const canvas=$('creatorAvatar');
+  if(!canvas)return;
+  const width=canvas.clientWidth,height=canvas.clientHeight,ratio=Math.min(window.devicePixelRatio||1,2);
+  if(!width||!height)return;
+  canvas.width=Math.round(width*ratio);
+  canvas.height=Math.round(height*ratio);
+  const context=canvas.getContext('2d');
+  context.setTransform(ratio,0,0,ratio,0,0);
+  context.fillStyle='#0b1725';
+  context.fillRect(0,0,width,height);
+  if(!_creatorPreviewFrame){
+    const frame=document.createElement('iframe');
+    frame.title='Renderizador del personaje';
+    frame.setAttribute('aria-hidden','true');
+    frame.tabIndex=-1;
+    frame.style.cssText='position:fixed;left:-10000px;top:0;width:320px;height:260px;border:0;pointer-events:none';
+    frame.onload=()=>{_creatorPreviewError=!frame.contentWindow||typeof frame.contentWindow.sprite!=='function';drawCreatorAvatar(_creatorPreviewLook)};
+    frame.onerror=()=>{_creatorPreviewError=true;drawCreatorAvatar(_creatorPreviewLook)};
+    _creatorPreviewFrame=frame;
+    document.body.append(frame);
+    frame.src=`${location.pathname}?model-catalog=1`;
+  }
+  if(_creatorPreviewError){
+    context.fillStyle='#fca5a5';
+    context.font='10px system-ui';
+    context.textAlign='center';
+    context.fillText('No se pudo cargar el sprite',width/2,height/2);
+    return;
+  }
+  const win=_creatorPreviewFrame.contentWindow,source=win&&win.document.getElementById('cv');
+  if(!source||typeof win.sprite!=='function'){
+    context.fillStyle='#cbd5e1';
+    context.font='10px system-ui';
+    context.textAlign='center';
+    context.fillText('Cargando sprite original…',width/2,height/2);
+    return;
+  }
+  const sourceContext=source.getContext('2d');
+  const outfit=OUTFITS[0];
+  const characterLook={
+    hs:look.hs||'short',hc:look.hc||'#1a1410',bd:look.bd||'none',
+    sk:look.sk||'#c68642',ac:look.ac||'none',cc:look.cc||'#e63946',
+    pe:0,ot:outfit.ot,pt:outfit.pt,sh:'#f8fafc'
+  };
+  const gameData=win.ISLA_MODEL_DATA||(win.ISLA_MODEL_DATA={version:1,models:{}});
+  if(!gameData.characters)gameData.characters={};
+  const hadAppearance=Object.prototype.hasOwnProperty.call(gameData.characters,'9');
+  const previousAppearance=gameData.characters['9'];
+  gameData.characters['9']={shirt:outfit.c,look:characterLook,body:{width:1,height:1}};
+  sourceContext.clearRect(0,0,source.width,source.height);
+  sourceContext.fillStyle='#0b1725';
+  sourceContext.fillRect(0,0,source.width,source.height);
+  const unit=Math.max(20,Math.min(62,source.height*.16));
+  const baseline=source.height*.77;
+  try{
+    win.sprite(outfit.c,source.width/2,baseline,unit,9,0,1,0,false,'idle',false,'f',false);
+  }finally{
+    if(hadAppearance)gameData.characters['9']=previousAppearance;
+    else delete gameData.characters['9'];
+  }
+  const cropWidth=unit*3.2,cropHeight=unit*3.65;
+  const destHeight=Math.min(height*.82,width*.9),destWidth=destHeight*cropWidth/cropHeight;
+  context.drawImage(
+    source,
+    source.width/2-cropWidth/2,baseline-cropHeight+unit*.2,cropWidth,cropHeight,
+    (width-destWidth)/2,height*.08,destWidth,destHeight
+  );
+}
+function creatorSkillSummary(bg){
+  const skills=Object.entries(bg.skills).map(([trade,value])=>{
+    const name=typeof TRADES!=='undefined'&&TRADES[trade]?TRADES[trade].n:trade;
+    const grade=typeof HUELLA!=='undefined'?HUELLA.gradeName(value):'Inicial';
+    return `<span class="creator-skill">${esc(name)} <b>${grade}</b></span>`;
+  });
+  const aptitudes=Object.entries(bg.apt).map(([apt,value])=>{
+    const name=typeof APT_INFO!=='undefined'&&APT_INFO[apt]?APT_INFO[apt].n:apt;
+    return `<span class="creator-skill">${esc(name)} <b>${value}/50</b></span>`;
+  });
+  return skills.concat(aptitudes).join('');
+}
+function charCreatorDlg(view){
+  const page=view||'home';
   S.look=S.look||{hs:'short',hc:'#1a1410',bd:'none',ac:'none',cc:'#e63946',sk:'#c68642'};
   const lk=S.look,nm=S.playerName||'Alex',bg=CREATOR_BGS[_crBg]||CREATOR_BGS[0];
   const hsN=(HAIR_STYLES.find(x=>x[0]===lk.hs)||['','Corto'])[1],hcN=(HAIR_COLS.find(x=>x[0]===lk.hc)||['','Negro'])[1],bdN=(BEARDS.find(x=>x[0]===lk.bd)||['','Sin barba'])[1],acN=(ACCS.find(x=>x[0]===lk.ac)||['','Ninguno'])[1],skN=(CREATOR_SKINS.find(x=>x[0]===lk.sk)||['','Canela'])[1];
   const cyc=(arr,curVal)=>arr[(arr.findIndex(x=>x[0]===curVal)+1)%arr.length][0];
-  const body=`CREADOR DE PERSONAJE · ISLA CERO\n• Nombre: ${nm}\n• Piel: ${skN} · Peinado: ${hsN} (${hcN})\n• Barba: ${bdN} · Accesorio: ${acN}\n• Origen: ${bg.lb}`;
-  const html=`<div class="card"><h4><span>🧑‍🎨 Crea tu Protagonista</span><span>República de Cero, 2041</span></h4><div class="kv">`
-    +`<div class="kvi"><small>Nombre</small><strong>${esc(nm)}</strong></div>`
-    +`<div class="kvi"><small>Tono de piel</small><strong><span style="color:${lk.sk||'#c68642'}">●</span> ${esc(skN)}</strong></div>`
-    +`<div class="kvi"><small>Peinado / Color</small><strong>${esc(hsN)} · ${esc(hcN)}</strong></div>`
-    +`<div class="kvi"><small>Barba / Lentes</small><strong>${esc(bdN)} · ${esc(acN)}</strong></div></div>`
-    +`<div style="margin-top:6px;font-size:11.5px;color:var(--ac)"><b>Origen:</b> ${esc(bg.lb)}</div></div>`;
-  show({n:'🧑‍🎨 Crear Personaje · ISLA CERO',lock:()=>true,o:()=>[
-    [`🏷️ Cambiar nombre (${nm})`,()=>{S.playerName=CREATOR_NAMES[(CREATOR_NAMES.indexOf(nm)+1)%CREATOR_NAMES.length];charCreatorDlg();return ''}],
-    [`🎨 Tono de piel (${skN})`,()=>{lk.sk=cyc(CREATOR_SKINS,lk.sk||'#c68642');applyPlayerLook();charCreatorDlg();return ''}],
-    [`💇 Peinado (${hsN})`,()=>{lk.hs=cyc(HAIR_STYLES,lk.hs||'short');applyPlayerLook();charCreatorDlg();return ''}],
-    [`🖌️ Color de pelo (${hcN})`,()=>{lk.hc=cyc(HAIR_COLS,lk.hc||'#1a1410');applyPlayerLook();charCreatorDlg();return ''}],
-    [`🧔 Barba (${bdN})`,()=>{lk.bd=cyc(BEARDS,lk.bd||'none');applyPlayerLook();charCreatorDlg();return ''}],
-    [`🕶️ Lentes / Accesorio (${acN})`,()=>{lk.ac=cyc(ACCS,lk.ac||'none');applyPlayerLook();charCreatorDlg();return ''}],
-    [`🎒 Origen (${bg.lb.split(' (')[0]})`,()=>{_crBg=(_crBg+1)%CREATOR_BGS.length;charCreatorDlg();return ''}],
-    ['🌴 Comenzar en Barrio Sur',()=>{bg.apply();S.intro=1;applyPlayerLook();if(!S.msgs.length)msg('Vecina Carmen',`Bienvenido a Barrio Sur, ${S.playerName}. Entra al taller de Chino a pedir trabajo; si no tienes cuarto te tocará la banca de la parada. Y cuidado los viernes con Mikey.`);save();closeDlg();toast(`🌴 ¡Bienvenido a Isla Cero, ${S.playerName}!`);return ''}],
+  const preview=`<div class="creator-preview-card"><canvas id="creatorAvatar" class="creator-avatar" aria-label="Vista previa fiel del personaje">Vista previa fiel del personaje.</canvas><strong>${esc(nm)}</strong><small>${bg.icon} ${esc(bg.name)}</small><div class="creator-skills">${creatorSkillSummary(bg)}</div></div>`;
+  const body=`CREADOR DE PERSONAJE · ISLA CERO\n${page==='origin'?'Elige tu origen: cada trayectoria concede habilidades y aptitudes iniciales.':page==='appearance'?'Personaliza los rasgos de tu personaje.':'Diseña tu personaje y elige con qué experiencia llega a Barrio Sur.'}`;
+  const details=page==='origin'
+    ?`<div class="creator-detail"><h4>${bg.icon} ${esc(bg.name)}</h4><p>${esc(bg.desc)}</p><b>Al empezar:</b><div class="creator-skills">${creatorSkillSummary(bg)}</div><small>Dinero inicial: $${bg.cash}</small>${creatorBackgroundHistory(bg)}</div>`
+    :`<div class="creator-detail"><h4>${page==='appearance'?'🧍 Apariencia':'🧑‍🎨 Tu personaje'}</h4><p>Nombre: <b>${esc(nm)}</b></p><p>Piel: ${esc(skN)} · Cabello: ${esc(hsN)} (${esc(hcN)})</p><p>Barba: ${esc(bdN)} · Accesorios: ${esc(acN)}</p>${page==='home'?`<p>${esc(bg.desc)}</p>`:''}</div>`;
+  const html=`<div class="creator-layout">${preview}${details}</div>`;
+  const start=()=>{const generated=startGeneratedWorld();if(!generated)return '';applyCreatorOrigin(bg);S.intro=1;applyPlayerLook();if(!S.msgs.length)msg('Vecina Carmen',`Bienvenido a Barrio Sur, ${S.playerName}. Entra al taller de Chino a pedir trabajo; si no tienes cuarto te tocará la banca de la parada. Y cuidado los viernes con Mikey.`);save();closeDlg();toast(`🌴 ¡Bienvenido a Isla Cero, ${S.playerName}! ${generated.message}`);return ''};
+  const options=page==='origin'
+    ?CREATOR_BGS.map((origin,index)=>[`${index===_crBg?'✅ ':''}${origin.icon} ${origin.name}`,()=>{_crBg=index;charCreatorDlg('origin');return ''}])
+    :page==='appearance'
+      ?[
+        [`🏷️ Nombre: ${nm} · Cambiar`,()=>{S.playerName=CREATOR_NAMES[(CREATOR_NAMES.indexOf(nm)+1)%CREATOR_NAMES.length];charCreatorDlg('appearance');return ''}],
+        [`🎨 Piel: ${skN} · Cambiar`,()=>{lk.sk=cyc(CREATOR_SKINS,lk.sk||'#c68642');applyPlayerLook();charCreatorDlg('appearance');return ''}],
+        [`💇 Peinado: ${hsN} · Cambiar`,()=>{lk.hs=cyc(HAIR_STYLES,lk.hs||'short');applyPlayerLook();charCreatorDlg('appearance');return ''}],
+        [`🖌️ Color de pelo: ${hcN} · Cambiar`,()=>{lk.hc=cyc(HAIR_COLS,lk.hc||'#1a1410');applyPlayerLook();charCreatorDlg('appearance');return ''}],
+        [`🧔 Barba: ${bdN} · Cambiar`,()=>{lk.bd=cyc(BEARDS,lk.bd||'none');applyPlayerLook();charCreatorDlg('appearance');return ''}],
+        [`🕶️ Accesorio: ${acN} · Cambiar`,()=>{lk.ac=cyc(ACCS,lk.ac||'none');applyPlayerLook();charCreatorDlg('appearance');return ''}],
+        ['← Volver al creador',()=>{charCreatorDlg();return ''}]
+      ]
+      :[
+        ['🧍 Apariencia',()=>{charCreatorDlg('appearance');return ''}],
+        [`🌴 Origen y habilidades (${bg.name})`,()=>{charCreatorDlg('origin');return ''}],
+        ['🌴 Comenzar en Barrio Sur',start],
+        ['← Volver al Menú Principal',()=>{startScreen();return ''}]
+      ];
+  if(page==='origin')options.push(['← Volver al creador',()=>{charCreatorDlg();return ''}]);
+  show({n:'🧑‍🎨 Crear Personaje · ISLA CERO',modal:1,lock:()=>true,o:()=>options},body,html);requestAnimationFrame(()=>drawCreatorAvatar(lk))}
+function startQuickGame(){
+  resetForNewGame();
+  const generated=startGeneratedWorld();
+  if(!generated)return;
+  applyCreatorOrigin(CREATOR_BGS[0]);
+  S.intro=1;
+  applyPlayerLook();
+  if(!S.msgs.length)msg('Vecina Carmen',`Bienvenido a Barrio Sur, ${S.playerName||'Alex'}. Entra al taller de Chino a pedir trabajo; si no tienes cuarto te tocará la banca de la parada. Y cuidado los viernes con Mikey.`);
+  save();
+  closeDlg();
+  toast(`🌴 ¡Bienvenido a Isla Cero, ${S.playerName||'Alex'}! ${generated.message}`);
+}
+function startSettings(){
+  const isLight=!!(document.documentElement&&document.documentElement.getAttribute&&document.documentElement.getAttribute('data-theme')==='light');
+  show({n:'⚙️ Ajustes · ISLA CERO',modal:1,o:()=>[
+    ['🖥️ Gráficos y pantalla',()=>{gfxDlg(true,true);return ''}],
+    [isLight?'🌙 Tema claro · Cambiar a oscuro':'☀️ Tema oscuro · Cambiar a claro',()=>{setTheme(isLight?'dark':'light');startSettings();return ''}],
+    ['🎮 Controles y ayuda',()=>{show({n:'🎮 Controles · ISLA CERO',o:()=>[['← Volver a Ajustes',()=>{startSettings();return ''}]]},'A PIE:\n• Joystick / WASD: Moverse · Correr / Shift: Correr\n• Botón Acción / E: Hablar, entrar, interactuar\n• 📱 / M: Abrir CERO-TEL · 🎒 / I: Mochila\n• En combate: botones 👊💥🛡️💨 o F/G/V/C\n\nEN VEHÍCULO:\n• Modo Simple (Carriles): W/S Acelera/Frena · A/D Indica giro en próxima intersección\n• K / 🔑: Encender motor · E / Bajar: Bajarse');return ''}],
     ['← Volver al Menú Principal',()=>{startScreen();return ''}]
-  ]},body,html)}
+  ]},'Configura gráficos, pantalla, tema y controles.',`<div class="ph-home"><div style="font-size:20px;font-weight:900">⚙️ Ajustes</div><div style="font-size:12px;color:var(--mut)">Personaliza el juego antes de empezar o desde una partida.</div></div>`)}
 function startScreen(){
-  const hasSave=!!S.intro,isLight=!!(document.documentElement&&document.documentElement.getAttribute&&document.documentElement.getAttribute('data-theme')==='light');
+  const hasSave=!!S.intro;
   const body=hasSave?`ISLA CERO · República de Cero, 2041\nPartida guardada: ${S.playerName||'Alex'} · Día ${S.d} (${dayN()}) · Cap. ${S.ch} · $${S.m}`:'ISLA CERO · República de Cero, 2041\nLlegas a Barrio Sur sin trabajo, sin cuarto y con $200 de deuda. Crea tu personaje o configura el juego antes de empezar.';
   const html=`<div class="ph-home" style="text-align:center"><div style="font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:#fde68a;font-weight:900">República de Cero · Año 2041 · v3.9</div><div style="font-size:26px;font-weight:900;color:#fff;margin:2px 0 4px">🌴 ISLA CERO</div><div style="font-size:12px;color:#cbd5e1">${hasSave?`Partida de <b>${esc(S.playerName||'Alex')}</b> · Día ${S.d} (${dayN()}) · Cap. ${S.ch} · 💵 $${S.m}`:'Sandbox caribeño distópico · Interacción Radial 3D Unificada, Mochila Visual y 10 Distritos'}</div></div>`;
   show({n:'🌴 ISLA CERO — Menú Principal',o:()=>[
-    [hasSave?'▶️ Continuar partida':'▶️ Jugar rápido (Empezar ahora)',()=>{if(!S.intro){S.intro=1;if(!S.msgs.length)msg('Vecina Carmen',`Bienvenido a Barrio Sur, ${S.playerName||'Alex'}. Entra al taller de Chino a pedir trabajo; si no tienes cuarto te tocará la banca de la parada. Y cuidado los viernes con Mikey.`);save()}closeDlg();return ''}],
-    [hasSave?'🆕 Nueva partida (Crear personaje)':'🧑‍🎨 Crear personaje y empezar',()=>{if(hasSave){S=JSON.parse(JSON.stringify(D0));_crBg=0}charCreatorDlg();return ''}],
-    ['🖥️ Gráficos, Pantalla Completa, Modo PC y Sonido',()=>{gfxDlg(true);return ''}],
-    [isLight?'🌙 Tema: Claro → Cambiar a Oscuro':'☀️ Tema: Oscuro → Cambiar a Claro',()=>{setTheme(isLight?'dark':'light');startScreen();return ''}],
-    ['🎮 Controles y ayuda',()=>{show({n:'🎮 Controles · ISLA CERO',o:()=>[['← Volver al Menú Principal',()=>{startScreen();return ''}]]},'A PIE:\n• Joystick / WASD: Moverse · Correr / Shift: Correr\n• Botón Acción / E: Hablar, entrar, interactuar\n• 📱 / M: Abrir CERO-TEL · 🎒 / I: Mochila\n• En combate: botones 👊💥🛡️💨 o F/G/V/C\n\nEN VEHÍCULO:\n• Modo Simple (Carriles): W/S Acelera/Frena · A/D Indica giro en próxima intersección\n• K / 🔑: Encender motor · E / Bajar: Bajarse');return ''}],
+    ...(hasSave?[['▶️ Continuar partida',()=>{closeDlg();return ''}]]:[]),
+    ['⚡ Nueva partida rápida',()=>{startQuickGame();return ''}],
+    ['🧑‍🎨 Nueva partida · Crear personaje',()=>{resetForNewGame();charCreatorDlg();return ''}],
+    ['⚙️ Ajustes',()=>{startSettings();return ''}],
   ]},body,html)}
 function menu(tab){if(S.phone&&S.phone.bat<=0&&tab!=='force'){phoneDeadScreen();return}
   if(!tab||tab==='home'){
@@ -586,6 +789,7 @@ function menu(tab){if(S.phone&&S.phone.bat<=0&&tab!=='force'){phoneDeadScreen();
       ['map','🗺️','Mapa','#d97706',''],
       ['eats','🛵','CeroEats','#e11d48',''],
       ['shop','📦','CeroShop','#0284c7',''],
+      ['recipes','📖','Recetas','#f59e0b',typeof knownCraftRecipes==='function'&&knownCraftRecipes().length?String(knownCraftRecipes().length):''],
       ['agenda','📅','Agenda','#0d9488',typeof PHYS!=='undefined'&&PHYS.getAgenda().length?String(PHYS.getAgenda().length):''],
       ['infra','🏛️','Servicios','#0284c7',typeof INFRA!=='undefined'&&INFRA.ensure().crises.some(c=>c.active)?'!':''],
       ['loans','💳','Préstamos','#b45309',typeof PHYS!=='undefined'&&PHYS.totalDebt()>0?'!':''],
@@ -693,7 +897,7 @@ const up=e=>{if(e.pointerId===jid){jid=null;jv={x:0,y:0};kn.style.transform=''}}
 $('bR').addEventListener('pointerdown',()=>run=true);$('bR').addEventListener('pointerup',()=>run=false);$('bR').addEventListener('pointercancel',()=>run=false);
 const BIZ_HOURS={rosa:[6,22],nuevo:[6,22],botica:[7,22],cafe:[7,22],cantina:[10,26],oasis:[8,26],heladeria:[8,22],comedor:[7,21],boutique:[8,21],barber:[8,21],mybiz:[7,22],casino:[12,28],drink_sur:[18,28],club_vip:[19,28],puesto_empanadas:[18,26],puesto_hotdogs:[18,26],puesto_chimi:[18,26],taller:[6,19],ferreteria:[6,19],puerto:[5,19],planta:[6,20],banco:[7.5,18.5],coop:[7.5,18.5],ayuntamiento:[8,18],consorcio:[7,19],pawn:[8,21],academia:[7,21],galeria:[8,20]};
 function isShopOwner(o,b){if(!o||!b||!b.int)return false;if(b.int.st&&b.int.st.some(s=>s.seller===o.n))return true;return !!(o.clerk&&o.hx!==undefined&&bldAt(o.hx,o.hz,.6)===b)}
-function bldClosed(b){if(!b||!b.int)return false;if(b.int.id==='casa_barrio')return !(S.home&&S.home.ownBarrio);if(typeof NPC_STREET_FOOD!=='undefined'&&NPC_STREET_FOOD.isStall(b.int.id))return !NPC_STREET_FOOD.isOpen(b.int.id);if((b.forcedUntil&&b.forcedUntil>tm)||(b.ownerPass&&b.ownerPass>tm))return false;const hr=BIZ_HOURS[b.int.id];if(!hr)return false;const h=S.t/60;if(hr[1]>24)return !(h>=hr[0]||h<(hr[1]-24));return h<hr[0]||h>=hr[1]}
+function bldClosed(b){if(!b||!b.int)return false;if(b.int.id==='casa_barrio')return !(S.home&&S.home.ownBarrio);if(typeof NPC_STREET_FOOD!=='undefined'&&NPC_STREET_FOOD.isStall(b.int.id))return !NPC_STREET_FOOD.isOpen(b.int.id);if((b.forcedUntil&&b.forcedUntil>tm)||(b.ownerPass&&b.ownerPass>tm))return false;const hr=b.int.schedule||BIZ_HOURS[b.int.id];if(!hr)return false;const h=S.t/60;if(hr[1]>24)return !(h>=hr[0]||h<(hr[1]-24));return h<hr[0]||h>=hr[1]}
 function closedDoorDlg(b){
   if(b&&b.int&&b.int.id==='casa_barrio'&&!(S.home&&S.home.ownBarrio)){
     show({n:'🏡 Casa en Venta',x:b.x,z:b.z+b.d/2,pieChip:'🏡 Barrio Sur · $1,600',o:()=>[
@@ -702,7 +906,7 @@ function closedDoorDlg(b){
     ]});
     return;
   }
-  const hr=BIZ_HOURS[b.int.id]||[7,20],hStr=`${String(Math.floor(hr[0])).padStart(2,'0')}:${hr[0]%1?'30':'00'}–${String(Math.floor(hr[1]%24)).padStart(2,'0')}:${hr[1]%1?'30':'00'}`;
+  const hr=b.int.schedule||BIZ_HOURS[b.int.id]||[7,20],hStr=`${String(Math.floor(hr[0])).padStart(2,'0')}:${hr[0]%1?'30':'00'}–${String(Math.floor(hr[1]%24)).padStart(2,'0')}:${hr[1]%1?'30':'00'}`;
   const insideNow=pl.x>b.x-b.w/2&&pl.x<b.x+b.w/2&&pl.z<b.z+b.d/2;
   const hasPick=S.inv.includes('ganzua'),hasTool=hasPick||S.inv.includes('destornillador');
   show({n:`🔒 ${b.n}`,x:b.x,z:b.z+b.d/2,pieChip:`🔒 Cerrado · Horario ${hStr}`,o:()=>[
@@ -725,11 +929,8 @@ function closedDoorDlg(b){
   ]})}
 let tgt=null;function act(){if(cur)return;if(typeof CARIB!=='undefined'&&CARIB.SANDBOX&&CARIB.SANDBOX.active){CARIB.SANDBOX.openTools();return}if(typeof PHYS!=='undefined'&&PHYS.decorMode&&PHYS.decorMode.active){toast(PHYS.confirmDecorPlace().msg);return}if(typeof CARIB!=='undefined'&&CARIB.isRidingTransit()){CARIB.exitTransit();return}if(riding){dismount2();return}if(!tgt)return;if(tgt.closedBld){closedDoorDlg(tgt.closedBld);return}if(tgt.vehicleRef){vehDlg(tgt.vehicleRef,tgt.vehiclePart);return}if(tgt.veh){vehDlg(tgt,tgt.vehiclePart);return}if(tgt.parkedTr){if(typeof CARIB!=='undefined'&&CARIB.npcVehDlg)CARIB.npcVehDlg(tgt.parkedTr,tgt.vehiclePart);else ECO.inspectParkedTrunk(tgt.parkedTr);return}if(tgt.ubox){uboxDlg(tgt);return}show(tgt)}
 function emoteDlg(){
-  const foodId=S.inv.find(id=>ITEMS[id]&&ITEMS[id].food&&!/agua|refresco|coco|cafe/i.test(id));
-  const drinkId=S.inv.find(id=>ITEMS[id]&&((ITEMS[id].food&&/agua|refresco|coco|cafe/i.test(id))||ITEMS[id].vice==='alc'));
-  const smokeId=S.inv.find(id=>ITEMS[id]&&ITEMS[id].vice==='nic');
   const poseName={sit:'Sentado 🪑',lie:'Recostado 🛋️',crouch:'Agachado / Sigilo 🧎'}[pl.pose||'']||'De pie 🧍';
-  const body=`Postura actual: ${poseName}\n• Sentarse o recostarse recupera energía suavemente.\n• Agacharse activa paso sigiloso.\n• También puedes comer, beber, fumar/vapear o echar una siesta rápida.`;
+  const body=`Postura actual: ${poseName}\n• Siesta rápida disponible solo con energía menor a 40%.\n• Sentarse o recostarse recupera energía suavemente.\n• Agacharse activa paso sigiloso.`;
   const homeId=(upFloor&&['cuarto_p2','casa_barrio','apto_ciudad'].includes(upFloor.id))?upFloor.id:(inBld&&inBld.int&&inBld.int.id==='casa_barrio')?'casa_barrio':'';
   const wd=S.wardrobe||{topOn:1,pantsOn:1,shoesOn:1,dirty:0,daysSame:0},gr=S.groom||{hairLen:2,beardLen:0};
   const openGarments=()=>{
@@ -743,18 +944,28 @@ function emoteDlg(){
     ]});
     return '';
   };
-  show({n:'🧍 Yo',x:pl.x,z:pl.z,o:()=>[
+  show({n:'🧍 Yo',x:pl.x,z:pl.z,pieChip:`Energía ${Math.round(S.e)}% · Siesta ${S.e<40?'disponible':'<40% para usar'}`,o:()=>{
+    const foodId=S.inv.find(id=>ITEMS[id]&&ITEMS[id].food&&!/agua|refresco|coco|cafe|jugo|leche|te|batida/i.test(id));
+    const drinkId=S.inv.find(id=>ITEMS[id]&&((ITEMS[id].food&&/agua|refresco|coco|cafe|jugo|leche|te|batida/i.test(id))||ITEMS[id].vice==='alc'));
+    const smokeId=S.inv.find(id=>ITEMS[id]&&ITEMS[id].vice==='nic');
+    return [
     ...(homeId&&typeof PHYS!=='undefined'?[['🎨 Decorar Hogar en 3D',()=>{PHYS.openHomeDesignDlg(homeId);return ''},'pri']]:[]),
     ['👕 Prendas y Aseo',openGarments,'cat'],
     [pl.pose==='sit'?'🧍 Ponerse de pie':'🪑 Sentarse',()=>{pl.pose=pl.pose==='sit'?'':'sit';toast(pl.pose?'🪑 Te sientas a descansar.':'Te pones de pie.');return ''}],
     [pl.pose==='lie'?'🧍 Ponerse de pie':'🛋️ Recostarse',()=>{pl.pose=pl.pose==='lie'?'':'lie';toast(pl.pose?'🛋️ Te recuestas un momento.':'Te levantas.');return ''}],
     [pl.pose==='crouch'?'🧍 Dejar de agacharse':'🧎 Agacharse',()=>{pl.pose=pl.pose==='crouch'?'':'crouch';toast(pl.pose?'🧎 Modo sigilo activado.':'Postura normal.');return ''}],
-    ['😴 Siesta rápida (1h)',()=>{pl.pose='lie';adv(60,'sleep');S.e=Math.min(100,S.e+18);return '😴 Echaste una siesta rápida (+18 energía).'}],
-    [foodId?`🍽️ Comer ${ITEMS[foodId].n}`:'🍽️ Sin comida',()=>{if(!foodId)return 'No llevas comida encima.';return eatFood(foodId,S.inv)}],
-    [drinkId?`🥤 Beber ${ITEMS[drinkId].n}`:'🥤 Sin bebida',()=>{if(!drinkId)return 'No llevas bebida encima.';return ITEMS[drinkId].vice?useVice(drinkId):eatFood(drinkId,S.inv)}],
-    [smokeId?`🚬 ${ITEMS[smokeId].n}`:'🚬 Sin cigarro',()=>{if(!smokeId)return 'No tienes cigarrillos ni vape.';return useVice(smokeId)}],
+    ...(S.e<40?[['😴 Siesta rápida (1h)',()=>{
+      pl.pose='lie';
+      adv(60,'sleep');
+      const beforeRecovery=S.e;
+      S.e=Math.min(100,S.e+18);
+      return `😴 Echaste una siesta rápida. Recuperaste +${Math.round(S.e-beforeRecovery)} de energía.`;
+    }]]:[]),
+    ...(foodId?[[`🍽️ Comer ${ITEMS[foodId].n}`,()=>eatFood(foodId,S.inv)]]:[]),
+    ...(drinkId?[[`🥤 Beber ${ITEMS[drinkId].n}`,()=>ITEMS[drinkId].vice?useVice(drinkId):eatFood(drinkId,S.inv)]]:[]),
+    ...(smokeId?[[`🚬 Fumar/Vapear ${ITEMS[smokeId].n}`,()=>useVice(smokeId)]]:[]),
     ['🎒 Arsenal Táctico',()=>{if(typeof COMBAT!=='undefined')COMBAT.openArsenalDlg();return ''}]
-  ]})}
+  ]}},body)}
 $('bA').addEventListener('click',act);$('bM').addEventListener('click',()=>{if(!cur)menu()});if($('bI'))$('bI').addEventListener('click',()=>{if(!cur)invDlg();else if(cur.invModal)closeDlg()});if($('bP'))$('bP').addEventListener('click',()=>{if(!cur&&!riding)emoteDlg()});
 if($('cv'))$('cv').addEventListener('click',e=>{
   if(cur&&$('pie')&&!$('pie').hidden){closeDlg();return}
@@ -788,7 +999,7 @@ addEventListener('keydown',e=>{const k=e.key.toLowerCase();K[k]=1;if(k==='f4'){e
 function near(){let best=null,bd=1e9;
 if(upFloor){
   for(const s of upFloor.st){if(!s.o)continue;const dx=Math.max(Math.abs(pl.x-s.x)-s.w/2,0),dz=Math.max(Math.abs(pl.z-s.z)-s.d/2,0),d=Math.hypot(dx,dz);if(d<1.65&&d<bd){bd=d;best=s}}
-  for(const n of upFloor.npcs){const d=Math.hypot(n.x-pl.x,n.z-pl.z);if(d<2.1&&d<bd){bd=d;best=n}}
+  for(const n of (Array.isArray(upFloor.npcs)?upFloor.npcs:[])){const d=Math.hypot(n.x-pl.x,n.z-pl.z);if(d<2.1&&d<bd){bd=d;best=n}}
   return best
 }
 for(const s of ST){if(!s.outdoor&&(!s.b||s.b.open<.2))continue;const dx=Math.max(Math.abs(pl.x-s.x)-s.w/2,0),dz=Math.max(Math.abs(pl.z-s.z)-s.d/2,0),d=Math.hypot(dx,dz);if(d<(s.outdoor?2.1:1.6)&&d<bd){bd=d;best=s}}
@@ -801,10 +1012,13 @@ if(typeof CARIB!=='undefined'){const ce=CARIB.nearExtra();if(ce)return ce}
 for(const v of VH){const zx=v.ax==='z',L=v.len||(v.t==='moto'?2.2:3.8),W=v.wd||(v.t==='moto'?1:1.7),hx=(zx?W:L)/2,hz=(zx?L:W)/2,x=clamp(pl.x,v.x-hx,v.x+hx),z=clamp(pl.z,v.z-hz,v.z+hz),d=Math.hypot(x-pl.x,z-pl.z);if(d<2.4&&d<bd){bd=d;best={vehicleRef:v,vehiclePart:vehicleSectionAt(v,x,z),n:v.n}}}
 for(const v of TR){if(v.st!=='parked')continue;const zx=v.ax==='z',L=v.len||(v.t==='moto'?2.2:v.t==='truck'?6:v.t==='bus'?7:3.8),W=v.wd||(v.t==='moto'?1:v.t==='truck'?2.1:v.t==='bus'?2.3:1.7),hx=(zx?W:L)/2,hz=(zx?L:W)/2,x=clamp(pl.x,v.x-hx,v.x+hx),z=clamp(pl.z,v.z-hz,v.z+hz),d=Math.hypot(x-pl.x,z-pl.z);if(d<2.8&&d<bd){bd=d;best={parkedTr:v,vehiclePart:vehicleSectionAt(v,x,z),n:v.t==='moto'?'🏍️ Moto estacionada':v.t==='truck'?'🚚 Camión estacionado':v.t==='bus'?'🚌 Autobús estacionado':'🚗 Carro estacionado'}}}
 if(best)return best;
-for(const b of B){if(b.int&&bldClosed(b)){const zf=b.z+b.d/2;if(Math.hypot(pl.x-b.x,pl.z-zf)<2.3)return{closedBld:b,n:`🔒 ${b.n} (Cerrado)`}}if(!b.o)continue;const dx=Math.max(Math.abs(pl.x-b.x)-b.w/2,0),dz=Math.max(Math.abs(pl.z-b.z)-b.d/2,0);if(Math.hypot(dx,dz)<2.2)return b}return null}
+for(const b of B){if(b.int&&bldClosed(b)){const side=b.int.entrySide||'north',x=b.x+(side==='east'?b.w/2+.5:side==='west'?-b.w/2-.5:0),z=b.z+(side==='north'?b.d/2+.5:side==='south'?-b.d/2-.5:0);if(Math.hypot(pl.x-x,pl.z-z)<2.3)return{closedBld:b,n:`🔒 ${b.n} (Cerrado)`}}if(!b.o)continue;const dx=Math.max(Math.abs(pl.x-b.x)-b.w/2,0),dz=Math.max(Math.abs(pl.z-b.z)-b.d/2,0);if(Math.hypot(dx,dz)<2.2)return b}return null}
 const DOOR_OCC={},NAV_LOG=[];
-function navPoints(b){if(!b||!b.int)return null;const zf=b.z+b.d/2;
-  return{approach:[b.x,zf+2.35],entry:[b.x,zf+.52],interior:[b.x,zf-1.15],exit:[b.x,zf+.58],street:[b.x,zf+2.25]}}
+function navPoints(b){if(!b||!b.int)return null;const side=b.int.entrySide||'north',x0=b.x-b.w/2,x1=b.x+b.w/2,z0=b.z-b.d/2,z1=b.z+b.d/2;
+  if(side==='south')return{approach:[b.x,z0-2.35],entry:[b.x,z0-.52],interior:[b.x,z0+1.15],exit:[b.x,z0-.58],street:[b.x,z0-2.25]};
+  if(side==='east')return{approach:[x1+2.35,b.z],entry:[x1+.52,b.z],interior:[x1-1.15,b.z],exit:[x1+.58,b.z],street:[x1+2.25,b.z]};
+  if(side==='west')return{approach:[x0-2.35,b.z],entry:[x0-.52,b.z],interior:[x0+1.15,b.z],exit:[x0-.58,b.z],street:[x0-2.25,b.z]};
+  return{approach:[b.x,z1+2.35],entry:[b.x,z1+.52],interior:[b.x,z1-1.15],exit:[b.x,z1+.58],street:[b.x,z1+2.25]}}
 function doorClaim(bId,o){const curO=DOOR_OCC[bId];if(curO&&curO.o!==o&&curO.until>tm)return false;DOOR_OCC[bId]={o,until:tm+1.6};return true}
 function doorRelease(bId,o){const curO=DOOR_OCC[bId];if(curO&&curO.o===o)delete DOOR_OCC[bId]}
 function logNav(o,reason,gx,gz){const p0=pp(o);NAV_LOG.unshift({t:+tm.toFixed(1),npc:o.n||'NPC',reason,x:+p0[0].toFixed(1),z:+p0[1].toFixed(1),dest:[+gx.toFixed(1),+gz.toFixed(1)]});if(NAV_LOG.length>50)NAV_LOG.length=50}
@@ -831,13 +1045,15 @@ function navStep(o,gx,gz,sp,dt){const p0=pp(o),px=p0[0],pz=p0[1],nv=ensureNav(o)
   // 1. Puntos semánticos de establecimiento (aproximación, entrada, interior, salida, calle) + cola de puerta
   let tx=gx,tz=gz,doorWait=false;
   if(bIn&&bIn!==bGo){
-    const pts=navPoints(bIn),dw=bIn.int.dw||1.8,zf=bIn.z+bIn.d/2;
-    const aligned=Math.abs(px-bIn.x)<Math.max(.42,dw/2-.5);
-    if(!aligned&&pz<zf-.35){tx=pts.interior[0];tz=pts.interior[1];nv.navState='preparing_exit'}
+    const pts=navPoints(bIn),dw=bIn.int.dw||1.8,side=bIn.int.entrySide||'north';
+    const aligned=side==='north'||side==='south'
+      ?Math.abs(px-bIn.x)<Math.max(.42,dw/2-.5)
+      :Math.abs(pz-bIn.z)<Math.max(.42,dw/2-.5);
+    if(!aligned){tx=pts.interior[0];tz=pts.interior[1];nv.navState='preparing_exit'}
     else if(!doorClaim(bIn.int.id,o)){doorWait=true;nv.navState='waiting_door'}
     else{tx=pts.street[0];tz=pts.street[1];nv.navState='exiting'}
   }else if(bGo&&bIn!==bGo){
-    const pts=navPoints(bGo),dw=bGo.int.dw||1.8,zf=bGo.z+bGo.d/2;
+    const pts=navPoints(bGo),dw=bGo.int.dw||1.8,side=bGo.int.entrySide||'north',x1=bGo.x+bGo.w/2,z0=bGo.z-bGo.d/2,z1=bGo.z+bGo.d/2;
     if(bldClosed(bGo)){
       if(isShopOwner(o,bGo)){
         bGo.ownerPass=tm+5;
@@ -850,7 +1066,14 @@ function navStep(o,gx,gz,sp,dt){const p0=pp(o),px=p0[0],pz=p0[1],nv=ensureNav(o)
       }
     }
     const nearApp=Math.hypot(px-pts.approach[0],pz-pts.approach[1])<1.25;
-    const aligned=Math.abs(px-bGo.x)<Math.max(.52,dw/2-.48)&&pz>zf-.2&&pz<pts.approach[1]+.65;
+    const lateralAligned=side==='north'||side==='south'
+      ?Math.abs(px-bGo.x)<Math.max(.52,dw/2-.48)
+      :Math.abs(pz-bGo.z)<Math.max(.52,dw/2-.48);
+    const onApproach=side==='south'?pz<z0+.2&&pz>pts.approach[1]-.65
+      :side==='east'?px>x1-.2&&px<pts.approach[0]+.65
+      :side==='west'?px<bGo.x-bGo.w/2+.2&&px>pts.approach[0]-.65
+      :pz>z1-.2&&pz<pts.approach[1]+.65;
+    const aligned=lateralAligned&&onApproach;
     if(aligned){
       if(!doorClaim(bGo.int.id,o)){doorWait=true;nv.navState='waiting_door'}
       else{tx=pts.interior[0];tz=pts.interior[1];nv.navState='entering'}
@@ -869,7 +1092,8 @@ function navStep(o,gx,gz,sp,dt){const p0=pp(o),px=p0[0],pz=p0[1],nv=ensureNav(o)
       nv.planBuildingIn!==bInId||nv.planBuildingGoal!==bGoId||nv.planNavState!==nv.navState;
     if(refreshPlan){
       const inputX=tx,inputZ=tz;
-      const ign=bGo&&tz<bGo.z+bGo.d/2+.2?FP.find(c=>c[0]===bGo.x-bGo.w/2&&c[1]===bGo.z-bGo.d/2):null;
+      const targetInside=bGo&&tx>bGo.x-bGo.w/2&&tx<bGo.x+bGo.w/2&&tz>bGo.z-bGo.d/2&&tz<bGo.z+bGo.d/2;
+      const ign=targetInside?FP.find(c=>c[0]===bGo.x-bGo.w/2&&c[1]===bGo.z-bGo.d/2):null;
       const hit=Math.hypot(tx-px,tz-pz)>1.1?segHit(px,pz,tx,tz,ign):null;
       if(hit){
         const cands=[[hit[0]-1.3,hit[1]-1.3],[hit[2]+1.3,hit[1]-1.3],[hit[0]-1.3,hit[3]+1.4],[hit[2]+1.3,hit[3]+1.4],[px,hit[3]+1.45],[px,hit[1]-1.35],[hit[0]-1.35,pz],[hit[2]+1.35,pz]];
@@ -942,7 +1166,7 @@ if(i===10){return{vis:h>=7.5&&h<22.5,x:a.hx,z:a.hz,sit:1}}
 return{vis:h>=6&&h<21.5}}
 function modelStaticCollisionRects(owner){if(!owner||typeof window.ISLA_MODEL_COLLISION_RECTS!=='function')return null;let key,bounds;if(owner.k){key=`furniture:${owner.k}`;bounds={x:owner.w,y:owner.h,z:owner.d}}else if(typeof owner.t==='number'){key=`prop:${owner.t}`;const model=window.ISLA_MODEL_DATA&&window.ISLA_MODEL_DATA.models&&window.ISLA_MODEL_DATA.models[key];if(!model)return null;bounds=model.bounds}else if(owner.t){key=`landmark:${owner.t}`;const model=window.ISLA_MODEL_DATA&&window.ISLA_MODEL_DATA.models&&window.ISLA_MODEL_DATA.models[key];if(!model)return null;bounds=model.bounds}else{if(owner.int||owner.bg)return null;key=`building:${owner.sty}`;bounds={x:owner.w,y:owner.h,z:owner.d}}return window.ISLA_MODEL_COLLISION_RECTS(key,{x:owner.x,z:owner.z},bounds,{ax:'z',dir:1})}
 function pushCircleOutOfRect(q,R,box){const nx=clamp(q.x,box.x0,box.x1),nz=clamp(q.z,box.z0,box.z1),dx=q.x-nx,dz=q.z-nz,l=Math.hypot(dx,dz);if(l<R){if(l>1e-4){q.x+=dx/l*(R-l);q.z+=dz/l*(R-l)}else{const dl=q.x-box.x0,dr=box.x1-q.x,dt=q.z-box.z0,db=box.z1-q.z,m=Math.min(dl,dr,dt,db);if(m===dl)q.x=box.x0-R;else if(m===dr)q.x=box.x1+R;else if(m===dt)q.z=box.z0-R;else q.z=box.z1+R}}}
-function col(q,R=.5,skipVeh){const modelKeys=window.ISLA_MODEL_DATA&&window.ISLA_MODEL_DATA.models?Object.keys(window.ISLA_MODEL_DATA.models):[],hasStaticModels=modelKeys.some(key=>/^(building|furniture|landmark):/i.test(key)),hasPropModels=modelKeys.some(key=>key.startsWith('prop:'));for(const rect of CO){const owner=rect.modelOwner;if(hasStaticModels&&owner&&modelStaticCollisionRects(owner))continue;const[a,b,c,d]=rect;pushCircleOutOfRect(q,R,{x0:a,z0:b,x1:c,z1:d})}
+function col(q,R=.5,skipVeh,prevX,prevZ){const modelKeys=window.ISLA_MODEL_DATA&&window.ISLA_MODEL_DATA.models?Object.keys(window.ISLA_MODEL_DATA.models):[],hasStaticModels=modelKeys.some(key=>/^(building|furniture|landmark):/i.test(key)),hasPropModels=modelKeys.some(key=>key.startsWith('prop:'));for(const rect of CO){const owner=rect.modelOwner;if(hasStaticModels&&owner&&modelStaticCollisionRects(owner))continue;const[a,b,c,d]=rect;pushCircleOutOfRect(q,R,{x0:a,z0:b,x1:c,z1:d})}
 if(hasStaticModels)for(const owner of MOBJ.concat(B)){if(!owner._collisionRect)continue;const boxes=modelStaticCollisionRects(owner);if(boxes)for(const box of boxes)pushCircleOutOfRect(q,R,box)}
 if(hasPropModels)for(const owner of PR){const boxes=modelStaticCollisionRects(owner);if(boxes)for(const box of boxes)pushCircleOutOfRect(q,R,box)}
 if(q===pl&&riding&&riding.t!=='bici'&&typeof PEDESTRIAN_ZONES!=='undefined'){
@@ -953,7 +1177,29 @@ if(!skipVeh&&!q.veh){
   for(const v of VH){if(v===riding||v.down)continue;const box=vehicleFootprint(v),nx=clamp(q.x,box.x0,box.x1),nz=clamp(q.z,box.z0,box.z1),dx=q.x-nx,dz=q.z-nz,l=Math.hypot(dx,dz);if(l<R){if(l>1e-4){q.x+=dx/l*(R-l);q.z+=dz/l*(R-l)}else q.z=box.z1+R}}
   for(const v of TR){const box=vehicleFootprint(v),nx=clamp(q.x,box.x0,box.x1),nz=clamp(q.z,box.z0,box.z1),dx=q.x-nx,dz=q.z-nz,l=Math.hypot(dx,dz);if(l<R){if(l>1e-4){q.x+=dx/l*(R-l);q.z+=dz/l*(R-l)}else q.z=box.z1+R}}
 }
-if(q===pl){for(const b of B){if(!b.int||!bldClosed(b))continue;if(q.z<b.z+b.d/2-.12&&q.x>b.x-b.w/2&&q.x<b.x+b.w/2)continue;const dw=b.int.dw||1.9,a=b.x-dw/2,c=b.x+dw/2,bb=b.z+b.d/2-.32,d=b.z+b.d/2+.22,nx=clamp(q.x,a,c),nz=clamp(q.z,bb,d),dx=q.x-nx,dz=q.z-nz,l=Math.hypot(dx,dz);if(l<R){if(l>1e-4){q.x+=dx/l*(R-l);q.z+=dz/l*(R-l)}else q.z=d+R}}}
+if(q===pl){for(const b of B){
+  if(!b.int||!bldClosed(b))continue;
+  const x0=b.x-b.w/2,x1=b.x+b.w/2,z0=b.z-b.d/2,z1=b.z+b.d/2;
+  const dw=b.int.dw||1.9,side=b.int.entrySide||'north';
+  let door;
+  if(side==='south'){
+    door={x0:b.x-dw/2,x1:b.x+dw/2,z0:z0-.22,z1:z0+.32};
+  }else if(side==='east'){
+    door={x0:x1-.32,x1:x1+.22,z0:b.z-dw/2,z1:b.z+dw/2};
+  }else if(side==='west'){
+    door={x0:x0-.22,x1:x0+.32,z0:b.z-dw/2,z1:b.z+dw/2};
+  }else{
+    door={x0:b.x-dw/2,x1:b.x+dw/2,z0:z1-.32,z1:z1+.22};
+  }
+  const fromX=Number.isFinite(prevX)?prevX:q.x,fromZ=Number.isFinite(prevZ)?prevZ:q.z;
+  const entering=side==='south'?fromZ<z0+.12&&q.z>z0+.12
+    :side==='east'?fromX>x1-.12&&q.x<x1-.12
+    :side==='west'?fromX<x0+.12&&q.x>x0+.12
+    :fromZ>z1-.12&&q.z<z1-.12;
+  if(!entering)continue;
+  const nx=clamp(q.x,door.x0,door.x1),nz=clamp(q.z,door.z0,door.z1),dx=q.x-nx,dz=q.z-nz,l=Math.hypot(dx,dz);
+  if(l<R){if(l>1e-4){q.x+=dx/l*(R-l);q.z+=dz/l*(R-l)}else if(side==='south')q.z=door.z0-R;else if(side==='east')q.x=door.x1+R;else if(side==='west')q.x=door.x0-R;else q.z=door.z1+R}
+}}
 const _pb=(typeof WORLD_EXP!=='undefined'&&WORLD_EXP&&WORLD_EXP.getPlayableBounds)?WORLD_EXP.getPlayableBounds():{x0:-136,x1:105.5,z0:-196,z1:124};
 q.x=clamp(q.x,_pb.x0,_pb.x1);q.z=clamp(q.z,_pb.z0,_pb.z1)}
 

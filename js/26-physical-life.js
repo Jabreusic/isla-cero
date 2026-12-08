@@ -867,7 +867,7 @@ const PHYS={
   // PERSONALIZACIÓN DE HOGAR, POSICIONAMIENTO 3D DE MUEBLES Y HUD INTELIGENTE RDR2
   // =========================================================================
   decorMode:{active:false,propId:'casa_barrio',itemId:'',itemName:'',kind:'appliance',color:'#38bdf8',w:1.1,d:0.8,h:1.0},
-  hudState:{mode:'smart',wakeMo:5,wakeLoc:5,wakeVitals:5,wakeOb:5,lastM:-1,lastHp:-1,lastH:-1,lastE:-1,lastY:-1,lastDist:'',lastInBld:'',lastWanted:0},
+  hudState:{mode:'smart',wakeMo:5,wakeLoc:5,wakeVitals:5,wakeOb:5,lastM:-1,lastHp:-1,lastH:-1,lastE:-1,lastY:-1,lastThirst:-1,lastIll:'',lastDist:'',lastInBld:'',lastWanted:0},
 
   wakeHud(sec){
     const until=(typeof tm==='number'?tm:0)+(sec||4.5);
@@ -878,6 +878,17 @@ const PHYS={
     if(typeof document!=='undefined'&&document.body&&document.body.classList){
       ['hud-sleep','hud-hide-mo','hud-hide-loc','hud-hide-vitals','hud-hide-ob'].forEach(c=>document.body.classList.remove(c));
     }
+  },
+
+  wakeTopHud(sec){
+    const st=this.hudState,until=(typeof tm==='number'?tm:0)+(sec||5);
+    st.wakeMo=Math.max(st.wakeMo,until);st.wakeLoc=Math.max(st.wakeLoc,until);st.wakeOb=Math.max(st.wakeOb,until);
+    if(typeof document!=='undefined'&&document.body&&document.body.classList)document.body.classList.remove('hud-hide-mo','hud-hide-loc','hud-hide-ob');
+  },
+
+  wakeVitalsHud(sec){
+    this.hudState.wakeVitals=Math.max(this.hudState.wakeVitals,(typeof tm==='number'?tm:0)+(sec||5));
+    if(typeof document!=='undefined'&&document.body&&document.body.classList)document.body.classList.remove('hud-hide-vitals');
   },
 
   setHudMode(mode){
@@ -897,6 +908,7 @@ const PHYS={
     if(!cl)return;
     if(st.mode==='always'){
       ['hud-sleep','hud-hide-mo','hud-hide-loc','hud-hide-vitals','hud-hide-ob'].forEach(c=>cl.remove(c));
+      $('hudTopPeek').hidden=true;$('hudNeedsPeek').hidden=true;
       return;
     }
     const now=typeof tm==='number'?tm:0;
@@ -908,22 +920,23 @@ const PHYS={
       st.lastDist=dNow;st.lastInBld=inB;st.lastWanted=S.wanted||0;
       st.wakeLoc=Math.max(st.wakeLoc,now+4.5);st.wakeOb=Math.max(st.wakeOb,now+4.5);
     }
-    if(Math.round(S.hp)!==st.lastHp||Math.abs(S.h-st.lastH)>=3||Math.abs(S.e-st.lastE)>=5||Math.abs(S.y-st.lastY)>=4){
-      st.lastHp=Math.round(S.hp);st.lastH=S.h;st.lastE=S.e;st.lastY=S.y;
-      st.wakeVitals=Math.max(st.wakeVitals,now+4.2);
+    if(Math.round(S.hp)!==st.lastHp||Math.abs(S.h-st.lastH)>=3||Math.abs(S.e-st.lastE)>=5||Math.abs(S.y-st.lastY)>=4||Math.abs(S.thirst-st.lastThirst)>=4||(S.ill||'')!==st.lastIll){
+      st.lastHp=Math.round(S.hp);st.lastH=S.h;st.lastE=S.e;st.lastY=S.y;st.lastThirst=S.thirst;st.lastIll=S.ill||'';
+      st.wakeVitals=Math.max(st.wakeVitals,now+5);
     }
     const inCombat=typeof COMBAT!=='undefined'&&(COMBAT.live.active||COMBAT.live.aiming);
-    const critVitals=(S.hp<35)||(S.h<25)||(S.e<22)||(S.y<22)||inCombat;
     const critLoc=(S.wanted>0)||(S.jail>0)||(typeof riding!=='undefined'&&!!riding)||(this.decorMode&&this.decorMode.active);
     const showMo=now<st.wakeMo;
     const showLoc=critLoc||(now<st.wakeLoc);
-    const showVitals=critVitals||(now<st.wakeVitals);
+    const showVitals=inCombat||(now<st.wakeVitals);
     const showOb=(S.wanted>0)||(S.jail>0)||(now<st.wakeOb);
     cl.toggle('hud-hide-mo',!showMo);
     cl.toggle('hud-hide-loc',!showLoc);
     cl.toggle('hud-hide-vitals',!showVitals);
     cl.toggle('hud-hide-ob',!showOb);
     cl.toggle('hud-sleep',!showMo&&!showLoc&&!showVitals&&!showOb);
+    $('hudTopPeek').hidden=showMo&&showLoc;
+    $('hudNeedsPeek').hidden=showVitals;
   },
 
   syncHomeBuilding(){

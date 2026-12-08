@@ -183,15 +183,20 @@ const CARIB = (() => {
     B.forEach(b => {
       if (!b.int || !b.int.id) return;
       const id = b.int.id;
-      if (UBOX.some(u => u.id === id)) return;
       if (typeof BIZ_UTIL !== 'undefined' && !BIZ_UTIL[id]) {
-        BIZ_UTIL[id] = { luz: b.sty === 'barrio' ? 'legal' : 'legal', agua: 'legal', net: 'legal', gen: b.sty === 'ciudad' || b.sty === 'playa' ? 1 : 0 };
+        BIZ_UTIL[id] = { luz: 'legal', agua: 'legal', net: 'legal', gen: b.sty === 'ciudad' || b.sty === 'playa' ? 1 : 0 };
       }
-      UBOX.push({
-        ubox: 1, id, b, sty: b.sty || 'barrio',
-        x: b.x + b.w / 2 + 0.25, z: b.z + b.d / 2 - 0.15,
-        cutUntil: 0, n: `⚡ Caja de Fusibles · ${b.n}`
-      });
+      if (typeof WSD === 'undefined' || !WSD.GRID || !WSD.GRID.ensureUtilityBox) {
+        console.warn(`[WSD] No se pudo validar el contador de ${b.n || id}: gestor espacial no disponible.`);
+        return;
+      }
+      const entity = Object.values(WSD.entities).find(item => item.ref === b);
+      if (!entity) {
+        console.warn(`[WSD] No se pudo validar el contador de ${b.n || id}: edificio sin registro espacial.`);
+        return;
+      }
+      const result = WSD.GRID.ensureUtilityBox(entity);
+      if (!result.ok) console.warn(`[WSD] Contador rechazado para ${b.n || id}: ${result.reason}`);
     });
   }
 

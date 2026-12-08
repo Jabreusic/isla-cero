@@ -55,6 +55,12 @@ const NPC_SETTLEMENTS={
   floorForBuilding(building){
     if(!building)return'';
     const id=building.int&&building.int.id;
+    if(building.int&&building.int.homeFloorId&&typeof FLOORS!=='undefined'&&FLOORS[building.int.homeFloorId]){
+      return building.int.homeFloorId;
+    }
+    if(building.homeFloorId&&typeof FLOORS!=='undefined'&&FLOORS[building.homeFloorId]){
+      return building.homeFloorId;
+    }
     const known={
       cuarto:'cuarto_p2',
       torres_sur:'torres_sur',

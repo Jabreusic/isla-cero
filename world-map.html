@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ISLA CERO — Plano desde arriba</title>
+  <style>
+    :root{color-scheme:dark;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
+    *{box-sizing:border-box}
+    body{margin:0;height:100dvh;overflow:hidden;background:#09111e;color:#e8edf5}
+    #app{position:fixed;inset:0}
+    canvas{width:100%;height:100%;display:block;cursor:grab}
+    canvas.dragging{cursor:grabbing}
+    #panel{position:fixed;top:16px;left:16px;width:min(320px,calc(100vw - 32px));z-index:3;background:#0f172ad9;border:1px solid #334155;border-radius:12px;padding:12px 14px;box-shadow:0 12px 30px #0008;backdrop-filter:blur(8px)}
+    #panel h1{margin:0 0 4px;font-size:17px;color:#fde68a}
+    #panel p{margin:0 0 10px;color:#a9b6c8;font-size:12px}
+    .row{display:flex;gap:7px;flex-wrap:wrap}
+    button{border:1px solid #475569;border-radius:7px;background:#1e293b;color:#eef2ff;padding:7px 9px;font-weight:700;cursor:pointer}
+    button:hover{background:#334155}
+    #legend{position:fixed;right:16px;bottom:16px;z-index:3;background:#0f172ad9;border:1px solid #334155;border-radius:10px;padding:9px 11px;font-size:11px;display:grid;gap:5px}
+    .key{display:flex;align-items:center;gap:7px}
+    .swatch{width:13px;height:13px;border:1px solid #ffffff55;border-radius:3px}
+    #status{position:fixed;bottom:16px;left:16px;z-index:3;color:#cbd5e1;font-size:11px;text-shadow:0 1px 3px #000}
+  </style>
+</head>
+<body>
+  <main id="app"><canvas id="map" aria-label="Plano aéreo de Isla Cero"></canvas></main>
+  <aside id="panel">
+    <h1>ISLA CERO · Plano aéreo</h1>
+    <p>Vista completa del mundo y sus distritos.</p>
+    <div class="row">
+      <button id="zoomOut">− Alejar</button>
+      <button id="zoomIn">+ Acercar</button>
+      <button id="reset">Centrar</button>
+      <button id="grid">Cuadrícula</button>
+    </div>
+  </aside>
+  <aside id="legend">
+    <div class="key"><span class="swatch" style="background:#c9a66b"></span>Barrio Sur</div>
+    <div class="key"><span class="swatch" style="background:#b3beca"></span>Distrito Central</div>
+    <div class="key"><span class="swatch" style="background:#7c828a"></span>Zona Industrial</div>
+    <div class="key"><span class="swatch" style="background:#e8d8b0"></span>Costa Dorada</div>
+    <div class="key"><span class="swatch" style="background:#4d7c3f"></span>Lomas y Valle Verde</div>
+    <div class="key"><span class="swatch" style="background:#2b7da3"></span>Mar Caribe</div>
+  </aside>
+  <div id="status">Arrastra para mover · rueda para zoom</div>
+  <script>
+    const canvas=document.getElementById('map');
+    const ctx=canvas.getContext('2d');
+    let showGrid=true,scale=1,offsetX=0,offsetY=0,drag=null;
+
+    const districts=[
+      {n:'Barrio Sur',x:-38,z:-38,w:76,d:76,c:'#c9a66b'},
+      {n:'Distrito Central',x:-38,z:-112,w:76,d:74,c:'#b3beca'},
+      {n:'Zona Industrial',x:38,z:-38,w:66,d:76,c:'#7c828a'},
+      {n:'Costa Dorada',x:38,z:-112,w:66,d:74,c:'#e8d8b0'},
+      {n:'Lomas del Oeste',x:-160,z:-112,w:122,d:150,c:'#4d7c3f'},
+      {n:'Centro Norte',x:-38,z:-220,w:76,d:108,c:'#6b7280'},
+      {n:'Bahía Esmeralda',x:38,z:-220,w:68,d:108,c:'#d6c596'},
+      {n:'Ensanche Sur',x:-38,z:38,w:76,d:108,c:'#c4a87c'},
+      {n:'Complejo Industrial Sur',x:38,z:38,w:68,d:108,c:'#646970'},
+      {n:'Valle Verde',x:-160,z:-220,w:122,d:108,c:'#5f8d51'}
+    ];
+
+    const protectedAreas=[
+      {n:'Cancha Sur',x:-31,z:23.5,w:10,d:6.5,c:'#64748b'},
+      {n:'Parque Sur',x:-32,z:16,w:12,d:6.2,c:'#4d7c0f'},
+      {n:'Plaza Cívica',x:-33,z:-71,w:14,d:14,c:'#4d7c0f'},
+      {n:'Parque Costero',x:86,z:-86,w:3.5,d:16,c:'#65a30d'},
+      {n:'Piscina',x:48,z:-99,w:7,d:5,c:'#22d3ee'},
+      {n:'Malecón',x:89.8,z:-112,w:2.4,d:74,c:'#c28b5b'}
+    ];
+
+    const landmarks=[
+      {n:'Ayuntamiento',x:18,z:-48,t:'#facc15'},
+      {n:'Consorcio Cero',x:-15,z:-82,t:'#0284c7'},
+      {n:'Plaza Cívica',x:-26,z:-64,t:'#38bdf8'},
+      {n:'Colmado Rosa',x:-13,z:-10,t:'#f4a261'},
+      {n:'Taller Chino',x:13,z:-10,t:'#457b9d'},
+      {n:'Casa Cuartos',x:-13,z:11,t:'#e9c46a'},
+      {n:'Torres del Sur',x:-15,z:34,t:'#475569'},
+      {n:'Puerto',x:76,z:-18,t:'#4b5563'},
+      {n:'Hotel Sol Dorado',x:64,z:-76,t:'#f59e0b'},
+      {n:'Casino',x:60,z:-66,t:'#9d174d'},
+      {n:'Hospital',x:31,z:-66,t:'#0d9488'},
+      {n:'Comisaría',x:15,z:-66,t:'#1e3a8a'},
+      {n:'Fábrica',x:72,z:20,t:'#52525b'},
+      {n:'Bahía Norte',x:76,z:-150,t:'#d6c596'}
+    ];
+
+    function seeded(seed){
+      seed=(seed*16807)%2147483647;
+      return {seed,r:seed/2147483647};
+    }
+    let seedState=1;
+    function rand(){seedState=(seedState*16807)%2147483647;return seedState/2147483647}
+
+    function buildingGrid(){
+      const out=[];
+      for(let gx=-35;gx<=35;gx+=4.2){
+        for(let gz=-35;gz<=35;gz+=4.2){
+          const w=3+rand()*2.2,d=2.8+rand()*2;
+          const x=gx+(rand()-.5)*1.2,z=gz+(rand()-.5)*1.2;
+          if(Math.abs(x)<7||Math.abs(z)<7||Math.abs(x)-w/2<5.4||Math.abs(z)-d/2<5.4||Math.abs(x)+w/2>38||Math.abs(z)+d/2>38)continue;
+          out.push({x,z,w,d,c:['#d97706','#dc2626','#2563eb','#2a9d8f','#9b5de5','#78716c'][Math.floor(rand()*6)]});
+        }
+      }
+      for(let gx=-34;gx<=34;gx+=9.5){
+        for(let gz=-108;gz<=-42;gz+=9.5){
+          const w=5.2+rand()*2.8,d=4.4+rand()*2.2;
+          const x=gx+(rand()-.5)*1.5,z=gz+(rand()-.5)*1.5;
+          if(Math.abs(x)<7||Math.abs(z+76)<7||x-w/2<-36||x+w/2>36||z-d/2<-110||z+d/2>-40)continue;
+          out.push({x,z,w,d,c:['#64748b','#475569','#3b82f6','#0284c7','#334155'][Math.floor(rand()*5)]});
+        }
+      }
+      for(let gx=42;gx<=98;gx+=10){
+        for(let gz=-34;gz<=34;gz+=10){
+          const w=5.5+rand()*2.8,d=4.4+rand()*2;
+          const x=gx+(rand()-.5)*1.4,z=gz+(rand()-.5)*1.4;
+          if(Math.abs(x-76)<7||Math.abs(z)<7||x-w/2<40||x+w/2>96||z-d/2<-36||z+d/2>36)continue;
+          out.push({x,z,w,d,c:['#78716c','#57534e','#9a3412','#52525b','#64748b'][Math.floor(rand()*5)]});
+        }
+      }
+      for(let gx=42;gx<=86;gx+=9.5){
+        for(let gz=-108;gz<=-42;gz+=9.5){
+          const w=5.2+rand()*2.8,d=4.4+rand()*2.2;
+          const x=gx+(rand()-.5)*1.4,z=gz+(rand()-.5)*1.4;
+          if(Math.abs(x-76)<7||Math.abs(z+76)<7||x-w/2<40||x+w/2>88||z-d/2<-110||z+d/2>-40)continue;
+          out.push({x,z,w,d,c:['#f59e0b','#06b6d4','#fb7185','#fde047','#f97316'][Math.floor(rand()*5)]});
+        }
+      }
+      return out;
+    }
+    let buildings=buildingGrid();
+    try{
+      const snapshot=JSON.parse(localStorage.getItem('islacero_world_grid_snapshot')||'null');
+      if(snapshot&&Array.isArray(snapshot.buildings)&&snapshot.buildings.length){
+        buildings=snapshot.buildings.map(b=>({x:b.x,z:b.z,w:b.w,d:b.d,c:b.c||'#64748b'}));
+      }
+    }catch(e){}
+
+    function resize(){
+      const dpr=Math.min(2,devicePixelRatio||1);
+      canvas.width=Math.floor(innerWidth*dpr);
+      canvas.height=Math.floor(innerHeight*dpr);
+      canvas.style.width=innerWidth+'px';
+      canvas.style.height=innerHeight+'px';
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+      if(!offsetX&&!offsetY){
+        scale=Math.min((innerWidth-40)/384,(innerHeight-40)/344);
+        offsetX=innerWidth/2;
+        offsetY=innerHeight/2+35;
+      }
+      draw();
+    }
+
+    function worldToScreen(x,z){
+      return {x:offsetX+x*scale,y:offsetY-z*scale};
+    }
+    function rect(x,z,w,d,c,stroke){
+      const p=worldToScreen(x+w/2,z+d/2);
+      ctx.fillStyle=c;ctx.fillRect(p.x-w*scale/2,p.y-d*scale/2,w*scale,d*scale);
+      if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.strokeRect(p.x-w*scale/2,p.y-d*scale/2,w*scale,d*scale)}
+    }
+
+    function draw(){
+      ctx.clearRect(0,0,innerWidth,innerHeight);
+      ctx.fillStyle='#08131f';ctx.fillRect(0,0,innerWidth,innerHeight);
+
+      for(const d of districts){
+        const c=d.w>0?d:null;
+        rect(c.x,c.z,c.w,c.d,d.c,'rgba(226,232,240,.18)');
+      }
+
+      rect(104,-220,120,344,'#2b7da3');
+      rect(104,-196,116,160,'#3db8c9');
+      rect(105,-112,8,74,'#e2b96d');
+      rect(106,-220,118,384,'#2b7da3');
+
+      // Vías principales y periféricas
+      ctx.fillStyle='#555c66';
+      rect(-5,-220,10,344,'#555c66');
+      rect(71,-220,10,344,'#555c66');
+      rect(-160,-5,264,10,'#555c66');
+      rect(-160,-82,264,10,'#555c66');
+      rect(-148,-156,248,8,'#555c66');
+      rect(-148,80,248,8,'#555c66');
+      rect(-92,-196,8,316,'#555c66');
+      ctx.strokeStyle='rgba(255,218,112,.85)';
+      ctx.lineWidth=Math.max(1,scale*.55);
+      ctx.setLineDash([Math.max(3,scale*2),Math.max(3,scale*2)]);
+      const line=((x1,z1,x2,z2)=>{
+        const p1=worldToScreen(x1,z1),p2=worldToScreen(x2,z2);
+        ctx.beginPath();ctx.moveTo(p1.x,p1.y);ctx.lineTo(p2.x,p2.y);ctx.stroke();
+      });
+      line(0,-220,0,164);
+      line(76,-220,76,164);
+      line(-160,0,224,0);
+      line(-160,-76,224,-76);
+      ctx.setLineDash([]);
+
+      // Calles interiores sobre el núcleo urbano
+      ctx.strokeStyle='rgba(224,216,190,.92)';
+      ctx.lineWidth=Math.max(1,scale*2);
+      [-116,-62,-20,20,56].forEach(x=>{
+        line(x,-192,x,-112);line(x,40,x,122);
+      });
+      [-176,-132,-56,-20,18,60,104].forEach(z=>{
+        line(-134,z,-40,z);
+        if(z<-112||z>40)line(-36,z,104,z);
+      });
+
+      // Cuadrícula lógica
+      if(showGrid){
+        ctx.strokeStyle='rgba(15,23,42,.24)';
+        ctx.lineWidth=Math.max(.5,scale*.18);
+        for(let x=-160;x<=224;x+=2){
+          line(x,-220,x,164);
+        }
+        for(let z=-220;z<=164;z+=2){
+          line(-160,z,224,z);
+        }
+        ctx.strokeStyle='rgba(15,23,42,.50)';
+        ctx.lineWidth=Math.max(.8,scale*.28);
+        for(let x=-160;x<=224;x+=10){
+          line(x,-220,x,164);
+        }
+        for(let z=-220;z<=164;z+=10){
+          line(-160,z,224,z);
+        }
+      }
+
+      // Espacios protegidos
+      for(const p of protectedAreas)rect(p.x,p.z,p.w,p.d,p.c,'rgba(248,250,252,.38)');
+
+      // Manzanas y edificios alineados
+      for(const b of buildings){
+        rect(b.x-b.w/2,b.z-b.d/2,b.w,b.d,b.c,'rgba(15,23,42,.72)');
+      }
+
+      // Hitos principales
+      for(const m of landmarks){
+        const p=worldToScreen(m.x,m.z);
+        ctx.fillStyle=m.t;
+        ctx.strokeStyle='#172033';
+        ctx.lineWidth=Math.max(1,scale*.45);
+        ctx.beginPath();ctx.arc(p.x,p.y,Math.max(3,scale*2),0,Math.PI*2);ctx.fill();ctx.stroke();
+      }
+
+      // Distritos y nombres
+      ctx.textAlign='center';
+      ctx.textBaseline='middle';
+      ctx.font=`800 ${Math.max(11,Math.min(20,scale*7))}px system-ui`;
+      for(const d of districts){
+        if(d.w<40&&d.n!=='Valle Verde')continue;
+        const p=worldToScreen(d.x+d.w/2,d.z+d.d/2);
+        ctx.strokeStyle='rgba(248,250,252,.88)';
+        ctx.lineWidth=3;
+        ctx.strokeText(d.n,p.x,p.y);
+        ctx.fillStyle='#172033';
+        ctx.fillText(d.n,p.x,p.y);
+      }
+
+      ctx.setLineDash([]);
+    }
+
+    canvas.addEventListener('mousedown',e=>{
+      drag={x:e.clientX,y:e.clientY,ox:offsetX,oy:offsetY};
+      canvas.classList.add('dragging');
+    });
+    addEventListener('mousemove',e=>{
+      if(!drag)return;
+      offsetX=drag.ox+(e.clientX-drag.x);
+      offsetY=drag.oy+(e.clientY-drag.y);
+      draw();
+    });
+    addEventListener('mouseup',()=>{drag=null;canvas.classList.remove('dragging')});
+    canvas.addEventListener('touchstart',e=>{
+      if(!e.touches.length)return;
+      const t=e.touches[0];drag={x:t.clientX,y:t.clientY,ox:offsetX,oy:offsetY};
+    },{passive:true});
+    canvas.addEventListener('touchmove',e=>{
+      if(!drag||!e.touches.length)return;
+      const t=e.touches[0];
+      offsetX=drag.ox+(t.clientX-drag.x);
+      offsetY=drag.oy+(t.clientY-drag.y);
+      draw();
+    },{passive:true});
+    canvas.addEventListener('touchend',()=>{drag=null});
+
+    function zoom(factor){
+      const mx=innerWidth/2,my=innerHeight/2;
+      const wx=(mx-offsetX)/scale,wz=(offsetY-my)/scale;
+      scale*=factor;
+      scale=Math.max(.45,Math.min(3.2,scale));
+      offsetX=mx-wx*scale;
+      offsetY=my+wz*scale;
+      draw();
+    }
+    canvas.addEventListener('wheel',e=>{
+      e.preventDefault();
+      zoom(e.deltaY<0?1.12:.89);
+    },{passive:false});
+
+    document.getElementById('zoomIn').onclick=()=>zoom(1.18);
+    document.getElementById('zoomOut').onclick=()=>zoom(.85);
+    document.getElementById('grid').onclick=()=>{
+      showGrid=!showGrid;
+      document.getElementById('grid').classList.toggle('active',showGrid);
+      draw();
+    };
+    document.getElementById('reset').onclick=()=>{
+      offsetX=0;offsetY=0;resize();
+    };
+    addEventListener('resize',resize);
+    resize();
+  </script>
+</body>
+</html>

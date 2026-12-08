@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <title>ISLA CERO — Construccion Cuadriculada</title>
+  <style>
+    :root{color-scheme:dark;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
+    *{box-sizing:border-box}
+    html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#07111f;color:#e5edf8}
+    canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+    #hud{position:fixed;left:12px;top:12px;width:min(330px,calc(100vw - 24px));z-index:3;background:#0f172aeb;border:1px solid #334155;border-radius:12px;box-shadow:0 12px 32px #0009;padding:12px}
+    h1{margin:0 0 4px;font-size:16px;color:#fde68a}
+    #info{color:#aebbd0;font-size:11px;line-height:1.45}
+    .row{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+    button{border:1px solid #475569;border-radius:7px;background:#1e293b;color:#edf3ff;padding:7px 8px;font-size:12px;font-weight:800;cursor:pointer}
+    button.active{background:#075985;border-color:#38bdf8}
+    #status{position:fixed;right:12px;bottom:12px;z-index:3;background:#0f172add;border:1px solid #334155;border-radius:8px;padding:8px 10px;font-size:11px;max-width:min(360px,calc(100vw - 24px))}
+    #legend{position:fixed;right:12px;top:12px;z-index:3;background:#0f172add;border:1px solid #334155;border-radius:10px;padding:8px 10px;font-size:11px;display:grid;gap:5px}
+    .key{display:flex;align-items:center;gap:7px}
+    .dot{width:10px;height:10px;border-radius:2px;border:1px solid #ffffff55}
+  </style>
+</head>
+<body>
+  <canvas id="world"></canvas>
+  <aside id="hud">
+    <h1>ISLA CERO · Mundo Físico Cuadriculado</h1>
+    <div id="info">Celda 2 m · subcelda 0.5 m · lote 10 m · vivienda 4 m · negocio 8 m · público 8 m · acera 2 m · entrada 2 m · contador/caja 1 m</div>
+    <div class="row">
+      <button id="grid" class="active">Celdas 2 m</button>
+      <button id="subcells">Subceldas 0.5 m</button>
+      <button id="parcels" class="active">Parcelas 10 m</button>
+      <button id="roads" class="active">Calles</button>
+      <button id="infrastructure" class="active">Entradas + contadores</button>
+      <button id="center">Centrar</button>
+      <button id="audit">Exportar auditoría</button>
+    </div>
+  </aside>
+  <aside id="legend">
+    <div class="key"><span class="dot" style="background:#505763"></span>Calzada 10 m</div>
+    <div class="key"><span class="dot" style="background:#b9b09b"></span>Aceras 2 m</div>
+    <div class="key"><span class="dot" style="background:#4d7c0f"></span>Espacio protegido</div>
+    <div class="key"><span class="dot" style="background:#64748b"></span>Edificio</div>
+    <div class="key"><span class="dot" style="background:#fff7ce"></span>Entrada 2 m</div>
+    <div class="key"><span class="dot" style="background:#159aa8"></span>Contador/Caja 1 m</div>
+  </aside>
+  <div id="status">WASD mueve · rueda zoom · arrastre mueve cámara</div>
+  <script src="js/51-property-grid-system.js?v=2"></script>
+</body>
+</html>

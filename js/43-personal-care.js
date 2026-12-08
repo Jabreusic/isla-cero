@@ -53,18 +53,19 @@ const PERSONAL_CARE={
   createLocalBusiness(id,name,district,x,z,color,fixture){
     if(B.some(building=>building&&building.int&&building.int.id===id))return;
     const w=7,d=5.5,h=3.8;
-    const site=WSD.findCompatibleSite({
-      id,x,z,district,w,d,h,category:'comercial',subcategory:'servicios_personales'
+    const item=Object.assign({},fixture,{x,z});
+    const result=WSD.requestBuild({
+      id,name,info:'Servicio local abierto al público.',x,z,district,w,d,h,color,category:'comercial',
+      subcategory:'servicios_personales',autoRelocate:false,
+      int:{id,fl:'tile',wc:'#f8fafc',dw:1.9,st:[item]}
     });
-    if(!site)throw new Error(`PERSONAL_CARE: no hay parcela válida para ${name} en ${district}.`);
-    const item=Object.assign({},fixture,{x:site.x,z:site.z-0.5});
-    const building=bld(site.x,site.z,w,d,h,color,name,
-      'Servicio local abierto al público.',null,
-      {id,fl:'tile',wc:'#f8fafc',dw:1.9,st:[item]},district);
-    building.wsdId=id;
-    WSD.registerEntity(building,{
-      id,category:'comercial',subcategory:'servicios_personales',district,owner:'Ciudad'
-    });
+    if(!result.ok){
+      console.warn(`[CONSTRUCCIÓN RECHAZADA] ${name}: ${result.reason}`,result.diagnostic);
+      return;
+    }
+    const building=result.building;
+    paintBldToGround(building);
+    rebakeGround();
   },
 
   openLaundry(cost){
@@ -96,7 +97,7 @@ const PERSONAL_CARE={
     this.installHomeToilets();
 
     const laundryFixture={
-      k:'chest',n:'Lavadora autoservicio',i:'Ciclo de lavado y centrifugado; agua, jabón y electricidad incluidos.',
+      k:'washer',n:'Lavadora autoservicio',i:'Ciclo de lavado y centrifugado; agua, jabón y electricidad incluidos.',
       w:1.6,d:1.1,h:1.2,c:'#38bdf8',sol:1,
       o:()=>[['🧺 Lavar ropa actual ($5 · 35 min)',()=>this.openLaundry(5)]]
     };

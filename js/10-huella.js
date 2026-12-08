@@ -75,6 +75,7 @@ const HUELLA={
       toast(`🧬 HUELLA · ${TRADES[trade].n}: ahora eres ${gn}`);
       if(newG>=2&&!h.specs[trade]){const sp=o.spec||TRADES[trade].specs[0];h.specs[trade]=sp;this.record(`Especialización natural: ${sp} (${TRADES[trade].n})`)}
     }
+    if(typeof notifyCraftRecipesLearned==='function')notifyCraftRecipesLearned(trade,curV,h.trades[trade]);
     return gain},
   trainApt(k,amt){const h=this.ensure();if(!APT_INFO[k])return 0;
     const oldL=this.aptLabel(h.apt[k]||10);

@@ -520,7 +520,7 @@ var NPC_MIND={
   evaluatePerception(npcObj,opts){
     const o=opts||{},npc=npcObj||{};
     let cameraOn=!!o.cameraOn;
-    if(!cameraOn&&typeof camActive==='function'&&npc.bldId)cameraOn=camActive(npc.bldId);
+    if(!cameraOn&&!o.ignoreCamera&&typeof camActive==='function'&&npc.bldId)cameraOn=camActive(npc.bldId);
     if(typeof camOff!=='undefined'&&typeof tm!=='undefined'&&tm<camOff)cameraOn=false;
     if(typeof BLK!=='undefined'&&BLK)cameraOn=false;
 
@@ -589,39 +589,62 @@ var NPC_MIND={
     if(!el)return;
     const eye=typeof $==='function'?$('npcPerceptionEye'):document.getElementById?document.getElementById('npcPerceptionEye'):null;
     const cam=typeof $==='function'?$('npcPerceptionCam'):document.getElementById?document.getElementById('npcPerceptionCam'):null;
-    if(typeof pl==='undefined')return;
+    if(typeof pl==='undefined'||!pl)return;
 
     const actors=(typeof NP!=='undefined'?NP:[]).concat(typeof AM!=='undefined'?AM:[]);
-    let nearest=null,bestDistance=32;
+    let nearest=null,bestDistance=32,nearestWitness=null,witnessDistance=Infinity;
     for(const npc of actors){
       if(!npc||npc.t==='dog'||!npc.vis)continue;
       const px=npc.px!==undefined?npc.px:(npc.x||0);
       const pz=npc.pz!==undefined?npc.pz:(npc.z||0);
       const distance=Math.hypot(px-pl.x,pz-pl.z);
       if(distance<bestDistance){bestDistance=distance;nearest=npc}
+      if(distance<=18&&distance<witnessDistance){witnessDistance=distance;nearestWitness=npc}
     }
+    const person=nearestWitness||nearest;
+    const personDistance=nearestWitness?witnessDistance:bestDistance;
 
-    let cameraOn=false;
+    let cameraCount=0;
     if(typeof camActive==='function'){
-      const nearby=(typeof B!=='undefined'?B:[]).filter(b=>b&&b.int&&Math.hypot(b.x-pl.x,b.z+b.d/2-pl.z)<14);
-      for(const b of nearby){if(camActive(b.int.id)){cameraOn=true;break}}
+      const buildings=typeof B!=='undefined'&&Array.isArray(B)?B:[];
+      for(const b of buildings){
+        if(!b||!b.int||Math.hypot(b.x-pl.x,b.z+(b.d||0)/2-pl.z)>=14)continue;
+        if(camActive(b.int.id))cameraCount++;
+      }
+    }
+    const cameraOn=cameraCount>0;
+
+    if(!person&&!cameraOn){
+      el.hidden=true;
+      el.className='';
+      el.removeAttribute('aria-label');
+      if(eye)eye.hidden=true;
+      if(cam)cam.hidden=true;
+      return;
     }
 
-    if(!nearest&&!cameraOn){el.hidden=true;return}
-    const p=nearest?this.evaluatePerception(nearest,{witnessed:bestDistance<=18,cameraOn,cameraRelevant:cameraOn})
-      :this.evaluatePerception({n:'Zona vigilada'}, {cameraOn,cameraRelevant:true,cameraWitness:'clear'});
+    const p=person?this.evaluatePerception(person,{witnessed:personDistance<=18,ignoreCamera:true}):null;
 
     el.hidden=false;
-    el.className=p.state;
+    el.className=person?p.state:'camera-only';
+    el.classList.toggle('with-camera',cameraOn&&!!person);
     if(eye){
+      eye.hidden=!person;
+    }
+    if(eye&&person){
       eye.textContent=p.state==='seen'?'👁':p.state==='partial'?'◉':'×';
-      const identity=nearest&&nearest.lastIdentity?` · Cara: ${nearest.lastIdentity.faceSeen?'vista':nearest.lastIdentity.facePartial?'parcial':'no vista'} · Ropa: ${nearest.lastIdentity.clothingSeen?'vista':'no confirmada'}`:'';
+      const identity=person.lastIdentity?` · Cara: ${person.lastIdentity.faceSeen?'vista':person.lastIdentity.facePartial?'parcial':'no vista'} · Ropa: ${person.lastIdentity.clothingSeen?'vista':'no confirmada'}`:'';
       eye.title=p.label+identity;
     }
     if(cam){
-      cam.textContent=cameraOn?'●':'○';
-      cam.title=p.cameraIcon;
+      cam.hidden=!cameraOn;
+      if(cameraOn){
+        cam.textContent='📹';
+        cam.title=`${cameraCount} cámara${cameraCount===1?'':'s'} activa${cameraCount===1?'':'s'} cerca`;
+      }
     }
+    const label=[person?`Personas cerca: ${p.label}`:'',cameraOn?`${cameraCount} cámara${cameraCount===1?'':'s'} activa${cameraCount===1?'':'s'} cerca`:'' ].filter(Boolean).join('. ');
+    if(el.getAttribute('aria-label')!==label)el.setAttribute('aria-label',label);
   },
 
   learnFact(mind,topic,text,extra){
