@@ -1,5 +1,5 @@
 // ISLA CERO — 23: SISTEMA DE AUDIO, AMBIENTE, SONIDO ESPACIAL E INTERACCIONES (Fases 1–5)
-// Mezclador maestro (7 buses), síntesis procedural Web Audio API, capas por distrito/hora/clima,
+// Mezclador maestro (7 buses), archivos reales de FX, capas por distrito/hora/clima,
 // oclusión por paredes/puertas, sonidos de NPC, viviendas, negocios, vehículos, radio y eventos emergentes
 
 const AUDIO_CATALOG={
@@ -96,11 +96,35 @@ const DISTRICT_SOUNDSCAPES={
 
 // Emisoras ficticias de radio (sin música protegida; programación conectada al estado real del mundo)
 const RADIO_STATIONS=[
-  {id:'isla985',n:'📻 Radio Isla 98.5 FM · Noticias y Barrio',genre:'Noticias y música local',bpm:102,baseHz:220},
-  {id:'caribe_hits',n:'🎶 Caribe Hits 101.3 · Ritmo Urbano',genre:'Dembow y música caribeña',bpm:118,baseHz:262},
-  {id:'salsa_oro',n:'🎺 Salsa & Bachata Clásica 94.1',genre:'Clásicos del barrio',bpm:96,baseHz:196},
-  {id:'cero_info',n:'🏛️ Cero Informa · Tráfico y Economía',genre:'Boletines en vivo',bpm:84,baseHz:174}
+  {id:'isla985',n:'📻 Radio Isla 98.5 FM · Noticias y Barrio',genre:'Merengue, perico ripiao y noticias del barrio',bpm:102,baseHz:220,tracks:[
+    'musica/radio-isla-985/La_guagua_de_las_seis_merengue.mp3',
+    'musica/radio-isla-985/La_libreta_de_Doña_Rosa_merengue.mp3',
+    'musica/radio-isla-985/Prende_la_vela_corre_el_sillón_ripiao.mp3'
+  ]},
+  {id:'caribe_hits',n:'🎶 Caribe Hits 101.3 · Ritmo Urbano',genre:'Dembow, rap y fusiones caribeñas',bpm:118,baseHz:262,tracks:[
+    'musica/caribe-hits-1013/La_Última_Gasolina_dembow.mp3',
+    'musica/caribe-hits-1013/Llave_Catorce_rap.mp3',
+    'musica/caribe-hits-1013/Mandado_a_mandado_dembow.mp3',
+    'musica/caribe-hits-1013/Uniforme_afuera_pop_dorada.mp3'
+  ]},
+  {id:'salsa_oro',n:'🎺 Salsa & Bachata Clásica 94.1',genre:'Bachata de amargue, romántica y salsa de orquesta',bpm:96,baseHz:196,tracks:[]},
+  {id:'cero_info',n:'🏛️ Cero Informa · Tráfico y Economía',genre:'Boletines en vivo',bpm:84,baseHz:174,tracks:[]}
 ];
+
+const DISTRICT_RADIO={
+  barrio:'isla985',ensanche_sur:'isla985',lomas_oeste:'isla985',valle_verde:'isla985',
+  ciudad:'caribe_hits',centro_norte:'caribe_hits',playa:'caribe_hits',bahia_norte:'caribe_hits',
+  puerto:'salsa_oro',parque_ind_sur:'salsa_oro'
+};
+const MUSIC_PLACE_RULES={
+  rosa:{station:'isla985',gain:0.29,radius:14,hours:[6,22],requiresPower:true},
+  nuevo:{station:'caribe_hits',gain:0.25,radius:13,hours:[6,22],requiresPower:true},
+  taller:{station:'isla985',gain:0.34,radius:17,hours:[6,19],requiresPower:true},
+  cantina:{station:'salsa_oro',gain:0.34,radius:18,hours:[5,27],requiresPower:true},
+  oasis:{station:'caribe_hits',gain:0.42,radius:24,hours:[8,26],requiresPower:true},
+  drink_sur:{station:'caribe_hits',gain:0.48,radius:26,hours:[18,28],requiresPower:true},
+  club_vip:{station:'caribe_hits',gain:0.38,radius:22,hours:[19,28],requiresPower:true}
+};
 
 const _TOM='sonidos/Free Fantasy SFX Pack By TomMusic/OGG Files/';
 const _RPG='sonidos/RPG Sound Pack/';
@@ -131,10 +155,46 @@ const AUDIO_SAMPLE_MAP={
   eat_bite:[_RPG+'inventory/wood-small.wav',_RPG+'misc/random1.wav'],
   tool_hit:[`${_TOM}SFX/Chopping and Mining/mine 1.ogg`,`${_TOM}SFX/Chopping and Mining/mine 2.ogg`,`${_TOM}SFX/Chopping and Mining/chop 1.ogg`],
   biz_fryer:[`${_TOM}SFX/Torch/Light Torch 1.ogg`],
+  app_fan:[`${_TOM}SFX/Torch/Torch Loop.ogg`],
+  app_ac:[`${_TOM}BGS Loops/Interior Day/Inside Day.ogg`],
+  app_fridge:[`${_TOM}BGS Loops/Interior Night/Inside Night.ogg`],
+  app_tv:[_RPG+'interface/interface5.wav'],
+  app_washer:[_RPG+'inventory/chainmail1.wav',_RPG+'inventory/chainmail2.wav'],
+  power_cut:[_RPG+'battle/magic1.wav',_RPG+'misc/random6.wav'],
+  biz_colmado:[_RPG+'interface/interface3.wav'],
+  biz_workshop:[`${_TOM}SFX/Chopping and Mining/mine 3.ogg`,`${_TOM}SFX/Chopping and Mining/mine 4.ogg`],
+  biz_office:[_RPG+'interface/interface2.wav'],
+  // Vehículos y clima
+  veh_start:[_RPG+'inventory/chainmail1.wav',_RPG+'inventory/metal-ringing.wav'],
+  veh_stop:[_RPG+'inventory/metal-small1.wav'],
+  veh_horn:[_RPG+'interface/interface6.wav'],
+  veh_engine_moto:[_RPG+'misc/random2.wav'],
+  veh_engine_car:[_RPG+'misc/random3.wav'],
+  veh_engine_truck:[_RPG+'misc/random4.wav'],
+  veh_crash:[`${_TOM}SFX/Attacks/Bow Attacks Hits and Blocks/Bow Impact Hit 3.ogg`,_RPG+'misc/random5.wav'],
+  veh_alarm:[_RPG+'interface/interface6.wav'],
+  siren_police:[_RPG+'interface/interface6.wav'],
+  env_rain_light:[`${_TOM}BGS Loops/Sea/Sea Rain.ogg`],
+  env_rain_heavy:[`${_TOM}BGS Loops/Sea/Sea Storm.ogg`],
+  env_thunder:[`${_TOM}BGS Loops/Forest Night/Forest Night Storm.ogg`],
+  env_wind:[`${_TOM}BGS Loops/Beach/Beach.ogg`],
+  env_waves:[`${_TOM}BGS Loops/Sea/Sea.ogg`],
+  env_birds:[`${_TOM}BGS Loops/Forest Day/Forest Day.ogg`],
+  env_dog:[_RPG+'NPC/misc/wolfman.wav'],
+  env_crickets:[`${_TOM}BGS Loops/Forest Night/Forest Night.ogg`],
+  env_traffic_far:[`${_TOM}BGS Loops/Interior Day/Inside Day.ogg`],
+  env_industry:[`${_TOM}BGS Loops/Cave/Cave.ogg`],
   // Combate Live Action y armas
   melee_swing:[_RPG+'battle/swing.wav',_RPG+'battle/swing2.wav',_RPG+'battle/swing3.wav'],
   melee_hit:[`${_TOM}SFX/Attacks/Bow Attacks Hits and Blocks/Bow Impact Hit 1.ogg`,`${_TOM}SFX/Attacks/Bow Attacks Hits and Blocks/Bow Impact Hit 2.ogg`],
   melee_block:[`${_TOM}SFX/Attacks/Sword Attacks Hits and Blocks/Sword Blocked 1.ogg`,`${_TOM}SFX/Attacks/Sword Attacks Hits and Blocks/Sword Blocked 2.ogg`],
+  gun_pistol:[_RPG+'battle/magic1.wav',_RPG+'misc/random5.wav'],
+  gun_rifle:[_RPG+'battle/spell.wav',_RPG+'misc/random6.wav'],
+  gun_shotgun:[_RPG+'battle/magic1.wav',_RPG+'battle/spell.wav'],
+  voice_greet:[_RPG+'NPC/misc/wolfman.wav',_RPG+'interface/interface2.wav'],
+  voice_laugh:[_RPG+'NPC/beetle/bite-small.wav',_RPG+'interface/interface3.wav'],
+  voice_argue:[_RPG+'NPC/ogre/ogre1.wav',_RPG+'NPC/gutteral beast/mnstr1.wav'],
+  voice_murmur:[_RPG+'NPC/slime/slime1.wav',_RPG+'NPC/slime/slime2.wav'],
   weapon_reload:[`${_TOM}SFX/Doors Gates and Chests/Lock Unlock.ogg`,_RPG+'inventory/metal-small1.wav'],
   weapon_empty:[_RPG+'inventory/metal-small3.wav']
 };
@@ -171,6 +231,12 @@ const AUDIO={
   ambTimer:0,
   stepTimer:0,
   engTimer:0,
+  musicTimer:0,
+  musicPlayers:{
+    radio:{el:null,stationId:'',index:0,url:'',error:''},
+    world:{el:null,stationId:'',index:0,url:'',error:''}
+  },
+  currentWorldMusic:null,
   history:[],      // bounded log for diagnostics & verification (max 40)
   MAX_VOICES:14,
 
@@ -185,6 +251,7 @@ const AUDIO={
       c[bus]=clamp(+(val),0,1);
       try{localStorage.setItem('islacero_audio',JSON.stringify(c))}catch(e){}
       save();
+      if(bus==='master'||bus==='music'||bus==='radio')this.syncMusic();
     }
     return c[bus];
   },
@@ -282,9 +349,8 @@ const AUDIO={
     this.history.unshift({id:soundId,bus:def.bus,vol:finalVol,pan:sp.pan,occluded:sp.occluded,reverb:sp.reverb,d:S.d,t:Math.round(S.t)});
     this.history=this.history.slice(0,40);
 
-    // Reproducción de librería real (.ogg/.wav) si existe mapeo, con fallback automático a síntesis Web Audio
+    // Solo se reproducen archivos reales de FX; no hay síntesis procedural.
     const usedSample=this.playSample(soundId,finalVol,sp,o);
-    if(!usedSample)this.synthTone(def,finalVol,sp,o);
     return{played:true,voice,sample:usedSample};
   },
 
@@ -330,7 +396,15 @@ const AUDIO={
         }).catch(()=>{});
       }catch(e){}
     }
-    return false;
+    if(typeof Audio==='undefined')return false;
+    try{
+      const el=new Audio(encodeURI(url));
+      el.volume=clamp(vol*0.85,0,1);
+      el.play().catch(()=>{});
+      return true;
+    }catch(e){
+      return false;
+    }
   },
 
   desiredBgsKey(){
@@ -370,47 +444,164 @@ const AUDIO={
     }
   },
 
-  synthTone(def,vol,sp,o){
-    if(!this.ctx||this.ctx.state!=='running')return;
-    try{
-      const ctx=this.ctx,t0=ctx.currentTime,dur=def.dur||0.15;
-      const g=ctx.createGain();
-      g.gain.setValueAtTime(0.0001,t0);
-      g.gain.linearRampToValueAtTime(vol*0.28,t0+0.015);
-      g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
+  stationById(id){
+    return RADIO_STATIONS.find(st=>st.id===id)||null;
+  },
 
-      const filt=ctx.createBiquadFilter();
-      filt.type='lowpass';
-      filt.frequency.setValueAtTime(sp.lowpassHz||12000,t0);
+  stationHasTracks(id){
+    const st=this.stationById(id);
+    return !!(st&&Array.isArray(st.tracks)&&st.tracks.length);
+  },
 
-      let outNode=filt;
-      if(ctx.createStereoPanner){
-        const pan=ctx.createStereoPanner();
-        pan.pan.setValueAtTime(sp.pan||0,t0);
-        filt.connect(pan);outNode=pan;
+  currentTrack(kind){
+    const player=this.musicPlayers[kind];
+    if(!player||!player.url)return '';
+    return decodeURIComponent(player.url.split('/').pop()).replace(/_/g,' ').replace(/\.mp3$/i,'');
+  },
+
+  syncMusicPlayer(kind,stationId,gain){
+    const player=this.musicPlayers[kind],station=this.stationById(stationId);
+    const tracks=station&&Array.isArray(station.tracks)?station.tracks:[];
+    if(!player)return;
+    if(player.stationId!==stationId){
+      if(player.el){player.el.pause();player.el=null}
+      player.stationId=stationId||'';
+      player.index=0;
+      player.url='';
+      player.error='';
+    }
+    if(!station||!tracks.length||!Number.isFinite(gain)||gain<=0.005||typeof Audio==='undefined'){
+      if(player.el){player.el.volume=0;player.el.pause()}
+      return;
+    }
+    player.index=player.index%tracks.length;
+    const path=tracks[player.index],url=encodeURI(path);
+    if(!player.el||player.url!==path){
+      if(player.el)player.el.pause();
+      try{
+        player.el=new Audio(url);
+        player.el.preload='auto';
+        player.el.loop=tracks.length===1;
+        player.url=path;
+        player.error='';
+        const current=player.el;
+        current.onended=()=>{
+          if(player.el!==current)return;
+          player.index=(player.index+1)%tracks.length;
+          player.el=null;
+          player.url='';
+          this.syncMusic();
+        };
+        current.onerror=()=>{
+          if(player.el===current)player.error='No se pudo cargar el archivo de audio.';
+        };
+      }catch(err){
+        player.el=null;
+        player.url='';
+        player.error=err&&err.message?err.message:'No se pudo inicializar el reproductor de audio.';
+        return;
       }
-      outNode.connect(g);
-      g.connect(ctx.destination);
-
-      if(def.wave==='noise'){
-        const len=Math.max(1,Math.floor(ctx.sampleRate*dur));
-        const buf=ctx.createBuffer(1,len,ctx.sampleRate);
-        const data=buf.getChannelData(0);
-        let b0=0;
-        for(let i=0;i<len;i++){const w=Math.random()*2-1;b0=0.92*b0+w*0.08;data[i]=b0*2.5}
-        const src=ctx.createBufferSource();
-        src.buffer=buf;
-        filt.frequency.setValueAtTime(Math.min(sp.lowpassHz||12000,def.freq*2.2),t0);
-        src.connect(filt);src.start(t0);src.stop(t0+dur);
-      }else{
-        const osc=ctx.createOscillator();
-        osc.type=def.wave||'sine';
-        const baseF=(o.pitchMult||1)*(def.freq||300);
-        osc.frequency.setValueAtTime(baseF,t0);
-        if(o.freqEnd)osc.frequency.exponentialRampToValueAtTime(Math.max(30,o.freqEnd),t0+dur);
-        osc.connect(filt);osc.start(t0);osc.stop(t0+dur);
+    }
+    player.el.volume=clamp(gain,0,1);
+    if(player.el.paused){
+      try{
+        const result=player.el.play();
+        if(result&&typeof result.catch==='function')result.catch(err=>{
+          player.error=err&&err.message?err.message:'El navegador no permitió reproducir el audio.';
+        });
+      }catch(err){
+        player.error=err&&err.message?err.message:'El navegador no permitió reproducir el audio.';
       }
-    }catch(e){}
+    }
+  },
+
+  musicHourOpen(hours){
+    if(!hours)return true;
+    const hour=(S.t||0)/60;
+    const normalized=hour<hours[0]?hour+24:hour;
+    return normalized>=hours[0]&&normalized<hours[1];
+  },
+
+  districtStation(district){
+    return DISTRICT_RADIO[district]||'isla985';
+  },
+
+  worldMusicSources(){
+    const sources=[],seenVehicles=new Set();
+    const addBuilding=(b,rule)=>{
+      if(!b||!b.int||!rule||!this.musicHourOpen(rule.hours))return;
+      const district=typeof distAt==='function'?distAt(b.x,b.z):(b.sty||'barrio');
+      if(rule.requiresPower&&typeof hasPower==='function'&&!hasPower(b.int.id,district))return;
+      sources.push({id:`business:${b.int.id}`,station:rule.station||this.districtStation(district),x:b.x,z:b.z,
+        radius:rule.radius||16,gain:rule.gain||0.3,businessId:b.int.id,building:b});
+    };
+    if(typeof B!=='undefined'&&Array.isArray(B)){
+      B.forEach(b=>{
+        if(!b||!b.int)return;
+        const id=b.int.id||'';
+        let rule=MUSIC_PLACE_RULES[id];
+        if(!rule&&id==='mybiz'&&S.biz&&S.biz.type){
+          const district=typeof distAt==='function'?distAt(b.x,b.z):(b.sty||'barrio');
+          rule={station:this.districtStation(district),gain:0.27,radius:15,hours:[7,22],requiresPower:true};
+        }
+        const hasSpeaker=Array.isArray(b.int.st)&&b.int.st.some(item=>item&&
+          (item.k==='speaker'||/bocina|radio|altavoz/i.test(item.n||'')));
+        if(!rule&&(hasSpeaker||/música|musica|radio|bocina|altavoz|dj/i.test(`${b.n||''} ${b.i||''}`))){
+          const district=typeof distAt==='function'?distAt(b.x,b.z):(b.sty||'barrio');
+          rule={station:this.districtStation(district),gain:0.3,radius:16,hours:null,requiresPower:true};
+        }
+        if(rule)addBuilding(b,rule);
+      });
+    }
+    const stationId=RADIO_STATIONS[(this.cfg().radioStation||0)%RADIO_STATIONS.length].id;
+    const addVehicle=(vehicle,vehicleId,isEvent)=>{
+      if(!vehicle||vehicle.stolen||seenVehicles.has(vehicle))return;
+      seenVehicles.add(vehicle);
+      const type=vehicle.t==='moto'?'moto':vehicle.t==='car'?'car':'';
+      const cfg=type&&S.vs&&S.vs[type];
+      const level=vehicle.chipeo?4:(cfg&&cfg.sound||0);
+      const isOn=!!vehicle.chipeo||!!(cfg&&cfg.musicOn);
+      if(!isOn||level<1)return;
+      const soundProfile=typeof SOUND_LVLS!=='undefined'&&SOUND_LVLS[Math.min(4,level)];
+      const radius=soundProfile?soundProfile.rad:[0,6,12,22,36][Math.min(4,level)];
+      const volume=soundProfile?soundProfile.musicGain:[0,0.22,0.3,0.48,0.68][Math.min(4,level)];
+      sources.push({id:`vehicle:${vehicleId}`,station:isEvent?'caribe_hits':stationId,x:vehicle.x,z:vehicle.z,
+        radius,gain:volume,vehicle,isEvent,level});
+    };
+    if(typeof VH!=='undefined'&&Array.isArray(VH))VH.forEach((v,i)=>addVehicle(v,v.k||i,false));
+    if(typeof riding!=='undefined'&&riding)addVehicle(riding,riding.k||'riding',false);
+    if(typeof NOISE_EV!=='undefined'&&NOISE_EV&&NOISE_EV.car)addVehicle(NOISE_EV.car,'night-coro',true);
+    return sources;
+  },
+
+  closestWorldMusicSource(){
+    if(typeof pl==='undefined')return null;
+    const currentBuilding=inBld&&inBld.int?inBld.int.id:upFloor&&upFloor.id;
+    let best=null,bestGain=0;
+    this.worldMusicSources().forEach(source=>{
+      if(!this.stationHasTracks(source.station))return;
+      let sameVehicle=!!(source.vehicle&&typeof riding!=='undefined'&&riding===source.vehicle);
+      let sameBuilding=!!(currentBuilding&&source.businessId&&
+        (currentBuilding===source.businessId||currentBuilding.indexOf(`${source.businessId}_`)===0));
+      const dist=sameVehicle||sameBuilding?0:Math.hypot(pl.x-source.x,pl.z-source.z);
+      if(!sameVehicle&&!sameBuilding&&dist>source.radius)return;
+      let fade=sameVehicle?1:sameBuilding?1:Math.pow(Math.max(0,1-dist/source.radius),1.35);
+      if(!sameVehicle&&!sameBuilding&&source.building&&typeof buildingOccludesSegment==='function'&&
+        buildingOccludesSegment(source.x,source.z,pl.x,pl.z))fade*=0.38;
+      const gain=source.gain*fade;
+      if(gain>bestGain){best=Object.assign({},source,{gain,dist});bestGain=gain}
+    });
+    return best;
+  },
+
+  syncMusic(){
+    const c=this.cfg(),station=RADIO_STATIONS[(c.radioStation||0)%RADIO_STATIONS.length];
+    const ridingMusic=typeof riding!=='undefined'&&riding&&riding.t!=='bici'&&S.vs&&S.vs[riding.t]&&S.vs[riding.t].musicOn;
+    const enabled=c.muteMusic?0:1;
+    this.syncMusicPlayer('radio',station.id,c.radioOn&&!ridingMusic?c.radio*c.master*enabled:0);
+    const world=this.closestWorldMusicSource();
+    this.currentWorldMusic=world?{station:world.station,id:world.id,dist:world.dist}:null;
+    this.syncMusicPlayer('world',world&&world.station,world?world.gain*c.music*c.master*enabled:0);
   },
 
   // ---------- Voces contextuales de NPC según personalidad y situación ----------
@@ -481,6 +672,8 @@ const AUDIO={
       }
     }
     this.syncAmbientLoop();
+    this.musicTimer-=dt;
+    if(this.musicTimer<=0){this.musicTimer=0.25;this.syncMusic()}
 
     // Audio vehicular dinámico si está conduciendo
     if(typeof riding!=='undefined'&&riding&&riding.t!=='bici'&&riding.on){
@@ -547,7 +740,29 @@ const AUDIO={
     const c=this.cfg(),st=RADIO_STATIONS[c.radioStation%RADIO_STATIONS.length];
     const realNews=(S.life&&S.life.newsPortal&&S.life.newsPortal[0])?S.life.newsPortal[0].title:(S.news[0]||'Tránsito fluido en los cuatro distritos.');
     this.play('ui_click');
-    return`${st.n}\n🎵 ${st.genre}\n📰 Boletín en vivo: «${realNews}»`;
+    const track=this.currentTrack('radio');
+    const music=st.id==='cero_info'?'🎙️ Boletín local en pantalla · cortina pendiente':
+      st.tracks&&st.tracks.length?(track?`🎵 Ahora suena: ${track}`:'🎵 Música disponible'):'🎵 Sin canciones cargadas todavía';
+    return`${st.n}\n${music}\n📰 Boletín en vivo: «${realNews}»`;
+  },
+
+  tuneRadio(index){
+    const c=this.cfg();
+    c.radioStation=clamp(Math.floor(index),0,RADIO_STATIONS.length-1);
+    c.radioOn=1;
+    this.unlock();
+    this.syncMusic();
+    save();
+    return this.radioBroadcast();
+  },
+
+  toggleRadio(){
+    const c=this.cfg();
+    c.radioOn=c.radioOn?0:1;
+    this.unlock();
+    this.syncMusic();
+    save();
+    return c.radioOn?'Radio encendida.':'Radio apagada.';
   },
 
   // ---------- UI de Configuración y Accesibilidad de Audio ----------
@@ -566,10 +781,13 @@ const AUDIO={
       [`🌿 Volumen Ambiente (${pct(c.ambient)})`,()=>{this.setVolume('ambient',cyc(c.ambient));this.openAudioCfgDlg();return ''}],
       [`💥 Volumen Efectos (${pct(c.sfx)})`,()=>{this.setVolume('sfx',cyc(c.sfx));this.play('ui_buy');this.openAudioCfgDlg();return ''}],
       [`🗣️ Volumen Voces (${pct(c.voices)})`,()=>{this.setVolume('voices',cyc(c.voices));this.playNpcVoice('Doña Rosa','greet');this.openAudioCfgDlg();return ''}],
-      [c.muteMusic?'🎵 Activar Música':'🔇 Silenciar Música',()=>{c.muteMusic=c.muteMusic?0:1;save();this.openAudioCfgDlg();return ''}],
+      [`🎵 Volumen Música Ambiental (${pct(c.music)})`,()=>{this.setVolume('music',cyc(c.music));this.syncMusic();this.openAudioCfgDlg();return ''}],
+      [`📻 Volumen Radio Personal (${pct(c.radio)})`,()=>{this.setVolume('radio',cyc(c.radio));this.syncMusic();this.openAudioCfgDlg();return ''}],
+      [c.muteMusic?'🎵 Activar Música':'🔇 Silenciar Música',()=>{c.muteMusic=c.muteMusic?0:1;save();this.syncMusic();this.openAudioCfgDlg();return ''}],
       [c.muteAmbient?'🌿 Activar Ambiente':'🔇 Silenciar Ambiente',()=>{c.muteAmbient=c.muteAmbient?0:1;save();this.openAudioCfgDlg();return ''}],
       [`🎧 Audio Espacial (${c.spatial?'ON':'OFF'})`,()=>{c.spatial=c.spatial?0:1;save();this.openAudioCfgDlg();return ''}],
-      [`📻 Sintonizar Radio (${RADIO_STATIONS[c.radioStation%RADIO_STATIONS.length].n})`,()=>{c.radioStation=(c.radioStation+1)%RADIO_STATIONS.length;save();toast(this.radioBroadcast());this.openAudioCfgDlg();return ''}],
+      [`📻 Sintonizar Radio (${RADIO_STATIONS[c.radioStation%RADIO_STATIONS.length].n})`,()=>{toast(this.tuneRadio((c.radioStation+1)%RADIO_STATIONS.length));this.openAudioCfgDlg();return ''}],
+      [c.radioOn?'🔇 Apagar Radio Personal':'📻 Encender Radio Personal',()=>{toast(this.toggleRadio());this.openAudioCfgDlg();return ''}],
       ['← Volver a Ajustes',()=>{appAjustes();return ''}]
     ]},'Configura volúmenes independientes, audio espacial y emisoras de radio.',html);
   }

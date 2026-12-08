@@ -1,24 +1,27 @@
 // ISLA CERO — 15: Vida Nocturna, Sistema de Sonido Vehicular (Chipeo 4 Niveles), Coros de Ruido y Clima Térmico (Calor/Frío/Abanico/AC)
 const SOUND_LVLS=[
-  {lv:0,n:'Sin sonido',cost:0,rad:0,d:'Radio apagada.'},
-  {lv:1,n:'Bajo (Estéreo básico)',cost:90,rad:6,d:'Música suave dentro del vehículo.'},
-  {lv:2,n:'Normal (2 bocinas)',cost:180,rad:12,d:'Se escucha en la acera, bocinas visibles en capó.'},
-  {lv:3,n:'Alto (Chipeo de barrio)',cost:340,rad:22,d:'Retumba la cuadra; +Calle, molesta de noche.'},
-  {lv:4,n:'Extremo (Chipeo Competencia)',cost:620,rad:36,d:'Bajos extremos con neón en capó; atrae coro y policía nocturna.'}
+  {lv:0,n:'Sin sonido',cost:0,rad:0,musicGain:0,d:'Radio apagada.'},
+  {lv:1,n:'Bajo (Estéreo básico)',cost:90,rad:6,musicGain:0.22,d:'Música suave dentro del vehículo.'},
+  {lv:2,n:'Normal (2 bocinas)',cost:180,rad:12,musicGain:0.3,d:'Se escucha en la acera, bocinas visibles en capó.'},
+  {lv:3,n:'Alto (Chipeo de barrio)',cost:340,rad:22,musicGain:0.48,d:'Retumba la cuadra; +Calle, molesta de noche.'},
+  {lv:4,n:'Extremo (Chipeo Competencia)',cost:620,rad:36,musicGain:0.68,d:'Bajos extremos con neón en capó; atrae coro y policía nocturna.'}
 ];
 function buyVehSound(vk,lv){
   const st=S.vs&&S.vs[vk],sl=SOUND_LVLS[lv];
   if(!st||!sl)return 'Vehículo o nivel inválido.';
   if((st.sound||0)>=lv)return `Tu ${vk==='car'?'carro':'moto'} ya tiene sonido ${SOUND_LVLS[st.sound].n}.`;
   if(S.m<sl.cost)return `Necesitas $${sl.cost}.`;
-  S.m-=sl.cost;st.sound=lv;st.musicOn=1;H('c',lv>=3?4:1);
+  S.m-=sl.cost;st.sound=lv;st.musicOn=1;H('c',lv>=3?4:1);save();
+  if(typeof AUDIO!=='undefined')AUDIO.syncMusic();
   return `🔊 Instalaste ${sl.n} en tu ${vk==='car'?'carro':'moto'} (-$${sl.cost}). ¡Sube el volumen!`;
 }
 function soundModDlg(vk){
   const st=S.vs[vk],curLv=st.sound||0;
-  const body=`🔊 EQUIPO DE SONIDO / CHIPEO (${vk==='car'?'Carro':'Moto'})\nActual: ${SOUND_LVLS[curLv].n} · Efectivo: $${S.m}\nLas bocinas Nivel 2–4 se ven en 3D sobre el capó y pulsan al ritmo del bajo.`;
+  const station=typeof RADIO_STATIONS!=='undefined'&&typeof AUDIO!=='undefined'?RADIO_STATIONS[(AUDIO.cfg().radioStation||0)%RADIO_STATIONS.length]:null;
+  const body=`🔊 EQUIPO DE SONIDO / CHIPEO (${vk==='car'?'Carro':'Moto'})\nActual: ${SOUND_LVLS[curLv].n} · Efectivo: $${S.m}\nEmisora: ${station?station.n:'Radio Isla 98.5 FM'} · Alcance exterior: ${SOUND_LVLS[curLv].rad} m.\nLa música usa la emisora sintonizada; el volumen depende del nivel instalado y del mezclador. Las bocinas Nivel 2–4 se ven en 3D sobre el capó y pulsan al ritmo del bajo.`;
   show({n:'🔊 Taller de Sonido y Chipeo',o:()=>[
     ...SOUND_LVLS.slice(1).map(sl=>[curLv>=sl.lv?`✅ ${sl.n}`:`🔊 Instalar ${sl.n} ($${sl.cost})`,()=>{toast(buyVehSound(vk,sl.lv));soundModDlg(vk);return ''}]),
+    ...(curLv?[[st.musicOn?'🔇 Apagar equipo de música':'🔊 Encender equipo de música',()=>{st.musicOn=st.musicOn?0:1;save();if(typeof AUDIO!=='undefined')AUDIO.syncMusic();soundModDlg(vk);return ''}]]:[]),
     ['← Volver al Taller de Mejoras',()=>{vehModDlg(vk);return ''},'cls']
   ]},body);
 }

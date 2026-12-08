@@ -86,6 +86,7 @@ function craftItem(id,stationType){
   if(typeof anm==='function')anm(pl,rec.cat==='cook'?'wave':'hammer',1.6);
   adv(15,'work');return rec.cat==='cook'?`🍳 ¡Cocinaste ${ITEMS[rec.out].n} en la estufa!`:`🛠️ ¡Fabricaste ${ITEMS[rec.out].n} en la estación física!`;
 }
+function phoneRecipeCategory(cat){const prev=typeof capturePhoneView==='function'?capturePhoneView():null;if(prev)phoneHistory.push(prev);craftDlg(cat,'phone')}
 function craftDlg(cat,stationType){
   const c=cat||'cook',st=stationType||'phone',readOnly=(st==='phone');
   const tabs=[['cook','🍳 Cocina'],['tool','🔧 Herramientas'],['veh','🚗 Mods Vehículo'],['weap','🏏 Armas CQC']];
@@ -107,14 +108,15 @@ function craftDlg(cat,stationType){
     const info=recipeInfo(r);
     return `<div style="padding:5px 0;border-bottom:1px solid var(--bd)"><b>${readOnly?'📖':hasReqs(r.req)?'✅':'⬜'} ${esc(r.n)}</b><div style="font-size:11px;color:var(--mut)">${esc(r.d)}<br>Piezas: ${esc(r.req.map(x=>(ITEMS[x]||{n:x}).n).join(' + '))} · Estación: <b>${esc(info.label)}</b></div></div>`;
   }).join('');
-  const html=`<div class="card"><h4><span>${readOnly?'📖 Recetario aprendido':esc(stLabel)}</span><span>${readOnly?`${known.length}/${CRAFT_RECIPES.length} conocidas`:`${S.inv.length}/${invCap()} esp`}</span></h4>`
+  const html=(readOnly?`<div class="recipe-hero"><small>RECETARIO PERSONAL</small><strong>${known.length} recetas aprendidas</strong><span>Ingredientes y estaciones para crear en persona.</span></div><div class="recipe-tabs">${tabs.map(([key,label])=>`<button type="button" class="${key===c?'on':''}" onclick="phoneRecipeCategory('${key}')">${label}</button>`).join('')}</div>`:'')
+    +`<div class="card"><h4><span>${readOnly?esc(categoryLabel):esc(stLabel)}</span><span>${readOnly?`${recs.length} recetas`:`${S.inv.length}/${invCap()} esp`}</span></h4>`
     +(readOnly?`<div style="font-size:11px;color:var(--mut);margin-bottom:6px">Las recetas se desbloquean con experiencia real; aquí consultas ingredientes y estación, pero solo fabricas en persona.</div>`:'')
     +(recs.length?recipeRows:`<div style="font-size:11.5px;color:var(--mut)">${esc(emptyText)}${readOnly?`<br><b>${esc(learnTip)}</b>`:''}</div>`)
     +`</div>`;
-  show({n:readOnly?'📖 Recetario · CERO-TEL':'🛠️ Estación Física de Fabricación',phone:readOnly?1:0,o:()=>[
+  show({n:readOnly?'Recetas':'🛠️ Estación Física de Fabricación',phone:readOnly?1:0,o:()=>[
     ...(!readOnly?recs.map(r=>[`${hasReqs(r.req)?'🛠️ Fabricar aquí: ':'🔒 Faltan piezas: '}${r.n}`,()=>{toast(craftItem(r.id,st));craftDlg(c,st);return ''}]):[]),
-    ...availableTabs.filter(t=>t[0]!==c).map(t=>[`Cambiar a ${t[1]}`,()=>{craftDlg(t[0],st);return ''},'cat']),
-    [readOnly?'← Volver a CERO-TEL':'← Salir de la estación',()=>{readOnly?menu('home'):closeDlg();return ''},'cls']
+    ...(!readOnly?availableTabs.filter(t=>t[0]!==c).map(t=>[`Cambiar a ${t[1]}`,()=>{craftDlg(t[0],st);return ''},'cat']):[]),
+    ...(!readOnly?[['← Salir de la estación',()=>{closeDlg();return ''},'cls']]:[])
   ]},body,html);
 }
 

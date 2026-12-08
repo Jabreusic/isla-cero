@@ -67,9 +67,9 @@ function adv(m,md){advanceGameMinutes(m,md)}
 let cur=null,phTab='hoy',phoneHistory=[],phoneRecentApps=[],phoneFlowDepth=0,phoneInternetCache=new Set();
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 function usePhoneContent(key,mb){if(phoneInternetCache.has(key))return true;if(!useData(mb))return false;phoneInternetCache.add(key);return true}
-function capturePhoneView(){if(!cur||!cur.phone)return null;const dv=$('dv');return{o:cur,m:dlgLastMsg,html:dv&&!dv.hidden?dv.innerHTML:null}}
+function capturePhoneView(){if(!cur||!cur.phone)return null;const dv=$('dv');return{o:cur,m:dlgLastMsg,html:dv&&!dv.hidden?dv.innerHTML:null,tab:phTab}}
 function updatePhoneStatusBar(){if(!cur||!cur.phone)return;const bt=Math.round((S.phone&&S.phone.bat)||0),dtM=Math.round((S.phone&&S.phone.data)||0),netOk=dtM>0&&!(S.grid.netCut&&!S.util.fibra),hh=Math.floor(S.t/60),mm=Math.floor(S.t%60),bIc=bt<=0?'🪫':bt<15?'🔴':bt<30?'🟠':'🔋';$('pnet').textContent=`${!netOk?'📵':BLK?'⚡':'📶'} ${dtM}MB`;$('pclk').textContent=`${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')} · ${dayN()} · Día ${S.d} · ${bIc}${bt}%`}
-function phoneBack(){if(!cur)return;if(phoneHistory.length){const prev=phoneHistory.pop();show(prev.o,prev.m,prev.html===null?undefined:prev.html);return}closeDlg()}
+function phoneBack(){if(!cur)return;if(phoneHistory.length){const prev=phoneHistory.pop();phTab=prev.tab;show(prev.o,prev.m,prev.html===null?undefined:prev.html);return}closeDlg()}
 function showPhoneRecents(){const html=phoneRecentApps.length?`<div class="recent-apps">${phoneRecentApps.map(app=>`<button class="recent-app" onclick="openApp('${app.id}')"><i style="background:${esc(app.color)}">${esc(app.icon)}</i><span>${esc(app.label)}</span></button>`).join('')}</div>`:'<div class="recent-empty"><span>▢</span><strong>No hay aplicaciones recientes</strong><small>Las apps que abras aparecerán aquí.</small></div>';show({n:'Aplicaciones recientes',phone:1,phoneRecent:1,o:()=>[]},'Aplicaciones abiertas recientemente',html)}
 function openPhoneRecents(){if(!cur||!cur.phone||cur.phoneRecent)return;const prev=capturePhoneView();if(prev)phoneHistory.push(prev);showPhoneRecents()}
 function setTheme(t){try{localStorage.setItem('islacero_theme',t)}catch(e){}if(document.documentElement)document.documentElement.setAttribute('data-theme',t)}
@@ -335,7 +335,7 @@ if(enemySeller&&!m)msgTxt=`💀 Puerta cerrada — Enemistad:\n${o.seller} te ni
 if(!noSeller&&!enemySeller&&!m&&o.b&&o.b.int&&o.seller&&typeof ECO!=='undefined'){const vn=ECO.onVisitShop(o.b.int.id,o.seller);if(vn)msgTxt+='\n\n'+vn}
 dlgLastMsg=msgTxt;
 const initialBubbles=isLiveDock&&isNewObj&&!noSeller?triggerActionVisuals(o,'',msgTxt):[];
-const rawOpts=(enemySeller?[['🕊️ Pedir disculpas a '+o.seller+' ($25)',()=>{if(S.m<25)return 'Necesitas $25.';S.m-=25;addR(o.seller,24);return `${o.seller} acepta tus disculpas. Ya puedes volver a comprar aquí.`}],...(o.theft?o.theft():[])]:noSeller?(o.theft?o.theft():[]):(o.o?o.o():[])).slice();
+const rawOpts=(enemySeller?[['🕊️ Pedir disculpas a '+o.seller+' ($25)',()=>{if(S.m<25)return 'Necesitas $25.';S.m-=25;addR(o.seller,24);return `${o.seller} acepta tus disculpas. Ya puedes volver a comprar aquí.`}],...(o.theft?o.theft():[])]:noSeller?(o.theft?o.theft():[]):(o.o?o.o():[])).filter(opt=>!o.phone||!/^←\s/.test(String(opt[0]||'')));
 const isNpcDlg=!o.phone&&!noSeller&&!enemySeller&&(o.pts||o.hx!==undefined||o.L)&&rawOpts.length>5;
 const isShopDlg=!o.phone&&!noSeller&&!enemySeller&&!isNpcDlg&&!!(o.b&&o.b.int);
 let opts=isShopDlg?collapseShopItems(rawOpts,o):rawOpts;
@@ -373,7 +373,7 @@ if(usePie){
 }
 if($('pie'))$('pie').hidden=true;
 d.hidden=false;$('scrim').hidden=isLiveDock;
-if(d.classList){d.classList.toggle('phone',!!o.phone);d.classList.toggle('phone-launcher',!!o.phoneLauncher);d.classList.toggle('phone-recent',!!o.phoneRecent);d.classList.toggle('live-dock',isLiveDock)}
+if(d.classList){d.classList.toggle('phone',!!o.phone);d.classList.toggle('phone-launcher',!!o.phoneLauncher);d.classList.toggle('phone-recent',!!o.phoneRecent);d.classList.toggle('phone-inline',!!o.phoneInline);d.classList.toggle('live-dock',isLiveDock)}
 if(document.body&&document.body.classList){document.body.classList.toggle('dlg-open',!isLiveDock);document.body.classList.toggle('dock-open',isLiveDock)}
 $('dx').hidden=lk||!!o.phone;$('tabs').hidden=true;$('mm').hidden=!(o.phone&&phTab==='map');
 const phoneNav=$('phone-nav');if(phoneNav)phoneNav.hidden=!o.phone;
@@ -399,7 +399,8 @@ if(o.phone){
 }else x.textContent=l;
 if(cls)x.className=cls;else if(!f)x.className='cls';else if(/amenazar|pelear|negarte|borrar|cancelar|fuga|asaltar|hurtar|bolsillear|estafa|hackear/i.test(l))x.className='dng';else if(/subir|trabajar|entregar|pagar|abonar|reiniciar|alquilar|dormir|duchar|llenar/i.test(l))x.className='pri';
 if(o.phone){x.classList.add('phone-action');if(String(l).startsWith('←'))x.classList.add('phone-back')}
-x.onclick=()=>{if(typeof AUDIO!=='undefined')AUDIO.play('ui_click');if(!f){closeDlg();return}const isNav=cls==='cat'||/^←/.test(l),before=cur,previous=before&&before.phone&&!isNav?capturePhoneView():null;let r;if(before&&before.phone){phoneFlowDepth++;try{r=f()}finally{phoneFlowDepth--}}else r=f();if(cur!==before){if(previous&&cur&&cur.phone&&!isNav)phoneHistory.push(previous);return}if(isLiveDock&&!isNav)triggerActionVisuals(o,l,r);if(r===''||r===undefined||r===null||r==='undefined')return;show(o,String(r))};b.appendChild(x)})}
+x.onclick=()=>{if(typeof AUDIO!=='undefined')AUDIO.play('ui_click');if(!f){closeDlg();return}const isNav=cls==='cat'||/^←/.test(l),before=cur,previous=before&&before.phone&&!isNav?capturePhoneView():null;let r;if(before&&before.phone){phoneFlowDepth++;try{r=f()}finally{phoneFlowDepth--}}else r=f();if(cur!==before){if(previous&&cur&&cur.phone&&!isNav&&cur.n!==before.n)phoneHistory.push(previous);return}if(isLiveDock&&!isNav)triggerActionVisuals(o,l,r);if(r===''||r===undefined||r===null||r==='undefined')return;if(o.phoneInline){toast(String(r));return}show(o,String(r))};b.appendChild(x)})}
+function phoneRunAction(index){const buttons=$('do').querySelectorAll('button');if(buttons[index])buttons[index].click()}
 function drawMap(){if(typeof WORLD_EXP!=='undefined'&&WORLD_EXP.drawIslandMap){WORLD_EXP.drawIslandMap();return}const mc=$('mm'),g=mc.getContext('2d'),W=mc.width,H=mc.height;
 const mx=x=>(x+52)/172*W,mz=z=>(z+126)/176*H;
 g.fillStyle='#5c5f66';g.fillRect(0,0,W,H);
@@ -456,15 +457,21 @@ function phoneDeadScreen(){
   const o={n:'🪫 CERO-TEL Descargado',phone:1,o:()=>S.inv.includes('powerbank')?[['🔋 Usar Cargador Portátil (Powerbank +65%)',()=>{const i=S.inv.indexOf('powerbank');if(i>=0){S.inv.splice(i,1);S.phone.bat=65;toast('🔋 CERO-TEL encendido (65%).');menu('home')}return ''}]]:[]};
   show(o,body,html)}
 function appIdentidad(){if(S.phone.bat<=0){phoneDeadScreen();return}
-  const lvN=typeof EDU!=='undefined'?`${EDU.lvlName()} (x${EDU.salaryMult()})`:(['Sin título','Bachillerato (+15%)','Técnico Universitario (+30%)'][S.edu.lvl||0]);
-  const body=`IDENTIDAD CIUDADANA · REPÚBLICA DE CERO\n• Titular: ${S.playerName||'Alex'}\n• Cédula Insular: ${S.idDoc?'✅ EMITIDA (Ciudadano verificado)':'⬜ No tramitada ($15 en Ayuntamiento o Comisaría · 8:00–18:00)'}\n• Licencia de Conducir: ${S.lic?'✅ VIGENTE (Aprobada)':'⬜ Sin licencia ($40 + prueba en Comisaría Metropolitana · 24h)'}\n• Permiso Comercio Legal: ${S.perm?'✅ ACTIVO':'⬜ Sin permiso ($85 en Comisaría)'}\n• Formación: ${lvN}`;
-  const html=`<div class="id-card"><small>República de Cero · Registro Civil · ${esc(S.playerName||'Alex')}</small><div style="font-size:15px;font-weight:900;margin:2px 0">🪪 ${S.idDoc?'CÉDULA INSULAR ACTIVA':'SIN CÉDULA REGISTRADA'}</div><div style="font-size:11.5px;opacity:.92">Licencia Conducir: <b>${S.lic?'✅ Vigente':'❌ No posee'}</b> · Comercio: <b>${S.perm?'✅ Activo':'⬜ No'}</b></div><div style="font-size:11px;margin-top:4px;opacity:.85">Nivel académico: ${esc(lvN)} · Expediente: ${S.wanted?'🚨 Buscado Nv.'+S.wanted:S.fines?'⚠️ Multas $'+S.fines:'✅ Limpio'}</div></div>`
-    +`<div class="card"><h4>Dónde tramitar documentos</h4><div>• <b>🪪 Cédula Insular ($15):</b> Ayuntamiento (8:00–18:00) o Comisaría Metropolitana (24h).</div><div>• <b>🚗 Licencia de Conducir ($40 + examen):</b> Comisaría Metropolitana (Dirección de Tránsito · 24h).</div><div>• <b>📜 Permiso de Comercio ($85):</b> Comisaría Metropolitana.</div></div>`;
-  show({n:'🪪 Identidad · CERO-TEL',phone:1,o:()=>[
-    ['🗺️ Ver ubicación de trámites en el Mapa',()=>{menu('map');return ''}],
-    ['🎓 Ver CV y Cursos Académicos',()=>{eduDlg(false);return ''}],
-    ['← Pantalla de Inicio',()=>{menu('home');return ''}]
-  ]},body,html)}
+  const name=esc(S.playerName||'Alex'),lvN=typeof EDU!=='undefined'?EDU.lvlName():(['Sin título','Bachillerato','Técnico Universitario'][S.edu.lvl||0]);
+  const docs=[
+    ['🚗','Licencia de conducir',!!S.lic,'Comisaría Metropolitana · $40 y examen'],
+    ['📜','Permiso de comercio',!!S.perm,'Comisaría Metropolitana · $85']
+  ];
+  const html=`<div class="id-heading"><span>MI DOCUMENTO</span><strong>${S.idDoc?'Identidad verificada':'Identidad pendiente'}</strong><small>${S.idDoc?'Tu cédula está disponible en el teléfono.':'Tramita tu cédula para identificarte en la isla.'}</small></div>`
+    +`<div class="id-card ${S.idDoc?'':'id-card-pending'}"><div class="id-card-top"><span>REPÚBLICA DE CERO</span><span>REGISTRO CIVIL</span></div><div class="id-card-main"><div class="id-portrait" aria-hidden="true">${name.trim().charAt(0).toUpperCase()}</div><div><small>TITULAR</small><strong>${name}</strong><small>DOCUMENTO</small><b>Cédula insular</b></div></div><div class="id-card-bottom"><span>${S.idDoc?'● VIGENTE':'○ NO EMITIDA'}</span><span>${S.idDoc?'Identidad confirmada':'Sin número asignado'}</span></div></div>`
+    +(!S.idDoc?`<div class="id-notice"><strong>Solicita tu cédula · $15</strong><span>Ayuntamiento (8:00–18:00) o Comisaría Metropolitana (24 h).</span></div>`:'')
+    +`<div class="id-section-title">Otros documentos <span>${docs.filter(d=>d[2]).length} de ${docs.length}</span></div>`
+    +docs.map(([icon,title,issued,where])=>`<div class="id-document"><span class="id-document-icon">${icon}</span><div><strong>${title}</strong><small>${issued?'Disponible en tu expediente':where}</small></div><span class="id-document-status ${issued?'issued':''}">${issued?'Vigente':'Pendiente'}</span></div>`).join('')
+    +`<div class="id-section-title">Formación</div><div class="id-document"><span class="id-document-icon">🎓</span><div><strong>${esc(lvN)}</strong><small>Consulta tu CV y cursos en Educación.</small></div></div>`;
+  show({n:'Identidad',phone:1,o:()=>[
+    ['🗺️ Ver oficinas en el mapa',()=>{menu('map');return ''}],
+    ['🎓 Abrir CV y cursos',()=>{eduDlg(false);return ''}]
+  ]},'Documentos del personaje',html)}
 function appBanco(){if(S.phone.bat<=0){phoneDeadScreen();return}
   const netOk=useData(3);
   if(!netOk){
@@ -473,53 +480,74 @@ function appBanco(){if(S.phone.bat<=0){phoneDeadScreen();return}
     return}
   syncBankTotal();
   const recent=S.txLog.slice(0,5);
-  const body=`BANCA MÓVIL · Efectivo: $${S.m} · Total Bancos: $${S.bank}\n• Banco de Cero: $${S.banks.cero||0} (${S.cards.cero?'Cero-Card ✅':'Sin tarjeta'}) · Retiro 3%\n• Cooperativa Sur: $${S.banks.coop||0} (${S.cards.coop?'Coop-Card ✅':'Sin tarjeta'}) · Retiro 1%\nEscondido: Guantera $${S.gCash||0} · Colchón $${S.sCash||0}`;
+  const body=`BANCA MÓVIL · Total en cuentas: $${S.bank}\n• Banco de Cero: $${S.banks.cero||0} (${S.cards.cero?'Cero-Card ✅':'Sin tarjeta'}) · Retiro 3%\n• Cooperativa Sur: $${S.banks.coop||0} (${S.cards.coop?'Coop-Card ✅':'Sin tarjeta'}) · Retiro 1%`;
   const html=`<div class="card"><h4><span>🏦 Tus Cuentas</span><span>Total $${S.bank}</span></h4><div class="kv">`
     +`<div class="kvi"><small>Banco de Cero</small><strong>$${S.banks.cero||0}</strong><small>${S.cards.cero?'💳 Cero-Card':'Sin tarjeta'}</small></div>`
     +`<div class="kvi"><small>Cooperativa Sur</small><strong>$${S.banks.coop||0}</strong><small>${S.cards.coop?'💳 Coop-Card':'Sin tarjeta'}</small></div>`
-    +`<div class="kvi"><small>💵 Efectivo físico</small><strong style="color:var(--ok)">$${S.m}</strong></div>`
-    +`<div class="kvi"><small>Escondido (casa/auto)</small><strong>$${(S.sCash||0)+(S.gCash||0)}</strong></div></div></div>`
+    +`</div></div>`
     +`<div class="card"><h4>Movimientos Recientes</h4>${recent.length?recent.map(x=>`<div style="display:flex;justify-content:space-between;padding:2px 0;border-bottom:1px solid var(--bd)"><span>D${x.d} · ${x.b==='coop'?'Coop':'Cero'} · ${esc(x.t)}</span><b style="color:${x.a>=0?'var(--ok)':'var(--bad)'}">${x.a>=0?'+':''}$${x.a}</b></div>`).join(''):'<span style="color:var(--mut)">Sin movimientos registrados.</span>'}</div>`;
-  show({n:'🏦 Banco Móvil · CERO-TEL',phone:1,o:()=>[
-    ['🏦 Gestionar Banco de Cero (transferencias / tarjeta)',()=>{bankDlg('cero',true);return ''}],
-    ['🏛️ Gestionar Cooperativa Popular del Sur (Barrio Sur)',()=>{bankDlg('coop',true);return ''}],
-    ['📡 Recargar datos móviles con tarjeta',()=>{dataPackDlg('Banca Móvil',true);return ''}],
+  show({n:'Banco',phone:1,o:()=>[
+    ['🏦 Banco de Cero',()=>{bankDlg('cero',true);return ''}],
+    ['🏛️ Cooperativa Sur',()=>{bankDlg('coop',true);return ''}],
+    ['📡 Recargar datos móviles',()=>{dataPackDlg('Banca Móvil',true);return ''}],
     ['← Pantalla de Inicio',()=>{menu('home');return ''}]
   ]},body,html)}
+function phoneNavigate(page){const prev=capturePhoneView();if(prev)phoneHistory.push(prev);appInternet(page)}
+function phoneWebAction(kind,id){const prev=capturePhoneView();if(prev)phoneHistory.push(prev);
+  if(kind==='map'){phoneMapCategory='cerca';S.phone.route=id;menu('map')}
+  else if(kind==='social'&&typeof LIFE!=='undefined')LIFE.openSocialApp('feed');
+  else if(kind==='news'&&typeof LIFE!=='undefined')LIFE.openNewsPortal('');
+  else if(kind==='shop'&&typeof PHYS!=='undefined')PHYS.openOnlineShopApp();
+  else if(kind==='catalog')clothCatalogDlg(true);
+  else if(kind==='services'&&typeof INFO_GOV!=='undefined')INFO_GOV.openCitizenServicesApp();
+}
 function appInternet(sec){if(S.phone.bat<=0){phoneDeadScreen();return}
-  const tab=sec||'news';
+  const tab=['home','news','jobs','shop','serv','status'].includes(sec)?sec:'home';
   if(!usePhoneContent(`net:${tab}`,6)){
-    show({n:'🌐 Navegador CERO-NET · Sin Conexión',phone:1,o:()=>[['📡 Comprar Datos Móviles',()=>{dataPackDlg('CERO-NET',true);return ''}],['← Pantalla de Inicio',()=>{menu('home');return ''}]]},
-      '📵 No puedes cargar esta sección: necesita 6 MB y conexión CERO-NET.\nLas aplicaciones locales y el contenido ya cargado siguen disponibles.\n\nRecarga datos en Colmado de Rosa, Banca de Lotería, Colmado El Nuevo o con tu tarjeta bancaria.');
-    return}
-  let body='',html='';
-  if(tab==='news'){if(typeof MD!=='undefined')MD.onEvent('phone_net','news');
-    const badSecs=Object.entries(S.sectors||{}).filter(([,v])=>v.st!=='normal');
-    const paper=(S.city&&S.city.paper)||[];
-    body=`PERIÓDICO DE ISLA CERO Y RED ELÉCTRICA (16 SECTORES)\nAverías activas: ${badSecs.length?badSecs.map(([k,v])=>`${SEC_LABELS[k]}: ${v.st} (${v.cause||'fallo'} · fase: ${v.stage})`).join('\n'):'Los 16 sectores operan normal.'}\n\nPERIÓDICO URBANO:\n${paper.slice(0,5).join('\n')||'Sin cambios urbanos recientes.'}\n\nNOTICIAS:\n${S.news.slice(0,5).join('\n')||'Sin noticias recientes.'}`;
-    html=`<div class="card"><h4><span>⚡ Estado de los 16 Sectores Eléctricos</span><span>${badSecs.length?badSecs.length+' incidencias':'16/16 OK'}</span></h4>`
-      +(badSecs.length?badSecs.map(([k,v])=>`<div style="padding:3px 0;border-bottom:1px solid var(--bd)"><b>${esc(SEC_LABELS[k])}</b>: <span style="color:var(--bad)">${esc(v.st)}</span> (${esc(v.cause)} · ${esc(v.stage)}${v.eta?` · ~${Math.round(v.eta)}s`:''})</div>`).join(''):'<div style="color:var(--ok)">✅ Todos los bloques de los 4 distritos con suministro normal.</div>')+`</div>`
-      +`<div class="card"><h4><span>📰 Periódico de Isla Cero</span><span>Ciudad Viva</span></h4>${paper.length?paper.slice(0,5).map(n=>`<div style="padding:2px 0;border-bottom:1px solid var(--bd)">• ${esc(n)}</div>`).join(''):'<span style="color:var(--mut)">La ciudad evoluciona con el paso de los días.</span>'}</div>`
-      +`<div class="card"><h4>📻 Noticias Locales</h4>${S.news.length?S.news.slice(0,5).map(n=>`<div style="padding:2px 0;border-bottom:1px solid var(--bd)">• ${esc(n)}</div>`).join(''):'<span style="color:var(--mut)">Sin titulares.</span>'}</div>`;
+    const html=`<div class="web-empty"><span>📵</span><strong>Sin conexión</strong><p>Esta página necesita 6 MB y acceso a CERO-NET. Las páginas cargadas antes siguen disponibles.</p><small>${Math.round(S.phone.data||0)} MB · ${esc(S.phone.plan||'prepago')}</small></div>`;
+    show({n:'Internet',phone:1,o:()=>[['📡 Recargar datos',()=>{dataPackDlg('CERO-NET',true);return ''}]]},'Sin conexión',html);return}
+  const links=[['home','Portada'],['news','Noticias'],['jobs','Empleo'],['shop','Precios'],['serv','Trámites'],['status','Red']];
+  const titles={home:'Portal de Isla Cero',news:'Diario Cero',jobs:'Bolsa de empleo',shop:'Precios de hoy',serv:'Trámites',status:'Estado de la red'};
+  let content='';
+  if(tab==='home'){
+    const latest=(S.news||[])[0]||(S.city&&S.city.paper||[])[0]||'La ciudad sigue su ritmo.';
+    content=`<div class="web-hero"><small>BIENVENIDO A LA ISLA</small><strong>Todo Cero, en un lugar.</strong><span>Noticias, oportunidades y servicios para moverte por la ciudad.</span></div>`
+      +`<div class="web-headline"><small>LO ÚLTIMO</small><strong>${esc(latest)}</strong><button type="button" onclick="phoneNavigate('news')">Leer noticias →</button></div>`
+      +`<div class="web-grid">${[['📰','Diario Cero','Lo que pasa en la isla','news'],['💼','Empleo','Oficios y requisitos','jobs'],['🛒','Precios','Compra con información','shop'],['🏛️','Trámites','Documentos y oficinas','serv'],['📡','Estado de red','Servicios por sector','status']].map(([icon,title,desc,id])=>`<button type="button" onclick="phoneNavigate('${id}')"><span>${icon}</span><strong>${title}</strong><small>${desc}</small></button>`).join('')}</div>`
+      +`<div class="web-section-title">También en CERO-NET</div><div class="web-links"><button type="button" onclick="phoneWebAction('social')">🌐 Abrir CeroRed <span>›</span></button><button type="button" onclick="phoneWebAction('shop')">📦 Abrir CeroShop <span>›</span></button></div>`;
+  }else if(tab==='news'){
+    if(typeof MD!=='undefined')MD.onEvent('phone_net','news');
+    const headlines=[...(S.news||[]),...((S.city&&S.city.paper)||[])].slice(0,12);
+    content=`<div class="web-page-title"><small>DIARIO CERO · DÍA ${S.d}</small><strong>Noticias de la isla</strong><span>Historias y avisos de la ciudad.</span></div>`
+      +(headlines.length?headlines.map((n,i)=>`<article class="web-article"><small>${i===0?'PORTADA':'ISLA CERO'}</small><strong>${esc(n)}</strong></article>`).join(''):'<div class="web-empty"><strong>Aún no hay titulares</strong><p>Las noticias aparecerán cuando ocurran eventos en la isla.</p></div>')
+      +`<button class="web-cta" type="button" onclick="phoneWebAction('news')">Abrir el periódico completo ›</button>`;
   }else if(tab==='jobs'){
-    body='BOLSA DE EMPLEO ISLA CERO:\n• Taller de Chino (6:00–14:00): $40+ (+$20 curso Mecánica)\n• Almacén del Puerto (5:00–17:00): $56\n• Hotel Sol Dorado (7:00–19:00): $54–$84 (Hotelería)\n• Torre Consorcio (7:00–19:00): $68–$104 (Informática + Bachillerato)\n• Banco de Cero (7:30–18:00): $96+ (Finanzas + Cédula)\n• Planta Red CERO (6:00–20:00): $88+ (Electricidad)\n• Ayuntamiento (8:00–18:00): $86–$118 (Bachillerato + Cédula)';
-    html=`<div class="card"><h4>💼 Bolsa de Empleo Online</h4><div>• <b>Taller de Chino:</b> $40+ (6–14h) · +$20 Mecánica</div><div>• <b>Puerto / Playa:</b> $44–$56 (sin título)</div><div>• <b>Hotel / Casino:</b> $54–$92 (curso Hotelería)</div><div>• <b>Banco de Cero:</b> $96+ (Finanzas + Cédula)</div><div>• <b>Torre Consorcio:</b> $68–$104 (Informática)</div><div>• <b>Planta CERO:</b> $88+ (Electricidad)</div><div>• <b>Ayuntamiento:</b> $86–$118 (Bachillerato + Cédula)</div></div>`;
-  }else if(tab==='shop'){if(typeof MD!=='undefined')MD.onEvent('phone_net','shop');if(typeof HUELLA!=='undefined')HUELLA.learn('precios_isla','CERO-NET');
-    body='COMERCIO Y PRECIOS DEL DÍA:\n• Fritura $'+p(6)+' · Comida criolla $'+p(16)+' (Colmado de Rosa)\n• Mangú $'+p(11)+' (Colmado El Nuevo)\n• Pescado $'+p(22)+' (Bar Playa Oasis)\n• Herramientas: Destornillador $'+p(18)+' · Alicate $'+p(28)+' (Taller / Empeño)\n• Powerbank $'+p(38)+' (Empeño El Gato)';
-    html=`<div class="card"><h4>🛒 Precios de Hoy (Factor x${PM.toFixed(2)})</h4><div>• <b>Comida para llevar:</b> Fritura $${p(6)}, Mangú $${p(11)}, Criolla $${p(16)}, Pescado $${p(22)}</div><div>• <b>Herramientas eléctricas:</b> Destornillador $${p(18)}, Alicate $${p(28)}</div><div>• <b>Ropa en catálogo:</b> desde $45 hasta $120 (efectivo o tarjeta)</div></div>`;
+    const jobs=[['🔧','Taller de Chino','$40+ por turno','Mecánica para mejorar el pago','taller'],['⚓','Almacén del Puerto','$56 por turno','Turno temprano · 5:00–17:00','puerto'],['🏦','Banco de Cero','$96+ por turno','Finanzas y cédula','banco'],['⚡','Planta CERO','$88+ por turno','Electricidad · 6:00–20:00','planta'],['🏛️','Ayuntamiento','$86–$118 por turno','Bachillerato y cédula','ayuntamiento']];
+    content=`<div class="web-page-title"><small>TRABAJO EN LA ISLA</small><strong>Encuentra tu próximo turno</strong><span>Consulta requisitos aquí y preséntate en el lugar.</span></div>`
+      +jobs.map(([icon,title,pay,req,id])=>`<div class="web-job"><span class="web-job-icon">${icon}</span><div><strong>${title}</strong><small>${req}</small><b>${pay}</b></div><button type="button" onclick="phoneWebAction('map','${id}')">Ver lugar</button></div>`).join('');
+  }else if(tab==='shop'){
+    if(typeof MD!=='undefined')MD.onEvent('phone_net','shop');if(typeof HUELLA!=='undefined')HUELLA.learn('precios_isla','CERO-NET');
+    const goods=[['🍽️','Fritura',6,'rosa'],['🍲','Comida criolla',16,'rosa'],['🔧','Destornillador',18,'taller'],['🛠️','Alicate',28,'taller'],['🔋','Powerbank',38,'pawn']];
+    content=`<div class="web-page-title"><small>PRECIOS DEL DÍA · ×${PM.toFixed(2)}</small><strong>Compara antes de salir</strong><span>Precios orientativos en comercios de Isla Cero.</span></div>`
+      +goods.map(([icon,title,base,id])=>`<div class="web-product"><span>${icon}</span><div><strong>${title}</strong><small>${esc(phoneMapPlace(id)?.n||'Comercio local')}</small></div><b>$${p(base)}</b><button type="button" onclick="phoneWebAction('map','${id}')">Ubicar</button></div>`).join('')
+      +`<div class="web-links"><button type="button" onclick="phoneWebAction('catalog')">👕 Catálogo de ropa <span>›</span></button><button type="button" onclick="phoneWebAction('shop')">📦 Comprar en CeroShop <span>›</span></button></div>`;
+  }else if(tab==='serv'){
+    const services=[['🪪','Cédula insular',S.idDoc?'Emitida':'Pendiente','$15 · Ayuntamiento 8:00–18:00 o Comisaría 24 h','ayuntamiento'],['🚗','Licencia de conducir',S.lic?'Vigente':'Pendiente','$40 y prueba · Comisaría Metropolitana','comisaria'],['📜','Permiso de comercio',S.perm?'Activo':'Pendiente','$85 · Comisaría Metropolitana','comisaria'],['🏥','Seguro médico',S.ins>=S.d?'Activo':'Sin cobertura','$45 por 7 días · Clínica Consorcio Cero','clinica']];
+    content=`<div class="web-page-title"><small>GUÍA CIUDADANA</small><strong>Trámites y documentos</strong><span>Consulta el estado de tus documentos y encuentra la oficina.</span></div>`
+      +services.map(([icon,title,state,detail,id])=>`<div class="web-service"><span>${icon}</span><div><strong>${title}</strong><small>${detail}</small><em>${state}</em></div><button type="button" onclick="phoneWebAction('map','${id}')">Mapa</button></div>`).join('')
+      +`<button class="web-cta" type="button" onclick="phoneWebAction('services')">Avisos y reportes de servicios públicos ›</button>`;
   }else{
-    body='TRÁMITES Y SERVICIOS PÚBLICOS:\n• Cédula Insular ($15): Ayuntamiento (8:00–18:00) o Comisaría (24h)\n• Licencia de Conducir ($40 + prueba): Comisaría Metropolitana (24h)\n• Permiso Comercio ($85): Comisaría Metropolitana\n• Seguro Médico ($45/7d): Clínica Consorcio Cero (24h)\n• Banco Corporativo: Banco de Cero (7:30–18:00)\n• Banco Comunitario: Cooperativa Popular del Sur (7:30–18:30)';
-    html=`<div class="card"><h4>🏛️ Guía de Trámites y Horarios</h4><div>• <b>🪪 Cédula ($15):</b> Ayuntamiento (8–18h) / Comisaría (24h)</div><div>• <b>🚗 Licencia ($40 + prueba):</b> Comisaría Metropolitana (24h)</div><div>• <b>🏦 Cooperativa Sur (1% retiro):</b> Barrio Sur (7:30–18:30)</div><div>• <b>🏦 Banco de Cero (3% retiro):</b> Distrito Central (7:30–18h)</div><div>• <b>🎓 Instituto Técnico:</b> Distrito Central (7–21h)</div></div>`;
+    const sectors=Object.entries(S.sectors||{}),bad=sectors.filter(([,v])=>v.st!=='normal');
+    const here=typeof sectorAt==='function'?sectorAt(pl.x,pl.z):'',local=S.sectors&&S.sectors[here];
+    content=`<div class="web-page-title"><small>MONITOREO PÚBLICO</small><strong>Red de Isla Cero</strong><span>Estado de electricidad, agua y conectividad.</span></div>`
+      +`<div class="web-status-hero"><strong>${sectors.length-bad.length}/${sectors.length} sectores con luz</strong><span>Tu sector: ${esc(here||'desconocido')} · ${esc(local?.st||'sin datos')}</span></div>`
+      +`<div class="web-status-row"><span>💧 Agua</span><b>${S.grid.watCut&&!S.grid.fairMode?'Interrupción':'Servicio normal'}</b></div><div class="web-status-row"><span>📡 Internet</span><b>${S.grid.netCut&&!S.util.fibra?'Interrupción':'Disponible'}</b></div>`
+      +(bad.length?`<div class="web-section-title">Incidencias eléctricas</div>${bad.map(([key,v])=>`<div class="web-status-row"><span>${esc(SEC_LABELS[key]||key)}</span><b>${esc(v.st)}</b></div>`).join('')}`:'<div class="web-empty"><strong>Sin averías registradas</strong><p>La red eléctrica opera con normalidad.</p></div>')
+      +`<button class="web-cta" type="button" onclick="phoneWebAction('services')">Reportar una incidencia ›</button>`;
   }
-  show({n:`🌐 Internet CERO-NET (${Math.round(S.phone.data)} MB)`,phone:1,o:()=>[
-    ...(typeof LIFE!=='undefined'?[['🌐 CeroRed (Red Social, Perfiles y Tendencias)',()=>{LIFE.openSocialApp('feed');return ''}],['📰 Portal Diario Cero (Noticias por Sección)',()=>{LIFE.openNewsPortal('');return ''}]]:[]),
-    ['⚡ Noticias y 16 Sectores Eléctricos',()=>{appInternet('news');return ''}],
-    ['💼 Bolsa de Empleo y Salarios',()=>{appInternet('jobs');return ''}],
-    ['🛒 Comercio, Precios y Catálogo Ropa',()=>{appInternet('shop');return ''}],
-    ['🛍️ Abrir Catálogo Digital de Ropa',()=>{clothCatalogDlg(true);return ''}],
-    ['🏛️ Trámites, Documentos y Horarios',()=>{appInternet('serv');return ''}],
-    ['← Pantalla de Inicio',()=>{menu('home');return ''}]
-  ]},body,html)}
+  const nav=`<div class="web-chrome"><span>🔒</span><strong>cero.net/${tab==='home'?'inicio':tab}</strong><small>${Math.round(S.phone.data||0)} MB</small></div><div class="web-tabs">${links.map(([id,label])=>`<button type="button" class="${tab===id?'on':''}" onclick="phoneNavigate('${id}')">${label}</button>`).join('')}</div>`;
+  show({n:'Internet',phone:1,o:()=>[]},titles[tab],nav+content)
+}
 function gfxDlg(fromStart,returnToSettings){
   const g=typeof getGfxCfg==='function'?getGfxCfg():{quality:'media',display:'auto'};
   const saveG=ng=>{try{localStorage.setItem('islacero_gfx',JSON.stringify(ng))}catch(e){}if(typeof rs==='function')rs()};
@@ -541,14 +569,13 @@ function gfxDlg(fromStart,returnToSettings){
 function appAjustes(){if(S.phone.bat<=0){phoneDeadScreen();return}
   const isLight=document.documentElement&&document.documentElement.getAttribute('data-theme')==='light';
   const bSt=phoneBatState();
-  const body=`CONFIGURACIÓN CERO-TEL\n• Batería: ${Math.round(S.phone.bat||0)}% (estado: ${bSt})\n• Datos móviles: ${Math.round(S.phone.data||0)} MB · Plan: ${S.phone.plan||'prepago'}\n• Sonidos: ${S.phone.sound?'Activados':'Silencio'}\n• Tema: ${isLight?'Claro':'Oscuro'}`;
+  const body=`CONFIGURACIÓN CERO-TEL\n• Batería: ${Math.round(S.phone.bat||0)}% (estado: ${bSt})\n• Datos móviles: ${Math.round(S.phone.data||0)} MB · Plan: ${S.phone.plan||'prepago'}\n• Sonidos: ${S.phone.sound?'Activados':'Silencio'}\n• Tema del juego: ${isLight?'Claro':'Oscuro'}`;
   const html=`<div class="card"><h4><span>⚙️ Dispositivo CERO-TEL</span><span>🔋 ${Math.round(S.phone.bat||0)}% (${bSt})</span></h4><div class="mbar"><span style="width:${clamp(S.phone.bat||0,2,100)}%;background:${S.phone.bat<15?'#f43f5e':S.phone.bat<30?'#f59e0b':'#34d399'}"></span></div><div style="margin-top:6px">📡 Datos: <b>${Math.round(S.phone.data||0)} MB</b> (${esc(S.phone.plan||'prepago')}) · 🔊 Sonido: <b>${S.phone.sound?'ON':'OFF'}</b></div></div>`;
   show({n:'⚙️ Configuración · CERO-TEL',phone:1,o:()=>[
-    ['🔊 Activar y Probar Sonido (1 clic)',()=>{S.phone.sound=1;if(typeof AUDIO!=='undefined'){AUDIO.unlock();AUDIO.setVolume('master',Math.max(0.8,AUDIO.cfg().master||0.8));AUDIO.play('mission_done')}toast('🔊 Sonido activado.');appAjustes();return ''}],
     ...(typeof AUDIO!=='undefined'?[['🎚️ Mezclador de Audio, Ambiente y Radio',()=>{AUDIO.openAudioCfgDlg();return ''}]]:[]),
     ['🖥️ Calidad Gráfica, Pantalla Completa y Modo PC/Móvil',()=>{gfxDlg(false);return ''}],
     [S.phone.sound?'🔇 Silenciar notificaciones':'🔊 Activar notificaciones',()=>{S.phone.sound=S.phone.sound?0:1;appAjustes();return ''}],
-    [isLight?'🌙 Cambiar a tema Oscuro':'☀️ Cambiar a tema Claro',()=>{setTheme(isLight?'dark':'light');appAjustes();return ''}],
+    [isLight?'🌙 Tema del juego: oscuro':'☀️ Tema del juego: claro',()=>{setTheme(isLight?'dark':'light');appAjustes();return ''}],
     ['📡 Comprar Paquete de Datos',()=>{dataPackDlg('CERO-TEL',true);return ''}],
     ['❓ Ver controles y combate',()=>{show({n:'🎮 Controles · ISLA CERO',o:()=>[['← Volver a Ajustes',()=>{appAjustes();return ''}]]},'A PIE:\n• WASD / Flechas / Joystick: Moverse\n• Shift / Correr: Correr más rápido\n• E / Enter / Botón Acción: Hablar, entrar, subir escaleras\n• F: Golpe rápido (combate) · G: Golpe fuerte · V: Bloqueo · C: Esquiva\n• M / 📱: Abrir o cerrar el Teléfono\n• Esc: Cerrar menú\n\nEN VEHÍCULO:\n• K / 🔑: Encender/apagar motor (en Neutro)\n• R / ▲ y Q / ▼: Subir/bajar marcha\n• W/S o Acelerar/Frenar · A/D o ◀ ▶ girar\n• E / Bajar: Bajarse (frena primero)');return ''}],
     ['Borrar partida y reiniciar',()=>{S=JSON.parse(JSON.stringify(D0));save();location.reload();return ''}],
@@ -560,7 +587,7 @@ function openApp(id){if(S.phone.bat<=0){phoneDeadScreen();return}if(drainBat(1)<
   try{
     if(id==='id')return appIdentidad();
     if(id==='bank')return appBanco();
-    if(id==='net')return appInternet('news');
+    if(id==='net')return appInternet('home');
     if(id==='msg')return menu('msg');
     if(id==='map')return menu('map');
     if(id==='inv')return invDlg();
@@ -577,6 +604,31 @@ function openApp(id){if(S.phone.bat<=0){phoneDeadScreen();return}if(drainBat(1)<
     if(id==='cfg')return appAjustes();
     return menu('home')
   }finally{if(fromPhone)phoneFlowDepth--}}
+const PHONE_MAP_PLACES=[
+  {id:'comisaria',icon:'🚔',cat:'tramites',desc:'Cédula, licencia y seguridad · 24 h'},
+  {id:'ayuntamiento',icon:'🏛️',cat:'tramites',desc:'Registro civil y trámites · 8:00–18:00'},
+  {id:'academia',icon:'🎓',cat:'tramites',desc:'Cursos y formación técnica'},
+  {id:'clinica',icon:'🏥',cat:'salud',desc:'Emergencias y seguro médico · 24 h'},
+  {id:'botica',icon:'💊',cat:'salud',desc:'Medicinas y remedios'},
+  {id:'rosa',icon:'🛒',cat:'compras',desc:'Comida y artículos del barrio'},
+  {id:'pawn',icon:'📦',cat:'compras',desc:'Empeño, herramientas y artículos'},
+  {id:'banco',icon:'🏦',cat:'dinero',desc:'Banco de Cero'},
+  {id:'coop',icon:'🏦',cat:'dinero',desc:'Cooperativa Popular del Sur'},
+  {id:'taller',icon:'🔧',cat:'trabajo',desc:'Taller mecánico'},
+  {id:'puerto',icon:'⚓',cat:'trabajo',desc:'Almacén y zona portuaria'},
+  {id:'planta',icon:'⚡',cat:'trabajo',desc:'Agua y electricidad'},
+  {id:'gas1',icon:'⛽',cat:'transporte',desc:'Combustible en el Puerto'},
+  {id:'gas2',icon:'⛽',cat:'transporte',desc:'Combustible en Distrito Central'}
+];
+let phoneMapCategory='cerca';
+function phoneMapPlace(id){const info=PHONE_MAP_PLACES.find(p=>p.id===id)||{id,icon:'📍',cat:'otros',desc:'Lugar de Isla Cero'},b=typeof B!=='undefined'&&B.find(x=>x.int&&x.int.id===id);return b?{...info,n:b.n,x:b.x,z:b.z,d:Math.round(Math.hypot(pl.x-b.x,pl.z-b.z))}:null}
+function phoneMapAllPlaces(){const ids=new Set(PHONE_MAP_PLACES.map(p=>p.id));if(typeof B!=='undefined')B.forEach(b=>{if(b.int&&b.int.id&&b.n&&!/(_back|_p2|trastienda|boveda|bóveda)/i.test(b.int.id))ids.add(b.int.id)});return [...ids].map(phoneMapPlace).filter(Boolean).sort((a,b)=>a.d-b.d)}
+function phoneMapOpen(category){phoneMapCategory=category;menu('map')}
+function phoneMapSelect(id){const place=phoneMapPlace(id);if(!place)return;S.phone.route=id;menu('map')}
+function phoneMapClear(){delete S.phone.route;menu('map')}
+function phoneMapZoom(delta){if(typeof WORLD_EXP==='undefined')return;WORLD_EXP.setMapZoom(delta);menu('map')}
+function phoneTuneRadio(index){if(typeof AUDIO==='undefined'||typeof RADIO_STATIONS==='undefined')return;toast(AUDIO.tuneRadio(index));menu('radio')}
+function drawPhoneMapRoute(){const place=phoneMapPlace(S.phone.route);if(!place)return;const mc=$('mm'),g=mc.getContext('2d');let span=330,cx=-10,cz=-36;if(typeof WORLD_EXP!=='undefined'){const idx=clamp(S.worldExp.mapZoom||0,0,WORLD_EXP.ZOOM_LEVELS.length-1);span=WORLD_EXP.ZOOM_LEVELS[idx].span;if(idx){cx=pl.x;cz=pl.z}}const x=(place.x-(cx-span/2))/span*mc.width,z=(place.z-(cz-span/2))/span*mc.height;if(x<0||x>mc.width||z<0||z>mc.height)return;g.fillStyle='#ffcc66';g.strokeStyle='#172234';g.lineWidth=2;g.beginPath();g.arc(x,z,7,0,Math.PI*2);g.fill();g.stroke();g.fillStyle='#172234';g.font='bold 10px system-ui';g.textAlign='center';g.fillText('✓',x,z+3)}
 const CREATOR_NAMES=['Alex','Dani','Santi','Cris','Leo','Camila','Valeria','Mateo'];
 const CREATOR_SKINS=[['#f1c27d','Claro'],['#e0ac69','Trigueño'],['#c68642','Canela'],['#8d5524','Moreno']];
 const CREATOR_BGS=[
@@ -822,7 +874,8 @@ function menu(tab){if(S.phone&&S.phone.bat<=0&&tab!=='force'){phoneDeadScreen();
       ['radio','📻','Radio','#9333ea',''],
       ['cfg','⚙️','Ajustes','#334155',S.phone.bat<20?'!':'']
     ];
-    const html=`<div class="ph-home"><div class="app-grid">`
+    const hour=Math.floor(S.t/60),minute=Math.floor(S.t%60);
+    const html=`<div class="ph-home"><div class="ph-wallpaper"><div class="ph-greeting">ISLA CERO <span>· CERO-TEL</span></div><div class="ph-time">${String(hour).padStart(2,'0')}:${String(minute).padStart(2,'0')}</div><div class="ph-date">${dayN()} · Día ${S.d}</div><div class="ph-widget"><span>✦ Tu día en la isla</span><strong>${S.task?esc(S.task.t):unr?`${unr} mensaje${unr===1?'':'s'} sin leer`:'Explora la ciudad a tu ritmo'}</strong><small>${S.task?'Encargo activo':unr?'Abre Mensajes para leerlos':`${Math.round(S.phone.bat)}% batería · ${Math.round(S.phone.data)} MB disponibles`}</small></div></div><div class="ph-apps-title">Aplicaciones</div><div class="app-grid">`
       +apps.map(([id,ic,lb,col,bdg])=>`<button class="app-ic" type="button" data-app="${id}" onclick="openApp('${id}')" aria-label="${esc(lb)}"><span class="app-icon"><i style="background:${col}">${ic}</i>${bdg?`<span class="app-bdg">${esc(bdg)}</span>`:''}</span><span class="app-label">${esc(lb)}</span></button>`).join('')
       +`</div></div>`;
     const body=`CERO-TEL · Pantalla de Inicio\n🔋 Batería: ${Math.round(S.phone.bat)}% (${phoneBatState()}) · 📡 Datos: ${Math.round(S.phone.data)} MB\nToca un icono para abrir una aplicación.`;
@@ -882,18 +935,18 @@ if(phTab==='hoy'){
   opts.push(['💬 Volver a Cero-Chat',()=>{if(typeof LIFE!=='undefined')LIFE.openChatApp();return ''}]);
   opts.push(['← Pantalla de Inicio',()=>{menu('home');return ''}]);
 }else if(phTab==='map'){
-  drawMap();if(typeof HUELLA!=='undefined')HUELLA.learn('rutas_isla','Mapa CERO-TEL');
-  body=`Estás en: ${dn.n} (${dn.sub})\n🔵 Tú · 🟡 Locales · 🟣 Empeño · 🩷 Casino · 🩵 Planta CERO · 🟦 Comisaría (Licencia/Cédula 24h) · 🏛️ Ayuntamiento (Cédula 8–18h) · 🟩 Salud · 🏦 Cooperativa Sur (7:30–18:30) · 🔴 Bombas\n\nServicios y Trámites:\n• Cédula ($15): Ayuntamiento (20,-48) o Comisaría (15,-64)\n• Licencia ($40 + examen): Comisaría Metropolitana (15,-64)\n• Cooperativa Popular del Sur: Barrio Sur (26,22)`;
-  html=`<div class="card"><h4><span>📍 ${esc(dn.n)}</span><span>${esc(dn.sub)}</span></h4><div>🔵 Tú · 🟦 Comisaría (Licencia 24h) · 🟠 Ayuntamiento (Cédula 8–18h) · 🟩 Salud/Coop · 🟣 Empeño · 🔴 Bombas</div><div style="margin-top:4px;color:var(--mut)">• Norte: Distrito Central · Este: Puerto · Noreste: Costa Dorada</div></div>`;
-  opts.push(['🔍 Acercar Mapa (+ Zoom)',()=>{if(typeof WORLD_EXP!=='undefined'){const z=WORLD_EXP.setMapZoom(1);toast(`🔍 Zoom mapa: ${z.label}`)}return ''}]);
-  opts.push(['🔎 Alejar Mapa (- Zoom · ver Isla completa)',()=>{if(typeof WORLD_EXP!=='undefined'){const z=WORLD_EXP.setMapZoom(-1);toast(`🔎 Zoom mapa: ${z.label}`)}return ''}]);
-  opts.push(['🗺️ Planificación Urbana e Interiores (Auditoría WSD)',()=>{if(typeof WSD!=='undefined')WSD.openAuditDlg();return ''}]);
-  opts.push(['📐 Mostrar/Ocultar Cuadrícula 4×4 (16 subceldas) (F3)',()=>{if(typeof WSD!=='undefined'&&WSD.GRID){const on=WSD.GRID.toggleDebug();closeDlg();toast(on?'📐 Celdas 4×4 activadas (16 subceldas): pulsa F3':'📐 Cuadrícula desactivada')}return ''}]);
-  opts.push([WORLD3D_MODE?'🌍 Volver al terreno Mode 7 (F4)':'🧱 Activar terreno 3D por celdas (F4)',()=>{const on=toggleWorld3D();closeDlg();toast(on?'🧱 Mundo 3D por coordenadas activado · Mode 7 desactivado':'🌍 Terreno Mode 7 restaurado');return ''}]);
-  opts.push(['🚌 Tomar Transporte Público (Guagua / Concho / Motoconcho)',()=>{transitDlg();return ''}]);
-  opts.push(['🧭 Guiar a Comisaría (Licencia / Cédula)',()=>{S.task=S.task||{k:'guide',t:'Ir a Comisaría Metropolitana',x:15,z:-62,pay:0,d:'Tramita Cédula ($15) o Licencia de Conducir ($40 + examen).'};toast('🧭 Marcador puesto en Comisaría Metropolitana (15, -62).');menu('map');return ''}]);
-  opts.push(['🧭 Guiar a Ayuntamiento (Registro Civil)',()=>{S.task=S.task||{k:'guide',t:'Ir al Ayuntamiento',x:20,z:-45,pay:0,d:'Registro Civil y trámites municipales (8:00–18:00).'};toast('🧭 Marcador puesto en Ayuntamiento (20, -45).');menu('map');return ''}]);
-  opts.push(['← Pantalla de Inicio',()=>{menu('home');return ''}]);
+  drawMap();drawPhoneMapRoute();if(typeof HUELLA!=='undefined')HUELLA.learn('rutas_isla','Mapa CERO-TEL');
+  const all=phoneMapAllPlaces();
+  const visible=(phoneMapCategory==='cerca'?all.slice(0,6):phoneMapCategory==='todos'?all.slice(0,40):all.filter(p=>p.cat===phoneMapCategory));
+  const route=phoneMapPlace(S.phone.route);
+  const categories=[['cerca','Cerca'],['tramites','Trámites'],['salud','Salud'],['compras','Compras'],['dinero','Dinero'],['trabajo','Trabajo'],['transporte','Transporte'],['todos','Todos']];
+  body=`Mapa de Isla Cero · Estás en ${dn.n}. ${route?`Destino: ${route.n}, a ${route.d} m.`:'Elige un destino para marcarlo.'}`;
+  html=`<div class="map-location"><span>📍 Tu ubicación</span><strong>${esc(dn.n)}</strong><small>${esc(dn.sub)} · Punto azul en el mapa</small></div>`
+    +(route?`<div class="map-route"><div><small>DESTINO MARCADO</small><strong>${esc(route.n)}</strong><span>${route.d} m en línea recta</span></div><button type="button" onclick="phoneMapClear()" aria-label="Quitar destino">✕</button></div>`:'')
+    +`<div class="map-zoom"><button type="button" onclick="phoneMapZoom(-1)" aria-label="Alejar mapa">−</button><span>${typeof WORLD_EXP!=='undefined'?esc(WORLD_EXP.ZOOM_LEVELS[clamp(S.worldExp.mapZoom||0,0,WORLD_EXP.ZOOM_LEVELS.length-1)].label):'Mapa'}</span><button type="button" onclick="phoneMapZoom(1)" aria-label="Acercar mapa">+</button></div>`
+    +`<div class="map-categories">${categories.map(([id,label])=>`<button type="button" class="${id===phoneMapCategory?'on':''}" onclick="phoneMapOpen('${id}')">${label}</button>`).join('')}</div>`
+    +`<div class="id-section-title">${phoneMapCategory==='cerca'?'Cerca de ti':categories.find(c=>c[0]===phoneMapCategory)?.[1]||'Lugares'} <span>${visible.length} lugares</span></div>`
+    +visible.map(place=>`<button class="map-place" type="button" onclick="phoneMapSelect('${place.id}')"><span class="map-place-icon">${place.icon}</span><span class="map-place-copy"><strong>${esc(place.n)}</strong><small>${esc(place.desc)}</small></span><b>${place.d} m</b></button>`).join('');
 }else if(phTab==='gente'){
   const ppl=['Doña Rosa','Chino, mecánico','Mikey','Yeyo, ambulante','Vecina Carmen','Doña Milagros','Sofía, periodista','Lic. Vargas','Mateo, sindicalista','El Capitán','Camila, hotel'];
   const socTxt=`❤️ Pareja: ${(S.social&&S.social.partner)||'Soltero/a'} · 🤝 Panas: ${(S.social&&S.social.allies.length)?S.social.allies.join(', '):'ninguno'} · 💀 Enemigos: ${(S.social&&S.social.enemies.length)?S.social.enemies.join(', '):'ninguno'}`;
@@ -904,14 +957,30 @@ if(phTab==='hoy'){
     +`<div class="card"><h4>Contactos y Confianza</h4>${ppl.map(n=>`<div style="display:flex;justify-content:space-between;padding:2px 0;border-bottom:1px solid var(--bd)"><span>${esc(n)}</span><b>${relTag(R(n))} (${f(R(n))})</b></div>`).join('')}</div>`;
   opts.push(['← Pantalla de Inicio',()=>{menu('home');return ''}]);
 }else{
-  body=`RADIO ISLA CERO · 98.5 FM\nHoy: ${evName}\n\nNOTICIAS Y RUMORES:\n${S.news.join('\n')||'Nada todavía.'}`;
-  html=`<div class="card"><h4><span>📻 Radio Isla Cero · 98.5 FM</span><span>EN VIVO</span></h4><div><b>Hoy:</b> ${esc(evName)}</div></div>`
-    +`<div class="card"><h4>Noticias y Rumores</h4>${S.news.length?S.news.map(n=>`<div style="padding:3px 0;border-bottom:1px solid var(--bd)">• ${esc(n)}</div>`).join(''):'<span style="color:var(--mut)">Nada todavía.</span>'}</div>`;
-  opts.push(['⚙️ Configuración y Batería',()=>{appAjustes();return ''}]);
-  opts.push(['← Pantalla de Inicio',()=>{menu('home');return ''}]);
+  const stations=typeof RADIO_STATIONS!=='undefined'?RADIO_STATIONS:[];
+  const selected=typeof AUDIO!=='undefined'?AUDIO.cfg().radioStation%Math.max(1,stations.length):0;
+  const radioCfg=typeof AUDIO!=='undefined'?AUDIO.cfg():{radioOn:0};
+  const selectedStation=stations[selected];
+  const radioTrack=typeof AUDIO!=='undefined'?AUDIO.currentTrack('radio'):'';
+  const radioError=typeof AUDIO!=='undefined'&&AUDIO.musicPlayers.radio.error;
+  const radioStatus=radioCfg.radioOn
+    ?radioError?`Error de reproducción: ${radioError}`
+      :selectedStation&&selectedStation.id==='cero_info'
+      ?'Boletín local disponible en pantalla; falta la cortina instrumental.'
+      :selectedStation&&selectedStation.tracks&&selectedStation.tracks.length
+      ?`Al aire${radioTrack?` · ${radioTrack}`:''}`
+      :'No hay canciones cargadas para esta emisora todavía.'
+    :'Radio personal apagada.';
+  if(typeof AUDIO!=='undefined')opts.push([radioCfg.radioOn?'🔇 Apagar radio personal':'📻 Encender radio personal',()=>{toast(AUDIO.toggleRadio());menu('radio');return ''}]);
+  body=`Radio de Isla Cero · ${stations[selected]?.n||'98.5 FM'}. ${S.news[0]||evName}`;
+  html=`<div class="radio-hero"><small>${radioCfg.radioOn?'EN EL AIRE':'RADIO PERSONAL'} · ISLA CERO</small><strong>${esc(stations[selected]?.n||'Radio Isla 98.5 FM')}</strong><span>${esc(stations[selected]?.genre||'Noticias y música local')}</span></div>`
+    +`<div class="app-empty">${esc(radioStatus)}</div>`
+    +`<div class="id-section-title">Emisoras</div>`
+    +stations.map((st,i)=>`<button class="radio-station ${selected===i?'on':''}" type="button" onclick="phoneTuneRadio(${i})"><span>📻</span><div><strong>${esc(st.n)}</strong><small>${esc(st.genre)}</small></div><b>${selected===i?(radioCfg.radioOn?'Al aire':'Sintonizada'):st.id==='cero_info'?'Boletín':st.tracks&&st.tracks.length?'Escuchar':'Sin canciones'}</b></button>`).join('')
+    +`<div class="id-section-title">Boletín local</div><div class="app-empty">${esc(S.news[0]||evName)}</div>`;
 }
-show({n:'📱 Teléfono · ISLA CERO',phone:1,o:()=>opts},body,html);
-$('tabs').hidden=!['hoy','msg','map','gente','radio'].includes(phTab)}
+show({n:{hoy:'Diario',msg:'Mensajes',map:'Mapa',gente:'Facciones',radio:'Radio'}[phTab]||'Teléfono',phone:1,o:()=>opts},body,html);
+$('tabs').hidden=true}
 
 // ---------- Controles ----------
 let jv={x:0,y:0},jid=null,run=false;const K={},js=$('js'),kn=$('kn');
@@ -1086,7 +1155,8 @@ function segHit(x1,z1,x2,z2,ign,owner){const crowd=owner?NP.concat(AM,PD).filter
   return null}
 function ensureNav(o){if(!o._nav)o._nav={dest:[0,0],path:[],moveState:'idle',navState:'idle',goalAct:'',hist:[],lastHistT:0,stuckT:0,maxStuck:5+Math.random()*2,recovers:0};const nv=o._nav;if(!Number.isFinite(nv.maxStuck)||nv.maxStuck<5||nv.maxStuck>7)nv.maxStuck=5+Math.random()*2;return nv}
 function navStep(o,gx,gz,sp,dt){const p0=pp(o),px=p0[0],pz=p0[1],nv=ensureNav(o);
-  if(!nv.dest||nv.dest[0]!==gx||nv.dest[1]!==gz)nv.dest=[gx,gz];nv.goalAct=(o.L&&o.L.gl&&o.L.gl.act)||'';
+  if(!Number.isFinite(gx)||!Number.isFinite(gz)||!Number.isFinite(sp)||!Number.isFinite(dt)||dt<=0){o.mv=0;return}
+  if(!nv.dest||nv.dest[0]!==gx||nv.dest[1]!==gz||!Number.isFinite(nv.bestGoalDistance)||!Number.isFinite(nv.noProgressSince)){nv.dest=[gx,gz];nv.bestGoalDistance=Math.hypot(gx-px,gz-pz);nv.noProgressSince=tm}nv.goalAct=(o.L&&o.L.gl&&o.L.gl.act)||'';
   const bIn=bldAt(px,pz,.08),bGo=bldAt(gx,gz,-.05),doorGoalId=bIn&&bIn!==bGo&&bIn.int?bIn.int.id:bGo&&bIn!==bGo&&bGo.int?bGo.int.id:null;
   if(nv.doorWaitFor&&nv.doorWaitFor!==doorGoalId){nv.doorWaitFor=null;nv.doorWaitInside=false}
   // 1. Puntos semánticos de establecimiento (aproximación, entrada, interior, salida, calle) + cola de puerta
@@ -1181,12 +1251,15 @@ function navStep(o,gx,gz,sp,dt){const p0=pp(o),px=p0[0],pz=p0[1],nv=ensureNav(o)
     if(o.px!==undefined){o.px=q.x;o.pz=q.z}else{o.x=q.x;o.z=q.z}
     const vx=q.x-px,vz=q.z-pz;
     if(Math.abs(vx)>.005)o.fx=vx>0?1:-1;
-    o.bk=vz<-.005&&Math.abs(vz)>Math.abs(vx)*.65;o.fm=o.bk?'b':(vz>.005&&Math.abs(vz)>Math.abs(vx)*.65)?'f':'s';o.mv=1;
+    o.bk=vz<-.005&&Math.abs(vz)>Math.abs(vx)*.65;o.fm=o.bk?'b':(vz>.005&&Math.abs(vz)>Math.abs(vx)*.65)?'f':'s';o.mv=Math.hypot(vx,vz)>.005?1:0;if(!o.mv)nv.moveState='blocked';
     // 3. Historial de posiciones y detección real de bloqueo/estancamiento
     if(tm-nv.lastHistT>=.4){nv.lastHistT=tm;nv.hist.push([q.x,q.z]);if(nv.hist.length>6)nv.hist.shift()}
     const oldP=nv.hist.length>=3?nv.hist[0]:null;
     const prog=oldP?Math.hypot(q.x-oldP[0],q.z-oldP[1]):moved;
-    if(moved<step*.25||(oldP&&prog<.22&&d>.5)){
+    const goalDistance=Math.hypot(gx-q.x,gz-q.z);
+    if(goalDistance<nv.bestGoalDistance-.3){nv.bestGoalDistance=goalDistance;nv.noProgressSince=tm}
+    const noGoalProgress=d>.5&&tm-nv.noProgressSince>8;
+    if(moved<step*.25||(oldP&&prog<.22&&d>.5)||noGoalProgress){
       nv.stuckT+=dt;
       if(nv.stuckT>.9&&nv.stuckT<1.05){o._sid=(o._sid||1)*-1;o._stT=tm+.9;nv.planAt=NaN;nv.path.length=0;nv.recovers++}
       else if(nv.stuckT>=nv.maxStuck){
@@ -1202,7 +1275,7 @@ function navStep(o,gx,gz,sp,dt){const p0=pp(o),px=p0[0],pz=p0[1],nv=ensureNav(o)
         }
       }
     }else{nv.stuckT=Math.max(0,nv.stuckT-dt*1.5);nv.phaseRecoveries=0}
-  }else{o.mv=0;o.bk=false;o.fm='f';nv.moveState='idle';nv.stuckT=0;nv.phaseUntil=0;nv.phaseRecoveries=0;if(bIn)doorRelease(bIn.int.id,o)}}
+  }else{o.mv=0;o.bk=false;o.fm='f';nv.moveState='idle';nv.stuckT=0;nv.phaseUntil=0;nv.phaseRecoveries=0;nv.bestGoalDistance=Math.hypot(gx-px,gz-pz);nv.noProgressSince=tm;if(bIn)doorRelease(bIn.int.id,o)}}
 function schedNP(n,h){if(typeof CAST_SYS!=='undefined'&&!CAST_SYS.isAvailable(n.n))return{vis:0};if(typeof NPC_STREET_FOOD!=='undefined'){const shift=NPC_STREET_FOOD.schedule(n,h);if(shift)return shift}const ph=Math.floor(S.t/90)%2,i=n.idx;
 if(i===0){if(h<6||h>=22)return{vis:0};if(h>=19.5)return{vis:1,x:-12.2,z:-5.8};return{vis:1,x:n.hx,z:n.hz,act:'counter'}}
 if(i===1){if(h<6||h>=22)return{vis:0};if(h>=12.5&&h<13.75)return{vis:1,x:-13,z:-9.1};if(h>=18)return{vis:1,x:-5.1,z:-14.6};return{vis:1,x:ph?12.0:14.2,z:-10.3,act:'hammer'}}

@@ -625,6 +625,13 @@ const WSD={
       delete this.entities[bid];
       this.index[val.district]=this.index[val.district].filter(id=>id!==bid);
       if(typeof B!=='undefined')B.splice(B.indexOf(bObj),1);
+      for(const list of [typeof CO!=='undefined'?CO:[],typeof FP!=='undefined'?FP:[],
+        typeof MOBJ!=='undefined'?MOBJ:[],typeof ST!=='undefined'?ST:[]]){
+        for(let i=list.length-1;i>=0;i--){
+          const item=list[i];
+          if(item.modelOwner===bObj||item.b===bObj)list.splice(i,1);
+        }
+      }
       if(typeof UBOX!=='undefined'){
         for(let i=UBOX.length-1;i>=0;i--)if(UBOX[i].spatialEntityId===bid)UBOX.splice(i,1);
       }

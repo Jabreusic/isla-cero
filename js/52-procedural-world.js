@@ -1,12 +1,12 @@
 // ISLA CERO - Generador procedural urbano completo y determinista.
 const PROC_WORLD=(()=>{
-  const VERSION=15;
+  const VERSION=17;
   const TARGETS=[
-    {category:'residencial',subcategory:'vivienda',count:14,sizes:[[6,4],[4,4],[6,6]],names:['Vivienda modular','Casa de patio','Casa compacta','Residencia barrial'],colors:['#d4a373','#e9c46a','#84a59d','#c9a66b']},
-    {category:'comercial',subcategory:'comercio',count:14,sizes:[[6,4],[4,4],[6,6]],names:['Colmado','Tienda de barrio','Taller comercial','Mercado local','Cafeteria'],colors:['#f4a261','#e76f51','#90be6d','#ffd166']},
-    {category:'institucional',subcategory:'publico',count:8,sizes:[[6,6],[8,6]],names:['Centro comunitario','Puesto de servicios','Clínica barrial','Oficina municipal'],colors:['#577590','#43aa8b','#3a86ff']},
-    {category:'industrial',subcategory:'taller_almacen',count:10,sizes:[[8,6],[6,6],[6,4]],names:['Almacen local','Taller industrial','Deposito','Planta de servicios'],colors:['#8d99ae','#6c757d','#7c828a']},
-    {category:'recreativa',subcategory:'turismo_ocio',count:8,sizes:[[6,4],[4,4],[8,6]],names:['Hotel local','Casino barrial','Club costero','Heladeria'],colors:['#06b6d4','#fb7185','#fde047','#38bdf8']}
+    {category:'residencial',subcategory:'vivienda',count:18,sizes:[[6,4],[4,4],[6,6],[8,4],[8,6]],names:['Vivienda modular','Casa de patio','Casa compacta','Residencia barrial'],colors:['#d4a373','#e9c46a','#84a59d','#c9a66b']},
+    {category:'comercial',subcategory:'comercio',count:18,sizes:[[6,4],[4,4],[6,6],[8,4],[8,6]],names:['Colmado','Tienda de barrio','Taller comercial','Mercado local','Cafeteria'],colors:['#f4a261','#e76f51','#90be6d','#ffd166']},
+    {category:'institucional',subcategory:'publico',count:10,sizes:[[6,6],[8,6],[6,4]],names:['Centro comunitario','Puesto de servicios','Clínica barrial','Oficina municipal'],colors:['#577590','#43aa8b','#3a86ff']},
+    {category:'industrial',subcategory:'taller_almacen',count:12,sizes:[[8,6],[6,6],[6,4],[8,4]],names:['Almacen local','Taller industrial','Deposito','Planta de servicios'],colors:['#8d99ae','#6c757d','#7c828a']},
+    {category:'recreativa',subcategory:'turismo_ocio',count:10,sizes:[[6,4],[4,4],[8,6],[8,4]],names:['Hotel local','Casino barrial','Club costero','Heladeria'],colors:['#06b6d4','#fb7185','#fde047','#38bdf8']}
   ];
   const DISTRICT_PREFERENCES={
     residencial:['barrio','lomas_oeste','ensanche_sur','valle_verde','ciudad','playa'],
@@ -205,8 +205,8 @@ const PROC_WORLD=(()=>{
     const isInstitutional=category==='institucional';
     const isRecreativa=category==='recreativa';
     const ent=typeof WSD!=='undefined'&&WSD.entities&&WSD.entities[bid]?WSD.entities[bid]:null;
-    const w=ent?Math.max(8,Math.min(18,ent.w)):isIndustrial?16:isCommercial?14:12;
-    const d=ent?Math.max(8,Math.min(14,ent.d)):isIndustrial?12:isResidential?12:10;
+    const w=ent?ent.w:isIndustrial?8:isCommercial?6:6;
+    const d=ent?ent.d:isIndustrial?6:isResidential?4:4;
     const floor={
       id:floorId,n:`🏗️ ${name}`,w,d,h:isIndustrial?3.8:3.2,wc:isIndustrial?'#9ca3af':isInstitutional?'#bfdbfe':'#fef3c7',
       sp:[0,d/2-1.2],win:'#bfdbfe',
@@ -231,8 +231,8 @@ const PROC_WORLD=(()=>{
       ];
     }else if(isCommercial){
       floor.zones=[
-        {x:-w/2,z:-d/2,w:d,d:d,c:'#fde68a',lb:'Mostrador'},
-        {x:d/2-w/2,z:-d/2,w:w-d,d:d,c:'#e7e5e4',lb:'Venta y almacén'}
+        {x:-w/2,z:-d/2,w:w/2,d:d,c:'#fde68a',lb:'Mostrador'},
+        {x:0,z:-d/2,w:w/2,d:d,c:'#e7e5e4',lb:'Venta y almacén'}
       ];
       floor.st=[
         {k:'counter',n:'Mostrador operativo',x:-w/3,z:-d/4,w:3,d:.8,h:.95,c:'#92400e',sol:1},
@@ -276,8 +276,94 @@ const PROC_WORLD=(()=>{
         {k:'plant',n:'Planta decorativa',x:w/2-.8,z:-d/2+.8,w:.7,d:.7,h:1.2,c:'#16a34a',sol:1},
       ];
     }
+    const variant=Array.from(String(bid)).reduce((sum,ch)=>sum+ch.charCodeAt(0),0)%4;
+    if(variant%2)for(const item of floor.st)item.x=-item.x;
+    if(variant>=2){
+      floor.wc=isResidential?'#e6ccb2':isCommercial?'#fef9c3':isIndustrial?'#cbd5e1':'#ecfeff';
+      floor.win=variant===2?'#a5f3fc':'#bfdbfe';
+    }
+    if(w>=6&&d>=6){
+      const extras={
+        residencial:{k:'chair',n:'Silla de patio',x:w/2-1,z:-d/2+1,w:.8,d:.8,h:.9,c:'#a16207',sol:1},
+        comercial:{k:'shelf',n:'Estante adicional',x:w/2-1,z:-d/2+1,w:1,d:.7,h:1.7,c:'#78716c',sol:1},
+        institucional:{k:'chair',n:'Asiento de espera',x:w/2-1,z:-d/2+1,w:.8,d:.8,h:.9,c:'#64748b',sol:1},
+        industrial:{k:'box',n:'Carga almacenada',x:w/2-1,z:-d/2+1,w:1,d:1,h:1,c:'#78716c',sol:1},
+        recreativa:{k:'plant',n:'Palmera interior',x:w/2-1,z:-d/2+1,w:.8,d:.8,h:1.4,c:'#16a34a',sol:1}
+      };
+      const extra=extras[category];if(extra)floor.st.push(Object.assign({},extra,{x:variant%2?-extra.x:extra.x}));
+    }
+    // Small plots cannot hold the furniture from a full-size room. Keep a clear
+    // route from the entrance to the middle and never create an exterior collider.
+    const kept=[];
+    for(const item of floor.st){
+      if(item.w>w-1||item.d>d-1)continue;
+      item.x=Math.max(-w/2+.35+item.w/2,Math.min(w/2-.35-item.w/2,item.x));
+      item.z=Math.max(-d/2+.35+item.d/2,Math.min(d/2-.35-item.d/2,item.z));
+      const overlaps=kept.some(other=>Math.abs(item.x-other.x)<(item.w+other.w)/2+.25&&
+        Math.abs(item.z-other.z)<(item.d+other.d)/2+.25);
+      const entryBlocked=item.z+item.d/2>d/2-1.25&&Math.abs(item.x)<item.w/2+.85;
+      if(!overlaps&&!entryBlocked)kept.push(item);
+    }
+    floor.st=kept;
+    floor.st.push({k:'door',down:1,n:'Volver al local',i:'Regresa al edificio principal.',
+      x:0,z:d/2-.55,w:1.2,d:.65,h:1.9,c:'#7f5539',sol:0,
+      o:()=>[['Volver al local',()=>{exitFloor();return ''}]]});
     FLOORS[floorId]=floor;
     return floorId;
+  }
+
+  function entranceClear(item,building){
+    const side=building.int.entrySide||'north';
+    const x=item.x-building.x,z=item.z-building.z,hw=item.w/2,hz=item.d/2;
+    if(side==='south')return z-hz>-building.d/2+1.85||x-hw>1||x+hw<-1;
+    if(side==='east')return x+hw<building.w/2-1.85||z-hz>1||z+hz<-1;
+    if(side==='west')return x-hw>-building.w/2+1.85||z-hz>1||z+hz<-1;
+    return z+hz<building.d/2-1.85||x-hw>1||x+hw<-1;
+  }
+
+  function mainFloorFurniture(building,items){
+    const side=building.int.entrySide||'north',placed=[];
+    for(const item of items){
+      if(!item||item.k==='door')continue;
+      const sideways=side==='east'||side==='west';
+      const w=sideways?item.d:item.w,d=sideways?item.w:item.d;
+      if(w>building.w-.7||d>building.d-.7)continue;
+      let x=side==='south'?-item.x:side==='east'?item.z:side==='west'?-item.z:item.x;
+      let z=side==='south'?-item.z:side==='east'?-item.x:side==='west'?item.x:item.z;
+      x=Math.max(-building.w/2+.35+w/2,Math.min(building.w/2-.35-w/2,x));
+      z=Math.max(-building.d/2+.35+d/2,Math.min(building.d/2-.35-d/2,z));
+      const physical=Object.assign({},item,{x:building.x+x,z:building.z+z,w,d});
+      if(!entranceClear(physical,building))continue;
+      if(building.w>=6&&building.d>=6){
+        const annex=annexDoorPosition(building);
+        if(Math.abs(physical.x-annex.x)<(w+annex.w)/2+.65&&
+          Math.abs(physical.z-annex.z)<(d+annex.d)/2+.65)continue;
+      }
+      if(placed.some(other=>Math.abs(physical.x-other.x)<(w+other.w)/2+.25&&
+        Math.abs(physical.z-other.z)<(d+other.d)/2+.25))continue;
+      placed.push(physical);
+    }
+    return placed;
+  }
+
+  function annexDoorPosition(building){
+    const side=building.int.entrySide;
+    if(side==='south')return{x:building.x,z:building.z+building.d/2-.65,w:1.2,d:.7};
+    if(side==='east')return{x:building.x-building.w/2+.65,z:building.z,w:.7,d:1.2};
+    if(side==='west')return{x:building.x+building.w/2-.65,z:building.z,w:.7,d:1.2};
+    return{x:building.x,z:building.z-building.d/2+.65,w:1.2,d:.7};
+  }
+
+  function clearGeneratedContents(building){
+    const old=building._proceduralContents||[];
+    for(const list of [CO,MOBJ,ST]){
+      if(typeof list==='undefined')continue;
+      for(let i=list.length-1;i>=0;i--){
+        const item=list[i];
+        if(old.includes(item)||old.includes(item&&item.modelOwner))list.splice(i,1);
+      }
+    }
+    building._proceduralContents=[];
   }
 
   function ensureBuildingWallCollisions(building){
@@ -331,6 +417,7 @@ const PROC_WORLD=(()=>{
         building.int.schedule=category==='residencial'?[0,24]:category==='comercial'?[7,22]:category==='recreativa'?[10,28]:category==='institucional'?[8,18]:[6,20];
         building.int.entrySide=ent.sitePlan&&ent.sitePlan.entrySide||building.int.entrySide||'north';
         ensureBuildingWallCollisions(building);
+        clearGeneratedContents(building);
         if(!Array.isArray(building.int.st))building.int.st=[];
         building.int.st=building.int.st.filter(item=>item&&item.homeFloorId!==floorId);
         if(typeof ST!=='undefined'){
@@ -338,14 +425,11 @@ const PROC_WORLD=(()=>{
         }
         const interior=FLOORS[floorId];
         if(interior&&Array.isArray(interior.st)){
-          building.int.st=interior.st
-            .filter(item=>item&&item.k!=='door')
+          building.int.st=mainFloorFurniture(building,interior.st)
             .map((item,index)=>{
               const physical=Object.assign({},item,{
                 id:item.id||`proc_${bid}_${index+1}`,
-                x:building.x+item.x,
-                z:building.z+item.z,
-                b:building
+                 b:building,homeFloorId:floorId
               });
               if(physical.sol&&typeof CO!=='undefined'){
                 const rect=[
@@ -355,11 +439,23 @@ const PROC_WORLD=(()=>{
                 rect.modelOwner=physical;
                 physical._collisionRect=rect;
                 CO.push(rect);
+                 building._proceduralContents.push(rect);
                 if(typeof MOBJ!=='undefined')MOBJ.push(physical);
               }
               if(physical.o&&typeof ST!=='undefined')ST.push(physical);
+               building._proceduralContents.push(physical);
               return physical;
             });
+        }
+        if(building.w>=6&&building.d>=6){
+          const door=Object.assign({
+            k:'door',n:`Anexo · ${building.n}`,i:`Zona adicional de ${building.n}.`,
+            h:2,c:'#7f5539',sol:0,b:building,homeFloorId:floorId,
+            o:()=>[[`Entrar al anexo de ${building.n}`,()=>{enterFloor(floorId);return ''}]]
+          },annexDoorPosition(building));
+          building.int.st.push(door);
+          building._proceduralContents.push(door);
+          if(typeof ST!=='undefined')ST.push(door);
         }
         if(category==='residencial'){
           residences++;
@@ -416,7 +512,7 @@ const PROC_WORLD=(()=>{
   }
 
   function auditGenerated(buildingIds){
-    const missing=[],noAccess=[],noUtility=[],outOfDistrict=[],invalidFootprint=[];
+    const missing=[],noAccess=[],noUtility=[],outOfDistrict=[],invalidFootprint=[],invalidDoors=[],invalidFurniture=[],missingFloor=[];
     for(const bid of buildingIds){
       const ent=WSD.entities[bid];
       if(!ent){
@@ -427,13 +523,28 @@ const PROC_WORLD=(()=>{
       if(!ent.sitePlan||!ent.sitePlan.utility)noUtility.push(bid);
       if(!WSD.insideDistrict(ent.bounds,ent.district))outOfDistrict.push(bid);
       if(!ent.w||!ent.d||ent.w<=0||ent.d<=0)invalidFootprint.push(bid);
+      const b=ent.ref,side=b&&b.int&&b.int.entrySide;
+      const floorId=`proc_${String(bid).replace(/^proc_/,'')}`;
+      const doors=b&&b.int&&b.int.st?b.int.st.filter(item=>item.homeFloorId===floorId&&item.k==='door'):[];
+      const expected=b&&side&&annexDoorPosition(b);
+      const needsAnnex=b&&b.w>=6&&b.d>=6;
+      const exteriorAccess=b&&b.int&&b.int.st&&b.int.st.some(item=>item.homeFloorId===floorId&&item.outdoor);
+      if(!b||side!==(ent.sitePlan&&ent.sitePlan.entrySide)||b._wallEntrySide!==side||exteriorAccess||
+        (needsAnnex&&(doors.length!==1||Math.abs(doors[0].x-expected.x)>.01||Math.abs(doors[0].z-expected.z)>.01))||
+        (!needsAnnex&&doors.length))invalidDoors.push(bid);
+      const floor=FLOORS[floorId];
+      if(!floor)missingFloor.push(bid);
+      else if(Math.abs(floor.w-ent.w)>.01||Math.abs(floor.d-ent.d)>.01||
+        (b.int.st||[]).some(item=>item.homeFloorId===floorId&&item.k!=='door'&&
+          (Math.abs(item.x-b.x)+item.w/2>b.w/2-.3||Math.abs(item.z-b.z)+item.d/2>b.d/2-.3||
+            !entranceClear(item,b))))invalidFurniture.push(bid);
     }
-    const errors=[missing.length,noAccess.length,noUtility.length,outOfDistrict.length,invalidFootprint.length]
+    const errors=[missing.length,noAccess.length,noUtility.length,outOfDistrict.length,invalidFootprint.length,invalidDoors.length,invalidFurniture.length,missingFloor.length]
       .reduce((sum,count)=>sum+count,0);
     return{
       ok:errors===0,
       buildingsChecked:buildingIds.length,
-      missing,noAccess,noUtility,outOfDistrict,invalidFootprint
+      missing,noAccess,noUtility,outOfDistrict,invalidFootprint,invalidDoors,invalidFurniture,missingFloor
     };
   }
 
@@ -480,7 +591,11 @@ const PROC_WORLD=(()=>{
     WSD.INT.ensure();
 
     const allParcels=Object.values(WSD.parcels).filter(parcel=>!parcel.restricted&&parcel.status==='disponible');
-    const candidates=parcelOrder(allParcels.filter(parcel=>typeof WSD.parcelFrontage!=='function'||WSD.parcelFrontage(parcel)),random);
+    // The fixed game camera hides south-facing doors behind the building.
+    const candidates=parcelOrder(allParcels.filter(parcel=>{
+      const frontage=typeof WSD.parcelFrontage==='function'?WSD.parcelFrontage(parcel):null;
+      return frontage&&frontage.frontSide!=='south';
+    }),random);
     const jobs=makeCoverageJobs(random);
     TARGETS.forEach(template=>{
       for(let i=0;i<template.count;i++){

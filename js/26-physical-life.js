@@ -825,44 +825,54 @@ const PHYS={
     const ph=this.ensure();
     const bizList=this.getDeliveryBusinesses();
     const activeOrders=ph.foodOrders.filter(o=>!o.collected&&o.status!=='cancelado');
-    const html=`<div class="card"><h4><span>🛵 CeroEats · Pedidos a Domicilio</span><span>💵 $${S.m}</span></h4>`
-      +(activeOrders.length?activeOrders.map(o=>`<div style="padding:3px 0;border-bottom:1px solid var(--bd)"><b>#${esc(o.id)} · ${esc(o.bizName)}</b> — <b>${esc(o.status)}</b> (${Math.ceil(o.remainingMins)}m)</div>`).join(''):'<div style="color:var(--mut)">Sin pedidos activos.</div>')+`</div>`;
     const ops=[];
-    activeOrders.filter(o=>o.status==='en_puerta').forEach(o=>{
+    const ready=activeOrders.filter(o=>o.status==='en_puerta');
+    ready.forEach(o=>{
       ops.push([`📦 Recoger pedido en la puerta (#${o.id} · ${o.bizName})`,()=>{toast(this.collectFoodOrder(o.id).msg);this.openDeliveryApp();return ''}]);
     });
     bizList.forEach(b=>{
       ops.push([`${b.open?'🟢':'🔴'} ${b.name} (${b.foodType} · envío $${b.fee})`,()=>{
         if(!b.open)return `${b.name} está cerrado (${b.openH}:00–${b.closeH}:00).`;
         const homeId=(typeof upFloor!=='undefined'&&upFloor&&['cuarto_p2','casa_barrio','apto_ciudad'].includes(upFloor.id))?upFloor.id:(S.home&&S.home.ownBarrio?'casa_barrio':S.home&&S.home.ownApto?'apto_ciudad':'cuarto_p2');
-        show({n:`🛵 Menú · ${b.name}`,o:()=>[
+        const itemOps=[
           ...b.menu.map(id=>[`📍 Pedir aquí (${ITEMS[id].n} · $${ITEMS[id].c + b.fee})`,()=>{toast(this.placeFoodOrder(b.id,[id],'ubicacion_actual').msg);this.openDeliveryApp();return ''}]),
-          ...b.menu.map(id=>[`🏠 Pedir a mi vivienda (${ITEMS[id].n} · $${ITEMS[id].c + b.fee})`,()=>{toast(this.placeFoodOrder(b.id,[id],homeId).msg);this.openDeliveryApp();return ''}]),
-          ['← Volver a CeroEats',()=>{this.openDeliveryApp();return ''}]
-        ]},`Elige si quieres recibir tu pedido de ${b.name} en tu ubicación actual o en la puerta de tu vivienda.`);
+          ...b.menu.map(id=>[`🏠 Pedir a mi vivienda (${ITEMS[id].n} · $${ITEMS[id].c + b.fee})`,()=>{toast(this.placeFoodOrder(b.id,[id],homeId).msg);this.openDeliveryApp();return ''}])
+        ];
+        const menuHtml=`<div class="app-hero eats-hero"><small>MENÚ · ${esc(b.name)}</small><strong>${esc(b.foodType)}</strong><span>Elige qué pedir y dónde recibirlo.</span></div>`
+          +b.menu.map((id,i)=>`<div class="food-item"><div><strong>${esc(ITEMS[id].n)}</strong><small>Precio con envío: $${ITEMS[id].c+b.fee}</small></div><button type="button" onclick="phoneRunAction(${i})">📍 Aquí</button><button type="button" onclick="phoneRunAction(${i+b.menu.length})">🏠 Casa</button></div>`).join('');
+        show({n:b.name,phone:1,phoneInline:1,o:()=>itemOps},`Menú de ${b.name}`,menuHtml);
         return '';
       }]);
     });
-    ops.push(['🛵 Trabajar como Repartidor Independiente (+$30+propina)',()=>this.workAsCourier('independiente').msg]);
-    ops.push(['📦 Trabajar como Repartidor de Paquetes (pago a banco)',()=>this.workAsCourier('paquetes').msg]);
-    ops.push(['← Volver al Teléfono',()=>{menu();return ''}]);
-    show({n:'🛵 CeroEats · Delivery',phone:1,o:()=>ops},'Pide comida a establecimientos reales de Isla Cero o acepta rutas como repartidor.',html);
+    ops.push(['🛵 Trabajar como Repartidor Independiente (+$30+propina)',()=>{toast(this.workAsCourier('independiente').msg);this.openDeliveryApp();return ''}]);
+    ops.push(['📦 Trabajar como Repartidor de Paquetes (pago a banco)',()=>{toast(this.workAsCourier('paquetes').msg);this.openDeliveryApp();return ''}]);
+    const html=`<div class="app-hero eats-hero"><small>COMIDA EN LA ISLA</small><strong>¿Qué se come hoy?</strong><span>Haz tu pedido o acepta una ruta de reparto.</span></div>`
+      +`<div class="app-stat-row"><span>💵 Disponible <b>$${S.m}</b></span><span>🛵 Pedidos <b>${activeOrders.length}</b></span></div>`
+      +`<div class="id-section-title">Tus pedidos</div>`
+      +(activeOrders.length?activeOrders.map(o=>{const idx=ready.indexOf(o);return `<div class="app-order"><span>🥡</span><div><strong>${esc(o.bizName)}</strong><small>#${esc(o.id)} · ${esc(o.status)} · ${Math.ceil(o.remainingMins)} min</small></div>${idx>=0?`<button type="button" onclick="phoneRunAction(${idx})">Recoger</button>`:''}</div>`}).join(''):'<div class="app-empty">Sin pedidos activos. Elige un local para empezar.</div>')
+      +`<div class="id-section-title">Locales <span>${bizList.filter(b=>b.open).length} abiertos</span></div>`
+      +bizList.map((b,i)=>`<button class="app-restaurant" type="button" onclick="phoneRunAction(${ready.length+i})"><span>🍽️</span><div><strong>${esc(b.name)}</strong><small>${esc(b.foodType)} · Envío $${b.fee}</small></div><b class="${b.open?'open':''}">${b.open?'Abierto':'Cerrado'}</b></button>`).join('')
+      +`<div class="id-section-title">Trabajar como repartidor</div><div class="app-work-actions"><button type="button" onclick="phoneRunAction(${ready.length+bizList.length})">🛵 Reparto local</button><button type="button" onclick="phoneRunAction(${ready.length+bizList.length+1})">📦 Paquetería</button></div>`;
+    show({n:'CeroEats',phone:1,phoneInline:1,o:()=>ops},'Comida y entregas en Isla Cero.',html);
   },
 
   openOnlineShopApp(){
     const ph=this.ensure();
     const pending=ph.onlineOrders.filter(o=>!o.delivered&&o.status!=='cancelado');
-    const html=`<div class="card"><h4><span>📦 CeroShop · Tienda en Línea</span><span>Banco $${S.banks.cero||0} · Cash $${S.m}</span></h4>`
-      +(pending.length?pending.map(o=>`<div style="padding:3px 0;border-bottom:1px solid var(--bd)"><b>#${esc(o.id)} · ${esc(o.name)}</b> — <b>${esc(o.status)}</b> (Día ${o.etaDay})</div>`).join(''):'<div style="color:var(--mut)">Sin paquetes en camino.</div>')+`</div>`;
     const ops=[];
-    pending.filter(o=>o.status==='en_reparto'||(S.d||1)>=o.etaDay).forEach(o=>{
+    const ready=pending.filter(o=>o.status==='en_reparto'||(S.d||1)>=o.etaDay);
+    ready.forEach(o=>{
       ops.push([`✅ Recibir paquete en puerta: ${o.name} (#${o.id})`,()=>{toast(this.receiveOnlinePackage(o.id).msg);this.openOnlineShopApp();return ''}]);
     });
     ONLINE_CATALOG.forEach(c=>{
       ops.push([`🛒 ${c.name} — $${c.price} (+$12 envío · ${c.minDays}-${c.maxDays}d)`,()=>{toast(this.placeOnlineOrder(c.id).msg);this.openOnlineShopApp();return ''}]);
     });
-    ops.push(['← Volver al Teléfono',()=>{menu();return ''}]);
-    show({n:'📦 CeroShop · Compras Online',phone:1,o:()=>ops},'Compras por internet con envío logístico de varios días de juego.',html);
+    const html=`<div class="app-hero shop-hero"><small>TIENDA EN LÍNEA</small><strong>Lo que necesitas, hasta tu puerta.</strong><span>Consulta el catálogo y sigue tus entregas.</span></div>`
+      +`<div class="app-stat-row"><span>💳 Banco de Cero <b>$${S.banks.cero||0}</b></span><span>💵 Efectivo <b>$${S.m}</b></span></div>`
+      +`<div class="id-section-title">Mis pedidos <span>${pending.length} en camino</span></div>`
+      +(pending.length?pending.map(o=>{const idx=ready.indexOf(o);return `<div class="app-order"><span>📦</span><div><strong>${esc(o.name)}</strong><small>#${esc(o.id)} · ${esc(o.status)} · Entrega día ${o.etaDay}</small></div>${idx>=0?`<button type="button" onclick="phoneRunAction(${idx})">Recibir</button>`:''}</div>`}).join(''):'<div class="app-empty">Todavía no tienes paquetes en camino.</div>')
+      +`<div class="id-section-title">Catálogo <span>${ONLINE_CATALOG.length} artículos</span></div><div class="app-product-grid">${ONLINE_CATALOG.map((c,i)=>`<button type="button" onclick="phoneRunAction(${ready.length+i})"><span>📦</span><strong>${esc(c.name)}</strong><b>$${c.price}</b><small>Envío $12 · ${c.minDays}–${c.maxDays} días</small></button>`).join('')}</div>`;
+    show({n:'CeroShop',phone:1,phoneInline:1,o:()=>ops},'Compras con entrega en Isla Cero.',html);
   },
 
   // =========================================================================
@@ -1383,15 +1393,12 @@ const PHYS={
   openAgendaApp(){
     const items=this.getAgenda();
     const hh=Math.floor((S.t||420)/60),mm=Math.floor((S.t||420)%60);
-    const html=`<div class="card"><h4><span>📅 Agenda y Horarios · Día ${S.d} (${typeof dayN==='function'?dayN():''})</span><span>${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}</span></h4>`
-      +(items.length?items.map(it=>`<div style="padding:4px 0;border-bottom:1px solid var(--bd)"><div style="display:flex;justify-content:space-between"><b>${esc(it.title)}</b><small style="color:var(--ac)">${esc(it.time)}</small></div><div style="font-size:11px;color:var(--mut)">${esc(it.detail)}</div></div>`).join(''):'<div style="color:var(--mut)">Sin pendientes urgentes hoy. ¡Día libre en Isla Cero!</div>')+`</div>`;
-    const ops=[
-      ['💳 Gestionar Préstamos y Deudas',()=>{this.openLoansDlg();return ''}],
-      ['📦 Ver Pedidos CeroShop',()=>{this.openOnlineShopApp();return ''}],
-      ['🛵 Ver Pedidos CeroEats',()=>{this.openDeliveryApp();return ''}],
-      ['← Volver al Teléfono',()=>{menu();return ''}]
-    ];
-    show({n:'📅 Agenda y Calendario',phone:1,o:()=>ops},'Tus horarios de trabajo, cursos, misiones, pagos y entregas en un solo lugar.',html);
+    const today=items.filter(it=>(it.day||S.d)<=S.d),later=items.filter(it=>(it.day||S.d)>S.d);
+    const rows=list=>list.map(it=>`<div class="agenda-item"><span class="agenda-dot"></span><div><small>${esc(it.time)}</small><strong>${esc(it.title)}</strong><span>${esc(it.detail)}</span></div></div>`).join('');
+    const html=`<div class="agenda-hero"><small>${typeof dayN==='function'?dayN():''} · DÍA ${S.d}</small><strong>${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}</strong><span>${today.length?`${today.length} pendiente${today.length===1?'':'s'} para hoy`:'Tu día está libre por ahora'}</span></div>`
+      +`<div class="id-section-title">Hoy</div>${today.length?rows(today):'<div class="app-empty">Sin tareas ni vencimientos para hoy.</div>'}`
+      +`<div class="id-section-title">Próximamente</div>${later.length?rows(later):'<div class="app-empty">No hay eventos próximos registrados.</div>'}`;
+    show({n:'Agenda',phone:1,o:()=>[]},'Tus horarios, pagos y entregas.',html);
   },
 
   openLoansDlg(){
@@ -1402,20 +1409,25 @@ const PHYS={
     }
     const active=(ph.loans||[]).filter(l=>l.status==='activo'||l.status==='mora');
     const offers=this.loanOffers();
-    const html=`<div class="card"><h4><span>💳 Préstamos Legales y de Barrio</span><span>Score: ${ph.creditScore||620}</span></h4>`
-      +`<div style="font-size:11.5px;margin-bottom:5px">Deuda total actual: <b>$${this.totalDebt()}</b> · Efectivo: <b>$${S.m}</b> · Banco: <b>$${S.bank||0}</b></div>`
-      +(active.length?active.map(l=>`<div style="padding:3px 0;border-bottom:1px solid var(--bd)"><b>${esc(l.lender)}</b> (${esc(l.status)}) — Restan <b>$${l.remaining}</b> · Vence Día ${l.dueDay}</div>`).join(''):'<div style="color:var(--ok);font-size:11.5px">✅ Sin préstamos activos.</div>')+`</div>`;
     const ops=[];
+    const loanCards=[];
     active.forEach(l=>{
+      const payIndex=ops.length;
       ops.push([`💵 Pagar total $${l.remaining} a ${l.lender}`,()=>{if(cur&&cur.phone&&!useData(3))return '📵 Sin datos o conexión (se requieren 3 MB): no se realizó el pago.';toast(this.payLoan(l.id,l.remaining).msg);this.openLoansDlg();return ''}]);
-      if(l.remaining>50)ops.push([`💵 Abonar $50 a ${l.lender}`,()=>{if(cur&&cur.phone&&!useData(3))return '📵 Sin datos o conexión (se requieren 3 MB): no se realizó el abono.';toast(this.payLoan(l.id,50).msg);this.openLoansDlg();return ''}]);
+      let partIndex=-1;
+      if(l.remaining>50){partIndex=ops.length;ops.push([`💵 Abonar $50 a ${l.lender}`,()=>{if(cur&&cur.phone&&!useData(3))return '📵 Sin datos o conexión (se requieren 3 MB): no se realizó el abono.';toast(this.payLoan(l.id,50).msg);this.openLoansDlg();return ''}])}
+      loanCards.push(`<div class="loan-card"><div><small>${esc(l.status)} · Vence día ${l.dueDay}</small><strong>${esc(l.lender)}</strong><b>$${l.remaining} pendiente</b></div><div class="loan-actions"><button type="button" onclick="phoneRunAction(${payIndex})">Pagar todo</button>${partIndex>=0?`<button type="button" onclick="phoneRunAction(${partIndex})">Abonar $50</button>`:''}</div></div>`);
     });
+    const offerCards=[];
     offers.forEach(o=>{
+      const idx=ops.length;
       ops.push([`${o.kind==='legal'?'🏦':'🕶️'} Solicitar $${o.amount} · ${o.lender} (${Math.round(o.rate*100)}% · ${o.days}d)`,()=>{if(cur&&cur.phone&&!useData(3))return '📵 Sin datos o conexión (se requieren 3 MB): no se envió la solicitud.';toast(this.takeLoan(o.id).msg);this.openLoansDlg();return ''}]);
+      offerCards.push(`<div class="loan-card"><div><small>${o.kind==='legal'?'CRÉDITO FORMAL':'CRÉDITO DE BARRIO'}</small><strong>${esc(o.lender)}</strong><b>$${o.amount} · ${Math.round(o.rate*100)}% · ${o.days} días</b></div><button type="button" onclick="phoneRunAction(${idx})">Solicitar</button></div>`);
     });
-    ops.push(['📅 Ver vencimientos en Agenda',()=>{this.openAgendaApp();return ''}]);
-    ops.push(['← Volver al Teléfono',()=>{menu();return ''}]);
-    show({n:'💳 Centro de Préstamos',phone:1,o:()=>ops},'Toma préstamos legales (Banco/Cooperativa con interés bajo e historial) o de barrio (efectivo rápido, alto riesgo).',html);
+    const html=`<div class="loan-hero"><small>PUNTUACIÓN CREDITICIA · ${ph.creditScore||620}</small><strong>$${this.totalDebt()}</strong><span>Deuda pendiente</span></div>`
+      +`<div class="id-section-title">Mis préstamos <span>${active.length} activos</span></div>${loanCards.length?loanCards.join(''):'<div class="app-empty">No tienes préstamos activos.</div>'}`
+      +`<div class="id-section-title">Ofertas disponibles</div>${offerCards.length?offerCards.join(''):'<div class="app-empty">No hay ofertas para tu perfil en este momento.</div>'}`;
+    show({n:'Préstamos',phone:1,phoneInline:1,o:()=>ops},'Tus préstamos y ofertas.',html);
   },
 
   // =========================================================================

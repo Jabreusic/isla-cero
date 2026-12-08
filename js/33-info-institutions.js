@@ -309,8 +309,9 @@ var INFO_GOV={
     if(S.biz&&S.biz.type){
       ops.push(['🏪 Consultar Inventario Privado de Tu Negocio',()=>{if(cur&&cur.phone&&!useData(3))return '📵 Sin datos o conexión (se requieren 3 MB): no se consultó el inventario.';const r=this.queryShopInventory('Jugador','mybiz');toast(`Tu negocio: stock ${r.stock}, caja $${r.cash}`);return ''}]);
     }
-    ops.push(['← Volver al Teléfono',()=>{menu();return ''},'cls']);
-    show({n:'🏛️ Servicios Públicos · CERO-TEL',phone:1,o:()=>ops},'Información pública ciudadana y reportes de servicio. Los datos internos solo son accesibles desde terminales autorizadas.',html);
+    const actions=`<div class="id-section-title">Reportar un problema</div><div class="service-report-actions">${ops.slice(0,3).map((op,i)=>`<button type="button" onclick="phoneRunAction(${i})">${esc(op[0])}</button>`).join('')}</div>`
+      +(ops.length>3?`<div class="id-section-title">Tus accesos</div><div class="web-links">${ops.slice(3).map((op,i)=>`<button type="button" onclick="phoneRunAction(${i+3})">${esc(op[0])}<span>›</span></button>`).join('')}</div>`:'');
+    show({n:'Servicios',phone:1,phoneInline:1,o:()=>ops},'Avisos y reportes ciudadanos.',html+actions);
   },
 
   openTerminalDlg(orgId){

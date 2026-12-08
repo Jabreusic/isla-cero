@@ -2,15 +2,18 @@
 const WORLD_ACTIVITY={
   nearRadius:30,
   mediumRadius:70,
+  farRadius:160,
   collisionRadius:52,
   mediumInterval:.12,
   backgroundInterval:.24,
+  farInterval:1.2,
+  veryFarInterval:6,
   _steps:new WeakMap(),
+  _simulationSteps:new WeakMap(),
 
   isCritical(npc){
     const goal=npc&&npc.L&&npc.L.gl;
     return !!(npc&&(npc===cur||npc===riding||
-      typeof NP!=='undefined'&&NP.includes(npc)||
       npc.errand||npc.publicServiceAssignment||npc.transportAssignment||
       goal&&(goal.tx===pl||goal.act==='chase')));
   },
@@ -27,12 +30,15 @@ const WORLD_ACTIVITY={
     const x=npc.px!==undefined?npc.px:npc.x;
     const z=npc.pz!==undefined?npc.pz:npc.z;
     const dx=x-pl.x,dz=z-pl.z,d2=dx*dx+dz*dz;
-    const state=this._steps.get(npc);
+    const state=this._steps.get(npc)||this._simulationSteps.get(npc);
     if(state&&state.tier==='full'&&d2<=36*36)return'full';
     if(state&&(state.tier==='full'||state.tier==='medium')&&d2<=76*76)return'medium';
+    if(state&&state.tier==='far'&&d2<=166*166)return'far';
+    if(state&&state.tier==='veryFar'&&d2>144*144)return'veryFar';
     if(d2<=this.nearRadius*this.nearRadius)return'full';
     if(d2<=this.mediumRadius*this.mediumRadius)return'medium';
-    return'background';
+    if(d2<=this.farRadius*this.farRadius)return'far';
+    return'veryFar';
   },
 
   navigationDt(npc,dt){
@@ -54,16 +60,42 @@ const WORLD_ACTIVITY={
       state.elapsed=0;
     }
     state.elapsed+=dt;
-    const interval=tier==='medium'?this.mediumInterval:this.backgroundInterval;
+    const interval=tier==='medium'?this.mediumInterval:
+      tier==='far'?this.farInterval:
+      tier==='veryFar'?this.veryFarInterval:this.backgroundInterval;
     if(state.elapsed<interval)return 0;
     const elapsed=state.elapsed;
     state.elapsed=0;
     return elapsed;
   },
 
+  simulationStep(npc,dt){
+    let state=this._simulationSteps.get(npc);
+    if(!state){
+      state={tier:'',elapsed:0};
+      this._simulationSteps.set(npc,state);
+    }
+
+    const tier=this.tierFor(npc);
+    if(state.tier!==tier){
+      state.tier=tier;
+      state.elapsed=0;
+    }
+    if(tier==='full')return{tier,dt,detailed:true};
+
+    state.elapsed+=dt;
+    const interval=tier==='medium'?this.mediumInterval:
+      tier==='far'?this.farInterval:this.veryFarInterval;
+    if(state.elapsed<interval)return null;
+    const elapsed=state.elapsed;
+    state.elapsed=0;
+    return{tier,dt:elapsed,detailed:tier==='medium'};
+  },
+
   routeInterval(npc){
     const tier=this.tierFor(npc);
-    return tier==='full'?.18:tier==='medium'?.26:.42;
+    return tier==='full'?.18:tier==='medium'?.26:
+      tier==='far'?1.2:6;
   },
 
   collisionRelevant(npc){
