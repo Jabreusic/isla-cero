@@ -82,8 +82,12 @@ var NPC_MIND={
       {id:'ducha',n:'Baño público',district:'barrio',cost:0}
     ],
     lavanderia:[
-      {id:'lavanderia_barrio',n:'Lavandería Autoservicio Barrio Sur',district:'barrio',cost:5},
-      {id:'lavanderia_ciudad',n:'Lavandería Autoservicio Central',district:'ciudad',cost:5}
+      {id:'ducha',n:'Lavadora de la Ducha pública',district:'barrio',cost:5,laundry:true},
+      {id:'clinica',n:'Lavadora de la Clínica Consorcio Cero',district:'ciudad',cost:5,laundry:true},
+      {id:'dispensario',n:'Lavadora del Dispensario Obrero',district:'puerto',cost:5,laundry:true},
+      {id:'hotel',n:'Lavadora del Hotel Sol Dorado',district:'playa',cost:5,laundry:true},
+      {id:'lavanderia_bahia_norte',n:'Lavandería Bahía Esmeralda',district:'bahia_norte',cost:5,laundry:true},
+      {id:'lavanderia_parque_ind_sur',n:'Lavandería Parque Industrial Sur',district:'parque_ind_sur',cost:5,laundry:true}
     ],
     ocio:[
       {id:'rosa',n:'Colmado de Rosa',district:'barrio',cost:0},
@@ -246,10 +250,10 @@ var NPC_MIND={
     let candidates=list.filter(place=>(known.has(place.id)||place.district===district)
       &&(category!=='higiene'||place.id==='ducha'&&!this.hasBadMemoryOf(mind,place.id))
       &&(category!=='sanitario'||place.id==='ducha')
-      &&(category!=='lavanderia'||place.id.indexOf('lavanderia_')===0));
+      &&(category!=='lavanderia'||place.laundry));
     if(!candidates.length)candidates=list.filter(place=>(category!=='higiene'||place.id==='ducha'&&!this.hasBadMemoryOf(mind,place.id))
       &&(category!=='sanitario'||place.id==='ducha')
-      &&(category!=='lavanderia'||place.id.indexOf('lavanderia_')===0));
+      &&(category!=='lavanderia'||place.laundry));
     const resolved=candidates.map(place=>{
       const building=B.find(b=>b.int&&b.int.id===place.id);
       if(!building)return null;
@@ -259,11 +263,15 @@ var NPC_MIND={
       if(category==='comida'&&this.hasBadMemoryOf(mind,place.id))return null;
       if(Number.isFinite(npc.L.m)&&place.cost>npc.L.m&&category!=='higiene'&&!(category==='comida'&&npc.L.d<200))return null;
       const counter=(building.int.st||[]).find(item=>item&&item.seller&&['counter','grille','desk'].includes(item.k));
+      const fixture=category==='lavanderia'
+        ?(building.int.st||[]).find(item=>item&&item.k==='washer')
+        :null;
+      if(category==='lavanderia'&&!fixture)return null;
       return {
-        x:counter?counter.x:building.x,
-        z:building.z+building.d/2+1.6,
+        x:fixture?fixture.x:counter?counter.x:building.x,
+        z:fixture?fixture.z:building.z+building.d/2+1.6,
         placeId:place.id,placeName:place.n,shopId:place.shopId||'',cost:place.cost||0,
-        building,counterName:counter&&counter.n||'',counterId:counter&&counter.k||''
+        building,fixture,counterName:counter&&counter.n||'',counterId:counter&&counter.k||''
       };
     }).filter(Boolean);
     if(category==='ocio'&&typeof ST!=='undefined'&&Array.isArray(ST)){

@@ -811,7 +811,7 @@ const CARIB = (() => {
     const c = ensure();
     if (!upFloor) {
       for (const bin of c.trash.bins) {
-        if (Math.hypot(bin.x - pl.x, bin.z - pl.z) < 2.1) {
+        if (!buildingOccludesSegment(pl.x, pl.z, bin.x, bin.z) && Math.hypot(bin.x - pl.x, bin.z - pl.z) < 2.1) {
           return {
             _trashBin: bin, x: bin.x, z: bin.z, n: `🗑️ ${bin.n}`,
             pieChip: `🗑️ Basura: ${Math.round(bin.fill)}%${bin.fill >= 80 ? ' · 🪰 Desbordado' : ''}`,
@@ -821,7 +821,7 @@ const CARIB = (() => {
       }
       if (typeof TR !== 'undefined') {
         for (const v of TR) {
-          if ((v.guagua || v.concho) && Math.hypot(v.x - pl.x, v.z - pl.z) < 3.6) {
+          if ((v.guagua || v.concho) && !buildingOccludesSegment(pl.x, pl.z, v.x, v.z) && Math.hypot(v.x - pl.x, v.z - pl.z) < 3.6) {
             const u = UNIONS[v.union] || UNIONS.ruta_sur;
             return {
               _transit: v, x: v.x, z: v.z, n: v.n,
@@ -829,7 +829,7 @@ const CARIB = (() => {
               o: () => transitOpts(v)
             };
           }
-          if (v.supplier && Math.hypot(v.x - pl.x, v.z - pl.z) < 4.2) {
+          if (v.supplier && !buildingOccludesSegment(pl.x, pl.z, v.x, v.z) && Math.hypot(v.x - pl.x, v.z - pl.z) < 4.2) {
             return {
               _supplier: v, x: v.x, z: v.z, n: v.n,
               pieChip: '📦 Reparto Matutino (05:00–08:30)',
@@ -842,10 +842,10 @@ const CARIB = (() => {
     return null;
   }
 
-  function drawWorldExtras(L, P, vis) {
+  function drawWorldExtras(L, P, vis, blocked) {
     const c = ensure();
     for (const bin of c.trash.bins) {
-      if (!vis(bin.x, bin.z)) continue;
+      if (!vis(bin.x, bin.z) || blocked(bin.x, bin.z)) continue;
       L.push([bin.z + .1, () => {
         const g = P(bin.x, bin.z); if (!g || g[2] < 2) return;
         const x = g[0], y = g[1], s = g[2];

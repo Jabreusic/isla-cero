@@ -25,6 +25,31 @@ const PERSONAL_CARE={
     if(typeof ST!=='undefined')ST.push(toilet);
   },
 
+  laundryFixture(x,z){
+    return{
+      k:'washer',n:'Lavadora autoservicio',i:'Cada ciclo requiere un Jabón; agua y electricidad incluidas.',
+      x,z,w:1.6,d:1.1,h:1.2,c:'#38bdf8',sol:1,
+      o:()=>[
+        ['🧺 Lavar ropa actual ($5 + 1 jabón · 35 min)',()=>this.openLaundry(5)],
+        [`🧼 Comprar Jabón ($${p(ITEMS.jabon.c)})`,()=>buyItem('jabon')]
+      ]
+    };
+  },
+
+  installLaundryFixture(building,x,z){
+    if(!building||!building.int||!Array.isArray(building.int.st)
+      ||building.int.st.some(item=>item&&item.k==='washer'))return;
+    const washer=this.laundryFixture(x,z);
+    washer.b=building;
+    const rect=[x-washer.w/2,z-washer.d/2,x+washer.w/2,z+washer.d/2];
+    rect.modelOwner=washer;
+    washer._collisionRect=rect;
+    building.int.st.push(washer);
+    if(typeof CO!=='undefined')CO.push(rect);
+    if(typeof MOBJ!=='undefined')MOBJ.push(washer);
+    if(typeof ST!=='undefined')ST.push(washer);
+  },
+
   installHomeToilets(){
     if(typeof FLOORS==='undefined')return;
     const npcHomes=new Set(typeof NPC_SETTLEMENTS!=='undefined'
@@ -50,13 +75,13 @@ const PERSONAL_CARE={
     });
   },
 
-  createLocalBusiness(id,name,district,x,z,color,fixture){
+  createLocalBusiness(id,name,district,x,z,color,fixture,options){
     if(B.some(building=>building&&building.int&&building.int.id===id))return;
-    const w=7,d=5.5,h=3.8;
+    const config=options||{},w=config.w||7,d=config.d||5.5,h=config.h||3.8;
     const item=Object.assign({},fixture,{x,z});
     const result=WSD.requestBuild({
       id,name,info:'Servicio local abierto al público.',x,z,district,w,d,h,color,category:'comercial',
-      subcategory:'servicios_personales',autoRelocate:false,
+      subcategory:'servicios_personales',parcelId:config.parcelId,autoRelocate:false,
       int:{id,fl:'tile',wc:'#f8fafc',dw:1.9,st:[item]}
     });
     if(!result.ok){
@@ -70,9 +95,9 @@ const PERSONAL_CARE={
 
   openLaundry(cost){
     if(S.m<cost)return`Necesitas $${cost} para iniciar la lavadora.`;
+    if(!S.inv.includes('jabon'))return'Necesitas un Jabón para lavar la ropa. Compra uno en la lavadora autoservicio.';
     S.m-=cost;
-    advanceGameMinutes(35,'wash');
-    const result=washClothes();
+    const result=washClothes(35);
     return`${result} Ciclo autoservicio completado por $${cost}.`;
   },
 
@@ -96,13 +121,16 @@ const PERSONAL_CARE={
     this.installToilet(restroom);
     this.installHomeToilets();
 
-    const laundryFixture={
-      k:'washer',n:'Lavadora autoservicio',i:'Ciclo de lavado y centrifugado; agua, jabón y electricidad incluidos.',
-      w:1.6,d:1.1,h:1.2,c:'#38bdf8',sol:1,
-      o:()=>[['🧺 Lavar ropa actual ($5 · 35 min)',()=>this.openLaundry(5)]]
-    };
-    this.createLocalBusiness('lavanderia_barrio','Lavandería Autoservicio Barrio Sur','barrio',18,11,'#38bdf8',laundryFixture);
-    this.createLocalBusiness('lavanderia_ciudad','Lavandería Autoservicio Central','ciudad',34,-48,'#0ea5e9',laundryFixture);
+    this.installLaundryFixture(B.find(building=>building&&building.int&&building.int.id==='ducha'),15,11.8);
+    this.installLaundryFixture(B.find(building=>building&&building.int&&building.int.id==='clinica'),27.5,-63.5);
+    this.installLaundryFixture(B.find(building=>building&&building.int&&building.int.id==='dispensario'),85,13);
+    this.installLaundryFixture(B.find(building=>building&&building.int&&building.int.id==='hotel'),57.5,-87.5);
+    const laundry=this.laundryFixture(43,-184);
+    this.createLocalBusiness('lavanderia_bahia_norte','Lavandería Bahía Esmeralda','bahia_norte',43,-184,'#38bdf8',laundry,
+      {w:6,d:4,h:3.2,parcelId:'bahia_norte_p002'});
+    const industrialLaundry=this.laundryFixture(43,48);
+    this.createLocalBusiness('lavanderia_parque_ind_sur','Lavandería Parque Industrial Sur','parque_ind_sur',43,48,'#0ea5e9',industrialLaundry,
+      {w:6,d:4,h:3.2,parcelId:'parque_ind_sur_p002'});
 
     const salonFixture={
       k:'desk',n:'Estación de Belleza',i:'Cuidado facial, lavado, corte y peinado.',

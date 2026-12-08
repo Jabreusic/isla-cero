@@ -215,7 +215,7 @@ ctx.beginPath();ctx.roundRect?ctx.roundRect(-.58*u,hy2-.18*u,1.16*u,1.6*u+hb,.18
 }
 function headBack(u,L,hy2,R,hb){const hc=L.hc;if(L.hs==='afro')drawAfro(u,hc,hy2,R,hb,true);
 ctx.fillStyle=L.sk;for(const sx of[-1,1]){ctx.beginPath();ctx.arc(sx*R,hy2,.12*u,0,7);ctx.fill();ctx.stroke()}ctx.beginPath();ctx.arc(0,hy2,R,0,7);ctx.fill();ctx.stroke();
-if(L.hs!=='bald'){ctx.fillStyle=hc;ctx.beginPath();ctx.arc(0,hy2,R*1.04,0,7);ctx.fill();ctx.stroke();ctx.fillStyle='rgba(255,255,255,.14)';ctx.beginPath();ctx.arc(-R*.25,hy2-R*.35,R*.32,0,7);ctx.fill()}else{ctx.fillStyle='rgba(255,255,255,.35)';ctx.beginPath();ctx.ellipse(-.18*u,hy2-.35*u,.14*u,.08*u,-.3,0,7);ctx.fill()}
+if(L.hs!=='bald'&&L.hs!=='afro'){ctx.fillStyle=hc;ctx.beginPath();ctx.arc(0,hy2,R*1.04,0,7);ctx.fill();ctx.stroke();ctx.fillStyle='rgba(255,255,255,.14)';ctx.beginPath();ctx.arc(-R*.25,hy2-R*.35,R*.32,0,7);ctx.fill()}else if(L.hs==='bald'){ctx.fillStyle='rgba(255,255,255,.35)';ctx.beginPath();ctx.ellipse(-.18*u,hy2-.35*u,.14*u,.08*u,-.3,0,7);ctx.fill()}
 if(L.hs==='bun'){ctx.fillStyle=hc;ctx.beginPath();ctx.arc(0,hy2-R*.6+hb,.26*u,0,7);ctx.fill();ctx.stroke()}
 if(L.hs==='mohawk'){ctx.fillStyle=hc;for(let i=-1;i<=1;i++){ctx.beginPath();ctx.moveTo(i*.15*u-.1*u,hy2-R*.9);ctx.lineTo(i*.15*u,hy2-R-.44*u-(i===0?.12*u:0)+hb);ctx.lineTo(i*.15*u+.1*u,hy2-R*.9);ctx.closePath();ctx.fill();ctx.stroke()}}
 if(L.hs==='braids')for(const sx of[-1,1]){ctx.fillStyle=hc;ctx.fillRect(sx*.2*u-.08*u,hy2,.16*u,.98*u+hb);ctx.strokeRect(sx*.2*u-.08*u,hy2,.16*u,.98*u+hb);ctx.fillStyle='#ffbe0b';ctx.fillRect(sx*.2*u-.08*u,hy2+.86*u+hb,.16*u,.12*u)}
@@ -566,7 +566,7 @@ const ah=rx*h1+rz*h2,cr=rx*h2-rz*h1;if(ah>0&&ah<6&&Math.abs(cr)<1.4&&!(o.dg>tm))
 let HMN=[],lastD=0;
 function humans(){return NP.concat(AM).filter(o=>o.L)}
 function HUM(){return humans().filter(o=>o.vis).map(o=>{const q=pp(o);return{x:q[0],z:q[1]}})}
-function initLife(){NP.concat(AM).forEach(o=>{if(o.t==='dog')return;const p=pp(o),di=distAt(p[0],p[1]),isRich=di==='ciudad'||di==='playa'||/Turista|Lic\.|Ejecutiva|Mikey/i.test(o.n);
+function initLife(){NP.concat(AM).forEach(o=>{if(o.t==='dog')return;const stand=o.clerk&&shopkeeperCounterPosition(o);if(stand){if(o.px!==undefined){o.px=stand.x;o.pz=stand.z}else{o.x=stand.x;o.z=stand.z}}const p=pp(o),di=distAt(p[0],p[1]),isRich=di==='ciudad'||di==='playa'||/Turista|Lic\.|Ejecutiva|Mikey/i.test(o.n);
   if(isRich){o.rich=1;const pool=['celular','reloj','perfume','cadena','tablet'];o.pkt={cash:Math.round(45+Math.random()*85),items:[pool[Math.random()*pool.length|0],...(/Turista|Vargas/i.test(o.n)?['joya']:[])]}}
   else if(di==='puerto'){const pool=['cartera','licor','celular','reloj'];o.pkt={cash:Math.round(25+Math.random()*40),items:[pool[Math.random()*pool.length|0]]}}
   else{const pool=['cartera','licor','perfume'];o.pkt={cash:Math.round(12+Math.random()*30),items:[pool[Math.random()*pool.length|0]]}}
@@ -1368,13 +1368,13 @@ ctx.rotate(view==='s'?P.rot:P.rot*.35);ctx.translate((view==='s'?P.dx:0)*u,-P.dy
 const isPl=k===9,wd=isPl&&S.wardrobe?S.wardrobe:null;
 const sk=L.sk,slC=(wd&&(!wd.topOn||L.ot==='tank'))?sk:c,pt=(wd&&!wd.pantsOn)?sk:(L.pt||'#33415c'),shC=(wd&&!wd.shoesOn)?null:(L.sh||'#f8fafc');
 const drawUnderwear=()=>{if(!wd||wd.pantsOn)return;ctx.fillStyle=wd.underwearCol||'#f8fafc';ctx.fillRect(-.32*u,-.56*u,.64*u,.22*u);ctx.strokeRect(-.32*u,-.56*u,.64*u,.22*u);ctx.fillStyle='#1e293b';ctx.fillRect(-.32*u,-.56*u,.64*u,.055*u)};
-if(L.hs==='long')drawLongHairBehind(u,L,k,sp,P.hr);
+if(L.hs==='long'&&view!=='b')drawLongHairBehind(u,L,k,sp,P.hr);
 if(view==='f'||view==='b'){
   const sw=act==='run'?Math.sin(tm*15.5+k):act==='walk'?Math.sin(tm*9.2+k):act==='tired'&&w?Math.sin(tm*5.5+k)*.5:0;
   limbF(u,-.17,-.52,sw,.52,.17,pt,shC);
   limbF(u,.17,-.52,-sw,.52,.17,pt,shC);
   drawUnderwear();
-  if(view==='b'){armF(u,-1,-sw,P.ar[0][0],P.ar[0][1],slC,sk,0,act);armF(u,1,sw,P.ar[1][0],P.ar[1][1],slC,sk,P.tool,act);outfit(u,c,L,true,false,isPl);drawHead(u,k,0,sp,true,act,P.hr)}
+  if(view==='b'){armF(u,-1,-sw,P.ar[0][0],P.ar[0][1],slC,sk,0,act);armF(u,1,sw,P.ar[1][0],P.ar[1][1],slC,sk,P.tool,act);outfit(u,c,L,true,false,isPl);if(L.hs==='long')drawLongHairBehind(u,L,k,sp,P.hr);drawHead(u,k,0,sp,true,act,P.hr)}
   else{outfit(u,c,L,false,false,isPl);drawHead(u,k,w?0:fx*.3,sp,false,act,P.hr);armF(u,-1,-sw,P.ar[0][0],P.ar[0][1],slC,sk,0,act);armF(u,1,sw,P.ar[1][0],P.ar[1][1],slC,sk,P.tool,act)}
 }else{
   const bI=DR>0?0:1,fI=1-bI;

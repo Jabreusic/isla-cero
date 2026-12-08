@@ -16,6 +16,32 @@ if(side==='east')splitZ(z0,z1,x1-t,x1);else pushWall(x1-t,z0,x1,z1);
 b._wallCollisionRects=wallRects;b._wallEntrySide=side;
 if(int.st)int.st.forEach(s=>{s.b=b;if(s.sol){const r=[s.x-s.w/2,s.z-s.d/2,s.x+s.w/2,s.z+s.d/2];r.modelOwner=s;s._collisionRect=r;CO.push(r);MOBJ.push(s)}if(s.o)ST.push(s)});return b}
 function bldAt(x,z,pad=0){for(const b of B){if(!b.int)continue;if(x>b.x-b.w/2-pad&&x<b.x+b.w/2+pad&&z>b.z-b.d/2-pad&&z<b.z+b.d/2+pad)return b}return null}
+function buildingOccludesSegment(x1,z1,x2,z2){
+const dx=x2-x1,dz=z2-z1,eps=1e-6;
+for(const b of B){
+  if(!b.int)continue;
+  const x0=b.x-b.w/2,x3=b.x+b.w/2,z0=b.z-b.d/2,z3=b.z+b.d/2;
+  if(Math.max(x1,x2)<x0||Math.min(x1,x2)>x3||Math.max(z1,z2)<z0||Math.min(z1,z2)>z3)continue;
+  const inside1=x1>x0+eps&&x1<x3-eps&&z1>z0+eps&&z1<z3-eps;
+  const inside2=x2>x0+eps&&x2<x3-eps&&z2>z0+eps&&z2<z3-eps;
+  if(inside1&&inside2)continue;
+  const hits=[];
+  if(Math.abs(dx)>eps)for(const [x,side] of [[x0,'west'],[x3,'east']]){
+    const t=(x-x1)/dx,z=z1+dz*t;
+    if(t>eps&&t<1-eps&&z>=z0-eps&&z<=z3+eps)hits.push({side,t,coord:z});
+  }
+  if(Math.abs(dz)>eps)for(const [z,side] of [[z0,'south'],[z3,'north']]){
+    const t=(z-z1)/dz,x=x1+dx*t;
+    if(t>eps&&t<1-eps&&x>=x0-eps&&x<=x3+eps)hits.push({side,t,coord:x});
+  }
+  for(const hit of hits){
+    const doorSide=b.int.entrySide||'north',dw=b.int.dw||1.8;
+    const doorCoord=hit.side==='north'||hit.side==='south'?b.x:b.z;
+    if(b.open>.15&&hit.side===doorSide&&Math.abs(hit.coord-doorCoord)<dw/2)continue;
+    return true;
+  }
+}
+return false}
 
 bld(11.5,-31.5,6.5,3,3.2,'#6a4c93','Esquina de los muchachos','Mikey y los suyos vigilan esta esquina.');B[B.length-1].o=null;
 bld(6,5,3,1.5,2.5,'#2a9d8f','Parada de bus','Una banca bajo un techo de zinc. Pasan guaguas, carros públicos (conchos) y motoconchos.',()=>[['🚌 Transporte Público (Guagua $3 / Concho $6 / Motoconcho $10)',()=>{transitDlg();return ''}],['Dormir en la banca (riesgo)',sleepStreet],...(S.task?taskOpts('Parada de bus'):[['Hacer carrera / encargo desde la parada',startTaxi]])]);

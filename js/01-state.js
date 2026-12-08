@@ -76,7 +76,7 @@ const ITEMS={
   cinta_metrica:{n:'Cinta métrica',c:10,w:.2,tool:1,d:'Mide espacios para muebles y ampliaciones'},
   candado:{n:'Candado reforzado',c:24,w:.5,tool:1,d:'Protege cajas eléctricas, baúles y accesos'},
   detergente:{n:'Detergente líquido',c:11,w:1.0,d:'Insumo para ciclos de lavado en tu lavadora'},
-  jabon:{n:'Jabón de baño',c:5,w:.2,d:'Aseo rápido en cualquier lugar (+28 higiene)'},
+  jabon:{n:'Jabón de baño',c:5,w:.2,d:'Requerido para lavar ropa; aseo rápido (+28 higiene)'},
   pilas:{n:'Paquete de pilas AA',c:8,w:.15,d:'Repuesto para linternas, radios y controles'},
   termo_cafe:{n:'Termo de café caliente',c:9,w:.6,food:1,h:6,e:35,perish:0,d:'+35 energía portátil'}
 };
@@ -85,7 +85,7 @@ const APPLIANCES={
   cafetera:{n:'☕ Cafetera Espresso',price:65,d:'Prepara café gratis en casa (+28 energía)'},
   ventilador:{n:'🌀 Abanico / Ventilador',price:75,d:'Baja -4°C en casa y mejora descanso (+20% energía con luz)'},
   ac:{n:'❄️ Aire Acondicionado Inverter',price:280,d:'Mantiene 21°C perfectos, aísla ruido nocturno y da descanso 100% (requiere luz)'},
-  lavadora:{n:'🧺 Lavadora Compacta',price:140,d:'Higiene al 100% gratis en casa (requiere luz y agua)'},
+  lavadora:{n:'🧺 Lavadora Compacta',price:140,d:'Ropa limpia en casa (requiere luz, agua y un jabón)'},
   tv:{n:'📺 Televisor Smart CERO',price:160,d:'Noticias, clima y 16 sectores en casa sin gastar datos MB'},
   microondas:{n:'🍲 Microondas Digital',price:90,d:'Calienta comida rápida en casa ($3 → +35 hambre, requiere luz)'},
   licuadora:{n:'🥤 Licuadora',price:48,d:'Prepara batidas frescas (+22 hambre, +18 energía, requiere luz)'},
@@ -100,7 +100,7 @@ function useAppliance(id,place){S.appliances=S.appliances||{};if(!S.appliances[i
   if(id==='cafetera'){if(!pwr)return '⚡ Necesitas luz eléctrica en tu vivienda para usar la cafetera.';S.e=Math.min(100,S.e+28);S.thirst=Math.min(100,S.thirst+20);if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,'drink',2.0);if(typeof AUDIO!=='undefined')AUDIO.play('drink_sip');adv(10);return '☕ Café recién colado en casa (+28 energía, +20 sed, gratis).'}
   if(id==='ventilador'){if(!pwr)return '⚡ Sin luz no enciende el abanico (instala un Inversor).';S.e=Math.min(100,S.e+12);S.hp=Math.min(100,S.hp+6);if(typeof AUDIO!=='undefined')AUDIO.play('app_fan');adv(15);return '🌀 Te refrescas frente al abanico (-4°C, +12 energía, +6 salud).'}
   if(id==='ac'){if(!pwr)return '⚡ El Aire Acondicionado necesita luz eléctrica activa.';S.e=Math.min(100,S.e+24);S.hp=Math.min(100,S.hp+12);S.y=Math.min(100,S.y+10);if(typeof AUDIO!=='undefined')AUDIO.play('app_ac');adv(20);return '❄️ Aire Acondicionado a 21°C: cero calor y cero ruido callejero (+24 energía, +12 salud).'}
-  if(id==='lavadora'){if(!pwr||!wat)return '⚡💧 La lavadora necesita luz y agua activas en tu vivienda.';S.y=100;if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,'wave',1.6);if(typeof AUDIO!=='undefined')AUDIO.play('app_washer');adv(20);return '🧺 Ropa limpia y fresca: tu higiene sube al 100% gratis.'}
+  if(id==='lavadora'){if(!pwr||!wat)return '⚡💧 La lavadora necesita luz y agua activas en tu vivienda.';if(!S.inv.includes('jabon'))return '🧼 Necesitas un Jabón para usar la lavadora.';const result=washClothes(20);S.y=100;if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,'wave',1.6);if(typeof AUDIO!=='undefined')AUDIO.play('app_washer');return `🧺 Ropa limpia y fresca: tu higiene sube al 100%. ${result}`}
   if(id==='tv'){if(!pwr)return '⚡ Sin luz no enciende el Televisor Smart.';S.e=Math.min(100,S.e+10);if(typeof AUDIO!=='undefined')AUDIO.play('app_tv');const bad=Object.values(S.sectors||{}).filter(x=>x.st!=='normal').length;return `📺 Noticias TV CERO (0 MB gastados): ${S.news[0]||'Día tranquilo en la isla.'}\n⚡ Sectores eléctricos con fallo: ${bad}/16 · Clima: ${RAIN>.25?'Lluvia':'Despejado'} (+10 energía).`}
   if(id==='microondas'){if(!pwr)return '⚡ El microondas necesita electricidad.';if(S.m<3)return 'Necesitas $3.';S.m-=3;S.h=Math.min(100,S.h+35);if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,'eat',1.8);if(typeof AUDIO!=='undefined')AUDIO.play('eat_bite');adv(10);return '🍲 Comida caliente en microondas (-$3, +35 hambre).'}
   if(id==='licuadora'){if(!pwr)return '⚡ La licuadora necesita electricidad.';S.h=Math.min(100,S.h+22);S.e=Math.min(100,S.e+18);S.thirst=Math.min(100,S.thirst+30);if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,'drink',1.8);if(typeof AUDIO!=='undefined')AUDIO.play('drink_sip');adv(10);return '🥤 Batida tropical fresca en casa (+22 hambre, +18 energía, +30 sed).'}
@@ -163,11 +163,15 @@ function toggleGarment(part){
   if(part==='shoes'){S.wardrobe.shoesOn=S.wardrobe.shoesOn?0:1;return S.wardrobe.shoesOn?'👟 Te pusiste los zapatos.':'🦶 Te quitaste los zapatos (descalzo).'}
   return '';
 }
-function washClothes(){
+function washClothes(duration){
+  const soapIndex=S.inv.indexOf('jabon');
+  if(soapIndex<0)return 'Necesitas un Jabón para lavar la ropa. Puedes comprarlo en una lavadora autoservicio.';
+  S.inv.splice(soapIndex,1);
+  if(duration)advanceGameMinutes(duration,'wash');
   if(!S.wardrobe)S.wardrobe=defaultWardrobe();
   S.wardrobe.dirty=0;S.wardrobe.daysSame=0;
   if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,'shower',2.2);
-  return '🧼 Lavaste tu ropa: sin manchas ni mal olor (0% suciedad).';
+  return '🧼 Lavaste tu ropa: sin manchas ni mal olor (0% suciedad, -1 jabón).';
 }
 function useToilet(){
   advanceGameMinutes(5,'wash');
