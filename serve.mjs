@@ -7,6 +7,7 @@ const dir = path.dirname(fileURLToPath(import.meta.url));
 const types = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.png': 'image/png',
@@ -189,7 +190,10 @@ const server = http.createServer((req, res) => {
   const ext = path.extname(filePath).toLowerCase();
   res.writeHead(200, {
     'Content-Type': types[ext] || 'application/octet-stream',
-    ...(filePath === savePath ? { 'Cache-Control': 'no-store' } : {})
+    ...(filePath === savePath ? { 'Cache-Control': 'no-store' }
+      : urlPath.includes('?') && ['.js', '.css', '.mjs', '.png', '.svg', '.ogg', '.wav'].includes(ext)
+        ? { 'Cache-Control': 'public, max-age=31536000, immutable' }
+        : { 'Cache-Control': 'no-cache' })
   });
   if (req.method === 'HEAD') {
     res.end();

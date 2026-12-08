@@ -57,22 +57,31 @@ const perishIds=new Set(S.inv.concat(S.fridge||[]).filter(id=>ITEMS[id]&&ITEMS[i
 perishIds.forEach(id=>{const inFr=(S.fridge||[]).includes(id)&&!S.inv.includes(id);const rate=inFr?(frOn?.012:.045):.05;S.foodFresh[id]=Math.max(0,(S.foodFresh[id]!==undefined?S.foodFresh[id]:100)-rate*dm)});
 // Consumo pasivo muy leve de batería del teléfono en standby
 if(S.phone&&S.phone.bat>0)S.phone.bat=Math.max(0,S.phone.bat-(cur&&cur.phone?.03:.004)*dm);
-while(S.t>=1440){S.t-=1440;S.d++;newDay()}if(S.hp<=0)faint()}
+while(S.t>=1440){S.t-=1440;S.d++;newDay()}if(cur&&cur.phone)updatePhoneStatusBar();if(S.hp<=0)faint()}
 function advanceGameMinutes(m,md){const total=Math.max(0,Math.round(Number(m)||0));let left=total;while(left>0){const s=Math.min(left,10);tick(s,md);left-=s}}
 function advanceToHour(hour,md){const target=((Math.max(0,Math.min(23.99,Number(hour)||0))*60)%1440);let m=((target-S.t)%1440+1440)%1440;if(m===0)m=1440;advanceGameMinutes(m,md||'sleep');return m}
 function advanceGameDays(days,md){advanceGameMinutes(Math.max(0,Math.round(Number(days)||0))*1440,md||'sleep')}
 function adv(m,md){advanceGameMinutes(m,md)}
 
 // ---------- Diálogo y Teléfono ----------
-let cur=null,phTab='hoy';
+let cur=null,phTab='hoy',phoneHistory=[],phoneRecentApps=[],phoneFlowDepth=0,phoneInternetCache=new Set();
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function usePhoneContent(key,mb){if(phoneInternetCache.has(key))return true;if(!useData(mb))return false;phoneInternetCache.add(key);return true}
+function capturePhoneView(){if(!cur||!cur.phone)return null;const dv=$('dv');return{o:cur,m:dlgLastMsg,html:dv&&!dv.hidden?dv.innerHTML:null}}
+function updatePhoneStatusBar(){if(!cur||!cur.phone)return;const bt=Math.round((S.phone&&S.phone.bat)||0),dtM=Math.round((S.phone&&S.phone.data)||0),netOk=dtM>0&&!(S.grid.netCut&&!S.util.fibra),hh=Math.floor(S.t/60),mm=Math.floor(S.t%60),bIc=bt<=0?'🪫':bt<15?'🔴':bt<30?'🟠':'🔋';$('pnet').textContent=`${!netOk?'📵':BLK?'⚡':'📶'} ${dtM}MB`;$('pclk').textContent=`${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')} · ${dayN()} · Día ${S.d} · ${bIc}${bt}%`}
+function phoneBack(){if(!cur)return;if(phoneHistory.length){const prev=phoneHistory.pop();show(prev.o,prev.m,prev.html===null?undefined:prev.html);return}closeDlg()}
+function showPhoneRecents(){const html=phoneRecentApps.length?`<div class="recent-apps">${phoneRecentApps.map(app=>`<button class="recent-app" onclick="openApp('${app.id}')"><i style="background:${esc(app.color)}">${esc(app.icon)}</i><span>${esc(app.label)}</span></button>`).join('')}</div>`:'<div class="recent-empty"><span>▢</span><strong>No hay aplicaciones recientes</strong><small>Las apps que abras aparecerán aquí.</small></div>';show({n:'Aplicaciones recientes',phone:1,phoneRecent:1,o:()=>[]},'Aplicaciones abiertas recientemente',html)}
+function openPhoneRecents(){if(!cur||!cur.phone||cur.phoneRecent)return;const prev=capturePhoneView();if(prev)phoneHistory.push(prev);showPhoneRecents()}
 function setTheme(t){try{localStorage.setItem('islacero_theme',t)}catch(e){}if(document.documentElement)document.documentElement.setAttribute('data-theme',t)}
 try{const th=localStorage.getItem('islacero_theme');if(th&&document.documentElement)document.documentElement.setAttribute('data-theme',th)}catch(e){}
 let dlgCat=null,dlgObj=null,dlgLastMsg='',piePage=0,subTmr=null,lastPiePos=null;
 function showSub(who,txt,sec){const el=$('sub');if(!el)return;const clean=String(txt||'').replace(/\s+/g,' ').trim();if(!clean){el.hidden=true;return}if($('tk'))$('tk').textContent='';const short=clean.length>130?clean.slice(0,127).trim()+'…':clean;const nm=who?String(who).split(/[·,(]/)[0].trim():'';el.innerHTML=(nm?`<b>${esc(nm)}:</b>`:'')+esc(short);el.hidden=false;clearTimeout(subTmr);subTmr=setTimeout(()=>{if($('sub'))$('sub').hidden=true},(sec||4.2)*1000)}
-function closeDlg(){if(!cur)return;const invPopup=$('invSelectedActions');if(invPopup)invPopup.remove();cur=null;dlgCat=null;dlgObj=null;dlgLastMsg='';piePage=0;const d=$('dlg'),p=$('pie');if(d){d.hidden=true;if(d.classList){d.classList.toggle('phone',false);d.classList.toggle('live-dock',false)}}if(p)p.hidden=true;$('scrim').hidden=true;$('tabs').hidden=true;$('mm').hidden=true;$('dv').hidden=true;$('dm').hidden=false;if(document.body&&document.body.classList){document.body.classList.toggle('dlg-open',false);document.body.classList.toggle('dock-open',false)}save()}
+function closeDlg(){if(!cur)return;const invPopup=$('invSelectedActions');if(invPopup)invPopup.remove();cur=null;phoneHistory=[];dlgCat=null;dlgObj=null;dlgLastMsg='';piePage=0;const d=$('dlg'),p=$('pie'),pn=$('phone-nav');if(d){d.hidden=true;if(d.classList){d.classList.toggle('phone',false);d.classList.toggle('phone-launcher',false);d.classList.toggle('phone-recent',false);d.classList.toggle('live-dock',false)}}if(p)p.hidden=true;if(pn)pn.hidden=true;$('scrim').hidden=true;$('tabs').hidden=true;$('mm').hidden=true;$('dv').hidden=true;$('dm').hidden=false;if(document.body&&document.body.classList){document.body.classList.toggle('dlg-open',false);document.body.classList.toggle('dock-open',false)}save()}
 $('dx').addEventListener('click',()=>{if(cur&&!(cur.lock&&cur.lock()))closeDlg()});
 $('scrim').addEventListener('click',()=>{if(cur&&!(cur.lock&&cur.lock()))closeDlg()});
+$('phone-back').addEventListener('click',phoneBack);
+$('phone-home').addEventListener('click',()=>{if(cur&&cur.phone)menu('home')});
+$('phone-recents').addEventListener('click',openPhoneRecents);
 function sellerHere(name,sx,sz){const n=findNpc(name);if(!n||!n.vis)return false;if(n.at>tm&&(n.aa==='down'||n.aa==='fall'))return false;const q=pp(n);return Math.hypot(q[0]-sx,q[1]-sz)<4.8}
 function groupNpcOpts(raw){
   const g={urgent:[],story:[],work:[],social:[],street:[]};
@@ -313,7 +322,7 @@ function showPie(o,opts,chipTxt){
   });
   return true;
 }
-function show(o,m,html){const invPopup=$('invSelectedActions');if(invPopup)invPopup.remove();const isNewObj=o!==dlgObj;if(isNewObj){dlgObj=o;dlgCat=null;piePage=0}
+function show(o,m,html){if(phoneFlowDepth&&o.phone===undefined)o={...o,phone:1};const invPopup=$('invSelectedActions');if(invPopup)invPopup.remove();const isNewObj=o!==dlgObj;if(isNewObj){dlgObj=o;dlgCat=null;piePage=0}
 cur=o;const d=$('dlg'),lk=!!(o.lock&&o.lock());
 const isModal=!!(o.phone||o.invModal||lk||typeof o.lock==='function'||o.modal||(o.n&&/Menú Principal|Crear personaje|Gráficos|Controles|CERO-TEL/i.test(o.n)));
 const isLiveDock=!isModal;
@@ -364,23 +373,33 @@ if(usePie){
 }
 if($('pie'))$('pie').hidden=true;
 d.hidden=false;$('scrim').hidden=isLiveDock;
-if(d.classList){d.classList.toggle('phone',!!o.phone);d.classList.toggle('live-dock',isLiveDock)}
+if(d.classList){d.classList.toggle('phone',!!o.phone);d.classList.toggle('phone-launcher',!!o.phoneLauncher);d.classList.toggle('phone-recent',!!o.phoneRecent);d.classList.toggle('live-dock',isLiveDock)}
 if(document.body&&document.body.classList){document.body.classList.toggle('dlg-open',!isLiveDock);document.body.classList.toggle('dock-open',isLiveDock)}
-$('dx').hidden=lk;$('tabs').hidden=true;$('mm').hidden=!(o.phone&&phTab==='map');
+$('dx').hidden=lk||!!o.phone;$('tabs').hidden=true;$('mm').hidden=!(o.phone&&phTab==='map');
+const phoneNav=$('phone-nav');if(phoneNav)phoneNav.hidden=!o.phone;
+$('phone-home').classList.toggle('on',!!o.phoneLauncher);$('phone-recents').classList.toggle('on',!!o.phoneRecent);
 const catMeta=dlgCat&&(NPC_CATS.find(c=>c[0]===dlgCat)||SHOP_CATS.find(c=>c[0]===dlgCat));
 $('dt').textContent=catMeta?`${o.n} · ${catMeta[1]}`:o.n;
-if(o.phone){const bt=Math.round((S.phone&&S.phone.bat)||0),dtM=Math.round((S.phone&&S.phone.data)||0),netOk=dtM>0&&!(S.grid.netCut&&!S.util.fibra);
-  $('pnet').textContent=!netOk?'📵 SIN DATOS':BLK?'⚡ SIN LUZ · 4G':RAIN>.25?`🌧️ 4G · ${dtM}MB`:`📶 4G · ${dtM}MB`;
-  const hh=Math.floor(S.t/60),mm=Math.floor(S.t%60),bIc=bt<=0?'🪫':bt<15?'🔴':bt<30?'🟠':'🔋';
-  $('pclk').textContent=`${dayN()} ${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')} · ${bIc}${bt}%`}
+if(o.phone)updatePhoneStatusBar();
 const dm=$('dm');dm.textContent=msgTxt;
 if(dm.classList){dm.classList.toggle('pop',false);if(m){void dm.offsetWidth;dm.classList.toggle('pop',true)}}
 const db=$('dbody');if(db)db.scrollTop=0;
 const dv=$('dv');if(html&&!noSeller&&!enemySeller){dv.innerHTML=html;dv.hidden=false;dm.hidden=true}else{dv.innerHTML='';dv.hidden=true;dm.hidden=false}
 const b=$('do');b.innerHTML='';b.scrollTop=0;
-if(!lk)opts.push(['Cerrar',null]);opts.forEach(([l,f,cls])=>{const x=document.createElement('button');x.textContent=l;
+if(!lk&&!o.phone)opts.push(['Cerrar',null]);opts.forEach(([l,f,cls])=>{const x=document.createElement('button');
+if(o.phone){
+  const label=String(l),emoji=/^(\p{Extended_Pictographic}(?:\uFE0F|\uFE0E)?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\uFE0E)?)*)\s+(.+)$/u.exec(label);
+  const isBack=label.startsWith('←');
+  const icon=emoji?emoji[1]:isBack?'↩':!f||cls==='cls'?'×':cls==='dng'?'!':cls==='cat'?'▦':cls==='pri'?'✦':'◉';
+  const title=emoji?emoji[2]:isBack?label.slice(1).trim():label;
+  const iconEl=document.createElement('span');iconEl.className='phone-action-icon';iconEl.setAttribute('aria-hidden','true');iconEl.textContent=icon;
+  const labelEl=document.createElement('span');labelEl.className='phone-action-label';labelEl.textContent=title;
+  x.classList.add('phone-action');x.setAttribute('aria-label',label);x.append(iconEl,labelEl);
+  if(isBack)x.classList.add('phone-back');
+}else x.textContent=l;
 if(cls)x.className=cls;else if(!f)x.className='cls';else if(/amenazar|pelear|negarte|borrar|cancelar|fuga|asaltar|hurtar|bolsillear|estafa|hackear/i.test(l))x.className='dng';else if(/subir|trabajar|entregar|pagar|abonar|reiniciar|alquilar|dormir|duchar|llenar/i.test(l))x.className='pri';
-x.onclick=()=>{if(typeof AUDIO!=='undefined')AUDIO.play('ui_click');if(!f){closeDlg();return}const r=f();const isNav=cls==='cat'||/^←/.test(l);if(isLiveDock&&!isNav)triggerActionVisuals(o,l,r);if(r===''||r===undefined||r===null||r==='undefined')return;show(o,String(r))};b.appendChild(x)})}
+if(o.phone){x.classList.add('phone-action');if(String(l).startsWith('←'))x.classList.add('phone-back')}
+x.onclick=()=>{if(typeof AUDIO!=='undefined')AUDIO.play('ui_click');if(!f){closeDlg();return}const isNav=cls==='cat'||/^←/.test(l),before=cur,previous=before&&before.phone&&!isNav?capturePhoneView():null;let r;if(before&&before.phone){phoneFlowDepth++;try{r=f()}finally{phoneFlowDepth--}}else r=f();if(cur!==before){if(previous&&cur&&cur.phone&&!isNav)phoneHistory.push(previous);return}if(isLiveDock&&!isNav)triggerActionVisuals(o,l,r);if(r===''||r===undefined||r===null||r==='undefined')return;show(o,String(r))};b.appendChild(x)})}
 function drawMap(){if(typeof WORLD_EXP!=='undefined'&&WORLD_EXP.drawIslandMap){WORLD_EXP.drawIslandMap();return}const mc=$('mm'),g=mc.getContext('2d'),W=mc.width,H=mc.height;
 const mx=x=>(x+52)/172*W,mz=z=>(z+126)/176*H;
 g.fillStyle='#5c5f66';g.fillRect(0,0,W,H);
@@ -436,7 +455,7 @@ function phoneDeadScreen(){
   const html=`<div class="card" style="text-align:center;border-color:var(--bad)"><div style="font-size:36px">🪫</div><h4 style="justify-content:center;color:var(--bad)">Batería Agotada (0%)</h4><p style="margin:4px 0;color:var(--mut)">Recarga tu CERO-TEL en casa, un local ($2) o con un Powerbank. Puedes seguir caminando e interactuando normalmente.</p></div>`;
   const o={n:'🪫 CERO-TEL Descargado',phone:1,o:()=>S.inv.includes('powerbank')?[['🔋 Usar Cargador Portátil (Powerbank +65%)',()=>{const i=S.inv.indexOf('powerbank');if(i>=0){S.inv.splice(i,1);S.phone.bat=65;toast('🔋 CERO-TEL encendido (65%).');menu('home')}return ''}]]:[]};
   show(o,body,html)}
-function appIdentidad(){if(S.phone.bat<=0){phoneDeadScreen();return}drainBat(1);
+function appIdentidad(){if(S.phone.bat<=0){phoneDeadScreen();return}
   const lvN=typeof EDU!=='undefined'?`${EDU.lvlName()} (x${EDU.salaryMult()})`:(['Sin título','Bachillerato (+15%)','Técnico Universitario (+30%)'][S.edu.lvl||0]);
   const body=`IDENTIDAD CIUDADANA · REPÚBLICA DE CERO\n• Titular: ${S.playerName||'Alex'}\n• Cédula Insular: ${S.idDoc?'✅ EMITIDA (Ciudadano verificado)':'⬜ No tramitada ($15 en Ayuntamiento o Comisaría · 8:00–18:00)'}\n• Licencia de Conducir: ${S.lic?'✅ VIGENTE (Aprobada)':'⬜ Sin licencia ($40 + prueba en Comisaría Metropolitana · 24h)'}\n• Permiso Comercio Legal: ${S.perm?'✅ ACTIVO':'⬜ Sin permiso ($85 en Comisaría)'}\n• Formación: ${lvN}`;
   const html=`<div class="id-card"><small>República de Cero · Registro Civil · ${esc(S.playerName||'Alex')}</small><div style="font-size:15px;font-weight:900;margin:2px 0">🪪 ${S.idDoc?'CÉDULA INSULAR ACTIVA':'SIN CÉDULA REGISTRADA'}</div><div style="font-size:11.5px;opacity:.92">Licencia Conducir: <b>${S.lic?'✅ Vigente':'❌ No posee'}</b> · Comercio: <b>${S.perm?'✅ Activo':'⬜ No'}</b></div><div style="font-size:11px;margin-top:4px;opacity:.85">Nivel académico: ${esc(lvN)} · Expediente: ${S.wanted?'🚨 Buscado Nv.'+S.wanted:S.fines?'⚠️ Multas $'+S.fines:'✅ Limpio'}</div></div>`
@@ -446,7 +465,7 @@ function appIdentidad(){if(S.phone.bat<=0){phoneDeadScreen();return}drainBat(1);
     ['🎓 Ver CV y Cursos Académicos',()=>{eduDlg(false);return ''}],
     ['← Pantalla de Inicio',()=>{menu('home');return ''}]
   ]},body,html)}
-function appBanco(){if(S.phone.bat<=0){phoneDeadScreen();return}drainBat(1.5);
+function appBanco(){if(S.phone.bat<=0){phoneDeadScreen();return}
   const netOk=useData(3);
   if(!netOk){
     show({n:'🏦 Banco Móvil · Sin Conexión',phone:1,o:()=>[['📡 Comprar paquete de datos',()=>{dataPackDlg('Recarga CERO-NET',true);return ''}],['← Pantalla de Inicio',()=>{menu('home');return ''}]]},
@@ -467,11 +486,11 @@ function appBanco(){if(S.phone.bat<=0){phoneDeadScreen();return}drainBat(1.5);
     ['📡 Recargar datos móviles con tarjeta',()=>{dataPackDlg('Banca Móvil',true);return ''}],
     ['← Pantalla de Inicio',()=>{menu('home');return ''}]
   ]},body,html)}
-function appInternet(sec){if(S.phone.bat<=0){phoneDeadScreen();return}drainBat(2.2);
+function appInternet(sec){if(S.phone.bat<=0){phoneDeadScreen();return}
   const tab=sec||'news';
-  if(!useData(6)){
+  if(!usePhoneContent(`net:${tab}`,6)){
     show({n:'🌐 Navegador CERO-NET · Sin Conexión',phone:1,o:()=>[['📡 Comprar Datos Móviles',()=>{dataPackDlg('CERO-NET',true);return ''}],['← Pantalla de Inicio',()=>{menu('home');return ''}]]},
-      '📵 No tienes conexión a Internet (datos agotados o red Cero-Net caída).\nLas aplicaciones locales (Identidad, Inventario, Mensajes recibidos y Ajustes) siguen disponibles.\n\nRecarga datos en Colmado de Rosa, Banca de Lotería, Colmado El Nuevo o con tu tarjeta bancaria.');
+      '📵 No puedes cargar esta sección: necesita 6 MB y conexión CERO-NET.\nLas aplicaciones locales y el contenido ya cargado siguen disponibles.\n\nRecarga datos en Colmado de Rosa, Banca de Lotería, Colmado El Nuevo o con tu tarjeta bancaria.');
     return}
   let body='',html='';
   if(tab==='news'){if(typeof MD!=='undefined')MD.onEvent('phone_net','news');
@@ -519,7 +538,7 @@ function gfxDlg(fromStart,returnToSettings){
     ['🔊 Activar y Probar Sonido (Audio 3D)',()=>{S.phone.sound=1;if(typeof AUDIO!=='undefined'){AUDIO.unlock();AUDIO.setVolume('master',Math.max(0.75,AUDIO.cfg().master||0.8));AUDIO.play('mission_done');AUDIO.playNpcVoice('Doña Rosa','greet')}toast('🔊 Sonido activado y probado.');gfxDlg(fromStart,returnToSettings);return ''}],
     ['← Volver a Ajustes',()=>{if(fromStart){if(returnToSettings)startSettings();else startScreen()}else appAjustes();return ''}]
   ]},'Configura calidad gráfica, resolución HD, pantalla completa, modo PC/Móvil y sonido.',html)}
-function appAjustes(){if(S.phone.bat<=0){phoneDeadScreen();return}drainBat(.5);
+function appAjustes(){if(S.phone.bat<=0){phoneDeadScreen();return}
   const isLight=document.documentElement&&document.documentElement.getAttribute('data-theme')==='light';
   const bSt=phoneBatState();
   const body=`CONFIGURACIÓN CERO-TEL\n• Batería: ${Math.round(S.phone.bat||0)}% (estado: ${bSt})\n• Datos móviles: ${Math.round(S.phone.data||0)} MB · Plan: ${S.phone.plan||'prepago'}\n• Sonidos: ${S.phone.sound?'Activados':'Silencio'}\n• Tema: ${isLight?'Claro':'Oscuro'}`;
@@ -535,25 +554,29 @@ function appAjustes(){if(S.phone.bat<=0){phoneDeadScreen();return}drainBat(.5);
     ['Borrar partida y reiniciar',()=>{S=JSON.parse(JSON.stringify(D0));save();location.reload();return ''}],
     ['← Pantalla de Inicio',()=>{menu('home');return ''}]
   ]},body,html)}
-function openApp(id){if(S.phone.bat<=0){phoneDeadScreen();return}
-  if(id==='id')return appIdentidad();
-  if(id==='bank')return appBanco();
-  if(id==='net')return appInternet('news');
-  if(id==='msg')return menu('msg');
-  if(id==='map')return menu('map');
-  if(id==='inv')return invDlg();
-  if(id==='recipes')return craftDlg('cook','phone');
-  if(id==='hoy')return menu('hoy');
-  if(id==='gente')return menu('gente');
-  if(id==='radio')return menu('radio');
-  if(id==='perfil')return typeof appPerfil!=='undefined'?appPerfil('resumen'):menu('hoy');
-  if(id==='eats')return typeof PHYS!=='undefined'?PHYS.openDeliveryApp():menu('home');
-  if(id==='shop')return typeof PHYS!=='undefined'?PHYS.openOnlineShopApp():menu('home');
-  if(id==='agenda')return typeof PHYS!=='undefined'?PHYS.openAgendaApp():menu('home');
-  if(id==='loans')return typeof PHYS!=='undefined'?PHYS.openLoansDlg():menu('home');
-  if(id==='infra')return typeof INFO_GOV!=='undefined'?INFO_GOV.openCitizenServicesApp():typeof INFRA!=='undefined'?INFRA.openInfraApp('resumen'):menu('home');
-  if(id==='cfg')return appAjustes();
-  return menu('home')}
+function rememberPhoneApp(id){const tile=Array.from(document.querySelectorAll('.app-ic')).find(el=>el.dataset.app===id),old=phoneRecentApps.find(app=>app.id===id);let app=old;if(tile){const icon=tile.querySelector('i'),label=tile.querySelector('.app-label');app={id:id,icon:icon?icon.textContent:'◉',label:label?label.textContent:id,color:icon?icon.style.background:'#334155'}}if(app)phoneRecentApps=[app,...phoneRecentApps.filter(item=>item.id!==id)].slice(0,6)}
+function openApp(id){if(S.phone.bat<=0){phoneDeadScreen();return}if(drainBat(1)<=0){phoneDeadScreen();return}
+  const previous=capturePhoneView(),fromPhone=!!(cur&&cur.phone);if(id!=='net')phoneInternetCache.clear();if(previous)phoneHistory.push(previous);rememberPhoneApp(id);if(fromPhone)phoneFlowDepth++;
+  try{
+    if(id==='id')return appIdentidad();
+    if(id==='bank')return appBanco();
+    if(id==='net')return appInternet('news');
+    if(id==='msg')return menu('msg');
+    if(id==='map')return menu('map');
+    if(id==='inv')return invDlg();
+    if(id==='recipes')return craftDlg('cook','phone');
+    if(id==='hoy')return menu('hoy');
+    if(id==='gente')return menu('gente');
+    if(id==='radio')return menu('radio');
+    if(id==='perfil')return typeof appPerfil!=='undefined'?appPerfil('resumen'):menu('hoy');
+    if(id==='eats')return typeof PHYS!=='undefined'?PHYS.openDeliveryApp():menu('home');
+    if(id==='shop')return typeof PHYS!=='undefined'?PHYS.openOnlineShopApp():menu('home');
+    if(id==='agenda')return typeof PHYS!=='undefined'?PHYS.openAgendaApp():menu('home');
+    if(id==='loans')return typeof PHYS!=='undefined'?PHYS.openLoansDlg():menu('home');
+    if(id==='infra')return typeof INFO_GOV!=='undefined'?INFO_GOV.openCitizenServicesApp():typeof INFRA!=='undefined'?INFRA.openInfraApp('resumen'):menu('home');
+    if(id==='cfg')return appAjustes();
+    return menu('home')
+  }finally{if(fromPhone)phoneFlowDepth--}}
 const CREATOR_NAMES=['Alex','Dani','Santi','Cris','Leo','Camila','Valeria','Mateo'];
 const CREATOR_SKINS=[['#f1c27d','Claro'],['#e0ac69','Trigueño'],['#c68642','Canela'],['#8d5524','Moreno']];
 const CREATOR_BGS=[
@@ -778,8 +801,8 @@ function startScreen(){
   ]},body,html)}
 function menu(tab){if(S.phone&&S.phone.bat<=0&&tab!=='force'){phoneDeadScreen();return}
   if(!tab||tab==='home'){
-    phTab='home';drainBat(.5);
-    const hh=Math.floor(S.t/60),mm=Math.floor(S.t%60),unr=S.msgs.filter(m=>m.u).length,dn=DINFO[distAt(pl.x,pl.z)];
+    phTab='home';phoneHistory=[];phoneInternetCache.clear();if(!cur||!cur.phone){if(drainBat(.5)<=0){phoneDeadScreen();return}}
+    const unr=S.msgs.filter(m=>m.u).length;
     const badSec=Object.values(S.sectors||{}).filter(s=>s.st!=='normal').length;
     const apps=[
       ['id','🪪','Identidad','#2563eb',(!S.idDoc||!S.lic)?'!':''],
@@ -799,13 +822,13 @@ function menu(tab){if(S.phone&&S.phone.bat<=0&&tab!=='force'){phoneDeadScreen();
       ['radio','📻','Radio','#9333ea',''],
       ['cfg','⚙️','Ajustes','#334155',S.phone.bat<20?'!':'']
     ];
-    const html=`<div class="ph-home"><div class="ph-clock"><strong>${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}</strong><small>${dayN()} · Día ${S.d} · ${esc(dn.n)} · 🔋${Math.round(S.phone.bat)}% · 📡${Math.round(S.phone.data)}MB</small></div><div class="app-grid">`
-      +apps.map(([id,ic,lb,col,bdg])=>`<div class="app-ic" onclick="openApp('${id}')"><i style="background:${col}">${ic}</i><span>${lb}</span>${bdg?`<span class="app-bdg">${bdg}</span>`:''}</div>`).join('')
+    const html=`<div class="ph-home"><div class="app-grid">`
+      +apps.map(([id,ic,lb,col,bdg])=>`<button class="app-ic" type="button" data-app="${id}" onclick="openApp('${id}')" aria-label="${esc(lb)}"><span class="app-icon"><i style="background:${col}">${ic}</i>${bdg?`<span class="app-bdg">${esc(bdg)}</span>`:''}</span><span class="app-label">${esc(lb)}</span></button>`).join('')
       +`</div></div>`;
     const body=`CERO-TEL · Pantalla de Inicio\n🔋 Batería: ${Math.round(S.phone.bat)}% (${phoneBatState()}) · 📡 Datos: ${Math.round(S.phone.data)} MB\nToca un icono para abrir una aplicación.`;
-    show({n:'📱 CERO-TEL',phone:1,o:()=>[]},body,html);
+    show({n:'📱 CERO-TEL',phone:1,phoneLauncher:1,o:()=>[]},body,html);
     $('tabs').hidden=true;return}
-  phTab=tab;drainBat(tab==='map'?2:1);if(phTab==='msg')S.msgs.forEach(m=>m.u=0);
+  phTab=tab;if(phTab==='msg')S.msgs.forEach(m=>m.u=0);
 const tb=$('tabs');tb.innerHTML='';[['hoy','📋 Hoy'],['msg','💬 Msg'],['map','🗺️ Mapa'],['gente','🤝 Gente'],['radio','📻 Radio']].forEach(([k,lb])=>{const bt=document.createElement('button');bt.textContent=lb+(k==='msg'&&S.msgs.some(m=>m.u)?' •':'');if(k===phTab)bt.className='on';bt.onclick=()=>menu(k);tb.appendChild(bt)});
 const f=v=>(v>0?'+':'')+Math.round(v),evName={apagon:'Apagón eléctrico',alza:'Alza del Consorcio',huelga:'Huelga de transporte (x2 carreras)',tormenta:'Tormenta tropical',redada:'Redada policial'}[S.ev]||'Día normal en la isla';
 const dn=DINFO[distAt(pl.x,pl.z)];
@@ -887,7 +910,8 @@ if(phTab==='hoy'){
   opts.push(['⚙️ Configuración y Batería',()=>{appAjustes();return ''}]);
   opts.push(['← Pantalla de Inicio',()=>{menu('home');return ''}]);
 }
-show({n:'📱 Teléfono · ISLA CERO',phone:1,o:()=>opts},body,html)}
+show({n:'📱 Teléfono · ISLA CERO',phone:1,o:()=>opts},body,html);
+$('tabs').hidden=!['hoy','msg','map','gente','radio'].includes(phTab)}
 
 // ---------- Controles ----------
 let jv={x:0,y:0},jid=null,run=false;const K={},js=$('js'),kn=$('kn');

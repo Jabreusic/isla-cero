@@ -439,6 +439,7 @@ const PHYS={
     const sub=items.reduce((a,id)=>a+(ITEMS[id].c||5),0);
     const total=sub+biz.fee;
     if(S.m<total)return {ok:false,msg:`Fondos insuficientes: total $${total} (comida $${sub} + envío $${biz.fee}).`};
+    if(!useData(3))return {ok:false,msg:'📵 Sin datos o conexión (se requieren 3 MB): no se envió el pedido ni se descontó dinero.'};
 
     let dest=destPropId;
     let door;
@@ -618,6 +619,7 @@ const PHYS={
     const shipFee=12;
     const total=prod.price+shipFee;
     if(S.m<total&&(S.banks.cero||0)<total)return {ok:false,msg:`Necesitas $${total} (efectivo o cuenta Banco de Cero).`};
+    if(!useData(3))return {ok:false,msg:'📵 Sin datos o conexión (se requieren 3 MB): no se confirmó la compra ni se descontó dinero.'};
     if((S.banks.cero||0)>=total){S.banks.cero-=total;if(typeof syncBankTotal==='function')syncBankTotal()}
     else S.m-=total;
 
@@ -1394,6 +1396,10 @@ const PHYS={
 
   openLoansDlg(){
     const ph=this.ensure();
+    if(cur&&cur.phone&&!usePhoneContent('loans',3)){
+      show({n:'💳 Centro de Préstamos · Sin Conexión',phone:1,o:()=>[['← Pantalla de Inicio',()=>{menu('home');return ''}]]},'📵 Consultar ofertas y saldos requiere 3 MB y conexión.');
+      return;
+    }
     const active=(ph.loans||[]).filter(l=>l.status==='activo'||l.status==='mora');
     const offers=this.loanOffers();
     const html=`<div class="card"><h4><span>💳 Préstamos Legales y de Barrio</span><span>Score: ${ph.creditScore||620}</span></h4>`
@@ -1401,11 +1407,11 @@ const PHYS={
       +(active.length?active.map(l=>`<div style="padding:3px 0;border-bottom:1px solid var(--bd)"><b>${esc(l.lender)}</b> (${esc(l.status)}) — Restan <b>$${l.remaining}</b> · Vence Día ${l.dueDay}</div>`).join(''):'<div style="color:var(--ok);font-size:11.5px">✅ Sin préstamos activos.</div>')+`</div>`;
     const ops=[];
     active.forEach(l=>{
-      ops.push([`💵 Pagar total $${l.remaining} a ${l.lender}`,()=>{toast(this.payLoan(l.id,l.remaining).msg);this.openLoansDlg();return ''}]);
-      if(l.remaining>50)ops.push([`💵 Abonar $50 a ${l.lender}`,()=>{toast(this.payLoan(l.id,50).msg);this.openLoansDlg();return ''}]);
+      ops.push([`💵 Pagar total $${l.remaining} a ${l.lender}`,()=>{if(cur&&cur.phone&&!useData(3))return '📵 Sin datos o conexión (se requieren 3 MB): no se realizó el pago.';toast(this.payLoan(l.id,l.remaining).msg);this.openLoansDlg();return ''}]);
+      if(l.remaining>50)ops.push([`💵 Abonar $50 a ${l.lender}`,()=>{if(cur&&cur.phone&&!useData(3))return '📵 Sin datos o conexión (se requieren 3 MB): no se realizó el abono.';toast(this.payLoan(l.id,50).msg);this.openLoansDlg();return ''}]);
     });
     offers.forEach(o=>{
-      ops.push([`${o.kind==='legal'?'🏦':'🕶️'} Solicitar $${o.amount} · ${o.lender} (${Math.round(o.rate*100)}% · ${o.days}d)`,()=>{toast(this.takeLoan(o.id).msg);this.openLoansDlg();return ''}]);
+      ops.push([`${o.kind==='legal'?'🏦':'🕶️'} Solicitar $${o.amount} · ${o.lender} (${Math.round(o.rate*100)}% · ${o.days}d)`,()=>{if(cur&&cur.phone&&!useData(3))return '📵 Sin datos o conexión (se requieren 3 MB): no se envió la solicitud.';toast(this.takeLoan(o.id).msg);this.openLoansDlg();return ''}]);
     });
     ops.push(['📅 Ver vencimientos en Agenda',()=>{this.openAgendaApp();return ''}]);
     ops.push(['← Volver al Teléfono',()=>{menu();return ''}]);

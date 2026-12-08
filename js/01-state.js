@@ -143,7 +143,7 @@ function plColor(){return (OUTFITS[S.outfit||0]||OUTFITS[0]).c}
 function payFunds(amt,mode){if(amt<=0)return '';
   if(mode==='cero'||mode==='coop'){if(!S.cards[mode])return `No tienes tarjeta activa de ${mode==='cero'?'Banco de Cero':'Cooperativa Sur'}.`;if((S.banks[mode]||0)<amt)return `Fondos insuficientes en tu tarjeta (${mode==='cero'?'Banco de Cero':'Cooperativa Sur'}: $${S.banks[mode]||0}).`;S.banks[mode]-=amt;syncBankTotal();S.txLog.unshift({d:S.d,b:mode,t:'Pago tarjeta',a:-amt});S.txLog=S.txLog.slice(0,20);return ''}
   if(S.m<amt)return `No tienes $${amt} en efectivo.`;S.m-=amt;return ''}
-function buyOutfit(idx,payMode,toCloset){const of=OUTFITS[idx];if(!of)return 'Prenda no encontrada.';if(S.ownedOutfits.includes(idx))return `Ya eres dueño de «${of.n}».`;
+function buyOutfit(idx,payMode,toCloset){const of=OUTFITS[idx];if(!of)return 'Prenda no encontrada.';if(S.ownedOutfits.includes(idx))return `Ya eres dueño de «${of.n}».`;if(toCloset&&!useData(3))return '📵 Sin datos o conexión (se requieren 3 MB): no se confirmó la compra ni se descontó dinero.';
   const err=payFunds(of.price,payMode||'cash');if(err)return err;
   S.ownedOutfits.push(idx);if(toCloset){if(!S.closet.includes(idx))S.closet.push(idx)}
   H('m',2);return `🛍️ Compraste «${of.n}» ($${of.price}${payMode&&payMode!=='cash'?' con tarjeta':' en efectivo'}). ${toCloset?'Enviada al armario de tu vivienda.':'Ya disponible en tu guardarropa.'}`}
@@ -215,27 +215,108 @@ function canChangeClothesHere(){
   if(typeof upFloor!=='undefined'&&upFloor&&['cuarto_p2','hotel_p2'].includes(upFloor.id))return true;
   if(typeof inBld!=='undefined'&&inBld&&inBld.int&&['cuarto','casa_barrio','apto_ciudad','pawn','hotel','boutique','galeria'].includes(inBld.int.id))return true;
   return false}
-function clothCatalogDlg(fromPhone){
+let clothCatalogCategory='Todas';
+function clothCategories(){return ['Todas',...new Set(OUTFITS.map(of=>of.cat))]}
+function setClothCategory(index,fromPhone){
+  const categories=clothCategories();
+  clothCatalogCategory=categories[index]||'Todas';
+  clothCatalogDlg(!!fromPhone)}
+function selectClothOutfit(index,fromPhone){
+  if(fromPhone&&typeof capturePhoneView==='function'&&typeof phoneHistory!=='undefined'){
+    const previous=capturePhoneView();
+    if(previous)phoneHistory.push(previous)}
+  clothPurchaseDlg(index,!!fromPhone)}
+function backToClothCatalog(fromPhone){
+  if(fromPhone&&typeof phoneHistory!=='undefined'&&phoneHistory.length){
+    const previous=phoneHistory.pop();
+    show(previous.o,previous.m,previous.html===null?undefined:previous.html);
+    return}
+  clothCatalogDlg(fromPhone)}
+function clothPaymentMode(price){
+  if(S.cards.coop&&(S.banks.coop||0)>=price)return 'coop';
+  if(S.cards.cero&&(S.banks.cero||0)>=price)return 'cero';
+  return S.cards.cero?'cero':S.cards.coop?'coop':''
+}
+function clothPurchaseDlg(index,fromPhone,notice=''){
+  const of=OUTFITS[index];
+  if(!of)return clothCatalogDlg(fromPhone);
   const canEq=canChangeClothesHere();
-  const body=(fromPhone?'🛍️ CATÁLOGO ONLINE CERO-NET\n• Las compras por teléfono requieren tarjeta bancaria y se envían al armario de tu vivienda.\n• Para comprar en efectivo o cambiarte de ropa, visita Empeño El Gato, Boutique Hotel Sol Dorado o tu vivienda.\n\n':'')+OUTFITS.map((of,i)=>{const own=S.ownedOutfits.includes(i),eq=S.outfit===i,cl=S.closet.includes(i);return `${eq?'✅ [EQUIPADA] ':own?(cl?'🏠 [ARMARIO] ':'🎒 [TUYA] '):`💲 $${of.price} `}${of.n} (${of.cat})`}).join('\n');
-  const html=`<div class="card"><h4><span>🛍️ ${fromPhone?'Catálogo Online (Envío a Armario)':'Guardarropa y Tienda'}</span><span>💵 $${S.m} · 🏦 $${S.bank||0}</span></h4>`
-    +(fromPhone?`<div style="font-size:11px;color:var(--mut);margin-bottom:5px">${canEq?'✅ Estás en casa/tienda: puedes cambiarte aquí.':'📍 En la calle solo puedes ver tu guardarropa o pedir online con tarjeta (envío a tu armario). Para efectivo o probador, ve a Empeño El Gato o Hotel Sol Dorado.'}</div>`:'')
-    +OUTFITS.map((of,i)=>{const own=S.ownedOutfits.includes(i),eq=S.outfit===i,cl=S.closet.includes(i);
-      return `<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid var(--bd)"><span><b style="color:${of.c}">■</b> ${esc(of.n)} <small style="color:var(--mut)">(${of.cat})</small></span><b>${eq?'✅ Equipada':own?(cl?'🏠 En armario':'🎒 Comprada'):`$${of.price}`}</b></div>`}).join('')
-    +`</div>`;
-  const o={n:fromPhone?'🛍️ Catálogo Online · CERO-NET':'🛍️ Tienda y Guardarropa',phone:fromPhone?1:0,o:()=>{const ops=[];
-    OUTFITS.forEach((of,i)=>{
-      const own=S.ownedOutfits.includes(i);
-      if(own&&S.outfit!==i){
-        if(canEq||!fromPhone)ops.push([`👕 Equipar: ${of.n}`,()=>{toast(changeOutfit(i));clothCatalogDlg(fromPhone);return ''}]);
-      }else if(!own){
-        if(!fromPhone)ops.push([`💵 Comprar «${of.n}» ($${of.price} efectivo)`,()=>{toast(buyOutfit(i,'cash',false));clothCatalogDlg(fromPhone);return ''}]);
-        if(S.cards.cero||S.cards.coop){const bk=S.cards.coop&&(S.banks.coop||0)>=of.price?'coop':S.cards.cero?'cero':'coop';ops.push([`💳 Pedir «${of.n}» ($${of.price} tarjeta ${bk==='cero'?'Cero':'Coop'} → armario)`,()=>{toast(buyOutfit(i,bk,true));clothCatalogDlg(fromPhone);return ''}])}
-      }
-    });
-    if(fromPhone&&!S.cards.cero&&!S.cards.coop)ops.push(['🏦 Sin tarjeta: ve a Empeño El Gato / Hotel Sol Dorado con efectivo',()=>{return 'Para comprar ropa en efectivo, acude físicamente a Casa de Empeño «El Gato» (Barrio Sur) o Hotel Sol Dorado (Costa Dorada). Para pedidos online, tramita una tarjeta en Banco de Cero o Cooperativa Popular del Sur.'}]);
-    if(fromPhone&&!canEq&&S.ownedOutfits.length>1)ops.push(['🏠 Cambiarte de ropa (ve a tu vivienda o tienda física)',()=>{return 'No puedes cambiarte de atuendo en medio de la calle. Pasa por el armario de tu vivienda o por un probador en Empeño El Gato / Hotel Sol Dorado.'}]);
-    ops.push([fromPhone?'← Volver a CERO-TEL':'← Volver',()=>{fromPhone?menu('home'):invDlg();return ''}]);return ops}};
+  const payMode=fromPhone?clothPaymentMode(of.price):'cash';
+  const hasPayment=fromPhone?!!payMode&&(S.banks[payMode]||0)>=of.price:S.m>=of.price;
+  let owned=S.ownedOutfits.includes(index);
+  let label=owned?(S.outfit===index?'✅ Ya está equipada':S.closet.includes(index)?'🏠 En tu armario':'🎒 Ya es tuya'):`$${of.price}`;
+  const refreshOwned=()=>{owned=S.ownedOutfits.includes(index);label=owned?(S.outfit===index?'✅ Ya está equipada':S.closet.includes(index)?'🏠 En tu armario':'🎒 Ya es tuya'):`$${of.price}`};
+  const paymentText=fromPhone
+    ?payMode?`Tarjeta ${payMode==='cero'?'Banco de Cero':'Cooperativa Sur'} · saldo $${S.banks[payMode]||0}`:'Necesitas una tarjeta bancaria activa'
+    :`Efectivo disponible: $${S.m}`;
+  const o={n:`👕 ${of.n}`,phone:fromPhone?1:0,modal:!fromPhone,o:()=>{const ops=[];
+    if(owned){
+      if(S.outfit!==index&&(canEq||!fromPhone))ops.push([`👕 Equipar «${of.n}»`,()=>{notice=changeOutfit(index);refreshOwned();toast(notice);render();return ''}]);
+    }else if(hasPayment){
+      ops.push([fromPhone?`💳 Confirmar pedido · $${of.price}`:`💵 Confirmar compra · $${of.price}`,()=>{
+        notice=buyOutfit(index,payMode,!!fromPhone);refreshOwned();toast(notice);render();return ''}]);
+    }
+    ops.push([fromPhone?'← Volver al catálogo':'← Volver a la tienda',()=>{backToClothCatalog(fromPhone);return ''}]);
+    return ops}};
+  function render(){
+    const status=owned
+      ?`<div class="cloth-buy-status">✅ ${esc(label)}</div>`
+      :hasPayment
+        ?`<div class="cloth-buy-status">✅ ${esc(paymentText)}${fromPhone?' · envío al armario de tu vivienda':''}</div>`
+        :`<div class="cloth-buy-status cloth-buy-warning">⚠️ ${esc(paymentText)}${payMode?' · saldo insuficiente':''}${!fromPhone?' para comprar esta prenda.':''}</div>`;
+    const html=`<div class="cloth-purchase">
+      <div class="cloth-purchase-hero" style="--cloth-color:${of.c};--cloth-pants:${of.pt}">
+        <span class="cloth-purchase-icon">👕</span>
+        <span class="cloth-purchase-name">${esc(of.n)}</span>
+        <span class="cloth-purchase-category">${esc(of.cat)}</span>
+      </div>
+      <div class="cloth-purchase-details">
+        <div><span>Precio</span><strong>${owned?'Adquirida':`$${of.price}`}</strong></div>
+        <div><span>Pago</span><strong>${esc(fromPhone?'Tarjeta bancaria':'Efectivo')}</strong></div>
+      </div>
+      ${status}
+      ${fromPhone?'<div class="cloth-buy-delivery">📦 Pedido online · entrega en el armario de tu vivienda · 3 MB por compra</div>':''}
+      ${notice?`<div class="cloth-buy-notice">${esc(notice)}</div>`:''}
+    </div>`;
+    const body=owned?`${of.n} · ${label}`:fromPhone?'Confirma tu pedido online para enviar esta prenda a tu armario.':'Revisa la prenda y confirma tu compra.';
+    show(o,body,html)}
+  render()}
+function clothCatalogDlg(fromPhone){
+  const onlineReady=!fromPhone||usePhoneContent('net:clothes',6);
+  const canEq=canChangeClothesHere();
+  const categories=clothCategories();
+  if(!categories.includes(clothCatalogCategory))clothCatalogCategory='Todas';
+  const visible=OUTFITS.map((of,index)=>({of,index})).filter(({of})=>clothCatalogCategory==='Todas'||of.cat===clothCatalogCategory);
+  const html=`<div class="cloth-shop">
+    <div class="card cloth-shop-summary">
+      <h4><span>🛍️ ${fromPhone?'Catálogo Online · CERO-NET':'Guardarropa y Tienda'}</span><span>💵 $${S.m} · 🏦 $${S.bank||0}</span></h4>
+      <p>${fromPhone?'Pedidos con tarjeta bancaria · envío al armario de tu vivienda.':'Compra en efectivo y equípate en casa o en el probador.'}</p>
+      ${fromPhone&&!onlineReady?'<div class="cloth-shop-offline">📵 Catálogo sin actualizar: necesitas 6 MB y conexión. El guardarropa local sigue disponible.</div>':''}
+      ${!fromPhone&&!canEq?'<div class="cloth-shop-offline">📍 Compra en efectivo disponible; para cambiarte, usa un probador o tu armario.</div>':''}
+    </div>
+    <div class="cloth-category-tabs" role="group" aria-label="Categorías de ropa">
+      ${categories.map((category,index)=>`<button type="button" aria-pressed="${clothCatalogCategory===category}" class="cloth-category${clothCatalogCategory===category?' on':''}" onclick="setClothCategory(${index},${fromPhone?1:0})">${esc(category)}</button>`).join('')}
+    </div>
+    <div class="cloth-shop-grid">
+      ${visible.map(({of,index})=>{
+        const owned=S.ownedOutfits.includes(index),equipped=S.outfit===index,closet=S.closet.includes(index);
+        const state=equipped?'✅ Equipada':owned?(closet?'🏠 En armario':'🎒 Comprada'):`$${of.price}`;
+        return `<button type="button" class="cloth-product-card${owned?' owned':''}" aria-label="Ver ${esc(of.n)} · ${esc(state)}" onclick="selectClothOutfit(${index},${fromPhone?1:0})">
+          <span class="cloth-card-preview" style="--cloth-color:${of.c};--cloth-pants:${of.pt}"><span>👕</span><i></i></span>
+          <span class="cloth-product-copy"><small>${esc(of.cat)}</small><strong>${esc(of.n)}</strong><b>${esc(state)}</b></span>
+          <span class="cloth-product-arrow" aria-hidden="true">›</span>
+        </button>`}).join('')}
+    </div>
+  </div>`;
+  const body=fromPhone
+    ?'Elige una prenda para ver los detalles y confirmar tu pedido.'
+    :'Elige una prenda para ver sus detalles y comprarla.';
+  const o={n:fromPhone?'🛍️ Catálogo Online · CERO-NET':'🛍️ Tienda y Guardarropa',phone:fromPhone?1:0,o:()=>{
+    const ops=[];
+    if(fromPhone&&!S.cards.cero&&!S.cards.coop)ops.push(['🏦 Comprar online requiere tarjeta bancaria',()=> 'Tramita una tarjeta en Banco de Cero o Cooperativa Popular del Sur.']);
+    if(fromPhone&&!canEq&&S.ownedOutfits.length>1)ops.push(['🏠 Cambiarte en un probador o armario',()=> 'Pasa por el armario de tu vivienda o por un probador en Empeño El Gato / Hotel Sol Dorado.']);
+    ops.push([fromPhone?'← Volver a Internet':'← Volver',()=>{fromPhone?menu('home'):invDlg();return ''}]);
+    return ops}};
   show(o,body,html)}
 let selectedInvItem='';
 function selectInvItem(id,cat){

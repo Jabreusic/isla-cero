@@ -633,7 +633,7 @@ function hudTrend(key,value){
   if(Math.abs(delta)>.000001){state.value=value;state.direction=delta>0?'↑':'↓';state.changedAt=now}
   return now-state.changedAt<1400?state.direction:'·';
 }
-let last=performance.now();
+let last=performance.now(),lastDraw=last,drawFrameMs=typeof getGfxCfg==='function'&&getGfxCfg().quality==='baja'?1000/30:0;
 function loop(now){requestAnimationFrame(loop);if(modelCatalogMode)return;const dt=Math.min((now-last)/1000,.1);last=now;tm+=dt;fadeA=Math.max(0,fadeA-dt*4.5);
 const inSb=typeof CARIB!=='undefined'&&CARIB.SANDBOX&&CARIB.SANDBOX.active;
 if(!cur){if(!inSb)tick(dt);else S.t+=dt*1.2;if(typeof AUDIO!=='undefined')AUDIO.update(dt);const h=S.t/60;let x=jv.x+(K.d||K.arrowright?1:0)-(K.a||K.arrowleft?1:0),z=jv.y+(K.s||K.arrowdown?1:0)-(K.w||K.arrowup?1:0);const l=Math.hypot(x,z);if(l>1){x/=l;z/=l}
@@ -676,7 +676,8 @@ tgt=cur||riding||inTrans||inDecor||inSb?null:near();$('bA').textContent=inSb?'�
 {const ob=$('ob'),u=S.msgs.some(m=>m.u);$('bdg').hidden=!u;const ib=$('ibdg');if(ib){ib.hidden=!S.inv.length;if(S.inv.length)ib.textContent=String(S.inv.length)}
 const txt=S.jail>0?`🚔 Bajo custodia (${S.jail}h) — Paga fianza, llama a un contacto o trabaja en celda`:S.wanted>0?`🚨 Buscado por Policía (Nv.${S.wanted}) — Escóndete en callejón o local`:S.inj?`🩹 Herido (${S.inj}) — Ve a Botica de Doña Milagros o Clínica Consorcio`:S.ill?`🤒 Con ${S.ill} — Pasa por la Botica de Barrio Sur o Clínica`:S.task?`🎯 ${S.task.t} (+$${S.task.pay})`:S.bill>0?`⚡ Recibo Consorcio Cero pendiente: $${S.bill} (abre 📱)`:((S.d-1)%7===4&&S.debt>0&&S.paidW<40)?`⚠️ Viernes de cobro: abona $40 a Mikey`:S.y<25?`🧼 Higiene baja: pasa por la Ducha pública o compra jabón a Yeyo`:!S.job?`🔧 Entra al Taller de Chino y pide trabajo`:S.rent<S.d?`🏠 Junta $60 para alquilar tu cuarto en Casa de cuartos`:'';
 ob.hidden=!txt;if(txt)ob.textContent=txt}
-draw();if(cur&&$('pie')&&!$('pie').hidden&&typeof updatePiePos==='function')updatePiePos(cur);const hh=Math.floor(S.t/60),mm=Math.floor(S.t%60),wI=BLK?'⚡':RAIN>.25?'🌧️':(hh<6||hh>=19)?'🌙':(hh>=17)?'🌅':'☀️';
+if(!drawFrameMs||now-lastDraw>=drawFrameMs){draw();lastDraw=now}
+if(cur&&$('pie')&&!$('pie').hidden&&typeof updatePiePos==='function')updatePiePos(cur);const hh=Math.floor(S.t/60),mm=Math.floor(S.t%60),wI=BLK?'⚡':RAIN>.25?'🌧️':(hh<6||hh>=19)?'🌙':(hh>=17)?'🌅':'☀️';
 $('mo').textContent=`💵 $${S.m}`;$('ti').textContent=`${wI} ${S.env&&S.env.temp?S.env.temp+'°C ':''}${dayN()} ${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}`;const totDebt=typeof PHYS!=='undefined'?PHYS.totalDebt():(S.debt||0);
 $('de').textContent=S.wanted>0?`🚨 Nv.${S.wanted} · $${S.fines}`:riding&&riding.t!=='bici'?`⛽ ${Math.round(S[FK(riding)])}%${totDebt>0?` · 💳 $${totDebt}`:''}`:`📍 ${upFloor?upFloor.n.split('·')[0].trim():DINFO[curDist].n.split(' ')[0]}${totDebt>0?` · 💳 $${totDebt}`:''}`;
 const hunger=clamp(S.h,0,100),thirst=clamp(S.thirst,0,100),hungerHalf=$('needHunger'),thirstHalf=$('needThirst');

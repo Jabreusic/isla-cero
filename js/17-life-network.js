@@ -1178,6 +1178,11 @@ const LIFE={
   openSocialApp(tab,targetNpc){
     const l=this.ensure(),curTab=tab||'feed';
     this.processPendingReplies();
+    const socialKey=curTab==='perfil'?`social:perfil:${targetNpc||''}`:`social:${curTab}`;
+    if(curTab!=='publicar'&&cur&&cur.phone&&!usePhoneContent(socialKey,6)){
+      show({n:'🌐 CeroRed · Sin Conexión',phone:1,o:()=>[['← Volver a Internet CERO-NET',()=>{appInternet('news');return ''}]]},'📵 Este feed necesita 6 MB y conexión. Lo que ya cargaste sigue disponible.');
+      return;
+    }
 
     if(curTab==='perfil'&&targetNpc){
       const pr=this.profile(targetNpc),kn=this.getKnowledge(targetNpc);
@@ -1227,7 +1232,7 @@ const LIFE={
         +`<div class="card"><h4>🔍 Lo que has descubierto (Privacidad)</h4><div style="font-size:11.5px">${privHtml}</div></div>`
         +`<div class="card"><h4>📸 Publicaciones recientes</h4>${npcPosts.length?npcPosts.map(p=>`<div style="padding:4px 0;border-bottom:1px solid var(--bd);font-size:11.5px"><b>Día ${p.d}</b> · ${esc(p.text)} <small style="color:var(--mut)">(${p.likes.length} ❤️)</small></div>`).join(''):'<span style="color:var(--mut)">No suele publicar a menudo.</span>'}</div>`;
       show({n:`👤 Perfil CeroRed · ${targetNpc}`,phone:1,o:()=>[
-        [isFol?'✓ Siguiendo (Dejar de seguir)':'➕ Seguir perfil',()=>{if(isFol)l.following=l.following.filter(x=>x!==targetNpc);else l.following.push(targetNpc);this.openSocialApp('perfil',targetNpc);return ''}],
+        [isFol?'✓ Siguiendo (Dejar de seguir)':'➕ Seguir perfil',()=>{if(cur&&cur.phone&&!useData(3))return '📵 Sin datos o conexión (se requieren 3 MB): no se actualizó el seguimiento.';if(isFol)l.following=l.following.filter(x=>x!==targetNpc);else l.following.push(targetNpc);this.openSocialApp('perfil',targetNpc);return ''}],
         ['💬 Enviar mensaje privado (Cero-Chat)',()=>{this.ensureThread(`dm_${targetNpc}`,targetNpc,false,[targetNpc]);this.openChatApp(`dm_${targetNpc}`);return ''}],
         ['← Volver a CeroRed',()=>{this.openSocialApp('feed');return ''}]
       ]},`Perfil digital de ${targetNpc} en CeroRed.`,html);
@@ -1236,15 +1241,15 @@ const LIFE={
 
     if(curTab==='publicar'){
       const ops=[
-        ['📸 Publicar foto de tu día en Isla Cero',()=>{this.playerPost('foto',`Recorriendo ${DINFO[distAt(pl.x,pl.z)].n} hoy. ¡Seguimos en pie!`,'#VidaEnCero');toast('📸 Publicado en CeroRed');this.openSocialApp('feed');return ''}],
-        ['💬 Quejarse de los apagones / precios',()=>{this.playerPost('estado','Otro día más con precios por las nubes y la red CERO fallando... ¿hasta cuándo?','#RealidadCero');toast('💬 Publicado en CeroRed');this.openSocialApp('feed');return ''}],
+        ['📸 Publicar foto de tu día en Isla Cero',()=>{if(cur&&cur.phone&&!useData(3))return '📵 Sin datos o conexión (se requieren 3 MB): no se publicó.';this.playerPost('foto',`Recorriendo ${DINFO[distAt(pl.x,pl.z)].n} hoy. ¡Seguimos en pie!`,'#VidaEnCero');toast('📸 Publicado en CeroRed');this.openSocialApp('feed');return ''}],
+        ['💬 Quejarse de los apagones / precios',()=>{if(cur&&cur.phone&&!useData(3))return '📵 Sin datos o conexión (se requieren 3 MB): no se publicó.';this.playerPost('estado','Otro día más con precios por las nubes y la red CERO fallando... ¿hasta cuándo?','#RealidadCero');toast('💬 Publicado en CeroRed');this.openSocialApp('feed');return ''}],
       ];
       if(S.edu&&S.edu.transcript&&S.edu.transcript.length){
         const lt=S.edu.transcript[S.edu.transcript.length-1];
-        ops.push([`🎓 Presumir logro: ${lt.title}`,()=>{this.playerPost('logro',`¡Oficialmente certificado en ${lt.title} (${lt.code})! El esfuerzo rinde frutos. 🎓`,'#OrgulloCero');toast('🎓 Logro compartido en CeroRed');this.openSocialApp('feed');return ''}]);
+        ops.push([`🎓 Presumir logro: ${lt.title}`,()=>{if(cur&&cur.phone&&!useData(3))return '📵 Sin datos o conexión (se requieren 3 MB): no se publicó.';this.playerPost('logro',`¡Oficialmente certificado en ${lt.title} (${lt.code})! El esfuerzo rinde frutos. 🎓`,'#OrgulloCero');toast('🎓 Logro compartido en CeroRed');this.openSocialApp('feed');return ''}]);
       }
       if(S.biz&&S.biz.type){
-        ops.push([`🏪 Promocionar tu negocio (${S.biz.type})`,()=>{this.playerPost('promo',`¡Pasen por mi negocio (${S.biz.type})! Calidad garantizada para toda la isla. 🔥`,'#EmprendimientoCero');toast('🏪 Promoción publicada');this.openSocialApp('feed');return ''}]);
+        ops.push([`🏪 Promocionar tu negocio (${S.biz.type})`,()=>{if(cur&&cur.phone&&!useData(3))return '📵 Sin datos o conexión (se requieren 3 MB): no se publicó.';this.playerPost('promo',`¡Pasen por mi negocio (${S.biz.type})! Calidad garantizada para toda la isla. 🔥`,'#EmprendimientoCero');toast('🏪 Promoción publicada');this.openSocialApp('feed');return ''}]);
       }
       ops.push(['← Volver al Feed',()=>{this.openSocialApp('feed');return ''}]);
       show({n:'✍️ Nueva Publicación · CeroRed',phone:1,o:()=>ops},'Comparte momentos, logros o promociones. Tus amigos, conocidos y rivales reaccionarán según tu relación.');
@@ -1280,7 +1285,7 @@ const LIFE={
     ];
     if(feed[0]){
       const fp=feed[0];
-      ops.push([fp.likes.includes('Jugador')?'✓ Ya reaccionaste a esta publicación':`❤️ Reaccionar y comentar post de ${fp.author}`,()=>{if(fp.likes.includes('Jugador')){toast('Ya reaccionaste a esta publicación.');return ''}fp.likes.push('Jugador');fp.comments.push({author:'Jugador',text:'¡Buena esa! 👏',d:S.d});if(fp.author!=='Jugador'){this.adjustRel(fp.author,'Jugador',{aff:3,know:2});this.onPlayerAction('react',fp.author,`Reaccionaste a la publicación de ${fp.author}.`)}toast(`Reaccionaste a la publicación de ${fp.author}.`);this.openSocialApp('feed');return ''}]);
+      ops.push([fp.likes.includes('Jugador')?'✓ Ya reaccionaste a esta publicación':`❤️ Reaccionar y comentar post de ${fp.author}`,()=>{if(fp.likes.includes('Jugador')){toast('Ya reaccionaste a esta publicación.');return ''}if(cur&&cur.phone&&!useData(3))return '📵 Sin datos o conexión (se requieren 3 MB): no se publicó la reacción.';fp.likes.push('Jugador');fp.comments.push({author:'Jugador',text:'¡Buena esa! 👏',d:S.d});if(fp.author!=='Jugador'){this.adjustRel(fp.author,'Jugador',{aff:3,know:2});this.onPlayerAction('react',fp.author,`Reaccionaste a la publicación de ${fp.author}.`)}toast(`Reaccionaste a la publicación de ${fp.author}.`);this.openSocialApp('feed');return ''}]);
       if(fp.author!=='Jugador')ops.push([`👤 Ver perfil de ${fp.author}`,()=>{this.openSocialApp('perfil',fp.author);return ''}]);
     }
     ops.push(['📰 Ir al Portal Diario Cero',()=>{this.openNewsPortal();return ''}]);
@@ -1290,6 +1295,10 @@ const LIFE={
 
   openNewsPortal(catFilter){
     const l=this.ensure();
+    if(cur&&cur.phone&&!usePhoneContent(`news:${catFilter||'all'}`,6)){
+      show({n:'📰 Diario Cero · Sin Conexión',phone:1,o:()=>[['← Volver a CERO-NET',()=>{appInternet('news');return ''}]]},'📵 Esta sección necesita 6 MB y conexión. Las noticias ya cargadas siguen disponibles.');
+      return;
+    }
     this.syncWorldNews();
     const list=catFilter?l.newsPortal.filter(a=>a.cat===catFilter):l.newsPortal;
     const html=`<div class="card"><h4><span>📰 Diario Cero Digital</span><span>${catFilter?LIFE_NEWS_CATS[catFilter]:'Todas las secciones'}</span></h4>`
@@ -1314,9 +1323,9 @@ const LIFE={
       const html=`<div class="card"><h4><span>${th.isGroup?'👥':'💬'} ${esc(th.name)}</span><span>${th.blocked?'🚫 Bloqueado':'Activo'}</span></h4>`
         +(th.msgs.length?th.msgs.slice(-8).map(m=>`<div class="chat" style="${m.from==='Jugador'?'border-left:3px solid #2563eb':''}"><b><span>${esc(m.from)}</span><small>Día ${m.d} · ${String(m.h||0).padStart(2,'0')}:00</small></b><p>${esc(m.text)}</p></div>`).join(''):'<span style="color:var(--mut)">Inicia la conversación.</span>')+`</div>`;
       const ops=[
-        ['👋 Saludar y preguntar cómo va todo',()=>{toast(this.sendChat(threadId,'¡Hola! ¿Cómo va todo por ahí?','charla'));this.openChatApp(threadId);return ''}],
-        ['🍻 Invitar a salir / organizar reunión',()=>{toast(this.sendChat(threadId,'¿Qué tal si nos juntamos más tarde a compartir?','invitar'));this.openChatApp(threadId);return ''}],
-        ['🗣️ Preguntar qué se comenta en el barrio',()=>{toast(this.sendChat(threadId,'Oye, ¿qué se anda comentando hoy por la isla?','chisme'));this.openChatApp(threadId);return ''}],
+        ['👋 Saludar y preguntar cómo va todo',()=>{if(cur&&cur.phone&&!useData(3))return '📵 Sin datos o conexión (se requieren 3 MB): no se envió el mensaje.';toast(this.sendChat(threadId,'¡Hola! ¿Cómo va todo por ahí?','charla'));this.openChatApp(threadId);return ''}],
+        ['🍻 Invitar a salir / organizar reunión',()=>{if(cur&&cur.phone&&!useData(3))return '📵 Sin datos o conexión (se requieren 3 MB): no se envió el mensaje.';toast(this.sendChat(threadId,'¿Qué tal si nos juntamos más tarde a compartir?','invitar'));this.openChatApp(threadId);return ''}],
+        ['🗣️ Preguntar qué se comenta en el barrio',()=>{if(cur&&cur.phone&&!useData(3))return '📵 Sin datos o conexión (se requieren 3 MB): no se envió el mensaje.';toast(this.sendChat(threadId,'Oye, ¿qué se anda comentando hoy por la isla?','chisme'));this.openChatApp(threadId);return ''}],
         [th.blocked?'🔓 Desbloquear contacto':'🚫 Bloquear conversación',()=>{th.blocked=th.blocked?0:1;if(!th.isGroup){if(th.blocked&&!l.blocked.includes(th.name))l.blocked.push(th.name);else l.blocked=l.blocked.filter(x=>x!==th.name)}this.openChatApp(threadId);return ''}],
         ['← Volver a Cero-Chat',()=>{this.openChatApp();return ''}]
       ];

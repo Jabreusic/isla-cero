@@ -275,6 +275,10 @@ var INFO_GOV={
   // --- Interfaz Ciudadana del Teléfono CERO-TEL (reemplaza el panel administrativo omnisciente) ---
   openCitizenServicesApp(){
     const ig=this.ensure();
+    if(cur&&cur.phone&&!usePhoneContent('services:public',6)){
+      show({n:'🏛️ Servicios Públicos · Sin Conexión',phone:1,o:()=>[['← Pantalla de Inicio',()=>{menu('home');return ''}]]},'📵 Consultar avisos y cobertura pública requiere 6 MB y conexión.');
+      return;
+    }
     const pub=this.getPublicCitizenFeed();
     const curD=typeof pl!=='undefined'&&typeof distAt==='function'?distAt(pl.x,pl.z):'barrio';
     const dn=(typeof DINFO!=='undefined'&&DINFO[curD]&&DINFO[curD].n)||curD;
@@ -290,20 +294,20 @@ var INFO_GOV={
       +`</div>`
       +(serviceStatus?`<div class="card"><h4>👷 Cobertura y Turnos de Servicios</h4><div style="font-size:11.5px">🚛 Aseo Urbano: ${esc(serviceStatus.garbage)}<br>⚡ CEROENERGÍA: ${esc(serviceStatus.electrical)}</div><div style="font-size:10.5px;color:var(--mut);margin-top:4px">${hasElectricianRole?'Tienes acreditación de técnico de campo.':electricianAccess.ok?'Tu perfil ya cumple los requisitos para postular a la cuadrilla eléctrica.':'Estudia Electricidad y Redes o demuestra práctica HUELLA para calificar a trabajos técnicos.'}</div></div>`:'');
     const ops=[
-      [`⚡ Reportar avería eléctrica en ${dn}`,()=>{toast(this.reportPublicFault('electricidad',curD).msg);this.openCitizenServicesApp();return ''}],
-      [`💧 Reportar fuga / falta de agua en ${dn}`,()=>{toast(this.reportPublicFault('agua',curD).msg);this.openCitizenServicesApp();return ''}],
-      [`📡 Reportar falla de internet en ${dn}`,()=>{toast(this.reportPublicFault('internet',curD).msg);this.openCitizenServicesApp();return ''}]
+      [`⚡ Reportar avería eléctrica en ${dn}`,()=>{if(cur&&cur.phone&&!useData(3))return '📵 Sin datos o conexión (se requieren 3 MB): no se envió el reporte.';toast(this.reportPublicFault('electricidad',curD).msg);this.openCitizenServicesApp();return ''}],
+      [`💧 Reportar fuga / falta de agua en ${dn}`,()=>{if(cur&&cur.phone&&!useData(3))return '📵 Sin datos o conexión (se requieren 3 MB): no se envió el reporte.';toast(this.reportPublicFault('agua',curD).msg);this.openCitizenServicesApp();return ''}],
+      [`📡 Reportar falla de internet en ${dn}`,()=>{if(cur&&cur.phone&&!useData(3))return '📵 Sin datos o conexión (se requieren 3 MB): no se envió el reporte.';toast(this.reportPublicFault('internet',curD).msg);this.openCitizenServicesApp();return ''}]
     ];
     if(!hasElectricianRole&&electricianAccess.ok){
-      ops.push(['⚡ Postular a técnico de campo CEROENERGÍA',()=>{toast(NPC_SERVICES.applyPlayerElectricianRole());this.openCitizenServicesApp();return ''}]);
+      ops.push(['⚡ Postular a técnico de campo CEROENERGÍA',()=>{if(cur&&cur.phone&&!useData(3))return '📵 Sin datos o conexión (se requieren 3 MB): no se envió la postulación.';toast(NPC_SERVICES.applyPlayerElectricianRole());this.openCitizenServicesApp();return ''}]);
     }
     // Si el jugador tiene empleo o autorización en alguna institución, puede abrir SU terminal autorizada
     Object.keys(ig.playerRoles).forEach(orgId=>{
       const org=this.ORGS[orgId];
-      if(org)ops.push([`🔐 Terminal Autorizada: ${org.n} (${ig.playerRoles[orgId].role})`,()=>{this.openTerminalDlg(orgId);return ''}]);
+      if(org)ops.push([`🔐 Terminal Autorizada: ${org.n} (${ig.playerRoles[orgId].role})`,()=>{if(cur&&cur.phone&&!usePhoneContent(`services:terminal:${orgId}`,6))return '📵 Sin datos o conexión (se requieren 6 MB): no se abrió la terminal.';this.openTerminalDlg(orgId);return ''}]);
     });
     if(S.biz&&S.biz.type){
-      ops.push(['🏪 Consultar Inventario Privado de Tu Negocio',()=>{const r=this.queryShopInventory('Jugador','mybiz');toast(`Tu negocio: stock ${r.stock}, caja $${r.cash}`);return ''}]);
+      ops.push(['🏪 Consultar Inventario Privado de Tu Negocio',()=>{if(cur&&cur.phone&&!useData(3))return '📵 Sin datos o conexión (se requieren 3 MB): no se consultó el inventario.';const r=this.queryShopInventory('Jugador','mybiz');toast(`Tu negocio: stock ${r.stock}, caja $${r.cash}`);return ''}]);
     }
     ops.push(['← Volver al Teléfono',()=>{menu();return ''},'cls']);
     show({n:'🏛️ Servicios Públicos · CERO-TEL',phone:1,o:()=>ops},'Información pública ciudadana y reportes de servicio. Los datos internos solo son accesibles desde terminales autorizadas.',html);

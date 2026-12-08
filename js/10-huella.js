@@ -110,7 +110,7 @@ const HUELLA={
     else if(h.trades.com>=25&&!S.task){msg('Doña Rosa','🛒 Como ya manejas bien el comercio, llegó café artesanal barato al colmado. Aprovecha el margen en el centro.')}
     else if(h.trades.cond>=25&&!S.task){msg('Vecina Carmen','🛵 Dicen que manejas de maravilla. En la parada de bus buscan chofer rápido para un encargo bien pagado.')}}
 };
-function appPerfil(sub){if(S.phone&&S.phone.bat<=0){phoneDeadScreen();return}drainBat(1);
+function appPerfil(sub){if(S.phone&&S.phone.bat<=0){phoneDeadScreen();return}
   const h=HUELLA.ensure(),tab=sub||'resumen';
   const knownCnt=Object.keys(S.met||{}).length,trustCnt=Object.keys(S.rel||{}).filter(k=>S.rel[k]>=20).length,confCnt=(S.social&&S.social.enemies.length)||0;
   const kKeys=Object.keys(KNOW_INFO),kDone=kKeys.filter(k=>h.know[k]).length;

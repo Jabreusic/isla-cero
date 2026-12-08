@@ -293,8 +293,8 @@ function bankDlg(bk,fromPhone){const B0=BANKS[bk]||BANKS.cero,other=bk==='cero'?
       ops.push([`💸 Retirar $50 (comisión $${bankFee(bk,'wdr',50)})`,()=>{toast(bankOp(bk,'wdr',50));bankDlg(bk,fromPhone);return ''}]);
       if(bal>bankFee(bk,'wdr',10)){const mx=Math.max(0,bal-bankFee(bk,'wdr',bal));if(mx>0)ops.push([`💸 Retirar máximo ($${mx} · com. $${bankFee(bk,'wdr',mx)})`,()=>{toast(bankOp(bk,'wdr',mx));bankDlg(bk,fromPhone);return ''}])}
     }
-    if(!S.cards[bk])ops.push([`💳 Solicitar Tarjeta ${B0.cardN} ($${B0.cardCost})`,()=>{toast(bankOp(bk,'card',0));bankDlg(bk,fromPhone);return ''}]);
-    if(bal>=25)ops.push([`🔁 Transferir $25 a ${BANKS[other].n} (comisión $${bankFee(bk,'xfer',25)})`,()=>{toast(bankOp(bk,'xfer',25,other));bankDlg(bk,fromPhone);return ''}]);
+    if(!S.cards[bk])ops.push([`💳 Solicitar Tarjeta ${B0.cardN} ($${B0.cardCost})`,()=>{if(fromPhone&&!useData(3))return '📵 Sin datos o conexión (se requieren 3 MB): no se solicitó la tarjeta ni se descontaron MB.';toast(bankOp(bk,'card',0));bankDlg(bk,fromPhone);return ''}]);
+    if(bal>=25)ops.push([`🔁 Transferir $25 a ${BANKS[other].n} (comisión $${bankFee(bk,'xfer',25)})`,()=>{if(fromPhone&&!useData(3))return '📵 Sin datos o conexión (se requieren 3 MB): no se realizó la transferencia ni se descontaron MB.';toast(bankOp(bk,'xfer',25,other));bankDlg(bk,fromPhone);return ''}]);
     if(fromPhone)ops.push(['← Volver a App Banco',()=>{appBanco();return ''}]);
     return ops}};
   show(o,body,html)}
