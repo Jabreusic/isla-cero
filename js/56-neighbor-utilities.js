@@ -23,6 +23,8 @@ const NEIGHBOR_UTILS={
   },
   currentHomeBox(){const id=this.homeId();return UBOX.find(u=>u.bId===(id==='cuarto_p2'?'cuarto':id))||null},
   target(id){return this.state().targets[id]||(this.state().targets[id]={cuts:0,suspicion:0,extraBill:0,lastCutDay:0,lastOfferDay:0,ownerNotified:0})},
+  reconnectJob(ub){return ub?this.target(ub.bId).reconnect||null:null},
+  hasReconnectJob(ub){const job=this.reconnectJob(ub);return !!(job&&job.status==='accepted')},
   owner(ub){
     if(!ub)return '';
     const npcs=(typeof NP!=='undefined'?NP:[]).concat(typeof AM!=='undefined'?AM:[]).filter(n=>n&&n.n&&n.t!=='dog');
@@ -77,6 +79,18 @@ const NEIGHBOR_UTILS={
     if(!npc||!npc.n)return [];
     const owned=UBOX.filter(u=>u.bId!=='cuarto'&&u.bId!=='casa_barrio'&&u.bId!=='apto_ciudad'&&this.owner(u)===npc.n&&this.canReachHome(u));
     const ops=owned.filter(u=>BIZ_UTIL[u.bId]&&BIZ_UTIL[u.bId].net!=='none').slice(0,1).map(u=>[`📡 Pedir clave Wi-Fi de ${u.b.n}`,()=>this.askPassword(u,npc)]);
+    const managedBuildings=UBOX.filter(u=>this.owner(u)===npc.n&&BIZ_UTIL[u.bId]);
+    const managed=managedBuildings.find(u=>this.reconnectJob(u)&&['accepted','repaired'].includes(this.reconnectJob(u).status))
+      ||managedBuildings.find(u=>u.cutUntil>tm)||managedBuildings[0];
+    if(managed){
+      const job=this.reconnectJob(managed);
+      if(job&&job.status==='accepted')ops.push([managed.cutUntil>tm?'🧰 Revisar encargo de reconexión':'🧰 El encargo de reconexión venció',()=>{
+        if(managed.cutUntil<=tm){job.status='expired';return `${npc.n}: «La luz ya volvió; el encargo de reconexión quedó cancelado.»`}
+        return `${npc.n}: «La reconexión sigue pendiente. Sube el breaker en la caja de conexiones y vuelve para cobrar.»`;
+      }]);
+      else if(job&&job.status==='repaired')ops.push([`💵 Cobrar reconexión ($${job.pay})`,()=>this.claimReconnect(managed,npc)]);
+      else if(managed.cutUntil>tm)ops.push([`⚡ Ofrecer reconectar ${managed.b.n} por $18`,()=>this.requestReconnect(managed,npc)]);
+    }
     const intr=Object.entries(this.state().intrusions).find(([,v])=>v&&v.active&&v.npc===npc.n);
     if(intr)ops.push([`⚠️ Reclamar por el ${intr[0]==='wifi'?'Wi-Fi':'enganche de luz'}`,()=>this.confront(intr[0])]);
     return ops;
@@ -87,16 +101,49 @@ const NEIGHBOR_UTILS={
     if(t.cuts>=2&&typeof msg==='function')msg(this.owner(ub),`Ya van ${t.cuts} cortes en ${ub.b.n}. Estoy revisando quién manipula la caja.`);
     return t.cuts>=2?' El dueño empieza a investigar los cortes repetidos.':'';
   },
-  offerReconnect(ub){
-    if(!ub||ub.cutUntil<=tm)return 'La luz ya está conectada.';
-    if(!hasElecTool())return 'Necesitas herramienta eléctrica para reconectar.';
-    const t=this.target(ub.bId),owner=this.owner(ub);
-    if(t.lastOfferDay===S.d)return `${owner} ya recibió una oferta de reconexión hoy.`;
+  requestReconnect(ub,npc){
+    if(!ub||!npc||!npc.n||this.owner(ub)!==npc.n)return 'Debes ofrecer el servicio al encargado del edificio.';
+    if(ub.cutUntil<=tm)return `${npc.n}: «La luz ya volvió; no hace falta una reconexión.»`;
+    if(!hasElecTool())return 'Necesitas herramienta eléctrica para ofrecerte a reconectar.';
+    const t=this.target(ub.bId),job=this.reconnectJob(ub);
+    if(job&&job.status==='accepted')return `${npc.n} ya aceptó el encargo. Reconecta la luz en la caja y vuelve a cobrar.`;
+    if(job&&job.status==='repaired')return `${npc.n} todavía tiene pendiente pagarte el encargo anterior.`;
+    if(t.lastOfferDay===S.d)return `${npc.n} ya recibió una oferta de reconexión hoy.`;
     t.lastOfferDay=S.d;
-    if(t.cuts>=3||t.suspicion>=50){t.suspicion+=20;this.reportPlayer(ub,'Cortes reiterados y cobros por reconexión');return `${owner} sospecha del patrón, rechaza pagarte y presenta una denuncia.`}
-    ub.cutUntil=0;S.m+=18;t.suspicion+=t.cuts>=2?18:5;t.extraBill+=3;
-    if(typeof addR==='function')addR(owner,t.cuts>=2?-4:1);
-    return `${owner} acepta la reconexión y te paga $18. ${t.cuts>=2?'Desconfía porque ya hubo otro corte.':'La luz vuelve al edificio.'}`;
+    const rel=typeof R==='function'?R(npc.n):0;
+    if(t.cuts>=3||t.suspicion>=50){
+      t.suspicion+=20;this.reportPlayer(ub,'Cortes reiterados y cobros por reconexión');
+      return `${npc.n} sospecha del patrón, rechaza el encargo y presenta una denuncia.`;
+    }
+    if(rel< -10){
+      t.suspicion+=5;
+      return `${npc.n}: «No confío en ti para tocar la caja. No acepto el encargo.»`;
+    }
+    t.reconnect={owner:npc.n,targetId:ub.bId,status:'accepted',pay:18,acceptedDay:S.d};
+    t.suspicion+=t.cuts>=2?8:2;
+    if(typeof addR==='function')addR(npc.n,t.cuts>=2?-1:1);
+    return `${npc.n}: «Acepto. Reconecta la luz en la caja de conexiones y vuelve aquí; te pagaré $18 cuando quede lista.»`;
+  },
+  completeReconnect(ub){
+    if(!ub)return 'No hay caja de conexiones para este encargo.';
+    const job=this.reconnectJob(ub);
+    if(!job||job.status!=='accepted')return 'No tienes un encargo aceptado para esta caja.';
+    if(ub.cutUntil<=tm){job.status='expired';return 'La luz ya volvió antes de que reconectaras; el encargo quedó cancelado.'}
+    if(!hasElecTool())return 'Necesitas Alicate, Destornillador aislado o formación eléctrica para abrir la caja.';
+    ub.cutUntil=0;job.status='repaired';job.repairedDay=S.d;
+    H('g',1);
+    return `Reconectaste la luz de ${ub.b.n} por encargo. Vuelve con ${job.owner} para cobrar los $${job.pay}.`;
+  },
+  claimReconnect(ub,npc){
+    if(!ub||!npc||!npc.n)return 'No se encontró al encargado del encargo.';
+    const job=this.reconnectJob(ub);
+    if(!job||job.owner!==npc.n)return `${npc.n} no es quien encargó esta reconexión.`;
+    if(job.status==='paid')return `${npc.n} ya te pagó este servicio.`;
+    if(job.status!=='repaired')return `${npc.n}: «Primero reconecta la luz en la caja; luego cuadramos el pago.»`;
+    job.status='paid';job.paidDay=S.d;S.m+=job.pay;
+    this.target(ub.bId).extraBill+=3;
+    if(typeof addR==='function')addR(npc.n,2);
+    return `${npc.n} te paga $${job.pay} por la reconexión.`;
   },
   reportPlayer(ub,reason){
     const t=this.target(ub.bId);if(t.reported)return;
@@ -153,7 +200,6 @@ const NEIGHBOR_UTILS={
       ops.push(['🔌 Pinchar cable de Internet hacia tu vivienda',()=>this.access(ub,'wifi','wired'),'dng']);
     }
     if(this.canReachHome(ub))ops.push(['⚡ Enganchar luz de este edificio ($12)',()=>this.access(ub,'power','wired'),'dng']);
-    if(ub.cutUntil>tm)ops.push(['💵 Ofrecer reconexión por $18',()=>this.offerReconnect(ub)]);
     return ops;
   },
   dailyTick(){

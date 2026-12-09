@@ -60,14 +60,16 @@ let NPC_ITEM_OFFER=null;
 function submitNpcItemOffer(){
   if(!NPC_ITEM_OFFER)return;
   const offer=NPC_ITEM_OFFER,input=$('npcOfferPrice');
-  const result=LIFE.transferItem(offer.npcName,offer.itemId,'sell',input?Number(input.value):NaN);
+  const currencyScale=typeof PC_CURRENCY_SCALE==='number'?PC_CURRENCY_SCALE:1;
+  const offeredPrice=input?Number(input.value)/currencyScale:NaN;
+  const result=LIFE.transferItem(offer.npcName,offer.itemId,'sell',offeredPrice);
   if(result.startsWith('Le vendiste')){
     NPC_ITEM_OFFER=null;
     closeDlg();
     toast(result);
     return;
   }
-  LIFE.openItemOffer(offer.npcName,offer.itemId,result);
+  LIFE.openItemOffer(offer.npcName,offer.itemId,result,offeredPrice);
 }
 const LIFE={
   ensure(){
@@ -600,18 +602,23 @@ const LIFE={
       :`${npcName} recibió ${item.n} como regalo.`;
   },
 
-  openItemOffer(npcName,itemId,message){
+  openItemOffer(npcName,itemId,message,offeredPrice){
     const npc=(typeof NP!=='undefined'?NP:[]).concat(typeof AM!=='undefined'?AM:[])
       .find(actor=>actor&&actor.n===npcName&&actor.L&&actor.t!=='dog');
     const item=typeof ITEMS!=='undefined'?ITEMS[itemId]:null;
     if(!npc||!item)return 'No puedes hacer esa oferta.';
     NPC_ITEM_OFFER={npcName,itemId};
-    const value=Math.max(1,Math.floor((Number(item.c)||1)*.65));
+    const defaultValue=Math.max(1,Math.floor((Number(item.c)||1)*.65));
+    const currencyScale=typeof PC_CURRENCY_SCALE==='number'?PC_CURRENCY_SCALE:1;
+    const value=Number.isFinite(offeredPrice)?offeredPrice:defaultValue;
+    const displayValue=Math.round(value*currencyScale);
+    const feedback=message||`${npcName} decidirá según lo que necesita, su dinero y las alternativas que conoce.`;
     const html=`<div class="card"><h4><span>💱 Tu oferta a ${esc(npcName)}</span><span>${esc(item.n)}</span></h4>`
-      +`<label class="kvi"><small>Precio que propones</small><input id="npcOfferPrice" type="number" min="1" max="99999" step="1" value="${value}" inputmode="numeric"></label>`
+      +`<p>${esc(feedback)}</p>`
+      +`<label class="kvi"><small>Precio que propones (PC$)</small><input id="npcOfferPrice" type="number" min="${currencyScale}" max="${99999*currencyScale}" step="${currencyScale}" value="${displayValue}" inputmode="numeric"></label>`
       +`<button class="web-cta" type="button" onclick="submitNpcItemOffer()">Proponer precio</button></div>`;
-    show({n:`💱 Vender ${item.n}`,modal:1,o:()=>[['Cerrar',()=>{closeDlg();return ''},'cls']]},
-      message||`${npcName} decidirá según lo que necesita, su dinero y las alternativas que conoce.`,html);
+    show({n:`💱 Vender ${item.n}`,modal:1,hideCloseOption:1,o:()=>[]},
+      feedback,html);
     return '';
   },
 

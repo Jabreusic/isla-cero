@@ -76,6 +76,48 @@ var DIALOGUE_WORLD={
     mind.lastThought=ctx.concern;
     return `${npc.n}: «${chosen}»`;
   },
+  knownPlaces(npc){
+    if(!npc||!npc.n||typeof NPC_MIND==='undefined'||typeof NPC_MIND.getMind!=='function')return [];
+    const mind=NPC_MIND.getMind(npc.n,npc),known=new Set(mind.knownPlaces||[]);
+    const seen=new Set();
+    return Object.values(NPC_MIND.PLACE_DIRECTORY||{}).flat().filter(place=>{
+      if(!known.has(place.id)||seen.has(place.id))return false;
+      seen.add(place.id);
+      return true;
+    });
+  },
+  askAboutPlace(npc,placeId){
+    if(!npc||!npc.n||typeof NPC_MIND==='undefined')return '';
+    const place=this.knownPlaces(npc).find(item=>item.id===placeId);
+    if(!place)return `${npc.n}: «No conozco ese lugar; prefiero no inventarte una dirección.»`;
+    const district=typeof DINFO!=='undefined'&&DINFO[place.district]?DINFO[place.district].n:place.district;
+    const purpose=Object.entries(NPC_MIND.PLACE_DIRECTORY||{})
+      .filter(([,items])=>items.some(item=>item.id===place.id))
+      .map(([category])=>category)[0];
+    return `${npc.n}: «Conozco ${place.n}${district?`, por ${district}`:''}${purpose?`. Lo ubico como un lugar de ${purpose}`:''}. Es lo que sé de ahí.»`;
+  },
+  knownPeople(npc){
+    if(!npc||!npc.n||typeof LIFE==='undefined'||typeof NP==='undefined')return [];
+    return NP.concat(typeof AM!=='undefined'?AM:[]).filter(person=>{
+      if(!person||!person.n||person.n===npc.n||person.t==='dog')return false;
+      const rel=this.relationshipKnowledge(npc.n,person.n);
+      const side=rel&&(rel.a===npc.n?rel.aToB:rel.bToA);
+      return !!(side&&(side.know>=10||side.aff>=12||side.trust>=10||side.respect>=15));
+    });
+  },
+  relationshipKnowledge(first,second){
+    if(typeof LIFE==='undefined'||typeof LIFE.pairKey!=='function')return null;
+    const rel=S.life&&S.life.rels&&S.life.rels[LIFE.pairKey(first,second)];
+    return rel||null;
+  },
+  askAboutPerson(npc,personName){
+    if(!npc||!npc.n||typeof LIFE==='undefined')return '';
+    const person=this.knownPeople(npc).find(item=>item.n===personName);
+    if(!person)return `${npc.n}: «No conozco suficiente a esa persona para hablarte de ella.»`;
+    const rel=this.relationshipKnowledge(npc.n,person.n),side=rel.a===npc.n?rel.aToB:rel.bToA;
+    const closeness=side.aff>=35?'somos cercanos':side.aff>=12?'la conozco':'hemos tenido diferencias';
+    return `${npc.n}: «A ${person.n} ${closeness}. No sé más que eso.»`;
+  },
   sharedFact(a,b){
     const articles=S.life&&S.life.newsPortal||[];
     const article=articles.find(n=>n&&S.d-n.d<=3&&(n.cat==='nacional'||n.cat==='economia'||n.cat==='seguridad')&&!b.knownFacts.some(f=>f.topic===`noticia:${n.id}`));

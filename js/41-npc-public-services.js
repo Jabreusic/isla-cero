@@ -98,8 +98,14 @@ const NPC_SERVICES={
   },
 
   syncRoster(){
+    const trucks=(typeof TR!=='undefined'?TR:[]).filter(v=>v.garbage).sort((a,b)=>a.k-b.k);
+    const roster=this.ensure(),day=S.d||1;
+    if(trucks.length!==2){
+      this._inited=false;
+      return null;
+    }
     const populationBefore=NPC_SETTLEMENTS.liveNpcs().length;
-    const roster=this.ensure(),day=S.d||1,rotation=this.rosterForDay(day);
+    const rotation=this.rosterForDay(day);
     const active=new Set();
     rotation.garbage.forEach(crew=>{active.add(crew.driver);active.add(crew.collector)});
     rotation.electrical.forEach(person=>active.add(person.npc));
@@ -111,8 +117,6 @@ const NPC_SERVICES={
       this.applyStaffAssignment(person,active.has(person.name),workplaces[person.org]);
     });
 
-    const trucks=(typeof TR!=='undefined'?TR:[]).filter(v=>v.garbage).sort((a,b)=>a.k-b.k);
-    if(trucks.length!==2)throw new Error(`NPC_SERVICES: se esperaban 2 camiones de basura y hay ${trucks.length}.`);
     trucks.forEach((truck,index)=>{
       const crew=rotation.garbage[index];
       if(truck.garbageState)throw new Error('NPC_SERVICES: no se puede rotar la cuadrilla durante una recolección.');
@@ -472,7 +476,10 @@ const NPC_SERVICES={
   },
 
   tick(dt){
-    if(!this._inited)return;
+    if(!this._inited){
+      this.syncRoster();
+      if(!this._inited)return;
+    }
     const roster=this.ensure();
     const trucks=typeof TR!=='undefined'?TR.filter(v=>v.garbage):[];
     if(roster.day!==(S.d||1)&&!this._electricTask&&!trucks.some(v=>v.garbageState))this.syncRoster();

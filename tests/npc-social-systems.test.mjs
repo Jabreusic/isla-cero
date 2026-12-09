@@ -71,7 +71,10 @@ test('an NPC accepts a fair needed-item offer but rejects a price above its budg
   assert.equal(social.evaluateOffer(npc,'empanada',8).accepted,true);
   const expensive=social.evaluateOffer(npc,'empanada',40);
   assert.equal(expensive.accepted,false);
-  assert.match(expensive.reason,/demasiado caro/);
+  assert.match(expensive.reason,/muy caro/);
+  const counterPrice=Number(expensive.reason.match(/hasta \$(\d+)/)[1]);
+  assert.match(expensive.reason,/si lo bajas a ese precio, te lo compro/i);
+  assert.equal(social.evaluateOffer(npc,'empanada',counterPrice).accepted,true);
 });
 
 test('an NPC compares a known cheaper shop and an entrepreneur can buy surplus to resell',()=>{
@@ -86,6 +89,7 @@ test('an NPC compares a known cheaper shop and an entrepreneur can buy surplus t
   const cheaper=social.evaluateOffer(npc,'empanada',4);
   assert.equal(cheaper.accepted,false);
   assert.match(cheaper.reason,/Mercado.*\$2/);
+  assert.match(cheaper.reason,/si lo bajas a \$2, te lo compro/i);
 
   mind.personality='emprendedor';
   const resale=social.evaluateOffer(npc,'empanada',2);

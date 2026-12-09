@@ -114,7 +114,7 @@ function groupNpcOpts(raw){
     if(/^(📦|🔧 Recoger|🔧 Entregar|🌿 Entregar|💼 Entregar|📞 Completar favor)/i.test(l))g.urgent.push(opt);
     else if(/\[Cap\.|\[Secundaria\]|\[Personaje clave\]|\[Llegada|\[La cuenta|\[Un favor|\[El precio|\[Gente de|\[Final|Exponer los archivos|pruebas de corrupción|🔎 \[/i.test(l))g.story.push(opt);
     else if(/bolsillear|estafa|amenazar|^pelear$/i.test(l))g.street.push(opt);
-    else if(/^saludar$|^hablar\b|^preguntar\b|^escuchar cómo se siente/i.test(l))g.talk.push(opt);
+    else if(/^saludar$|^hablar\b|^preguntar\b|^vender\b|^escuchar cómo se siente/i.test(l))g.talk.push(opt);
     else if(/^saludar$|^hablar|^ayudar|dar \$10|pana|pareja|cita romántica|salir a pasar|disculparte/i.test(l))g.social.push(opt);
     else g.work.push(opt);
   });
@@ -498,7 +498,7 @@ if(dm.classList){dm.classList.toggle('pop',false);if(m){void dm.offsetWidth;dm.c
 const db=$('dbody');if(db)db.scrollTop=0;
 const dv=$('dv');if(html&&!noSeller&&!enemySeller){dv.innerHTML=formatPCMoneyText(html);dv.hidden=false;dm.hidden=true}else{dv.innerHTML='';dv.hidden=true;dm.hidden=false}
 const b=$('do');b.innerHTML='';b.scrollTop=0;
-if(!lk&&!o.phone)opts.push(['Cerrar',null]);opts.forEach(([l,f,cls])=>{const x=document.createElement('button');
+if(!lk&&!o.phone&&!o.hideCloseOption)opts.push(['Cerrar',null]);opts.forEach(([l,f,cls])=>{const x=document.createElement('button');
 if(o.phone){
   const label=formatPCMoneyText(String(l)),emoji=/^(\p{Extended_Pictographic}(?:\uFE0F|\uFE0E)?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\uFE0E)?)*)\s+(.+)$/u.exec(label);
   const isBack=label.startsWith('←');
@@ -1402,7 +1402,8 @@ function navStep(o,gx,gz,sp,dt){const p0=pp(o),px=p0[0],pz=p0[1],nv=ensureNav(o)
     const yieldPoint=npcYieldTarget(o,px,pz,gx,gz);
     if(yieldPoint){nv.yieldTarget=yieldPoint;nv.yieldUntil=tm+1.2;nv.planAt=NaN}
   }
-  if(nv.yieldUntil>tm&&nv.yieldTarget){tx=nv.yieldTarget[0];tz=nv.yieldTarget[1];nv.navState='yielding'}
+  if(o._playerYieldUntil>tm&&o._playerYieldTarget){tx=o._playerYieldTarget[0];tz=o._playerYieldTarget[1];nv.navState='yielding'}
+  else if(nv.yieldUntil>tm&&nv.yieldTarget){tx=nv.yieldTarget[0];tz=nv.yieldTarget[1];nv.navState='yielding'}
   const dx=tx-px,dz=tz-pz,d=Math.hypot(dx,dz);
   if(d>.22){
     const step=Math.min(d,sp*dt);let ux=dx/d,uz=dz/d;
@@ -1471,6 +1472,34 @@ if(i===10){return{vis:h>=7.5&&h<22.5,x:a.hx,z:a.hz,sit:1}}
 return{vis:h>=6&&h<21.5}}
 function modelStaticCollisionRects(owner){if(!owner||typeof window.ISLA_MODEL_COLLISION_RECTS!=='function')return null;let key,bounds;if(owner.k){key=`furniture:${owner.k}`;bounds={x:owner.w,y:owner.h,z:owner.d}}else if(typeof owner.t==='number'){key=`prop:${owner.t}`;const model=window.ISLA_MODEL_DATA&&window.ISLA_MODEL_DATA.models&&window.ISLA_MODEL_DATA.models[key];if(!model)return null;bounds=model.bounds}else if(owner.t){key=`landmark:${owner.t}`;const model=window.ISLA_MODEL_DATA&&window.ISLA_MODEL_DATA.models&&window.ISLA_MODEL_DATA.models[key];if(!model)return null;bounds=model.bounds}else{if(owner.int||owner.bg)return null;key=`building:${owner.sty}`;bounds={x:owner.w,y:owner.h,z:owner.d}}return window.ISLA_MODEL_COLLISION_RECTS(key,{x:owner.x,z:owner.z},bounds,{ax:'z',dir:1})}
 function pushCircleOutOfRect(q,R,box){const nx=clamp(q.x,box.x0,box.x1),nz=clamp(q.z,box.z0,box.z1),dx=q.x-nx,dz=q.z-nz,l=Math.hypot(dx,dz);if(l<R){if(l>1e-4){q.x+=dx/l*(R-l);q.z+=dz/l*(R-l)}else{const dl=q.x-box.x0,dr=box.x1-q.x,dt=q.z-box.z0,db=box.z1-q.z,m=Math.min(dl,dr,dt,db);if(m===dl)q.x=box.x0-R;else if(m===dr)q.x=box.x1+R;else if(m===dt)q.z=box.z0-R;else q.z=box.z1+R}}}
+function playerNpcCollision(q,R,prevX,prevZ){
+  if(q!==pl||!Number.isFinite(prevX)||!Number.isFinite(prevZ))return;
+  const dx=q.x-prevX,dz=q.z-prevZ,lenSq=dx*dx+dz*dz,len=Math.sqrt(lenSq);
+  if(lenSq<1e-8)return;
+  const minDistance=R+.36;
+  for(const actor of NP.concat(AM)){
+    if(!actor||actor.vis===false||actor.sleepTask||actor.gone)continue;
+    const [ax,az]=pp(actor);
+    if(!Number.isFinite(ax)||!Number.isFinite(az))continue;
+    const t=((ax-prevX)*dx+(az-prevZ)*dz)/lenSq;
+    const closestT=clamp(t,0,1),nearX=prevX+dx*closestT,nearZ=prevZ+dz*closestT;
+    const nearDistance=Math.hypot(ax-nearX,az-nearZ);
+    const startDistance=Math.hypot(ax-prevX,az-prevZ),endDistance=Math.hypot(ax-q.x,az-q.z);
+    if(t>0&&t<1.15&&nearDistance<minDistance+.4&&endDistance<startDistance&&
+      !(actor._playerYieldUntil>tm&&actor._playerYieldTarget)){
+      const cross=dx*(az-prevZ)-dz*(ax-prevX);
+      const side=cross>0?1:cross<0?-1:((actor.k||0)%2?1:-1);
+      actor._playerYieldTarget=[ax-dz/len*side*1.1,az+dx/len*side*1.1];
+      actor._playerYieldUntil=tm+1.25;
+      if(actor._nav)actor._nav.planAt=NaN;
+    }
+    let awayX=q.x-ax,awayZ=q.z-az,distance=Math.hypot(awayX,awayZ);
+    if(distance>=minDistance)continue;
+    if(distance<1e-4){q.x-=dx/len*minDistance;q.z-=dz/len*minDistance;continue}
+    const push=(minDistance-distance)/distance;
+    q.x+=awayX*push;q.z+=awayZ*push;
+  }
+}
 function col(q,R=.5,skipVeh,prevX,prevZ,bypassObstacles){if(!bypassObstacles){const modelKeys=window.ISLA_MODEL_DATA&&window.ISLA_MODEL_DATA.models?Object.keys(window.ISLA_MODEL_DATA.models):[],hasStaticModels=modelKeys.some(key=>/^(building|furniture|landmark):/i.test(key)),hasPropModels=modelKeys.some(key=>key.startsWith('prop:'));for(const rect of CO){const owner=rect.modelOwner;if(hasStaticModels&&owner&&modelStaticCollisionRects(owner))continue;const[a,b,c,d]=rect;pushCircleOutOfRect(q,R,{x0:a,z0:b,x1:c,z1:d})}
 if(hasStaticModels)for(const owner of MOBJ.concat(B)){if(!owner._collisionRect)continue;const boxes=modelStaticCollisionRects(owner);if(boxes)for(const box of boxes)pushCircleOutOfRect(q,R,box)}
 if(hasPropModels)for(const owner of PR){const boxes=modelStaticCollisionRects(owner);if(boxes)for(const box of boxes)pushCircleOutOfRect(q,R,box)}
@@ -1505,6 +1534,7 @@ if(q===pl){for(const b of B){
   const across=side==='south'||side==='north'?q.x:q.z,lo=side==='south'||side==='north'?door.x0:door.z0,hi=side==='south'||side==='north'?door.x1:door.z1;
   if(across>=lo-R&&across<=hi+R){if(side==='south')q.z=Math.min(q.z,z0-R);else if(side==='east')q.x=Math.max(q.x,x1+R);else if(side==='west')q.x=Math.min(q.x,x0-R);else q.z=Math.max(q.z,z1+R)}
 }}
+playerNpcCollision(q,R,prevX,prevZ);
 const _pb=(typeof WORLD_EXP!=='undefined'&&WORLD_EXP&&WORLD_EXP.getPlayableBounds)?WORLD_EXP.getPlayableBounds():{x0:-136,x1:105.5,z0:-196,z1:124};
 q.x=clamp(q.x,_pb.x0,_pb.x1);q.z=clamp(q.z,_pb.z0,_pb.z1)}
 

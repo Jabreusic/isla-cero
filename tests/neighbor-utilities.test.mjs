@@ -65,11 +65,36 @@ test('unauthorized utility use raises the household bill and can be claimed', ()
   assert.equal(S.neighborUtils.cases[0].status, 'resuelto');
 });
 
-test('repeated power cuts trigger investigation and a formal report', () => {
+test('a reconnection job needs the owner’s approval, the UBOX repair, and a return visit to collect', () => {
+  const { context, S, business } = createGame();
+  runInContext('UBOX[1].cutUntil = 100', context);
+  const offer = runInContext('NEIGHBOR_UTILS.npcOptions({n:"Nora"})', context)
+    .find(([label]) => /Ofrecer reconectar/.test(label));
+  assert.ok(offer);
+  assert.match(offer[1](), /Acepto/);
+  assert.equal(S.m, 40);
+  assert.equal(business.cutUntil, 100);
+  assert.equal(runInContext('NEIGHBOR_UTILS.hasReconnectJob(UBOX[1])', context), true);
+  assert.match(runInContext('NEIGHBOR_UTILS.claimReconnect(UBOX[1], {n:"Nora"})', context), /Primero reconecta/);
+  assert.equal(runInContext('NEIGHBOR_UTILS.boxOptions(UBOX[1]).some(([label]) => /Ofrecer reconexión/.test(label))', context), false);
+
+  assert.match(runInContext('NEIGHBOR_UTILS.completeReconnect(UBOX[1])', context), /Vuelve con Nora para cobrar/);
+  assert.equal(S.m, 40);
+  assert.equal(business.cutUntil, 0);
+
+  const collect = runInContext('NEIGHBOR_UTILS.npcOptions({n:"Nora"})', context)
+    .find(([label]) => /Cobrar reconexión/.test(label));
+  assert.ok(collect);
+  assert.match(collect[1](), /te paga \$18/);
+  assert.equal(S.m, 58);
+  assert.match(collect[1](), /ya te pagó/);
+});
+
+test('repeated power cuts still trigger investigation when offering a reconnection job', () => {
   const { context, S, business } = createGame();
   runInContext('NEIGHBOR_UTILS.onCut(UBOX[1]); NEIGHBOR_UTILS.onCut(UBOX[1]); NEIGHBOR_UTILS.onCut(UBOX[1]); UBOX[1].cutUntil = 100', context);
 
-  assert.match(runInContext('NEIGHBOR_UTILS.offerReconnect(UBOX[1])', context), /presenta una denuncia/);
+  assert.match(runInContext('NEIGHBOR_UTILS.requestReconnect(UBOX[1], {n:"Nora"})', context), /rechaza el encargo y presenta una denuncia/);
   assert.equal(S.neighborUtils.targets.coop.reported, 1);
   assert.equal(S.neighborUtils.cases[0].status, 'abierto');
   assert.equal(context.crime[0], 1);

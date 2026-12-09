@@ -11,12 +11,12 @@ test('radial separates conversation topics from relationships and services',()=>
   const ctx=vm.createContext({});
   vm.runInContext(`${grouping}\nglobalThis.group=groupNpcOpts;globalThis.cats=NPC_CATS;`,ctx);
   const options=[
-    ['Dar $10',()=>{}],['Hablar de trabajo y dinero',()=>{}],['Saludar',()=>{}],
+    ['Dar $10',()=>{}],['Hablar de trabajo y dinero',()=>{}],['Saludar',()=>{}],['Vender un objeto',()=>{}],
     ['Escuchar cómo se siente',()=>{}],['Hablar',()=>{}],['Amenazar',()=>{}],
     ['Comprar comida',()=>{}]
   ];
   const groups=ctx.group(options);
-  assert.deepEqual(Array.from(groups.talk,option=>option[0]),['Hablar','Escuchar cómo se siente','Saludar','Hablar de trabajo y dinero']);
+  assert.deepEqual(Array.from(groups.talk,option=>option[0]),['Hablar','Escuchar cómo se siente','Saludar','Hablar de trabajo y dinero','Vender un objeto']);
   assert.deepEqual(Array.from(groups.social,option=>option[0]),['Dar $10']);
   assert.deepEqual(Array.from(groups.street,option=>option[0]),['Amenazar']);
   assert.deepEqual(Array.from(groups.work,option=>option[0]),['Comprar comida']);

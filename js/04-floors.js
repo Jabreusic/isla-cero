@@ -258,6 +258,11 @@ function npcHelpOptions(n){
     return `Ayudaste a ${n.n}${pay?` y recibiste $${pay}`:''}.`;
   }]];
 }
+function openNpcChoiceList(npc,title,choices,emptyMessage){
+  const back=()=>{show(npc);return ''};
+  const options=choices.length?choices.concat([['← Volver',back,'cls']]):[['← Volver',()=>emptyMessage,'cls']];
+  show({n:npc.n,pts:npc.pts,x:npc.x,z:npc.z,_pieNav:1,o:()=>options},title);
+}
 gen=function(n){
   const options=npcOptionsWithItemTransfers(n).filter(([label])=>label!=='Ayudar (cargar cajas)');
   options.push(...npcHelpOptions(n));
@@ -288,14 +293,34 @@ gen=function(n){
       ['Hablar de familia',()=>LIFE.converse(n,'familia')],
       ['Hablar de planes',()=>LIFE.converse(n,'planes')],
       ['Preguntar por las noticias',()=>LIFE.converse(n,'noticias')],
-      ['Preguntar por objetos y servicios',()=>LIFE.converse(n,'objetos')]
+      ['Preguntar por objetos y servicios',()=>LIFE.converse(n,'objetos')],
+      ['Preguntar por un lugar',()=>{
+        const places=typeof DIALOGUE_WORLD!=='undefined'?DIALOGUE_WORLD.knownPlaces(n):[];
+        const choices=places.map(place=>[place.n,()=>DIALOGUE_WORLD.askAboutPlace(n,place.id)]);
+        openNpcChoiceList(n,'¿Qué lugar quieres preguntarle?',choices,`${n.n} no conoce ningún lugar concreto para recomendarte.`);
+        return '';
+      }],
+      ['Preguntar por alguien',()=>{
+        const people=typeof DIALOGUE_WORLD!=='undefined'?DIALOGUE_WORLD.knownPeople(n):[];
+        const choices=people.map(person=>[person.n,()=>DIALOGUE_WORLD.askAboutPerson(n,person.n)]);
+        openNpcChoiceList(n,'¿Por quién quieres preguntar?',choices,`${n.n} no conoce a nadie sobre quien pueda contarte.`);
+        return '';
+      }],
+      ['Vender un objeto',()=>{
+        const itemIds=Array.from(new Set(S.inv));
+        const choices=itemIds.map(itemId=>{
+          const item=ITEMS[itemId];
+          return item?[`💱 ${item.n}`,()=>{LIFE.openItemOffer(n.n,itemId);return ''}]:null;
+        }).filter(Boolean);
+        openNpcChoiceList(n,'¿Qué objeto quieres ofrecer?',choices,'No llevas ningún objeto que puedas vender.');
+        return '';
+      }]
     );
     const itemIds=Array.from(new Set(S.inv));
     itemIds.forEach(itemId=>{
       const item=ITEMS[itemId];
       if(!item)return;
       options.push([`🎁 Regalar ${item.n}`,()=>LIFE.transferItem(n.n,itemId,'gift')]);
-      options.push([`💱 Ofrecer ${item.n} a un precio`,()=>{LIFE.openItemOffer(n.n,itemId);return ''}]);
     });
   }
   return options;

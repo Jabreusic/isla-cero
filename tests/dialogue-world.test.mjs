@@ -9,8 +9,11 @@ function setup(){
   const S={d:4,ev:'huelga',sectors:{barrio:{st:'normal'}},life:{newsPortal:[]},camp:{flags:{}}};
   const minds={},awareness={events:[]};
   const ctx=vm.createContext({S,Math:{floor:Math.floor,min:Math.min,random:()=>0},DINFO:{barrio:{n:'Barrio Sur'}},distAt:()=> 'barrio',pp:()=>[0,0],
-    NPC_MIND:{getMind(name){return minds[name]??=( {name,occupation:'residente',district:'barrio',needs:{hambre:80},knownPlaces:[],knownFacts:[],memory:[],inventory:[],dialogueHistory:{}})},getPlayerAwareness:()=>awareness,objectsForNeed:()=>[],recommendPlace:()=>({ok:false})},
-    LIFE:{profile:()=>({job:'vendedora',tastes:{food:'arroz',music:'merengue'},aspiration:'abrir un local'}),getRel:()=>({trust:0})}});
+    NP:[{n:'Rosa'},{n:'Mateo'}],AM:[],
+    NPC_MIND:{PLACE_DIRECTORY:{comida:[{id:'rosa',n:'Colmado de Rosa',district:'barrio',cost:8},{id:'nuevo',n:'Colmado El Nuevo',district:'barrio',cost:8}]},
+      getMind(name){return minds[name]??=( {name,occupation:'residente',district:'barrio',needs:{hambre:80},knownPlaces:[],knownFacts:[],memory:[],inventory:[],dialogueHistory:{}})},
+      getPlayerAwareness:()=>awareness,objectsForNeed:()=>[],recommendPlace:()=>({ok:false})},
+    LIFE:{profile:()=>({job:'vendedora',tastes:{food:'arroz',music:'merengue'},aspiration:'abrir un local'}),getRel:()=>({trust:0}),pairKey:(a,b)=>[a,b].sort().join('|')}});
   vm.runInContext(`${source}\nglobalThis.dialogue=DIALOGUE_WORLD`,ctx);
   return {S,minds,awareness,dialogue:ctx.dialogue};
 }
@@ -40,4 +43,20 @@ test('conversation reflects a local outage and a recent player action',()=>{
   awareness.events.push({actor:'Jugador',d:4,effect:'benefit',detail:'me ayudaste con las cajas.'});
   const after=Array.from({length:14},()=>dialogue.line({n:'Rosa'},'general'));
   assert.ok(after.some(s=>/me ayudaste con las cajas/i.test(s)));
+});
+
+test('place and person answers are limited to what this NPC knows',()=>{
+  const {S,minds,dialogue}=setup();
+  const npc={n:'Carmen'};
+  minds.Carmen={name:'Carmen',knownPlaces:['rosa'],knownFacts:[],needs:{},memory:[],inventory:[],dialogueHistory:{}};
+  const relationship={a:'Carmen',b:'Rosa',aToB:{know:20,aff:18,trust:0,respect:0},bToA:{know:0,aff:0,trust:0,respect:0}};
+  S.life.rels={};
+  S.life.rels['Carmen|Rosa']=relationship;
+
+  assert.deepEqual(Array.from(dialogue.knownPlaces(npc),place=>place.id),['rosa']);
+  assert.match(dialogue.askAboutPlace(npc,'rosa'),/Colmado de Rosa.*Barrio Sur/);
+  assert.match(dialogue.askAboutPlace(npc,'nuevo'),/No conozco ese lugar/);
+  assert.deepEqual(Array.from(dialogue.knownPeople(npc),person=>person.n),['Rosa']);
+  assert.match(dialogue.askAboutPerson(npc,'Rosa'),/A Rosa la conozco/);
+  assert.match(dialogue.askAboutPerson(npc,'Mateo'),/No conozco suficiente/);
 });

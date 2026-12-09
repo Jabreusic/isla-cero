@@ -131,17 +131,25 @@ var NPC_SOCIAL={
       market=places.filter(p=>(mind.knownPlaces||[]).includes(p.id)||p.district===mind.district)
         .filter(p=>p.cost>0).sort((a,b)=>a.cost-b.cost)[0]||null;
     }
-    if(market&&amount>market.cost&&need<82){
-      return{accepted:false,reason:`En ${market.n} puede conseguir algo similar por $${market.cost}; tu precio le parece alto.`};
-    }
     if(need<25){
-      if(!reseller||duplicate||amount>Math.floor(base*.55)){
-        return{accepted:false,reason:`${npc.n} no necesita ${item.n} ahora mismo.`};
+      if(duplicate)return{accepted:false,reason:`${npc.n}: «No me interesa ${item.n}; ya tengo uno y no lo necesito ahora.»`};
+      if(!reseller){
+        const alternative=market&&amount>market.cost?` Además, en ${market.n} consigue algo similar por $${market.cost}.`:'';
+        return{accepted:false,reason:`${npc.n}: «No me interesa ${item.n} ahora mismo; no lo necesito.»${alternative}`};
+      }
+      const resaleLimit=Math.floor(base*.55),counterPrice=market?Math.min(resaleLimit,market.cost):resaleLimit;
+      if(amount>counterPrice){
+        const alternative=market?` En ${market.n} consigue algo similar por $${market.cost}.`:'';
+        return{accepted:false,reason:`${npc.n}: «No lo necesito ahora, pero podría comprarlo para revenderlo por $${counterPrice}.${alternative} Si lo bajas a $${counterPrice}, te lo compro.»`};
       }
       return{accepted:true,price:amount,reason:`${npc.n} acepta comprarlo barato para revenderlo.`};
     }
     const maxPrice=Math.floor(base*(.7+need/70)+(need>=70?2:0));
-    if(amount>maxPrice)return{accepted:false,reason:`${npc.n} sí lo necesita, pero $${amount} le parece demasiado caro.`};
+    if(market&&amount>market.cost&&need<82){
+      const counterPrice=Math.min(maxPrice,market.cost);
+      return{accepted:false,reason:`${npc.n}: «Sí me interesa, pero en ${market.n} consigo algo similar por $${market.cost}. Si lo dejas en $${counterPrice}, te lo compro.»`};
+    }
+    if(amount>maxPrice)return{accepted:false,reason:`${npc.n}: «Sí necesito ${item.n}, pero $${amount} está muy caro. Puedo pagar hasta $${maxPrice}; si lo bajas a ese precio, te lo compro.»`};
     return{accepted:true,price:amount,reason:`${npc.n} acepta: necesita ${item.n} y considera justo el precio.`};
   },
 
