@@ -295,8 +295,7 @@ gen=function(n){
       const item=ITEMS[itemId];
       if(!item)return;
       options.push([`🎁 Regalar ${item.n}`,()=>LIFE.transferItem(n.n,itemId,'gift')]);
-      const value=Math.max(1,Math.floor((Number(item.c)||1)*.65));
-      options.push([`💱 Vender ${item.n} ($${value})`,()=>LIFE.transferItem(n.n,itemId,'sell')]);
+      options.push([`💱 Ofrecer ${item.n} a un precio`,()=>{LIFE.openItemOffer(n.n,itemId);return ''}]);
     });
   }
   return options;

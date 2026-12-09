@@ -205,8 +205,8 @@ function buildUBoxes(){for(const b of B){if(b.bg)continue;const id=b.int?b.int.i
 function hasPower(bId,dist){const ub=UBOX.find(u=>u.bId===bId);if(ub&&ub.cutUntil>tm)return false;if(typeof INFRA!=='undefined'&&INFRA._inited){const st=INFRA.getBuildingPowerState(bId,dist||'barrio');if(!st.hasPower)return false;if(st.mode==='generador'||st.mode==='bateria')return true}const u=BIZ_UTIL[bId];if(u&&u.gen)return true;if(BLK)return false;const sec=ub?ub.sec:sectorOfBld(bId);if(!sectorPower(sec))return false;if(S.grid.eliteCut&&!S.grid.fairMode&&dist==='barrio')return false;return !(u&&u.luz==='none')}
 function hasWater(dist,isHome){if(isHome&&S.utilityDebt?.suspended)return !!S.util.tinaco;if(typeof INFRA!=='undefined'&&INFRA._inited){const ws=INFRA.getBuildingWaterState(dist||'barrio',isHome);if(!ws.hasWater)return false}if(isHome){const fid=upFloor&&upFloor.id;if(fid==='apto_ciudad')return true;if(S.util.agua==='none')return false;if(S.util.tinaco)return true;if(S.grid.watCut&&!S.grid.fairMode&&(dist==='barrio'||dist==='puerto'))return false;return true}
   return !(S.grid.watCut&&!S.grid.fairMode&&(dist==='barrio'||dist==='puerto'))}
-function homePower(flId){if(S.utilityDebt?.suspended)return !!S.util.inv;if(flId==='apto_ciudad')return true;if(S.util.luz==='none')return false;if(S.util.inv)return true;if(typeof INFRA!=='undefined'&&INFRA._inited){const d=flId==='lomas_home'?'lomas_oeste':flId==='ensanche_apto'?'ensanche_sur':'barrio';if(!INFRA.getBuildingPowerState(flId||'cuarto',d).hasPower)return false}const sec=sectorOfBld(flId||'cuarto_p2');if(!sectorPower(sec))return false;return !BLK&&!(S.grid.eliteCut&&!S.grid.fairMode)}
-function homeNet(flId){if(S.utilityDebt?.suspended)return false;if(typeof INFRA!=='undefined'&&INFRA._inited){const d=flId==='apto_ciudad'?'ciudad':flId==='lomas_home'?'lomas_oeste':flId==='ensanche_apto'?'ensanche_sur':'barrio';if(INFRA.getDistrictNetState(d).status==='caido')return false}if(flId==='apto_ciudad')return !S.grid.netCut||true;return S.util.net!=='none'&&(!S.grid.netCut||!!S.util.fibra)}
+function homePower(flId){if(typeof NEIGHBOR_UTILS!=='undefined'&&NEIGHBOR_UTILS.homePower())return true;if(S.utilityDebt?.suspended)return !!S.util.inv;if(flId==='apto_ciudad')return true;if(S.util.luz==='none')return false;if(S.util.inv)return true;if(typeof INFRA!=='undefined'&&INFRA._inited){const d=flId==='lomas_home'?'lomas_oeste':flId==='ensanche_apto'?'ensanche_sur':'barrio';if(!INFRA.getBuildingPowerState(flId||'cuarto',d).hasPower)return false}const sec=sectorOfBld(flId||'cuarto_p2');if(!sectorPower(sec))return false;return !BLK&&!(S.grid.eliteCut&&!S.grid.fairMode)}
+function homeNet(flId){if(typeof NEIGHBOR_UTILS!=='undefined'&&NEIGHBOR_UTILS.homeNet())return true;if(S.utilityDebt?.suspended)return false;if(typeof INFRA!=='undefined'&&INFRA._inited){const d=flId==='apto_ciudad'?'ciudad':flId==='lomas_home'?'lomas_oeste':flId==='ensanche_apto'?'ensanche_sur':'barrio';if(INFRA.getDistrictNetState(d).status==='caido')return false}if(flId==='apto_ciudad')return !S.grid.netCut||true;return S.util.net!=='none'&&(!S.grid.netCut||!!S.util.fibra)}
 function hasElecTool(){return S.inv.includes('alicate')||S.inv.includes('destornillador')||!!S.edu.courses.elec}
 function uboxReact(ub){
   let witnesses=0,ownerAngry=false;
@@ -247,10 +247,11 @@ function uboxDlg(ub){const id=ub.bId;
       if(S.e<10)return 'Estás muy cansado.';
       S.e=Math.max(0,S.e-8);ub.cutUntil=tm+120;H('c',3);
       const rx=uboxReact(ub);
+      const neighborMsg=typeof NEIGHBOR_UTILS!=='undefined'?NEIGHBOR_UTILS.onCut(ub):'';
       const trapMsg=typeof ECO!=='undefined'?ECO.onUboxCut(ub,rx.witnesses):'';
       const sabMsg=typeof INFRA!=='undefined'?INFRA.onUboxSabotage(id,ub.sty):'';
       toast(`⚡ Cortaste el breaker de ${ub.b.n}${rx.witnesses?` (${rx.witnesses} testigo/s)`:''}.`);
-      return `¡Chas! Abriste la caja con tu herramienta y bajaste el breaker de ${ub.b.n}. Sus luces, cámaras y máquinas quedan apagadas por 2 minutos.${sabMsg?'\n'+sabMsg:''}${trapMsg?'\n'+trapMsg:''}${rx.ownerAngry?'\n⚠️ El encargado salió protestando y reportó el sabotaje.':rx.witnesses?`\n⚠️ ${rx.witnesses} vecino(s) te vieron manipular el tablero.`:''}`},'dng']);
+      return `¡Chas! Abriste la caja con tu herramienta y bajaste el breaker de ${ub.b.n}. Sus luces, cámaras y máquinas quedan apagadas por 2 minutos.${sabMsg?'\n'+sabMsg:''}${trapMsg?'\n'+trapMsg:''}${rx.ownerAngry?'\n⚠️ El encargado salió protestando y reportó el sabotaje.':rx.witnesses?`\n⚠️ ${rx.witnesses} vecino(s) te vieron manipular el tablero.`:''}${neighborMsg}`},'dng']);
     if(typeof INFRA!=='undefined'){
       const gen=INFRA.ensure().power.generators[id];
       if(gen){
@@ -261,6 +262,7 @@ function uboxDlg(ub){const id=ub.bId;
       ops.push(['📡 Reiniciar nodo',()=>INFRA.playerRepairFault('net',ub.sty)]);
       ops.push(['📊 Ver tablero',()=>{show({n:ub.n,o:()=>[['← Volver',()=>{uboxDlg(ub);return ''},'cls']]},body,html);return ''}]);
     }
+    if(typeof NEIGHBOR_UTILS!=='undefined')ops.push(...NEIGHBOR_UTILS.boxOptions(ub));
     return ops}};
   show(o)}
 // ---------- Sistema de Educación, Cursos Técnicos y Carrera Laboral (delegado al motor EDU en 16-education.js) ----------
@@ -324,7 +326,7 @@ function utilDlg(flId){const fid=flId||(upFloor&&upFloor.id)||'cuarto_p2',isVip=
   ensureWaterState();
   const lb=v=>v==='legal'?'✅ Legal (CERO)':v==='ilegal'?'⚠️ Ilegal (riesgo multa)':'❌ Desconectado';
   const ws=S.water.storage;
-  const body=`Servicios de tu vivienda (${fid==='apto_ciudad'?'Apartamento VIP':fid==='casa_barrio'?'Casa Propia Barrio Sur':'Cuarto alquilado'}):\n• ⚡ Luz: ${isVip?'VIP 24/7':lb(S.util.luz)} ${S.util.inv?'+ 🔋 Inversor':''} → ${pw?'Activa':'SIN LUZ'}\n• 💧 Agua: ${isVip?'VIP 24/7':lb(S.util.agua)} ${S.util.tinaco?'+ 🛢️ Tinaco 450L':''} → ${wa?'Activa':'SIN AGUA'}\n• 💧 Almacenamiento: Tinaco ${ws.tinacoLevel||0}/${ws.tinacoCapacity||450}L · Cisterna ${ws.cisternaLevel||0}/${ws.cisternaCapacity||1000}L · Agua potable ${ws.potable||0}L\n• 📡 Internet: ${isVip?'Fibra VIP':lb(S.util.net)} ${S.util.fibra?'+ 🚀 Fibra':''} → ${nt?'En línea':'Sin red'}`;
+  const body=`Servicios de tu vivienda (${fid==='apto_ciudad'?'Apartamento VIP':fid==='casa_barrio'?'Casa Propia Barrio Sur':'Cuarto alquilado'}):\n• ⚡ Luz: ${isVip?'VIP 24/7':lb(S.util.luz)} ${S.util.inv?'+ 🔋 Inversor':''} → ${pw?'Activa':'SIN LUZ'}\n• 💧 Agua: ${isVip?'VIP 24/7':lb(S.util.agua)} ${S.util.tinaco?'+ 🛢️ Tinaco 450L':''} → ${wa?'Activa':'SIN AGUA'}\n• 💧 Almacenamiento: Tinaco ${ws.tinacoLevel||0}/${ws.tinacoCapacity||450}L · Cisterna ${ws.cisternaLevel||0}/${ws.cisternaCapacity||1000}L · Agua potable ${ws.potable||0}L\n• 📡 Wi-Fi de vivienda: ${isVip?'Fibra VIP':lb(S.util.net)} ${S.util.fibra?'+ 🚀 Fibra':''} → ${nt?'En línea':'Sin red'}`;
   const html=`<div class="card"><h4><span>🔌 Conexiones del Hogar</span><span>${isVip?'VIP 24/7':pw&&wa?'OK':'⚠️ Corte activo'}</span></h4><div class="kv">`
     +`<div class="kvi"><small>⚡ Luz</small><strong>${pw?'🟢 Con luz':'🔴 Sin luz'}</strong></div>`
     +`<div class="kvi"><small>💧 Agua</small><strong>${wa?'🟢 Con agua':'🔴 Sin agua'}</strong></div>`
@@ -337,7 +339,7 @@ function utilDlg(flId){const fid=flId||(upFloor&&upFloor.id)||'cuarto_p2',isVip=
       if(S.util.agua!=='legal')ops.push(['💧 Contratar Cero-Agua Legal ($18 + recibo)',()=>{if(S.m<18)return 'Necesitas $18.';S.m-=18;S.util.agua='legal';H('k',2);utilDlg(fid);return ''}]);
       if(S.util.agua!=='ilegal')ops.push(['💧 Toma ilegal de tubo madre ($20 · $0/mes, riesgo)',()=>{if(S.m<20)return 'Necesitas $20.';S.m-=20;S.util.agua='ilegal';H('c',2);utilDlg(fid);return ''}]);
       if(S.util.net!=='legal')ops.push(['📡 Contratar Internet Cero-Net ($25 · trabajo remoto)',()=>{if(S.m<25)return 'Necesitas $25.';S.m-=25;S.util.net='legal';H('k',2);utilDlg(fid);return ''}]);
-      if(S.util.net!=='ilegal')ops.push(['📡 Piratear Wi-Fi del vecino ($10 · riesgo)',()=>{if(S.m<10)return 'Necesitas $10.';S.m-=10;S.util.net='ilegal';H('c',2);utilDlg(fid);return ''}]);
+      if(typeof NEIGHBOR_UTILS!=='undefined')ops.push(['📡 Ver redes vecinas y medidor',()=>{NEIGHBOR_UTILS.openHome();return ''}]);
       if(!S.util.inv)ops.push(['🔋 Instalar Inversor con Baterías ($140 · inmune a apagones)',()=>{if(S.m<140)return 'Necesitas $140.';S.m-=140;S.util.inv=1;toast('🔋 Inversor instalado: inmune a apagones de Barrio Sur.');utilDlg(fid);return ''}]);
       if(!S.util.tinaco)ops.push(['🛢️ Instalar Tinaco de 450L ($180 · reserva doméstica)',()=>{ensureWaterState();if(S.m<180)return 'Necesitas $180.';S.m-=180;S.util.tinaco=1;S.water.storage.tinaco=1;S.water.storage.tinacoLevel=450;S.util.agua='legal';toast('🛢️ Tinaco instalado y lleno: reserva para 450 litros.');utilDlg(fid);return ''}]);
       if(!S.water.storage.cisterna)ops.push(['🚰 Instalar Cisterna de 1000L ($500 · alta reserva)',()=>{ensureWaterState();if(S.m<500)return 'Necesitas $500.';S.m-=500;S.water.storage.cisterna=1;S.water.storage.cisternaLevel=1000;S.util.agua='legal';toast('🚰 Cisterna instalada y llena: reserva para 1000 litros.');utilDlg(fid);return ''}]);
@@ -345,6 +347,7 @@ function utilDlg(flId){const fid=flId||(upFloor&&upFloor.id)||'cuarto_p2',isVip=
       if(!S.util.fibra)ops.push(['🚀 Mejorar a Fibra Óptica ($60 · +$12 remoto + estable)',()=>{if(S.m<60)return 'Necesitas $60.';S.m-=60;S.util.fibra=1;S.util.net='legal';toast('🚀 Fibra óptica instalada.');utilDlg(fid);return ''}]);
       if(!S.util.cama)ops.push(['🛏️ Comprar Colchón Ortopédico ($120 · +25 salud al dormir)',()=>{if(S.m<120)return 'Necesitas $120.';S.m-=120;S.util.cama=1;toast('🛏️ Colchón ortopédico instalado.');utilDlg(fid);return ''}]);
     }
+    if(isVip&&typeof NEIGHBOR_UTILS!=='undefined')ops.push(['📡 Ver redes vecinas y medidor',()=>{NEIGHBOR_UTILS.openHome();return ''}]);
     return ops}};
   show(o,body,html)}
 function remoteWork(flId){const fid=flId||(upFloor&&upFloor.id)||'cuarto_p2';

@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createContext, runInContext } from 'node:vm';
+import test from 'node:test';
+
+const source = readFileSync(new URL('../js/56-neighbor-utilities.js', import.meta.url), 'utf8');
+
+function createGame() {
+  const home = { bId: 'casa_barrio', b: { n: 'Casa del jugador', x: 0, z: 0 }, sty: 'barrio', cutUntil: 0 };
+  const business = {
+    bId: 'coop',
+    b: { n: 'Cooperativa', x: 10, z: 0, int: { st: [{ seller: 'Nora' }] } },
+    sty: 'barrio',
+    cutUntil: 0
+  };
+  const S = {
+    neighborUtils: null, rent: 0, d: 1, m: 40, bill: 0, inv: ['usb', 'alicate'],
+    home: { ownBarrio: 1 }, util: { net: 'legal', luz: 'legal' }, grid: { netCut: 0 },
+    edu: { courses: {} }, rel: { Nora: 25 }
+  };
+  const context = createContext({
+    S, UBOX: [home, business], BIZ_UTIL: { coop: { net: 'legal' } },
+    NP: [{ n: 'Nora', t: 'person', x: 10, z: 0 }], AM: [], upFloor: { id: 'casa_barrio' }, tm: 0,
+    hasPower: () => true, hasElecTool: () => S.inv.includes('alicate'),
+    R: name => S.rel[name] || 0,
+    addR: (name, value) => { S.rel[name] = (S.rel[name] || 0) + value; },
+    H: () => {}, msg: () => {}, addCrime: (...args) => { context.crime = args; },
+    show: () => {}
+  });
+  runInContext(source, context);
+  return { context, S, home, business };
+}
+
+test('Wi-Fi sharing requires permission, while clandestine access needs the USB', () => {
+  const { context, S } = createGame();
+  S.rel.Nora = 10;
+  assert.match(runInContext('NEIGHBOR_UTILS.askPassword(UBOX[1], {n:"Nora"})', context), /rechaza/);
+  assert.equal(S.m, 40);
+
+  S.rel.Nora = 25;
+  assert.match(runInContext('NEIGHBOR_UTILS.askPassword(UBOX[1], {n:"Nora"})', context), /compartió la clave/);
+  assert.equal(S.m, 35);
+  assert.equal(runInContext('NEIGHBOR_UTILS.homeNet()', context), true);
+
+  runInContext('NEIGHBOR_UTILS.state().wifi.active = 0; S.inv = []', context);
+  assert.match(runInContext('NEIGHBOR_UTILS.access(UBOX[1], "wifi", "hack")', context), /USB Hackeador/);
+  runInContext('S.inv = ["usb"]', context);
+  assert.match(runInContext('NEIGHBOR_UTILS.access(UBOX[1], "wifi", "hack")', context), /clandestina/);
+});
+
+test('unauthorized utility use raises the household bill and can be claimed', () => {
+  const { context, S } = createGame();
+  runInContext(`NEIGHBOR_UTILS.state().intrusions.wifi = {
+    npc: 'Nora', active: 1, discovered: 0, claimed: 0, charges: 0, sinceDay: 1
+  }; S.d = 4`, context);
+
+  runInContext('NEIGHBOR_UTILS.dailyTick()', context);
+  assert.equal(S.neighborUtils.intrusions.wifi.charges, 6);
+  assert.equal(S.bill, 6);
+
+  assert.match(runInContext('NEIGHBOR_UTILS.inspect()', context), /Nora/);
+  assert.match(runInContext('NEIGHBOR_UTILS.fileClaim("wifi")', context), /reclamo prospera/);
+  assert.equal(S.neighborUtils.intrusions.wifi.active, 0);
+  assert.equal(S.bill, 0);
+  assert.equal(S.neighborUtils.cases[0].status, 'resuelto');
+});
+
+test('repeated power cuts trigger investigation and a formal report', () => {
+  const { context, S, business } = createGame();
+  runInContext('NEIGHBOR_UTILS.onCut(UBOX[1]); NEIGHBOR_UTILS.onCut(UBOX[1]); NEIGHBOR_UTILS.onCut(UBOX[1]); UBOX[1].cutUntil = 100', context);
+
+  assert.match(runInContext('NEIGHBOR_UTILS.offerReconnect(UBOX[1])', context), /presenta una denuncia/);
+  assert.equal(S.neighborUtils.targets.coop.reported, 1);
+  assert.equal(S.neighborUtils.cases[0].status, 'abierto');
+  assert.equal(context.crime[0], 1);
+  assert.equal(business.cutUntil, 100);
+});

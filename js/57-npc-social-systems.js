@@ -1,0 +1,228 @@
+// ISLA CERO — 57: solicitudes, ofertas y trueques entre residentes.
+var NPC_SOCIAL={
+  _requestTimer:0,
+  _barterTimer:0,
+
+  ensure(){
+    if(!S.npcSocial||typeof S.npcSocial!=='object'){
+      S.npcSocial={lastRequestDay:0,lastRequestAt:0,requestCooldown:{},requests:[],lastBarterAt:0,barters:[]};
+    }
+    const state=S.npcSocial;
+    state.requestCooldown=state.requestCooldown||{};
+    state.requests=Array.isArray(state.requests)?state.requests:[];
+    state.barters=Array.isArray(state.barters)?state.barters:[];
+    return state;
+  },
+
+  people(){
+    return (typeof NP!=='undefined'?NP:[]).concat(typeof AM!=='undefined'?AM:[])
+      .filter(n=>n&&n.n&&n.L&&n.t!=='dog'&&n.t!=='kid'&&!n.sleepTask&&!n.gone);
+  },
+
+  position(npc){
+    return typeof pp==='function'?pp(npc):[npc.px??npc.x??0,npc.pz??npc.z??0];
+  },
+
+  needFor(npc){
+    const L=npc&&npc.L;if(!L)return null;
+    const candidates=[];
+    if(L.hp<38)candidates.push({type:'health',score:38-L.hp,itemId:'botiquin',label:'un botiquín'});
+    if(L.thirst<28)candidates.push({type:'water',score:28-L.thirst,itemId:'agua',label:'agua'});
+    if(L.h<24)candidates.push({type:'food',score:24-L.h,itemId:'',label:'algo de comer'});
+    candidates.sort((a,b)=>b.score-a.score);
+    for(const request of candidates){
+      if(request.type==='food'){
+        const itemId=(S.inv||[]).find(id=>typeof ITEMS!=='undefined'&&ITEMS[id]&&(ITEMS[id].food||ITEMS[id].h>0)&&!ITEMS[id].drink);
+        if(itemId)return Object.assign(request,{itemId,label:ITEMS[itemId].n});
+      }else if((S.inv||[]).includes(request.itemId))return request;
+    }
+    if(L.h<24&&L.m<8&&S.m>=8)return{type:'cash',score:24-L.h,itemId:'',amount:8,label:'$8 para comprar comida'};
+    return null;
+  },
+
+  tickRequests(dt){
+    this._requestTimer+=dt;
+    if(this._requestTimer<2)return;
+    this._requestTimer=0;
+    if(cur||typeof show!=='function'||typeof pl==='undefined')return;
+    const state=this.ensure(),now=(S.d||1)*1440+(S.t||0);
+    if(state.lastRequestDay===S.d||now-state.lastRequestAt<35)return;
+    const candidates=this.people().map(npc=>{
+      if(npc.vis===false)return null;
+      const [x,z]=this.position(npc),distance=Math.hypot(x-pl.x,z-pl.z);
+      if(distance>5.2||!Number.isFinite(distance))return null;
+      const cooldown=state.requestCooldown[npc.n]||0;
+      if((S.d||1)<cooldown)return null;
+      const request=this.needFor(npc);
+      return request?{npc,request,distance}:null;
+    }).filter(Boolean).sort((a,b)=>b.request.score-a.request.score||a.distance-b.distance);
+    if(!candidates.length)return;
+    const {npc,request}=candidates[0];
+    state.lastRequestDay=S.d;
+    state.lastRequestAt=now;
+    state.requestCooldown[npc.n]=(S.d||1)+2;
+    const pending={npc:npc.n,type:request.type,itemId:request.itemId,amount:request.amount||0,day:S.d};
+    state.requests.unshift(Object.assign({status:'pending'},pending));
+    state.requests=state.requests.slice(0,40);
+    this.openRequest(npc,pending);
+  },
+
+  openRequest(npc,request){
+    const detail=request.type==='cash'
+      ?`¿Me prestas ${request.label}? Hoy no me alcanza para comer.`
+      :`¿Me ayudas con ${request.label}? Lo necesito ahora.`;
+    const option=[
+      ['✅ Aceptar la petición',()=>{const result=this.resolveRequest(npc,request,true);closeDlg();toast(result);return ''}],
+      ['❌ Rechazar',()=>{const result=this.resolveRequest(npc,request,false);closeDlg();toast(result);return ''}]
+    ];
+    show({n:`📣 ${npc.n} te pide ayuda`,modal:1,o:()=>option},detail);
+  },
+
+  resolveRequest(npc,request,accept){
+    const state=this.ensure(),record=state.requests.find(r=>r.status==='pending'&&r.npc===npc.n&&r.day===request.day);
+    if(!record)return'La petición ya fue resuelta.';
+    if(!accept){record.status='declined';if(typeof save==='function')save();return`${npc.n}: «Entiendo. Gracias por escucharme.»`}
+    const L=npc.L;
+    if(request.type==='cash'){
+      if(S.m<request.amount){record.status='unavailable';if(typeof save==='function')save();return'Ya no tienes efectivo suficiente para ayudar.'}
+    }else{
+      const index=(S.inv||[]).indexOf(request.itemId);
+      if(index<0){record.status='unavailable';if(typeof save==='function')save();return`Ya no tienes ${request.label} para ayudar.`}
+      S.inv.splice(index,1);
+      record.status='accepted';
+      if(request.type==='water')L.thirst=Math.min(100,L.thirst+42);
+      if(request.type==='food')L.h=Math.min(100,L.h+38);
+      if(request.type==='health')L.hp=Math.min(100,L.hp+30);
+    }
+    if(request.type==='cash'){record.status='accepted';S.m-=request.amount;L.m=(L.m||0)+request.amount}
+    if(typeof addR==='function')addR(npc.n,5);
+    if(typeof LIFE!=='undefined'&&LIFE.onPlayerAction)LIFE.onPlayerAction('help',npc.n,`Aceptaste la petición de ${npc.n}: ${request.label}.`);
+    if(typeof save==='function')save();
+    return`${npc.n}: «Gracias, me hacía falta.»`;
+  },
+
+  offerCategory(itemId,item){
+    if(itemId==='agua'||item.water||item.thirst||item.drink)return{key:'sed',directory:'higiene',need:'thirst'};
+    if(item.food||item.h>0)return{key:'hambre',directory:'comida',need:'hunger'};
+    if(item.hp>0||item.heal>0||itemId==='botiquin')return{key:'salud',directory:'salud',need:'health'};
+    return null;
+  },
+
+  evaluateOffer(npc,itemId,price){
+    const item=typeof ITEMS!=='undefined'?ITEMS[itemId]:null;
+    const amount=Number(price),base=Math.max(1,Number(item&&item.c)||1);
+    if(!npc||!npc.L||!item||!Number.isFinite(amount)||amount<1||Math.floor(amount)!==amount)return{accepted:false,reason:'El precio debe ser un monto entero mayor que cero.'};
+    if(isEnemy(npc.n))return{accepted:false,reason:`${npc.n} no acepta ofertas mientras siga enemistado contigo.`};
+    if(!Number.isFinite(npc.L.m)||npc.L.m<amount)return{accepted:false,reason:`${npc.n} no puede pagar $${amount}; solo tiene $${Math.max(0,Math.floor(npc.L.m||0))}.`};
+    const mind=typeof NPC_MIND!=='undefined'?NPC_MIND.getMind(npc.n,npc):null;
+    const inventory=mind&&Array.isArray(mind.inventory)?mind.inventory:[];
+    if(inventory.length>=16)return{accepted:false,reason:`${npc.n} no tiene espacio para guardar más artículos.`};
+    const category=this.offerCategory(itemId,item),L=npc.L;
+    let need=0;
+    if(category){
+      const value=category.need==='hunger'?L.h:category.need==='thirst'?L.thirst:L.hp;
+      need=Math.max(0,Math.min(100,100-value));
+    }
+    const duplicate=inventory.includes(itemId);
+    const reseller=!!(npc.clerk||mind&&(mind.occupation==='comerciante'||mind.personality==='emprendedor'));
+    let market=null;
+    if(category&&mind&&typeof NPC_MIND!=='undefined'){
+      const places=NPC_MIND.PLACE_DIRECTORY[category.directory]||[];
+      market=places.filter(p=>(mind.knownPlaces||[]).includes(p.id)||p.district===mind.district)
+        .filter(p=>p.cost>0).sort((a,b)=>a.cost-b.cost)[0]||null;
+    }
+    if(market&&amount>market.cost&&need<82){
+      return{accepted:false,reason:`En ${market.n} puede conseguir algo similar por $${market.cost}; tu precio le parece alto.`};
+    }
+    if(need<25){
+      if(!reseller||duplicate||amount>Math.floor(base*.55)){
+        return{accepted:false,reason:`${npc.n} no necesita ${item.n} ahora mismo.`};
+      }
+      return{accepted:true,price:amount,reason:`${npc.n} acepta comprarlo barato para revenderlo.`};
+    }
+    const maxPrice=Math.floor(base*(.7+need/70)+(need>=70?2:0));
+    if(amount>maxPrice)return{accepted:false,reason:`${npc.n} sí lo necesita, pero $${amount} le parece demasiado caro.`};
+    return{accepted:true,price:amount,reason:`${npc.n} acepta: necesita ${item.n} y considera justo el precio.`};
+  },
+
+  seedInventory(npc,mind){
+    if(mind.tradeSeeded)return;
+    mind.tradeSeeded=1;
+    mind.inventory=Array.isArray(mind.inventory)?mind.inventory:[];
+    const options=['agua','empanada','botiquin'];
+    const seed=options[(Array.from(npc.n).reduce((sum,c)=>sum+c.charCodeAt(0),0))%options.length];
+    if(typeof ITEMS!=='undefined'&&ITEMS[seed])mind.inventory.push(seed);
+  },
+
+  wantsNpcItem(npc,itemId){
+    const item=typeof ITEMS!=='undefined'?ITEMS[itemId]:null;
+    const mind=typeof NPC_MIND!=='undefined'?NPC_MIND.getMind(npc.n,npc):null;
+    if(!item||!mind)return false;
+    const category=this.offerCategory(itemId,item),L=npc.L;
+    if(category){
+      const value=category.need==='hunger'?L.h:category.need==='thirst'?L.thirst:L.hp;
+      return value<55&&!(mind.inventory||[]).includes(itemId);
+    }
+    return !!(npc.clerk||mind.occupation==='comerciante'||mind.personality==='emprendedor')
+      &&!(mind.inventory||[]).includes(itemId);
+  },
+
+  tickBarter(dt){
+    this._barterTimer+=dt;
+    if(this._barterTimer<18)return;
+    this._barterTimer=0;
+    const state=this.ensure(),now=(S.d||1)*1440+(S.t||0);
+    if(now-state.lastBarterAt<90)return;
+    const people=this.people().filter(n=>n.vis!==false);
+    for(let i=0;i<people.length;i++)for(let j=i+1;j<people.length;j++){
+      const a=people[i],b=people[j],pa=this.position(a),pb=this.position(b);
+      if(Math.hypot(pa[0]-pb[0],pa[1]-pb[1])>4.5)continue;
+      const pair=[a.n,b.n].sort().join('|');
+      const last=state.barters.find(x=>x.pair===pair);
+      if(last&&(S.d||1)-last.day<2)continue;
+      const ma=NPC_MIND.getMind(a.n,a),mb=NPC_MIND.getMind(b.n,b);
+      this.seedInventory(a,ma);this.seedInventory(b,mb);
+      let deal=null;
+      for(const itemA of ma.inventory){
+        if(!this.wantsNpcItem(b,itemA))continue;
+        const priceA=Math.max(1,Math.floor((Number(ITEMS[itemA].c)||1)*.65));
+        const offerB=this.evaluateOffer(b,itemA,priceA);
+        if(!offerB.accepted)continue;
+        for(const itemB of mb.inventory){
+          if(!this.wantsNpcItem(a,itemB))continue;
+          const priceB=Math.max(1,Math.floor((Number(ITEMS[itemB].c)||1)*.65));
+          const offerA=this.evaluateOffer(a,itemB,priceB);
+          if(!offerA.accepted)continue;
+          deal={itemA,itemB,priceA,priceB};break;
+        }
+        if(deal)break;
+      }
+      if(!deal)continue;
+      const indexA=ma.inventory.indexOf(deal.itemA),indexB=mb.inventory.indexOf(deal.itemB);
+      if(indexA<0||indexB<0||a.L.m<deal.priceB||b.L.m<deal.priceA)continue;
+      ma.inventory.splice(indexA,1);mb.inventory.splice(indexB,1);
+      ma.inventory.push(deal.itemB);mb.inventory.push(deal.itemA);
+      a.L.m+=deal.priceA-deal.priceB;b.L.m+=deal.priceB-deal.priceA;
+      if(typeof LIFE!=='undefined'&&LIFE.adjustRel){
+        LIFE.adjustRel(a.n,b.n,{know:1,aff:1,trust:1});
+        LIFE.adjustRel(b.n,a.n,{know:1,aff:1,trust:1});
+      }
+      state.lastBarterAt=now;
+      state.barters.unshift({pair,day:S.d,itemA:deal.itemA,itemB:deal.itemB,priceA:deal.priceA,priceB:deal.priceB});
+      state.barters=state.barters.slice(0,40);
+      if(typeof anm==='function'){anm(a,'give',1.2);anm(b,'receive',1.2)}
+      if(typeof shout==='function'){
+        shout(a,`Intercambié ${ITEMS[deal.itemA].n} con ${b.n}.`,2.1);
+        shout(b,`Intercambié ${ITEMS[deal.itemB].n} con ${a.n}.`,2.1);
+      }
+      if(typeof save==='function')save();
+      return;
+    }
+  },
+
+  tick(dt){
+    if(!Number.isFinite(dt)||dt<=0)return;
+    this.tickRequests(dt);
+    this.tickBarter(dt);
+  }
+};

@@ -37,7 +37,7 @@ else if(r<.36){PM=1.3;S.ev='alza';rows.push('Alza de precios: «ajuste del Conso
 else if(r<.5){S.ev='huelga';rows.push('Huelga de transporte: las carreras y repartos pagan extra.')}
 else if(r<.62){S.ev='tormenta';rainT=1;rows.push('Tormenta tropical sobre Isla Cero. Abrígate bajo techo.')}
 else if(r<.72){S.ev='redada';rows.push('Redada policial en el norte. Cuidado con encargos turbios.')}
-bizDailyTick();socialDailyTick();if(typeof groomDailyTick==='function')groomDailyTick();if(typeof EDU!=='undefined')EDU.dailyTick();if(typeof LIFE!=='undefined')LIFE.dailyTick();if(typeof BIZ_ECO!=='undefined')BIZ_ECO.dailyTick();if(typeof CRIM!=='undefined')CRIM.dailyTick();if(typeof HOME!=='undefined')HOME.dailyTick();if(typeof INTERIOR!=='undefined')INTERIOR.dailyTick();if(typeof VEH_WORLD!=='undefined')VEH_WORLD.dailyTick();if(typeof COMBAT!=='undefined')COMBAT.dailyTick();if(typeof PHYS!=='undefined')PHYS.dailyTick();if(typeof INFRA!=='undefined')INFRA.dailyTick();if(typeof INFO_GOV!=='undefined')INFO_GOV.dailyTick();if(typeof WORLD_EXP!=='undefined')WORLD_EXP.dailyTick();if(typeof scheduledBlackoutCheck==='function'&&Math.random()<.55)scheduledBlackoutCheck();if(typeof CAST_SYS!=='undefined')CAST_SYS.dailyTick();if(typeof HUELLA!=='undefined')HUELLA.dailyOpportunity();if(typeof ECO!=='undefined')ECO.dailyTick();if(typeof URBAN!=='undefined')URBAN.dailyTick();if(typeof MD!=='undefined'&&MD.dynamicTick)MD.dynamicTick();
+bizDailyTick();socialDailyTick();if(typeof groomDailyTick==='function')groomDailyTick();if(typeof EDU!=='undefined')EDU.dailyTick();if(typeof LIFE!=='undefined')LIFE.dailyTick();if(typeof BIZ_ECO!=='undefined')BIZ_ECO.dailyTick();if(typeof CRIM!=='undefined')CRIM.dailyTick();if(typeof HOME!=='undefined')HOME.dailyTick();if(typeof INTERIOR!=='undefined')INTERIOR.dailyTick();if(typeof VEH_WORLD!=='undefined')VEH_WORLD.dailyTick();if(typeof COMBAT!=='undefined')COMBAT.dailyTick();if(typeof PHYS!=='undefined')PHYS.dailyTick();if(typeof INFRA!=='undefined')INFRA.dailyTick();if(typeof INFO_GOV!=='undefined')INFO_GOV.dailyTick();if(typeof WORLD_EXP!=='undefined')WORLD_EXP.dailyTick();if(typeof NEIGHBOR_UTILS!=='undefined')NEIGHBOR_UTILS.dailyTick();if(typeof scheduledBlackoutCheck==='function'&&Math.random()<.55)scheduledBlackoutCheck();if(typeof CAST_SYS!=='undefined')CAST_SYS.dailyTick();if(typeof HUELLA!=='undefined')HUELLA.dailyOpportunity();if(typeof ECO!=='undefined')ECO.dailyTick();if(typeof URBAN!=='undefined')URBAN.dailyTick();if(typeof MD!=='undefined'&&MD.dynamicTick)MD.dynamicTick();
 if((S.moto||S.car)&&Math.random()<.12){const vk=S.car?'car':'moto';if(S.vs[vk].alarm)msg('Alarma Antirrobo',`🚨 Alguien intentó forzar tu ${vk==='car'?'carro':'moto'} de noche, pero la alarma lo ahuyentó.`);else{S.vs[vk].eng=Math.max(15,S.vs[vk].eng-12);msg('Barrio Sur',`⚠️ Alguien intentó abrir tu ${vk==='car'?'carro':'moto'} sin alarma (-12% motor). Instala una Alarma en Taller de Chino.`)}}
 if(rows.length){news(rows[0]);toast(rows.join(' '))}}
 function faint(){if(cur)closeDlg();if(riding){vel=0;riding=null}
@@ -86,7 +86,13 @@ let cur=null,phTab='hoy',phoneHistory=[],phoneRecentApps=[],phoneFlowDepth=0,pho
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 function usePhoneContent(key,mb){if(phoneInternetCache.has(key))return true;if(!useData(mb))return false;phoneInternetCache.add(key);return true}
 function capturePhoneView(){if(!cur||!cur.phone)return null;const dv=$('dv');return{o:cur,m:dlgLastMsg,html:dv&&!dv.hidden?dv.innerHTML:null,tab:phTab}}
-function updatePhoneStatusBar(){if(!cur||!cur.phone)return;const bt=Math.round((S.phone&&S.phone.bat)||0),dtM=Math.round((S.phone&&S.phone.data)||0),netOk=dtM>0&&!(S.grid.netCut&&!S.util.fibra),hh=Math.floor(S.t/60),mm=Math.floor(S.t%60),bIc=bt<=0?'🪫':bt<15?'🔴':bt<30?'🟠':'🔋';$('pnet').textContent=`${!netOk?'📵':BLK?'⚡':'📶'} ${dtM}MB`;$('pclk').textContent=`${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')} · ${dayN()} · Día ${S.d} · ${bIc}${bt}%`}
+function phoneWifiHomeId(){if(typeof upFloor==='undefined'||!upFloor)return '';
+  const id=upFloor.id;
+  if(id==='cuarto_p2')return S.rent>=S.d?id:'';
+  if(id==='casa_bano'||id==='casa_extra')return 'casa_barrio';
+  return ['casa_barrio','apto_ciudad','lomas_home','ensanche_apto'].includes(id)?id:''}
+function phoneOnWifi(){const id=phoneWifiHomeId();return !!(id&&typeof homeNet==='function'&&typeof homePower==='function'&&homeNet(id)&&homePower(id))||(typeof NEIGHBOR_UTILS!=='undefined'&&NEIGHBOR_UTILS.phoneWifi())}
+function updatePhoneStatusBar(){if(!cur||!cur.phone)return;const bt=Math.round((S.phone&&S.phone.bat)||0),dtM=Math.round((S.phone&&S.phone.data)||0),wifi=phoneOnWifi(),netOk=wifi||dtM>0,hh=Math.floor(S.t/60),mm=Math.floor(S.t%60),bIc=bt<=0?'🪫':bt<15?'🔴':bt<30?'🟠':'🔋';$('pnet').textContent=`${wifi?'🛜 Wi-Fi ·':!netOk?'📵':'📶'} ${dtM}MB`;$('pclk').textContent=`${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')} · ${dayN()} · Día ${S.d} · ${bIc}${bt}%`}
 function phoneBack(){if(!cur)return;if(phoneHistory.length){const prev=phoneHistory.pop();phTab=prev.tab;show(prev.o,prev.m,prev.html===null?undefined:prev.html);return}closeDlg()}
 function showPhoneRecents(){const html=phoneRecentApps.length?`<div class="recent-apps">${phoneRecentApps.map(app=>`<button class="recent-app" onclick="openApp('${app.id}')"><i style="background:${esc(app.color)}">${esc(app.icon)}</i><span>${esc(app.label)}</span></button>`).join('')}</div>`:'<div class="recent-empty"><span>▢</span><strong>No hay aplicaciones recientes</strong><small>Las apps que abras aparecerán aquí.</small></div>';show({n:'Aplicaciones recientes',phone:1,phoneRecent:1,o:()=>[]},'Aplicaciones abiertas recientemente',html)}
 function openPhoneRecents(){if(!cur||!cur.phone||cur.phoneRecent)return;const prev=capturePhoneView();if(prev)phoneHistory.push(prev);showPhoneRecents()}
@@ -441,7 +447,7 @@ if(!noSeller&&!enemySeller&&!m&&o.b&&o.b.int&&o.seller&&typeof ECO!=='undefined'
 msgTxt=formatPCMoneyText(msgTxt);
 dlgLastMsg=msgTxt;
 const initialBubbles=isLiveDock&&isNewObj&&!noSeller?triggerActionVisuals(o,'',msgTxt):[];
-const rawOpts=(enemySeller?[['🕊️ Pedir disculpas a '+o.seller+' ($25)',()=>{if(S.m<25)return 'Necesitas $25.';S.m-=25;addR(o.seller,24);return `${o.seller} acepta tus disculpas. Ya puedes volver a comprar aquí.`}],...(o.theft?o.theft():[])]:noSeller?(o.theft?o.theft():[]):(o.o?o.o():[])).filter(opt=>!o.phone||!/^←\s/.test(String(opt[0]||'')));
+const rawOpts=[...(enemySeller?[['🕊️ Pedir disculpas a '+o.seller+' ($25)',()=>{if(S.m<25)return 'Necesitas $25.';S.m-=25;addR(o.seller,24);return `${o.seller} acepta tus disculpas. Ya puedes volver a comprar aquí.`}],...(o.theft?o.theft():[])]:noSeller?(o.theft?o.theft():[]):(o.o?o.o():[])),...(typeof NEIGHBOR_UTILS!=='undefined'&&((typeof NP!=='undefined'&&NP.includes(o))||(typeof AM!=='undefined'&&AM.includes(o)))?NEIGHBOR_UTILS.npcOptions(o):[])].filter(opt=>!o.phone||!/^←\s/.test(String(opt[0]||'')));
 const isNpcDlg=!o.phone&&!noSeller&&!enemySeller&&(o.pts||o.hx!==undefined||o.L)&&rawOpts.length>5;
 const isShopDlg=!o.phone&&!noSeller&&!enemySeller&&!isNpcDlg&&!!(o.b&&o.b.int);
 let opts=isShopDlg?collapseShopItems(rawOpts,o):rawOpts;
@@ -544,7 +550,7 @@ function buyDataPack(id,payMode){const pk=DATA_PACKS.find(x=>x.id===id);if(!pk)r
   const err=payFunds(pk.price,payMode||'cash');if(err)return err;
   S.phone.data=Math.round((S.phone.data||0)+pk.mb);S.phone.plan=pk.n;S.phone.planExp=Math.max(S.phone.planExp||0,S.d)+pk.days;
   return `📡 Recarga aplicada: ${pk.n} (+${pk.mb} MB · vigente hasta día ${S.phone.planExp}). Saldo datos: ${S.phone.data} MB.`}
-function useData(mb){if(!S.phone)return false;if(S.grid.netCut&&!S.util.fibra)return false;if((S.phone.data||0)<mb)return false;S.phone.data=Math.max(0,+(S.phone.data-mb).toFixed(1));return true}
+function useData(mb){if(!S.phone)return false;if(phoneOnWifi())return true;if((S.phone.data||0)<mb)return false;S.phone.data=Math.max(0,+(S.phone.data-mb).toFixed(1));return true}
 function dataPackDlg(place,fromPhone){
   const body=`Recargas Móviles CERO-NET (${place||'Tienda'})\nDatos actuales: ${Math.round(S.phone.data||0)} MB · Plan: ${S.phone.plan||'prepago'}\nEfectivo: $${S.m} · Banco: $${S.bank||0}`;
   const html=`<div class="card"><h4><span>📡 Paquetes de Datos Móviles</span><span>${Math.round(S.phone.data||0)} MB</span></h4>`
@@ -582,7 +588,7 @@ function appBanco(){if(S.phone.bat<=0){phoneDeadScreen();return}
   const netOk=useData(3);
   if(!netOk){
     show({n:'🏦 Banco Móvil · Sin Conexión',phone:1,o:()=>[['📡 Comprar paquete de datos',()=>{dataPackDlg('Recarga CERO-NET',true);return ''}],['← Pantalla de Inicio',()=>{menu('home');return ''}]]},
-      '📵 Sin datos móviles o red restringida.\nNecesitas al menos 3 MB de datos para consultar tu banca móvil (o acude presencialmente a Banco de Cero o Cooperativa Popular del Sur).');
+      '📵 Sin Wi-Fi ni datos móviles suficientes.\nNecesitas Wi-Fi o al menos 3 MB de datos para consultar tu banca móvil (o acude presencialmente a Banco de Cero o Cooperativa Popular del Sur).');
     return}
   syncBankTotal();
   const recent=S.txLog.slice(0,5);
@@ -610,7 +616,7 @@ function phoneWebAction(kind,id){const prev=capturePhoneView();if(prev)phoneHist
 function appInternet(sec){if(S.phone.bat<=0){phoneDeadScreen();return}
   const tab=['home','news','jobs','shop','serv','status'].includes(sec)?sec:'home';
   if(!usePhoneContent(`net:${tab}`,6)){
-    const html=`<div class="web-empty"><span>📵</span><strong>Sin conexión</strong><p>Esta página necesita 6 MB y acceso a CERO-NET. Las páginas cargadas antes siguen disponibles.</p><small>${Math.round(S.phone.data||0)} MB · ${esc(S.phone.plan||'prepago')}</small></div>`;
+    const html=`<div class="web-empty"><span>📵</span><strong>Sin conexión</strong><p>Esta página necesita Wi-Fi o 6 MB de datos móviles. Las páginas cargadas antes siguen disponibles.</p><small>${Math.round(S.phone.data||0)} MB · ${esc(S.phone.plan||'prepago')}</small></div>`;
     show({n:'Internet',phone:1,o:()=>[['📡 Recargar datos',()=>{dataPackDlg('CERO-NET',true);return ''}]]},'Sin conexión',html);return}
   const links=[['home','Portada'],['news','Noticias'],['jobs','Empleo'],['shop','Precios'],['serv','Trámites'],['status','Red']];
   const titles={home:'Portal de Isla Cero',news:'Diario Cero',jobs:'Bolsa de empleo',shop:'Precios de hoy',serv:'Trámites',status:'Estado de la red'};
@@ -649,7 +655,7 @@ function appInternet(sec){if(S.phone.bat<=0){phoneDeadScreen();return}
     const here=typeof sectorAt==='function'?sectorAt(pl.x,pl.z):'',local=S.sectors&&S.sectors[here];
     content=`<div class="web-page-title"><small>MONITOREO PÚBLICO</small><strong>Red de Isla Cero</strong><span>Estado de electricidad, agua y conectividad.</span></div>`
       +`<div class="web-status-hero"><strong>${sectors.length-bad.length}/${sectors.length} sectores con luz</strong><span>Tu sector: ${esc(here||'desconocido')} · ${esc(local?.st||'sin datos')}</span></div>`
-      +`<div class="web-status-row"><span>💧 Agua</span><b>${S.grid.watCut&&!S.grid.fairMode?'Interrupción':'Servicio normal'}</b></div><div class="web-status-row"><span>📡 Internet</span><b>${S.grid.netCut&&!S.util.fibra?'Interrupción':'Disponible'}</b></div>`
+      +`<div class="web-status-row"><span>💧 Agua</span><b>${S.grid.watCut&&!S.grid.fairMode?'Interrupción':'Servicio normal'}</b></div><div class="web-status-row"><span>📡 Red residencial</span><b>${S.grid.netCut&&!S.util.fibra?'Interrupción':'Disponible'}</b></div>`
       +(bad.length?`<div class="web-section-title">Incidencias eléctricas</div>${bad.map(([key,v])=>`<div class="web-status-row"><span>${esc(SEC_LABELS[key]||key)}</span><b>${esc(v.st)}</b></div>`).join('')}`:'<div class="web-empty"><strong>Sin averías registradas</strong><p>La red eléctrica opera con normalidad.</p></div>')
       +`<button class="web-cta" type="button" onclick="phoneWebAction('services')">Reportar una incidencia ›</button>`;
   }

@@ -56,6 +56,19 @@ function lifeRng(seed){
   return()=>{s=(Math.imul(1664525,s)+1013904223)>>>0;return s/4294967296};
 }
 
+let NPC_ITEM_OFFER=null;
+function submitNpcItemOffer(){
+  if(!NPC_ITEM_OFFER)return;
+  const offer=NPC_ITEM_OFFER,input=$('npcOfferPrice');
+  const result=LIFE.transferItem(offer.npcName,offer.itemId,'sell',input?Number(input.value):NaN);
+  if(result.startsWith('Le vendiste')){
+    NPC_ITEM_OFFER=null;
+    closeDlg();
+    toast(result);
+    return;
+  }
+  LIFE.openItemOffer(offer.npcName,offer.itemId,result);
+}
 const LIFE={
   ensure(){
     if(!S.life)S.life=defaultLife();
@@ -548,7 +561,7 @@ const LIFE={
     return affinity;
   },
 
-  transferItem(npcName,itemId,mode){
+  transferItem(npcName,itemId,mode,offeredPrice){
     const npc=(typeof NP!=='undefined'?NP:[]).concat(typeof AM!=='undefined'?AM:[])
       .find(actor=>actor&&actor.n===npcName&&actor.L&&actor.t!=='dog');
     const item=typeof ITEMS!=='undefined'?ITEMS[itemId]:null;
@@ -558,8 +571,15 @@ const LIFE={
     const mind=typeof NPC_MIND!=='undefined'?NPC_MIND.getMind(npcName,npc):null;
     if(!mind)return 'No se pudo registrar la transferencia.';
     mind.inventory=Array.isArray(mind.inventory)?mind.inventory:[];
-    const value=Math.max(1,Math.floor((Number(item.c)||1)*.65));
+    const defaultValue=Math.max(1,Math.floor((Number(item.c)||1)*.65));
+    const value=offeredPrice===undefined?defaultValue:Number(offeredPrice);
     if(mode!=='gift'&&mode!=='sell')return 'Tipo de transferencia no válido.';
+    if(mode==='sell'&&offeredPrice!==undefined&&typeof NPC_SOCIAL!=='undefined'){
+      const decision=NPC_SOCIAL.evaluateOffer(npc,itemId,value);
+      if(!decision.accepted)return decision.reason;
+    }
+    if(mode==='sell'&&offeredPrice!==undefined&&typeof NPC_SOCIAL==='undefined'
+      &&(!Number.isFinite(value)||value<1||Math.floor(value)!==value))return 'El precio debe ser un monto entero mayor que cero.';
     if(mode==='sell'&&(!Number.isFinite(npc.L.m)||npc.L.m<value))return `${npcName} no tiene suficiente dinero para pagar $${value}.`;
     S.inv.splice(inventoryIndex,1);
     mind.inventory.push(itemId);
@@ -578,6 +598,21 @@ const LIFE={
     return mode==='sell'
       ?`Le vendiste ${item.n} a ${npcName} por $${value}.`
       :`${npcName} recibió ${item.n} como regalo.`;
+  },
+
+  openItemOffer(npcName,itemId,message){
+    const npc=(typeof NP!=='undefined'?NP:[]).concat(typeof AM!=='undefined'?AM:[])
+      .find(actor=>actor&&actor.n===npcName&&actor.L&&actor.t!=='dog');
+    const item=typeof ITEMS!=='undefined'?ITEMS[itemId]:null;
+    if(!npc||!item)return 'No puedes hacer esa oferta.';
+    NPC_ITEM_OFFER={npcName,itemId};
+    const value=Math.max(1,Math.floor((Number(item.c)||1)*.65));
+    const html=`<div class="card"><h4><span>💱 Tu oferta a ${esc(npcName)}</span><span>${esc(item.n)}</span></h4>`
+      +`<label class="kvi"><small>Precio que propones</small><input id="npcOfferPrice" type="number" min="1" max="99999" step="1" value="${value}" inputmode="numeric"></label>`
+      +`<button class="web-cta" type="button" onclick="submitNpcItemOffer()">Proponer precio</button></div>`;
+    show({n:`💱 Vender ${item.n}`,modal:1,o:()=>[['Cerrar',()=>{closeDlg();return ''},'cls']]},
+      message||`${npcName} decidirá según lo que necesita, su dinero y las alternativas que conoce.`,html);
+    return '';
   },
 
   // Vista direccional desde `from` hacia `to`
