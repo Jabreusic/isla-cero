@@ -674,7 +674,7 @@ const atDoor=side==='south'?Math.abs(pl.x-b.x)<dw/2+.55&&pl.z<=z0&&pl.z>z0-.85
   :Math.abs(pl.x-b.x)<dw/2+.55&&pl.z>=z1&&pl.z<z1+.85;
 const ins=(alreadyIn&&(!cls||previousBld===b))||(!cls&&atDoor);if(ins)inBld=b;b.open+=((ins?1:0)-b.open)*Math.min(1,dt*8);if(b.open<.005)b.open=0;else if(b.open>.995)b.open=1}
 if(!riding&&typeof HOME!=='undefined'&&tm>(typeof homeExitCooldown==='number'?homeExitCooldown:0)){
-  if(HOME.canEnter('apto_ciudad').ok&&Math.abs(pl.x-(-28))<1.3&&pl.z>=-85.4&&pl.z<=-83.8){retPos={x:-28,z:-83.2};HOME.enterProperty('apto_ciudad')}
+  if(HOME.canEnter('apto_ciudad').ok&&Math.abs(pl.x-(-28))<1.3&&pl.z>=-85.4&&pl.z<=-83.8){HOME.enterProperty('apto_ciudad');if(upFloor&&upFloor.id==='apto_ciudad')retPos={x:-28,z:-83.2}}
   else if(inBld&&inBld.int&&inBld.int.id==='casa_barrio'&&S.home&&S.home.ownBarrio){
     if(pl.x<=24.55&&pl.z>=11.2&&pl.z<=12.8){retPos={x:25.4,z:12.0};homeExitCooldown=tm+1.1;enterFloor('casa_bano')}
     else if(pl.x>=31.45&&pl.z>=11.2&&pl.z<=12.8){
