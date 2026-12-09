@@ -525,10 +525,20 @@ var NPC_MIND={
   getPoliceReport(viewerName,viewerObj,subjectName,subjectObj){
     const mind=this.getMind(viewerName,viewerObj);
     const record=(mind.identityRecords&&mind.identityRecords[subjectName])||this.observeIdentity(viewerName,viewerObj,subjectName,subjectObj,{witnessed:true});
-    const identity=record.namedIdentity?subjectName:'persona no identificada';
+    let identity=record.namedIdentity?subjectName:'persona no identificada';
+    let mistaken=false;
+    if(!record.namedIdentity&&record.facePartial&&record.certainty>=25){
+      const other=Object.values(mind.identityRecords||{}).find(r=>{
+        if(r.subjectName===subjectName||!r.namedIdentity||!r.profile||!record.profile)return false;
+        const keys=['skin','hair','outfit','build'];
+        return keys.filter(k=>r.profile[k]&&r.profile[k]===record.profile[k]).length>=3;
+      });
+      if(other){identity=other.subjectName;mistaken=true}
+    }
     const visual=record.faceSeen?'vio el rostro':record.facePartial?'tuvo una vista parcial':'no vio claramente el rostro';
     const clothes=record.clothingSeen?' · ropa visible':' · ropa no confirmada';
-    return {identity,certainty:record.certainty,desc:`${identity}: ${visual}${clothes}. ${record.descriptor}`,record};
+    return {identity,certainty:mistaken?Math.min(45,record.certainty):record.certainty,mistaken,
+      desc:`${identity}: ${visual}${clothes}. ${record.descriptor}`,record};
   },
 
   // Percepción visual: distinguimos confirmación visual, certeza parcial y falta de visión.
@@ -845,6 +855,7 @@ var NPC_MIND={
     const unseenFacts=a.knownFacts.filter(f=>!b.knownFacts.some(known=>known.topic===f.topic&&known.text===f.text));
     const freshFacts=unseenFacts.filter(f=>!factHistory.includes(`${f.topic}|${f.text}`));
     let shared=freshFacts[0]||unseenFacts[Math.floor(Math.random()*unseenFacts.length)];
+    if(!shared&&typeof DIALOGUE_WORLD!=='undefined')shared=DIALOGUE_WORLD.sharedFact(a,b);
     let learnable=!!shared;
     if(!shared){
       const newPlaces=a.knownPlaces.filter(pid=>!b.knownPlaces.includes(pid));

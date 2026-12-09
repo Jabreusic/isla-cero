@@ -394,6 +394,23 @@ const LIFE={
       const rec=this.economicRecord(name);
       rec.householdArrears=arrears;
       rec.lastExpenseDay=S.d||1;
+      rec.unpaidHousingDays=arrears>0?(rec.unpaidHousingDays||0)+1:0;
+      const npc=this.liveNpc(name);
+      const settlement=npc&&npc.settlement;
+      if(rec.unpaidHousingDays>=4&&rec.housingStatus!=='sin hogar'){
+        rec.housingStatus='sin hogar';
+        if(settlement){rec.previousHome=settlement.home;settlement.home=null;settlement.workStatus=settlement.work?'asignado':'sin empleo'}
+        if(npc){npc.homeId='';npc.homeInteriorId=''}
+        this.addMemory('desalojo',[name],`${name} perdió su vivienda por atrasos de alquiler.`,3,-45,[name]);
+      }else if(!arrears&&rec.housingStatus==='sin hogar'){
+        rec.housingStatus='alojado';
+        if(settlement&&rec.previousHome){
+          settlement.home=rec.previousHome;
+          if(npc){npc.homeId=rec.previousHome.buildingId;npc.homeInteriorId=rec.previousHome.floorId}
+        }
+        rec.previousHome=null;
+        this.addMemory('realojo',[name],`${name} pagó sus atrasos y recuperó vivienda.`,2,30,[name]);
+      }
     });
     household.cash=members.reduce((sum,member)=>sum+(member.npc?Math.max(0,member.npc.L.m||0):member.rec.cash||0),0);
   },
@@ -868,7 +885,7 @@ const LIFE={
     }
     if(S.ev==='alza')this.publishArticle('economia',`Alza de precios golpea el bolsillo (Factor x${PM.toFixed(2)})`,`Comerciantes y consumidores debaten en CeroRed el nuevo ajuste del Consorcio Cero.`,`ev_alza_${S.d}`);
     else if(S.ev==='huelga')this.publishArticle('politica',`Huelga de transporte paraliza rutas principales`,`Choferes de guaguas y conchos exigen reducción de peajes; tarifas exprés se duplican.`,`ev_huelga_${S.d}`);
-    else if(S.ev==='tormenta')this.publishArticle('sucesos',`Tormenta tropical azota los 4 distritos`,`Autoridades recomiendan resguardo bajo techo y precaución ante cables caídos.`,`ev_torm_${S.d}`);
+    else if(S.ev==='tormenta')this.publishArticle('sucesos',`Tormenta tropical afecta a República de Cero`,`Autoridades recomiendan resguardo bajo techo y precaución ante cables caídos.`,`ev_torm_${S.d}`);
     else if(S.ev==='redada')this.publishArticle('seguridad',`Operativo policial sorpresa en Distrito Central`,`La Policía Metropolitana instaló retenes y revisiones documentales.`,`ev_red_${S.d}`);
 
     if(S.biz&&S.biz.type){
@@ -894,6 +911,7 @@ const LIFE={
     if(!l.newsPortal.length){
       this.publishArticle('nacional','República de Cero debate nuevos impuestos y servicios básicos','Mientras el gobierno promete modernización, los barrios exigen luz estable y agua diaria.',`init_nac_${S.d}`);
     }
+    if(typeof DIALOGUE_WORLD!=='undefined')DIALOGUE_WORLD.syncNews(this);
   },
 
   // ---------- Mensajería Privada y Grupos (Cero-Chat) ----------
@@ -990,6 +1008,28 @@ const LIFE={
         if(rel.aToB.aff>=35){rel.tag='amigo'}
         this.addMemory('amistad',[a,b],`${a} y ${b} coincidieron en ${pa.tastes.place} y conectaron muy bien.`,2,35,[a,b]);
         break;
+      }
+    }
+    // Las relaciones sentimentales cambian con la convivencia, incluso sin el jugador.
+    if(nearbyPairs.length){
+      const [a,b]=nearbyPairs[Math.floor(Math.random()*nearbyPairs.length)];
+      const rel=this.getRel(a,b);
+      const pa=this.profile(a),pb=this.profile(b);
+      if(rel.tag==='pareja'){
+        if(rel.aToB.aff<0||rel.bToA.aff<0||rel.aToB.resent>55||rel.bToA.resent>55){
+          rel.tag='separados';
+          this.addMemory('separacion',[a,b],`${a} y ${b} se separaron tras varios conflictos.`,3,-30,[a,b]);
+        }else{
+          this.adjustRel(a,b,{aff:2,trust:2});this.adjustRel(b,a,{aff:2,trust:2});
+          rel.tag='pareja';
+        }
+      }else if(rel.tag!=='familia'&&rel.tag!=='enemigo'&&rel.tag!=='separados'&&
+        rel.aToB.aff>=35&&rel.bToA.aff>=35&&pa.traits.warmth+pb.traits.warmth>=100){
+        this.adjustRel(a,b,{attract:15});this.adjustRel(b,a,{attract:15});
+        if(rel.aToB.attract>=45&&rel.bToA.attract>=45){
+          rel.tag='pareja';
+          this.addMemory('pareja',[a,b],`${a} y ${b} empezaron una relación.`,3,45,[a,b]);
+        }
       }
     }
     // 2. Posible fricción o discusión entre dos NPCs (impulsivos o rivales)
@@ -1101,7 +1141,7 @@ const LIFE={
     const district=DINFO[distAt(position[0],position[1])]?.n||'la isla';
     const hour=S.t/60;
     const greet=hour<12?'Buen día':hour<19?'Buenas tardes':'Buenas noches';
-    const topics=['barrio','trabajo','musica','comida','familia','planes'];
+    const topics=['barrio','trabajo','musica','comida','familia','planes','noticias','objetos'];
     const selectedTopic=topics.includes(topic)?topic:'general';
     const knownRumor=this.ensure().rumors.find(r=>Array.isArray(r.knownBy)&&r.knownBy.includes(name));
 
@@ -1122,7 +1162,7 @@ const LIFE={
 
     const contextual=[];
     if(typeof NPC_MIND!=='undefined'){
-      const line=NPC_MIND.contextualDialogue(npc);
+      const line=typeof DIALOGUE_WORLD!=='undefined'?DIALOGUE_WORLD.line(npc,selectedTopic):NPC_MIND.contextualDialogue(npc);
       if(line){
         const start=line.indexOf('«'),end=line.lastIndexOf('»');
         contextual.push(start>=0&&end>start?line.slice(start+1,end):line);
@@ -1186,7 +1226,8 @@ const LIFE={
       else lines.push(`${style} Mi meta es ${pr.aspiration.toLowerCase()}. Voy paso a paso.`);
       if(knownRumor&&pr.traits.gossip>=50&&rel.trust>=10)lines.push(`Por cierto, escuché esto, aunque no sé si es cierto: ${knownRumor.currentText}`);
     }else{
-      lines=responses[selectedTopic].slice();
+      lines=contextual.slice();
+      lines.push(...(responses[selectedTopic]||[]));
       if(selectedTopic==='trabajo'&&rel.trust>=20)lines.push(`Te hablo claro: ${pr.econ}. Uno hace malabares pa' que alcance.`);
       if(selectedTopic==='planes'&&rel.trust>=40&&rel.know>=30)lines.push(`No te voy a vender sueños: ${pr.aspiration}. Ojalá se dé, pero hay que meter mano.`);
     }
@@ -1200,7 +1241,7 @@ const LIFE={
     const history=Array.isArray(kn.lastReplies[selectedTopic])?kn.lastReplies[selectedTopic]:[];
     const freshLines=lines.filter(line=>!history.includes(line));
     const candidates=freshLines.length?freshLines:lines;
-    const response=state.pressure&&candidates.includes(lines[0])?lines[0]:candidates[Math.floor(Math.random()*candidates.length)];
+    const response=state.pressure&&candidates.includes(lines[0])?lines[0]:typeof DIALOGUE_WORLD!=='undefined'&&contextual.length?contextual[0]:candidates[Math.floor(Math.random()*candidates.length)];
     kn.lastReplies[selectedTopic]=history.concat(response).slice(-2);
     save();
     const topicLabel=selectedTopic==='general'?'':` · ${selectedTopic==='musica'?'música':selectedTopic}`;
@@ -1265,7 +1306,7 @@ const LIFE={
       const workplace=settlement&&settlement.work;
       const transport=typeof NPC_TRANSPORT!=='undefined'?NPC_TRANSPORT.vehicleFor(targetNpc):null;
       const homeDistrictName=residence&&DINFO[residence.district]?DINFO[residence.district].n:residence&&residence.district;
-      const settlementHtml=`<div>• Hogar: ${residence?`${esc(residence.name)} · ${esc(residence.unit)} (${esc(homeDistrictName)})`:'Sin asignar'}</div>`
+      const settlementHtml=`<div>• Hogar: ${residence?`${esc(residence.name)} · ${esc(residence.unit)} (${esc(homeDistrictName)})`:this.economicRecord(targetNpc).housingStatus==='sin hogar'?'Sin hogar':'Sin asignar'}</div>`
         +`<div>• Interior: ${residence&&FLOORS[residence.floorId]?`${esc(FLOORS[residence.floorId].n)} · ${esc(residence.access||'entrada habilitada')}`:'No disponible'}</div>`
         +`<div>• Trabajo/negocio: ${workplace?`${esc(workplace.name)} · ${esc(workplace.role)}`:settlement&&settlement.workStatus==='sin empleo'?'Sin empleo asignado':'No aplica'}</div>`
         +`${transport?`<div>• Vehículo/ruta: ${esc(transport.name)} · ${esc(transport.company)}${transport.route?` · ${esc(transport.route)}`:''}</div>`:''}`;
@@ -1359,6 +1400,7 @@ const LIFE={
       +(list.length?list.slice(0,8).map(a=>`<div style="padding:5px 0;border-bottom:1px solid var(--bd)"><div style="font-size:10.5px;color:var(--ac)">${LIFE_NEWS_CATS[a.cat]||a.cat} · Día ${a.d}</div><b>${esc(a.title)}</b><div style="font-size:11.5px;color:var(--mut)">${esc(a.summary)}</div></div>`).join(''):'<span style="color:var(--mut)">Sin artículos en esta sección todavía.</span>')+`</div>`;
     const ops=[
       ['📰 Todas las noticias',()=>{this.openNewsPortal('');return ''}],
+      ['🏛️ República de Cero',()=>{this.openNewsPortal('nacional');return ''}],
       ['💵 Economía y Empresas',()=>{this.openNewsPortal('economia');return ''}],
       ['🚔 Seguridad y Sucesos',()=>{this.openNewsPortal('seguridad');return ''}],
       ['📍 Local y Cultura',()=>{this.openNewsPortal('local');return ''}],

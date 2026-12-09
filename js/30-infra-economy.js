@@ -54,12 +54,23 @@ var INFRA={
     parque_ind_sur:{baseKw:160,baseWater:125,role:'Fábricas, reciclaje, generación industrial y materiales',prio:2}
   },
 
+  populationCounts(){
+    const counts=Object.fromEntries(this.DIST_IDS.map(d=>[d,0]));
+    const people=(typeof NP!=='undefined'?NP:[]).concat(typeof AM!=='undefined'?AM:[]);
+    people.filter(n=>n&&n.n&&n.t!=='dog'&&!n.dead).forEach(n=>{
+      const d=typeof distAt==='function'?distAt(n.x||0,n.z||0):'barrio';
+      if(counts[d]!==undefined)counts[d]++;
+    });
+    return counts;
+  },
+
   ensure(){
     if(!S.infra||typeof S.infra!=='object')S.infra=typeof defaultInfra==='function'?defaultInfra():{inited:0,resources:{},crises:[]};
     const inf=S.infra;
     if(!inf.inited||!inf.power||!inf.water||!inf.net||!inf.fuel||!inf.port||!inf.companies||!Object.keys(inf.resources||{}).length){
       this.initState(inf);
     }
+    if(!inf.populationBaseline||!Object.keys(inf.populationBaseline).length)inf.populationBaseline=this.populationCounts();
     return inf;
   },
 
@@ -245,10 +256,13 @@ var INFRA={
     // 4. Demanda eléctrica por distrito según horario (pico nocturno 18:00-23:00 y laboral 09:00-17:00)
     const timeMult=(h>=18&&h<=23)?1.22:(h>=9&&h<=17)?1.08:0.74;
     let totalDem=0;
+    const population=this.populationCounts();
     const ordered=[...this.DIST_IDS].sort((a,b)=>(this.DIST_PROFILE[a].prio||3)-(this.DIST_PROFILE[b].prio||3));
     ordered.forEach(d=>{
       const sub=pw.substations[d];
-      sub.demandKw=Math.round(this.DIST_PROFILE[d].baseKw*timeMult);
+      const base=this.DIST_PROFILE[d].baseKw;
+      const grown=Math.max(base*.6,base+((population[d]||0)-(inf.populationBaseline[d]||0))*2);
+      sub.demandKw=Math.round(grown*timeMult);
       totalDem+=sub.demandKw;
     });
     pw.totalDemandKw=totalDem;
@@ -321,6 +335,7 @@ var INFRA={
   updateWater(hoursDt){
     const inf=this.ensure();
     const wa=inf.water;
+    const population=this.populationCounts();
     // La planta de tratamiento en Puerto REQUIERE electricidad real de la red (subestación Puerto) para bombear!
     const subP=inf.power.substations.puerto;
     wa.plant.powered=(subP&&(subP.status==='ok'||subP.status==='sobrecarga')&&!(typeof BLK!=='undefined'&&BLK))?1:0;
@@ -332,6 +347,8 @@ var INFRA={
     const share=totalProd/this.DIST_IDS.length;
     this.DIST_IDS.forEach(d=>{
       const r=wa.reservoirs[d];
+      const base=this.DIST_PROFILE[d].baseWater;
+      r.demandLpm=Math.round(Math.max(base*.6,base+((population[d]||0)-(inf.populationBaseline[d]||0))*1.5));
       const dem=r.demandLpm*(r.leak?1.45:1.0);
       totalDem+=dem;
       const netFlow=(share-dem)*hoursDt*0.45;
@@ -468,6 +485,28 @@ var INFRA={
     return {ok:true,qty,msg:`🚛 Cisterna CERO PETRÓLEO entregó ${Math.round(qty)}L de ${fuelType} en ${st.n}.`};
   },
 
+  servicePowerFaults(){
+    const inf=this.ensure(),company=inf.companies.ceroenergia;
+    const faults=Object.values(inf.power.substations).filter(sub=>sub.status==='averia');
+    if(inf.power.thermo.fault)faults.unshift(inf.power.thermo);
+    company.repairBacklog=faults.length;
+    if(!faults.length){company.backlogDays=0;return}
+    const technicians=company.technicians??Math.max(1,Math.floor(company.employees/8));
+    if((company.busyTechnicians||0)>=technicians){
+      company.backlogDays=(company.backlogDays||0)+1;
+      if(company.backlogDays>=3&&company.budget>=250){
+        company.budget-=250;company.employees++;company.technicians=technicians+1;
+        company.backlogDays=0;
+      }
+      return;
+    }
+    const fault=faults[0];
+    if(fault===inf.power.thermo){fault.fault=0;fault.health=Math.max(fault.health,82)}
+    else{fault.status='ok';fault.health=Math.max(fault.health,75);fault.outageReason=''}
+    company.repairBacklog=faults.length-1;
+    company.backlogDays=0;
+  },
+
   dispatchSupplyTruck(shopId,cat,qty){
     const inf=this.ensure();
     const sh=inf.shops[shopId];
@@ -531,6 +570,7 @@ var INFRA={
   processPortArrivals(){
     const inf=this.ensure();
     const today=S.d||1;
+    if((inf.port.closedUntilD||0)>=today)return;
     for(const imp of inf.port.imports){
       if(imp.status==='en_mar'&&today>=imp.etaDay){
         imp.status='recibido';
@@ -551,6 +591,35 @@ var INFRA={
     }
     inf.port.imports=inf.port.imports.filter(i=>i.status==='en_mar');
     inf.port.history=inf.port.history.slice(0,15);
+  },
+
+  updateIndustrialProduction(){
+    const inf=this.ensure(),r=inf.resources.industriales,company=inf.companies.cerotex;
+    const demand=Math.max(0,r.demand||0);
+    const ratio=r.stock/Math.max(1,r.cap);
+    const stopped=company.status!=='operativa';
+    const output=stopped?0:ratio>.8?Math.max(12,Math.round(demand*.25)):
+      ratio<.25?Math.max(110,Math.round(demand*.8)):85;
+    const sold=Math.min(r.stock+output,Math.round(demand*.35));
+    r.prod=output;
+    r.stock=Math.max(0,Math.min(r.cap,r.stock+output-sold));
+    r.price=+(r.basePrice*(ratio>.8?.85:ratio<.25?1.2:1)).toFixed(2);
+    r.status=ratio<.2?'escaso':ratio>.8?'excedente':'normal';
+    company.rev=(company.rev||0)+Math.round(sold*r.price);
+    if(stopped)company.employees=Math.max(0,company.employees-2);
+    else if((S.d||1)%7===0&&ratio>.8)company.employees=Math.max(20,company.employees-1);
+    else if((S.d||1)%7===0&&ratio<.25&&company.budget>1000)company.employees=Math.min(60,company.employees+1);
+  },
+
+  updateImportMarket(){
+    const inf=this.ensure(),r=inf.resources.importados;
+    r.stock=Math.max(0,r.stock-Math.max(0,Math.round((r.demand||0)*.35)));
+    const ratio=r.stock/Math.max(1,r.cap);
+    r.status=ratio<.12?'critico':ratio<.3?'escaso':ratio<.55?'tenso':'normal';
+    r.price=+(r.basePrice*(ratio<.12?1.8:ratio<.3?1.45:ratio<.55?1.18:1)).toFixed(2);
+    if(r.stock<250&&!inf.port.imports.some(i=>i.resource==='importados'&&i.status==='en_mar')){
+      this.orderImport('importados',500,false);
+    }
   },
 
   // =========================================================================
@@ -645,7 +714,7 @@ var INFRA={
   // =========================================================================
   // FASE J: 5 CRISIS SISTÉMICAS ENCADENADAS (A, B, C, D, E)
   // =========================================================================
-  triggerCrisis(kind){
+  triggerCrisis(kind,days){
     const inf=this.ensure();
     const id=`crs_${kind}_${S.d||1}`;
     if(inf.crises.some(c=>c.kind===kind&&c.active))return {ok:false,msg:'Esa crisis ya está activa.'};
@@ -665,8 +734,9 @@ var INFRA={
       inf.water.reservoirs.lomas_oeste.level=180;
     }else if(kind==='retraso_puerto'){
       title='🚢 Crisis C: Retraso de Importaciones en el Puerto';
-      desc='Congestión portuaria retrasa buques de combustible y bebidas (+2 días). Suben precios de importados y crece la demanda de Valle Verde.';
-      inf.port.delayedDays=2;inf.port.congestion=88;
+      const closure=Math.max(2,Math.min(14,Math.round(days||2)));
+      desc=`Congestión portuaria detiene arribos durante ${closure} días. Escasean importados y combustible.`;
+      inf.port.delayedDays=closure;inf.port.closedUntilD=(S.d||1)+closure-1;inf.port.congestion=88;
       inf.fuel.terminal.diesel.stock=Math.min(inf.fuel.terminal.diesel.stock,520);
       inf.fuel.terminal.gasolina.stock=Math.min(inf.fuel.terminal.gasolina.stock,480);
     }else if(kind==='caida_cerored'){
@@ -921,6 +991,7 @@ var INFRA={
     // 1. Procesar llegadas portuarias y reponer automáticamente si terminal baja
     if(inf.port.delayedDays>0)inf.port.delayedDays=Math.max(0,inf.port.delayedDays-1);
     this.processPortArrivals();
+    this.updateImportMarket();
     if(inf.fuel.terminal.diesel.stock<900&&!inf.port.imports.some(i=>i.resource==='combustibles')){
       this.orderImport('combustibles',700,false);
     }
@@ -937,9 +1008,9 @@ var INFRA={
     // 3. Producción agrícola/pesquera diaria de Valle Verde y Bahía Esmeralda
     inf.resources.agricolas.stock=Math.min(inf.resources.agricolas.cap,inf.resources.agricolas.stock+(inf.water.reservoirs.valle_verde.pressure>=30?120:40));
     inf.resources.pesqueros.stock=Math.min(inf.resources.pesqueros.cap,inf.resources.pesqueros.stock+75);
-    inf.resources.industriales.stock=Math.min(inf.resources.industriales.cap,inf.resources.industriales.stock+85);
+    this.updateIndustrialProduction();
     // 4. Reparación automática progresiva por cuadrillas de empresas
-    if(inf.power.thermo.fault&&typeof NPC_SERVICES==='undefined'&&Math.random()<0.45){inf.power.thermo.fault=0;inf.power.thermo.health=82;news('⚡ Cuadrillas de CEROENERGÍA repararon la Central Termoeléctrica.')}
+    if(typeof NPC_SERVICES==='undefined')this.servicePowerFaults();
     if(inf.water.plant.fault&&Math.random()<0.45){inf.water.plant.fault=0;inf.water.plant.health=85;news('💧 Técnicos de CEROAGUA restablecieron el bombeo principal.')}
     if(inf.net.dataCenter.fault&&Math.random()<0.5){inf.net.dataCenter.fault=0;inf.net.dataCenter.health=90;news('📡 Ingenieros de CERORED recuperaron el Centro de Datos.')}
   },

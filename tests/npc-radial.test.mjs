@@ -5,6 +5,7 @@ import vm from 'node:vm';
 
 const source=readFileSync(new URL('../js/06-ui.js',import.meta.url),'utf8');
 const grouping=source.slice(source.indexOf('function groupNpcOpts('),source.indexOf('const SHOP_CATS='));
+const placement=source.slice(source.indexOf('function projectUiPoint('),source.indexOf('function pieChipText('));
 
 test('radial separates conversation topics from relationships and services',()=>{
   const ctx=vm.createContext({});
@@ -25,12 +26,12 @@ test('radial separates conversation topics from relationships and services',()=>
 test('a conversation answer keeps the radial open for a follow-up',()=>{
   const radial=source.slice(source.indexOf('function showPie('),source.indexOf('let phoneCheatTapCount='));
   const element=()=>({hidden:false,style:{setProperty(){}},dataset:{},classList:{toggle(){}},setAttribute(){},appendChild(child){this.children.push(child)},children:[],set innerHTML(value){this.children=[]},get innerHTML(){return ''}});
-  const elements=Object.fromEntries(['pie','pieHub','pieRing','dlg','scrim','pieChip','pieIc','pieNm'].map(id=>[id,element()]));
+  const elements=Object.fromEntries(['pie','pieHub','pieRing','dlg','scrim','pieChip','pieIc','pieNm','pieDialogue'].map(id=>[id,element()]));
   let shown=0,closed=0;
   const npc={n:'Vecina Carmen'};
   const ctx=vm.createContext({
     $:id=>elements[id],document:{body:element(),createElement:element},
-    NPC_CATS:[['talk','💬 Conversar']],dlgCat:'talk',piePage:0,dlgLastMsg:'',cur:npc,
+    NPC_CATS:[['talk','💬 Conversar']],dlgCat:'talk',piePage:0,dlgLastMsg:'',pieDialogueText:'',cur:npc,
     projectTargetScreen:()=>[250,250],pieIconFor:()=> '💬',shortPieLabel:s=>s,
     formatPCMoneyText:s=>s,clamp:(v,a,b)=>Math.min(b,Math.max(a,v)),
     innerWidth:600,innerHeight:500,triggerActionVisuals:()=>[],
@@ -41,4 +42,30 @@ test('a conversation answer keeps the radial open for a follow-up',()=>{
   elements.pieRing.children[0].onclick();
   assert.equal(shown,1);
   assert.equal(closed,0);
+  ctx.radial(npc,[['Hablar del barrio',()=> 'El barrio está tranquilo.']],'Conocido');
+  assert.equal(elements.pieDialogue.hidden,false);
+  assert.match(elements.pieDialogue.textContent,/El barrio está tranquilo/);
+});
+
+test('conversation wheel uses free space beside both people on wide screens',()=>{
+  const W=1000,H=700;
+  const ctx=vm.createContext({innerWidth:W,innerHeight:H,SW:W,SH:H,
+    PJ:(x,y)=>[x,H*.52+(1.35-y)*60],pl:{x:450,z:0},
+    findDialogActor:o=>o,clamp:(v,a,b)=>Math.min(b,Math.max(a,v)),lastPiePos:null});
+  vm.runInContext(`${placement}\nglobalThis.place=projectTargetScreen;`,ctx);
+  const [x,y]=ctx.place({n:'Vecina Carmen',x:550,z:0,L:{}});
+  assert.ok(x<330||x>670,`wheel should clear both speakers: ${x}`);
+  assert.ok(y>250&&y<480);
+  assert.deepEqual(Array.from(ctx.place({n:'Caja',x:550,z:0})),[550,364]);
+});
+
+test('conversation wheel moves above the pair on a narrow screen',()=>{
+  const W=360,H=600;
+  const ctx=vm.createContext({innerWidth:W,innerHeight:H,SW:W,SH:H,
+    PJ:(x,y)=>[x,H*.52+(1.35-y)*60],pl:{x:160,z:0},
+    findDialogActor:o=>o,clamp:(v,a,b)=>Math.min(b,Math.max(a,v)),lastPiePos:null});
+  vm.runInContext(`${placement}\nglobalThis.place=projectTargetScreen;`,ctx);
+  const [x,y]=ctx.place({n:'Vecina Carmen',x:200,z:0,L:{}});
+  assert.ok(x>=120&&x<=240);
+  assert.ok(y<205,`wheel should leave bodies visible: ${y}`);
 });

@@ -547,7 +547,9 @@ var EXP_LIFE={
       info:'Diagnóstico de levitación, emisores, mecánica avanzada, soldadura y repuestos.',
       int:{fl:'cement',wc:'#e2e8f0',dw:3.0,st:[
         {k:'bench',n:'Banco Mecánico Pesado',seller:'Maestro Tito',i:'Modificaciones, fabricación de herramientas y turnos de mecánica.',x:62.5,z:92.5,w:3.6,d:1.0,h:1.05,c:'#1e293b',sol:1,o:()=>[
-          ['🔧 Turno Mecánico Industrial 4h (+$58)',()=>EXP_LIFE.shiftWork('Taller Pesado del Sur',58,20,240,'mec','m',3)],
+          ...(typeof BIZ_ECO!=='undefined'&&S.bizEco?.playerCareer?.offer&&S.st.jobEmployer!=='wb_taller_sur'?[['📄 Aceptar oferta laboral de Maestro Tito',()=>BIZ_ECO.acceptPlayerOffer()]]:[]),
+          ...(S.st.jobEmployer==='wb_taller_sur'?[['💼 Turno contratado con Maestro Tito 4h',()=>EXP_LIFE.shiftWork('Taller Pesado del Sur',S.bizEco?.playerCareer?.offer?.wage||58,20,240,'mec','m',3)]]:[]),
+          ...(S.st.jobEmployer==='wb_taller_sur'?[]:[['🔧 Turno Mecánico Industrial 4h (+$58)',()=>EXP_LIFE.shiftWork('Taller Pesado del Sur',58,20,240,'mec','m',3)]]),
           ['🚗 Modificaciones de Vehículo (Estación Taller)',()=>{craftDlg('veh','taller_mecanico');return ''}],
           ['🛠️ Banco de Fabricación (Herramientas / CQC)',()=>{craftDlg('tool','taller_mecanico');return ''}],
           ...(S.moto||S.car?[['🎨 Pintura, turbo y levitación',()=>{vehModDlg();return ''}],...workshopServiceOptions({eng:22,tir:19},'Taller Pesado del Sur')]:[]),
@@ -1051,7 +1053,7 @@ var EXP_LIFE={
         k:'atm',outdoor:1,atmId:id,n:`🏧 ${def.name}`,
         i:'Cajero automático 24h conectado a tu cuenta real (retiro, depósito, saldo y seguridad).',
         x:def.x,z:def.z,w:.95,d:.85,h:1.95,c:def.bank==='coop'?'#047857':'#1e3a8a',sol:1,
-        o:()=>typeof PHYS!=='undefined'?[['🏧 Operar Cajero ATM (Saldo / Retiro / Depósito / Seguridad)',()=>{PHYS.openAtmDlg(id);return ''}]]:[]
+        o:()=>typeof PHYS!=='undefined'?PHYS.atmOptions(id):[]
       };
       ST.push(st);
       if(typeof CO!=='undefined')CO.push([st.x-st.w/2,st.z-st.d/2,st.x+st.w/2,st.z+st.d/2]);

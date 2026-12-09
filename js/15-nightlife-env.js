@@ -42,7 +42,7 @@ function spawnNightCoro(){
     ['🗣️ Pedir que bajen la música (Honor Barrio ≥15)',()=>{if(S.hon.g<15)return 'Se ríen y suben más el volumen: «¿Y tú quién eres?» (necesitas Honor Barrio ≥15 o llama a la Policía).';clearNightCoro('Los convenciste por respeto: bajaron la música y Barrio Sur duerme en paz.');H('g',8);return 'Por respeto a ti apagan el chipeo y se recogen (+8 Barrio).'}],
     ['🚔 Llamar a la Policía por contaminación sónica (911)',()=>{clearNightCoro('Una patrulla llegó por denuncia de ruido y disolvió el coro nocturno.');H('p',6);H('c',-4);H('g',4);return 'Llega la patrulla con sirena y manda a apagar el chipeo (+6 Policía, +4 Barrio).'}]
   ];
-  peds.forEach(p=>{p.o=coroMenu;PD.push(p);anm(p,'cheer',6)});
+  peds.forEach(p=>{p.o=coroMenu;PD.push(p);anm(p,'dance',6)});
   NOISE_EV={car,peds,end:tm+95,x:cx,z:cz};
   shout(peds[0],'¡Sube el bajo que hoy no duerme Barrio Sur!',3.5);
   toast('🔊 ¡Un carro chipeado armó un coro con música extrema en Barrio Sur!');
@@ -59,6 +59,7 @@ function nightCoroTick(dt){
   const h=S.t/60,isNight=h>=20||h<4;
   if(NOISE_EV){
     if(!isNight||tm>NOISE_EV.end){clearNightCoro('El coro del chipeo recogió sus bocinas al amanecer.');return}
+    for(const p of NOISE_EV.peds)if(p.at<=tm)anm(p,'dance',4);
     if(Math.random()<dt*.18){const p0=NOISE_EV.peds[0];if(p0){anm(p0,'cheer',2.5);shout(p0,['¡Bum bum bum!','¡Pasa el vaso, mano!','¡Esto es chipeo fino!'][Math.random()*3|0],2.2)}}
     return;
   }

@@ -25,19 +25,50 @@ const CRIM={
     return c;
   },
 
+  contestFalseAccusation(){
+    const c=this.ensure();
+    const cs=c.cases.find(x=>x.realCulprit!=='Jugador'&&x.suspects?.includes('Jugador')&&
+      (x.status==='solved'||x.status==='investigating')&&
+      x.evidence.filter(ev=>ev.pointsTo==='Jugador').every(ev=>ev.strength<=25));
+    if(!cs)return'No hay una acusación visual débil que puedas impugnar.';
+    const wasSolved=cs.status==='solved';
+    cs.status='appealed';cs.suspects=cs.suspects.filter(n=>n!=='Jugador');cs.resolvedD=S.d;
+    if(wasSolved){
+      S.charges=S.charges.filter(title=>title!==cs.title);
+      S.fines=Math.max(0,(S.fines||0)-Math.max(40,Math.round(cs.lossValue*.8)));
+      c.playerRecord.convictions=Math.max(0,(c.playerRecord.convictions||0)-1);
+      c.playerRecord.status=c.playerRecord.convictions?'antecedentes':'respetado';
+    }
+    if(typeof LIFE!=='undefined')LIFE.publishArticle('seguridad',`Impugnada acusación por ${cs.title}`,
+      'La identificación visual no bastó para atribuir el delito. La investigación sigue abierta.',`appeal_${cs.id}`);
+    save();
+    return`Impugnaste ${cs.title}: retiraron la identificación insuficiente y corrigieron tu expediente.`;
+  },
+
   // ---------- Seguridad Dinámica de un Establecimiento (conectada a BIZ_ECO + ECO) ----------
   securityRating(biz){
     if(!biz)return{score:15,camWorking:false,alarmWorking:false,hasSafe:false,staffActive:0};
     const eq=biz.equipment||{};
+    const powered=typeof INFRA==='undefined'||!INFRA._inited||
+      INFRA.getBuildingPowerState(biz.bId||biz.id,biz.dist).hasPower;
     // Los sistemas pueden fallar si su durabilidad baja o por fallo aleatorio leve (~10%)
-    const camWorking=!!(eq.camaras&&eq.camaras.durability>20&&Math.random()>.10);
-    const alarmWorking=!!(eq.alarma&&eq.alarma.durability>20&&Math.random()>.08);
+    const camWorking=!!(powered&&eq.camaras&&eq.camaras.durability>20&&Math.random()>.10);
+    const alarmWorking=!!(powered&&eq.alarma&&eq.alarma.durability>20&&Math.random()>.08);
     const hasSafe=!!eq.caja_fuerte;
     const staffActive=(biz.employees||[]).filter(e=>!e.absentToday).length;
     const ecoSec=(typeof ECO!=='undefined'&&biz.bId)?ECO.biz(biz.bId):null;
     const ecoBonus=ecoSec?(ecoSec.cam?14:0)+(ecoSec.guard?20:0)+(ecoSec.bars?10:0):0;
     const score=clamp(12+(camWorking?22:0)+(alarmWorking?18:0)+(hasSafe?12:0)+staffActive*9+ecoBonus,5,96);
     return{score,camWorking,alarmWorking,hasSafe,staffActive};
+  },
+
+  theftRisk(biz){
+    const rating=this.securityRating(biz);
+    const heat=(S.eco?.heat?.[biz.dist]||0);
+    const night=(S.t||0)<360||(S.t||0)>=1080;
+    const powerDown=typeof INFRA!=='undefined'&&INFRA._inited&&
+      !INFRA.getBuildingPowerState(biz.bId||biz.id,biz.dist).hasPower;
+    return Math.min(.9,Math.max(.02,(.28-rating.score*.002)*(1+heat/100)*(night?1.25:1)*(powerDown?1.45:1)));
   },
 
   // ---------- Procedencia y Trazabilidad de Objetos Robados ----------
@@ -202,6 +233,7 @@ const CRIM={
     const unitVal=Math.round((BIZ_CATALOG[biz.type]?.basePrice||12));
     const totalLoss=stealUnits*unitVal+stealCash;
     biz.rep=Math.max(15,biz.rep-3);
+    if(typeof ECO!=='undefined')ECO.addHeat(biz.dist,sec.camWorking?5:10);
 
     // Registrar procedencia de mercancía robada
     const stolenItem=this.registerStolenItem(`Mercancía de ${biz.name} (${stealUnits} uds)`,biz.id,biz.owner,totalLoss,false);
@@ -213,13 +245,15 @@ const CRIM={
       // Delito limpio sin testigos ni cámaras -> quedará sin resolver
     }else{
       if(sec.camWorking&&!o.masked)evidence.push({desc:`Grabación CCTV de ${biz.name}`,pointsTo:thiefName,strength:42});
-      if(witnesses.length)evidence.push({desc:`Testimonio de ${witnesses.join(', ')}`,pointsTo:o.masked?'':thiefName,strength:35});
+      if(witnesses.length)evidence.push({desc:`Testimonio de ${witnesses.join(', ')}`,pointsTo:'',strength:18});
       if(typeof NPC_MIND!=='undefined'){
         for(const witnessName of witnesses){
           const witness=(typeof AM!=='undefined'?AM.find(n=>n.n===witnessName):null)||(typeof NP!=='undefined'?NP.find(n=>n.n===witnessName):null);
-          if(witness&&thiefName==='Jugador'){
-            const report=NPC_MIND.getPoliceReport(witnessName,witness,'Jugador',typeof pl!=='undefined'?pl:null);
-            if(report.certainty>=35) evidence.push({desc:`Identificación visual: ${report.desc}`,pointsTo:report.record.namedIdentity?'Jugador':'',strength:Math.min(55,Math.round(report.certainty*.55))});
+          if(witness){
+            const suspect=thiefName==='Jugador'?(typeof pl!=='undefined'?pl:null):
+              (typeof NP!=='undefined'?NP.find(n=>n.n===thiefName):null)||(typeof AM!=='undefined'?AM.find(n=>n.n===thiefName):null);
+            const report=NPC_MIND.getPoliceReport(witnessName,witness,thiefName,suspect);
+            if(report.certainty>=35) evidence.push({desc:`Identificación visual: ${report.desc}`,pointsTo:report.identity==='persona no identificada'?'':report.identity,strength:Math.min(55,Math.round(report.certainty*.55))});
           }
         }
       }
@@ -272,6 +306,28 @@ const CRIM={
     }
     save();
     return{ok:true,stealUnits,stealCash,totalLoss,discoveredMissing,securityUpgraded,stolenItem,policeCase};
+  },
+
+  simulateNpcPersonTheft(thiefName,victimName,opts){
+    const people=(typeof NP!=='undefined'?NP:[]).concat(typeof AM!=='undefined'?AM:[]);
+    const thief=people.find(n=>n.n===thiefName&&n.L&&!n.dead);
+    const victim=people.find(n=>n.n===victimName&&n.L&&!n.dead);
+    if(!thief||!victim||thief===victim||victim.L.m<=0)return{ok:false,reason:'personas_no_disponibles'};
+    const o=opts||{},witnesses=Array.isArray(o.witnesses)?o.witnesses:[];
+    const loss=Math.min(victim.L.m,Math.max(5,Math.round(victim.L.m*.2)));
+    victim.L.m-=loss;
+    thief.L.m=(thief.L.m||0)+loss;
+    const district=typeof distAt==='function'?distAt(victim.x||0,victim.z||0):'barrio';
+    if(typeof ECO!=='undefined')ECO.addHeat(district,8);
+    const cs=this.openCase({cat:'menor',title:`Robo a ${victimName}`,victim:victimName,
+      realCulprit:thiefName,reportedBy:victimName,witnesses,
+      evidence:witnesses.length?[{desc:`Testimonio de ${witnesses[0]}`,pointsTo:thiefName,strength:40}]:[],
+      suspects:witnesses.length?[thiefName]:[],lossValue:loss});
+    if(typeof LIFE!=='undefined'){
+      LIFE.addMemory('robo',[thiefName,victimName],`${victimName} perdió $${loss} en un robo.`,4,-65,[thiefName,victimName,...witnesses]);
+      LIFE.startRumor(victimName,thiefName,`${victimName} denunció un robo en ${district}`, -1,'seguridad',[victimName,...witnesses]);
+    }
+    return{ok:true,loss,caseId:cs.id};
   },
 
   // ---------- Jugador como Víctima de Delito ----------
@@ -468,8 +524,14 @@ const CRIM={
       if(bizList.length){
         const target=bizList[Math.floor(Math.random()*bizList.length)];
         const witnesses=Math.random()<.5?['Vecina Carmen']:[];
-        this.simulateNpcBusinessTheft(thief,target.id,{witnesses});
+        if(Math.random()<this.theftRisk(target))this.simulateNpcBusinessTheft(thief,target.id,{witnesses});
       }
+    }
+    if(Math.random()<.08){
+      const people=(typeof NP!=='undefined'?NP:[]).concat(typeof AM!=='undefined'?AM:[]).filter(n=>n.L&&!n.dead&&n.t!=='dog');
+      const thief=people.find(n=>['El Flaco','Pelao','Brayan'].includes(n.n)&&n.L.m<35);
+      const victim=people.find(n=>n!==thief&&n.L.m>35);
+      if(thief&&victim)this.simulateNpcPersonTheft(thief.n,victim.n,{});
     }
     save();
   },

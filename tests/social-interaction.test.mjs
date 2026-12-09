@@ -10,8 +10,40 @@ function world(){
   let saves=0;
   const ctx=vm.createContext({S,Math,console,NP:[],AM:[],DINFO:{barrio:{n:'Barrio Sur'}},distAt:()=> 'barrio',pp:n=>[n.x||0,n.z||0],clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),save:()=>{saves++}});
   vm.runInContext(`${source}\nglobalThis.life=LIFE;`,ctx);
-  return {S,life:ctx.life,saves:()=>saves};
+  return {S,life:ctx.life,npcs:ctx.NP,saves:()=>saves};
 }
+
+test('four unpaid rent days remove an NPC home and repayment restores it',()=>{
+  const {S,life,npcs}=world();
+  const home={buildingId:'casa_barrio',floorId:'cuarto_p2',name:'Cuarto',district:'barrio'};
+  const npc={n:'Vecino endeudado',L:{m:0,h:80,e:80,hp:80},settlement:{home}};
+  npcs.push(npc);
+  life.profile(npc.n);
+  for(let day=1;day<=4;day++){
+    S.d=day;
+    life.settleEconomicHousehold({members:[npc.n],arrears:day===1?0:10*day});
+  }
+  assert.equal(npc.settlement.home,null);
+  assert.equal(life.economicRecord(npc.n).housingStatus,'sin hogar');
+  npc.L.m=100;
+  S.d=5;
+  life.settleEconomicHousehold({members:[npc.n],arrears:40});
+  assert.equal(npc.settlement.home,home);
+  assert.equal(life.economicRecord(npc.n).housingStatus,'alojado');
+});
+
+test('dos NPC cercanos pueden iniciar una relación sin intervención del jugador',()=>{
+  const {life,npcs}=world();
+  const a={n:'Ana del barrio',x:0,z:0,vis:1,L:{m:50,h:80,e:80,hp:80}};
+  const b={n:'Beto del barrio',x:1,z:1,vis:1,L:{m:50,h:80,e:80,hp:80}};
+  npcs.push(a,b);
+  life.profile(a.n).traits.warmth=80;
+  life.profile(b.n).traits.warmth=80;
+  life.adjustRel(a.n,b.n,{know:30,aff:50,trust:40,attract:40});
+  life.adjustRel(b.n,a.n,{know:30,aff:50,trust:40,attract:40});
+  life.autonomousSocialStep();
+  assert.equal(life.getRel(a.n,b.n).tag,'pareja');
+});
 
 test('a hostile NPC keeps distance and does not advance discovery',()=>{
   const {life,S}=world(),npc={n:'Vecina Carmen',L:{h:80,e:80,hp:90,social:80}};

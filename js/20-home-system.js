@@ -156,6 +156,7 @@ const HOME={
     const h=this.ensure(),def=HOME_PROPERTIES_DEF[propId],pr=h.props[propId];
     if(!def||!pr||!def.price)return'Propiedad no disponible para compra.';
     if(pr.role==='owner')return`Ya eres propietario de ${pr.n}. Puedes entrar libremente.`;
+    if(pr.role==='npc_owner')return`${pr.n} ya fue comprada por ${pr.owner}. Busca otra vivienda o espera una venta.`;
     const err=payFunds(def.price,payMode||'cash');
     if(err)return err;
     pr.owner='Jugador';pr.role='owner';pr.keys=true;pr.unlocked=true;
@@ -504,6 +505,21 @@ const HOME={
         this.addIssue(pr.id,'fuga_agua','Pequeña fuga en tubería del baño');
       }
     });
+    // Los comerciantes solventes pueden competir por viviendas aún en venta.
+    if(typeof BIZ_ECO!=='undefined'&&S.d>=10&&S.d%7===0){
+      const candidates=Object.values(BIZ_ECO.ensure().businesses).filter(b=>b.status==='open'&&b.owner!=='Jugador'&&b.cash>0);
+      const available=Object.values(h.props).filter(pr=>pr.role==='none'&&HOME_PROPERTIES_DEF[pr.id]?.price>0);
+      for(const pr of available){
+        const price=HOME_PROPERTIES_DEF[pr.id].price;
+        const buyer=candidates.find(b=>b.dist===pr.dist&&b.cash>=price*1.2&&
+          !Object.values(h.props).some(p=>p.owner===b.owner));
+        if(!buyer)continue;
+        buyer.cash-=price;
+        pr.owner=buyer.owner;pr.role='npc_owner';pr.keys=false;pr.unlocked=false;
+        news(`${buyer.owner} compró ${pr.n} antes de que saliera del mercado.`);
+        if(typeof LIFE!=='undefined')LIFE.addMemory('compra_vivienda',[buyer.owner],`${buyer.owner} compró ${pr.n}.`,2,25,[buyer.owner]);
+      }
+    }
     save();
   },
 

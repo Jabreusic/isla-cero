@@ -116,6 +116,7 @@ const VEH_WORLD={
     if(!w.inited||coreUnits.some(id=>!w.units[id]))this.initWorld();
     for(const unit of Object.values(w.units)){
       if(Array.isArray(unit.damages))unit.damages=unit.damages.map(damage=>damage==='neumatico_pinchado'?'emisor_desalineado':damage);
+      if(!unit.fuelType)unit.fuelType=unit.cat==='comercial'||unit.model==='autobus'?'diesel':'gasolina';
     }
     return w;
   },
@@ -154,6 +155,7 @@ const VEH_WORLD={
       alarm:o.alarm!==undefined?!!o.alarm:(spec.secLvl>=2),
       fuel:o.fuel!==undefined?o.fuel:spec.fuelCap,
       fuelCap:spec.fuelCap,
+      fuelType:o.fuelType||(spec.cat==='comercial'||spec.id==='autobus'?'diesel':'gasolina'),
       km:o.km||Math.round(Math.random()*18000),
       driverStyle:o.driverStyle||DRIVER_STYLES[Object.keys(w.units).length%DRIVER_STYLES.length],
       components:{
@@ -286,9 +288,15 @@ const VEH_WORLD={
     const w=this.ensure(),u=w.units[unitId];
     if(!u)return{ok:false,msg:'Vehículo no encontrado.'};
     const need=Math.max(0,u.fuelCap-u.fuel);
-    const add=Math.min(need,liters||need);
+    if(need<=0)return{ok:true,add:0,cost:0,msg:'El tanque ya está lleno.'};
+    const fuelType=u.fuelType||'gasolina';
+    const station=typeof INFRA!=='undefined'?Object.values(INFRA.ensure().fuel.stations)
+      .find(st=>st.district===u.pos.dist&&st.status!=='averia'&&st.status!=='cerrada'&&(st[fuelType]||0)>0):null;
+    if(typeof INFRA!=='undefined'&&!station)return{ok:false,msg:'No hay una estación operativa con combustible en este distrito.'};
+    const add=Math.min(need,liters||need,station?(station[fuelType]||0):need);
     const cost=Math.max(2,Math.round(add*0.85*w.fuelPrice*PM));
     if(u.owner==='Jugador'){if(S.m<cost)return{ok:false,msg:`Necesitas $${cost} para repostar.`};S.m-=cost}
+    if(station)station[fuelType]=+(station[fuelType]-add).toFixed(1);
     u.fuel=+(u.fuel+add).toFixed(1);
     save();
     return{ok:true,add,cost,msg:`⛽ Repostaste ${add.toFixed(1)}L en ${u.n} (-$${cost}).`};
@@ -469,6 +477,7 @@ const VEH_WORLD={
     Object.values(w.units).forEach(u=>{
       if(u.owner==='Jugador'||u.purpose==='dealer_stock'||u.legalStatus==='abandonado'||u.components.motor<=15)return;
       if(u.fuel<4)this.refuelUnit(u.id,20);
+      if(u.fuel<1.4)return;
       const nextDist=dists[(S.d+u.km|0)%dists.length];
       u.pos.dist=nextDist;
       u.km=+(u.km+3.2).toFixed(1);

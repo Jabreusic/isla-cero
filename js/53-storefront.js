@@ -110,7 +110,15 @@ function showStorefront(title,description,opts,section='compras',notice='',sourc
   const back=document.querySelector('#dv [data-store-back]');if(back)back.addEventListener('click',()=>showStorefront(title,description,opts,current,'',source));
   document.querySelectorAll('#dv [data-store-action]').forEach(button=>button.addEventListener('click',()=>{
     const action=selected?selected._actions[Number(button.dataset.storeAction)]:null;if(!action)return;
-    const before=cur,result=action.run();if(cur!==before)return;
+    const waterSale=/^(agua|funda_agua|botella_agua|galon_agua|botellon_agua)$/.test(selected.productId||'')&&
+      action.label!=='Vender ahora'&&typeof BIZ_ECO!=='undefined';
+    const waterBiz=waterSale?BIZ_ECO.waterBusinessForStore(title):null;
+    if(waterBiz&&!(waterBiz.waterStock>0)){
+      showStorefront(title,description,opts,current,`${waterBiz.name} agotó el agua potable.`,source,selected.key);
+      return;
+    }
+    const before=cur,beforeCash=S.m,result=action.run();if(cur!==before)return;
+    if(waterBiz&&S.m<beforeCash)BIZ_ECO.takeWaterFromStore(title);
     const message=result===undefined||result===null?'':String(result);
     showStorefront(title,description,source?source.o().filter(opt=>opt&&opt[1]&&!/^←/.test(String(opt[0]||''))):opts,current,message,source,selected.key);
     if(typeof save==='function')save();

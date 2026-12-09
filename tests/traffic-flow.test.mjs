@@ -17,6 +17,8 @@ vm.createContext(scope);
 vm.runInContext(extract(city,'function trafficLaneOffset(v','// Busca un hueco libre'),scope);
 vm.runInContext(extract(city,'function addTrafficVehicle(v)','[[0,1,-108,36]'),scope);
 vm.runInContext(extract(main,'function trafficClearance(v,vehicles)','function recoverVehicleOverlap'),scope);
+scope.news=()=>{};
+vm.runInContext(extract(main,'function trafficRecovery(v,dt,stoppedAtSignal,leader)','function trf(dt)'),scope);
 
 const car=(pos,dir=1)=>({ax:'z',dir,t:'car',laneC:0,off:dir*1.2,pos,x:dir*1.2,z:pos,mn:-50,mx:50,len:3.8,wd:1.7,v:0,st:'drive'});
 
@@ -62,4 +64,17 @@ test('un autobús atascado se aparta despacio y respeta a los peatones',()=>{
   const clearOff=a.off;
   scope.trafficShoulderStep(a,[a,b],[pedestrian],.1);
   assert.equal(a.off,clearOff);
+});
+
+test('la grúa despeja un autobús inmóvil prolongadamente sin retirar uno que espera el semáforo',()=>{
+  const bus={...car(0),t:'bus',v:0};
+  for(let i=0;i<17;i++)assert.equal(scope.trafficRecovery(bus,1,false),false);
+  assert.equal(scope.trafficRecovery(bus,1,false),true);
+  assert.equal(bus.towed,1);
+  const waiting={...car(0),t:'bus',v:0};
+  for(let i=0;i<25;i++)assert.equal(scope.trafficRecovery(waiting,1,true),false);
+  assert.equal(waiting.towed,undefined);
+  const follower={...car(-8),t:'car',v:0};
+  for(let i=0;i<25;i++)assert.equal(scope.trafficRecovery(follower,1,false,waiting),false);
+  assert.equal(follower.towed,undefined);
 });

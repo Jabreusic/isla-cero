@@ -23,7 +23,7 @@ function world() {
   const context = createContext({
     Audio: FakeAudio,
     S: {
-      t: 12 * 60, d: 1, ev: '', phone: { sound: 1 },
+      t: 12 * 60, d: 1, e: 100, ev: '', phone: { sound: 1 },
       homeSys: { props: { home: { placed: [
         { uid: 'fan-1', itemId: 'abanico_pedestal', on: 1 },
         { uid: 'fridge-1', itemId: 'nevera', on: 1 }
@@ -116,6 +116,24 @@ test('player footsteps follow movement and surface, and stop at rest or in a veh
   context.riding = { t: 'bici' };
   AUDIO.updateFootsteps(0.34);
   assert.equal(played.length, 4);
+});
+
+test('footstep cadence follows running, walking and crouching', () => {
+  const { AUDIO, context } = world();
+  AUDIO.play = () => ({ played: true });
+  context.pl.mv = 1;
+  context.run = true;
+  AUDIO.updateFootsteps(0.016);
+  const running = AUDIO.stepTimer;
+  context.run = false;
+  AUDIO.stepTimer = 0;
+  AUDIO.updateFootsteps(0.016);
+  const walking = AUDIO.stepTimer;
+  context.pl.pose = 'crouch';
+  AUDIO.stepTimer = 0;
+  AUDIO.updateFootsteps(0.016);
+  const crouching = AUDIO.stepTimer;
+  assert.ok(running < walking && walking < crouching);
 });
 
 test('district ambience does not play random impact or creature effects', () => {

@@ -203,10 +203,10 @@ const UBOX=[];
 function buildUBoxes(){for(const b of B){if(b.bg)continue;const id=b.int?b.int.id:(b.n==='Casa en Venta · Barrio Sur'?'casa_barrio':b.n==='Residencial Mirador'?'apto_ciudad':null);if(!id)continue;
   UBOX.push({ubox:1,bId:id,b,sty:b.sty,sec:sectorAt(b.x,b.z),n:`🔌 Caja de Conexiones · ${b.n}`,x:b.x+b.w/2+.22,z:b.z+b.d/2-.25,cutUntil:0})}}
 function hasPower(bId,dist){const ub=UBOX.find(u=>u.bId===bId);if(ub&&ub.cutUntil>tm)return false;if(typeof INFRA!=='undefined'&&INFRA._inited){const st=INFRA.getBuildingPowerState(bId,dist||'barrio');if(!st.hasPower)return false;if(st.mode==='generador'||st.mode==='bateria')return true}const u=BIZ_UTIL[bId];if(u&&u.gen)return true;if(BLK)return false;const sec=ub?ub.sec:sectorOfBld(bId);if(!sectorPower(sec))return false;if(S.grid.eliteCut&&!S.grid.fairMode&&dist==='barrio')return false;return !(u&&u.luz==='none')}
-function hasWater(dist,isHome){if(typeof INFRA!=='undefined'&&INFRA._inited){const ws=INFRA.getBuildingWaterState(dist||'barrio',isHome);if(!ws.hasWater)return false}if(isHome){const fid=upFloor&&upFloor.id;if(fid==='apto_ciudad')return true;if(S.util.agua==='none')return false;if(S.util.tinaco)return true;if(S.grid.watCut&&!S.grid.fairMode&&(dist==='barrio'||dist==='puerto'))return false;return true}
+function hasWater(dist,isHome){if(isHome&&S.utilityDebt?.suspended)return !!S.util.tinaco;if(typeof INFRA!=='undefined'&&INFRA._inited){const ws=INFRA.getBuildingWaterState(dist||'barrio',isHome);if(!ws.hasWater)return false}if(isHome){const fid=upFloor&&upFloor.id;if(fid==='apto_ciudad')return true;if(S.util.agua==='none')return false;if(S.util.tinaco)return true;if(S.grid.watCut&&!S.grid.fairMode&&(dist==='barrio'||dist==='puerto'))return false;return true}
   return !(S.grid.watCut&&!S.grid.fairMode&&(dist==='barrio'||dist==='puerto'))}
-function homePower(flId){if(flId==='apto_ciudad')return true;if(S.util.luz==='none')return false;if(S.util.inv)return true;if(typeof INFRA!=='undefined'&&INFRA._inited){const d=flId==='lomas_home'?'lomas_oeste':flId==='ensanche_apto'?'ensanche_sur':'barrio';if(!INFRA.getBuildingPowerState(flId||'cuarto',d).hasPower)return false}const sec=sectorOfBld(flId||'cuarto_p2');if(!sectorPower(sec))return false;return !BLK&&!(S.grid.eliteCut&&!S.grid.fairMode)}
-function homeNet(flId){if(typeof INFRA!=='undefined'&&INFRA._inited){const d=flId==='apto_ciudad'?'ciudad':flId==='lomas_home'?'lomas_oeste':flId==='ensanche_apto'?'ensanche_sur':'barrio';if(INFRA.getDistrictNetState(d).status==='caido')return false}if(flId==='apto_ciudad')return !S.grid.netCut||true;return S.util.net!=='none'&&(!S.grid.netCut||!!S.util.fibra)}
+function homePower(flId){if(S.utilityDebt?.suspended)return !!S.util.inv;if(flId==='apto_ciudad')return true;if(S.util.luz==='none')return false;if(S.util.inv)return true;if(typeof INFRA!=='undefined'&&INFRA._inited){const d=flId==='lomas_home'?'lomas_oeste':flId==='ensanche_apto'?'ensanche_sur':'barrio';if(!INFRA.getBuildingPowerState(flId||'cuarto',d).hasPower)return false}const sec=sectorOfBld(flId||'cuarto_p2');if(!sectorPower(sec))return false;return !BLK&&!(S.grid.eliteCut&&!S.grid.fairMode)}
+function homeNet(flId){if(S.utilityDebt?.suspended)return false;if(typeof INFRA!=='undefined'&&INFRA._inited){const d=flId==='apto_ciudad'?'ciudad':flId==='lomas_home'?'lomas_oeste':flId==='ensanche_apto'?'ensanche_sur':'barrio';if(INFRA.getDistrictNetState(d).status==='caido')return false}if(flId==='apto_ciudad')return !S.grid.netCut||true;return S.util.net!=='none'&&(!S.grid.netCut||!!S.util.fibra)}
 function hasElecTool(){return S.inv.includes('alicate')||S.inv.includes('destornillador')||!!S.edu.courses.elec}
 function uboxReact(ub){
   let witnesses=0,ownerAngry=false;
@@ -357,11 +357,12 @@ function remoteWork(flId){const fid=flId||(upFloor&&upFloor.id)||'cuarto_p2';
   const base=fid==='apto_ciudad'?75:fid==='casa_barrio'?58:45;
   const bon=(S.idDoc&&!S.wanted&&!S.charges.length?10:0)+(S.util.fibra||fid==='apto_ciudad'?12:0)+(S.edu.courses.prog?28:0);
   const total=base+bon;
+  const bankReady=typeof bankAccounts!=='function'||bankAccounts().cero;
   if(typeof PHYS!=='undefined'){
     PHYS.payToBank({bank:'cero',amount:total,employer:'Clientes Remotos Cero-Net',concept:`Trabajo remoto freelance (${fid})`});
-  }else{S.banks=S.banks||{cero:0,coop:0};S.banks.cero=(S.banks.cero||0)+total;syncBankTotal()}
+  }else if(bankReady){S.banks=S.banks||{cero:0,coop:0};S.banks.cero=(S.banks.cero||0)+total;syncBankTotal()}else S.m+=total;
   S.e=Math.max(0,S.e-20);S.shifts++;H('m',2);adv(180,'work');checkCh();
-  return `💻 Turno freelance remoto completado (3h): +$${total} depositados en Banco de Cero${bon?' (incluye bonos Cédula/Fibra/Informática)':''}.`}
+  return `💻 Turno freelance remoto completado (3h): +$${total} ${bankReady?'depositados en Banco de Cero':'pagados en efectivo; abre una cuenta para recibir depósitos'}${bon?' (incluye bonos Cédula/Fibra/Informática)':''}.`}
 function gridPanelDlg(src){const eSt=BLK?'⚠️ Apagón general':S.grid.eliteCut&&!S.grid.fairMode?'🔴 Desviada a Costa Dorada (Barrio Sur a oscuras)':'🟢 Estable';
   const wSt=S.grid.watCut&&!S.grid.fairMode?'🔴 Escasez en Barrio Sur (desviada a Hotel/Casino)':'🟢 Presión normal';
   const nSt=S.grid.netCut?'🔴 Restringida por Consorcio':'🟢 Cero-Net activa';
@@ -466,7 +467,24 @@ function addCrime(lvl,charge,fine,force){const d=distAt(pl.x,pl.z),copNear=TR.so
   if(charge&&!S.charges.includes(charge)){S.charges.push(charge);S.charges=S.charges.slice(-6)}
   H('p',-4);evadeT=22;toast(`🚨 Expediente Policial Nv.${S.wanted}: ${charge}`);news(`Policía Metropolitana abrió cargo: ${charge}.`);return true}
 function payFines(){const c=Math.max(35,S.fines||0);if(S.m<c)return `Necesitas $${c} para pagar multas/fianza.`;S.m-=c;clearPolice();H('p',4);return `Pagaste $${c}. Tu expediente queda limpio${upFloor&&upFloor.id==='comisaria_p2'?' y ya puedes salir de las celdas':''}.`}
-function bribeStation(){const c=Math.round(Math.max(25,(S.fines||40)*.6));if(S.m<c)return `La «tarifa oficial» son $${c}.`;S.m-=c;clearPolice();H('g',-3);H('p',2);news('Alguien arregló su expediente bajo la mesa en Comisaría.');return `El sargento rompe la hoja por $${c}: «Aquí no pasó nada, ciudadano.»`}
+function bribeStation(){
+  const c=Math.round(Math.max(25,(S.fines||40)*.6));
+  if(S.m<c)return `La «tarifa oficial» son $${c}.`;
+  const officers=(typeof NP!=='undefined'?NP:[]).concat(typeof AM!=='undefined'?AM:[])
+    .filter(n=>n&&/sargento|polic[ií]a|agente/i.test(n.n||''));
+  const officer=officers.length?officers[(S.d||1)%officers.length]:{n:'Sargento Ortiz'};
+  const mind=typeof NPC_MIND!=='undefined'?NPC_MIND.getMind(officer.n,officer):null;
+  const disposition=mind?.personality||'practico';
+  const accepts=disposition==='ahorrador'||disposition==='emprendedor'||disposition==='practico';
+  if(!accepts){
+    S.fines=(S.fines||0)+10;
+    news(`${officer.n} rechazó un intento de soborno en la comisaría.`);
+    return `${officer.n} rechaza el soborno y añade $10 de multa por el intento.`;
+  }
+  S.m-=c;clearPolice();H('g',-3);H('p',2);
+  news(`${officer.n} arregló un expediente bajo la mesa en Comisaría.`);
+  return `${officer.n} rompe la hoja por $${c}: «Aquí no pasó nada, ciudadano.»`;
+}
 function bailContact(who){if(S.jail<=0&&!S.wanted)return 'No necesitas fianza ahora mismo.';
   if(who==='vargas'){const c=R('Lic. Vargas')>=15?20:35;if(S.m<c)return `Lic. Vargas cobra $${c} por la llamada de urgencia.`;S.m-=c;clearPolice();addR('Lic. Vargas',4);return `Lic. Vargas hace dos llamadas y te sueltan al instante (-$${c}).`}
   if(who==='mikey'){S.debt+=70;clearPolice();addR('Mikey',5);H('c',4);news('Mikey sacó a alguien bajo fianza en Comisaría.');return 'Mikey manda a pagar tu fianza. Quedas libre, pero tu deuda con él sube +$70.'}

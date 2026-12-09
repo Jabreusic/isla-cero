@@ -26,6 +26,11 @@ Juego de simulación y supervivencia urbana en navegador ambientado en **Barrio 
 
 ## Controles
 
+### Mando estándar (PC)
+- Stick izquierdo: mover al personaje o girar el vehículo. Gatillo derecho: correr a pie o acelerar. Gatillo izquierdo: frenar o dar marcha atrás.
+- `A`: interactuar o bajar del vehículo. `X`: mochila. `Y`: acciones del personaje. `Start`: teléfono. `LB` / `RB`: bajar / subir marcha. `Select`: encender o apagar el motor.
+- En tiendas, inventario, teléfono y diálogos: cruceta o stick izquierdo para elegir, `A` para confirmar y `B` para volver. `LB` / `RB` cambia de sección en tiendas e inventario.
+
 ### Móvil / táctil
 - **A pie**: joystick izquierdo para moverte, **Correr** para acelerar, botón amarillo (**Acción**) para interactuar o subir a vehículos, **☰** para abrir estado y noticias.
 - **En vehículo**: **◀ / ▶** dirección, **Acelerar**, **Frenar**, **🔑** encender/apagar motor, **▲ / ▼** subir/bajar marcha, **Bajar** para desmontar.

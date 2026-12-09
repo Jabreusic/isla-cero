@@ -272,9 +272,19 @@ const BIZ_ECO={
     if(!e.npcNeeds)e.npcNeeds={};
     if(!e.suppliers)e.suppliers={};
     if(!e.brands)e.brands={};
+    if(!e.npcStudies)e.npcStudies={};
     if(!Array.isArray(e.vacantLots))e.vacantLots=['barrio_local_2','ciudad_local_1','puerto_local_1','playa_local_1'];
     if(!Array.isArray(e.history))e.history=[];
     if(!e.inited)this.initWorld();
+    if(!e.businesses.wb_taller_sur){
+      const workshop=this.createBusinessRecord('wb_taller_sur','taller_mec','Taller Pesado del Sur','Maestro Tito','parque_ind_sur',true);
+      workshop.bId='taller_sur';
+      e.businesses[workshop.id]=workshop;
+    }
+    Object.values(e.businesses).forEach(b=>{
+      if(!Number.isFinite(b.waterStock))b.waterStock=BIZ_CATALOG[b.type]?.needsServed.includes('bebidas')?8:0;
+      if(!Number.isFinite(b.basePriceMult))b.basePriceMult=b.priceMult||1;
+    });
     return e;
   },
 
@@ -291,6 +301,7 @@ const BIZ_ECO={
       {id:'wb_ferreteria',type:'ferreteria',name:'Ferretería del Muelle',owner:'Don Ernesto',dist:'puerto',bId:'ferreteria',priceMult:1.0,rep:74,stock:30},
       {id:'wb_tech',type:'centro_tech',name:'Centro Tecnológico Cero',owner:'Ing. Valdés',dist:'ciudad',bId:'galeria',priceMult:1.05,rep:76,stock:22},
       {id:'wb_taller',type:'taller_mec',name:'Taller de Chino',owner:'Chino, mecánico',dist:'barrio',bId:'taller',priceMult:0.98,rep:75,stock:24},
+      {id:'wb_taller_sur',type:'taller_mec',name:'Taller Pesado del Sur',owner:'Maestro Tito',dist:'parque_ind_sur',bId:'taller_sur',priceMult:1.04,rep:71,stock:20},
       {id:'wb_farmacia',type:'farmacia',name:'Botica y Farmacia Milagros',owner:'Doña Milagros',dist:'barrio',bId:'botica',priceMult:0.96,rep:78,stock:26},
       {id:'wb_super',type:'minimarket',name:'Mini Market Central',owner:'Doña Elsa, cajera',dist:'ciudad',bId:'cafe',priceMult:0.94,rep:73,stock:45}
     ];
@@ -298,6 +309,7 @@ const BIZ_ECO={
       const bz=this.createBusinessRecord(w.id,w.type,w.name,w.owner,w.dist,true);
       bz.bId=w.bId;bz.priceMult=w.priceMult;bz.rep=w.rep;
       bz.invStored=Math.floor(w.stock*.6);bz.invDisplayed=Math.ceil(w.stock*.4);
+      bz.waterStock=BIZ_CATALOG[w.type].needsServed.includes('bebidas')?12:0;
       bz.cash=320;
       // Asignar 1 empleado inicial a negocios del mundo
       const cat=BIZ_CATALOG[w.type];
@@ -326,7 +338,8 @@ const BIZ_ECO={
       powerMax:Math.max(cat.powerInit,usedPw+800),powerUsed:usedPw,
       storageCap:35,displayCap:20,
       invStored:withReqEquip?12:0,invDisplayed:withReqEquip?8:0,invDamaged:0,invExpired:0,
-      priceMult:1.0,rep:owner==='Jugador'?60:68,
+      waterStock:cat.needsServed.includes('bebidas')?(withReqEquip?8:0):0,
+      priceMult:1.0,basePriceMult:1.0,rep:owner==='Jugador'?60:68,
       equipment:eq,expansions:[],employees:[],pendingOrders:[],
       cash:owner==='Jugador'?120:250,safeCash:0,debtSupplier:0,taxDue:0,
       consecutiveLossDays:0,
@@ -389,10 +402,16 @@ const BIZ_ECO={
   // Verifica si el establecimiento cumple con todo su equipamiento obligatorio
   canOperate(biz){
     if(biz.status!=='open')return{ok:false,missing:[],reason:'Establecimiento cerrado.'};
+    if(biz.tempClosedUntil===S.d)return{ok:false,missing:[],reason:'El comerciante está enfermo y no hay sustituto.'};
     const cat=BIZ_CATALOG[biz.type];
     const missing=cat.reqEquip.filter(id=>!biz.equipment[id]);
     if(missing.length){
       return{ok:false,missing,reason:`Falta equipamiento obligatorio: ${missing.map(id=>BIZ_EQUIPMENT[id].n).join(', ')}.`};
+    }
+    if(typeof INFRA!=='undefined'&&INFRA._inited&&cat.reqEquip.some(id=>BIZ_EQUIPMENT[id]?.powerW>0)){
+      const powered=typeof hasPower==='function'?hasPower(biz.bId||biz.id,biz.dist):
+        INFRA.getBuildingPowerState(biz.bId||biz.id,biz.dist).hasPower;
+      if(!powered)return{ok:false,missing:[],reason:'Sin electricidad para el equipo obligatorio.'};
     }
     return{ok:true,missing:[],reason:'Operativo'};
   },
@@ -444,14 +463,40 @@ const BIZ_ECO={
   },
 
   // ---------- Proveedores, Inventario y Empleados ----------
+  supplyConditions(biz){
+    const cat=BIZ_CATALOG[biz.type];
+    const sup=this.ensure().suppliers[cat.supplier]||Object.values(this.ensure().suppliers)[0];
+    if(!sup)return{unitCost:0,transportFee:0,deliveryDays:1};
+    if(typeof INFRA==='undefined'||!INFRA._inited)return{unitCost:sup.unitCost,transportFee:sup.transportFee,deliveryDays:sup.deliveryDays};
+    const inf=INFRA.ensure();
+    const resourceId={dist_alimentos:'alimentos',dist_ferretera:'materiales',dist_tech:'importados',
+      dist_auto:'repuestos',dist_general:'importados'}[sup.id];
+    const resource=inf.resources[resourceId];
+    const resourceMult=resource?Math.max(.8,Math.min(2.5,resource.price/resource.basePrice)):1;
+    const fuel=inf.fuel.terminal.diesel;
+    const fuelMult=Math.max(.8,Math.min(2.5,fuel.price/1.1));
+    const imports=['dist_tech','dist_auto','dist_general'].includes(sup.id);
+    const logistics=inf.companies.cerologistica;
+    const workers=logistics?logistics.employees:38;
+    return{
+      unitCost:Math.max(1,Math.round(sup.unitCost*resourceMult)),
+      transportFee:Math.max(1,Math.round(sup.transportFee*fuelMult)),
+      deliveryDays:sup.deliveryDays+(imports?(inf.port.delayedDays||0):0)+(workers<20?2:workers<30?1:0)
+    };
+  },
+
   orderSupplies(bizId,units){
     const e=this.ensure(),biz=e.businesses[bizId];
     if(!biz)return'Negocio no encontrado.';
     const cat=BIZ_CATALOG[biz.type],sup=e.suppliers[cat.supplier]||Object.values(e.suppliers)[0];
     if(!sup||!sup.active)return`⚠️ El proveedor ${sup?sup.n:'principal'} tiene problemas de abastecimiento hoy.`;
     const qty=Math.max(5,units||15);
-    const trans=biz.expansions.includes('area_carga')?Math.round(sup.transportFee*.85):sup.transportFee;
-    const total=qty*sup.unitCost+trans;
+    const conditions=this.supplyConditions(biz);
+    const imported=typeof INFRA!=='undefined'&&INFRA._inited&&
+      ['dist_tech','dist_general'].includes(sup.id)?INFRA.ensure().resources.importados:null;
+    if(imported&&imported.stock<qty)return`⚠️ ${sup.n} no tiene importados suficientes hasta que llegue un buque.`;
+    const trans=biz.expansions.includes('area_carga')?Math.round(conditions.transportFee*.85):conditions.transportFee;
+    const total=qty*conditions.unitCost+trans;
     if(biz.owner==='Jugador'){
       if(S.m<total)return`El pedido de ${qty} uds cuesta $${total} ($${qty*sup.unitCost} + $${trans} transporte).`;
       S.m-=total;
@@ -459,11 +504,12 @@ const BIZ_ECO={
       if(biz.cash<total)return'Fondos insuficientes para pedido.';
       biz.cash-=total;
     }
-    biz.pendingOrders.push({qty,dueD:S.d+sup.deliveryDays,cost:total,sup:sup.n});
+    if(imported)imported.stock-=qty;
+    biz.pendingOrders.push({qty,dueD:S.d+conditions.deliveryDays,cost:total,sup:sup.n});
     biz.register.expenses+=total;
     if(typeof VEH_WORLD!=='undefined')VEH_WORLD.dispatchLogisticsTruck(bizId,qty);
     save();
-    return`🚚 Pedido enviado a ${sup.n}: ${qty} unidades (-$${total}). Llega el día ${S.d+sup.deliveryDays}.`;
+    return`🚚 Pedido enviado a ${sup.n}: ${qty} unidades (-$${total}). Llega el día ${S.d+conditions.deliveryDays}.`;
   },
 
   restockDisplay(biz){
@@ -471,6 +517,20 @@ const BIZ_ECO={
     const move=Math.min(space,biz.invStored);
     if(move>0){biz.invStored-=move;biz.invDisplayed+=move}
     return move;
+  },
+
+  waterBusinessForStore(title){
+    return Object.values(this.ensure().businesses).find(b=>b.status==='open'&&
+      (b.name===title||b.bId&&title.toLowerCase().includes(b.bId)))||null;
+  },
+
+  takeWaterFromStore(title){
+    const biz=this.waterBusinessForStore(title);
+    if(!biz)return{ok:true};
+    if(!Number.isFinite(biz.waterStock))biz.waterStock=8;
+    if(biz.waterStock<=0)return{ok:false,msg:`${biz.name} agotó el agua potable. Espera el próximo reparto o busca otro distrito.`};
+    biz.waterStock--;
+    return{ok:true,biz};
   },
 
   hireEmployee(bizId,role,empName){
@@ -482,11 +542,197 @@ const BIZ_ECO={
     return`👤 Contrataste a ${nm} como ${ri.n} ($${ri.wage}/día) en ${biz.name}.`;
   },
 
+  // La nómina conserva identidad y situación laboral aunque cambie de empresa.
+  laborRecord(name){
+    const e=this.ensure();
+    if(!e.labor)e.labor={};
+    if(!e.labor[name])e.labor[name]={name,status:'unemployed',businessId:'',unemployedSince:S.d,experience:0,savings:0};
+    return e.labor[name];
+  },
+
+  allocateNpcWage(name,amount,actor){
+    const rec=this.laborRecord(name);
+    const paid=Math.max(0,amount||0);
+    const debtPayment=Math.min(rec.debt||0,Math.floor(paid*.3));
+    rec.debt=Math.max(0,(rec.debt||0)-debtPayment);
+    const needs=this.ensure().npcNeeds[name];
+    const urgent=needs&&(needs.alimentos>=70||needs.agua>=70||needs.bebidas>=70);
+    const saved=urgent?Math.floor(paid*.08):Math.floor(paid*.2);
+    rec.savings=Math.max(0,(rec.savings||0)+saved);
+    rec.lastWage={day:S.d,paid,debtPayment,saved,spendable:paid-debtPayment-saved};
+    if(actor?.L)actor.L.m=Math.max(0,(actor.L.m||0)+rec.lastWage.spendable);
+    return rec.lastWage;
+  },
+
+  syncNpcWork(name,biz){
+    const npc=(typeof NP!=='undefined'?NP:[]).concat(typeof AM!=='undefined'?AM:[]).find(n=>n.n===name);
+    if(!npc?.settlement)return;
+    npc.settlement.work=biz?{buildingId:biz.bId||'',name:biz.name,businessId:biz.id,organizationId:'',role:'empleado'}:null;
+    npc.settlement.workStatus=biz?'asignado':'sin empleo';
+    npc.workplaceId=biz?.bId||'';npc.businessId=biz?.id||'';
+  },
+
+  syncLabor(){
+    const e=this.ensure();
+    Object.values(e.businesses).forEach(b=>b.employees.forEach(em=>{
+      const rec=this.laborRecord(em.name);
+      if(b.status==='open'){
+        if(rec.status!=='employed'||rec.businessId!==b.id)this.syncNpcWork(em.name,b);
+        rec.status='employed';rec.businessId=b.id;rec.experience=Math.max(rec.experience,em.exp||0);
+      }else if(rec.businessId===b.id){
+        rec.status='unemployed';rec.businessId='';rec.unemployedSince=S.d;
+        this.syncNpcWork(em.name,null);
+      }
+    }));
+  },
+
+  placeUnemployed(){
+    const e=this.ensure();
+    Object.values(e.labor||{}).filter(r=>r.status==='unemployed'&&S.d>r.unemployedSince).forEach(rec=>{
+      const openings=Object.values(e.businesses).filter(b=>b.status==='open'&&b.employees.length<2&&b.cash>80&&
+        !b.employees.some(em=>em.name===rec.name)&&
+        !(S.crim?.npcRecords?.[rec.name]?.offenses?.length&&['farmacia','centro_tech','oficina_adm'].includes(b.type)));
+      if(rec.qualified)openings.sort((a,b)=>{
+        const aw=BIZ_EMP_ROLES[BIZ_CATALOG[a.type]?.rolesNeeded?.[0]]?.wage||0;
+        const bw=BIZ_EMP_ROLES[BIZ_CATALOG[b.type]?.rolesNeeded?.[0]]?.wage||0;
+        return bw-aw;
+      });
+      const opening=openings[0];
+      if(!opening)return;
+      const role=(BIZ_CATALOG[opening.type]?.rolesNeeded||[])[0];
+      if(!role)return;
+      const wage=BIZ_EMP_ROLES[role].wage;
+      opening.employees.push({name:rec.name,role,wage,exp:rec.experience,productivity:1+rec.experience/300,morale:70,absentToday:0});
+      rec.status='employed';rec.businessId=opening.id;
+      this.syncNpcWork(rec.name,opening);
+      e.history.unshift(`Día ${S.d}: ${rec.name} consiguió trabajo en ${opening.name}.`);
+    });
+  },
+
+  tradeBetweenBusinesses(){
+    const e=this.ensure(),open=Object.values(e.businesses).filter(b=>b.status==='open');
+    open.filter(b=>b.owner!=='Jugador'&&b.invStored+b.invDisplayed<8&&b.cash>=25).forEach(buyer=>{
+      const seller=open.find(b=>b!==buyer&&b.type===buyer.type&&b.invStored>=16&&b.owner!=='Jugador');
+      if(!seller)return;
+      const qty=Math.min(6,seller.invStored),unit=Math.max(2,Math.round((BIZ_CATALOG[seller.type]?.basePrice||8)*.45));
+      const cost=qty*unit;
+      if(buyer.cash<cost)return;
+      seller.invStored-=qty;buyer.invStored=Math.min(buyer.storageCap,buyer.invStored+qty);
+      buyer.cash-=cost;seller.cash+=cost;
+      e.history.unshift(`Día ${S.d}: ${buyer.name} compró ${qty} unidades a ${seller.name} por $${cost}.`);
+    });
+  },
+
+  npcMobility(){
+    const e=this.ensure();
+    if(e.lastNpcFoundD&&S.d-e.lastNpcFoundD<20)return;
+    const candidate=Object.values(e.labor||{}).find(r=>r.status==='employed'&&r.experience>=45&&r.savings>=500&&
+      !Object.values(e.businesses).some(b=>b.owner===r.name));
+    if(!candidate)return;
+    const previous=e.businesses[candidate.businessId];
+    const type=previous?.type||'colmado',cat=BIZ_CATALOG[type];
+    if(!cat||candidate.savings<cat.startupCost+100)return;
+    candidate.savings-=cat.startupCost;
+    if(previous)previous.employees=previous.employees.filter(em=>em.name!==candidate.name);
+    const id=`nb_${S.d}_${Object.keys(e.businesses).length}`;
+    const newBiz=this.createBusinessRecord(id,type,`${cat.n} de ${candidate.name}`,candidate.name,previous?.dist||'barrio',true);
+    newBiz.cash=Math.max(100,candidate.savings);
+    e.businesses[id]=newBiz;
+    candidate.status='owner';candidate.businessId=id;
+    this.syncNpcWork(candidate.name,newBiz);
+    const founder=this.allRealNpcs().find(n=>n.n===candidate.name);
+    if(founder?.settlement?.work)founder.settlement.work.role='propietario';
+    e.lastNpcFoundD=S.d;
+    e.history.unshift(`Día ${S.d}: ${candidate.name} dejó su empleo y abrió ${newBiz.name}.`);
+  },
+
+  npcEducationTick(){
+    const e=this.ensure();
+    this.allRealNpcs().filter(n=>n.L&&(/Estudiante/i.test(n.n)||n.education?.enrolled)).forEach(npc=>{
+      const study=e.npcStudies[npc.n]||(e.npcStudies[npc.n]={progress:0,graduated:0});
+      if(study.graduated||npc.L.ill||npc.L.hp<35)return;
+      study.progress++;
+      if(study.progress<30)return;
+      study.graduated=S.d;
+      const rec=this.laborRecord(npc.n);
+      rec.experience=Math.max(45,rec.experience||0);
+      rec.qualified=1;
+      if(rec.status==='employed'){
+        const employer=e.businesses[rec.businessId];
+        if(employer)employer.employees=employer.employees.filter(em=>em.name!==npc.n);
+        rec.status='unemployed';rec.businessId='';rec.unemployedSince=S.d;
+        this.syncNpcWork(npc.n,null);
+      }
+      e.history.unshift(`Día ${S.d}: ${npc.n} terminó sus estudios y empezó a buscar un empleo mejor remunerado.`);
+      if(typeof LIFE!=='undefined')LIFE.addMemory('graduacion',[npc.n],`${npc.n} terminó sus estudios y busca trabajo.`,3,40,[npc.n]);
+    });
+  },
+
+  npcReopenClosedBusiness(){
+    const e=this.ensure();
+    if((S.d||1)-(e.lastNpcFoundD||0)<20)return false;
+    const open=Object.values(e.businesses).filter(b=>b.status==='open');
+    if(open.length>=3)return false;
+    const closed=Object.values(e.businesses).filter(b=>b.status==='closed'&&b.owner!=='Jugador'&&BIZ_CATALOG[b.type]);
+    if(!closed.length)return false;
+    const investor=this.allRealNpcs().find(n=>n.L&&n.L.m>=400&&!e.deceased?.[n.n]&&
+      !Object.values(e.businesses).some(b=>b.owner===n.n&&b.status==='open'));
+    if(!investor)return false;
+    const district=distAt(investor.x||0,investor.z||0);
+    const biz=closed.find(b=>b.dist===district)||closed[0];
+    const oldOwner=biz.owner;
+    const investment=250;
+    investor.L.m-=investment;
+    biz.owner=investor.n;
+    biz.cash=investment;
+    biz.status='open';
+    biz.closedD=0;
+    biz.consecutiveLossDays=0;
+    biz.employees=[];
+    biz.priceMult=Math.max(.85,Math.min(1.1,biz.priceMult||1));
+    e.lastNpcFoundD=S.d;
+    this.syncBuildingOwner(biz);
+    e.history.unshift(`Día ${S.d}: ${investor.n} invirtió $${investment} y reabrió ${biz.name}, cerrado por ${oldOwner}.`);
+    if(typeof LIFE!=='undefined')LIFE.publishArticle('empresas',`${biz.name} reabre en ${DINFO[biz.dist]?.n||biz.dist}`,
+      `${investor.n} recuperó el local con capital propio.`, `reopen_${biz.id}_${S.d}`);
+    return true;
+  },
+
+  updatePlayerCareer(){
+    const e=this.ensure();
+    if(!e.playerCareer)e.playerCareer={offer:null,lastOfferD:0};
+    const career=e.playerCareer;
+    if(!S.job||S.st?.jobEmployer==='wb_taller_sur'||S.shifts<8||S.d-career.lastOfferD<14)return;
+    const skill=(S.huella?.trades?.mec||0)+(S.edu?.certs?.mec||0)*10;
+    if(skill<12)return;
+    const competitor=Object.values(e.businesses).find(b=>b.id!=='wb_taller'&&b.type==='taller_mec'&&b.status==='open');
+    if(!competitor)return;
+    career.offer={bizId:competitor.id,wage:58+Math.floor(skill/10),expiresD:S.d+7};
+    career.lastOfferD=S.d;
+    const chino=e.businesses.wb_taller;
+    if(chino?.status==='open'&&chino.cash>=150&&S.st?.jobEmployer!=='wb_taller_sur'){
+      S.st.chinoRaise=Math.max(S.st.chinoRaise||0,8+Math.floor(skill/20));
+      chino.cash-=30;
+      msg('Chino, mecánico',`Supe que ${competitor.owner} te quiere contratar. Te subo $${S.st.chinoRaise} por turno si te quedas.`);
+    }
+    msg(competitor.owner,`Tu trabajo mecánico llamó la atención. Oferta de $${career.offer.wage} por turno en ${competitor.name}; vence el día ${career.offer.expiresD}.`);
+  },
+
+  acceptPlayerOffer(){
+    const offer=this.ensure().playerCareer?.offer;
+    if(!offer||S.d>offer.expiresD)return'La oferta laboral expiró.';
+    const biz=this.ensure().businesses[offer.bizId];
+    if(!biz||biz.status!=='open')return'El taller ya no está contratando.';
+    S.st.jobEmployer=biz.id;
+    save();
+    return`Aceptaste trabajar para ${biz.owner} por $${offer.wage} por turno.`;
+  },
+
   // ---------- Necesidades y Consumo Autónomo de NPC Reales ----------
   allRealNpcs(){
     const list=[];
-    if(typeof NP!=='undefined')NP.forEach(n=>{if(n&&n.n&&n.t!=='dog')list.push(n)});
-    if(typeof AM!=='undefined')AM.forEach(a=>{if(a&&a.n&&a.t!=='dog')list.push(a)});
+    if(typeof NP!=='undefined')NP.forEach(n=>{if(n&&n.n&&n.t!=='dog'&&!S.bizEco?.deceased?.[n.n])list.push(n)});
+    if(typeof AM!=='undefined')AM.forEach(a=>{if(a&&a.n&&a.t!=='dog'&&!S.bizEco?.deceased?.[a.n])list.push(a)});
     return list;
   },
 
@@ -497,6 +743,7 @@ const BIZ_ECO={
       const isBuild=/Chino|Ernesto|Ramón|Cheo|Kiko|Papo|Mateo|Valdés/i.test(npc.n);
       e.npcNeeds[npc.n]={
         alimentos:55,bebidas:45,comida_prep:30,higiene:25,
+        agua:45,waterShortageDays:0,
         materiales:isBuild?55:12,herramientas:isBuild?40:10,
         reparacion_tech:isTech?45:18,tecnologia:isTech?30:10,
         auto_serv:/Chino|Papo|Mikey|Vargas/i.test(npc.n)?45:15,
@@ -510,7 +757,7 @@ const BIZ_ECO={
     if(npc.L){
       if(npc.L.h<50)nd.comida_prep=Math.min(100,nd.comida_prep+22);
       if(npc.L.h<65)nd.alimentos=Math.min(100,nd.alimentos+18);
-      nd.budget=Math.max(15,Math.round(npc.L.m||75));
+      nd.budget=Math.max(0,Math.round(npc.L.m||0));
     }
     return nd;
   },
@@ -521,7 +768,9 @@ const BIZ_ECO={
     const candidates=Object.values(e.businesses).filter(bz=>{
       if(bz.status!=='open')return false;
       const cat=BIZ_CATALOG[bz.type];
-      return cat&&cat.needsServed.includes(needKey);
+      if(!cat)return false;
+      if(needKey==='agua')return cat.needsServed.includes('bebidas')&&(bz.waterStock||0)>0;
+      return cat.needsServed.includes(needKey);
     });
     if(!candidates.length)return null;
 
@@ -529,16 +778,17 @@ const BIZ_ECO={
     candidates.forEach(bz=>{
       const cat=BIZ_CATALOG[bz.type];
       const price=Math.max(4,Math.round(cat.basePrice*bz.priceMult*PM));
-      if(price>budget*0.85){bz.stats.lostPrice++;return} // Muy caro para su presupuesto
+      if(price>budget){bz.stats.lostPrice++;return} // No puede pagar con dinero real
       const op=this.canOperate(bz);
       if(!op.ok){bz.stats.lostNoEquip++;return} // No tiene equipamiento obligatorio!
 
       const sameDist=bz.dist===npcDist?25:(bz.expansions.includes('estacionamiento')?12:0);
-      const priceScore=Math.max(-25,Math.round((1.15-bz.priceMult)*60));
+      const priceScore=Math.max(-40,Math.min(40,Math.round((1.15-bz.priceMult)*120)));
       const repScore=Math.round((bz.rep-50)*.6);
       const qualScore=Math.round((cat.quality-50)*.4)+(bz.equipment.aire_ac?6:0);
       const trustBonus=(typeof LIFE!=='undefined'&&bz.owner!=='Jugador')?Math.round(LIFE.relSide(npcName,bz.owner).aff*.2):0;
-      const score=sameDist+priceScore+repScore+qualScore+trustBonus;
+      const memoryBonus=e.npcNeeds[npcName]?.preferredBiz?.[needKey]===bz.id?8:0;
+      const score=sameDist+priceScore+repScore+qualScore+trustBonus+memoryBonus;
       if(score>bestScore){bestScore=score;best={bz,price,score}}
     });
     return best;
@@ -547,6 +797,7 @@ const BIZ_ECO={
   // Procesa una compra real de un NPC en un negocio elegido
   executeNpcPurchase(npcName,needKey,chosen){
     const {bz,price}=chosen;
+    if(needKey==='agua'&&!(bz.waterStock>0))return{ok:false,reason:'sin_agua'};
     this.restockDisplay(bz);
     // Capacidad de atención según empleados presentes (si un empleado se ausenta, baja la capacidad!)
     const activeEmps=bz.employees.filter(em=>!em.absentToday);
@@ -565,6 +816,7 @@ const BIZ_ECO={
 
     // Venta concretada en caja registradora
     bz.invDisplayed--;
+    if(needKey==='agua')bz.waterStock--;
     bz._servedToday=(bz._servedToday||0)+1;
     bz.stats.totalSales+=price;
     bz.stats.totalUnits++;
@@ -582,7 +834,13 @@ const BIZ_ECO={
     if(e.lastDailyD===S.d)return;
     e.lastDailyD=S.d;
 
+    this.syncLabor();
+    this.placeUnemployed();
+    this.tradeBetweenBusinesses();
+    this.updatePlayerCareer();
+
     const allBiz=Object.values(e.businesses);
+    const npcs=this.allRealNpcs();
 
     // 1. Entregas de proveedores, asistencia de empleados y preparación diaria
     allBiz.forEach(bz=>{
@@ -590,12 +848,22 @@ const BIZ_ECO={
       bz._dayRev=0;
       bz._dayExp=0;
       if(bz.status!=='open')return;
+      if(bz.owner!=='Jugador'&&typeof INFRA!=='undefined'&&INFRA._inited){
+        const sup=e.suppliers[BIZ_CATALOG[bz.type].supplier];
+        if(sup){
+          const conditions=this.supplyConditions(bz);
+          const pressure=.8*(conditions.unitCost/sup.unitCost)+.2*(conditions.transportFee/sup.transportFee);
+          const target=Math.max(.85,Math.min(2,bz.basePriceMult*pressure));
+          bz.priceMult=+(bz.priceMult*.7+target*.3).toFixed(2);
+        }
+      }
 
       // Entregar pedidos pendientes
       const still=[];
       bz.pendingOrders.forEach(ord=>{
         if(S.d>=ord.dueD){
           bz.invStored=Math.min(bz.storageCap,bz.invStored+ord.qty);
+          if(BIZ_CATALOG[bz.type].needsServed.includes('bebidas'))bz.waterStock=Math.min(24,(bz.waterStock||0)+Math.ceil(ord.qty*.5));
         }else still.push(ord);
       });
       bz.pendingOrders=still;
@@ -608,22 +876,41 @@ const BIZ_ECO={
 
       // Asistencia de empleados (pueden ausentarse y afectar el servicio)
       bz.employees.forEach(em=>{
-        em.absentToday=Math.random()<(em.morale<55?.28:.06)?1:0;
+        const actor=npcs.find(n=>n.n===em.name);
+        const ill=!!(actor?.L&&(actor.L.ill||actor.L.hp<40));
+        em.absentToday=ill||Math.random()<(em.morale<55?.28:.06)?1:0;
+        if(ill){actor.L.careIntent='clinic';actor.L.lastDecision='buscar_atencion_medica'}
+        const homeDist=actor?.settlement?.home?.district;
+        const trafficBlocked=!!S.vehWorld?.accidents?.some(a=>a.active);
+        em.lateToday=!em.absentToday&&trafficBlocked&&homeDist&&homeDist!==bz.dist?1:0;
         if(!em.absentToday){
-          bz._dayExp+=em.wage;
+          const paid=em.lateToday?Math.max(0,em.wage-5):em.wage;
+          bz._dayExp+=paid;
           em.exp=Math.min(100,em.exp+0.5);
+          const rec=this.laborRecord(em.name);
+          this.allocateNpcWage(em.name,paid,actor);
+          rec.experience=em.exp;
+          if(em.lateToday){
+            em.morale=Math.max(0,em.morale-5);
+            e.history.unshift(`Día ${S.d}: ${em.name} llegó tarde a ${bz.name} por un embotellamiento y perdió $5 de salario.`);
+          }
         }
       });
+      const ownerActor=npcs.find(n=>n.n===bz.owner);
+      const ownerIll=!!(ownerActor?.L&&(ownerActor.L.ill||ownerActor.L.hp<40));
+      bz.tempClosedUntil=ownerIll&&!bz.employees.some(em=>!em.absentToday)?S.d:0;
+      if(ownerIll){ownerActor.L.careIntent='clinic';ownerActor.L.lastDecision='buscar_atencion_medica'}
     });
 
     // 2. Consumo autónomo impulsado por la población REAL de NPCs (cero clientes artificiales)
-    const npcs=this.allRealNpcs();
     const needKeys=['alimentos','bebidas','comida_prep','higiene','materiales','herramientas','reparacion_tech','auto_serv','farmacia','ropa'];
     npcs.forEach(npc=>{
       const nd=this.ensureNpcNeeds(npc);
+      if(npc.L&&Number.isFinite(npc.L.m))nd.budget=Math.max(0,npc.L.m);
       // Incremento orgánico de necesidades diarias
       nd.alimentos=Math.min(100,nd.alimentos+26);
       nd.bebidas=Math.min(100,nd.bebidas+22);
+      nd.agua=Math.min(100,(nd.agua||30)+(npc.L?.thirst<50?35:18));
       nd.comida_prep=Math.min(100,nd.comida_prep+16);
       nd.higiene=Math.min(100,nd.higiene+9);
       nd.materiales=Math.min(100,nd.materiales+10);
@@ -633,14 +920,35 @@ const BIZ_ECO={
       nd.ropa=Math.min(100,nd.ropa+5);
 
       // Elegir hasta 2 necesidades urgentes (>=55) por NPC al día
-      const urgent=needKeys.filter(k=>(nd[k]||0)>=55).sort((a,b)=>(nd[b]||0)-(nd[a]||0)).slice(0,2);
+      const urgent=[...needKeys,'agua'].filter(k=>(nd[k]||0)>=55).sort((a,b)=>(nd[b]||0)-(nd[a]||0)).slice(0,2);
       urgent.forEach(nk=>{
         const chosen=this.chooseBusinessForNeed(npc.n,nk,nd.dist,nd.budget);
-        if(!chosen)return;
-        const res=this.executeNpcPurchase(npc.n,nk,chosen);
+        if(!chosen){if(nk==='agua')nd.waterShortageDays=(nd.waterShortageDays||0)+1;return}
+        let res=this.executeNpcPurchase(npc.n,nk,chosen);
+        if(!res.ok){
+          // El comprador prueba otro local cuando no hay stock o atención.
+          const previous=chosen.bz.status;
+          chosen.bz.status='unavailable_today';
+          const alternative=this.chooseBusinessForNeed(npc.n,nk,nd.dist,nd.budget);
+          chosen.bz.status=previous;
+          if(alternative){chosen.bz=alternative.bz;res=this.executeNpcPurchase(npc.n,nk,alternative)}
+        }
+        if(!res.ok&&nk==='agua')nd.waterShortageDays=(nd.waterShortageDays||0)+1;
         if(res.ok){
+          if(chosen.bz.dist!==nd.dist){
+            nd.lastTravel={day:S.d,from:nd.dist,to:chosen.bz.dist,purpose:nk};
+            if(typeof WORLD_EXP!=='undefined')WORLD_EXP.moveNpcToRegion(npc.n,chosen.bz.dist);
+          }
           nd[nk]=Math.max(0,nd[nk]-55);
           nd.budget=Math.max(0,nd.budget-res.price);
+          if(npc.L&&Number.isFinite(npc.L.m))npc.L.m=Math.max(0,npc.L.m-res.price);
+          if(nk==='agua'){
+            nd.waterShortageDays=0;
+            if(npc.L)npc.L.thirst=Math.min(100,(npc.L.thirst||0)+35);
+          }
+          if(npc.L&&S.npcMind?.agents?.[npc.n])S.npcMind.agents[npc.n].money=npc.L.m;
+          nd.preferredBiz=nd.preferredBiz||{};
+          nd.preferredBiz[nk]=chosen.bz.id;
           chosen.bz._dayRev+=res.price;
         }
       });
@@ -663,6 +971,19 @@ const BIZ_ECO={
         bz.invDisplayed-=expQty;bz.invExpired+=expQty;
       }
 
+      // La cadena de frío pierde mercancía durante apagones prolongados.
+      if(cat.cat==='A'&&(bz.equipment.cuarto_frio||bz.equipment.nevera_exh||bz.equipment.congelador)){
+        const powered=typeof hasPower==='function'?hasPower(bz.bId||bz.id,bz.dist):!BLK;
+        bz.outageDays=powered?0:(bz.outageDays||0)+1;
+        if(bz.outageDays>=2){
+          const lost=Math.min(bz.invStored+bz.invDisplayed,Math.max(1,Math.ceil((bz.invStored+bz.invDisplayed)*.2)));
+          const fromStore=Math.min(lost,bz.invStored);
+          bz.invStored-=fromStore;bz.invDisplayed-=lost-fromStore;
+          bz.invExpired+=lost;bz.stats.lostStock+=lost;
+          e.history.unshift(`Día ${S.d}: ${bz.name} perdió ${lost} unidades refrigeradas por el apagón.`);
+        }
+      }
+
       const net=bz._dayRev-opExp;
       bz.register.ledger.unshift({d:S.d,rev:bz._dayRev,exp:opExp,net,served:bz._servedToday});
       bz.register.ledger=bz.register.ledger.slice(0,14);
@@ -673,6 +994,12 @@ const BIZ_ECO={
       // Cierre por pérdidas sostenidas y falta de capital
       if(bz.consecutiveLossDays>=4&&bz.cash<-50){
         bz.status='closed';
+        bz.closedD=S.d;
+        bz.employees.forEach(em=>{
+          const rec=this.laborRecord(em.name);
+          rec.status='unemployed';rec.businessId='';rec.unemployedSince=S.d;rec.experience=Math.max(rec.experience,em.exp||0);
+          this.syncNpcWork(em.name,null);
+        });
         e.history.unshift(`Día ${S.d}: ${bz.name} cerró sus puertas por pérdidas acumuladas.`);
         if(typeof LIFE!=='undefined'){
           LIFE.publishArticle('empresas',`Cierre comercial: ${bz.name} baja sus puertas en ${DINFO[bz.dist]?.n||bz.dist}`,`Tras varios días de pérdidas y baja rentabilidad, el local quedó inactivo.`,`close_${bz.id}_${S.d}`);
@@ -680,6 +1007,10 @@ const BIZ_ECO={
         }
       }
     });
+
+    this.npcMobility();
+    this.npcReopenClosedBusiness();
+    this.npcEducationTick();
 
     save();
   },
@@ -706,6 +1037,61 @@ const BIZ_ECO={
     }
     save();
     return`🎉 ¡Fundaste ${bz.name} (${cat.n}) en ${DINFO[bz.dist]?.n||bz.dist}! Ya cuenta con equipamiento base y stock inicial para recibir clientes reales.`;
+  },
+
+  marketShare(dist){
+    const list=Object.values(this.ensure().businesses).filter(b=>b.status==='open'&&b.dist===dist);
+    const total=list.reduce((sum,b)=>sum+b.stats.customersServed,0);
+    const mine=list.filter(b=>b.owner==='Jugador').reduce((sum,b)=>sum+b.stats.customersServed,0);
+    return{mine,total,percent:total?Math.round(mine/total*100):0};
+  },
+
+  syncBuildingOwner(biz){
+    if(typeof B==='undefined'||!Array.isArray(B)||!biz.bId)return;
+    const building=B.find(b=>b.int?.id===biz.bId);
+    if(building){building.owner=biz.owner;building.int.ownerNpc=biz.owner==='Jugador'?'':biz.owner}
+  },
+
+  acquireBusiness(id){
+    const bz=this.ensure().businesses[id];
+    if(!bz||bz.owner==='Jugador')return'Este local ya es tuyo o no existe.';
+    const price=Math.max(120,Math.round((BIZ_CATALOG[bz.type]?.startupCost||200)*1.5+Math.max(0,bz.cash)*.5));
+    if(S.m<price)return`Necesitas $${price} para comprar ${bz.name}.`;
+    S.m-=price;
+    const formerOwner=bz.owner;
+    bz.owner='Jugador';
+    this.syncBuildingOwner(bz);
+    if(bz.status==='closed'){bz.status='open';bz.consecutiveLossDays=0;bz.cash=Math.max(80,bz.cash)}
+    this.ensure().history.unshift(`Día ${S.d}: compraste ${bz.name} a ${formerOwner} por $${price}.`);
+    if(typeof LIFE!=='undefined')LIFE.publishArticle('empresas',`${bz.name} cambia de dueño`,`${formerOwner} vendió el local al jugador. La competencia del distrito cambia.`,`acquire_${id}_${S.d}`);
+    save();
+    return`Compraste ${bz.name} por $${price}. Cuota de mercado en ${DINFO[bz.dist]?.n||bz.dist}: ${this.marketShare(bz.dist).percent}%.`;
+  },
+
+  recordNpcDeath(name){
+    const e=this.ensure();
+    if(!e.deceased)e.deceased={};
+    if(e.deceased[name])return false;
+    const family=typeof LIFE!=='undefined'?LIFE.economicRelationships(name).find(t=>t.tag==='familia'&&!e.deceased[t.name]):null;
+    const owned=Object.values(e.businesses).filter(b=>b.owner===name);
+    const heir=family?.name||owned.flatMap(b=>b.employees).sort((a,b)=>(b.exp||0)-(a.exp||0))[0]?.name||'Municipio de Isla Cero';
+    e.deceased[name]={day:S.d,heir};
+    owned.forEach(b=>{b.owner=heir;b.inheritedD=S.d;this.syncBuildingOwner(b)});
+    if(typeof HOME!=='undefined')Object.values(HOME.ensure().props).filter(p=>p.owner===name).forEach(p=>{
+      p.owner=heir;p.role='npc_owner';p.keys=false;p.unlocked=false;
+    });
+    const deceased=(typeof NP!=='undefined'?NP:[]).concat(typeof AM!=='undefined'?AM:[]).find(n=>n.n===name);
+    const inheritor=(typeof NP!=='undefined'?NP:[]).concat(typeof AM!=='undefined'?AM:[]).find(n=>n.n===heir);
+    if(deceased){
+      const money=Math.max(0,deceased.L?.m||0);
+      if(inheritor?.L)inheritor.L.m=(inheritor.L.m||0)+money;
+      if(deceased.L)deceased.L.m=0;
+      deceased.vis=0;deceased.dead=1;
+    }
+    e.history.unshift(`Día ${S.d}: falleció ${name}. ${heir} heredó ${owned.map(b=>b.name).join(', ')||'su patrimonio'}.`);
+    if(typeof LIFE!=='undefined')LIFE.publishArticle('sucesos',`Fallece ${name}`,`${heir} asumió la sucesión de sus bienes y negocios.`,`death_${name}_${S.d}`);
+    save();
+    return true;
   },
 
   // ---------- UI del Ecosistema Comercial (Gestión, Equipamiento, Expansión, Proveedores y Mercado) ----------
@@ -761,9 +1147,13 @@ const BIZ_ECO={
 
     if(curTab==='mercado'){
       const all=Object.values(e.businesses);
+      const shares=Array.from(new Set(all.map(b=>b.dist))).map(dist=>`${DINFO[dist]?.n||dist}: ${this.marketShare(dist).percent}%`).join(' · ');
       const html=`<div class="card"><h4>📊 Ecosistema Comercial de Isla Cero (${all.length} locales)</h4>`
+        +`<div style="font-size:11px;color:var(--mut)">Tu cuota de clientes: ${esc(shares)}</div>`
         +all.map(b=>`<div style="padding:4px 0;border-bottom:1px solid var(--bd);font-size:11.5px"><b>${BIZ_CATALOG[b.type]?.ic||'🏪'} ${esc(b.name)}</b> (${esc(DINFO[b.dist]?.n||b.dist)}) · ${b.status==='open'?'🟢 Abierto':'🔴 Cerrado'}<div style="color:var(--mut)">Dueño: ${esc(b.owner)} · Ventas: $${b.stats.totalSales} · Clientes: ${b.stats.customersServed} · Rep: ${b.rep}</div></div>`).join('')+`</div>`;
-      show({n:'📊 Mercado y Competencia · Isla Cero',o:()=>[['← Volver',()=>{this.openManagerDlg('mis_negocios');return ''}]]},'Estado real de todos los comercios y su competencia.',html);
+      const ops=all.filter(b=>b.owner!=='Jugador').map(b=>[`🏪 Comprar ${b.name}`,()=>{toast(this.acquireBusiness(b.id));this.openManagerDlg('mercado');return ''}]);
+      ops.push(['← Volver',()=>{this.openManagerDlg('mis_negocios');return ''}]);
+      show({n:'📊 Mercado y Competencia · Isla Cero',o:()=>ops},'Estado real de todos los comercios y su competencia.',html);
       return;
     }
 

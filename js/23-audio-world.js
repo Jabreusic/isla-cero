@@ -717,7 +717,8 @@ const AUDIO={
     if(typeof pl==='undefined'||!pl.mv||riding){this.stepTimer=0;return}
     this.stepTimer-=dt;
     if(this.stepTimer>0)return;
-    this.stepTimer=0.34;
+    const sprinting=pl.pose!=='crouch'&&S.e>=20&&!S.inj&&((typeof run!=='undefined'&&run)||(typeof K!=='undefined'&&K.shift));
+    this.stepTimer=pl.pose==='crouch'?0.52:sprinting?0.22:S.e<20?0.44:0.34;
     const dNow=typeof distAt==='function'?distAt(pl.x,pl.z):'barrio';
     const inW=typeof NPC_COH!=='undefined'&&NPC_COH.isWaterZone&&NPC_COH.isWaterZone(pl.x,pl.z);
     const stepId=(upFloor||inBld)?'step_interior':inW?'step_water':

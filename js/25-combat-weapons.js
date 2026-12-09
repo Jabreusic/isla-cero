@@ -774,6 +774,7 @@ const COMBAT={
   },
 
   onEnemyDefeated(foe,ai,method,weapon){
+    const fatal=method==='firearm'&&ai.hp<=-20;
     ai.state='down';
     ai.hp=0;
     if(typeof tumble==='function')tumble(foe,4);
@@ -785,6 +786,7 @@ const COMBAT={
     if(method==='firearm'&&weapon&&this.ensure().license.status==='approved'){
       this.revokeLicense('Uso ilegal de arma de fuego contra ciudadano');
     }
+    if(fatal&&typeof BIZ_ECO!=='undefined')BIZ_ECO.recordNpcDeath(foe.n);
     if(this.live.target===foe)this.disengage(`Derrotaste a ${foe.n}.`);
   },
 

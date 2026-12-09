@@ -34,7 +34,11 @@ const NPC_SETTLEMENTS={
     const all=[];
     if(typeof NP!=='undefined'&&Array.isArray(NP))all.push(...NP);
     if(typeof AM!=='undefined'&&Array.isArray(AM))all.push(...AM);
-    return all.filter(n=>n&&n.n);
+    return all.filter(n=>{
+      if(!n||!n.n)return false;
+      if(S.bizEco?.deceased?.[n.n]){n.vis=0;n.dead=1;return false}
+      return true;
+    });
   },
 
   districtOf(npc){
@@ -332,7 +336,7 @@ const NPC_SETTLEMENTS={
     const householdAnchor=this.liveNpcs().find(n=>n.n===anchorName)||npc;
     const householdId=companion?companion.householdId:`hogar_${lifeHash(`npc-household:${anchorName}`).toString(36)}`;
     const homeDistrict=companion&&companion.settlement
-      ?companion.settlement.home.district
+      ?companion.settlement.home?.district||this.districtOf(householdAnchor)
       :this.districtOf(householdAnchor);
     const homeId=building.int&&building.int.id||building.homeFloorId||floorId;
     const settlement={
@@ -348,8 +352,9 @@ const NPC_SETTLEMENTS={
       }:null,
       workStatus:excluded?'no aplica':workplace?'asignado':'sin empleo'
     };
-    npc.homeId=homeId;
-    npc.homeInteriorId=floorId;
+    if(prof&&prof.economy&&prof.economy.housingStatus==='sin hogar')settlement.home=null;
+    npc.homeId=settlement.home?homeId:'';
+    npc.homeInteriorId=settlement.home?floorId:'';
     npc.householdId=settlement.householdId;
     npc.workplaceId=settlement.work?settlement.work.buildingId:'';
     npc.businessId=settlement.work?settlement.work.businessId:'';

@@ -185,7 +185,7 @@ function enterFloor(id,forceBypass){
   }
   closeDlg();retPos={x:pl.x,z:pl.z};upFloor=fl;pl.x=fl.sp[0];pl.z=fl.sp[1];draw.cx=pl.x;draw.cz=pl.z;fadeA=1;if(typeof AUDIO!=='undefined')AUDIO.play('door_open');toast(`📍 ${fl.n}`)
 }
-function exitFloor(){if(!upFloor)return;if(upFloor.id==='comisaria_p2'&&S.jail>0){toast(`🚔 Sigues bajo custodia (${S.jail}h restantes).`);return}closeDlg();upFloor=null;if(retPos){pl.x=retPos.x;pl.z=retPos.z;draw.cx=pl.x;draw.cz=pl.z;retPos=null}fadeA=1;if(typeof AUDIO!=='undefined')AUDIO.play('door_close')}
+function exitFloor(){if(!upFloor)return;if(upFloor.id==='comisaria_p2'&&S.jail>0){toast(`🚔 Sigues bajo custodia (${S.jail}h restantes).`);return}const fromHomeRoom=upFloor.id==='casa_bano'||upFloor.id==='casa_extra';closeDlg();upFloor=null;if(retPos){pl.x=retPos.x;pl.z=retPos.z;draw.cx=pl.x;draw.cz=pl.z;retPos=null}if(fromHomeRoom)homeExitCooldown=tm+1.2;fadeA=1;if(typeof AUDIO!=='undefined')AUDIO.play('door_close')}
 function colFloor(q,R=.38){const fl=upFloor,hw=fl.w/2-.25,hd=fl.d/2-.25;
   const walls=fl.id==='comisaria_p2'&&S.jail>0?fl.walls.concat([[-9,1.55,.15,1.85,3.1,'#1e293b']]):fl.walls;
   for(const w of walls){const nx=clamp(q.x,w[0],w[2]),nz=clamp(q.z,w[1],w[3]),dx=q.x-nx,dz=q.z-nz,l=Math.hypot(dx,dz);if(l<R){if(l>1e-4){q.x+=dx/l*(R-l);q.z+=dz/l*(R-l)}else q.z=w[3]+R}}
@@ -237,8 +237,30 @@ function gen(n){return taskOpts(n.n).concat([
   ...(R(n.n)>=22&&!isEnemy(n.n)?[[S.social&&S.social.partner===n.n?'❤️ Salir en Cita Romántica ($15 · +25 energía, +15 salud)':'🍻 Salir a pasar el rato ($15 · +25 energía, +8 confianza)',()=>dateNpc(n)]]:[]),
   ['Saludar',()=>{anm(pl,'wave',1.5);anm(n,'wave',1.5);if(S.y<25)return `${n.n} te saluda de lejos: «¡Ey! Date un bañito cuando puedas, mano.»`;if(S.met[n.n]){addR(n.n,1);if(typeof LIFE!=='undefined')LIFE.adjustRel(n.n,'Jugador',{know:2,aff:1});return `${n.n} (${relTag(R(n.n))}) te saluda con una sonrisa.`}S.met[n.n]=1;addR(n.n,4);H('g',1);if(typeof LIFE!=='undefined'){LIFE.adjustRel(n.n,'Jugador',{know:8,aff:4});LIFE.revealClue(n.n,8,'saludo')}return `Te presentas. ${n.n} te mira con curiosidad. +Confianza`}],['Hablar',()=>typeof LIFE!=='undefined'?LIFE.converse(n):rumor(n)],...(typeof NPC_MIND!=='undefined'?[['👁️ Estado de visión / cámaras',()=>NPC_MIND.formatPerception(n)]]:[]),...(typeof LIFE!=='undefined'?[['👤 Ver perfil digital (CeroRed)',()=>{LIFE.openSocialApp('perfil',n.n);return ''}],['💬 Escribir por Cero-Chat',()=>{LIFE.ensureThread('dm_'+n.n,n.n,false,[n.n]);LIFE.openChatApp('dm_'+n.n);return ''}]]:[]),...(/Lil Jey|Yei-B|DJ Menor/i.test(n.n)?[['🎤 Tirar freestyle con el coro y apoyar ($5 · +10 Barrio, +15 energía)',()=>{if(S.m<5)return 'Necesitas $5 para apoyar las pilas del radio.';S.m-=5;S.e=Math.min(100,S.e+15);H('g',10);addR(n.n,12);anm(pl,'cheer',2);anm(n,'cheer',2);shout(n,'¡Eeeeey! ¡Esa rima partió el bloque!',3);return `${n.n} sube el volumen del radio: «¡Duro, mano! Con este dembow salimos de Barrio Sur y ponemos a sonar República de Cero.»`}]] : []),['Ayudar (cargar cajas)',()=>{if(S.e<15)return 'Estás agotado.';S.e=Math.max(0,S.e-10);S.m+=6;addR(n.n,5);H('g',2);H('m',1);if(typeof LIFE!=='undefined')LIFE.onPlayerAction('help',n.n,`Ayudaste a ${n.n} cargando cajas.`);adv(30,'work');news(`Alguien ayudó a ${n.n}.`);return `Ayudas con unas cajas. Propina $6. ${n.n} te toma más confianza.`}],...(/Wilkin/i.test(n.n)?[[`🍔 Comprar Chimi callejero $${p(7)} (+36 hambre)`,()=>buy(7,'h',36,'Pan tibio con repollo, salsa rosa y carne bien sazonada. Gloria de Barrio Sur.')],[`Para llevar: Chimi callejero $${p(7)}`,()=>buyItemAtPrice('chimi',p(7))]]:[]),...(/Don Pancho|Nando|El Flaco|Pelao/i.test(n.n)?[['🎲 Apostar en Dados Callejeros (7-11)',()=>{diceDlg(n.n);return ''}]]:[]),...(/Yeyo|Pelao/i.test(n.n)?[['🥤 Jugar 3 Vasitos Callejeros (Trileros)',()=>{cupsDlg(10);return ''}]]:[]),...(!n.clerk&&n.t!=='dog'?[['🤏 Bolsillear (sigilo)',()=>pickpocket(n)]]:[]),...(!n.clerk&&n.t!=='dog'&&(n.rich||/Turista|Ejecutiva|Lic\.|Vargas/i.test(n.n))?[['🎭 Intentar estafa callejera',()=>scamNpc(n)]]:[]),['Amenazar',()=>{anm(pl,'punch',1.2);anm(n,'hit',1.6);addR(n.n,-18);H('g',-5);H('c',2);if(typeof LIFE!=='undefined')LIFE.onPlayerAction('threat',n.n,`Amenazaste a ${n.n} en la calle.`);return `${n.n} retrocede. Esto se va a saber.`}],['Pelear',()=>{if(typeof LIFE!=='undefined')LIFE.onPlayerAction('fight',n.n,`Peleaste públicamente con ${n.n}.`);return fight(n)}],['Dar $10',()=>{if(!n.L)return 'No lo aceptan.';if(S.m<10)return 'No tienes $10.';S.m-=10;n.L.m+=10;addR(n.n,10);H('g',3);if(typeof LIFE!=='undefined')LIFE.onPlayerAction('gift',n.n,`Le regalaste $10 a ${n.n} cuando los necesitaba.`);return `${n.n} te lo agradece de corazón. +Mucha confianza.`}]])}
 const npcOptionsWithItemTransfers=gen;
+function npcHelpOptions(n){
+  if(!n||!n.L||n.t==='dog')return [];
+  const L=n.L,done=S.st.npcHelpDays||(S.st.npcHelpDays={});
+  if(done[n.n]===S.d)return [];
+  let kind,label,pay=0,energy=0;
+  if(L.thirst<30&&S.inv.includes('agua')){kind='agua';label='Ayudar: compartir agua';}
+  else if(L.h<30&&S.inv.some(id=>ITEMS[id]&&ITEMS[id].food)){kind='comida';label='Ayudar: compartir comida';}
+  else if(L.hp<45&&S.inv.includes('botiquin')){kind='salud';label='Ayudar: usar botiquín';}
+  else if(n.clerk&&L.e<40){kind='turno';label='Ayudar: cubrir un rato el mostrador';pay=8;energy=10;}
+  else return [];
+  return [[label,()=>{
+    if(done[n.n]===S.d)return `Ya ayudaste a ${n.n} hoy.`;
+    if(energy&&S.e<energy)return 'Estás demasiado cansado para ayudar.';
+    if(kind==='agua'||kind==='salud'){const id=kind==='agua'?'agua':'botiquin',index=S.inv.indexOf(id);if(index<0)return `Necesitas ${id}.`;S.inv.splice(index,1);if(kind==='agua')L.thirst=Math.min(100,L.thirst+45);else L.hp=Math.min(100,L.hp+35);}
+    if(kind==='comida'){const index=S.inv.findIndex(id=>ITEMS[id]&&ITEMS[id].food);if(index<0)return 'Necesitas comida para compartir.';S.inv.splice(index,1);L.h=Math.min(100,L.h+40);}
+    if(kind==='turno'){S.e-=energy;L.e=Math.min(100,L.e+25);S.m+=pay;adv(30,'work');}
+    done[n.n]=S.d;addR(n.n,5);H('g',2);
+    if(typeof LIFE!=='undefined')LIFE.onPlayerAction('help',n.n,`Ayudaste a ${n.n}: ${kind}.`);
+    return `Ayudaste a ${n.n}${pay?` y recibiste $${pay}`:''}.`;
+  }]];
+}
 gen=function(n){
-  const options=npcOptionsWithItemTransfers(n);
+  const options=npcOptionsWithItemTransfers(n).filter(([label])=>label!=='Ayudar (cargar cajas)');
+  options.push(...npcHelpOptions(n));
   if(n&&n.L&&n.t!=='dog'&&typeof LIFE!=='undefined'){
     const apology=options.find(([label])=>label.startsWith('🕊️'));
     if(apology)apology[1]=()=>{
@@ -264,7 +286,9 @@ gen=function(n){
       ['Hablar de música y el coro',()=>LIFE.converse(n,'musica')],
       ['Hablar de comida',()=>LIFE.converse(n,'comida')],
       ['Hablar de familia',()=>LIFE.converse(n,'familia')],
-      ['Hablar de planes',()=>LIFE.converse(n,'planes')]
+      ['Hablar de planes',()=>LIFE.converse(n,'planes')],
+      ['Preguntar por las noticias',()=>LIFE.converse(n,'noticias')],
+      ['Preguntar por objetos y servicios',()=>LIFE.converse(n,'objetos')]
     );
     const itemIds=Array.from(new Set(S.inv));
     itemIds.forEach(itemId=>{

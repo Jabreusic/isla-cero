@@ -150,10 +150,12 @@ const PAL=['#e76f51','#f4a261','#2a9d8f','#e9c46a','#9b5de5','#00bbf9','#f15bb5'
 const PALC=['#64748b','#475569','#3b82f6','#0284c7','#94a3b8','#cbd5e1','#334155','#38bdf8'];
 const PALI=['#78716c','#57534e','#9a3412','#b45309','#52525b','#64748b','#7f1d1d'];
 const PALP=['#f59e0b','#fbbf24','#06b6d4','#22d3ee','#fb7185','#fde047','#f97316','#38bdf8'];
+const SCENIC_BLOCKS=[[-32,16,-20,22.2],[-31,23.5,-21,30],[-33,-71,-19,-57],[48,-99,55,-94],[86,-86,89.5,-70]];
+function sceneOverlap(x,z,w,d,pad=.8){return SCENIC_BLOCKS.some(([x0,z0,x1,z1])=>x-w/2-pad<x1&&x+w/2+pad>x0&&z-d/2-pad<z1&&z+d/2+pad>z0)}
 // Barrio Sur procedural houses
 for(let gx=-35;gx<=35;gx+=4.2)for(let gz=-35;gz<=35;gz+=4.2){const w=3+RN()*2.2,d=2.8+RN()*2,h=2+RN()*2.3,x=gx+(RN()-.5)*1.2,z=gz+(RN()-.5)*1.2;
 if(Math.abs(x)-w/2<5.4||Math.abs(z)-d/2<5.4||Math.abs(x)+w/2>37||Math.abs(z)+d/2>37)continue;
-if(ALY.some(a=>x-w/2<a[2]+.3&&x+w/2>a[0]-.3&&z-d/2<a[3]+.3&&z+d/2>a[1]-.3)||FP.some(c=>x-w/2-.2<c[2]&&x+w/2+.2>c[0]&&z-d/2-.2<c[3]&&z+d/2+.2>c[1])||KC.some(q=>Math.abs(q[0]-x)<w/2+1.6&&Math.abs(q[1]-z)<d/2+1.6))continue;bld(x,z,w,d,h,PAL[RN()*PAL.length|0]);const q=B[B.length-1];if(RN()<.45){q.f2=1;q.h+=2.3}if(RN()<.2)q.sg=['Se alquila','Hielo','Peluquería','Dulces','Recargas','Se vende','Yuca y ñame','Pica pollo'][RN()*8|0]}
+if(sceneOverlap(x,z,w,d)||ALY.some(a=>x-w/2<a[2]+.3&&x+w/2>a[0]-.3&&z-d/2<a[3]+.3&&z+d/2>a[1]-.3)||FP.some(c=>x-w/2-1<c[2]&&x+w/2+1>c[0]&&z-d/2-1<c[3]&&z+d/2+1>c[1])||KC.some(q=>Math.abs(q[0]-x)<w/2+1.6&&Math.abs(q[1]-z)<d/2+1.6))continue;bld(x,z,w,d,h,PAL[RN()*PAL.length|0]);const q=B[B.length-1];if(RN()<.45){q.f2=1;q.h+=2.3}if(RN()<.2)q.sg=['Se alquila','Hielo','Peluquería','Dulces','Recargas','Se vende','Yuca y ñame','Pica pollo'][RN()*8|0]}
 // Hitos 3D por distrito (fuente central, contenedores, grúa, carguero, yate)
 const LM=[
   {t:'fountain',x:-26,z:-64,w:4.4,d:4.4,sol:1},
@@ -188,15 +190,15 @@ for(let z=-103;z<=-45;z+=8.5)if(Math.abs(z+76)>4.5)PR.push({x:99.2+(RN()-.5)*2.2
 // Distrito Central towers
 for(let gx=-34;gx<=34;gx+=9.5)for(let gz=-108;gz<=-42;gz+=9.5){const w=5.2+RN()*2.8,d=4.4+RN()*2.2,h=6+RN()*6.5,x=gx+(RN()-.5)*1.5,z=gz+(RN()-.5)*1.5;
 if(Math.abs(x)-w/2<5.6||Math.abs(z+76)-d/2<5.6||x-w/2<-36.5||x+w/2>36.5||z-d/2<-110.5||z+d/2>-39.5)continue;
-if(FP.some(c=>x-w/2-.8<c[2]&&x+w/2+.8>c[0]&&z-d/2-.8<c[3]&&z+d/2+.8>c[1])||KC.some(q=>Math.abs(q[0]-x)<w/2+1.2&&Math.abs(q[1]-z)<d/2+1.2))continue;bld(x,z,w,d,h,PALC[RN()*PALC.length|0],null,null,null,null,'ciudad')}
+if(sceneOverlap(x,z,w,d)||FP.some(c=>x-w/2-.8<c[2]&&x+w/2+.8>c[0]&&z-d/2-.8<c[3]&&z+d/2+.8>c[1])||KC.some(q=>Math.abs(q[0]-x)<w/2+1.2&&Math.abs(q[1]-z)<d/2+1.2))continue;bld(x,z,w,d,h,PALC[RN()*PALC.length|0],null,null,null,null,'ciudad')}
 // Zona Industrial warehouses & port containers
 for(let gx=42;gx<=98;gx+=10)for(let gz=-34;gz<=34;gz+=10){const w=5.5+RN()*2.8,d=4.4+RN()*2,h=3.2+RN()*2.8,x=gx+(RN()-.5)*1.4,z=gz+(RN()-.5)*1.4;
 if(Math.abs(x-76)-w/2<5.6||Math.abs(z)-d/2<5.6||x-w/2<39.5||x+w/2>95.5||z-d/2<-36.5||z+d/2>36.5)continue;
-if(FP.some(c=>x-w/2-.8<c[2]&&x+w/2+.8>c[0]&&z-d/2-.8<c[3]&&z+d/2+.8>c[1])||KC.some(q=>Math.abs(q[0]-x)<w/2+1.2&&Math.abs(q[1]-z)<d/2+1.2))continue;bld(x,z,w,d,h,PALI[RN()*PALI.length|0],null,null,null,null,'puerto')}
+if(sceneOverlap(x,z,w,d)||FP.some(c=>x-w/2-.8<c[2]&&x+w/2+.8>c[0]&&z-d/2-.8<c[3]&&z+d/2+.8>c[1])||KC.some(q=>Math.abs(q[0]-x)<w/2+1.2&&Math.abs(q[1]-z)<d/2+1.2))continue;bld(x,z,w,d,h,PALI[RN()*PALI.length|0],null,null,null,null,'puerto')}
 // Costa Dorada resorts & beach umbrellas (beach sand at x:92..106)
 for(let gx=42;gx<=86;gx+=9.5)for(let gz=-108;gz<=-42;gz+=9.5){const w=5.2+RN()*2.8,d=4.4+RN()*2.2,h=4.5+RN()*5,x=gx+(RN()-.5)*1.4,z=gz+(RN()-.5)*1.4;
 if(Math.abs(x-76)-w/2<5.6||Math.abs(z+76)-d/2<5.6||x-w/2<39.5||x+w/2>88.5||z-d/2<-110.5||z+d/2>-39.5)continue;
-if(FP.some(c=>x-w/2-.8<c[2]&&x+w/2+.8>c[0]&&z-d/2-.8<c[3]&&z+d/2+.8>c[1])||KC.some(q=>Math.abs(q[0]-x)<w/2+1.2&&Math.abs(q[1]-z)<d/2+1.2))continue;bld(x,z,w,d,h,PALP[RN()*PALP.length|0],null,null,null,null,'playa')}
+if(sceneOverlap(x,z,w,d)||FP.some(c=>x-w/2-.8<c[2]&&x+w/2+.8>c[0]&&z-d/2-.8<c[3]&&z+d/2+.8>c[1])||KC.some(q=>Math.abs(q[0]-x)<w/2+1.2&&Math.abs(q[1]-z)<d/2+1.2))continue;bld(x,z,w,d,h,PALP[RN()*PALP.length|0],null,null,null,null,'playa')}
 for(let z=-106;z<=-44;z+=6.5){if(Math.abs(z+76)>4.5)PR.push({x:96.5+(RN()-.5)*3,z,t:7,r:RN()})}
 // Limpiar cualquier prop decorativo que haya caído en las 4 avenidas
 for(let i=PR.length-1;i>=0;i--){const p=PR[i];if(p.t===6)continue;if(Math.abs(p.x)<4.5||Math.abs(p.x-76)<4.5||Math.abs(p.z)<4.5||Math.abs(p.z+76)<4.5)PR.splice(i,1)}

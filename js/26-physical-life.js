@@ -187,19 +187,21 @@ const PHYS={
     if(amt<=0)return {ok:false,msg:'Monto inválido.'};
     const bk=o.bank||'cero';
     S.banks=S.banks||{cero:0,coop:0};
-    S.banks[bk]=(S.banks[bk]||0)+amt;
+    const hasAccount=typeof bankAccounts!=='function'||bankAccounts()[bk];
+    if(hasAccount)S.banks[bk]=(S.banks[bk]||0)+amt;
+    else S.m+=amt;
     if(typeof syncBankTotal==='function')syncBankTotal();
-    ph.txIds[txId]={day:S.d||1,amount:amt,bank:bk,employer:o.employer||'Empleador',concept:o.concept||'Pago bancario'};
+    ph.txIds[txId]={day:S.d||1,amount:amt,bank:hasAccount?bk:'cash',employer:o.employer||'Empleador',concept:o.concept||'Pago bancario'};
     S.txLog=S.txLog||[];
     S.txLog.unshift({
       id:txId,d:S.d||1,dw:typeof dayN==='function'?dayN():'Día',
       bk,op:'nomina_remota',amt,fee:0,
       employer:o.employer||'Cliente Remoto',
       concept:o.concept||'Transferencia bancaria',
-      method:'banco'
+      method:hasAccount?'banco':'efectivo'
     });
     if(S.txLog.length>40)S.txLog.length=40;
-    return {ok:true,txId,bank:bk,amount:amt,balance:S.banks[bk]};
+    return {ok:true,txId,bank:hasAccount?bk:'cash',amount:amt,balance:S.banks[bk]};
   },
 
   // =========================================================================
@@ -698,6 +700,8 @@ const PHYS={
     if(atm.status==='dañado'||atm.status==='averiado')return {ok:false,msg:`⚠️ ${atm.name} está fuera de servicio (${atm.status}).`};
     const bk=atm.bank||'cero';
     S.banks=S.banks||{cero:0,coop:0};
+    if(typeof bankAccounts==='function'&&!bankAccounts()[bk])return {ok:false,msg:'Primero abre una cuenta en la ventanilla del banco.'};
+    if(!S.cards||!S.cards[bk])return {ok:false,msg:'Necesitas la tarjeta activa de este banco para operar el cajero.'};
     const bal=S.banks[bk]||0;
     const amt=Math.max(0,Math.round(amount||0));
 
@@ -705,6 +709,7 @@ const PHYS={
       return {ok:true,balance:bal,cashReserve:atm.cashReserve,msg:`🏦 Saldo en ${bk==='coop'?'Cooperativa Sur':'Banco de Cero'}: $${bal} · Efectivo en bolsillo: $${S.m}`};
     }
     if(op==='depositar'){
+      if(amt>500)return {ok:false,msg:'El cajero admite hasta $500 por depósito. Para montos mayores acude a ventanilla y declara su procedencia.'};
       if(amt<=0||S.m<amt)return {ok:false,msg:'Efectivo insuficiente para depositar.'};
       S.m-=amt;
       S.banks[bk]=bal+amt;
@@ -715,25 +720,29 @@ const PHYS={
       return {ok:true,balance:S.banks[bk],cash:S.m,msg:`💵 Depositaste $${amt} en ${bk}. Nuevo saldo: $${S.banks[bk]}.`};
     }
     if(op==='retirar'){
+      if(amt>BANKS[bk].atmLimit)return {ok:false,msg:`Límite por operación en este cajero: $${BANKS[bk].atmLimit}.`};
       if(atm.cashReserve<=0){atm.status='sin_efectivo';return {ok:false,msg:'⚠️ Este ATM se quedó sin efectivo disponible.'}}
-      if(amt<=0||bal<amt)return {ok:false,msg:`Saldo insuficiente en cuenta ($${bal}).`};
+      const fee=bankFee(bk,'wdr',amt);
+      if(amt<=0||bal<amt+fee)return {ok:false,msg:`Saldo insuficiente: necesitas $${amt+fee} con comisión.`};
       if(atm.cashReserve<amt)return {ok:false,msg:`Este ATM solo dispone de $${atm.cashReserve} en billetes.`};
-      S.banks[bk]=bal-amt;
+      S.banks[bk]=bal-amt-fee;
       S.m+=amt;
       atm.cashReserve-=amt;
       if(atm.cashReserve<=0)atm.status='sin_efectivo';
       if(typeof syncBankTotal==='function')syncBankTotal();
       atm.history.unshift({d:S.d||1,op:'wdr',amt});
       if(typeof AUDIO!=='undefined')AUDIO.play('ui_cash');
-      return {ok:true,balance:S.banks[bk],cash:S.m,msg:`💸 Retiraste $${amt}. Saldo restante: $${S.banks[bk]} · Efectivo: $${S.m}.`};
+      return {ok:true,balance:S.banks[bk],cash:S.m,msg:`💸 Retiraste $${amt} (comisión $${fee}). Saldo restante: $${S.banks[bk]} · Efectivo: $${S.m}.`};
     }
     if(op==='transferir'){
       if(typeof INFRA!=='undefined'&&INFRA.getDistrictNetState(atm.district||'ciudad').status==='caido'){
         return {ok:false,msg:'📡 Red CERORED caída en este sector: transferencias interbancarias suspendidas temporalmente (efectivo local disponible).'};
       }
       const dest=targetBank||(bk==='cero'?'coop':'cero');
-      if(amt<=0||bal<amt)return {ok:false,msg:`Saldo insuficiente para transferir ($${bal}).`};
-      S.banks[bk]=bal-amt;
+      if(!bankAccounts()[dest])return {ok:false,msg:'Abre primero la cuenta de destino.'};
+      const fee=bankFee(bk,'xfer',amt);
+      if(amt<=0||bal<amt+fee)return {ok:false,msg:`Saldo insuficiente para transferir $${amt+fee} con comisión.`};
+      S.banks[bk]=bal-amt-fee;
       S.banks[dest]=(S.banks[dest]||0)+amt;
       if(typeof syncBankTotal==='function')syncBankTotal();
       atm.history.unshift({d:S.d||1,op:'xfer',amt,to:dest});
@@ -802,13 +811,10 @@ const PHYS={
     return {ok:false,inkTriggered:false,usableCash:0,msg:`🚨 Fallaste el intento en ${atm.name}. El cajero quedó bloqueado, sonó la alarma y se abrió investigación policial.`};
   },
 
-  openAtmDlg(atmId){
+  atmOptions(atmId){
     const atm=this.getAtm(atmId);
     const bk=atm.bank||'cero';
-    const bal=(S.banks&&S.banks[bk])||0;
-    const html=`<div class="card"><h4><span>🏧 ${esc(atm.name)}</span><span>${atm.status==='operativo'?'🟢 Operativo':'🔴 '+esc(atm.status)}</span></h4>`
-      +`<div style="font-size:11.5px">Cuenta (${bk==='coop'?'Cooperativa Sur':'Banco de Cero'}): <b>$${bal}</b> · Efectivo: <b>$${S.m}</b><br>Reserva ATM: <b>$${atm.cashReserve}</b> · Protección tinta: <b>${atm.hasInkProtection?'🎨 Activa':'Estándar'}</b></div></div>`;
-    const ops=[
+    return [
       ['📊 Consultar saldo',()=>this.atmOperation(atm.id,'saldo').msg],
       ['💸 Retirar $50',()=>this.atmOperation(atm.id,'retirar',50).msg],
       ['💸 Retirar $100',()=>this.atmOperation(atm.id,'retirar',100).msg],
@@ -817,7 +823,6 @@ const PHYS={
       ['🏦 Abrir panel completo de Banco',()=>{bankDlg(bk);return ''}],
       ['⚠️ Manipular / Forzar ATM (actividad criminal)',()=>this.atmCrimeAttempt(atm.id,'forzar').msg]
     ];
-    show({n:`🏧 ${atm.name}`,o:()=>ops},'Operaciones bancarias conectadas a tu cuenta real.',html);
   },
 
   // Apps del teléfono: CeroEats (Delivery) y CeroShop (Tienda Online)
@@ -1254,6 +1259,7 @@ const PHYS={
     const hasDefault=(ph.loans||[]).some(l=>l.status==='mora');
     if(off.kind==='legal'){
       if(!S.idDoc)return {ok:false,msg:'❌ Los préstamos legales requieren Cédula Insular vigente (Comisaría).'};
+      if(typeof bankAccounts==='function'&&!bankAccounts()[off.bank])return {ok:false,msg:'Abre primero una cuenta en la entidad que ofrece el préstamo.'};
       if((S.wanted||0)>0)return {ok:false,msg:'❌ Solicitud rechazada por alerta policial activa.'};
       if(hasDefault)return {ok:false,msg:'❌ Tienes un préstamo en mora. Regularízalo antes de pedir crédito legal.'};
       if((ph.creditScore||620)<off.minScore)return {ok:false,msg:`❌ Score crediticio insuficiente (${ph.creditScore||620}/${off.minScore}). Paga préstamos a tiempo para subir tu historial.`};

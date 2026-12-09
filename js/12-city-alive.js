@@ -111,9 +111,12 @@ const URBAN={
         else if((heat[lot.dist]||0)>=25){lot.st='abandoned';lot.use='Casa abandonada';this.logHist(lot,'Abandonada por deterioro e inseguridad');this.syncVisual(lot.id)}
       }else if(lot.st==='empty_shop'&&!lot.playerOwned&&S.d%7===0&&(heat[lot.dist]||0)<20){
         const pick=LOT_BIZ_POOL[lot.dist][0];lot.st='business';lot.use=pick;lot.profit=35;
+        c.distVal[lot.dist]=+(Math.min(1.6,(c.distVal[lot.dist]||1)+.02)).toFixed(2);
         this.logHist(lot,`Abre nuevo negocio: ${pick}`);this.publish(`${pick} abre sus puertas en un local vacío de ${DINFO[lot.dist].n}.`);this.syncVisual(lot.id);
       }else if(lot.st==='business'&&!lot.playerOwned){
-        if(!secOk||(heat[lot.dist]||0)>=35)lot.profit=(lot.profit||20)-20;else lot.profit=(lot.profit||20)+5;
+        lot.visitors=Math.max(0,Math.round(12*(1-(heat[lot.dist]||0)/100)*(secOk?1:.2)));
+        const prevProfit=Number.isFinite(lot.profit)?lot.profit:20;
+        if(!secOk||(heat[lot.dist]||0)>=35)lot.profit=prevProfit-20;else lot.profit=prevProfit+5;
         if(lot.profit<=-20)this.closeBiz(lot.id,'pérdidas por cortes/inseguridad');
       }
     })}

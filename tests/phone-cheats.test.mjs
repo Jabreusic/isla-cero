@@ -9,7 +9,7 @@ const cheatSource = source.slice(
   source.indexOf('function show(')
 );
 
-test('six phone-screen taps unlock cheats only within the same in-game hour', () => {
+test('six clock taps unlock cheats only within the same in-game hour', () => {
   const views = [];
   const context = createContext({
     S: { d: 1, t: 120 },
@@ -34,6 +34,11 @@ test('six phone-screen taps unlock cheats only within the same in-game hour', ()
   assert.equal(views.length, 1);
   assert.equal(views[0].o.phoneCheatMenu, 1);
   assert.equal(views[0].o.o().length, 5);
+});
+
+test('only the clock, not other phone content, counts toward the cheat shortcut', () => {
+  assert.match(source, /\$\('pclk'\)\.addEventListener\('click',phoneCheatTap\)/);
+  assert.doesNotMatch(source, /\$\('dbody'\)\.addEventListener\('click',phoneCheatTap\)/);
 });
 
 test('phone cheats apply the five selected effects and persist them', () => {

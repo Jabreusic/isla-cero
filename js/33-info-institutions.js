@@ -272,6 +272,45 @@ var INFO_GOV={
     return {ok:true,report:rep,msg:`📞 Reporte #${rep.id} enviado a ${this.ORGS[org].n}. Se generó una orden de trabajo para su cuadrilla.`};
   },
 
+  dailyTick(){
+    const ig=this.ensure();
+    if(typeof INFRA==='undefined')return;
+    const inf=INFRA.ensure();
+    const groups={};
+    ig.reports.filter(r=>r.status==='recibido'&&(S.d||1)>r.day).forEach(r=>{
+      const key=`${r.org}:${r.district}`;
+      (groups[key]||(groups[key]=[])).push(r);
+    });
+    Object.values(groups).filter(group=>group.length>=3).forEach(group=>{
+      const {org,district}=group[0];
+      const company=inf.companies[org];
+      if(company&&company.budget>=120){company.budget-=120;company.employees+=1;}
+      if(org==='ceroenergia'){
+        const sub=inf.power.substations[district];
+        if(sub){sub.status='ok';sub.health=Math.max(75,sub.health);sub.outageReason='';}
+      }else if(org==='ceroagua'){
+        const reservoir=inf.water.reservoirs[district];
+        if(reservoir){reservoir.leak=0;reservoir.pressure=Math.max(55,reservoir.pressure);}
+      }else if(org==='cerored'){
+        const node=inf.net.nodes[district];
+        if(node){node.health=Math.max(80,node.health);node.status='activo';}
+      }
+      group.forEach(r=>r.status='resuelto');
+      ig.workOrders.filter(w=>w.org===org&&w.district===district&&w.status==='pendiente').forEach(w=>w.status='completada');
+      this.publishItem('confirmada','servicios',`${this.ORGS[org]?.n||org} respondió a ${group.length} reportes y reforzó el servicio en ${district}.`,district);
+    });
+    const people=(typeof NP!=='undefined'?NP:[]).concat(typeof AM!=='undefined'?AM:[])
+      .filter(n=>n&&n.n&&n.t!=='dog'&&!n.dead);
+    ig.feed.filter(item=>item.day<=(S.d||1)&&(S.d||1)-item.day<=7&&item.lastBroadcastDay!==(S.d||1))
+      .slice(0,3).forEach(item=>{
+        const local=people.filter(n=>typeof distAt!=='function'||distAt(n.x||0,n.z||0)===item.district);
+        const pool=local.length?local:people;
+        const target=pool.find(n=>!this.npcKnowsItem(n.n,item.id));
+        if(target)this.spreadToNpc(item.id,target.n);
+        item.lastBroadcastDay=S.d||1;
+      });
+  },
+
   // --- Interfaz Ciudadana del Teléfono CERO-TEL (reemplaza el panel administrativo omnisciente) ---
   openCitizenServicesApp(){
     const ig=this.ensure();

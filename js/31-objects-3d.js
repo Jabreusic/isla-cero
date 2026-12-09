@@ -150,7 +150,12 @@ var OBJ3D={
   // --- Interacción real del jugador o NPC con cualquier objeto 3D ---
   interact(uid,action,actorName){
     const o=this.ensure();
-    const inst=o.instances[uid];
+    let inst=o.instances[uid];
+    if(!inst&&uid==='seed_bano_cal'){
+      if(typeof FLOORS!=='undefined'&&FLOORS.casa_bano)FLOORS.casa_bano.st=FLOORS.casa_bano.st.filter(item=>item.obj3dId!==uid);
+      this.seedWorldObjects();
+      inst=o.instances[uid];
+    }
     if(!inst)return {ok:false,msg:'Objeto no encontrado.'};
     const spec=this.CATALOG[inst.kind];
     if(!spec)return {ok:false,msg:'Tipo de objeto desconocido.'};
@@ -164,6 +169,13 @@ var OBJ3D={
       if(!actorName)S.m-=spec.repairCost;
       inst.health=100;inst.broken=0;
       return {ok:true,msg:`🔧 ${spec.n} reparado al 100%${!actorName?` (-$${spec.repairCost})`:''}.`};
+    }
+
+    if(inst.kind==='calentador'){
+      if(!this.checkPower(inst))return {ok:false,msg:'⚡ El calentador no tiene electricidad.'};
+      if(typeof hasWater==='function'&&!hasWater(inst.district||'barrio',true))return {ok:false,msg:'💧 El calentador no tiene suministro de agua.'};
+      inst.on=inst.on?0:1;
+      return {ok:true,on:inst.on,msg:`🚿 Calentador ${inst.on?'encendido: la ducha tendrá agua caliente':'apagado: la ducha tendrá agua fría'}.`};
     }
 
     const pwr=this.checkPower(inst);
@@ -209,7 +221,7 @@ var OBJ3D={
       if(!wat||!this.consumeWater(inst,spec.waterL)){
         return {ok:false,msg:'💧 Sin suministro de agua: la ducha no funciona.'};
       }
-      const heater=Object.values(o.instances).find(x=>x.locId===inst.locId&&x.kind==='calentador'&&!x.broken&&this.checkPower(x));
+      const heater=Object.values(o.instances).find(x=>x.locId===inst.locId&&x.kind==='calentador'&&x.on&&!x.broken&&this.checkPower(x));
       const hot=!!heater;
       if(!actorName){
         S.y=Math.min(100,S.y+(hot?90:65));
