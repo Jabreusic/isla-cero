@@ -114,6 +114,9 @@ const VEH_WORLD={
     if(!Array.isArray(w.accidents))w.accidents=[];
     const coreUnits=['npc_v_chino','npc_v_vargas','npc_v_camila','npc_v_papo','npc_v_frio','npc_v_taxi1','npc_v_bus1','npc_v_patrulla','npc_v_abandonado'];
     if(!w.inited||coreUnits.some(id=>!w.units[id]))this.initWorld();
+    for(const unit of Object.values(w.units)){
+      if(Array.isArray(unit.damages))unit.damages=unit.damages.map(damage=>damage==='neumatico_pinchado'?'emisor_desalineado':damage);
+    }
     return w;
   },
 
@@ -230,7 +233,7 @@ const VEH_WORLD={
     const activeAcc=w.accidents.find(a=>a.segId===seg.id&&a.active);
     const trafficDelay=activeAcc?15:0;
 
-    // Velocidad efectiva afectada por modelo, superficie, motor, neumáticos y límite de vía
+    // "neumaticos" conserva la clave de las partidas guardadas; representa los estabilizadores de levitación.
     const mechFactor=Math.min(1,(u.components.motor/100)*0.6+(u.components.neumaticos/100)*0.4);
     const brakeFactor=u.components.frenos/100;
     const effSpeed=Math.max(12,Math.round(Math.min(spec.maxSpd,roadT.speedLimit*1.15)*surf.spd*mechFactor));
@@ -254,7 +257,7 @@ const VEH_WORLD={
     u.components.neumaticos=Math.max(5,+(u.components.neumaticos-distKm*0.6*surf.wear).toFixed(1));
     u.components.motor=Math.max(5,+(u.components.motor-distKm*0.35).toFixed(1));
     u.components.frenos=Math.max(5,+(u.components.frenos-distKm*0.4*(o.aggressive?1.6:1)).toFixed(1));
-    if(u.components.neumaticos<20&&!u.damages.includes('neumatico_pinchado'))u.damages.push('neumatico_pinchado');
+    if(u.components.neumaticos<20&&!u.damages.includes('emisor_desalineado'))u.damages.push('emisor_desalineado');
 
     // Tiempo y aprendizaje real de conducción en HUELLA
     const mins=Math.max(5,Math.round((distKm/effSpeed)*60)+trafficDelay);
@@ -488,7 +491,7 @@ const VEH_WORLD={
     const activeLogs=w.logistics.filter(l=>l.status==='en_ruta').length;
     const activeAcc=w.accidents.filter(a=>a.active).length;
     const purposeLabels={personal:'Personal',distribution:'Distribución',public_transport:'Transporte público',public_service:'Servicio público',ambient_traffic:'Tráfico ambiental',abandoned:'Abandonado',dealer_stock:'En venta'};
-    const fleetHtml=Object.values(w.units).map(u=>`<div style="font-size:11.5px">• <b>${esc(u.n)}</b> · ${esc(purposeLabels[u.purpose]||u.purpose)} · ${esc(u.company||u.owner)} · ${u.driverNpc?`Conduce ${esc(u.driverNpc)}`:u.owner==='Jugador'?'Lo conduces tú':'Sin conductor'}${u.routeId?` · Ruta ${esc(u.routeId)}`:''}</div>`).join('');
+    const fleetHtml=Object.values(w.units).map(u=>`<div style="font-size:11.5px">• <b>${esc(u.n)}</b> · ${esc(purposeLabels[u.purpose]||u.purpose)} · ${esc(u.company||u.owner)} · ${u.driverNpc?`Conduce ${esc(u.driverNpc)}`:u.owner==='Jugador'?'Lo conduces tú':'Sin conductor'}${u.routeId?` · Ruta ${esc(u.routeId)}`:''}${u.owner==='Jugador'?` · ⚡ Estabilizadores ${Math.round(u.components.neumaticos)}%`:''}</div>`).join('');
     const html=`<div class="card"><h4><span>🚘 Mundo Vehicular y Red Vial</span><span>⛽ x${w.fuelPrice}</span></h4>`
       +`<div class="kv"><div class="kvi"><small>Tus Vehículos</small><strong>${myUnits.length}</strong></div><div class="kvi"><small>Flota Isla</small><strong>${Object.keys(w.units).length} uds</strong></div><div class="kvi"><small>Logística</small><strong>${activeLogs} en ruta</strong></div><div class="kvi"><small>Accidentes</small><strong>${activeAcc} activos</strong></div></div></div>`
       +`<div class="card"><h4>🚚 Propósito y conductores de la flota</h4>${fleetHtml}</div>`
@@ -498,7 +501,7 @@ const VEH_WORLD={
       const u=myUnits[0];
       ops.push([`🚗 Conducir ${u.n} (${u.plate}) a Distrito Central`,()=>{toast(this.driveUnit(u.id,'ciudad').msg);this.openVehWorldDlg();return ''}]);
       ops.push([`⛽ Repostar ${u.n} (${Math.round(u.fuel)}/${u.fuelCap}L)`,()=>{toast(this.refuelUnit(u.id).msg);this.openVehWorldDlg();return ''}]);
-      ops.push([`🔧 Reparar ${u.n} en Taller`,()=>{toast(this.repairUnit(u.id,'wb_taller').msg);this.openVehWorldDlg();return ''}]);
+      ops.push([`⚡ Revisión integral y emisores · ${u.n}`,()=>{toast(this.repairUnit(u.id,'wb_taller').msg);this.openVehWorldDlg();return ''}]);
     }
     ops.push(['🛒 Comprar Sedán Familiar ($1850)',()=>{toast(this.buyVehicle('sedan').msg);this.openVehWorldDlg();return ''}]);
     ops.push(['🛒 Comprar Camioneta Pickup ($2600)',()=>{toast(this.buyVehicle('pickup').msg);this.openVehWorldDlg();return ''}]);

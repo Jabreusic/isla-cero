@@ -20,21 +20,46 @@
     return [center.x + x, y, center.z + z * dir];
   }
 
-  window.ISLA_MODEL_RENDER = function (key, center, bounds, orientation) {
+  window.ISLA_MODEL_RENDER = function (key, center, bounds, orientation, bodyColor, hoverLevel) {
     const model = getModel(key);
     if (!model || !model.parts || !model.parts.length) return false;
 
     const orient = orientation || { ax: 'z', dir: 1 };
     const scale = modelScale(model, bounds);
-    const localCameraX = orient.ax === 'x'
-      ? -(CZ0 - center.z) * (orient.dir < 0 ? -1 : 1)
-      : CX - center.x;
-    const localCameraZ = orient.ax === 'x'
-      ? (CX - center.x) * (orient.dir < 0 ? -1 : 1)
-      : (CZ0 - center.z) * (orient.dir < 0 ? -1 : 1);
-    const side = localCameraX >= 0 ? 'right' : 'left';
-    const end = localCameraZ >= 0 ? 'front' : 'back';
     const faces = [];
+    const camera = { x: CX, y: CH, z: CZ0 };
+    const color = value => value === '@body' ? (bodyColor || '#64748b')
+      : value === '@body-dark' ? sh(bodyColor || '#64748b', .72)
+      : value === '@body-light' ? sh(bodyColor || '#64748b', 1.16)
+      : model.hoverHeight && ['#5be7ef', '#2bbecf', '#b4fbff'].includes(value) ? sh(value, .25 + .75 * lift)
+      : value;
+    const lift = model.hoverHeight ? Math.max(0, Math.min(1, Number.isFinite(hoverLevel) ? hoverLevel : 1)) : 0;
+    const bottoms = model.hoverHeight ? model.parts.filter(part => part && part.position && part.size)
+      .map(part => (part.position.y - part.size.y / 2) * scale.y) : [];
+    const restOffset = bottoms.length ? Math.min(...bottoms) : 0;
+
+    if (model.hoverHeight) {
+      const footprint = (width, length) => [[-width,-length],[width,-length],
+        [width,length],[-width,length]].map(([x, z]) => {
+        const world = modelPoint(center, orient, x, .02, z);
+        return PJ(world[0], world[1], world[2]);
+      });
+      const groundPatch = (points, fill) => {
+        if (points.some(point => !point)) return;
+        ctx.beginPath();
+        ctx.moveTo(points[0][0], points[0][1]);
+        for (let i = 1; i < points.length; i++) ctx.lineTo(points[i][0], points[i][1]);
+        ctx.closePath();
+        ctx.fillStyle = fill;
+        ctx.fill();
+      };
+      ctx.save();
+      groundPatch(footprint(model.bounds.x * scale.x * .53,
+        model.bounds.z * scale.z * .51), 'rgba(9,24,35,.32)');
+      if (lift > .01) groundPatch(footprint(model.bounds.x * scale.x * .36,
+        model.bounds.z * scale.z * .38), `rgba(53,218,232,${(.21 * lift).toFixed(3)})`);
+      ctx.restore();
+    }
 
     for (const part of model.parts) {
       if (!part || !part.size || !part.position) continue;
@@ -42,37 +67,32 @@
       const hy = part.size.y * scale.y / 2;
       const hz = part.size.z * scale.z / 2;
       const px = part.position.x * scale.x;
-      const py = part.position.y * scale.y;
+      const py = part.position.y * scale.y - restOffset * (1 - lift);
       const pz = part.position.z * scale.z;
-      const point = (x, y, z) => {
-        const world = modelPoint(center, orient, px + x, py + y, pz + z);
-        return PJ(world[0], world[1], world[2]);
-      };
-      const selectedEnd = end === 'front' ? hz : -hz;
-      const selectedSide = side === 'right' ? hx : -hx;
-      const polygons = [
-        [end, [
-          point(-hx, -hy, selectedEnd), point(hx, -hy, selectedEnd),
-          point(hx, hy, selectedEnd), point(-hx, hy, selectedEnd)
-        ]],
-        [side, [
-          point(selectedSide, -hy, hz), point(selectedSide, -hy, -hz),
-          point(selectedSide, hy, -hz), point(selectedSide, hy, hz)
-        ]],
-        ['top', [
-          point(-hx, hy, hz), point(hx, hy, hz),
-          point(hx, hy, -hz), point(-hx, hy, -hz)
-        ]]
+      const localFaces = [
+        ['front', 0, 0, 1, [[-hx,-hy,hz],[hx,-hy,hz],[hx,hy,hz],[-hx,hy,hz]]],
+        ['back', 0, 0, -1, [[hx,-hy,-hz],[-hx,-hy,-hz],[-hx,hy,-hz],[hx,hy,-hz]]],
+        ['right', 1, 0, 0, [[hx,-hy,hz],[hx,-hy,-hz],[hx,hy,-hz],[hx,hy,hz]]],
+        ['left', -1, 0, 0, [[-hx,-hy,-hz],[-hx,-hy,hz],[-hx,hy,hz],[-hx,hy,-hz]]],
+        ['top', 0, 1, 0, [[-hx,hy,hz],[hx,hy,hz],[hx,hy,-hz],[-hx,hy,-hz]]],
+        ['bottom', 0, -1, 0, [[-hx,-hy,-hz],[hx,-hy,-hz],[hx,-hy,hz],[-hx,-hy,hz]]]
       ];
-      for (const [face, points] of polygons) {
+      for (const [face, nx, ny, nz, vertices] of localFaces) {
+        const faceCenter = modelPoint(center, orient, px + nx * hx, py + ny * hy, pz + nz * hz);
+        const normalPoint = modelPoint({ x: 0, z: 0 }, orient, nx, ny, nz);
+        const dot = normalPoint[0] * (camera.x - faceCenter[0]) +
+          ny * (camera.y - faceCenter[1]) + normalPoint[2] * (camera.z - faceCenter[2]);
+        if (dot <= .0001) continue;
+        const worldVertices = vertices.map(vertex => modelPoint(center, orient, px + vertex[0], py + vertex[1], pz + vertex[2]));
+        const points = worldVertices.map(vertex => PJ(vertex[0], vertex[1], vertex[2]));
         if (points.some(point => !point)) continue;
-        const direction = orient.dir < 0 ? -1 : 1;
-        const worldDepth = center.z + (orient.ax === 'x' ? -px * direction : pz * direction);
-        faces.push({ points, color: part.faces[face] || part.faces.front || '#94a3b8', worldDepth });
+        faces.push({ points, color: color(part.faces[face] || part.faces.front || '#94a3b8'),
+          worldDepth: worldVertices.reduce((sum, vertex) => sum + vertex[2], 0) / 4,
+          layer: part.layer || 0 });
       }
     }
 
-    faces.sort((a, b) => a.worldDepth - b.worldDepth);
+    faces.sort((a, b) => a.worldDepth - b.worldDepth || a.layer - b.layer);
     ctx.save();
     ctx.strokeStyle = OL;
     ctx.lineWidth = Math.max(1, F / Math.max(1, CZ0 - center.z) * .035);

@@ -1,0 +1,72 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+
+const source = readFileSync(new URL('../js/17-life-network.js', import.meta.url), 'utf8');
+
+function world(){
+  const S={d:1,t:720,met:{},rel:{},social:{allies:[],enemies:[],partner:''},life:{inited:1,profiles:{},knowledge:{},rels:{},memories:[],posts:[],newsPortal:[],chats:{},rumors:[],rep:{barrio:0,trabajo:0,comercio:0,amigos:0,digital:0},following:[],blocked:[]}};
+  let saves=0;
+  const ctx=vm.createContext({S,Math,console,NP:[],AM:[],DINFO:{barrio:{n:'Barrio Sur'}},distAt:()=> 'barrio',pp:n=>[n.x||0,n.z||0],clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),save:()=>{saves++}});
+  vm.runInContext(`${source}\nglobalThis.life=LIFE;`,ctx);
+  return {S,life:ctx.life,saves:()=>saves};
+}
+
+test('a hostile NPC keeps distance and does not advance discovery',()=>{
+  const {life,S}=world(),npc={n:'Vecina Carmen',L:{h:80,e:80,hp:90,social:80}};
+  life.adjustRel(npc.n,'Jugador',{aff:-35,trust:-30,resent:30});
+  const before=life.getKnowledge(npc.n).level;
+  assert.match(life.converse(npc,'general'),/mantener distancia|arreglar las cosas/);
+  assert.equal(life.getKnowledge(npc.n).level,before);
+  assert.equal(S.met[npc.n],undefined);
+});
+
+test('private secret requires trust even when discovery is complete',()=>{
+  const {life}=world(),npc={n:'Vecina Carmen',L:{h:80,e:80,hp:90,social:80}};
+  const kn=life.getKnowledge(npc.n);
+  kn.level=100;
+  life.adjustRel(npc.n,'Jugador',{trust:20,know:70});
+  for(let i=0;i<8;i++)assert.doesNotMatch(life.converse(npc),/Guarda copias de documentos/);
+  assert.equal(kn.revealed.includes('secret'),false);
+  life.adjustRel(npc.n,'Jugador',{trust:50});
+  assert.match(life.converse(npc),/Guarda copias de documentos|Mi meta es/);
+  for(let i=0;i<10&&!kn.revealed.includes('secret');i++)life.revealClue(npc.n,0,'conversación');
+  assert.equal(kn.revealed.includes('secret'),true);
+});
+
+test('listening responds to a real need and has a cooldown',()=>{
+  const {life,S}=world(),npc={n:'Yeyo, ambulante',L:{h:80,e:80,hp:90,social:12}};
+  const first=life.listen(npc);
+  assert.match(first,/casi no hablo con nadie/);
+  assert.equal(npc.L.social,20);
+  const trust=life.relSide(npc.n,'Jugador').trust;
+  assert.match(life.listen(npc),/Ya te conté/);
+  assert.equal(life.relSide(npc.n,'Jugador').trust,trust);
+  S.t+=121;
+  assert.match(life.listen(npc),/casi no hablo con nadie/);
+});
+
+test('conversation remembers recent replies across NPC instances',()=>{
+  const {life}=world();
+  const npc={n:'Yeyo, ambulante',L:{h:80,e:80,hp:90,social:80}};
+  const first=life.converse(npc,'comida');
+  const second=life.converse({...npc},'comida');
+  assert.notEqual(first,second);
+  assert.equal(life.getKnowledge(npc.n).lastReplies.comida.length,2);
+});
+
+test('chat shares only rumors the responding NPC knows',()=>{
+  const {life,S}=world();
+  const name='Yeyo, ambulante';
+  life.adjustRel(name,'Jugador',{trust:20});
+  S.life.rumors=[{currentText:'Un rumor reservado',knownBy:['Vecina Carmen']}];
+  const thread={name,id:'dm_yeyo',isGroup:false,msgs:[],pendingReply:{who:name,dueMin:0,topic:'chisme'}};
+  S.life.chats[thread.id]=thread;
+  life.processPendingReplies();
+  assert.doesNotMatch(thread.msgs.at(-1).text,/rumor reservado/);
+  S.life.rumors[0].knownBy.push(name);
+  thread.pendingReply={who:name,dueMin:0,topic:'chisme'};
+  life.processPendingReplies();
+  assert.match(thread.msgs.at(-1).text,/rumor reservado/);
+});

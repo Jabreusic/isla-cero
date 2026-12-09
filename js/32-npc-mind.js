@@ -191,6 +191,9 @@ var NPC_MIND={
       L.h=n.hambre;L.e=n.sueno;L.hp=n.salud;L.m=Number.isFinite(mind.money)?mind.money:L.m;
       L.thirst=n.sed;L.y=n.higiene;L.social=n.social;L.fun=n.entretenimiento;
       L.communication=n.comunicacion;L.comfort=n.temperatura;
+      L.clothesDirty=Number.isFinite(mind.clothes.dirty)?mind.clothes.dirty:0;
+      L.clothesDaysSame=Number.isFinite(mind.clothes.daysSame)?mind.clothes.daysSame:0;
+      L.clothesLastDay=mind.clothes.lastDay||S.d||1;
       L.ill=mind.illness||'';L.inj=mind.injury||'';
       L.illnessRest=mind.illnessRest||0;L.injuryRest=mind.injuryRest||0;
     }else if(!mind.liveInitialized){

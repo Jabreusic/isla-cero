@@ -35,10 +35,12 @@ const CRAFT_RECIPES=[
   {id:'t_dest',cat:'tool',n:'🔧 Destornillador artesanal',req:['chatarra','cable_cobre'],out:'destornillador',trade:'elec',learnAt:10,d:'Herramienta aislada para cajas eléctricas y cerraduras.'},
   {id:'t_ganz',cat:'tool',n:'🗝️ Ganzúa artesanal',req:['chatarra','chatarra'],out:'ganzua',trade:'mec',learnAt:10,d:'Para forzar cerraduras nocturnas y hurtos en sigilo.'},
   {id:'t_pbank',cat:'tool',n:'🔋 Powerbank casero',req:['bateria_celda','cable_cobre'],out:'powerbank',trade:'elec',learnAt:20,d:'Recarga +65% de batería a tu CERO-TEL.'},
+  {id:'t_emisores',cat:'tool',n:'⚡ Kit de calibración de emisores',req:['bateria_celda','cable_cobre','chatarra'],out:'parche',trade:'elec',learnAt:20,d:'Restaura 50% del sistema de levitación de una moto o carro.'},
   // Mods de vehículos
   {id:'v_turbo',cat:'veh',n:'🔥 Turbo Artesanal (+25% vel.)',req:['tubo_metal','chatarra','cable_cobre'],vehMod:'turbo',trade:'mec',learnAt:20,d:'Instala turbo casero en tu moto o carro.'},
   {id:'v_alarm',cat:'veh',n:'🚨 Alarma Antirrobo Casera',req:['bateria_celda','cable_cobre'],vehMod:'alarm',trade:'elec',learnAt:35,d:'Protege tu vehículo de robos nocturnos.'},
   {id:'v_armor',cat:'veh',n:'🛡️ Defensa Reforzada (-35% daño)',req:['tubo_metal','chatarra'],vehMod:'armor',trade:'mec',learnAt:35,d:'Refuerza el motor/chasis contra choques.'},
+  {id:'v_hovercore',cat:'veh',n:'⚡ Núcleo de levitación reforzado',req:['bateria_celda','cable_cobre','tubo_metal'],vehMod:'hoverCore',trade:'elec',learnAt:45,d:'Reduce 35% el desgaste de los emisores.'},
   // Armas básicas CQC
   {id:'w_tubo',cat:'weap',n:'🏏 Tubo de hierro (CQC +6)',req:['tubo_metal','cinta_aislante'],out:'tubo_arma',trade:'mec',learnAt:20,d:'Arma básica cuerpo a cuerpo (+6 daño).'},
   {id:'w_palo',cat:'weap',n:'🏏 Bate reforzado (CQC +8)',req:['chatarra','tubo_metal'],out:'palo_clavos',trade:'mec',learnAt:35,d:'Arma contundente de alto impacto (+8 daño).'},
@@ -202,5 +204,5 @@ function equipWeapon(id){
 function marketSuppliesDlg(kind){
   const list=kind==='food'?['platano','arroz','pollo','salami','huevo','cerveza','ron','cigarrillo','vape']:['chatarra','cable_cobre','bateria_celda','tubo_metal','cinta_aislante'];
   const title=kind==='food'?'🛒 Ingredientes, Bebidas y Tabaco/Vape':'🔩 Piezas de Crafteo y Materiales';
-  show({n:title,o:()=>list.map(id=>[`${ITEMS[id].n} — $${p(ITEMS[id].c)}`,()=>buyItem(id)])},`Compra ${kind==='food'?'ingredientes para cocinar en casa o bebidas/tabaco/vape':'piezas para fabricar herramientas, armas y mods de vehículo'}. Efectivo: $${S.m}`);
+  showStorefront(title,`Productos para ${kind==='food'?'cocinar y consumir':'fabricar herramientas y mejoras'}. Las compras van a tu mochila.`,list.map(id=>[`Comprar ${ITEMS[id].n} — $${p(ITEMS[id].c)}`,()=>buyItem(id)]));
 }

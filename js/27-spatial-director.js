@@ -1258,9 +1258,9 @@ const WSD={
           rooms:[{id:'bahia',name:'Bahía Mecánica',zone:'taller',x0:-6,x1:6,z0:-4,z1:4}],
           walls:[],
           items:[
-            {name:'Elevador Hidráulico',category:'taller',x:0,z:-1.2,w:3.2,d:2.0,h:2.4,interactDist:1.0},
+            {name:'Plataforma de calibración',category:'taller',x:0,z:-1.2,w:3.2,d:2.0,h:2.4,interactDist:1.0},
             {name:'Banco de Herramientas',category:'taller',x:-4.4,z:-2.8,w:2.2,d:0.9,h:1.0,interactDist:0.8},
-            {name:'Compresor Industrial',category:'taller',x:4.6,z:-2.9,w:1.2,d:0.9,h:1.2,interactDist:0.7},
+            {name:'Banco de bobinas y emisores',category:'taller',x:4.6,z:-2.9,w:1.2,d:0.9,h:1.2,interactDist:0.7},
             {name:'Estante Repuestos',category:'taller',x:-4.6,z:0.8,w:1.4,d:0.8,h:1.9,interactDist:0.7}
           ]
         }

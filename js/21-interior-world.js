@@ -296,7 +296,7 @@ const INTERIOR_ARCHETYPES={
       {id:'bahia_rep',n:'Bahía de Reparación Vehicular',x:0,z:4,w:11,d:8,zone:'repair'},
       {id:'maquinaria',n:'Zona de Compresor y Maquinaria',x:11,z:4,w:7,d:4,zone:'machinery'},
       {id:'recep_taller',n:'Recepción y Oficina',x:11,z:8,w:7,d:4,zone:'office'},
-      {id:'repuestos',n:'Almacén de Repuestos y Herramientas',x:0,z:0,w:12,d:4,zone:'storage'},
+      {id:'repuestos',n:'Almacén de Emisores y Herramientas',x:0,z:0,w:12,d:4,zone:'storage'},
       {id:'vestuario',n:'Vestuario y Lavado',x:12,z:0,w:6,d:4,zone:'staff'}
     ],
     walls:[{id:'w_rep',x1:12,z1:0,x2:12,z2:4,structural:false}],
@@ -307,7 +307,7 @@ const INTERIOR_ARCHETYPES={
     furniture:[
       {k:'bench',n:'Elevador y banco mecánico',room:'bahia_rep',x:4,z:7,func:'repair'},
       {k:'machine',n:'Compresor y balanceadora',room:'maquinaria',x:14,z:5,func:'machine'},
-      {k:'shelf',n:'Estantes de repuestos',room:'repuestos',x:4,z:1,func:'stock'},
+      {k:'shelf',n:'Estantes de emisores y bobinas',room:'repuestos',x:4,z:1,func:'stock'},
       {k:'desk',n:'Recepción de vehículos',room:'recep_taller',x:14,z:9,func:'admin'}
     ]
   },

@@ -74,7 +74,7 @@ function pawnDlg(){const t=pawnTier(),pct=[0,.55,.75,.95][t],tName=['','Novato (
     if(t>=2)ops.push([`🔓 Comprar Ganzúa $${p(35)}`,()=>buyItem('ganzua')]);
     if(t>=3)ops.push([`💻 Comprar USB Hackeador Cero-OS $${p(65)}`,()=>buyItem('usb')]);
     return ops}};
-  show(o,body,html)}
+  showStorefront('Casa de Empeño El Gato',`Nivel ${t} · ${Math.round(pct*100)}% del valor · Calle ${Math.round(S.hon.c)}. Compra equipo y vende artículos según tu reputación.`,o.o())}
 const CAM_IDS=['banco','consorcio','cafe','hotel','clinica','comisaria','gas2','casino','ayuntamiento'];
 function camActive(bId){const ub=UBOX.find(u=>u.bId===bId),dynCam=!!(S.eco&&S.eco.bizSec&&S.eco.bizSec[bId]&&S.eco.bizSec[bId].cam);return (CAM_IDS.includes(bId)||dynCam)&&!BLK&&tm>=camOff&&!(ub&&ub.cutUntil>tm)}
 function pickpocket(n){if(S.e<10)return 'Estás demasiado cansado para meter la mano sin temblar.';
@@ -598,40 +598,47 @@ function barberDlg(sub){const lk=S.look||{hs:'short',hc:'#1a1410',bd:'none',ac:'
     return [['✂️ Cambiar Peinado ($12)',()=>{barberDlg('hs');return ''}],['🎨 Cambiar Color de Pelo ($10)',()=>{barberDlg('hc');return ''}],['🧔 Perfilar Barba / Bigote ($8)',()=>{barberDlg('bd');return ''}],['🕶️ Lentes y Accesorios ($15)',()=>{barberDlg('ac');return ''}]]}};
   show(o,body,html)}
 const VEH_PAINTS=[['#e63946','Rojo Fuego'],['#3a86ff','Azul Eléctrico'],['#facc15','Amarillo Taxi'],['#10b981','Verde Esmeralda'],['#1e293b','Negro Mate'],['#f8fafc','Blanco Perla'],['#f97316','Naranja Caribe'],['#9333ea','Morado Neón']];
-function modVeh(k,kind,val,cost){if(!S[k])return `No tienes ${k==='car'?'carro':'moto'} propio.`;if(S.m<cost)return `Necesitas $${cost}.`;
-  const st=S.vs[k];if(kind==='turbo'&&st.turbo)return 'Ya tiene Motor Turbo instalado.';if(kind==='alarm'&&st.alarm)return 'Ya tiene Alarma Antirrobo instalada.';
+function modVeh(k,kind,val,cost){if(!S[k])return `No tienes ${k==='car'?'carro':'moto'} propio.`;
+  const st=S.vs[k];if(kind==='turbo'&&st.turbo)return 'Ya tiene Motor Turbo instalado.';if(kind==='alarm'&&st.alarm)return 'Ya tiene Alarma Antirrobo instalada.';if(kind==='hoverCore'&&st.hoverCore)return 'Ya tiene núcleo de levitación reforzado.';
+  if(S.m<cost)return `Necesitas $${cost}.`;
   S.m-=cost;if(kind==='col'){st.col=val;const v=VH.find(x=>x.t===k);if(v)v.c=val;return `🎨 Pintura aplicada a tu ${k==='car'?'carro':'moto'} (-$${cost}).`}
   if(kind==='turbo'){st.turbo=1;return `🔥 ¡Motor Turbo instalado en tu ${k==='car'?'carro':'moto'}! +25% velocidad y aceleración (-$${cost}).`}
   if(kind==='alarm'){st.alarm=1;return `🚨 Alarma Antirrobo instalada en tu ${k==='car'?'carro':'moto'} (-$${cost}). Protegido contra robos nocturnos.`}
+  if(kind==='hoverCore'){st.hoverCore=1;return `⚡ Núcleo de levitación reforzado en tu ${k==='car'?'carro':'moto'} (-$${cost}). Los emisores se desgastan 35% más lento.`}
   return ''}
 function vehModDlg(kSel){const k=kSel||ownKey()||(S.car?'car':S.moto?'moto':null);
   if(!k){show({n:'🎨 Taller de Pintura y Mejoras',o:()=>[]},'Necesitas comprar una moto o un carro primero para personalizarlo.');return}
-  const st=S.vs[k],pCost=k==='car'?75:40,tCost=k==='car'?290:180,aCost=k==='car'?140:95;
-  const body=`Taller de Pintura y Mejoras · ${k==='car'?'Sedán':'Moto'}\nColor actual: ${st.col||'#2b2d42'} · Motor Turbo: ${st.turbo?'✅ Instalado (+25% vel)':'⬜ No'} · Alarma Antirrobo: ${st.alarm?'✅ Activa':'⬜ No'}`;
+  const st=S.vs[k],pCost=k==='car'?75:40,tCost=k==='car'?290:180,aCost=k==='car'?140:95,hCost=k==='car'?180:120;
+  const body=`Taller de Pintura y Mejoras · ${k==='car'?'Sedán':'Moto'}\nColor actual: ${st.col||'#2b2d42'} · Motor Turbo: ${st.turbo?'✅ Instalado (+25% vel)':'⬜ No'} · Alarma Antirrobo: ${st.alarm?'✅ Activa':'⬜ No'} · Núcleo de levitación: ${st.hoverCore?'✅ Reforzado':'⬜ Estándar'}`;
   const html=`<div class="card"><h4><span>🎨 Personalización · ${k==='car'?'Tu Carro':'Tu Moto'}</span><span>💵 $${S.m}</span></h4><div class="kv">`
     +`<div class="kvi"><small>Color</small><strong><span style="color:${st.col||'#2b2d42'}">■</span> ${esc(st.col||'#2b2d42')}</strong></div>`
     +`<div class="kvi"><small>🔥 Turbo</small><strong>${st.turbo?'✅ +25% Vel':'$'+tCost}</strong></div>`
     +`<div class="kvi"><small>🚨 Alarma</small><strong>${st.alarm?'✅ Activa':'$'+aCost}</strong></div>`
+    +`<div class="kvi"><small>⚡ Levitación</small><strong>${st.hoverCore?'✅ Reforzada':'$'+hCost}</strong></div>`
     +`<div class="kvi"><small>Pintura</small><strong>$${pCost}</strong></div></div></div>`;
   const o={n:`🎨 Pintura y Mejoras · ${k==='car'?'Carro':'Moto'}`,o:()=>{const ops=[];
     if(S.moto&&S.car)ops.push([`Cambiar a ${k==='car'?'Moto':'Carro'}`,()=>{vehModDlg(k==='car'?'moto':'car');return ''}]);
     if(!st.turbo)ops.push([`🔥 Instalar Motor Turbo ($${tCost} · +25% velocidad)`,()=>{toast(modVeh(k,'turbo',1,tCost));vehModDlg(k);return ''}]);
     if(!st.alarm)ops.push([`🚨 Instalar Alarma Antirrobo ($${aCost} · protege tu vehículo)`,()=>{toast(modVeh(k,'alarm',1,aCost));vehModDlg(k);return ''}]);
+    if(!st.hoverCore)ops.push([`⚡ Núcleo de levitación reforzado ($${hCost} · -35% desgaste)`,()=>{toast(modVeh(k,'hoverCore',1,hCost));vehModDlg(k);return ''}]);
     if(typeof soundModDlg==='function')ops.push([`🔊 Equipo de Sonido / Chipeo (${typeof SOUND_LVLS!=='undefined'?SOUND_LVLS[st.sound||0].n:'Nivel '+(st.sound||0)})`,()=>{soundModDlg(k);return ''}]);
     VEH_PAINTS.forEach(([hex,nm])=>ops.push([`🎨 Pintar ${nm} ($${pCost})`,()=>{toast(modVeh(k,'col',hex,pCost));vehModDlg(k);return ''}]));
     return ops}};
   show(o,body,html)}
 function makeAlly(n){if(isAlly(n.n))return `${n.n} ya es tu pana/aliado.`;
   if(R(n.n)<35)return `Necesitas al menos 35 de confianza con ${n.n} (actual: ${R(n.n)}) para hacerte pana oficial.`;
+  if(typeof LIFE!=='undefined'){const side=LIFE.relSide(n.n,'Jugador');if(side.aff<25||side.trust<20||side.resent>=25)return `${n.n} todavía no confía lo suficiente en ti para hacerse aliado.`}
   S.social.allies.push(n.n);H('g',3);news(`${n.n} y tú ya son panas de confianza en Isla Cero.`);
   return `🤝 ¡${n.n} ahora es tu Pana / Aliado! Te dará 15% de descuento, te avisará de redadas policiales y te respaldará en peleas.`}
 function proposePartner(n){if(S.social.partner===n.n)return `${n.n} ya es tu pareja ❤️.`;
   if(R(n.n)<50)return `Necesitas al menos 50 de confianza con ${n.n} (actual: ${R(n.n)}) para proponerle ser pareja.`;
+  if(typeof LIFE!=='undefined'){const side=LIFE.relSide(n.n,'Jugador');if(side.aff<45||side.trust<35||side.resent>=20)return `${n.n} agradece que se lo digas, pero no siente la misma confianza para empezar una relación.`}
   S.social.partner=n.n;if(!S.social.allies.includes(n.n))S.social.allies.push(n.n);H('g',5);
   msg(n.n,'Me hace muy feliz caminar esta isla contigo ❤️. Cuando quieras salimos a tomar algo.');
   return `❤️ ¡${n.n} aceptó ser tu pareja! Ahora pueden salir en citas y cuentas con su apoyo incondicional.`}
 function dateNpc(n){if(S.m<15)return 'Una salida/cita cuesta $15 (café o cena frente al mar).';
   if(S.e<12)return 'Estás agotado para salir ahora.';
+  if(typeof LIFE!=='undefined'){const side=LIFE.relSide(n.n,'Jugador');if(side.aff<15||side.resent>=25)return `${n.n} prefiere no salir contigo por ahora.`}
   S.m-=15;S.e=Math.min(100,S.e+25);S.hp=Math.min(100,S.hp+15);addR(n.n,8);if(typeof LIFE!=='undefined')LIFE.onPlayerAction('date',n.n,`Saliste a compartir con ${n.n}.`);adv(60,'sleep');
   return S.social.partner===n.n?`❤️ Cita romántica con ${n.n} mirando el Caribe: +25 energía, +15 salud y +8 confianza.`:`🍻 Saliste a pasar el rato con ${n.n}: +25 energía, +15 salud y +8 confianza.`}
 function completeFavor(n){const fv=S.social&&S.social.favor;if(!fv||fv.who!==n.n)return 'No tienes ningún favor pendiente con esta persona.';

@@ -520,7 +520,7 @@
       $(`pos${inputAxis}`).value = shape ? shape.position[axis] : '';
       $(`size${inputAxis}`).value = shape ? shape.size[axis] : '';
     }
-    if (isPart && shape) $('faceColor').value = shape.faces[$('faceName').value] || '#64748b';
+    if (isPart && shape) $('faceColor').value = resolvedFaceColor(shape.faces[$('faceName').value]);
     for (const id of ['deletePart', 'deleteCollider']) $(id).disabled = !shape;
   }
 
@@ -607,12 +607,21 @@
     return { x: centerX + rx * scale, y: centerY - ry * scale, depth };
   }
 
-  function colorTint(color, amount) {
+  function resolvedFaceColor(color) {
+    const base = sampleFor(modelKey()).color || '#64748b';
+    if (color === '@body') return base;
+    if (color === '@body-dark') return colorTint(base, .72, true);
+    if (color === '@body-light') return colorTint(base, 1.16, true);
+    return /^#[0-9a-f]{6}$/i.test(color || '') ? color : '#64748b';
+  }
+
+  function colorTint(color, amount, hex) {
+    color = resolvedFaceColor(color);
     const value = parseInt(color.slice(1), 16);
     const r = Math.max(0, Math.min(255, ((value >> 16) & 255) * amount));
     const g = Math.max(0, Math.min(255, ((value >> 8) & 255) * amount));
     const b = Math.max(0, Math.min(255, (value & 255) * amount));
-    return `rgb(${r|0},${g|0},${b|0})`;
+    return hex ? `#${[r,g,b].map(value => (value|0).toString(16).padStart(2, '0')).join('')}` : `rgb(${r|0},${g|0},${b|0})`;
   }
 
   function boxFaces(shape, scale, centerX, centerY, collider) {
@@ -870,6 +879,7 @@
     const faces = [];
     for (const [partIndex, part] of currentModel.parts.entries()) {
       for (const face of boxFaces(part, scale, centerX, centerY, false)) {
+        if (!faceFacesCamera(face.name)) continue;
         if (face.points.some(point => !Number.isFinite(point.x) || !Number.isFinite(point.y))) continue;
         const averageDepth = face.points.reduce((sum, point) => sum + point.depth, 0) / 4;
         const tint = face.name === 'top' ? 1.14 : face.name === 'front' ? 1 : .78;

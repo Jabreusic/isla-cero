@@ -55,7 +55,7 @@ S.medical.history=Array.isArray(S.medical.history)?S.medical.history:[];
 const ITEMS={
   bidon:{n:'Bidón de gasolina',c:16,w:3.0,d:'+45% gasolina'},
   aceite:{n:'Cuarto de aceite',c:14,w:1.2,d:'+55% aceite al motor'},
-  parche:{n:'Kit de goma/parche',c:18,w:1.5,d:'+50% estado de ruedas'},
+  parche:{n:'Kit de calibración de emisores',c:18,w:.8,d:'+50% estado de levitación'},
   botiquin:{n:'Botiquín',c:22,w:1.2,d:'+45 salud, alivia golpe'},
   suero_oral:{n:'Suero oral',c:8,w:.5,medicine:1,d:'Hidrata y ayuda contra deshidratación, ameba e intoxicación'},
   antipiretico:{n:'Antipirético',c:12,w:.2,medicine:1,d:'Reduce fiebre tropical y gripe leve'},
@@ -65,7 +65,7 @@ const ITEMS={
   posima_energia:{n:'Pócima de energía tropical',c:34,w:.35,medicine:1,d:'Recupera energía y mejora resistencia durante 2 días'},
   posima_inmunidad:{n:'Pócima inmunológica',c:42,w:.35,medicine:1,d:'Reduce temporalmente el riesgo de padecimientos durante 3 días'},
   posima_nutricion:{n:'Pócima nutricional',c:30,w:.35,medicine:1,d:'Comida y bebida recuperan más durante 2 días'},
-  agua:{n:'Agua fría',c:1.5,w:.5,food:1,h:10,e:8,perish:0,d:'+10 hambre, +8 energía'},
+  agua:{n:'Agua fría',c:1.5,w:.5,food:1,drink:1,h:10,e:8,perish:0,d:'Bebida que recupera sed y energía; puedes beberla o guardarla'},
   funda_agua:{n:'Funda de agua potable',c:1,w:.25,food:1,drink:1,potable:1,h:4,e:3,perish:0,d:'Agua potable sellada de 500 ml'},
   botella_agua:{n:'Botella de agua potable',c:2,w:.6,food:1,drink:1,potable:1,h:8,e:5,perish:0,d:'Botella potable reutilizable de 600 ml'},
   cubeta_agua:{n:'Cubeta de agua no potable',c:3,w:10.5,container:1,potable:0,d:'10 L para limpieza y lavado. Beberla puede causar ameba.'},
@@ -78,9 +78,29 @@ const ITEMS={
   mangu:{n:'Mangú con salami',c:3.5,w:.6,food:1,h:45,e:8,perish:1,d:'+45 hambre (perecedero)'},
   plato_criollo:{n:'Comida criolla',c:5,w:.7,food:1,h:55,e:10,perish:1,d:'+55 hambre (perecedero)'},
   pescado:{n:'Pescado con tostones',c:22,w:.8,food:1,h:65,e:10,perish:1,d:'+65 hambre (perecedero)'},
-  coco:{n:'Coco frío',c:8,w:.6,food:1,h:18,e:18,perish:1,d:'+18 hambre, +18 energía'},
-  refresco:{n:'Refresco frío',c:1.5,w:.5,food:1,h:15,e:8,perish:0,d:'+15 hambre, +8 energía'},
-  cafe_taza:{n:'Café cargado',c:1.5,w:.3,food:1,h:4,e:25,perish:0,d:'+25 energía'},
+  coco:{n:'Coco frío',c:8,w:.6,food:1,drink:1,h:18,e:18,perish:1,d:'+18 hambre, +18 energía'},
+  coco_fresco:{n:'Agua de coco fresca',c:4,w:.6,food:1,drink:1,h:18,e:15,perish:1,d:'+18 hambre, +15 energía'},
+  refresco:{n:'Refresco frío',c:1.5,w:.5,food:1,drink:1,h:15,e:8,perish:0,d:'+15 hambre, +8 energía'},
+  cafe_taza:{n:'Café cargado',c:1.5,w:.3,food:1,drink:1,h:4,e:25,perish:0,d:'+25 energía'},
+  cafe_especialidad:{n:'Café de especialidad',c:22,w:.3,food:1,drink:1,h:4,e:40,perish:0,d:'+40 energía'},
+  cafe_valle:{n:'Café de Valle Verde',c:6,w:.3,food:1,drink:1,h:4,e:28,perish:0,d:'+28 energía'},
+  cafe_carretera:{n:'Café de carretera',c:5,w:.3,food:1,drink:1,h:4,e:22,perish:0,d:'+22 energía'},
+  cafe_camionero:{n:'Café camionero',c:4,w:.3,food:1,drink:1,h:4,e:28,perish:0,d:'+28 energía'},
+  cafe_espeso:{n:'Café espeso',c:4,w:.3,food:1,drink:1,h:4,e:26,perish:0,d:'+26 energía'},
+  cafe_expresso:{n:'Café expreso',c:8,w:.3,food:1,drink:1,h:4,e:26,perish:0,d:'+26 energía'},
+  empanada_casera:{n:'Empanada casera',c:5,w:.25,food:1,h:24,e:4,perish:1,d:'+24 hambre (perecedera)'},
+  empanada_horneada:{n:'Empanada recién horneada',c:4,w:.25,food:1,h:22,e:4,perish:1,d:'+22 hambre (perecedera)'},
+  almuerzo_ejecutivo:{n:'Almuerzo ejecutivo',c:38,w:.8,food:1,h:80,e:10,hp:20,perish:1,d:'+80 hambre, +20 salud (perecedero)'},
+  almuerzo_dia:{n:'Almuerzo del día',c:18,w:.8,food:1,h:60,e:10,perish:1,d:'+60 hambre (perecedero)'},
+  plato_obrero:{n:'Plato obrero',c:9,w:.8,food:1,h:48,e:8,perish:1,d:'+48 hambre (perecedero)'},
+  plato_obrero_sur:{n:'Plato Obrero del Sur',c:8,w:.8,food:1,h:52,e:8,perish:1,d:'+52 hambre (perecedero)'},
+  plato_dia:{n:'Plato del día',c:12,w:.8,food:1,h:50,e:8,perish:1,d:'+50 hambre (perecedero)'},
+  comida_carretera:{n:'Comida de carretera',c:11,w:.8,food:1,h:55,e:8,perish:1,d:'+55 hambre (perecedera)'},
+  helado_tropical:{n:'Helado tropical',c:6,w:.35,food:1,h:20,e:15,perish:1,d:'+20 hambre, +15 energía (perecedero)'},
+  coctel_tropical:{n:'Cóctel tropical',c:24,w:.5,food:1,drink:1,h:30,e:25,perish:0,d:'+30 hambre, +25 energía'},
+  coctel_neon:{n:'Cóctel Neón VIP',c:24,w:.5,vice:'alc',drunk:26,dep:9,e:30,hp:0,d:'+30 energía, contiene alcohol'},
+  cerveza_bar:{n:'Cerveza fría de barra',c:9,w:.5,vice:'alc',drunk:22,dep:8,e:18,hp:0,d:'+18 energía, contiene alcohol'},
+  ron_bar:{n:'Trago de ron',c:15,w:.5,vice:'alc',drunk:38,dep:12,e:25,hp:0,d:'+25 energía, contiene alcohol'},
   destornillador:{n:'Destornillador aislado',c:18,w:.4,tool:1,d:'Abre cajas eléctricas y fuerza cerraduras'},
   alicate:{n:'Alicate electricista',c:28,w:.5,tool:1,d:'Herramienta segura para manipular breakers y cables'},
   llave_inglesa:{n:'Llave inglesa',c:34,w:1.1,tool:1,d:'Reparación de emergencia de motor (+28%) en carretera'},
@@ -182,10 +202,10 @@ function eatFood(id,arr){const list=arr||S.inv,i=list.indexOf(id),it=ITEMS[id];i
   list.splice(i,1);const fr=it.perish?(S.foodFresh[id]!==undefined?S.foodFresh[id]:100):100;
   if(fr<=15){addMedicalAilment('intoxicacion_alimentaria',55,'alimento vencido');S.h=Math.min(100,S.h+Math.round((it.h||10)*.3));return `🤢 Comiste ${it.n} dañado (${Math.round(fr)}% frescura). Te dio intoxicación alimentaria.`}
   const nutrition=typeof HUELLA!=='undefined'?HUELLA.bonuses().nutrition:1;
-  const mult=fr<50?.65:1;S.h=Math.min(100,S.h+Math.round((it.h||0)*mult*nutrition));S.e=Math.min(100,S.e+Math.round((it.e||0)*mult*nutrition));
-  const isDrink=/agua|refresco|coco|cafe|café|jugo|leche|te|té|batida/i.test(id);if(isDrink)S.thirst=Math.min(100,(S.thirst||0)+30);
-  if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,/agua|refresco|coco|cafe|jugo|leche|te|batida/i.test(id)?'drink':'eat',2.6);
-  return `🍽️ Consumiste ${it.n} (${it.h?`+${Math.round(it.h*mult)} hambre`:''}${it.e?` +${Math.round(it.e*mult)} energía`:''}${isDrink?' +30 sed':''}${fr<50?' · algo pasado':''}).`}
+  const mult=fr<50?.65:1;S.h=Math.min(100,S.h+Math.round((it.h||0)*mult*nutrition));S.e=Math.min(100,S.e+Math.round((it.e||0)*mult*nutrition));if(it.hp)S.hp=Math.min(100,(S.hp||0)+Math.round(it.hp*mult));
+  const isDrink=!!it.drink||/agua|refresco|coco|cafe|café|jugo|leche|te|té|batida/i.test(id);if(isDrink)S.thirst=Math.min(100,(S.thirst||0)+30);
+  if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,isDrink?'drink':'eat',2.6);
+  return `🍽️ Consumiste ${it.n} (${it.h?`+${Math.round(it.h*mult)} hambre`:''}${it.e?` +${Math.round(it.e*mult)} energía`:''}${it.hp?` +${Math.round(it.hp*mult)} salud`:''}${isDrink?' +30 sed':''}${fr<50?' · algo pasado':''}).`}
 function ensureWaterState(){
   if(!S.water||typeof S.water!=='object')S.water=defaultWater();
   S.water.containers=Object.assign(defaultWater().containers,S.water.containers||{});
@@ -588,7 +608,7 @@ function invAction(act,arg,cat){
     else if(id==='funda_agua'||id==='botella_agua'||id==='agua'){if(id==='agua')toast(eatFood(id,S.inv));else toast(disposableWaterBottle(id))}
     else if(id==='powerbank'){const i=S.inv.indexOf(id);if(i>=0){S.inv.splice(i,1);S.phone.bat=Math.min(100,(S.phone.bat||0)+65);toast(`🔋 Batería recargada al ${Math.round(S.phone.bat)}%.`)}}
     else if(id==='botiquin'){const i=S.inv.indexOf(id);if(i>=0){S.inv.splice(i,1);S.hp=Math.min(100,S.hp+45);ensureMedical();['rasguno','hematoma','golpe'].forEach(k=>removeMedicalAilment(k));toast('🩹 Usaste el botiquín (+45 salud, aliviaste lesiones menores).')}}
-    else if(it.food){toast(eatFood(id,S.inv));if(typeof anm==='function')anm(pl,/agua|refresco|cafe|jugo|coco|leche|cerveza|ron/i.test(id)?'drink':'eat',1.8)}
+    else if(it.food){toast(eatFood(id,S.inv));if(typeof anm==='function')anm(pl,it.drink||/agua|refresco|cafe|jugo|coco|leche|cerveza|ron/i.test(id)?'drink':'eat',1.8)}
     else if(it.vice){toast(useVice(id));if(typeof anm==='function')anm(pl,/cig|vape|tabaco|puro/i.test(id)?'smoke':'drink',2.0)}
     else if(it.weap){toast(equipWeapon(S.weapon===id?'':id));if(typeof anm==='function')anm(pl,'wave',.9)}
     else if(id==='pasamontanas'){toast(toggleMask())}
@@ -614,7 +634,7 @@ function invDlg(cat){
   const vTxt=`Alcohol: ${Math.round(vc.drunk||0)}% · Nicotina: ${Math.round(vc.nic||0)}%${vc.craving>=50?' · ⚠️ Ansiedad':''}`;
   const counts={};S.inv.forEach(id=>{counts[id]=(counts[id]||0)+1});
   const catCounts={food:0,equip:0,parts:0,misc:0};
-  const isDrink=id=>/agua|refresco|coco|cafe|café|jugo|leche|te|té|batida/i.test(id);
+  const isDrink=id=>!!(ITEMS[id]&&ITEMS[id].drink)||/agua|refresco|coco|cafe|café|jugo|leche|te|té|batida/i.test(id);
   const itemIcon=(id,it)=>{
     if(it.food)return isDrink(id)?'🥤':'🍽️';
     if(it.vice)return /cig|vape|tabaco|puro/i.test(id)?'🚬':'🍺';

@@ -1,0 +1,65 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const city=fs.readFileSync(path.join(root,'js/05-city.js'),'utf8');
+const main=fs.readFileSync(path.join(root,'js/08-main.js'),'utf8');
+const extract=(source,start,end)=>source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));
+const scope={TR:[],VH:[],riding:null,pl:{x:500,z:500},tm:0,Math,
+  vehicleFootprint(v,x=v.x,z=v.z,pad=0){const hx=(v.ax==='z'?v.wd:v.len)/2+pad,hz=(v.ax==='z'?v.len:v.wd)/2+pad;return{hx,hz,x0:x-hx,x1:x+hx,z0:z-hz,z1:z+hz}},
+  vehiclesOverlapAt(a,ax,az,b,bx=b.x,bz=b.z,pad=0){const A=scope.vehicleFootprint(a,ax,az,pad/2),B=scope.vehicleFootprint(b,bx,bz,pad/2);return A.x0<B.x1&&A.x1>B.x0&&A.z0<B.z1&&A.z1>B.z0}
+};
+vm.createContext(scope);
+vm.runInContext(extract(city,'function trafficLaneOffset(v','// Busca un hueco libre'),scope);
+vm.runInContext(extract(city,'function addTrafficVehicle(v)','[[0,1,-108,36]'),scope);
+vm.runInContext(extract(main,'function trafficClearance(v,vehicles)','function recoverVehicleOverlap'),scope);
+
+const car=(pos,dir=1)=>({ax:'z',dir,t:'car',laneC:0,off:dir*1.2,pos,x:dir*1.2,z:pos,mn:-50,mx:50,len:3.8,wd:1.7,v:0,st:'drive'});
+
+test('los vehículos nuevos guardan distancia aun si solicitan el mismo punto',()=>{
+  const a=car(0),b=car(0),c=car(0);
+  assert.equal(scope.addTrafficVehicle(a),true);
+  assert.equal(scope.addTrafficVehicle(b),true);
+  assert.equal(scope.addTrafficVehicle(c),true);
+  for(const first of scope.TR)for(const second of scope.TR){
+    if(first===second)continue;
+    assert.ok(Math.abs(first.z-second.z)>=first.len/2+second.len/2+3.2-1e-9);
+  }
+});
+
+test('el seguimiento reconoce al líder más próximo y permite el carril opuesto',()=>{
+  const follower=car(0),leader=car(12),opposite=car(3,-1);
+  const info=scope.trafficClearance(follower,[follower,leader,opposite]);
+  assert.equal(info.leader,leader);
+  assert.ok(Math.abs(info.gap-(12-follower.len/2-leader.len/2))<1e-9);
+});
+
+test('dos autobuses de frente caben en los carriles y la roja los detiene antes del cruce',()=>{
+  const a={...car(-12),t:'bus',len:7,wd:2.3};
+  const b={...car(-8,-1),t:'bus',len:7,wd:2.3};
+  a.off=a.x=scope.trafficLaneOffset(a);
+  b.off=b.x=scope.trafficLaneOffset(b);
+  assert.equal(scope.trafficClearance(a,[a,b]).leader,null);
+  const stop=scope.trafficSignalStopGap(a,0);
+  assert.ok(stop>0);
+  assert.ok(a.pos+stop+a.len/2<=-3.7+1e-9);
+  a.pos=-6;
+  assert.ok(scope.trafficSignalStopGap(a,0)<0);
+});
+
+test('un autobús atascado se aparta despacio y respeta a los peatones',()=>{
+  const a={...car(-12),t:'bus',len:7,wd:2.3,wait:2};
+  const b={...car(-8,-1),t:'bus',len:7,wd:2.3};
+  a.off=a.x=1.2;b.off=b.x=-1.2;
+  const before=a.off;
+  scope.trafficShoulderStep(a,[a,b],[],.1);
+  assert.ok(a.off>before&&a.off<before+.1);
+  const pedestrian={x:a.off+.05,z:a.z};
+  const clearOff=a.off;
+  scope.trafficShoulderStep(a,[a,b],[pedestrian],.1);
+  assert.equal(a.off,clearOff);
+});

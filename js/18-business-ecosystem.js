@@ -175,7 +175,7 @@ const BIZ_CATALOG={
 
   // D. Automoción
   taller_mec:{
-    id:'taller_mec',cat:'D',n:'Taller Mecánico / Gomera',ic:'🔧',startupCost:1400,rentDay:22,spaceInit:26,powerInit:5800,
+    id:'taller_mec',cat:'D',n:'Taller de Levitación y Mecánica',ic:'🔧',startupCost:1400,rentDay:22,spaceInit:26,powerInit:5800,
     basePrice:35,quality:75,supplier:'dist_auto',needsServed:['auto_serv','herramientas'],evolvesTo:'repuestos',
     rolesNeeded:['tecnico','ayudante','encargado'],
     reqEquip:['herramientas_pro','compresor','almacen_basico','extintores','caja_reg'],

@@ -30,6 +30,11 @@ test('NPC laundry needs water, power and payment before cleaning persisted cloth
   const mind = runInContext(`${mindSource}\nNPC_MIND`, context);
   mind.getMind = () => mindState;
   mind.remember = () => {};
+  mindState.liveInitialized = 1;
+  mindState.needs = { hambre: 70, sed: 70, sueno: 70, higiene: 70, salud: 90, temperatura: 70, entretenimiento: 70, comunicacion: 70, social: 70 };
+  npc.L.clothesDirty = 0;
+  mind.syncLiveNpc(npc, true);
+  assert.equal(npc.L.clothesDirty, 91);
   assert.equal(mind.decideAndAct('Eva', npc, { forceNeed: 'ropa' }).ok, false);
   water = true; power = false;
   assert.equal(mind.decideAndAct('Eva', npc, { forceNeed: 'ropa' }).ok, false);

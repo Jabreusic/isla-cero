@@ -46,7 +46,7 @@ const EDU_QUESTIONS={
   ],
   mec:[
     {q:'Si el motor pierde presión de aceite mientras conduces, ¿qué ocurre primero?',opts:['Aumenta la gasolina','Recalentamiento y riesgo de fundir el motor','Mejora el frenado'],ok:1},
-    {q:'¿Qué síntoma indica desgaste severo en las gomas de un vehículo?',opts:['Pérdida de agarre y mayor distancia de frenado','Mejor sonido en el capó','Más carga en batería'],ok:0},
+    {q:'¿Qué síntoma indica desgaste severo en los emisores de un vehículo levitante?',opts:['Campo inestable, vibración y mayor distancia de frenado','Mejor sonido en el capó','Más carga en batería'],ok:0},
     {q:'Antes de cambiar bujías o correas en un carro caliente, ¿qué debes hacer?',opts:['Acelerar a fondo','Apagar y dejar enfriar el motor con seguridad','Echar agua fría al bloque'],ok:1}
   ],
   elec:[

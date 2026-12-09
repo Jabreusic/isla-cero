@@ -252,7 +252,7 @@ const PHYS={
   },
 
   canModifyVehicle(vehType,modId,atWorkshop){
-    const majorMods=['turbo','alarm','suspension','pintura','motor','transmision'];
+    const majorMods=['turbo','alarm','hoverCore','suspension','pintura','motor','transmision'];
     const minorMods=['parche','aceite','bidon'];
     if(!S[vehType])return {ok:false,msg:`No eres propietario de ${vehType==='car'?'un carro':'una moto'}.`};
     if(majorMods.includes(modId)&&!atWorkshop){

@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createContext,runInContext} from 'node:vm';
+import test from 'node:test';
+
+const state=readFileSync(new URL('../js/01-state.js',import.meta.url),'utf8');
+const world=readFileSync(new URL('../js/02-world.js',import.meta.url),'utf8');
+const store=readFileSync(new URL('../js/53-storefront.js',import.meta.url),'utf8');
+const life=readFileSync(new URL('../js/14-life-craft.js',import.meta.url),'utf8');
+const items=state.slice(state.indexOf('const ITEMS={'),state.indexOf('const APPLIANCES=',state.indexOf('const ITEMS={')));
+const eat=state.slice(state.indexOf('function eatFood('),state.indexOf('function ensureWaterState(',state.indexOf('function eatFood(')));
+const buy=world.slice(world.indexOf('function buyItemAtPrice('),world.indexOf('function buyDrinkHere(',world.indexOf('function buyItemAtPrice(')));
+const helpers=store.slice(store.indexOf('function storeSection('),store.indexOf('function openStorefront('));
+const vice=life.slice(life.indexOf('function useVice('),life.indexOf('let _viceMsgCd=',life.indexOf('function useVice(')));
+
+function makeContext(){
+  const S={m:100,h:20,e:20,hp:50,thirst:20,inv:[],foodFresh:{},vices:{drunk:0,nic:0,alc:0,craving:0}};
+  const context=createContext({S,Math,pl:{},anm:()=>{},addItem:id=>{if(S.inv.length>=4)return 'Sin espacio';S.inv.push(id);S.foodFresh[id]=100;return ''}});
+  runInContext(`${items}\n${eat}\n${buy}\n${helpers}\n${vice}`,context);
+  return {S,context};
+}
+
+test('un café comprado para guardar recupera energía y sed al beberlo más tarde',()=>{
+  const {S,context}=makeContext();
+  const actions=runInContext("storeConsumableActions(storeEntries([['Café de especialidad $22',()=>{}]],'compras')[0],{})",context);
+  assert.deepEqual(Array.from(actions,a=>a.label),['Beber aquí','Comprar y guardar']);
+  assert.match(actions[1].run(),/Compraste/);
+  assert.equal(S.m,78);
+  assert.deepEqual(S.inv,['cafe_especialidad']);
+  assert.equal(S.e,20);
+  runInContext("eatFood('cafe_especialidad',S.inv)",context);
+  assert.equal(S.e,60);
+  assert.equal(S.thirst,50);
+  assert.equal(S.inv.length,0);
+});
+
+test('la bebida de bar se guarda y conserva su efecto al usarla después',()=>{
+  const {S,context}=makeContext();
+  const actions=runInContext("storeConsumableActions(storeEntries([['Cerveza Fría en barra $9',()=>{}]],'compras')[0],{})",context);
+  assert.deepEqual(Array.from(actions,a=>a.label),['Consumir aquí','Comprar y guardar']);
+  actions[1].run();
+  assert.equal(S.m,91);
+  assert.deepEqual(S.inv,['cerveza_bar']);
+  runInContext("useVice('cerveza_bar')",context);
+  assert.equal(S.vices.drunk,22);
+  assert.equal(S.inv.length,0);
+});
+
+test('el almuerzo ejecutivo guardado conserva su mejora de salud',()=>{
+  const {S,context}=makeContext();
+  const actions=runInContext("storeConsumableActions(storeEntries([['Almuerzo ejecutivo $38',()=>{}]],'compras')[0],{})",context);
+  actions.find(action=>action.label==='Comprar y guardar').run();
+  assert.equal(S.hp,50);
+  runInContext("eatFood('almuerzo_ejecutivo',S.inv)",context);
+  assert.equal(S.hp,70);
+  assert.equal(S.h,100);
+});
+
+test('sin espacio no se cobra el producto para guardar',()=>{
+  const {S,context}=makeContext();
+  S.inv.push('agua','agua','agua','agua');
+  const result=runInContext("buyItemAtPrice('helado_tropical',6)",context);
+  assert.equal(result,'Sin espacio');
+  assert.equal(S.m,100);
+});
+
+test('comidas y bebidas de los locales se vinculan a objetos de inventario',()=>{
+  const {context}=makeContext();
+  const examples=[
+    ['Fritura $2','fritura'],['Almuerzo ejecutivo $38','almuerzo_ejecutivo'],
+    ['Plato Obrero del Sur $8','plato_obrero_sur'],['Comida de carretera $11','comida_carretera'],
+    ['Pescado fresco con tostones $18','pescado'],['Empanada / merienda $5','empanada_horneada'],
+    ['Café de Valle Verde $6','cafe_valle'],['Café expreso $8','cafe_expresso'],
+    ['Agua de coco fresca $4','coco_fresco'],['Helado tropical $6','helado_tropical'],
+    ['Cóctel Neón VIP $24','coctel_neon'],['Trago de Ron $15','ron_bar']
+  ];
+  for(const [label,id] of examples)assert.equal(runInContext(`storeProductKey(${JSON.stringify(label)})`,context),id,label);
+});

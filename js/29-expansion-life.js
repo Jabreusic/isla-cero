@@ -286,7 +286,7 @@ var EXP_LIFE={
       int:{fl:'tile',wc:'#f0fdf4',dw:2.2,st:[
         {k:'counter',n:'Caja Lomas Express',seller:'Don Ramiro, gerente',i:'Alimentos frescos, suministros, recargas y turnos de cajero.',x:-72,z:-13.4,w:3.8,d:.9,h:1.05,c:'#15803d',sol:1,o:()=>[
           ...EXP_LIFE.problemOptsFor('super_lomas'),
-          [`🥗 Comida fresca para llevar $${p(14)} (al inventario)`,()=>buyItem('plato_criollo')],
+          [`🥗 Comida fresca para llevar $${p(14)} (al inventario)`,()=>buyItemAtPrice('plato_criollo',p(14))],
           [`🥪 Empanada / merienda $${p(5)} (+22 hambre)`,()=>buy(5,'h',22,'Merienda recién hecha en Lomas Express.')],
           ['🛒 Comprar ingredientes de cocina y bebidas',()=>{marketSuppliesDlg('food');return ''}],
           [`🧴 Detergente líquido $${p(11)}`,()=>buyItem('detergente')],
@@ -295,8 +295,8 @@ var EXP_LIFE={
           ...(!S.task?[['📦 Hacer envío regional desde Lomas',()=>EXP_LIFE.startRegionalRun('Supermercado Lomas Express','lomas_oeste')]]:[])
         ]},
         {k:'fridge',n:'Góndola Refrigerada',i:'Bebidas frías y lácteos.',x:-68.6,z:-13.6,w:1.2,d:.9,h:2.0,c:'#bae6fd',sol:1,o:()=>[
-          [`Agua fría $${p(2)} (+8 hambre)`,()=>buy(2,'h',8,'Agua bien fría de Lomas Express.')],
-          [`🥡 Llevar Agua fría $${p(3)}`,()=>buyItem('agua')]
+          [`Beber agua fría aquí $${p(2)} (+35 sed)`,()=>buyDrinkHere('agua',p(2))],
+          [`🥡 Llevar Agua fría $${p(3)}`,()=>buyItemAtPrice('agua',p(3))]
         ]}
       ]}
     });
@@ -354,7 +354,7 @@ var EXP_LIFE={
       int:{fl:'wood',wc:'#ecfccb',dw:2.2,st:[
         {k:'counter',n:'Puesto Agrícola Don Tobías',seller:'Don Tobías, agricultor',i:'Compra directa al productor a precio de finca y turnos de cosecha.',x:-72,z:-67.4,w:3.8,d:.9,h:1.05,c:'#4d7c0f',sol:1,o:()=>[
           ...EXP_LIFE.problemOptsFor('finca_valle'),
-          [`☕ Comprar Café artesanal precio finca $${p(12)} (vende a $34–$46 en Ciudad/Hotel)`,()=>buyItem('cafe_grano')],
+          [`☕ Comprar Café artesanal precio finca $${p(12)} (vende a $34–$46 en Ciudad/Hotel)`,()=>buyItemAtPrice('cafe_grano',p(12))],
           [`🥥 Agua de coco fresca $${p(4)} (+18 hambre, +15 energía)`,()=>{const r=buy(4,'h',18,'Coco recién tumbado de la palma.');if(r.startsWith('Coco'))S.e=Math.min(100,S.e+15);return r}],
           ['🛒 Comprar ingredientes frescos de campo',()=>{marketSuppliesDlg('food');return ''}],
           ['🌾 Turno de Cosecha Agrícola 4h (+$46)',()=>EXP_LIFE.shiftWork('Finca Don Tobías',46,20,240,'const','g',3)],
@@ -544,13 +544,14 @@ var EXP_LIFE={
     this.addBuilding({
       id:'taller_sur',district:'parque_ind_sur',cat:'industrial',sty:'puerto',ownerNpc:'Maestro Tito',
       x:64,z:94,w:9.5,d:6,h:4.8,col:'#334155',name:'Taller Pesado y Grúas del Sur',
-      info:'Mecánica avanzada, modificaciones de vehículos, soldadura y banco de herramientas.',
+      info:'Diagnóstico de levitación, emisores, mecánica avanzada, soldadura y repuestos.',
       int:{fl:'cement',wc:'#e2e8f0',dw:3.0,st:[
         {k:'bench',n:'Banco Mecánico Pesado',seller:'Maestro Tito',i:'Modificaciones, fabricación de herramientas y turnos de mecánica.',x:62.5,z:92.5,w:3.6,d:1.0,h:1.05,c:'#1e293b',sol:1,o:()=>[
           ['🔧 Turno Mecánico Industrial 4h (+$58)',()=>EXP_LIFE.shiftWork('Taller Pesado del Sur',58,20,240,'mec','m',3)],
           ['🚗 Modificaciones de Vehículo (Estación Taller)',()=>{craftDlg('veh','taller_mecanico');return ''}],
           ['🛠️ Banco de Fabricación (Herramientas / CQC)',()=>{craftDlg('tool','taller_mecanico');return ''}],
-          ...(S.moto||S.car?[['🎨 Pintura, Turbo y Alarma',()=>{vehModDlg();return ''}],['🔧 Reparar motor $22 (100%)',()=>fixVeh('eng',22,'Motor reconstruido en Taller Pesado del Sur.')]]:[])
+          ...(S.moto||S.car?[['🎨 Pintura, turbo y levitación',()=>{vehModDlg();return ''}],...workshopServiceOptions({eng:22,tir:19},'Taller Pesado del Sur')]:[]),
+          [`⚡ Kit de calibración $${p(18)}`,()=>buyItem('parche')]
         ]},
         {k:'pump',n:'Surtidor Industrial Sur',i:'Combustible al por mayor para el sur.',x:67.0,z:92.8,w:1.2,d:1.0,h:1.8,c:'#dc2626',sol:1,o:()=>[
           [`⛽ Gasolina moto al por mayor $${p(9)} (+60)`,()=>fuelBulk('fuel',9,60)],
@@ -790,7 +791,7 @@ var EXP_LIFE={
         const dir=(j%2===0)?1:-1;
         const mo=t==='moto';
         const pos=ln.mn+20+j*Math.floor((ln.mx-ln.mn-40)/ln.types.length);
-        const off=ln.c+dir*(mo?2.4:1.2);
+        const off=ln.c+trafficLaneOffset({t},dir);
         const v={
           reg:1,ax:ln.ax,dir,t,c:cols[(li*4+j)%cols.length],
           laneC:ln.c,off,pos,mn:ln.mn,mx:ln.mx,v:0,
@@ -804,8 +805,7 @@ var EXP_LIFE={
         if(li===2&&j===3){v.amb=1;v.loco=0;v.t='truck';v.len=5.2;v.wd=2;v.c='#f8fafc';v.sp=8.0}
         if(v.ax==='z'){v.x=v.off;v.z=v.pos}else{v.z=v.off;v.x=v.pos}
         if(typeof pickPk==='function')v.pkGoal=pickPk(v);
-        TR.push(v);
-        this.vehicles.push(v);
+        if(addTrafficVehicle(v))this.vehicles.push(v);
       });
     });
   },

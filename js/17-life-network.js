@@ -615,6 +615,41 @@ const LIFE={
     return true;
   },
 
+  socialState(npc){
+    const pr=this.profile(npc.n),rel=this.relSide(npc.n,'Jugador');
+    const needs=npc.L||{};
+    const mind=typeof NPC_MIND!=='undefined'?NPC_MIND.getMind(npc.n,npc):null;
+    const hunger=Number.isFinite(needs.h)?needs.h:mind&&mind.needs.hambre;
+    const energy=Number.isFinite(needs.e)?needs.e:mind&&mind.needs.sueno;
+    const health=Number.isFinite(needs.hp)?needs.hp:mind&&mind.needs.salud;
+    const social=Number.isFinite(needs.social)?needs.social:mind&&mind.needs.social;
+    const recent=this.memoriesFor(npc.n,'Jugador').find(m=>(S.d||1)-m.d<=4&&m.importance>=3);
+    const guarded=rel.aff<=-20||rel.resent>=25||rel.trust<=-25;
+    const busy=!!npc.clerk&&S.t>=360&&S.t<1080;
+    const pressure=health<40?'salud':energy<25?'cansancio':hunger<25?'hambre':social<25?'soledad':'';
+    return {pr,rel,recent,guarded,busy,pressure};
+  },
+
+  listen(npc){
+    const name=npc.n,state=this.socialState(npc);
+    if(state.guarded)return `${name}: «Ahora mismo prefiero mantener distancia. Hay cosas pendientes entre nosotros.»`;
+    if(!this.canProgressSocial(name,'escuchar',120))return `${name}: «Gracias por preguntar. Ya te conté cómo voy; hablamos luego.»`;
+    const lines={
+      salud:`No me he sentido bien. Necesito atenderme antes de seguir con todo esto.`,
+      cansancio:`Estoy rendido/a. Dormir un poco me vendría mejor que otra vuelta por la isla.`,
+      hambre:`No he comido bien hoy. Con el precio de las cosas, toca hacer cuentas.`,
+      soledad:`Hace días que casi no hablo con nadie. Se agradece que te detengas.`,
+      '':`Ando pensando en ${state.pr.aspiration.toLowerCase()}. Gracias por escuchar sin meter presión.`
+    };
+    this.adjustRel(name,'Jugador',{know:3,aff:state.busy?1:3,trust:state.busy?1:2});
+    this.adjustRel('Jugador',name,{know:2});
+    if(npc.L&&state.pressure==='soledad')npc.L.social=Math.min(100,npc.L.social+8);
+    this.addMemory('escucha',[name,'Jugador'],`Escuchaste a ${name} cuando necesitaba hablar.`,2,25,[name,'Jugador']);
+    this.revealClue(name,state.busy?3:6,'escucha');
+    save();
+    return `${name}: «${lines[state.pressure]}»`;
+  },
+
   revealClue(name,amount,source){
     const kn=this.getKnowledge(name),pr=this.profile(name);
     kn.level=clamp(kn.level+(amount||8),0,100);
@@ -632,6 +667,7 @@ const LIFE={
     ];
     let newly=null;
     for(const [req,key,txt] of stages){
+      if(key==='secret'&&this.relSide(name,'Jugador').trust<65)continue;
       if(kn.level>=req&&!kn.revealed.includes(key)){
         kn.revealed.push(key);
         newly={key,txt,source:source||'conversación'};
@@ -913,10 +949,12 @@ const LIFE={
       const pr=this.profile(who),rel=this.relSide(who,'Jugador');
       let reply='';
       if(rel.aff<=-20||rel.resent>=35)reply=`Mira, ahora mismo no tengo ganas de hablar contigo.`;
-      else if(topic==='invitar')reply=pr.traits.extro>45?`¡Claro que sí! Me apunto. Nos vemos por ${pr.tastes.place} cuando puedas.`:`Déjame cuadrar mi horario y te confirmo, gracias por pensar en mí.`;
+      else if(topic==='invitar')reply=rel.aff>=20&&rel.trust>=15
+        ?(pr.traits.extro>45?`¡Claro que sí! Me apunto. Nos vemos por ${pr.tastes.place} cuando puedas.`:`Déjame cuadrar mi horario y te confirmo, gracias por pensar en mí.`)
+        :`Gracias por invitarme, pero prefiero que nos conozcamos mejor antes de quedar.`;
       else if(topic==='chisme'){
-        const rum=l.rumors[0];
-        reply=rum?`Oye, no digas que fui yo, pero: ${rum.currentText}`:`Todo tranquilo por ahora, solo los precios subiendo como siempre.`;
+        const rum=l.rumors.find(r=>Array.isArray(r.knownBy)&&r.knownBy.includes(who));
+        reply=rum&&pr.traits.gossip>=45&&rel.trust>=10?`Oye, no digas que fui yo, pero no sé si es cierto: ${rum.currentText}`:`No he oído nada que pueda confirmarte por ahora.`;
       }else{
         reply=`Todo bien por aquí, escuchando un poco de ${pr.tastes.music}. ¿Cómo te va con tus planes en la isla?`;
       }
@@ -1057,7 +1095,7 @@ const LIFE={
   // ---------- Conversación Contextual No Repetitiva ----------
   converse(npc,topic){
     const name=npc.n,pr=this.profile(name),kn=this.getKnowledge(name);
-    const rel=this.relSide(name,'Jugador');
+    const state=this.socialState(npc),rel=state.rel;
     const mems=this.memoriesFor(name,'Jugador');
     const position=typeof pp==='function'?pp(npc):[npc.x||0,npc.z||0];
     const district=DINFO[distAt(position[0],position[1])]?.n||'la isla';
@@ -1065,15 +1103,21 @@ const LIFE={
     const greet=hour<12?'Buen día':hour<19?'Buenas tardes':'Buenas noches';
     const topics=['barrio','trabajo','musica','comida','familia','planes'];
     const selectedTopic=topics.includes(topic)?topic:'general';
-    const knownRumor=this.ensure().rumors.find(r=>r.knownBy.includes(name));
+    const knownRumor=this.ensure().rumors.find(r=>Array.isArray(r.knownBy)&&r.knownBy.includes(name));
+
+    if(state.guarded){
+      return `${name}: «No estoy listo/a para hablar como si nada. Si quieres arreglar las cosas, empieza por lo que pasó entre nosotros.»`;
+    }
+    if(state.busy&&selectedTopic==='general')return `${name}: «Estoy trabajando ahora. Pregúntame algo concreto y te respondo en un momento.»`;
 
     const canProgress=this.canProgressSocial(name,'conversación',15);
     let clue=null;
     if(canProgress){
       S.met[name]=1;
-      this.adjustRel(name,'Jugador',{know:6,aff:rel.aff<-20?0:3});
-      this.adjustRel('Jugador',name,{know:6});
-      clue=this.revealClue(name,10,'conversación');
+      const gain=state.busy?2:6;
+      this.adjustRel(name,'Jugador',{know:gain,aff:state.busy?0:2,trust:state.busy?0:1});
+      this.adjustRel('Jugador',name,{know:gain});
+      clue=this.revealClue(name,state.busy?3:8,'conversación');
     }
 
     const contextual=[];
@@ -1084,8 +1128,8 @@ const LIFE={
         contextual.push(start>=0&&end>start?line.slice(start+1,end):line);
       }
     }
-    if(mems.length&&mems[0].importance>=3){
-      const memory=mems[0];
+    if(state.recent){
+      const memory=state.recent;
       if(memory.emotion>20)contextual.push(`Todavía me acuerdo de cuando me echaste la mano (${memory.context}). Eso no se olvida.`);
       else if(memory.emotion<-20)contextual.push(`No creas que olvidé lo que pasó: ${memory.context}.`);
     }
@@ -1117,18 +1161,18 @@ const LIFE={
         `Si aparece ${pr.tastes.food.toLowerCase()}, guarda un chin pa' mí. En esta isla siempre hay alguien inventando algo rico.`
       ],
       familia:[
-        rel.trust>=25
+        rel.trust>=25&&rel.know>=30
           ?`${style} La familia y la gente cercana son quienes aparecen cuando la cosa se pone fea. Yo trato de cuidar ese vínculo.`
           :`${style} La familia es un tema serio; prefiero coger confianza antes de hablar mucho de eso. ¿Y tú, tienes gente cerca?`,
-        rel.trust>=25
+        rel.trust>=25&&rel.know>=30
           ?`Uno aprende a valorar a los suyos, aunque a veces haya diferencias. Lo importante es hablar claro y no dejar que el orgullo mande.`
           :`Hay cosas personales que no se cuentan de una vez, tú sabes. Vamos hablando y después habrá más confianza.`
       ],
       planes:[
-        rel.trust>=20
+        rel.trust>=20&&rel.know>=20
           ?`${style} Si todo sale bien, quiero ${pr.aspiration.toLowerCase()}. Paso a paso, sin vender sueños de humo.`
           :`${style} Uno siempre tiene sus planes, pero primero hay que resolver el día a día. ¿Qué te gustaría lograr a ti?`,
-        `A mí me gustaría ${pr.aspiration.toLowerCase()}. Está difícil, pero quedándose quieto no se llega a ningún lado.`
+        rel.trust>=20&&rel.know>=20?`A mí me gustaría ${pr.aspiration.toLowerCase()}. Está difícil, pero quedándose quieto no se llega a ningún lado.`:`Tengo planes, pero todavía prefiero guardármelos.`
       ]
     };
 
@@ -1137,18 +1181,28 @@ const LIFE={
       lines=contextual.slice();
       if(kn.level<20)lines.push(`${greet}, vecino/a. Por aquí en ${district} todo el mundo anda corriendo. (${pr.speech}).`);
       else if(kn.level<50)lines.push(`${style} A mí me despeja la mente ${pr.tastes.hobby.toLowerCase()} y escuchar ${pr.tastes.music}.`);
-      else if(kn.level<80)lines.push(`${style} Te cuento: ${pr.econ}. Mi meta es ${pr.aspiration.toLowerCase()}.`);
-      else lines.push(`${style} Entre tú y yo, sin que salga de aquí: ${pr.privateInfo.secret}. Confío en que lo guardes.`);
-      if(knownRumor)lines.push(`Por cierto, ¿escuchaste? ${knownRumor.currentText}`);
+      else if(kn.level<80||rel.trust<45)lines.push(`${style} Me gusta ${pr.tastes.hobby.toLowerCase()}. Con el trabajo, cada día trae lo suyo.`);
+      else if(rel.trust>=65&&kn.level>=92)lines.push(`${style} Entre tú y yo, sin que salga de aquí: ${pr.privateInfo.secret}. Confío en que lo guardes.`);
+      else lines.push(`${style} Mi meta es ${pr.aspiration.toLowerCase()}. Voy paso a paso.`);
+      if(knownRumor&&pr.traits.gossip>=50&&rel.trust>=10)lines.push(`Por cierto, escuché esto, aunque no sé si es cierto: ${knownRumor.currentText}`);
     }else{
       lines=responses[selectedTopic].slice();
       if(selectedTopic==='trabajo'&&rel.trust>=20)lines.push(`Te hablo claro: ${pr.econ}. Uno hace malabares pa' que alcance.`);
-      if(selectedTopic==='planes'&&rel.trust>=40)lines.push(`No te voy a vender sueños: ${pr.aspiration}. Ojalá se dé, pero hay que meter mano.`);
+      if(selectedTopic==='planes'&&rel.trust>=40&&rel.know>=30)lines.push(`No te voy a vender sueños: ${pr.aspiration}. Ojalá se dé, pero hay que meter mano.`);
     }
 
-    const freshLines=lines.filter(line=>line!==npc._lastLifeSay);
-    const response=(freshLines.length?freshLines:lines)[Math.floor(Math.random()*(freshLines.length?freshLines.length:lines.length))];
-    npc._lastLifeSay=response;
+    if(state.pressure){
+      const concern={salud:'No me siento bien hoy; primero tengo que atender mi salud.',cansancio:'Estoy agotado/a. Hablamos mejor cuando haya descansado.',hambre:'Ahora mismo tengo la cabeza en conseguir algo de comer.',soledad:'Me alegra que alguien se haya detenido a conversar.'};
+      lines.unshift(concern[state.pressure]);
+    }
+
+    kn.lastReplies=kn.lastReplies||{};
+    const history=Array.isArray(kn.lastReplies[selectedTopic])?kn.lastReplies[selectedTopic]:[];
+    const freshLines=lines.filter(line=>!history.includes(line));
+    const candidates=freshLines.length?freshLines:lines;
+    const response=state.pressure&&candidates.includes(lines[0])?lines[0]:candidates[Math.floor(Math.random()*candidates.length)];
+    kn.lastReplies[selectedTopic]=history.concat(response).slice(-2);
+    save();
     const topicLabel=selectedTopic==='general'?'':` · ${selectedTopic==='musica'?'música':selectedTopic}`;
     return `${name} (${this.getRel(name,'Jugador').tag} · Conocimiento ${kn.level}%${topicLabel}):\n«${response}»${clue?`\n\n🔍 Descubriste sobre ${name}: ${clue.txt}.`:''}`;
   },

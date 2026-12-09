@@ -61,24 +61,26 @@ function validateModelData(data) {
   for (const key of keys) {
     if (!/^(vehicle|building|furniture|prop|landmark):[a-z0-9_-]{1,48}$/i.test(key)) return `Clave de modelo inválida: ${key}`;
     const model = data.models[key];
-    if (!isRecord(model) || !hasOnlyKeys(model, ['bounds', 'parts', 'colliders'])
+    if (!isRecord(model) || !hasOnlyKeys(model, ['bounds', 'parts', 'colliders', 'hoverHeight'])
       || !validVector(model.bounds, true) || !Array.isArray(model.parts) || !Array.isArray(model.colliders)
+      || (model.hoverHeight !== undefined && (!Number.isFinite(model.hoverHeight) || model.hoverHeight < 0 || model.hoverHeight > 2))
       || model.parts.length < 1 || model.parts.length > 128 || model.colliders.length < 1 || model.colliders.length > 64) {
       return `Modelo inválido: ${key}`;
     }
     for (const [kind, shapes] of [['parts', model.parts], ['colliders', model.colliders]]) {
       for (const shape of shapes) {
         if (!isRecord(shape) || !hasOnlyKeys(shape, kind === 'parts'
-          ? ['id', 'name', 'position', 'size', 'faces']
+          ? ['id', 'name', 'position', 'size', 'faces', 'layer']
           : ['id', 'name', 'position', 'size'])
           || typeof shape.id !== 'string' || !/^[a-z0-9_-]{1,64}$/i.test(shape.id)
           || typeof shape.name !== 'string' || shape.name.length > 60
-          || !validVector(shape.position, false) || !validVector(shape.size, true)) {
+          || !validVector(shape.position, false) || !validVector(shape.size, true)
+          || (kind === 'parts' && shape.layer !== undefined && (!Number.isInteger(shape.layer) || shape.layer < 0 || shape.layer > 10))) {
           return `Pieza o colisionador inválido en ${key}.`;
         }
         if (kind === 'parts') {
           if (!isRecord(shape.faces) || !hasOnlyKeys(shape.faces, allowedFaces)
-            || allowedFaces.some(face => typeof shape.faces[face] !== 'string' || !/^#[0-9a-f]{6}$/i.test(shape.faces[face]))) {
+            || allowedFaces.some(face => typeof shape.faces[face] !== 'string' || !/^(#[0-9a-f]{6}|@body(?:-dark|-light)?)$/i.test(shape.faces[face]))) {
             return `Colores de caras inválidos en ${key}.`;
           }
         }
