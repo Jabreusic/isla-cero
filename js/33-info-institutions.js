@@ -260,16 +260,39 @@ var INFO_GOV={
     };
   },
 
-  reportPublicFault(kind,distId){
+  faultPresent(kind,district){
+    if(typeof INFRA==='undefined')return false;
+    const inf=INFRA.ensure();
+    if(kind==='electricidad'){
+      const sub=inf.power?.substations?.[district];
+      return !!(inf.power?.thermo?.fault||sub&&(sub.status!=='ok'||sub.health<40));
+    }
+    if(kind==='agua'){
+      const r=inf.water?.reservoirs?.[district];
+      return !!(inf.water?.plant?.fault||r&&(r.leak||r.contaminated||r.pressure<30));
+    }
+    if(kind==='internet'){
+      const node=inf.net?.nodes?.[district];
+      return !!(inf.net?.dataCenter?.fault||node&&(node.status!=='activo'||node.health<40));
+    }
+    return false;
+  },
+
+  reportPublicFault(kind,distId,reporter='Jugador'){
     const ig=this.ensure();
-    const org={electricidad:'ceroenergia',agua:'ceroagua',internet:'cerored'}[kind]||'municipio';
-    const rep={id:`rep_${ig.nextSeq++}`,kind,org,district:distId||'barrio',day:S.d||1,status:'recibido'};
+    const org={electricidad:'ceroenergia',agua:'ceroagua',internet:'cerored'}[kind];
+    if(!org)return {ok:false,msg:'Tipo de avería desconocido.'};
+    const district=distId||'barrio';
+    const active=ig.reports.find(r=>r.kind===kind&&r.district===district&&r.reporter===reporter&&r.status==='recibido');
+    if(active)return {ok:true,duplicate:true,report:active,msg:`Tu aviso #${active.id} ya está en revisión; no se abrió otra orden.`};
+    const rep={id:`rep_${ig.nextSeq++}`,kind,org,district,reporter,day:S.d||1,status:'recibido'};
     ig.reports.unshift(rep);
-    ig.workOrders.unshift({
-      id:`wo_${ig.nextSeq++}`,org,assignedTo:org==='ceroenergia'?'Ing. Valdés':'Técnico de Turno',
-      district:distId||'barrio',title:`Reporte ciudadano (${kind}) en ${DINFO[distId]?.n||distId}`,status:'pendiente',day:S.d||1
+    const pending=ig.workOrders.find(w=>w.org===org&&w.kind===kind&&w.district===district&&w.status==='pendiente');
+    if(!pending)ig.workOrders.unshift({
+      id:`wo_${ig.nextSeq++}`,org,kind,assignedTo:org==='ceroenergia'?'Ing. Valdés':'Técnico de Turno',
+      district,title:`Verificar aviso ciudadano (${kind}) en ${DINFO[district]?.n||district}`,status:'pendiente',day:S.d||1
     });
-    return {ok:true,report:rep,msg:`📞 Reporte #${rep.id} enviado a ${this.ORGS[org].n}. Se generó una orden de trabajo para su cuadrilla.`};
+    return {ok:true,report:rep,msg:`📞 Aviso #${rep.id} recibido por ${this.ORGS[org].n}. La cuadrilla verificará la avería.`};
   },
 
   dailyTick(){
@@ -278,13 +301,27 @@ var INFO_GOV={
     const inf=INFRA.ensure();
     const groups={};
     ig.reports.filter(r=>r.status==='recibido'&&(S.d||1)>r.day).forEach(r=>{
-      const key=`${r.org}:${r.district}`;
+      const key=`${r.kind}:${r.district}`;
       (groups[key]||(groups[key]=[])).push(r);
     });
-    Object.values(groups).filter(group=>group.length>=3).forEach(group=>{
+    Object.values(groups).forEach(group=>{
       const {org,district}=group[0];
+      const orders=ig.workOrders.filter(w=>w.org===org&&w.kind===group[0].kind&&w.district===district&&w.status==='pendiente');
+      if(!this.faultPresent(group[0].kind,district)){
+        group.forEach(r=>r.status='no_confirmado');
+        orders.forEach(w=>w.status='cancelada');
+        return;
+      }
+      const globalFault=org==='ceroenergia'&&inf.power.thermo.fault&&inf.power.substations[district]?.status==='ok'
+        ||org==='ceroagua'&&inf.water.plant.fault&&!inf.water.reservoirs[district]?.leak
+        ||org==='cerored'&&inf.net.dataCenter.fault&&inf.net.nodes[district]?.status==='activo';
+      if(globalFault){
+        group.forEach(r=>r.status='escalado');
+        orders.forEach(w=>w.status='derivada');
+        return;
+      }
       const company=inf.companies[org];
-      if(company&&company.budget>=120){company.budget-=120;company.employees+=1;}
+      if(group.length>=3&&company&&company.budget>=120){company.budget-=120;company.employees+=1;}
       if(org==='ceroenergia'){
         const sub=inf.power.substations[district];
         if(sub){sub.status='ok';sub.health=Math.max(75,sub.health);sub.outageReason='';}
@@ -296,7 +333,7 @@ var INFO_GOV={
         if(node){node.health=Math.max(80,node.health);node.status='activo';}
       }
       group.forEach(r=>r.status='resuelto');
-      ig.workOrders.filter(w=>w.org===org&&w.district===district&&w.status==='pendiente').forEach(w=>w.status='completada');
+      orders.forEach(w=>w.status='completada');
       this.publishItem('confirmada','servicios',`${this.ORGS[org]?.n||org} respondió a ${group.length} reportes y reforzó el servicio en ${district}.`,district);
     });
     const people=(typeof NP!=='undefined'?NP:[]).concat(typeof AM!=='undefined'?AM:[])

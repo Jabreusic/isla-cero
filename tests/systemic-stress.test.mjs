@@ -328,7 +328,8 @@ test('52 y 53: reportes acumulados cambian recursos y la noticia se conoce por p
   const reservoir = infra.ensure().water.reservoirs.barrio;
   reservoir.leak = 1;
   reservoir.pressure = 12;
-  for (let i = 0; i < 3; i++) gov.reportPublicFault('agua', 'barrio');
+  for (let i = 0; i < 3; i++) gov.reportPublicFault('agua', 'barrio', `Vecino ${i}`);
+  assert.equal(S.infoGov.workOrders.length, 1);
   assert.equal(reservoir.leak, 1);
   S.d = 2;
   gov.dailyTick();

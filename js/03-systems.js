@@ -570,7 +570,7 @@ function bizDailyTick(){if(!S.biz||!S.biz.type)return '';const bt=BIZ_TYPES[S.bi
 function bizDlg(){const b=S.biz,bt=b.type?BIZ_TYPES[b.type]:null,pwr=hasPower('mybiz','barrio'),wat=hasWater('barrio',false);
   const body=bt?`${bt.n}\n• Caja acumulada: $${b.cash||0} · Stock: ${b.stock||0}/${bt.maxStock}\n• Empleado NPC (Júnior): ${b.emp?`✅ Contratado ($${bt.empWage}/día · +35% ventas)`:'⬜ Sin empleado'}\n• Servicios: ⚡ ${pwr?'Con luz':'SIN LUZ'} · 💧 ${wat?'Con agua':'SIN AGUA'}\n• Arbitrio municipal pendiente: $${b.taxDue||0} · Protección Mikey ($${bt.prot}/sem): ${b.protPaid?'✅ Pagada':b.protRefused?'⚔️ Rechazada':'Pendiente'}`
     :'Aún no tienes negocio propio.\nElige un emprendimiento en Barrio Sur para generar ingresos pasivos diarios, contratar empleado NPC y gestionar stock, luz/agua, arbitrios y protección:';
-  const html=bt?`<div class="card"><h4><span>${esc(bt.n)}</span><span>💵 Caja $${b.cash||0}</span></h4><div class="kv">`
+  const html=bt?`<div class="card estate-hero"><small>NEGOCIO DE BARRIO · ${pwr&&wat?'OPERATIVO':'REVISAR SERVICIOS'}</small><h3>${esc(bt.n)}</h3><p>Genera $${bt.minInc}–$${bt.maxInc} diarios con mercancía disponible${b.emp?' · Júnior aumenta las ventas un 35%':''}.</p><div class="estate-stats"><span>💵 Caja $${b.cash||0}</span><span>📦 ${b.stock||0}/${bt.maxStock} stock</span></div></div><div class="card"><h4>Operación diaria</h4><div class="kv">`
     +`<div class="kvi"><small>📦 Stock</small><strong>${b.stock||0}/${bt.maxStock}</strong></div>`
     +`<div class="kvi"><small>👤 Empleado</small><strong>${b.emp?'✅ Júnior':'Sin emp.'}</strong></div>`
     +`<div class="kvi"><small>⚡/💧 Servicios</small><strong>${pwr?'⚡OK':'⚡NO'} · ${wat?'💧OK':'💧NO'}</strong></div>`

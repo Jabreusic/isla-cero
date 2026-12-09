@@ -189,7 +189,7 @@ function exitFloor(){if(!upFloor)return;if(upFloor.id==='comisaria_p2'&&S.jail>0
 function colFloor(q,R=.38){const fl=upFloor,hw=fl.w/2-.25,hd=fl.d/2-.25;
   const walls=fl.id==='comisaria_p2'&&S.jail>0?fl.walls.concat([[-9,1.55,.15,1.85,3.1,'#1e293b']]):fl.walls;
   for(const w of walls){const nx=clamp(q.x,w[0],w[2]),nz=clamp(q.z,w[1],w[3]),dx=q.x-nx,dz=q.z-nz,l=Math.hypot(dx,dz);if(l<R){if(l>1e-4){q.x+=dx/l*(R-l);q.z+=dz/l*(R-l)}else q.z=w[3]+R}}
-  for(const s of fl.st){if(!s.sol)continue;const a=s.x-s.w/2,b=s.z-s.d/2,c=s.x+s.w/2,d=s.z+s.d/2,nx=clamp(q.x,a,c),nz=clamp(q.z,b,d),dx=q.x-nx,dz=q.z-nz,l=Math.hypot(dx,dz);if(l<R){if(l>1e-4){q.x+=dx/l*(R-l);q.z+=dz/l*(R-l)}else q.z=d+R}}
+  for(const s of fl.st.concat(typeof HOME!=='undefined'?HOME.floorObjects(fl.id):[])){if(!s.sol)continue;const a=s.x-s.w/2,b=s.z-s.d/2,c=s.x+s.w/2,d=s.z+s.d/2,nx=clamp(q.x,a,c),nz=clamp(q.z,b,d),dx=q.x-nx,dz=q.z-nz,l=Math.hypot(dx,dz);if(l<R){if(l>1e-4){q.x+=dx/l*(R-l);q.z+=dz/l*(R-l)}else q.z=d+R}}
   q.x=clamp(q.x,-hw+R,hw-R);q.z=clamp(q.z,-hd+R,hd-R);
   if(fl.id==='comisaria_p2'&&S.jail>0){q.x=clamp(q.x,-hw+R,-.35);q.z=clamp(q.z,-hd+R,1.02)}}
 function startPortRun(){if(S.task)return 'Ya tienes un encargo activo. Revisa 📱.';const dests=[{n:'Torre Consorcio Cero',x:-15,z:-83.5},{n:'Hotel Sol Dorado',x:60,z:-84.5},{n:'Colmado de Rosa',x:-13,z:-5.8}],d=dests[Math.random()*dests.length|0],pay=Math.round((48+(S.moto||S.car?12:0))*(S.ev==='huelga'?1.5:1));S.task={k:'taxi',t:`Carga portuaria a ${d.n}`,to:null,destN:d.n,x:d.x,z:d.z,pay,d:`Transporta el manifiesto del puerto hasta ${d.n}. Paga $${pay}.`};toast(`📦 Carga del puerto hacia ${d.n}`);return `Te entregan la guía de carga hacia ${d.n}. Al llegar cobras $${pay}.`}

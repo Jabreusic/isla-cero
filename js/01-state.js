@@ -152,7 +152,12 @@ const APPLIANCES={
   purificador:{n:'💧 Purificador de Agua',price:125,d:'Agua limpia gratis siempre (+15 hambre, +12 salud, +15 energía)'},
   tostadora:{n:'🍞 Tostadora Eléctrica',price:42,d:'Desayuno rápido en casa ($2 → +26 hambre, requiere luz)'}
 };
-function buyAppliance(id){const ap=APPLIANCES[id];if(!ap)return 'Electrodoméstico inválido.';S.appliances=S.appliances||{};if(S.appliances[id])return `Ya tienes ${ap.n} instalado en tu vivienda.`;if(S.m<ap.price)return `Necesitas $${ap.price}.`;S.m-=ap.price;S.appliances[id]=1;H('m',2);return `🏠 ¡Compraste ${ap.n} (-$${ap.price})! Ya está instalado en tu vivienda.`}
+function buyAppliance(id){const ap=APPLIANCES[id];if(!ap)return 'Electrodoméstico inválido.';S.appliances=S.appliances||{};if(S.appliances[id])return `Ya tienes ${ap.n} instalado en tu vivienda.`;if(typeof HOME!=='undefined'){
+  const map={ventilador:'abanico_pedestal',ac:'aire_ac',tv:'tv_smart'};
+  const result=HOME.buyHomeItem(map[id]||id,HOME.activePropId(),false);
+  if(result.ok)H('m',2);
+  return result.msg;
+}if(S.m<ap.price)return `Necesitas $${ap.price}.`;S.m-=ap.price;S.appliances[id]=1;H('m',2);return `🏠 ¡Compraste ${ap.n} (-$${ap.price})! Ya está instalado en tu vivienda.`}
 function useAppliance(id,place){S.appliances=S.appliances||{};if(!S.appliances[id])return 'No tienes ese electrodoméstico instalado.';
   const pwr=typeof homePower==='function'?homePower(place||'cuarto_p2'):true,wat=typeof homeWater==='function'?homeWater(place||'cuarto_p2'):true;
   if(id==='estufa'){if(S.m<4)return 'Necesitas $4 para ingredientes.';S.m-=4;S.h=Math.min(100,S.h+55);S.e=Math.max(0,S.e-4);if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,'eat',2.2);if(typeof AUDIO!=='undefined')AUDIO.play('eat_bite');if(typeof HUELLA!=='undefined')HUELLA.practice('coc','cocinar_casa',{diff:1,tool:1});adv(25);return '🍳 Cocinas un plato casero caliente (-$4, +55 hambre).'}
@@ -167,7 +172,7 @@ function useAppliance(id,place){S.appliances=S.appliances||{};if(!S.appliances[i
   if(id==='purificador'){S.h=Math.min(100,S.h+15);S.e=Math.min(100,S.e+15);S.hp=Math.min(100,S.hp+12);S.thirst=Math.min(100,S.thirst+40);if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,'drink',1.6);if(typeof AUDIO!=='undefined')AUDIO.play('drink_sip');adv(5);return '💧 Vaso de agua purificada (+15 hambre, +15 energía, +12 salud, +40 sed).'}
   if(id==='tostadora'){if(!pwr)return '⚡ La tostadora necesita electricidad.';if(S.m<2)return 'Necesitas $2.';S.m-=2;S.h=Math.min(100,S.h+26);if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,'eat',1.6);adv(8);return '🍞 Pan tostado crujiente (-$2, +26 hambre).'}
   return ''}
-function homeApplianceDlg(place){S.appliances=S.appliances||{};const owned=Object.keys(APPLIANCES).filter(k=>S.appliances[k]);
+function homeApplianceDlg(place){if(typeof HOME!=='undefined'){HOME.openMyHomeDlg(place);return}S.appliances=S.appliances||{};const owned=Object.keys(APPLIANCES).filter(k=>S.appliances[k]);
   const body=`🏠 ELECTRODOMÉSTICOS DE TU VIVIENDA (${owned.length}/${Object.keys(APPLIANCES).length})\n`+(owned.length?owned.map(k=>`✅ ${APPLIANCES[k].n}: ${APPLIANCES[k].d}`).join('\n'):'Aún no has comprado electrodomésticos. Visita Galería Comercial Norte o Ferretería del Muelle.');
   show({n:'🏠 Electrodomésticos del Hogar',o:()=>[
     ...owned.map(k=>[`Usar ${APPLIANCES[k].n}`,()=>useAppliance(k,place)]),

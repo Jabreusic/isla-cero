@@ -1246,3 +1246,4 @@ var EXP_LIFE={
 };
 
 EXP_LIFE.init();
+if(typeof BIZ_ECO!=='undefined')BIZ_ECO.syncPlayerLocations();

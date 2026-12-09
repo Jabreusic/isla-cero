@@ -35,6 +35,21 @@ test('purchased appliances can be moved and each one has a management action', (
   assert.equal(context.S.homeSys.storage.length, 0);
 });
 
+test('legacy purchases become physical furniture and stay interactive', () => {
+  const { context, home } = homeContext();
+  context.S.appliances = { cafetera: 1, tv: 1 };
+  context.FLOORS = { casa_barrio: { zones: [
+    { x: -8, z: -5, w: 6, d: 6 }, { x: -2, z: -5, w: 4, d: 6 }, { x: 2, z: -5, w: 6, d: 6 }
+  ], st: [] } };
+  const prop = home.ensure().props.casa_barrio;
+  assert.equal(prop.placed.length, 2);
+  const physical = home.floorObjects('casa_barrio');
+  assert.equal(physical.length, 2);
+  assert.ok(physical.every(object => object.o().some(action => action[0].includes('Gestionar'))));
+  home.ensure();
+  assert.equal(prop.placed.length, 2);
+});
+
 test('storage is tied to its home and placement never consumes an item without room', () => {
   const { context, home } = homeContext();
   const prop = home.ensure().props.casa_barrio;

@@ -324,7 +324,9 @@ const LIFE={
       const household=groups[group.id]||(groups[group.id]={id:group.id,members:group.members,cash:0,income:0,expenses:0,arrears:0});
       const npc=this.liveNpc(name),rec=this.economicRecord(name),cost=this.economicCosts(npc);
       const cash=npc?Math.max(0,npc.L.m||0):Math.max(0,rec.cash||0);
-      const income=npc&&Number.isFinite(npc.L.inc)?Math.max(0,npc.L.inc*1440):Math.max(18,Math.round(cash*.04));
+      const wage=typeof BIZ_ECO!=='undefined'?BIZ_ECO.ensure().labor?.[name]?.lastWage:null;
+      const recentWage=wage&&((S.d||1)-wage.day<=1)?Math.max(0,wage.paid||0):0;
+      const income=npc?Math.max(recentWage,Number.isFinite(npc.L.inc)?Math.max(0,npc.L.inc*1440):0):0;
       household.cash+=cash;
       household.income+=income;
       household.expenses+=cost.food+cost.health+cost.transport;
@@ -355,7 +357,7 @@ const LIFE={
     const rec=this.economicRecord(name),npc=npcObj||this.liveNpc(name),groups=this.economicGroupsSnapshot();
     const household=groups[rec.householdId]||{id:rec.householdId,members:[name],cash:rec.cash||0,income:rec.incomeDaily||0,expenses:(rec.costsDaily||14)+10,arrears:rec.householdArrears||0,net:0,runway:0,status:'ajustado'};
     const ownCash=npc?Math.max(0,npc.L.m||0):rec.cash||0;
-    const ownIncome=npc&&Number.isFinite(npc.L.inc)?npc.L.inc*1440:rec.incomeDaily||0;
+    const ownIncome=rec.incomeDaily||0;
     const ownCosts=rec.costsDaily||this.economicCosts(npc).food+this.economicCosts(npc).health+this.economicCosts(npc).transport;
     const runway=household.cash/Math.max(1,household.expenses);
     const deficit=Math.max(0,(household.expenses-household.income)/Math.max(1,household.expenses));
@@ -1002,6 +1004,7 @@ const LIFE={
     const delayMins=rel.aff<=-20?240:(pr.traits.extro>60?15:75);
     th.pendingReply={who:responder,dueMin:(S.d*1440+S.t)+delayMins,topic:topic||'charla'};
     if(!th.isGroup){
+      this.getKnowledge(responder).lastTalkD=S.d;
       this.adjustRel(responder,'Jugador',{know:3,aff:rel.aff<-20?0:2});
       this.revealClue(responder,4,'chat');
     }
@@ -1107,7 +1110,7 @@ const LIFE={
     // 4. Un NPC toma iniciativa y escribe al jugador por Cero-Chat
     const known=Object.keys(S.met||{}).filter(n=>l.profiles[n]&&!l.blocked.includes(n));
     const starter=known.length?known[Math.floor(Math.random()*known.length)]:'Vecina Carmen';
-    if(starter&&l.profiles[starter]){
+    if(starter&&l.profiles[starter]&&Math.random()<.12){
       const pr=this.profile(starter),rel=this.relSide(starter,'Jugador');
       const opener=rel.aff>=20?`¡Ey! ¿Estás por casa o trabajando? Más tarde paso por ${pr.tastes.place} si quieres coincidir.`
         :rel.aff<=-15?`Oye, todavía tengo pendiente hablar contigo por lo que pasó.`
@@ -1121,6 +1124,7 @@ const LIFE={
     const l=this.ensure();
     if(!npcName||npcName==='Jugador')return;
     this.profile(npcName);
+    this.getKnowledge(npcName).lastTalkD=S.d;
     if(kind==='help'||kind==='gift'||kind==='gift_item'){
       this.adjustRel(npcName,'Jugador',{know:8,aff:12,trust:10,respect:6});
       this.adjustRel('Jugador',npcName,{know:8,aff:8,trust:8});
@@ -1181,6 +1185,25 @@ const LIFE={
       });
     }
     save();
+  },
+
+  socialAbsenceTick(){
+    const l=this.ensure();
+    Object.entries(l.knowledge).forEach(([name,kn])=>{
+      if(!kn.lastTalkD||!S.met?.[name]||l.blocked.includes(name))return;
+      const days=S.d-kn.lastTalkD;
+      if(days<7)return;
+      const rel=this.relSide(name,'Jugador');
+      if(rel.aff<25||rel.trust<15)return;
+      if(!kn.lastCheckinD||S.d-kn.lastCheckinD>=14){
+        this.receiveChat(`dm_${name}`,name,'Hace días que no sé de ti. ¿Todo bien por ahí?',false,[name]);
+        kn.lastCheckinD=S.d;
+      }
+      if(days%14===0&&kn.lastAbsenceDecayD!==S.d){
+        this.adjustRel(name,'Jugador',{aff:-2,trust:-1});
+        kn.lastAbsenceDecayD=S.d;
+      }
+    });
   },
 
   // ---------- Conversación Contextual No Repetitiva ----------
@@ -1305,6 +1328,7 @@ const LIFE={
     if(l.lastDailyD===S.d)return;
     l.lastDailyD=S.d;
     this.economicTick(true);
+    this.socialAbsenceTick();
     this.propagateRumors();
     this.autonomousSocialStep();
     this.syncWorldNews();
@@ -1393,6 +1417,11 @@ const LIFE={
       if(S.edu&&S.edu.transcript&&S.edu.transcript.length){
         const lt=S.edu.transcript[S.edu.transcript.length-1];
         ops.push([`🎓 Presumir logro: ${lt.title}`,()=>{if(cur&&cur.phone&&!useData(3))return '📵 Sin datos o conexión (se requieren 3 MB): no se publicó.';this.playerPost('logro',`¡Oficialmente certificado en ${lt.title} (${lt.code})! El esfuerzo rinde frutos. 🎓`,'#OrgulloCero');toast('🎓 Logro compartido en CeroRed');this.openSocialApp('feed');return ''}]);
+      }
+      if(typeof BIZ_ECO!=='undefined'){
+        Object.values(BIZ_ECO.ensure().businesses).filter(b=>b.owner==='Jugador').forEach(b=>ops.push([
+          `🏪 Promocionar ${b.name} (3 MB)`,()=>{const result=BIZ_ECO.promoteBusiness(b.id);toast(result);this.openSocialApp('feed');return ''}
+        ]));
       }
       if(S.biz&&S.biz.type){
         ops.push([`🏪 Promocionar tu negocio (${S.biz.type})`,()=>{if(cur&&cur.phone&&!useData(3))return '📵 Sin datos o conexión (se requieren 3 MB): no se publicó.';this.playerPost('promo',`¡Pasen por mi negocio (${S.biz.type})! Calidad garantizada para toda la isla. 🔥`,'#EmprendimientoCero');toast('🏪 Promoción publicada');this.openSocialApp('feed');return ''}]);

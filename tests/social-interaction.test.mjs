@@ -45,6 +45,23 @@ test('dos NPC cercanos pueden iniciar una relación sin intervención del jugado
   assert.equal(life.getRel(a.n,b.n).tag,'pareja');
 });
 
+test('un amigo pregunta por el jugador tras una semana de silencio y respeta la espera',()=>{
+  const {S,life}=world();
+  S.met['Vecina Carmen']=1;
+  life.adjustRel('Vecina Carmen','Jugador',{aff:40,trust:30,know:40});
+  life.getKnowledge('Vecina Carmen').lastTalkD=1;
+  S.d=8;
+  life.socialAbsenceTick();
+  const thread=S.life.chats['dm_Vecina Carmen'];
+  assert.equal(thread.msgs.length,1);
+  S.d=9;
+  life.socialAbsenceTick();
+  assert.equal(thread.msgs.length,1);
+  S.d=22;
+  life.socialAbsenceTick();
+  assert.equal(thread.msgs.length,2);
+});
+
 test('a hostile NPC keeps distance and does not advance discovery',()=>{
   const {life,S}=world(),npc={n:'Vecina Carmen',L:{h:80,e:80,hp:90,social:80}};
   life.adjustRel(npc.n,'Jugador',{aff:-35,trust:-30,resent:30});

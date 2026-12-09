@@ -1170,8 +1170,12 @@ function shopkeeperCounterPosition(o){
   return best;
 }
 function isShopOwner(o,b){if(!o||!b||!b.int)return false;if(b.int.st&&b.int.st.some(s=>s.seller===o.n))return true;return !!(o.clerk&&o.hx!==undefined&&bldAt(o.hx,o.hz,.6)===b)}
-function bldClosed(b){if(!b||!b.int)return false;if(b.int.id==='casa_barrio')return !(S.home&&S.home.ownBarrio);if(typeof NPC_STREET_FOOD!=='undefined'&&NPC_STREET_FOOD.isStall(b.int.id))return !NPC_STREET_FOOD.isOpen(b.int.id);if((b.forcedUntil&&b.forcedUntil>tm)||(b.ownerPass&&b.ownerPass>tm))return false;const hr=b.int.schedule||BIZ_HOURS[b.int.id];if(!hr)return false;const h=S.t/60;if(hr[1]>24)return !(h>=hr[0]||h<(hr[1]-24));return h<hr[0]||h>=hr[1]}
+function bldClosed(b){if(!b||!b.int)return false;if(b.int.id==='casa_barrio')return !(S.home&&S.home.ownBarrio);if(b.businessId&&S.bizEco?.businesses?.[b.businessId]?.status==='closed')return true;if(typeof NPC_STREET_FOOD!=='undefined'&&NPC_STREET_FOOD.isStall(b.int.id))return !NPC_STREET_FOOD.isOpen(b.int.id);if((b.forcedUntil&&b.forcedUntil>tm)||(b.ownerPass&&b.ownerPass>tm))return false;const hr=b.int.schedule||BIZ_HOURS[b.int.id];if(!hr)return false;const h=S.t/60;if(hr[1]>24)return !(h>=hr[0]||h<(hr[1]-24));return h<hr[0]||h>=hr[1]}
 function closedDoorDlg(b){
+  if(b?.businessId&&S.bizEco?.businesses?.[b.businessId]?.owner==='Jugador'&&S.bizEco.businesses[b.businessId].status==='closed'){
+    show({n:`🔒 ${b.n}`,o:()=>[['🔑 Reabrir mi negocio',()=>{const result=BIZ_ECO.reopenBusiness(b.businessId);toast(result);return ''}],['📊 Ver gestión y deudas',()=>{BIZ_ECO.openManagerDlg('mis_negocios',b.businessId);return ''}]]},'El local cerró por pérdidas. Puedes recapitalizarlo y volver a abastecerlo.');
+    return;
+  }
   if(b&&b.int&&b.int.id==='casa_barrio'&&!(S.home&&S.home.ownBarrio)){
     show({n:'🏡 Casa en Venta',x:b.x,z:b.z+b.d/2,pieChip:'🏡 Barrio Sur · $1,600',o:()=>[
       ['💵 Comprar en efectivo ($1600)',()=>{const r=typeof HOME!=='undefined'?HOME.buyProperty('casa_barrio','cash'):'Compra no disponible.';if(typeof PHYS!=='undefined')PHYS.syncHomeBuilding();return r},'pri'],
@@ -1260,7 +1264,7 @@ if($('cv'))$('cv').addEventListener('click',e=>{
   };
   if(upFloor){
     upFloor.npcs.forEach(n=>tryPick(n,n.x,n.z,1.1,5.5));
-    upFloor.st.forEach(s=>{if(s.o)tryPick(s,s.x,s.z,.8,4.8)});
+    upFloor.st.concat(typeof HOME!=='undefined'?HOME.floorObjects(upFloor.id):[]).forEach(s=>{if(s.o)tryPick(s,s.x,s.z,.8,4.8)});
   }else{
     NP.forEach(n=>{if(n.vis)tryPick(n,n.px,n.pz,1.1,6.0)});
     AM.forEach(a=>{if(a.vis)tryPick(a,a.x,a.z,1.1,5.5)});
@@ -1278,7 +1282,7 @@ addEventListener('keydown',e=>{const k=e.key.toLowerCase();K[k]=1;if(k==='f4'){e
 function near(){let best=null,bd=1e9;
 const canReach=(x,z)=>!buildingOccludesSegment(pl.x,pl.z,x,z);
 if(upFloor){
-  for(const s of upFloor.st){if(!s.o)continue;const dx=Math.max(Math.abs(pl.x-s.x)-s.w/2,0),dz=Math.max(Math.abs(pl.z-s.z)-s.d/2,0),d=Math.hypot(dx,dz);if(d<1.65&&d<bd){bd=d;best=s}}
+  for(const s of upFloor.st.concat(typeof HOME!=='undefined'?HOME.floorObjects(upFloor.id):[])){if(!s.o)continue;const dx=Math.max(Math.abs(pl.x-s.x)-s.w/2,0),dz=Math.max(Math.abs(pl.z-s.z)-s.d/2,0),d=Math.hypot(dx,dz);if(d<1.65&&d<bd){bd=d;best=s}}
   for(const n of (Array.isArray(upFloor.npcs)?upFloor.npcs:[])){const d=Math.hypot(n.x-pl.x,n.z-pl.z);if(d<2.1&&d<bd){bd=d;best=n}}
   return best
 }
