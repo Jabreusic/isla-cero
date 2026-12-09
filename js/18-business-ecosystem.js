@@ -1131,7 +1131,11 @@ const BIZ_ECO={
     }
 
     if(curTab==='expand'&&biz){
-      const ops=Object.values(BIZ_EXPANSIONS).filter(x=>!biz.expansions.includes(x.id)).map(ex=>[
+      const completed=biz.expansions.map(id=>BIZ_EXPANSIONS[id]?.n||id);
+      const available=Object.values(BIZ_EXPANSIONS).filter(x=>!biz.expansions.includes(x.id));
+      const html=`<div class="card"><h4>🏗️ ${esc(biz.name)}</h4><div>Espacio ${biz.spaceUsed}/${biz.spaceMax} · Energía ${biz.powerUsed}/${biz.powerMax}W · Exhibición ${biz.displayCap} · Almacén ${biz.storageCap}</div><div style="margin-top:5px"><b>Ampliaciones terminadas (${completed.length})</b>${completed.length?completed.map(n=>`<div>✓ ${esc(n)}</div>`).join(''):'<div style="color:var(--mut)">Ninguna todavía.</div>'}</div></div>`
+        +`<div class="card"><h4>Opciones disponibles (${available.length})</h4>${available.map(ex=>`<div>${esc(ex.n)} · $${ex.cost} · +${ex.spaceAdd} espacio · +${ex.powerAdd}W · +${ex.displayAdd} exhibición · +${ex.storageAdd} almacén</div>`).join('')}</div>`;
+      const ops=available.map(ex=>[
         `🏗️ ${ex.n} ($${ex.cost})`,
         ()=>{toast(this.expandBusiness(biz.id,ex.id));this.openManagerDlg('expand',biz.id);return ''}
       ]);
@@ -1141,7 +1145,7 @@ const BIZ_ECO={
         ops.unshift([`🚀 Evolucionar formato a ${nc.n} ($${Math.round(nc.startupCost*.55)})`,()=>{toast(this.evolveBusiness(biz.id));this.openManagerDlg('mis_negocios',biz.id);return ''}]);
       }
       ops.push(['← Volver al negocio',()=>{this.openManagerDlg('mis_negocios',biz.id);return ''}]);
-      show({n:`🏗️ Expansión Física · ${biz.name}`,o:()=>ops},`Espacio actual: ${biz.spaceUsed}/${biz.spaceMax} · Energía: ${biz.powerUsed}/${biz.powerMax}W · Almacén: ${biz.storageCap}`);
+      show({n:`🏗️ Expansión Física · ${biz.name}`,phone:1,o:()=>ops},'Supervisa las mejoras terminadas y elige la siguiente obra.',html);
       return;
     }
 
@@ -1158,12 +1162,23 @@ const BIZ_ECO={
     }
 
     // Vista principal: Mis Negocios / Panel de gestión
-    const html=biz
+    const portfolio=myList.length>1?`<div class="card"><h4>🏪 Mis negocios (${myList.length})</h4>${myList.map(b=>`<div>${BIZ_CATALOG[b.type]?.ic||'🏪'} ${esc(b.name)} · ${esc(DINFO[b.dist]?.n||b.dist)} · ${b.expansions.length} ampliaciones</div>`).join('')}</div>`:'';
+    const homes=typeof HOME!=='undefined'?Object.values(HOME.ensure().props).filter(p=>p.role==='owner'):[];
+    const regional=S.worldExp?.homes||{};
+    const regionalHomes=[['Residencial Colina Verde · Lomas del Oeste',regional.lomasOwn],['Condominio Brisas del Sur · Ensanche Sur',regional.ensancheOwn]].filter(([,owned])=>owned);
+    const propertyCard=homes.length||regionalHomes.length?`<div class="card"><h4>🏠 Propiedades compradas (${homes.length+regionalHomes.length})</h4>${homes.map(p=>`<div>${esc(p.n)} · ${p.expansions.length} ampliaciones · $${p.value}</div>`).join('')}${regionalHomes.map(([name])=>`<div>${esc(name)} · Propia</div>`).join('')}</div>`:'';
+    const html=(biz
       ?`<div class="card"><h4><span>${BIZ_CATALOG[biz.type]?.ic||'🏪'} ${esc(biz.name)}</span><span>${biz.status==='open'?'🟢 Operativo':'🔴 Cerrado'}</span></h4>`
         +`<div class="kv"><div class="kvi"><small>💵 Caja</small><strong>$${biz.cash}</strong></div><div class="kvi"><small>📦 Stock</small><strong>${biz.invDisplayed} exh / ${biz.invStored} alm</strong></div><div class="kvi"><small>👥 Empleados</small><strong>${biz.employees.length}</strong></div><div class="kvi"><small>⭐ Reputación</small><strong>${biz.rep}/100</strong></div></div>`
         +`<div style="margin-top:5px;font-size:11px;color:var(--mut)">Espacio: ${biz.spaceUsed}/${biz.spaceMax} · Energía: ${biz.powerUsed}/${biz.powerMax}W · Ventas totales: $${biz.stats.totalSales} (${biz.stats.customersServed} clientes) · Perdidas sin stock: ${biz.stats.lostStock}</div></div>`
-      :`<div class="card"><h4>🏪 Ecosistema Empresarial de Isla Cero</h4><div style="font-size:11.5px;color:var(--mut)">Aún no posees un establecimiento en el ecosistema empresarial. Funda un ventorrillo, colmado, pica pollo, ferretería, centro tecnológico, taller o empresa.</div></div>`;
+      :`<div class="card"><h4>🏪 Ecosistema Empresarial de Isla Cero</h4><div style="font-size:11.5px;color:var(--mut)">Aún no posees un establecimiento en el ecosistema empresarial. Funda un ventorrillo, colmado, pica pollo, ferretería, centro tecnológico, taller o empresa.</div></div>`)
+      +portfolio+propertyCard
+      +(S.biz?.type?`<div class="card"><h4>🏪 Negocio de barrio</h4><div>Formato clásico · Caja $${S.biz.cash||0} · Stock ${S.biz.stock||0}</div></div>`:'')
+      +(biz?`<div class="card"><h4>🏗️ Mejoras de ${esc(biz.name)}</h4>${biz.expansions.length?biz.expansions.map(id=>`<div>✓ ${esc(BIZ_EXPANSIONS[id]?.n||id)}</div>`).join(''):'<div style="color:var(--mut)">Sin ampliaciones todavía.</div>'}</div>`:'');
     const ops=[];
+    myList.filter(b=>b.id!==biz?.id).forEach(b=>ops.push([`🏪 Gestionar ${b.name}`,()=>{this.openManagerDlg('mis_negocios',b.id);return ''}]));
+    homes.forEach(p=>ops.push([`🏠 Ver ${p.n}`,()=>{HOME.openMyHomeDlg(p.id);return ''}]));
+    if(S.biz?.type)ops.push(['🏪 Gestionar negocio de barrio',()=>{bizDlg();return ''}]);
     if(biz){
       if(biz.cash>0)ops.push([`💰 Retirar caja (+$${biz.cash})`,()=>{const g=biz.cash;S.m+=g;biz.cash=0;toast(`Retiraste $${g} de ${biz.name}.`);this.openManagerDlg('mis_negocios',biz.id);return ''}]);
       ops.push(['🚚 Pedir mercancía a proveedor (+15 uds)',()=>{toast(this.orderSupplies(biz.id,15));this.openManagerDlg('mis_negocios',biz.id);return ''}]);
@@ -1175,7 +1190,7 @@ const BIZ_ECO={
     }
     ops.push(['🏗️ Fundar Nuevo Establecimiento / Sucursal (A–F)',()=>{this.openManagerDlg('fundar');return ''}]);
     ops.push(['📊 Ver Mercado, Competencia y Locales del Mundo',()=>{this.openManagerDlg('mercado');return ''}]);
-    ops.push(['← Volver a Emprendimiento clásico',()=>{bizDlg();return ''}]);
-    show({n:'🏢 Ecosistema Comercial · Isla Cero',o:()=>ops},'Gestiona establecimientos, equipamiento, expansión, proveedores, caja y personal.',html);
+    ops.push(['← Volver al teléfono',()=>{menu('home');return ''}]);
+    show({n:'🏢 Mis negocios y propiedades',phone:1,o:()=>ops},'Selecciona un local o vivienda y supervisa sus mejoras.',html);
   }
 };

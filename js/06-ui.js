@@ -89,8 +89,13 @@ function capturePhoneView(){if(!cur||!cur.phone)return null;const dv=$('dv');ret
 function phoneWifiHomeId(){if(typeof upFloor==='undefined'||!upFloor)return '';
   const id=upFloor.id;
   if(id==='cuarto_p2')return S.rent>=S.d?id:'';
-  if(id==='casa_bano'||id==='casa_extra')return 'casa_barrio';
-  return ['casa_barrio','apto_ciudad','lomas_home','ensanche_apto'].includes(id)?id:''}
+  if(id==='casa_bano'||id==='casa_extra')return S.home&&S.home.ownBarrio?'casa_barrio':'';
+  if(id==='casa_barrio')return S.home&&S.home.ownBarrio?id:'';
+  if(id==='apto_ciudad')return S.home&&(S.home.ownApto||S.home.aptoRent>=S.d)?id:'';
+  const homes=S.worldExp&&S.worldExp.homes||{};
+  if(id==='lomas_home')return homes.lomasOwn||homes.lomasRent>=S.d?id:'';
+  if(id==='ensanche_apto')return homes.ensancheOwn||homes.ensancheRent>=S.d?id:'';
+  return ''}
 function phoneOnWifi(){const id=phoneWifiHomeId();return !!(id&&typeof homeNet==='function'&&typeof homePower==='function'&&homeNet(id)&&homePower(id))||(typeof NEIGHBOR_UTILS!=='undefined'&&NEIGHBOR_UTILS.phoneWifi())}
 function updatePhoneStatusBar(){if(!cur||!cur.phone)return;const bt=Math.round((S.phone&&S.phone.bat)||0),dtM=Math.round((S.phone&&S.phone.data)||0),wifi=phoneOnWifi(),netOk=wifi||dtM>0,hh=Math.floor(S.t/60),mm=Math.floor(S.t%60),bIc=bt<=0?'🪫':bt<15?'🔴':bt<30?'🟠':'🔋';$('pnet').textContent=`${wifi?'🛜 Wi-Fi ·':!netOk?'📵':'📶'} ${dtM}MB`;$('pclk').textContent=`${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')} · ${dayN()} · Día ${S.d} · ${bIc}${bt}%`}
 function phoneBack(){if(!cur)return;if(phoneHistory.length){const prev=phoneHistory.pop();phTab=prev.tab;show(prev.o,prev.m,prev.html===null?undefined:prev.html);return}closeDlg()}
@@ -108,6 +113,18 @@ $('phone-home').addEventListener('click',()=>{if(cur&&cur.phone)menu('home')});
 $('phone-recents').addEventListener('click',openPhoneRecents);
 $('pclk').addEventListener('click',phoneCheatTap);
 function sellerHere(name,sx,sz){const n=findNpc(name);if(!n||!n.vis)return false;if(n.at>tm&&(n.aa==='down'||n.aa==='fall'))return false;const q=pp(n);return Math.hypot(q[0]-sx,q[1]-sz)<4.8}
+function servingSeller(name,sx,sz){
+  if(sellerHere(name,sx,sz))return name;
+  const workers=typeof NP!=='undefined'&&typeof AM!=='undefined'?NP.concat(AM):[];
+  const cover=workers.find(n=>{
+    const g=n.L&&n.L.gl,tx=g&&g.tx;
+    if(!n.vis||!g||g.act!=='work'||!g.workUntil||tm>=g.workUntil||!tx||tx.coverSeller!==name)return false;
+    if(n.at>tm&&(n.aa==='down'||n.aa==='fall'))return false;
+    if(Math.hypot(tx.counterX-sx,tx.counterZ-sz)>1)return false;
+    const p=pp(n);return Math.hypot(p[0]-sx,p[1]-sz)<4.8;
+  });
+  return cover?cover.n:null;
+}
 function groupNpcOpts(raw){
   const g={urgent:[],story:[],work:[],talk:[],social:[],street:[]};
   raw.forEach(opt=>{const l=String(opt[0]||'');
@@ -433,12 +450,12 @@ function phoneCheatTap(){
   phoneCheatTapCount++;
   if(phoneCheatTapCount>=6){phoneCheatTapCount=0;phoneCheatMenu()}
 }
-function show(o,m,html){if(!m&&!html&&!o._storeView&&typeof isStorefrontTarget==='function'&&isStorefrontTarget(o)&&(!o.seller||(sellerHere(o.seller,o.x,o.z)&&!isEnemy(o.seller))))return openStorefront(o);if(phoneFlowDepth&&o.phone===undefined)o={...o,phone:1};const invPopup=$('invSelectedActions');if(invPopup)invPopup.remove();const isNewObj=o!==dlgObj;if(isNewObj){dlgObj=o;dlgCat=null;piePage=0;pieDialogueText=''}
+function show(o,m,html){const attendant=o.seller?servingSeller(o.seller,o.x,o.z):null;if(!m&&!html&&!o._storeView&&typeof isStorefrontTarget==='function'&&isStorefrontTarget(o)&&(!o.seller||(attendant&&!isEnemy(attendant))))return openStorefront(o);if(phoneFlowDepth&&o.phone===undefined)o={...o,phone:1};const invPopup=$('invSelectedActions');if(invPopup)invPopup.remove();const isNewObj=o!==dlgObj;if(isNewObj){dlgObj=o;dlgCat=null;piePage=0;pieDialogueText=''}
 cur=o;const d=$('dlg'),lk=!!(o.lock&&o.lock());
 const isModal=!!(o.phone||o.invModal||lk||typeof o.lock==='function'||o.modal||(o.n&&/Menú Principal|Crear personaje|Gráficos|Controles|CERO-TEL/i.test(o.n)));
 const isLiveDock=!isModal;
-const noSeller=o.seller&&!sellerHere(o.seller,o.x,o.z);
-const enemySeller=!noSeller&&o.seller&&isEnemy(o.seller);
+const noSeller=o.seller&&!attendant;
+const enemySeller=!noSeller&&attendant&&isEnemy(attendant);
 let msgTxt=(m!==undefined&&m!==null&&m!=='undefined')?String(m):(o.i||(typeof o.d==='string'?o.d:`${o.n||'Isla Cero'}`));
 if(!msgTxt||msgTxt==='undefined')msgTxt=o.n||'…';
 if(noSeller&&!m){const sn=findNpc(o.seller);const actN=sn&&sn.L&&sn.L.gl?({eat:'comer al colmado',bank:'hacer una diligencia al banco',med:'la botica',rest:'descansar un momento',back:'volver a su puesto'}[sn.L.gl.act]||'hacer una diligencia'):null;const why=!sn||!sn.vis?'fuera de horario laboral':actN?`salió a ${actN}`:'se alejó del mostrador';msgTxt=`🔒 Mostrador cerrado — Sin vendedor:\n${o.seller} no está atendiendo ahora (${why}).\n\nVuelve más tarde cuando regrese a su puesto.`}
@@ -1033,7 +1050,7 @@ if(phTab==='hoy'){
     +`<div class="card"><h4><span>🎒 ${S.bag==='grande'?'Mochila XL':S.bag==='peq'?'Mochila':'Bolsillo'}</span><span>${S.inv.length}/${invCap()} · ${invW().toFixed(1)}/${maxW()}kg</span></h4><div>${S.inv.length?S.inv.map(id=>`<span class="pill">${esc((ITEMS[id]||{n:id}).n)}</span>`).join(''):'<span style="color:var(--mut)">Vacío</span>'}</div></div>`;
   opts.push(['📖 Diario de Campaña, Misiones y Decisiones',()=>{if(typeof journalDlg!=='undefined')journalDlg();return ''}]);
   opts.push(['🎒 Inventario, Comida, Ropa y Licencias',()=>{invDlg();return ''}]);
-  opts.push([S.biz&&S.biz.type?`🏪 Tu Negocio (Caja $${S.biz.cash||0})`:'🏪 Abrir Tu Negocio Propio (Emprendimiento)',()=>{bizDlg();return ''}]);
+  opts.push(['🏪 Mis negocios y expansiones',()=>{if(typeof BIZ_ECO!=='undefined')BIZ_ECO.openManagerDlg('mis_negocios');else bizDlg();return ''}]);
   opts.push(['🎓 CV, Estudios, Cursos y Carrera Laboral',()=>{eduDlg(false);return ''}]);
   if(typeof CRIM!=='undefined')opts.push(['⚖️ Seguridad, Investigaciones y Reinserción',()=>{CRIM.openCrimDlg();return ''}]);
   if(typeof HOME!=='undefined')opts.push(['🏠 Mi Vivienda (Muebles, Electrodomésticos, Expansiones y Directorio)',()=>{HOME.openMyHomeDlg();return ''}]);

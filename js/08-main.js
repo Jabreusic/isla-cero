@@ -253,9 +253,11 @@ function summarizeTraffic(v,dt){
   if(v.ax==='z'){v.x=v.off;v.z=v.pos}else{v.z=v.off;v.x=v.pos}
 }
 function trafficRecovery(v,dt,stoppedAtSignal,leader){
-  if(stoppedAtSignal||(leader&&!leader.towed)){v.stallTime=0;return false}
-  if(v.v>.25){v.stallTime=0;return false}
+  if(stoppedAtSignal||v.v>.25){v.stallTime=0;return false}
   v.stallTime=(v.stallTime||0)+dt;
+  // Una cola normal espera al vehículo de delante; una cola inmóvil también
+  // necesita recuperarse si su primer vehículo no consigue avanzar.
+  if(leader&&!leader.towed&&leader.st!=='parked'&&(leader.stallTime||0)<18)return false;
   if(v.stallTime<18)return false;
   v.towed=1;
   news(`Una grúa municipal retiró un ${v.t==='bus'?'autobús':v.t==='truck'?'camión':'vehículo'} inmóvil para despejar el tránsito.`);

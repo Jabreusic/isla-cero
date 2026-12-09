@@ -1029,7 +1029,7 @@ if(g.act==='beg'||g.act==='socialize'){if(!g.tx||g.act==='socialize'&&(!g.tx.L||
 // Rutinas inteligentes: abandonar si el negocio destino está cerrado/sin luz, sin dinero o emergencia
 if(['eat','drink','bank','med','hygiene','hygiene_bottle','toilet','laundry','leisure','communicate'].includes(g.act)){
   const gb=g.tx&&g.tx.building||bldAt(g.x,g.z,.8);
-  if(gb&&gb.int){const st0=gb.int.st&&gb.int.st.find(s=>s.seller);const openOk=!bldClosed(gb)&&(!st0||sellerHere(st0.seller,st0.x,st0.z));const pwrOk=typeof hasPower!=='function'||hasPower(gb.int.id,gb.sty);
+  if(gb&&gb.int){const st0=gb.int.st&&gb.int.st.find(s=>s.seller);const openOk=!bldClosed(gb)&&(!st0||servingSeller(st0.seller,st0.x,st0.z));const pwrOk=typeof hasPower!=='function'||hasPower(gb.int.id,gb.sty);
     if(!openOk&&!isShopOwner(o,gb)&&Math.hypot(pp(o)[0]-g.x,pp(o)[1]-g.z)<5.5){shout(o,'Está cerrado, vuelvo luego.',2.2);abandonGoal(o,'closed');continue}
     if(!pwrOk&&(g.act==='bank'||g.act==='communicate')&&Math.hypot(pp(o)[0]-g.x,pp(o)[1]-g.z)<4.5){shout(o,'Sin sistema eléctrico aquí...',2.2);abandonGoal(o,'no_power');continue}}
   if(g.act==='eat'&&L.m<8&&L.d>=200){shout(o,'No me alcanza ni pa comer...',2.2);abandonGoal(o,'no_money');continue}

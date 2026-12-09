@@ -78,3 +78,21 @@ test('la grúa despeja un autobús inmóvil prolongadamente sin retirar uno que 
   for(let i=0;i<25;i++)assert.equal(scope.trafficRecovery(follower,1,false,waiting),false);
   assert.equal(follower.towed,undefined);
 });
+
+test('una cola inmóvil se despeja cuando el vehículo de delante también lleva demasiado tiempo detenido',()=>{
+  const leader={...car(8),stallTime:18};
+  const follower={...car(0)};
+  for(let i=0;i<17;i++)assert.equal(scope.trafficRecovery(follower,1,false,leader),false);
+  assert.equal(scope.trafficRecovery(follower,1,false,leader),true);
+  assert.equal(follower.towed,1);
+});
+
+test('el tiempo detenido se conserva mientras espera a un líder y se borra al volver a circular',()=>{
+  const leader={...car(8)};
+  const follower={...car(0)};
+  for(let i=0;i<20;i++)assert.equal(scope.trafficRecovery(follower,1,false,leader),false);
+  assert.equal(follower.stallTime,20);
+  follower.v=1;
+  assert.equal(scope.trafficRecovery(follower,1,false,leader),false);
+  assert.equal(follower.stallTime,0);
+});

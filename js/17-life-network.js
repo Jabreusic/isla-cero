@@ -507,8 +507,17 @@ const LIFE={
     const buildings=typeof B!=='undefined'?B.filter(b=>b&&b.int&&(typeof bldClosed!=='function'||!bldClosed(b))):[];
     const candidates=buildings.filter(b=>typeof distAt!=='function'||distAt(b.x,b.z)===district);
     candidates.sort((a,b)=>Math.hypot(a.x-pos[0],a.z-pos[1])-Math.hypot(b.x-pos[0],b.z-pos[1]));
+    const uncovered=candidates.flatMap(b=>(b.int.st||[]).filter(s=>s.seller&&['counter','desk','grille','pump'].includes(s.k)&&typeof sellerHere==='function'&&!sellerHere(s.seller,s.x,s.z)&&!bldClosed(b)).map(s=>({b,s})))
+      .find(({s})=>!this.liveNpcs().some(worker=>{const g=worker.L&&worker.L.gl;return worker.vis&&g&&g.act==='work'&&g.tx&&g.tx.coverSeller===s.seller}));
+    if(uncovered){
+      const {b,s}=uncovered;
+      const side=b.int.entrySide||'north',horizontal=side==='north'||side==='south',offset=(horizontal?s.d:s.w)/2+.45;
+      const x=s.x+(side==='west'?offset:side==='east'?-offset:0);
+      const z=s.z+(side==='south'?offset:side==='north'?-offset:0);
+      return {x,z,building:b,placeName:b.n,coverSeller:s.seller,counterX:s.x,counterZ:s.z};
+    }
     const b=candidates[0]||buildings[0];
-    return b?{x:b.x,z:b.z+b.d/2+1.6,placeName:b.n}: {x:npc.hx||pos[0],z:npc.hz||pos[1],placeName:'un trabajo temporal'};
+    return b?{x:b.x,z:b.z+b.d/2+1.6,building:b,placeName:b.n}: {x:npc.hx||pos[0],z:npc.hz||pos[1],placeName:'un trabajo temporal'};
   },
 
   beginEconomicShift(name){

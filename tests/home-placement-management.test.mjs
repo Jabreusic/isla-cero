@@ -1,0 +1,84 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createContext, runInContext } from 'node:vm';
+import test from 'node:test';
+
+const source = readFileSync(new URL('../js/20-home-system.js', import.meta.url), 'utf8');
+const businessSource = readFileSync(new URL('../js/18-business-ecosystem.js', import.meta.url), 'utf8');
+
+function homeContext() {
+  const views = [];
+  const context = createContext({
+    S: { m: 10000, d: 1, rent: 0, home: { ownBarrio: 1, ownApto: 0, aptoRent: 0 }, homeSys: { props: {}, storage: [], deliveries: [] }, appliances: {} },
+    upFloor: null, BLK: false, save() {}, show(view, message, html) { views.push({ view, message, html }); },
+    toast() {}, esc: value => String(value), clamp: (value, min, max) => Math.max(min, Math.min(max, value)), homePower: () => true, homeWater: () => true,
+    H() {}, news() {}, payFunds() { return ''; }
+  });
+  runInContext(source + '\nthis.HOME=HOME;', context);
+  return { context, views, home: context.HOME };
+}
+
+test('purchased appliances can be moved and each one has a management action', () => {
+  const { context, views, home } = homeContext();
+  const first = home.buyHomeItem('nevera', 'casa_barrio', false);
+  const second = home.buyHomeItem('tv_smart', 'casa_barrio', false);
+  assert.equal(first.ok, true);
+  assert.equal(second.ok, true);
+  const prop = home.ensure().props.casa_barrio;
+  assert.equal(prop.placed.length, 2);
+  assert.equal(home.moveItem('casa_barrio', first.uid, 'cocina').ok, true);
+  assert.equal(prop.placed.find(p => p.uid === first.uid).roomId, 'cocina');
+  home.openMyHomeDlg('casa_barrio');
+  const labels = views.at(-1).view.o().map(option => option[0]);
+  assert.ok(labels.some(label => label.includes('Nevera Doméstica')));
+  assert.ok(labels.some(label => label.includes('Televisor Smart')));
+  assert.equal(context.S.homeSys.storage.length, 0);
+});
+
+test('storage is tied to its home and placement never consumes an item without room', () => {
+  const { context, home } = homeContext();
+  const prop = home.ensure().props.casa_barrio;
+  prop.rooms = [{ id: 'sala', n: 'Sala', w: 1, d: 1 }];
+  const purchased = home.buyHomeItem('nevera', 'casa_barrio', false);
+  assert.equal(purchased.ok, true);
+  assert.equal(purchased.uid, null);
+  assert.equal(context.S.homeSys.storage[0].propId, 'casa_barrio');
+  assert.equal(home.placeStoredItem(0, 'casa_barrio', 'sala').ok, false);
+  assert.equal(context.S.homeSys.storage.length, 1);
+  prop.rooms = [{ id: 'sala', n: 'Sala', w: 4, d: 4 }];
+  assert.equal(home.placeStoredItem(0, 'casa_barrio', 'sala').ok, true);
+  assert.equal(context.S.homeSys.storage.length, 0);
+  assert.equal(prop.placed.length, 1);
+});
+
+test('owned homes and completed expansions remain visible', () => {
+  const { context, views, home } = homeContext();
+  context.S.worldExp = { homes: { lomasOwn: 1 } };
+  const props = home.ensure().props;
+  props.casa_puerto.role = 'owner';
+  props.casa_puerto.expansions.push('galeria_ext');
+  home.openMyHomeDlg('casa_barrio');
+  assert.ok(views.at(-1).view.o().some(option => option[0].includes('Casa Familiar del Muelle')));
+  assert.match(views.at(-1).html, /Residencial Colina Verde/);
+  home.openExpansionsDlg('casa_puerto');
+  assert.match(views.at(-1).html, /Galería Frontal Caribeña/);
+});
+
+test('business panel shows every owned local, home, and completed expansion', () => {
+  const views = [];
+  const S = { d: 1, m: 10000, grid: { watCut: 0, fairMode: 0 }, biz: { type: '' }, worldExp: { homes: { ensancheOwn: 1 } }, bizEco: { inited: 0, businesses: {}, npcNeeds: {}, suppliers: {}, brands: {}, vacantLots: [], history: [] } };
+  const context = createContext({ S, NP: [], AM: [], PM: 1, BLK: false, DINFO: {}, pl: { x: 0, z: 0 },
+    HOME: { ensure: () => ({ props: { casa_puerto: { id: 'casa_puerto', n: 'Casa del Muelle', role: 'owner', expansions: ['galeria_ext'], value: 22000 } } }), openMyHomeDlg() {} },
+    show(view, message, html) { views.push({ view, message, html }); }, esc: value => String(value),
+    save() {}, msg() {}, H() {}, distAt: () => 'barrio', hasPower: () => false });
+  runInContext(businessSource + '\nthis.BIZ_ECO=BIZ_ECO;', context);
+  const eco = context.BIZ_ECO;
+  const list = Object.values(eco.ensure().businesses);
+  for (const b of list.slice(0, 2)) b.owner = 'Jugador';
+  assert.equal(eco.expandBusiness(list[0].id, 'ampliar_local').includes('Expansión'), true);
+  eco.openManagerDlg('mis_negocios', list[0].id);
+  assert.match(views.at(-1).html, /Casa del Muelle/);
+  assert.match(views.at(-1).html, /Condominio Brisas del Sur/);
+  assert.match(views.at(-1).html, /Ampliación del local/);
+  assert.ok(views.at(-1).view.o().some(option => option[0].includes(list[1].name)));
+});

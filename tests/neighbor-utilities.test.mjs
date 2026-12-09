@@ -100,3 +100,59 @@ test('repeated power cuts still trigger investigation when offering a reconnecti
   assert.equal(context.crime[0], 1);
   assert.equal(business.cutUntil, 100);
 });
+
+test('a player can claim billed theft after disconnecting the neighbor', () => {
+  const { context, S } = createGame();
+  S.bill = 12;
+  S.neighborUtils = null;
+  runInContext(`NEIGHBOR_UTILS.state().intrusions.power = {
+    npc: 'Nora', active: 1, discovered: 1, claimed: 0, charges: 22, sinceDay: 1
+  }`, context);
+  assert.match(runInContext('NEIGHBOR_UTILS.disconnect("power")', context), /Desconectaste/);
+  let options;
+  context.show = o => { options = o.o(); };
+  runInContext('NEIGHBOR_UTILS.openHome()', context);
+  const claim = options.find(([label]) => /Reclamar luz/.test(label));
+  assert.ok(claim);
+  assert.match(claim[1](), /\$12 de crédito/);
+  assert.equal(S.bill, 0);
+  assert.equal(S.neighborUtils.intrusions.power.claimed, 1);
+});
+
+test('a clandestine cable raises the owner bill until an investigation reports it', () => {
+  const { context, S } = createGame();
+  assert.match(runInContext('NEIGHBOR_UTILS.access(UBOX[1], "wifi", "wired")', context), /clandestina/);
+  assert.equal(runInContext('NEIGHBOR_UTILS.homeNet()', context), true);
+  for (const day of [4, 8, 12, 16, 20]) {
+    S.d = day;
+    runInContext('NEIGHBOR_UTILS.dailyTick()', context);
+  }
+  assert.equal(S.neighborUtils.targets.coop.extraBill, 30);
+  assert.equal(S.neighborUtils.wifi.active, 0);
+  assert.equal(S.neighborUtils.cases[0].kind, 'contra_jugador');
+  assert.equal(context.crime[0], 1);
+});
+
+test('a cut and an accepted reconnection job survive a reload', () => {
+  const { context, S, business } = createGame();
+  runInContext('NEIGHBOR_UTILS.onCut(UBOX[1]); UBOX[1].cutUntil = 120', context);
+  assert.match(runInContext('NEIGHBOR_UTILS.requestReconnect(UBOX[1], {n:"Nora"})', context), /Acepto/);
+  business.cutUntil = 0;
+  runInContext('NEIGHBOR_UTILS.restoreCuts()', context);
+  assert.ok(business.cutUntil > 0);
+  assert.equal(S.neighborUtils.targets.coop.reconnect.status, 'accepted');
+  runInContext('NEIGHBOR_UTILS.completeReconnect(UBOX[1])', context);
+  business.cutUntil = 0;
+  runInContext('NEIGHBOR_UTILS.restoreCuts()', context);
+  assert.equal(business.cutUntil, 0);
+});
+
+test('a regional owned home uses its exterior box for nearby cable access', () => {
+  const { context, S, home } = createGame();
+  home.bId = 'casa_lomas';
+  S.home.ownBarrio = 0;
+  S.worldExp = { homes: { lomasOwn: 1 } };
+  context.upFloor = { id: 'lomas_home' };
+  assert.match(runInContext('NEIGHBOR_UTILS.access(UBOX[1], "wifi", "wired")', context), /clandestina/);
+  assert.equal(runInContext('NEIGHBOR_UTILS.homeNet()', context), true);
+});

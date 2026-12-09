@@ -83,7 +83,7 @@ function storeConsumableActions(entry,source){
 function openStorefront(source,section='compras',notice=''){
   const opts=source.o().filter(opt=>opt&&opt[1]&&!/^←/.test(String(opt[0]||'')));
   const title=(source.b&&source.b.n)||source.n||'Tienda';
-  if(source.b&&source.b.int&&source.seller&&typeof ECO!=='undefined'&&ECO.onVisitShop){const greeting=ECO.onVisitShop(source.b.int.id,source.seller);if(greeting)notice=notice?`${notice} ${greeting}`:greeting}
+  if(source.b&&source.b.int&&source.seller&&typeof ECO!=='undefined'&&ECO.onVisitShop){const greeting=ECO.onVisitShop(source.b.int.id,servingSeller(source.seller,source.x,source.z)||source.seller);if(greeting)notice=notice?`${notice} ${greeting}`:greeting}
   return showStorefront(title,source.i||'Compra, venta y servicios del local.',opts,section,notice,source);
 }
 function showStorefront(title,description,opts,section='compras',notice='',source=null,selectedKey=''){
@@ -110,6 +110,10 @@ function showStorefront(title,description,opts,section='compras',notice='',sourc
   const back=document.querySelector('#dv [data-store-back]');if(back)back.addEventListener('click',()=>showStorefront(title,description,opts,current,'',source));
   document.querySelectorAll('#dv [data-store-action]').forEach(button=>button.addEventListener('click',()=>{
     const action=selected?selected._actions[Number(button.dataset.storeAction)]:null;if(!action)return;
+    if(source&&source.seller&&!servingSeller(source.seller,source.x,source.z)){
+      showStorefront(title,description,opts,current,'El mostrador quedó sin quien atienda. Vuelve cuando regrese un dependiente.',source,selected.key);
+      return;
+    }
     const waterSale=/^(agua|funda_agua|botella_agua|galon_agua|botellon_agua)$/.test(selected.productId||'')&&
       action.label!=='Vender ahora'&&typeof BIZ_ECO!=='undefined';
     const waterBiz=waterSale?BIZ_ECO.waterBusinessForStore(title):null;

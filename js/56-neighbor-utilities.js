@@ -6,22 +6,38 @@ const NEIGHBOR_UTILS={
     st.intrusions=st.intrusions||{wifi:null,power:null};st.targets=st.targets||{};st.cases=st.cases||[];
     return st;
   },
+  ensureBoxes(){
+    if(typeof B==='undefined')return;
+    const known=new Set(UBOX.map(u=>u.bId));
+    for(const b of B){
+      const id=b&&b.int&&b.int.id;
+      if(!id||b.bg||known.has(id))continue;
+      known.add(id);
+      UBOX.push({ubox:1,bId:id,b,sty:b.sty,sec:typeof sectorAt==='function'?sectorAt(b.x,b.z):'barrio',n:`🔌 Caja de Conexiones · ${b.n}`,x:b.x+b.w/2+.22,z:b.z+b.d/2-.25,cutUntil:0});
+    }
+  },
   homeId(){
     const id=typeof upFloor!=='undefined'&&upFloor&&upFloor.id;
     if(id==='cuarto_p2')return S.rent>=S.d?id:'';
     if(id==='casa_bano'||id==='casa_extra')return 'casa_barrio';
     if(id==='casa_barrio')return S.home&&S.home.ownBarrio?id:'';
     if(id==='apto_ciudad')return S.home&&(S.home.ownApto||S.home.aptoRent>=S.d)?id:'';
-    return ['lomas_home','ensanche_apto'].includes(id)?id:'';
+    const homes=S.worldExp&&S.worldExp.homes||{};
+    if(id==='lomas_home')return homes.lomasOwn||homes.lomasRent>=S.d?id:'';
+    if(id==='ensanche_apto')return homes.ensancheOwn||homes.ensancheRent>=S.d?id:'';
+    return '';
   },
   homeBoxes(){
     const ids=[];
     if(S.rent>=S.d)ids.push('cuarto');
     if(S.home&&S.home.ownBarrio)ids.push('casa_barrio');
     if(S.home&&(S.home.ownApto||S.home.aptoRent>=S.d))ids.push('apto_ciudad');
+    const homes=S.worldExp&&S.worldExp.homes||{};
+    if(homes.lomasOwn||homes.lomasRent>=S.d)ids.push('casa_lomas');
+    if(homes.ensancheOwn||homes.ensancheRent>=S.d)ids.push('condo_ensanche');
     return UBOX.filter(u=>ids.includes(u.bId));
   },
-  currentHomeBox(){const id=this.homeId();return UBOX.find(u=>u.bId===(id==='cuarto_p2'?'cuarto':id))||null},
+  currentHomeBox(){const id=this.homeId(),boxId=id==='cuarto_p2'?'cuarto':id==='lomas_home'?'casa_lomas':id==='ensanche_apto'?'condo_ensanche':id;return UBOX.find(u=>u.bId===boxId)||null},
   target(id){return this.state().targets[id]||(this.state().targets[id]={cuts:0,suspicion:0,extraBill:0,lastCutDay:0,lastOfferDay:0,ownerNotified:0})},
   reconnectJob(ub){return ub?this.target(ub.bId).reconnect||null:null},
   hasReconnectJob(ub){const job=this.reconnectJob(ub);return !!(job&&job.status==='accepted')},
@@ -39,8 +55,8 @@ const NEIGHBOR_UTILS={
     return !!(ub&&util&&util.net!=='none'&&(!S.grid.netCut||util.gen)&&hasPower(id,ub.sty));
   },
   sourcePower(id){const ub=UBOX.find(u=>u.bId===id);return !!(ub&&hasPower(id,ub.sty))},
-  canReachHome(ub){return !!(ub&&this.homeBoxes().some(home=>home.bId!==ub.bId&&Math.hypot(home.b.x-ub.b.x,home.b.z-ub.b.z)<=30))},
-  linkReachesCurrentHome(ub){const home=this.currentHomeBox();return !!(home&&ub&&home.bId!==ub.bId&&Math.hypot(home.b.x-ub.b.x,home.b.z-ub.b.z)<=30)},
+  canReachHome(ub){return !!(ub&&this.homeBoxes().some(home=>home.bId!==ub.bId&&Math.hypot(home.b.x-ub.b.x,home.b.z-ub.b.z)<=45))},
+  linkReachesCurrentHome(ub){const home=this.currentHomeBox();return !!(home&&ub&&home.bId!==ub.bId&&Math.hypot(home.b.x-ub.b.x,home.b.z-ub.b.z)<=45)},
   homeNet(){const link=this.state().wifi;return !!(link&&link.active&&this.linkReachesCurrentHome(UBOX.find(u=>u.bId===link.sourceId))&&this.sourceOnline(link.sourceId))},
   homePower(){const link=this.state().power;return !!(link&&link.active&&this.linkReachesCurrentHome(UBOX.find(u=>u.bId===link.sourceId))&&this.sourcePower(link.sourceId))},
   phoneWifi(){
@@ -52,10 +68,12 @@ const NEIGHBOR_UTILS={
   },
   access(ub,kind,mode){
     if(!ub||!BIZ_UTIL[ub.bId])return 'No hay acometida accesible en este edificio.';
+    if(this.homeBoxes().includes(ub))return 'Esta es la caja de tu propia vivienda.';
     if(kind==='wifi'&&!this.sourceOnline(ub.bId))return 'El edificio no tiene Wi-Fi activo ahora mismo.';
     if(kind==='power'&&!this.sourcePower(ub.bId))return 'El edificio no tiene luz para alimentar el enganche.';
-    if(!this.canReachHome(ub)&&mode!=='hack')return 'Tu vivienda debe estar a menos de 30 metros para tender esa conexión.';
+    if(!this.canReachHome(ub)&&mode!=='hack')return 'Tu vivienda debe estar a menos de 45 metros para tender esa conexión.';
     if(kind==='wifi'&&mode==='hack'&&!S.inv.includes('usb'))return 'Necesitas el USB Hackeador Cero-OS.';
+    if(kind==='wifi'&&mode==='wired'&&!hasElecTool())return 'Necesitas herramientas eléctricas para pinchar el cable de Internet.';
     if(kind==='power'&&!hasElecTool())return 'Necesitas alicate, destornillador o formación eléctrica.';
     if(kind==='power'&&S.m<12)return 'Necesitas $12 para el cable y materiales.';
     if(kind==='power')S.m-=12;
@@ -97,9 +115,19 @@ const NEIGHBOR_UTILS={
   },
   onCut(ub){
     if(!ub||!BIZ_UTIL[ub.bId])return '';
-    const t=this.target(ub.bId);t.cuts++;t.lastCutDay=S.d;t.suspicion+=t.cuts>=2?18:8;
+    const t=this.target(ub.bId);t.cuts++;t.lastCutDay=S.d;t.cutUntilReal=Date.now()+120000;t.suspicion+=t.cuts>=2?18:8;
     if(t.cuts>=2&&typeof msg==='function')msg(this.owner(ub),`Ya van ${t.cuts} cortes en ${ub.b.n}. Estoy revisando quién manipula la caja.`);
     return t.cuts>=2?' El dueño empieza a investigar los cortes repetidos.':'';
+  },
+  clearCut(ub){if(ub)this.target(ub.bId).cutUntilReal=0},
+  restoreCuts(){
+    const targets=this.state().targets;
+    for(const ub of UBOX){
+      const t=targets[ub.bId];if(!t||!t.cutUntilReal)continue;
+      const remaining=Math.ceil((t.cutUntilReal-Date.now())/1000);
+      if(remaining>0)ub.cutUntil=tm+remaining;
+      else{t.cutUntilReal=0;if(t.reconnect&&t.reconnect.status==='accepted')t.reconnect.status='expired'}
+    }
   },
   requestReconnect(ub,npc){
     if(!ub||!npc||!npc.n||this.owner(ub)!==npc.n)return 'Debes ofrecer el servicio al encargado del edificio.';
@@ -130,7 +158,7 @@ const NEIGHBOR_UTILS={
     if(!job||job.status!=='accepted')return 'No tienes un encargo aceptado para esta caja.';
     if(ub.cutUntil<=tm){job.status='expired';return 'La luz ya volvió antes de que reconectaras; el encargo quedó cancelado.'}
     if(!hasElecTool())return 'Necesitas Alicate, Destornillador aislado o formación eléctrica para abrir la caja.';
-    ub.cutUntil=0;job.status='repaired';job.repairedDay=S.d;
+    ub.cutUntil=0;this.clearCut(ub);job.status='repaired';job.repairedDay=S.d;
     H('g',1);
     return `Reconectaste la luz de ${ub.b.n} por encargo. Vuelve con ${job.owner} para cobrar los $${job.pay}.`;
   },
@@ -152,6 +180,16 @@ const NEIGHBOR_UTILS={
     if(typeof msg==='function')msg(this.owner(ub),`Presenté un reclamo por ${reason.toLowerCase()} en ${ub.b.n}.`);
     if(typeof addCrime==='function')addCrime(1,`Fraude de servicios en ${ub.b.n}`,55,true);
   },
+  contestClaim(index){
+    const claim=this.state().cases[index];
+    if(!claim||claim.kind!=='contra_jugador'||claim.status!=='abierto')return 'No hay una denuncia abierta para impugnar.';
+    claim.status='resuelto';
+    if(claim.evidence>=70)return `Servicios CERO confirma el fraude en ${claim.owner}. La multa se mantiene por las facturas y los cortes registrados.`;
+    S.fines=Math.max(0,(S.fines||0)-55);
+    if(Array.isArray(S.charges))S.charges=S.charges.filter(c=>c!==`Fraude de servicios en ${UBOX.find(u=>u.bId===claim.targetId)?.b.n}`);
+    if(S.wanted===1&&(!S.charges||!S.charges.length))S.wanted=0;
+    return `La denuncia de ${claim.owner} queda sin sanción por falta de pruebas suficientes. Se retira la multa de $55.`;
+  },
   confront(kind){
     const intr=this.state().intrusions[kind];if(!intr||!intr.active)return 'No hay una conexión ajena activa que reclamar.';
     intr.discovered=1;
@@ -167,11 +205,11 @@ const NEIGHBOR_UTILS={
     const intr=this.state().intrusions[kind];if(!intr||!intr.discovered)return 'Primero debes investigar la anomalía del recibo.';
     if(intr.claimed)return 'Ya presentaste este reclamo.';
     intr.claimed=1;intr.active=0;
-    const compensation=kind==='power'?Math.max(15,intr.charges):Math.max(8,intr.charges);
+    const compensation=Math.min(S.bill||0,intr.charges);
     S.bill=Math.max(0,(S.bill||0)-compensation);
     this.state().cases.push({kind:'a_favor',npc:intr.npc,service:kind,day:S.d,evidence:intr.charges,status:'resuelto',compensation});
-    if(typeof msg==='function')msg('Servicios CERO',`Reclamo resuelto: ${intr.npc} usó tu ${kind==='wifi'?'Wi-Fi':'luz'}. Crédito de $${compensation} aplicado al recibo.`);
-    return `El reclamo prospera: se corta la conexión de ${intr.npc} y recibes $${compensation} de crédito en la factura.`;
+    if(typeof msg==='function')msg('Servicios CERO',`Reclamo resuelto: ${intr.npc} usó tu ${kind==='wifi'?'Wi-Fi':'luz'}.${compensation?` Crédito de $${compensation} aplicado al recibo.`:' Conexión ajena cortada.'}`);
+    return `El reclamo prospera: se corta la conexión de ${intr.npc}${compensation?` y recibes $${compensation} de crédito en la factura`:'. No había cargos pendientes que devolver'}.`;
   },
   inspect(){
     const st=this.state(),entries=Object.entries(st.intrusions).filter(([,v])=>v&&v.active);
@@ -185,31 +223,35 @@ const NEIGHBOR_UTILS={
     const ops=[['🔎 Revisar medidor y dispositivos',()=>this.inspect()]];
     for(const kind of ['wifi','power']){
       const intr=st.intrusions[kind];
-      if(intr&&intr.active){ops.push([`🔌 Desconectar ${kind==='wifi'?'Wi-Fi':'luz'} ajena`,()=>this.disconnect(kind)]);ops.push([`⚖️ Reclamar ${kind==='wifi'?'Wi-Fi':'luz'} en Servicios CERO`,()=>this.fileClaim(kind)])}
+      if(intr&&intr.active)ops.push([`🔌 Desconectar ${kind==='wifi'?'Wi-Fi':'luz'} ajena`,()=>this.disconnect(kind)]);
+      if(intr&&!intr.claimed)ops.push([`⚖️ Reclamar ${kind==='wifi'?'Wi-Fi':'luz'} en Servicios CERO`,()=>this.fileClaim(kind)]);
       const link=st[kind];if(link&&link.active)ops.push([`✂️ Quitar ${kind==='wifi'?'conexión Wi-Fi':'enganche de luz'} de ${link.owner}`,()=>{link.active=0;return 'Conexión retirada.'}]);
     }
     const open=st.cases.filter(c=>c.status==='abierto');
-    if(open.length)ops.push(['⚖️ Revisar denuncias vecinales',()=>open.map(c=>`${c.owner}: ${c.reason} (evidencia ${c.evidence})`).join('\n')]);
+    if(open.length){ops.push(['⚖️ Revisar denuncias vecinales',()=>open.map(c=>`${c.owner}: ${c.reason} (evidencia ${c.evidence})`).join('\n')]);
+      st.cases.forEach((c,i)=>{if(c.kind==='contra_jugador'&&c.status==='abierto')ops.push([`⚖️ Impugnar denuncia de ${c.owner}`,()=>this.contestClaim(i)])})}
     show({n:'📡 Red y medidores vecinales',o:()=>ops},body);
   },
   boxOptions(ub){
-    if(!ub||!BIZ_UTIL[ub.bId]||['cuarto','casa_barrio','apto_ciudad'].includes(ub.bId))return [];
+    if(!ub||!BIZ_UTIL[ub.bId]||['cuarto','casa_barrio','apto_ciudad'].includes(ub.bId)||this.homeBoxes().includes(ub))return [];
     const ops=[];
     if(BIZ_UTIL[ub.bId].net!=='none'){
       ops.push(['💻 Hackear Wi-Fi de este edificio (USB)',()=>this.access(ub,'wifi','hack'),'dng']);
       ops.push(['🔌 Pinchar cable de Internet hacia tu vivienda',()=>this.access(ub,'wifi','wired'),'dng']);
     }
     if(this.canReachHome(ub))ops.push(['⚡ Enganchar luz de este edificio ($12)',()=>this.access(ub,'power','wired'),'dng']);
+    const t=this.target(ub.bId);
+    if(t.extraBill||t.cuts)ops.push(['📄 Revisar historial del medidor',()=>`Recargos: $${t.extraBill} · Cortes: ${t.cuts} · Sospecha del dueño: ${t.suspicion}/100.`]);
     return ops;
   },
   dailyTick(){
-    const st=this.state();if(st.lastNpcDay===S.d)return;st.lastNpcDay=S.d;
-    const home=UBOX.find(u=>u.bId==='casa_barrio');
-    if(home&&S.home&&S.home.ownBarrio){
+    this.ensureBoxes();const st=this.state();if(st.lastNpcDay===S.d)return;st.lastNpcDay=S.d;
+    const home=this.homeBoxes().find(u=>u.bId==='casa_barrio')||this.homeBoxes().find(u=>u.bId==='apto_ciudad')||this.homeBoxes()[0];
+    if(home){
       const nearby=(typeof AM!=='undefined'?AM:[]).filter(n=>n.n&&n.t!=='dog'&&Math.hypot((n.hx??n.x)-home.b.x,(n.hz??n.z)-home.b.z)<26);
       if(nearby.length){
         for(const kind of ['wifi','power']){
-          const intr=st.intrusions[kind],available=kind==='wifi'?S.util.net!=='none':S.util.luz!=='none';
+          const intr=st.intrusions[kind],available=kind==='wifi'?S.util.net!=='none'||home.bId==='apto_ciudad':S.util.luz!=='none'||home.bId==='apto_ciudad';
           if(!available||intr&&intr.active||Math.random()>.07)continue;
           const npc=nearby[Math.floor(Math.random()*nearby.length)];
           st.intrusions[kind]={npc:npc.n,active:1,discovered:0,claimed:0,charges:0,sinceDay:S.d};
@@ -222,11 +264,14 @@ const NEIGHBOR_UTILS={
     for(const kind of ['wifi','power']){
       const intr=st.intrusions[kind];
       if(intr&&intr.active){const amount=kind==='wifi'?6:22;intr.charges+=amount;S.bill=(S.bill||0)+amount;msg('Consorcio Cero',`Consumo anómalo de ${kind==='wifi'?'Wi-Fi':'luz'}: +$${amount} en tu recibo. Puedes investigar el medidor.`)}
-      const link=st[kind];if(link&&link.active&&link.mode!=='shared'){
+      const link=st[kind];if(link&&link.active&&link.mode!=='shared'&&(kind==='wifi'?this.sourceOnline(link.sourceId):this.sourcePower(link.sourceId))){
         const target=this.target(link.sourceId),amount=kind==='wifi'?6:22;
         target.extraBill+=amount;target.suspicion+=kind==='wifi'?9:14;
+        if(target.suspicion>=20&&!target.ownerNotified){target.ownerNotified=1;const ub=UBOX.find(u=>u.bId===link.sourceId);if(ub&&typeof msg==='function')msg(this.owner(ub),`Mi factura en ${ub.b.n} subió $${target.extraBill}. Voy a revisar el medidor y las conexiones.`)}
         if(target.suspicion>=50){const ub=UBOX.find(u=>u.bId===link.sourceId);if(ub){link.active=0;this.reportPlayer(ub,'Consumo ilegal detectado en la factura')}}
       }
     }
   }
 };
+NEIGHBOR_UTILS.ensureBoxes();
+NEIGHBOR_UTILS.restoreCuts();
