@@ -126,6 +126,44 @@ test('conversation remembers recent replies across NPC instances',()=>{
   assert.equal(life.getKnowledge(npc.n).lastReplies.comida.length,2);
 });
 
+test('deep conversation records the topic and intention for later recall',()=>{
+  const {life}=world();
+  const npc={n:'Mateo, sindicalista',L:{h:80,e:80,hp:90,social:80}};
+  life.recordConversationIntention(npc,'negociar','trabajo');
+  life.converse(npc,'trabajo');
+  const conversation=life.getKnowledge(npc.n).conversation;
+  assert.equal(conversation.lastIntention,'negociar');
+  assert.equal(conversation.lastTopic,'trabajo');
+  assert.equal(conversation.topics.trabajo,1);
+  assert.equal(Array.from(conversation.discussed).join(','),'trabajo');
+});
+
+test('deep conversation rejects critical needs and occupied or hidden NPCs',()=>{
+  const {life}=world();
+  const unknown={n:'Desconocido',vis:1,L:{h:80,e:80,hp:90,social:80}};
+  assert.equal(life.conversationAvailability(unknown).ok,true);
+  unknown.L.hp=20;
+  assert.equal(life.conversationAvailability(unknown).ok,false);
+  unknown.L.hp=90;
+  unknown.vis=0;
+  assert.equal(life.conversationAvailability(unknown).ok,false);
+  const clerk={n:'Comerciante ocupada',vis:1,clerk:1,L:{h:80,e:80,hp:90,social:80}};
+  const availability=life.conversationAvailability(clerk);
+  assert.equal(availability.short,true);
+});
+
+test('diagnostic describes the active conversation and emotional state',()=>{
+  const {life}=world();
+  const npc={n:'Vecina Carmen',vis:1,L:{h:80,e:80,hp:90,social:80}};
+  life.recordConversationIntention(npc,'escuchar','barrio');
+  life.converse(npc,'barrio');
+  const diagnostic=life.conversationDiagnostic(npc);
+  assert.equal(diagnostic.npc,npc.n);
+  assert.equal(diagnostic.conversation.lastIntention,'escuchar');
+  assert.equal(diagnostic.availability.ok,true);
+  assert.equal(typeof diagnostic.emotionalState,'string');
+});
+
 test('chat shares only rumors the responding NPC knows',()=>{
   const {life,S}=world();
   const name='Yeyo, ambulante';

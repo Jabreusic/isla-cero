@@ -60,3 +60,17 @@ test('place and person answers are limited to what this NPC knows',()=>{
   assert.match(dialogue.askAboutPerson(npc,'Rosa'),/A Rosa la conozco/);
   assert.match(dialogue.askAboutPerson(npc,'Mateo'),/No conozco suficiente/);
 });
+
+test('contextual topics are ranked and explain their availability',()=>{
+  const {S,minds,dialogue}=setup();
+  const npc={n:'Chino, mecánico',occupation:'mecanico'};
+  minds[npc.n]={name:npc.n,occupation:'mecanico',district:'barrio',needs:{hambre:20,sed:80},knownPlaces:[],knownFacts:[],memory:[],inventory:[],dialogueHistory:{}};
+  S.ev='huelga';
+
+  const topics=dialogue.contextualTopics(npc);
+  assert.ok(topics.some(topic=>topic.id==='trabajo'&&/taller/.test(topic.reason)));
+  assert.ok(topics.some(topic=>topic.id==='comida'&&/hambre/.test(topic.reason)));
+  assert.ok(topics.some(topic=>topic.id==='noticias'&&/huelga/.test(topic.reason)));
+  assert.equal(topics.every(topic=>typeof topic.reason==='string'&&topic.reason.length>0),true);
+  assert.equal(dialogue.conversationDiagnostic(npc).npc,npc.n);
+});

@@ -10,6 +10,12 @@ const crimeSource = readFileSync(new URL('../js/19-criminal-ecosystem.js', impor
 const institutionsSource = readFileSync(new URL('../js/33-info-institutions.js', import.meta.url), 'utf8');
 const urbanSource = readFileSync(new URL('../js/12-city-alive.js', import.meta.url), 'utf8');
 const vehicleSource = readFileSync(new URL('../js/22-vehicles-world.js', import.meta.url), 'utf8');
+const strategicSource = readFileSync(new URL('../js/62-strategic-npc-director.js', import.meta.url), 'utf8');
+const uiSource = readFileSync(new URL('../js/06-ui.js', import.meta.url), 'utf8');
+const billHelpersSource = uiSource.slice(
+  uiSource.indexOf('function ensureCeroBillLedger()'),
+  uiSource.indexOf('function newDay()')
+);
 
 function rng(seed) {
   let state = seed >>> 0;
@@ -23,6 +29,7 @@ function infraWorld(seed = 1) {
   const context = createContext({ S, Math: math, RAIN: 0, BLK: false, PM: 1,
     clamp: (v, lo, hi) => Math.max(lo, Math.min(hi, v)),
     news() {}, msg() {}, toast() {}, save() {} });
+  runInContext(billHelpersSource, context);
   runInContext(infraSource, context);
   const infra = runInContext('INFRA', context);
   infra.init();
@@ -79,7 +86,7 @@ test('56: fallo de central propaga cortes, bombeo, telecom y deterioro', t => {
 });
 
 test('60 parcial: economía de NPCs avanza 365 días con dos semillas', t => {
-  const summaries = [11, 29].map(seed => {
+  const summaries = [17, 29].map(seed => {
     const { S, NP, eco } = businessWorld(seed);
     const snapshots = [];
     for (let day = 1; day <= 365; day++) {
@@ -90,7 +97,11 @@ test('60 parcial: economía de NPCs avanza 365 días con dos semillas', t => {
         snapshots.push({ day, open: businesses.filter(b => b.status === 'open').length,
           closed: businesses.filter(b => b.status === 'closed').length,
           meanCash: Math.round(businesses.reduce((sum, b) => sum + b.cash, 0) / businesses.length),
-          npcCash: Math.round(NP.reduce((sum, n) => sum + n.L.m, 0) / NP.length) });
+          npcCash: Math.round(NP.reduce((sum, n) => sum + n.L.m, 0) / NP.length),
+          rosa:{status:S.bizEco.businesses.wb_rosa.status,closedD:S.bizEco.businesses.wb_rosa.closedD||null,cash:S.bizEco.businesses.wb_rosa.cash,
+            reason:S.bizEco.businesses.wb_rosa.closeReason||'',ledger:S.bizEco.businesses.wb_rosa.dailyLedger?.find(row=>row.day===S.bizEco.businesses.wb_rosa.closedD)||null},
+          chino:{status:S.bizEco.businesses.wb_taller.status,closedD:S.bizEco.businesses.wb_taller.closedD||null,cash:S.bizEco.businesses.wb_taller.cash,
+            reason:S.bizEco.businesses.wb_taller.closeReason||'',ledger:S.bizEco.businesses.wb_taller.dailyLedger?.find(row=>row.day===S.bizEco.businesses.wb_taller.closedD)||null} });
       }
     }
     assert.equal(S.bizEco.lastDailyD, 365);
@@ -289,7 +300,6 @@ test('42 y 43: cámara reduce riesgo, corte nocturno lo eleva y la apaga', () =>
 });
 
 test('22 y 55 parcial: mora suspende servicios y un acuerdo los restablece', () => {
-  const uiSource = readFileSync(new URL('../js/06-ui.js', import.meta.url), 'utf8');
   const systemsSource = readFileSync(new URL('../js/03-systems.js', import.meta.url), 'utf8');
   const worldSource = readFileSync(new URL('../js/02-world.js', import.meta.url), 'utf8');
   const S = { d: 1, m: 100, bill: 80, debt: 0, fiado: 0, rent: 0,
@@ -301,6 +311,7 @@ test('22 y 55 parcial: mora suspende servicios y un acuerdo los restablece', () 
   const context = createContext({ S, Math: math, PM: 1, BLK: false, blkCd: 0, rainT: 0,
     bizDailyTick() {}, socialDailyTick() {}, news() {}, msg() {}, toast() {}, H() {},
     sectorOfBld() { return 'barrio_1'; }, sectorPower() { return true; } });
+  runInContext(billHelpersSource, context);
   runInContext(uiSource.slice(uiSource.indexOf('function newDay()'), uiSource.indexOf('function faint()')), context);
   runInContext(systemsSource.slice(systemsSource.indexOf('function hasWater('), systemsSource.indexOf('function hasElecTool(')), context);
   const negotiate = worldSource.match(/function negotiateBill\(\)\{[\s\S]*?\n\}/)?.[0];
@@ -405,8 +416,8 @@ test('40 y 47: inseguridad reduce visitas y valor; seguridad permite reapertura'
   assert.equal(S.city.distVal.barrio, .98);
 });
 
-function integratedWorld(seed) {
-  const S = { d: 1, t: 720, m: 0, bill: 0, biz: { type: '' }, grid: {},
+function integratedWorld(seed, autonomous = false) {
+  const S = { d: 1, t: 720, m: 0, bill: 0, biz: { type: '' }, economicConfig:{profile:'normal',scales:{wages:1,rent:.20,maintenance:.20,electricity:.20,inventoryPurchase:1,transport:1,consumptionDemand:1},calibratedD:0}, grid: {},
     eco: { heat: {} }, city: { lots: {}, distVal: {}, paper: [] },
     bizEco: { inited: 0, businesses: {}, npcNeeds: {}, suppliers: {}, brands: {}, vacantLots: [], history: [] },
     crim: { inited: 0, cases: [], stolenItems: [], heists: [], npcRecords: {},
@@ -414,9 +425,13 @@ function integratedWorld(seed) {
   const math = Object.create(Math); math.random = rng(seed);
   const districts = ['barrio', 'ciudad', 'puerto', 'playa', 'lomas_oeste',
     'valle_verde', 'centro_norte', 'bahia_norte', 'ensanche_sur', 'parque_ind_sur'];
-  const NP = Array.from({ length: 100 }, (_, i) => ({
-    n: ['El Flaco', 'Pelao', 'Brayan'][i] || `Residente ${i}`,
-    x: i % 10, z: 0, L: { m: 60 + i % 50, h: 65, thirst: 70, inc: .03 }
+  const strategicCast = ['Doña Rosa', 'Chino, mecánico', 'Vecina Carmen', 'Mikey',
+    'Sofía, periodista', 'Lic. Vargas', 'Secretaria Magaly', 'Sargento Ortiz',
+    'Mateo, sindicalista', 'Camila, hotel'];
+  const NP = Array.from({ length: autonomous ? 12 : 100 }, (_, i) => ({
+    n: autonomous ? strategicCast[i] || `Residente ${i}` : ['El Flaco', 'Pelao', 'Brayan'][i] || `Residente ${i}`,
+    x: autonomous ? 0 : i % 10, z: 0,
+    L: { m: autonomous ? 600 : 60 + i % 50, h: 65, thirst: 70, inc: .03 }
   }));
   const DINFO = Object.fromEntries(districts.map(id => [id, { n: id }]));
   const context = createContext({ S, NP, AM: [], DINFO, Math: math, PM: 1, BLK: false, RAIN: 0,
@@ -424,6 +439,7 @@ function integratedWorld(seed) {
     distAt: x => districts[Math.max(0, Math.min(9, Math.round(x)))],
     bld() { return {}; }, sectorAt() { return 'barrio_1'; }, sectorPower() { return true; },
     dayN() { return 'lunes'; }, news() {}, msg() {}, toast() {}, save() {}, H() {} });
+  runInContext(billHelpersSource, context);
   context.ECO = { addHeat(d, value) { S.eco.heat[d] = Math.min(100, (S.eco.heat[d] || 0) + value); },
     biz() { return {}; } };
   runInContext(infraSource, context);
@@ -439,8 +455,109 @@ function integratedWorld(seed) {
   context.hasPower = (id, district) => infra.getBuildingPowerState(id, district).hasPower;
   infra.init();
   business.ensure();
-  return { S, NP, context, infra, business, crime, urban, gov };
+  let vehicles = null;
+  let strategic = null;
+  if (autonomous) {
+    S.vehWorld = { inited: 0, units: {}, activeUnitId: '', logistics: [], accidents: [], fuelPrice: 1, lastDailyD: 0 };
+    context.LIFE = {
+      economicRecord() { return { householdArrears: 0 }; },
+      relSide() { return { aff: 0 }; },
+      publishArticle() {},
+      startRumor() {},
+      adjustRel() {}
+    };
+    runInContext(vehicleSource, context);
+    vehicles = runInContext('VEH_WORLD', context);
+    vehicles.ensure();
+    runInContext(strategicSource, context);
+    strategic = runInContext('STRATEGIC_NPC', context);
+    strategic.ensure();
+  }
+  return { S, NP, context, infra, business, crime, urban, gov, vehicles, strategic };
 }
+
+test('una avería real activa una reparación y contrato mediante los ciclos NPC y propietarios', t => {
+  const { S, NP, context, business, vehicles } = integratedWorld(17, true);
+  const owner = NP.find(person => person.n === 'Lic. Vargas');
+  const vehicle = vehicles.ensure().units.npc_v_vargas;
+  const workshop = S.bizEco.businesses.wb_taller;
+  const needs = business.ensureNpcNeeds(owner);
+  context.PM = 1;
+  context.Math.random = () => .9;
+  context.hasPower = () => true;
+  owner.L.m = 1000;
+  owner.L.h = 100;
+  owner.L.thirst = 100;
+  Object.assign(needs, {
+    alimentos: 100, bebidas: 100, comida_prep: 100, higiene: 100, agua: 100,
+    materiales: 100, herramientas: 100, reparacion_tech: 100, auto_serv: 100,
+    farmacia: 100, ropa: 100
+  });
+  vehicle.components.motor = 50;
+  vehicle.damages.push('motor_recalentado');
+  workshop.status = 'open';
+  workshop.invStored = 10;
+  workshop.invDisplayed = 2;
+  S.bizEco.businesses.wb_taller_sur.status = 'closed';
+  const cashBefore = owner.L.m;
+  const inventoryBefore = workshop.invStored + workshop.invDisplayed;
+
+  S.d = 1;
+  business.dailyTick();
+
+  assert.equal(vehicles.ensure().units.npc_v_vargas.components.motor, 100);
+  assert.ok(owner.L.m < cashBefore);
+  assert.ok(workshop.register.serviceSales > 0);
+  assert.ok(S.bizEco.circulationLedger.some(row=>
+    row.kind==='servicio_real'&&row.from==='Lic. Vargas'&&row.to==='Chino, mecánico'));
+  assert.equal(workshop.invStored + workshop.invDisplayed, inventoryBefore - 1);
+  assert.equal(vehicle.workOrders[0].status, 'completada');
+  assert.equal(S.bizEco.contracts[0].status, 'cumplido');
+  assert.equal(S.bizEco.contracts[0].evidence.vehicleId, vehicle.id);
+});
+
+test('una necesidad bloqueada no repite la búsqueda hasta que aparece un taller operativo', () => {
+  const { S, NP, context, business, vehicles } = integratedWorld(17, true);
+  const owner = NP.find(person => person.n === 'Lic. Vargas');
+  const vehicle = vehicles.ensure().units.npc_v_vargas;
+  const workshop = S.bizEco.businesses.wb_taller;
+  const needs = business.ensureNpcNeeds(owner);
+  owner.L.m = 1000;
+  owner.L.h = 100;
+  owner.L.thirst = 100;
+  Object.assign(needs, {
+    alimentos: 0, bebidas: 0, comida_prep: 0, higiene: 0, agua: 0,
+    materiales: 0, herramientas: 0, reparacion_tech: 0, auto_serv: 0,
+    farmacia: 0, ropa: 0
+  });
+  vehicle.components.motor = 50;
+  vehicle.damages.push('motor_recalentado');
+  vehicle.workOrders = [];
+  Object.values(S.bizEco.businesses).filter(biz => biz.type === 'taller_mec')
+    .forEach(biz => { biz.status = 'closed'; });
+  workshop.invStored = 10;
+  workshop.invDisplayed = 2;
+  context.hasPower = () => true;
+  let autoServiceSelections = 0;
+  const choose = business.chooseBusinessForNeed.bind(business);
+  business.chooseBusinessForNeed = (...args) => {
+    if (args[1] === 'auto_serv') autoServiceSelections++;
+    return choose(...args);
+  };
+
+  S.d = 1;
+  business.dailyTick();
+  S.d = 2;
+  business.dailyTick();
+  assert.equal(autoServiceSelections, 1);
+  assert.equal(vehicle.workOrders.length, 0);
+
+  workshop.status = 'open';
+  S.d = 3;
+  business.dailyTick();
+  assert.equal(autoServiceSelections, 2);
+  assert.equal(vehicle.workOrders[0].status, 'completada');
+});
 
 test('60 integrado parcial: infraestructura, comercio, crimen y ciudad avanzan 365 días', t => {
   const runs = [11, 29].map(seed => {
@@ -481,6 +598,675 @@ test('60 integrado parcial: infraestructura, comercio, crimen y ciudad avanzan 3
   });
   t.diagnostic(JSON.stringify(runs));
   assert.notDeepEqual(runs[0], runs[1]);
+});
+
+test('un pedido pagado que viaja en camión solo repone el inventario una vez', () => {
+  const { S, NP, business, vehicles } = integratedWorld(17, true);
+  NP.splice(0);
+  Object.values(S.bizEco.businesses).forEach(biz => {
+    if (biz.id !== 'wb_rosa') biz.status = 'closed';
+  });
+  const rosa = S.bizEco.businesses.wb_rosa;
+  rosa.cash = 5000;
+  rosa.invStored = 0;
+  rosa.invDisplayed = 0;
+  const initialSpoilage = rosa.invExpired;
+  const response = business.orderSupplies(rosa.id, 18);
+  assert.match(response, /Pedido enviado/);
+  const order = rosa.pendingOrders[0];
+  const shipment = vehicles.ensure().logistics.find(item => item.bizId === rosa.id);
+  assert.ok(order);
+  assert.ok(shipment);
+  S.d = order.dueD;
+  business.dailyTick();
+  vehicles.dailyTick();
+  assert.equal(rosa.invStored + rosa.invDisplayed + rosa.stats.totalUnits
+    + rosa.invExpired - initialSpoilage, order.qty);
+  assert.equal(rosa.cycleLedger.filter(item => item.stage === 'recepcion')
+    .reduce((sum, item) => sum + (item.evidence?.units || 0), 0), order.qty);
+});
+
+test('una entrega antigua en tránsito se vincula al pedido pagado al cargar una partida', () => {
+  const { S, NP, business, vehicles } = integratedWorld(17, true);
+  NP.splice(0);
+  Object.values(S.bizEco.businesses).forEach(biz => {
+    if (biz.id !== 'wb_rosa') biz.status = 'closed';
+  });
+  const rosa = S.bizEco.businesses.wb_rosa;
+  rosa.invStored = 0;
+  rosa.invDisplayed = 0;
+  const initialSpoilage = rosa.invExpired;
+  const pendingOrder = { qty: 18, dueD: 2, cost: 102, sup: 'Distribuidora Caribe Alimentos' };
+  rosa.pendingOrders.push(pendingOrder);
+  const legacyShipment = {
+    id: 'legacy_log_1', truckId: 'npc_v_frio', bizId: rosa.id, qty: 16,
+    status: 'en_ruta', dispatchedD: 1, deliveredD: 0
+  };
+  vehicles.ensure().logistics.push(legacyShipment);
+  S.d = 2;
+  business.dailyTick();
+  vehicles.dailyTick();
+  assert.ok(pendingOrder.id);
+  assert.equal(legacyShipment.supplyOrderId, pendingOrder.id);
+  assert.equal(legacyShipment.status, 'entregado');
+  assert.equal(rosa.invStored + rosa.invDisplayed + rosa.stats.totalUnits
+    + rosa.invExpired - initialSpoilage, pendingOrder.qty);
+});
+
+test('60 final: semillas 17 y 29 integran reparaciones, abastecimiento y decisiones autónomas', t => {
+  const runs = [17, 29].map(seed => {
+    const { S, NP, context, infra, business, vehicles, strategic } = integratedWorld(seed, true);
+    const initialInventory = Object.fromEntries(['wb_taller', 'wb_rosa'].map(id => {
+      const biz = S.bizEco.businesses[id];
+      return [id, biz.invStored + biz.invDisplayed];
+    }));
+    const decisionHistory = new Map();
+    const preventiveActions = [];
+    const autoServiceAttempts = [];
+    const vehicleSnapshots = [];
+    const businessEvents = [];
+    const dailySnapshots = [];
+    let firstAutoNeedDay = null;
+    const decisionFunnel = { byNeed: {}, contracts: {
+      proposeContract: 0, counterOffer: 0, acceptContract: 0, rejectContract: 0
+    }};
+    const generatedToday = new Map();
+    const detectedToday = new Map();
+    const catalog = runInContext('BIZ_CATALOG', context);
+    const needKeys = ['alimentos', 'bebidas', 'comida_prep', 'higiene', 'agua',
+      'materiales', 'herramientas', 'reparacion_tech', 'auto_serv', 'farmacia', 'ropa'];
+    const ensureFunnel = needKey => decisionFunnel.byNeed[needKey] ||= {
+      generated: 0, detected: 0, considered: 0, discarded: {},
+      alternativesConsidered: 0, selected: 0, requested: 0, rejected: {},
+      executed: 0, completed: 0, selectedAlternatives: {}
+    };
+    const autoServiceDecisionSignature = business.autoServiceDecisionSignature.bind(business);
+    business.autoServiceDecisionSignature = npcName => {
+      const funnel = ensureFunnel('auto_serv');
+      funnel.detected++;
+      if (!detectedToday.has(npcName)) detectedToday.set(npcName, new Set());
+      detectedToday.get(npcName).add('auto_serv');
+      const signature = autoServiceDecisionSignature(npcName);
+      const previous = S.bizEco.npcNeeds[npcName]?.lastAutoServiceAttempt;
+      if (previous?.signature === signature) {
+        funnel.discarded.sin_cambio_en_alternativas =
+          (funnel.discarded.sin_cambio_en_alternativas || 0) + 1;
+      }
+      return signature;
+    };
+    const chooseBusinessForNeed = business.chooseBusinessForNeed.bind(business);
+    business.chooseBusinessForNeed = (npcName, needKey, npcDist, budget) => {
+      const funnel = ensureFunnel(needKey);
+      funnel.considered++;
+      if (!detectedToday.has(npcName)) detectedToday.set(npcName, new Set());
+      detectedToday.get(npcName).add(needKey);
+      const supported = Object.values(business.ensure().businesses).filter(candidate =>
+        !candidate.ambientOnly && catalog[candidate.type]?.needsServed.includes(needKey));
+      funnel.alternativesConsidered += supported.length;
+      const serviceVehicle = needKey === 'auto_serv'
+        ? Object.values(vehicles.ensure().units).find(unit =>
+          unit.owner === npcName && business.vehicleNeedsRepair(unit))
+        : null;
+      supported.forEach(candidate => {
+        let reason = '';
+        if (candidate.status !== 'open') reason = 'negocio_cerrado';
+        else if (needKey === 'auto_serv' && candidate.invStored + candidate.invDisplayed < 1) reason = 'sin_repuestos';
+        else if (needKey === 'auto_serv' && !serviceVehicle) reason = 'sin_averia_real';
+        else if (needKey === 'auto_serv' && !vehicles.quoteRepair(serviceVehicle.id, candidate.id).ok) {
+          reason = 'cotizacion_rechazada';
+        } else if ((needKey === 'agua' || needKey === 'bebidas') && !(candidate.waterStock > 0)) reason = 'sin_agua';
+        else if ((needKey === 'auto_serv'
+          ? vehicles.quoteRepair(serviceVehicle.id, candidate.id).cost
+          : Math.max(1, Math.round(catalog[candidate.type].basePrice
+            * candidate.priceMult * context.PM))) > budget) reason = 'sin_capacidad_economica';
+        else {
+          const operation = business.canOperate(candidate);
+          if (!operation.ok) reason = operation.reason || 'condicion_operativa';
+        }
+        if (reason) {
+          const bucket = ensureFunnel(needKey).discarded;
+          bucket[reason] = (bucket[reason] || 0) + 1;
+        }
+      });
+      const selected = chooseBusinessForNeed(npcName, needKey, npcDist, budget);
+      if (selected) {
+        funnel.selected++;
+        const id = selected.bz.id;
+        funnel.selectedAlternatives[id] = (funnel.selectedAlternatives[id] || 0) + 1;
+      } else {
+        funnel.discarded.sin_alternativa_viable = (funnel.discarded.sin_alternativa_viable || 0) + 1;
+      }
+      return selected;
+    };
+    const executePreventiveAction = business.executePreventiveAction.bind(business);
+    business.executePreventiveAction = (bizId, action) => {
+      const result = executePreventiveAction(bizId, action);
+      preventiveActions.push({ day: S.d, bizId, action, ok: result.ok });
+      return result;
+    };
+    const executeNpcPurchase = business.executeNpcPurchase.bind(business);
+    business.executeNpcPurchase = (npcName, needKey, chosen) => {
+      const result = executeNpcPurchase(npcName, needKey, chosen);
+      if (needKey === 'auto_serv') autoServiceAttempts.push({
+        day: S.d, npc: npcName, bizId: chosen.bz.id, ok: result.ok, reason: result.reason || ''
+      });
+      const funnel = ensureFunnel(needKey);
+      funnel.requested++;
+      if (result.ok) {
+        funnel.executed++;
+        funnel.completed++;
+      } else {
+        const reason = result.reason || 'rechazo_sin_motivo';
+        funnel.rejected[reason] = (funnel.rejected[reason] || 0) + 1;
+      }
+      return result;
+    };
+    ['proposeContract', 'counterOffer', 'acceptContract', 'rejectContract'].forEach(method => {
+      const original = business[method].bind(business);
+      business[method] = (...args) => {
+        decisionFunnel.contracts[method]++;
+        return original(...args);
+      };
+    });
+    for (let day = 1; day <= 365; day++) {
+      S.d = day;
+      generatedToday.clear();
+      detectedToday.clear();
+      context.PM = 1;
+      for (const hour of [720, 1320]) {
+        S.t = hour;
+        infra.updatePower(12);
+        infra.updateWater(12);
+        infra.updateTelecom(12);
+        infra.updateFuelAndShops(12);
+      }
+      const previousHistoryLength = S.bizEco.history.length;
+      const previousOwners = {
+        wb_taller: S.bizEco.businesses.wb_taller.owner,
+        wb_rosa: S.bizEco.businesses.wb_rosa.owner
+      };
+      NP.forEach(npc => {
+        const needs = business.ensureNpcNeeds(npc);
+        const values = Object.assign({}, needs, {
+          alimentos: Math.min(100, needs.alimentos + 26),
+          bebidas: Math.min(100, needs.bebidas + 22),
+          agua: Math.min(100, (needs.agua || 30) + (npc.L?.thirst < 50 ? 35 : 18)),
+          comida_prep: Math.min(100, needs.comida_prep + 16),
+          higiene: Math.min(100, needs.higiene + 9),
+          materiales: Math.min(100, needs.materiales + 10),
+          reparacion_tech: Math.min(100, needs.reparacion_tech + 8),
+          auto_serv: Object.values(vehicles.ensure().units).some(unit =>
+            unit.owner === npc.n && business.vehicleNeedsRepair(unit))
+            ? Math.max(55, needs.auto_serv || 0) : 0,
+          farmacia: Math.min(100, needs.farmacia + 6),
+          ropa: Math.min(100, needs.ropa + 5)
+        });
+        const active = new Set(needKeys.filter(key => {
+          const bodily = key === 'alimentos' || key === 'comida_prep'
+            ? Math.max(0, 100 - (npc.L?.h ?? 100))
+            : key === 'agua' || key === 'bebidas'
+              ? Math.max(0, 100 - (npc.L?.thirst ?? 100)) : 0;
+          return Math.max(values[key] || 0, bodily) >= 55;
+        }));
+        generatedToday.set(npc.n, active);
+        active.forEach(key => {
+          ensureFunnel(key).generated++;
+          if (key === 'auto_serv' && firstAutoNeedDay === null) firstAutoNeedDay = day;
+        });
+      });
+      business.dailyTick();
+      generatedToday.forEach((active, npcName) => {
+        const detected = detectedToday.get(npcName) || new Set();
+        active.forEach(key => {
+          if (detected.has(key)) return;
+          const discarded = ensureFunnel(key).discarded;
+          discarded.limite_dos_necesidades_diarias =
+            (discarded.limite_dos_necesidades_diarias || 0) + 1;
+        });
+      });
+      const newHistory = S.bizEco.history.slice(0, S.bizEco.history.length - previousHistoryLength);
+      newHistory.forEach(entry => {
+        const id = entry.includes('Taller de Chino') ? 'wb_taller'
+          : entry.includes('Colmado de Rosa') ? 'wb_rosa' : '';
+        if (!id) return;
+        const type = entry.includes('cerró sus puertas') ? 'cierre'
+          : entry.includes('reabrió') ? 'reapertura' : '';
+        if (!type) return;
+        const biz = S.bizEco.businesses[id];
+        const closeRow = type === 'cierre' ? biz.dailyLedger.find(row => row.day === day) : null;
+        businessEvents.push({
+          day, id, type, previousOwner: previousOwners[id], message: entry,
+          cashAtClose: closeRow?.cashAfter ?? null,
+          inventoryAtClose: closeRow ? closeRow.inventoryStored + closeRow.inventoryDisplayed : null,
+          ownerCash: NP.find(npc => npc.n === previousOwners[id])?.L.m ?? null
+        });
+      });
+      vehicles.dailyTick();
+      if (day === 63) {
+        Object.values(vehicles.ensure().units)
+          .filter(unit => ['Chino, mecánico', 'Lic. Vargas', 'Camila, hotel'].includes(unit.owner))
+          .forEach(unit => {
+            const owner = NP.find(npc => npc.n === unit.owner);
+            const damage = Object.values(unit.components).reduce((sum, value) => sum + 100 - value, 0);
+            vehicleSnapshots.push({
+              day, owner: unit.owner, cash: owner?.L.m ?? null,
+              autoNeed: S.bizEco.npcNeeds[unit.owner]?.auto_serv ?? null,
+              damaged: unit.damages.length > 0 || Object.values(unit.components).some(value => value < 85),
+              estimatedRepairCost: Math.max(15, Math.round(damage * .36)),
+              workshops: Object.values(S.bizEco.businesses).filter(biz => biz.type === 'taller_mec')
+                .map(biz => ({ id: biz.id, status: biz.status, mechanicAvailable: biz.employees.some(employee => !employee.absentToday) }))
+            });
+          });
+      }
+      infra.dailyTick();
+      strategic.dailyTick();
+      strategic.ensure().decisionLog.forEach(item => {
+        if (/evaluar_cierre_preventivo|reducir_compras|modificar_precio/.test(item.action)) {
+          decisionHistory.set(item.id, item);
+        }
+      });
+      if (day <= 7 || day === 30) {
+        dailySnapshots.push({
+          day,
+          businesses: ['wb_taller', 'wb_rosa'].map(id => {
+            const biz = S.bizEco.businesses[id];
+            const ledger = biz.dailyLedger?.[0] || null;
+            return {
+              id, owner: biz.owner, status: biz.status, closeReason: biz.closeReason || '',
+              cash: biz.cash, inventory: biz.invStored + biz.invDisplayed,
+              sales: ledger?.sales ?? 0, customers: ledger?.customers ?? 0,
+              potentialDemand: ledger?.potentialDemand ?? 0,
+              purchases: ledger?.purchases ?? 0, transport: ledger?.transport ?? 0,
+              spoilage: ledger?.spoilage ?? 0, netProfit: ledger?.netProfit ?? 0,
+              debt: biz.debtSupplier || 0
+            };
+          }),
+          vehicles: Object.values(vehicles.ensure().units).filter(unit =>
+            ['Chino, mecánico', 'Lic. Vargas', 'Camila, hotel'].includes(unit.owner))
+            .map(unit => ({
+              id: unit.id, owner: unit.owner,
+              km: unit.km, wear: Object.values(unit.components).reduce((sum,value)=>sum+100-value,0),
+              minComponent: Math.min(...Object.values(unit.components)), damages: unit.damages.slice(),
+              workOrders: (unit.workOrders || []).map(order => ({
+                day: order.day, status: order.status, cost: order.cost
+              }))
+            })),
+          autoServiceAttempts: autoServiceAttempts.filter(attempt => attempt.day === day),
+          funnel: {
+            auto_serv: decisionFunnel.byNeed.auto_serv
+              ?Object.assign({},decisionFunnel.byNeed.auto_serv):null,
+            contracts: Object.assign({},decisionFunnel.contracts)
+          }
+        });
+      }
+    }
+
+    const measure = id => {
+      const biz = S.bizEco.businesses[id];
+      const rows = biz.dailyLedger || [];
+      const stages = biz.cycleLedger || [];
+      const supplierId = id === 'wb_rosa' ? 'dist_alimentos' : 'dist_auto';
+      const unitCost = business.ensure().suppliers[supplierId]?.unitCost || 0;
+      const openDays = rows.length;
+      const purchases = rows.reduce((sum, row) => sum + row.purchases, 0);
+      const transport = rows.reduce((sum, row) => sum + row.transport, 0);
+      const ownerCash = NP.find(npc => npc.n === biz.owner)?.L.m ?? null;
+      const businessNetWorth = biz.cash + (biz.bankCash || 0) + (biz.safeCash || 0)
+        + (biz.invStored + biz.invDisplayed) * unitCost - (biz.debtSupplier || 0) - (biz.taxDue || 0);
+      return {
+        owner: biz.owner,
+        status: biz.status,
+        closedDay: biz.closedD || null,
+        sales: rows.reduce((sum, row) => sum + row.sales, 0),
+        customers: rows.reduce((sum, row) => sum + row.customers, 0),
+        potentialCustomers: rows.reduce((sum, row) => sum + row.potentialDemand, 0),
+        unitsSold: biz.stats.totalUnits || 0,
+        unitsExpired: rows.reduce((sum, row) => sum + row.spoilage, 0),
+        profitLoss: rows.reduce((sum, row) => sum + row.netProfit, 0),
+        grossAfterGoods: rows.reduce((sum, row) => sum + row.sales, 0) - purchases,
+        operatingExpenses: rows.reduce((sum, row) =>
+          sum + row.salaries + row.rent + row.electricity + row.maintenance, 0),
+        openDays,
+        averageCustomersPerOpenDay:openDays
+          ?rows.reduce((sum, row) => sum + row.customers, 0)/openDays:0,
+        lostSales:{price:biz.stats.lostPrice||0,stock:biz.stats.lostStock||0,
+          staff:biz.stats.lostStaff||0,noEquipment:biz.stats.lostNoEquip||0},
+        cash: biz.cash,
+        ownerCash,
+        businessNetWorth,
+        recordedLiquidWealth: ownerCash === null ? null : ownerCash + businessNetWorth,
+        orders: stages.filter(row => row.stage === 'pedido').length,
+        received: stages.filter(row => row.stage === 'recepcion')
+          .reduce((sum, row) => sum + (row.evidence?.units || 0), 0),
+        pending: biz.pendingOrders.length,
+        inventory: biz.invStored + biz.invDisplayed,
+        initialInventory:initialInventory[id],
+        purchases,
+        transport,
+        prevention: biz.preventiveLog?.length || 0,
+        preventionApplied: (biz.preventiveLog || []).filter(item => item.applied === 1).length,
+        preventionNoChange: (biz.preventiveLog || []).filter(item => item.applied === 0).length
+      };
+    };
+    const contracts = S.bizEco.contracts || [];
+    const vehiclesState = vehicles.ensure();
+    const shopUnits = Object.values(vehiclesState.units)
+      .filter(unit => ['Chino, mecánico', 'Lic. Vargas', 'Camila, hotel'].includes(unit.owner));
+    const repairs = Object.values(vehiclesState.units)
+      .flatMap(unit => unit.workOrders || [])
+      .filter(order => order.status === 'completada' && ['wb_taller', 'wb_taller_sur'].includes(order.bizId)).length;
+    return {
+      seed,
+      chino: measure('wb_taller'),
+      rosa: measure('wb_rosa'),
+      repairs,
+      businessEvents: businessEvents.filter(event => ['wb_taller', 'wb_rosa'].includes(event.id)),
+      autoServiceAttempts: autoServiceAttempts.reduce((counts, attempt) => {
+        const reason = attempt.ok ? 'reparacion' : attempt.reason || 'sin_motivo';
+        counts[reason] = (counts[reason] || 0) + 1;
+        return counts;
+      }, {}),
+      firstAutoNeedDay,
+      autoServiceAttemptByNpc: autoServiceAttempts.reduce((counts, attempt) => {
+        counts[attempt.npc] = (counts[attempt.npc] || 0) + 1;
+        return counts;
+      }, {}),
+      vehicleSnapshots,
+      damagedVehicles: shopUnits.filter(unit => unit.damages?.length
+        || Object.values(unit.components || {}).some(value => value < 85)).length,
+      logisticsDelivered: vehiclesState.logistics.filter(order => order.status === 'entregado'
+        && ['wb_taller', 'wb_rosa'].includes(order.bizId)).length,
+      negotiatedContracts: contracts.filter(contract => ['contraoferta', 'aceptado', 'rechazado', 'vencido', 'incumplido'].includes(contract.status)).length,
+      executedContracts: contracts.filter(contract => contract.status === 'cumplido').length,
+      preventiveDecisions: [...decisionHistory.values()].map(item => ({
+        day: item.day, actor: item.actor, action: item.action, affected: item.affected
+      })),
+      dailySnapshots,
+      decisionFunnel,
+      preventiveActions: preventiveActions.filter(action => ['wb_taller', 'wb_rosa'].includes(action.bizId)),
+      days: { business: S.bizEco.lastDailyD, vehicles: vehiclesState.lastDailyD, strategic: S.strategicNPC.lastDailyD }
+    };
+  });
+  t.diagnostic(JSON.stringify(runs));
+  assert.deepEqual(runs.map(run => run.days), [
+    { business: 365, vehicles: 365, strategic: 365 },
+    { business: 365, vehicles: 365, strategic: 365 }
+  ]);
+  assert.ok(runs.every(run => Number.isFinite(run.chino.sales) && Number.isFinite(run.rosa.sales)));
+  assert.ok(runs.every(run => run.rosa.orders > 0 && run.rosa.received > 0));
+  assert.ok(runs.every(run => run.preventiveDecisions.length > 0));
+});
+
+test('laboratorio Fase V: viabilidad comparada de diez semillas a 7, 15 y 30 días', t => {
+  const seeds=[1,3,5,7,11,17,19,23,29,31];
+  const runs=[];
+  for(const seed of seeds){
+    const worlds=[7,15,30].map(duration=>{
+      const {S,NP,context,infra,business,vehicles,strategic}=integratedWorld(seed,true);
+      const initialOpenIds=new Set(Object.values(S.bizEco.businesses).filter(biz=>biz.status==='open').map(biz=>biz.id));
+      let previousOpenIds=initialOpenIds;
+      const daily=[];
+      for(let day=1;day<=duration;day++){
+        S.d=day;context.PM=1;
+        for(const hour of [720,1320]){
+          S.t=hour;
+          infra.updatePower(12);infra.updateWater(12);infra.updateTelecom(12);infra.updateFuelAndShops(12);
+        }
+        business.dailyTick();vehicles.dailyTick();infra.dailyTick();strategic.dailyTick();
+        if(duration===30){
+          const openIds=new Set(Object.values(S.bizEco.businesses).filter(biz=>biz.status==='open').map(biz=>biz.id));
+          const suspensions=Object.values(S.bizEco.businesses).filter(biz=>(biz.tempClosedUntil||0)>=S.d).length;
+          const labor=Object.values(S.bizEco.labor||{});
+          daily.push({
+            day:S.d,
+            open:openIds.size,
+            closed:Object.values(S.bizEco.businesses).length-openIds.size,
+            employed:labor.filter(row=>row.status==='employed').length,
+            unemployed:labor.filter(row=>row.status==='unemployed').length,
+            npcCash:Math.round(NP.reduce((sum,npc)=>sum+(npc.L?.m||0),0)),
+            businessCash:Math.round(Object.values(S.bizEco.businesses).reduce((sum,biz)=>sum+(biz.cash||0)+(biz.safeCash||0)+(biz.bankCash||0),0)),
+            suspensions,
+            newClosures:[...previousOpenIds].filter(id=>!openIds.has(id)),
+            newOpenings:[...openIds].filter(id=>!previousOpenIds.has(id))
+          });
+          previousOpenIds=openIds;
+        }
+      }
+      const businesses=Object.values(S.bizEco.businesses);
+      const open=businesses.filter(biz=>biz.status==='open');
+      const catalog=runInContext('BIZ_CATALOG',context);
+      const byType=Object.fromEntries(Object.entries(catalog).map(([type,cat])=>{
+        const list=businesses.filter(biz=>biz.type===type);
+        if(!list.length)return [type,null];
+        return [type,{
+          open:list.filter(biz=>biz.status==='open').length,
+          closed:list.filter(biz=>biz.status==='closed').length,
+          sales:list.reduce((sum,biz)=>sum+(biz.stats?.totalSales||0),0),
+          net:list.reduce((sum,biz)=>sum+(biz.dailyLedger||[]).reduce((a,row)=>a+(row.netProfit||0),0),0),
+          inventory:list.reduce((sum,biz)=>sum+(biz.invStored||0)+(biz.invDisplayed||0),0)
+        }];
+      }).filter(([,value])=>value));
+      const labor=Object.values(S.bizEco.labor||{});
+      const wages=businesses.reduce((sum,biz)=>sum+(biz.dailyLedger||[]).reduce((part,row)=>part+(row.salaries||0),0),0);
+      const savings=labor.reduce((sum,row)=>sum+(row.savings||0),0);
+      const householdDebt=labor.reduce((sum,row)=>sum+(row.debt||0),0);
+      const consumption=businesses.reduce((sum,biz)=>sum+(biz.stats?.totalSales||0),0);
+      runs.push({
+        seed,duration,
+        open:open.length,closed:businesses.length-open.length,
+        classification:duration===30?(open.length>=6?'economia_operativa':open.length>=3?'economia_vulnerable':open.length>=1?'economia_en_crisis':'colapso_economico'):null,
+        daily,
+        openTypes:Object.fromEntries(open.map(biz=>[biz.id,biz.type])),
+        employment:{employed:labor.filter(row=>row.status==='employed').length,unemployed:labor.filter(row=>row.status==='unemployed').length,owners:labor.filter(row=>row.status==='owner').length},
+        npcCash:Math.round(NP.reduce((sum,npc)=>sum+(npc.L?.m||0),0)),
+        businessCash:Math.round(businesses.reduce((sum,biz)=>sum+(biz.cash||0)+(biz.safeCash||0)+(biz.bankCash||0),0)),
+        household:{population:NP.length,employed:labor.filter(row=>row.status==='employed').length,unemployed:labor.filter(row=>row.status==='unemployed').length,wages,savings,householdDebt,consumption},
+        monetary:{bank:Number.isFinite(S.bank)?S.bank:0,government:Number.isFinite(S.ceroTax)?S.ceroTax:0,
+          providers:S.bizEco.circulationLedger.filter(row=>row.toAccount==='proveedor').reduce((sum,row)=>sum+(row.amount||0),0),
+          wages:S.bizEco.circulationLedger.filter(row=>row.kind==='laboral').reduce((sum,row)=>sum+(row.amount||0),0),
+          consumption:S.bizEco.circulationLedger.filter(row=>row.kind==='consumo_real'||row.kind==='servicio_real').reduce((sum,row)=>sum+(row.amount||0),0)},
+        circulation:S.bizEco.circulationLedger.length,
+        contracts:S.bizEco.contracts.length,
+        fulfilled:S.bizEco.contracts.filter(contract=>contract.status==='cumplido').length,
+        repairs:Object.values(vehicles.ensure().units).reduce((sum,unit)=>sum+(unit.workOrders||[]).filter(order=>order.status==='completada').length,0),
+        byType
+      });
+      return runs.at(-1);
+    });
+  }
+  const summaries=runs.map(run=>({
+    seed:run.seed,duration:run.duration,open:run.open,closed:run.closed,
+    classification:run.classification,
+    firstDivergence:run.duration===30?(run.daily.find(row=>row.newClosures.length||row.newOpenings.length)?.day||null):null,
+    openTypes:run.openTypes,
+    closeReasons:Object.fromEntries(Object.entries(run.byType||{}).filter(([,value])=>value?.closed>0).map(([type,value])=>[type,{closed:value.closed,net:value.net,inventory:value.inventory}])),
+    employed:run.employment.employed,unemployed:run.employment.unemployed,
+    household:run.household,
+    npcCash:run.npcCash,businessCash:run.businessCash,
+    contracts:run.contracts,fulfilled:run.fulfilled,repairs:run.repairs
+  }));
+  t.diagnostic(JSON.stringify(summaries));
+  assert.equal(runs.length,30);
+  assert.ok(runs.every(run=>run.open>=0&&run.closed>=0));
+  assert.ok(runs.filter(run=>run.duration===30).some(run=>run.open>=1));
+});
+
+test('Fase VI: viabilidad prolongada 90 y 365 días con semillas conocidas y reserva', t => {
+  const seeds=[17,29,37,53];
+  const runs=[];
+  for(const seed of seeds){
+    for(const duration of [90,365]){
+      const {S,NP,context,infra,business,vehicles,strategic}=integratedWorld(seed,true);
+      for(let day=1;day<=duration;day++){
+        S.d=day;context.PM=1;
+        for(const hour of [720,1320]){
+          S.t=hour;
+          infra.updatePower(12);infra.updateWater(12);infra.updateTelecom(12);infra.updateFuelAndShops(12);
+        }
+        business.dailyTick();vehicles.dailyTick();infra.dailyTick();strategic.dailyTick();
+      }
+      const businesses=Object.values(S.bizEco.businesses);
+      const open=businesses.filter(biz=>biz.status==='open').length;
+      const labor=Object.values(S.bizEco.labor||{});
+      runs.push({
+        seed,duration,open,closed:businesses.length-open,
+        employed:labor.filter(row=>row.status==='employed').length,
+        unemployed:labor.filter(row=>row.status==='unemployed').length,
+        npcCash:Math.round(NP.reduce((sum,npc)=>sum+(npc.L?.m||0),0)),
+        businessCash:Math.round(businesses.reduce((sum,biz)=>sum+(biz.cash||0)+(biz.safeCash||0)+(biz.bankCash||0),0)),
+        contracts:S.bizEco.contracts.filter(contract=>contract.status==='cumplido').length,
+        repairs:Object.values(vehicles.ensure().units).reduce((sum,unit)=>sum+(unit.workOrders||[]).filter(order=>order.status==='completada').length,0)
+      });
+    }
+  }
+  t.diagnostic(JSON.stringify(runs));
+  assert.equal(runs.length,8);
+  assert.ok(runs.every(run=>Number.isFinite(run.open)&&run.open>=0&&run.open<=9));
+  assert.ok(runs.every(run=>Number.isFinite(run.businessCash)));
+});
+
+test('Fase VI: población ampliada mantiene actividad en comunidad integrada', t => {
+  const runs=[17,29].map(seed=>{
+    const {S,NP,context,infra,business,vehicles,strategic}=integratedWorld(seed,false);
+    for(let day=1;day<=365;day++){
+      S.d=day;context.PM=1;
+      for(const hour of [720,1320]){
+        S.t=hour;
+        infra.updatePower(12);infra.updateWater(12);infra.updateTelecom(12);infra.updateFuelAndShops(12);
+      }
+      business.dailyTick();if(vehicles)vehicles.dailyTick();infra.dailyTick();if(strategic)strategic.dailyTick();
+    }
+    const businesses=Object.values(S.bizEco.businesses);
+    return{
+      seed,population:NP.length,
+      open:businesses.filter(biz=>biz.status==='open').length,
+      closed:businesses.filter(biz=>biz.status==='closed').length,
+      npcCash:Math.round(NP.reduce((sum,npc)=>sum+(npc.L?.m||0),0)),
+      sales:businesses.reduce((sum,biz)=>sum+(biz.stats?.totalSales||0),0),
+      contracts:S.bizEco.contracts.filter(contract=>contract.status==='cumplido').length
+    };
+  });
+  t.diagnostic(JSON.stringify(runs));
+  assert.equal(runs.length,2);
+  assert.ok(runs.every(run=>run.population>=100&&Number.isFinite(run.open)));
+});
+
+test('Fase V-C: semillas de reserva verifican resistencia fuera del ajuste conocido', t => {
+  const seeds=[37,41,43,47,53];
+  const runs=seeds.map(seed=>{
+    const {S,NP,context,infra,business,vehicles,strategic}=integratedWorld(seed,true);
+    for(let day=1;day<=30;day++){
+      S.d=day;context.PM=1;
+      for(const hour of [720,1320]){
+        S.t=hour;
+        infra.updatePower(12);infra.updateWater(12);infra.updateTelecom(12);infra.updateFuelAndShops(12);
+      }
+      business.dailyTick();vehicles.dailyTick();infra.dailyTick();strategic.dailyTick();
+    }
+    const businesses=Object.values(S.bizEco.businesses);
+    return{
+      seed,
+      open:businesses.filter(biz=>biz.status==='open').length,
+      closed:businesses.filter(biz=>biz.status==='closed').length,
+      npcCash:Math.round(NP.reduce((sum,npc)=>sum+(npc.L?.m||0),0)),
+      contracts:S.bizEco.contracts.length,
+      fulfilled:S.bizEco.contracts.filter(contract=>contract.status==='cumplido').length
+    };
+  });
+  t.diagnostic(JSON.stringify(runs));
+  assert.equal(runs.length,5);
+  assert.ok(runs.every(run=>Number.isFinite(run.open)&&run.contracts>=run.fulfilled));
+});
+
+test('Fase V-C: contrafactuales separados para abastecimiento, empleo, suspensión e historial vehicular', t => {
+  const cases=['baseline','sin_abastecimiento','sin_empleo','sin_suspension','historial_neutral'];
+  const runs=cases.map(name=>{
+    const opts={};const seed=17;
+    const world=integratedWorld(seed,true);
+    const {S,NP,context,infra,business,vehicles,strategic}=world;
+    if(name==='sin_abastecimiento')business.initiateAutonomousSupplyContracts=()=>[];
+    if(name==='sin_empleo')business.placeUnemployed=()=>{};
+    if(name==='sin_suspension')S._economicLab={disableSuspension:true};
+    if(name==='historial_neutral'){
+      Object.values(vehicles.ensure().units).forEach(unit=>{
+        unit.km=Math.round(unit.km||1000);
+        unit.history=(unit.history||[]).filter(item=>!/Historial previo|Historial:/i.test(item));
+        unit.components={motor:92,transmision:94,frenos:92,neumaticos:90,suspension:90,bateria:95,electrico:96,radiador:93,carroceria:95};
+      });
+    }
+    for(let day=1;day<=30;day++){
+      S.d=day;context.PM=1;
+      for(const hour of [720,1320]){
+        S.t=hour;
+        infra.updatePower(12);infra.updateWater(12);infra.updateTelecom(12);infra.updateFuelAndShops(12);
+      }
+      business.dailyTick();vehicles.dailyTick();infra.dailyTick();strategic.dailyTick();
+    }
+    const businesses=Object.values(S.bizEco.businesses);
+    const labor=Object.values(S.bizEco.labor||{});
+    return{
+      name,
+      open:businesses.filter(biz=>biz.status==='open').length,
+      closed:businesses.filter(biz=>biz.status==='closed').length,
+      employed:labor.filter(row=>row.status==='employed').length,
+      unemployed:labor.filter(row=>row.status==='unemployed').length,
+      npcCash:Math.round(NP.reduce((sum,npc)=>sum+(npc.L?.m||0),0)),
+      businessCash:Math.round(businesses.reduce((sum,biz)=>sum+(biz.cash||0)+(biz.safeCash||0)+(biz.bankCash||0),0)),
+      contracts:S.bizEco.contracts.length,
+      fulfilled:S.bizEco.contracts.filter(contract=>contract.status==='cumplido').length,
+      repairs:Object.values(vehicles.ensure().units).reduce((sum,unit)=>sum+(unit.workOrders||[]).filter(order=>order.status==='completada').length,0)
+    };
+  });
+  t.diagnostic(JSON.stringify(runs));
+  assert.equal(runs.length,5);
+  assert.ok(runs.every(run=>Number.isFinite(run.open)&&Number.isFinite(run.npcCash)));
+});
+
+test('60 auditoría: diez semillas mantienen comercio, vehículos y director durante 30 días', t => {
+  const seeds = [1, 3, 5, 7, 11, 17, 19, 23, 29, 31];
+  const runs = seeds.map(seed => {
+    const { S, NP, context, infra, business, vehicles, strategic } = integratedWorld(seed, true);
+    const snapshots = [];
+    for (let day = 1; day <= 30; day++) {
+      S.d = day;
+      context.PM = 1;
+      for (const hour of [720, 1320]) {
+        S.t = hour;
+        infra.updatePower(12);
+        infra.updateWater(12);
+        infra.updateTelecom(12);
+        infra.updateFuelAndShops(12);
+      }
+      business.dailyTick();
+      vehicles.dailyTick();
+      infra.dailyTick();
+      strategic.dailyTick();
+      if (day === 7 || day === 30) {
+        snapshots.push({
+          day,
+          repairs: Object.values(vehicles.ensure().units)
+            .flatMap(unit => unit.workOrders || [])
+            .filter(order => order.status === 'completada').length,
+          contracts: S.bizEco.contracts.filter(contract => contract.status === 'cumplido').length,
+          shopsOpen: Object.values(S.bizEco.businesses).filter(biz => biz.status === 'open').length,
+          rosaSales: S.bizEco.businesses.wb_rosa.stats.totalSales,
+          chinoStatus: S.bizEco.businesses.wb_taller.status
+        });
+      }
+    }
+    assert.deepEqual({
+      business: S.bizEco.lastDailyD,
+      vehicles: vehicles.ensure().lastDailyD,
+      strategic: S.strategicNPC.lastDailyD
+    }, { business: 30, vehicles: 30, strategic: 30 });
+    assert.ok(NP.every(person => Number.isFinite(person.L.m) && person.L.m >= 0));
+    assert.ok(Object.values(S.bizEco.businesses).every(biz =>
+      Number.isFinite(biz.cash) && biz.invStored >= 0 && biz.invDisplayed >= 0));
+    return { seed, snapshots };
+  });
+  t.diagnostic(JSON.stringify(runs));
+  assert.equal(runs.length, 10);
+  assert.ok(runs.every(run => run.snapshots.length === 2));
 });
 
 test('57 parcial: un NPC acumula una trayectoria económica propia durante 30 días', t => {

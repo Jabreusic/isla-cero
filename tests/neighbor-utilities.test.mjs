@@ -4,6 +4,11 @@ import { createContext, runInContext } from 'node:vm';
 import test from 'node:test';
 
 const source = readFileSync(new URL('../js/56-neighbor-utilities.js', import.meta.url), 'utf8');
+const uiSource = readFileSync(new URL('../js/06-ui.js', import.meta.url), 'utf8');
+const billHelpersSource = uiSource.slice(
+  uiSource.indexOf('function ensureCeroBillLedger()'),
+  uiSource.indexOf('function newDay()')
+);
 
 function createGame() {
   const home = { bId: 'casa_barrio', b: { n: 'Casa del jugador', x: 0, z: 0 }, sty: 'barrio', cutUntil: 0 };
@@ -27,6 +32,7 @@ function createGame() {
     H: () => {}, msg: () => {}, addCrime: (...args) => { context.crime = args; },
     show: () => {}
   });
+  runInContext(billHelpersSource, context);
   runInContext(source, context);
   return { context, S, home, business };
 }

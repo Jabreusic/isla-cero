@@ -166,7 +166,39 @@ const MISSIONS={
   }
 };
 const MD={
-  ensure(){if(!S.camp)S.camp={active:{},done:{},flags:{},decisions:[],clues:[],docs:[],pending:[]};return S.camp},
+  ensure(){if(!S.camp)S.camp={active:{},done:{},flags:{},decisions:[],clues:[],docs:[],pending:[],tracked:null};else if(!Object.prototype.hasOwnProperty.call(S.camp,'tracked'))S.camp.tracked=null;return S.camp},
+  mapTarget(giver){
+    const map={
+      'Doña Rosa':'rosa','Vecina Carmen':'rosa','Doña Lourdes, casera':'rosa','Doña Mireya':'rosa','Don Pancho':'rosa','Pelao':'rosa',
+      'Chino, mecánico':'taller','Ing. Valdés':'taller','Yeyo, ambulante':'taller',
+      'Mikey':'rosa','Sofía, periodista':'ayuntamiento','Lic. Vargas':'ayuntamiento','Secretaria Magaly':'ayuntamiento',
+      'Mateo, sindicalista':'puerto','El Capitán':'puerto','Camila, hotel':'rosa'
+    };
+    return map[giver]||null
+  },
+  objective(id){
+    const c=this.ensure(),m=MISSIONS[id];if(!m)return 'Sin misión';
+    if(!c.active[id])return `Habla con ${m.giver} para iniciar la misión.`;
+    const st=c.active[id],min=m.minClues||1;
+    if(this.ready(id))return `Listo para resolver: habla con ${m.giver} y elige una resolución.`;
+    return `Consigue ${min-st.clues.length} pista${min-st.clues.length===1?'':'s'} investigando con ${m.giver} y sus contactos.`;
+  },
+  track(id){
+    const c=this.ensure(),m=MISSIONS[id];
+    if(!m||!c.active[id])return false;
+    c.tracked=id;
+    const target=this.mapTarget(m.giver);
+    if(target&&S.phone)S.phone.route=target;
+    save();
+    toast(`🎯 Siguiendo: ${m.title}`);
+    return true
+  },
+  untrack(){
+    const c=this.ensure();
+    c.tracked=null;
+    if(S.phone)delete S.phone.route;
+    save()
+  },
   timeSlot(){const h=S.t/60;return h>=6&&h<12?'morning':h>=12&&h<19?'afternoon':'night'},
   hasStability(){return !!(S.job||S.shifts>=2||(S.biz&&S.biz.type)||(S.bank||0)>=100||(S.edu&&((S.edu.lvl||0)>=1||Object.keys(S.edu.courses||{}).length>0)))},
   canStart(id){const c=this.ensure(),m=MISSIONS[id];if(!m||c.active[id]||c.done[id])return false;
@@ -212,6 +244,8 @@ const MD={
     if(res.advanceCh&&S.ch<res.advanceCh){S.ch=res.advanceCh;msg('Sofía, periodista','Ya escuché tu nombre por todo Barrio Sur. Cuando quieras entender quién gana dinero con las deudas de la isla, pásate por Distrito Central.')}
     if(ef.news)news(ef.news);
     delete c.active[id];c.done[id]={res:resId,d:S.d};
+    if(typeof MI_CAMINO!=='undefined')MI_CAMINO.onEvent('mission_completed',{id,title:m.title,resolution:res.lb,day:S.d});
+    if(c.tracked===id){c.tracked=null;if(S.phone)delete S.phone.route}
     c.decisions.unshift({d:S.d,m:m.title,r:res.lb});c.decisions=c.decisions.slice(0,15);
     toast(`✅ Misión completada: ${m.title}`);save();return res.msg},
   onEvent(ev,payload){const c=this.ensure();
@@ -219,7 +253,8 @@ const MD={
     if(ev==='phone_net'){
       if(c.active.ch1_cuenta_luz&&payload==='news')this.clue('ch1_cuenta_luz','net');
       if(c.active.ch1_confianza&&payload==='shop')this.clue('ch1_confianza','net_shop');
-    }},
+    }
+    if(typeof MI_CAMINO!=='undefined')MI_CAMINO.onEvent(ev,payload)},
   npcOpts(n){const c=this.ensure(),ops=[];
     if(CAST[n.n]){
       ops.push(['💬 [Personaje clave] Opinión, vínculos y confidencia',()=>CAST_SYS.talk(n.n)]);
@@ -347,7 +382,7 @@ const CAST={
 const CAST_SYS={
   ensure(){const c=MD.ensure();if(!c.cast)c.cast={};Object.keys(CAST).forEach(k=>{if(!c.cast[k])c.cast[k]={st:'activo',unavailUntil:0,told:0}});return c.cast},
   isAvailable(name){const st=this.ensure()[name];return !(st&&st.unavailUntil>=S.d)},
-  statusLabel(st){return({activo:'🟢 Activo',prospero:'🌟 Próspero',presionada:'⚠️ Presionada',oculto_redada:'🕵️ Escondido (redada)',escondida:'🕵️ En clandestinidad',en_huelga:'✊ En huelga',aliado:'🤝 Aliado clave',hostil:'💀 Hostil',trasladada:'🏛️ Trasladada',gerente:'🌴 Ascendida'})[st]||'🟢 Activo'},
+  statusLabel(st){return({activo:'🟢 Activo',prospero:'🌟 Próspero',presionada:'⚠️ Presionada',oculto_redada:'🕵️ Escondido (redada)',escondida:'🕵️ En clandestinidad',en_huelga:'✊ En huelga',aliado:'🤝 Aliado clave',hostil:'💀 Hostil',trasladada:'🏛️ Trasladada',gerente:'🌴 Ascendida',debilitado:'📉 Influencia en retroceso',publicada:'📰 Investigación publicada'})[st]||'🟢 Activo'},
   opinion(name){const r=R(name),f=MD.ensure().flags||{};
     if(isEnemy(name))return 'Te considera un enemigo por conflictos pasados.';
     if(S.social&&S.social.partner===name)return 'Es tu pareja ❤️ y confía plenamente en ti.';
@@ -366,17 +401,19 @@ const CAST_SYS={
       addR(name,3);extra=`\n\n🔎 Confidencia revelada:\n${info.intel.txt}`;save();
     }else if(!st.told){extra=`\n\n(Sube tu confianza a ${info.intel.minR}+ para que te revele información confidencial.)`}
     return `${name} — ${info.role}\nEstado: ${this.statusLabel(st.st)}\nVínculos: ${info.ties.join(' · ')}\nOpinión sobre ti: ${op}${extra}`},
-  dailyTick(){const cs=this.ensure(),f=MD.ensure().flags||{};
+  dailyTick(){const cs=this.ensure(),f=MD.ensure().flags||{},derived=name=>typeof STRATEGIC_NPC!=='undefined'?STRATEGIC_NPC.narrativeStatus(name):'activo';
     // Reacciones dinámicas y desenlaces parciales según decisiones y eventos del mundo
-    if(f.proveedor_directo&&(f.luz_reparada||f.luz_expuesta))cs['Doña Rosa'].st='prospero';
-    else if(f.luz_ignorada||S.ev==='apagon')cs['Doña Rosa'].st='presionada';
-    else cs['Doña Rosa'].st='activo';
+    cs['Doña Rosa'].st=derived('Doña Rosa');
     if(f.mikey_expuesto&&S.ev==='redada'&&cs['Mikey'].unavailUntil<S.d){cs['Mikey'].st='oculto_redada';cs['Mikey'].unavailUntil=S.d+1;news('Mikey desapareció de la esquina temporalmente tras la redada policial.')}
-    else if(cs['Mikey'].unavailUntil<S.d){cs['Mikey'].st=isEnemy('Mikey')?'hostil':f.mikey_aliado?'aliado':'activo'}
-    if(S.docs===2&&cs['Sofía, periodista'].st!=='escondida'){cs['Sofía, periodista'].st='escondida';cs['Sofía, periodista'].unavailUntil=S.d+2;news('Sofía, periodista pasó a la clandestinidad tras el archivo del escándalo.')}
-    else if(cs['Sofía, periodista'].unavailUntil<S.d)cs['Sofía, periodista'].st='activo';
-    cs['Mateo, sindicalista'].st=S.ev==='huelga'?'en_huelga':'activo';
-    if(S.edu&&S.edu.courses&&S.edu.courses.hosp&&R('Camila, hotel')>=30)cs['Camila, hotel'].st='gerente';
+    else if(cs['Mikey'].unavailUntil<S.d)cs['Mikey'].st=derived('Mikey');
+    if(S.docs===2&&derived('Sofía, periodista')==='publicada'
+      &&typeof STRATEGIC_NPC!=='undefined'&&STRATEGIC_NPC.isVerifiedThreatened('Sofía, periodista')
+      &&cs['Sofía, periodista'].st!=='escondida'){
+      cs['Sofía, periodista'].st='escondida';cs['Sofía, periodista'].unavailUntil=S.d+2;
+      news('Sofía, periodista pasó a la clandestinidad tras una amenaza verificada contra su investigación.');
+    }else if(cs['Sofía, periodista'].unavailUntil<S.d)cs['Sofía, periodista'].st=derived('Sofía, periodista');
+    cs['Mateo, sindicalista'].st=derived('Mateo, sindicalista');
+    cs['Camila, hotel'].st=derived('Camila, hotel');
     if(S.st&&S.st.muniSold===2)cs['Secretaria Magaly'].st='trasladada'}
 };
 function castDlg(){const cs=CAST_SYS.ensure();
@@ -394,7 +431,7 @@ function journalDlg(){const c=MD.ensure();
   const body=`DIARIO NARRATIVO · CAPÍTULO ${S.ch} (Cap. 1: ${ch1Done}/${ch1Main.length} · Principales: ${mainDone}/${mainIds.length} · Total: ${doneIds.length}/${allIds.length})${epTxt?'\n🏁 '+epTxt:''}\n• Activas: ${actIds.length?actIds.map(id=>`${MISSIONS[id].title} (${c.active[id].clues.length}/${MISSIONS[id].minClues} pistas)`).join(', '):'Ninguna (eres libre de explorar)'}\n• Disponibles: ${avail.length?avail.map(id=>`${MISSIONS[id].title} (con ${MISSIONS[id].giver})`).join(', '):'Ninguna por ahora'}\n• Completadas: ${doneIds.length}\n• Documentos: ${c.docs.join(', ')||'Ninguno'}\n• Decisiones: ${c.decisions.length}`;
   const html=(epTxt?`<div class="card" style="border-left:4px solid var(--ac)"><h4><span>🏁 Epílogo Jugable Activo</span><span>Cap. 4</span></h4><div><b>${esc(epTxt)}</b> — El mundo sigue vivo y reacciona a tu decisión.</div></div>`:'')
     +`<div class="card"><h4><span>📖 Misiones Activas</span><span>Cap. 1: ${ch1Done}/${ch1Main.length} · Total ${doneIds.length}/${allIds.length}</span></h4>`
-    +(actIds.length?actIds.map(id=>{const m=MISSIONS[id],st=c.active[id];return `<div style="padding:4px 0;border-bottom:1px solid var(--bd)"><b>${esc(m.title)}</b> <small>(${m.type==='main'?'Principal Cap.'+m.chapter:'Secundaria'})</small> · Pistas: <b>${st.clues.length}/${m.minClues}</b><div style="color:var(--mut);font-size:11px">${esc(m.summary)}</div></div>`}).join(''):'<div style="color:var(--mut)">Sin misiones activas. Puedes jugar libremente o hablar con los vecinos de Barrio Sur.</div>')+`</div>`
+    +(actIds.length?actIds.map(id=>{const m=MISSIONS[id],st=c.active[id],pct=Math.min(100,Math.round(st.clues.length/(m.minClues||1)*100));const tracked=c.tracked===id;return `<div style="padding:7px 0;border-bottom:1px solid var(--bd);${tracked?'border-left:3px solid var(--ac);padding-left:8px':''}"><b>${tracked?'🎯 ':''}${esc(m.title)}</b> <small>(${m.type==='main'?'Principal · Cap. '+m.chapter:'Secundaria'})</small><div class="mbar" style="margin:5px 0"><span style="width:${pct}%;background:${MD.ready(id)?'#34d399':'#38bdf8'}"></span></div><div><b>Pistas:</b> ${st.clues.length}/${m.minClues||1} · <b>${esc(m.giver)}</b></div><div style="color:var(--mut);font-size:11.5px;margin-top:3px"><b>Siguiente paso:</b> ${esc(MD.objective(id))}</div></div>`}).join(''):'<div style="color:var(--mut)">Sin misiones activas. Puedes jugar libremente o hablar con los vecinos de Barrio Sur.</div>')+`</div>`
     +`<div class="card"><h4><span>🗺️ Disponibles para Iniciar</span><span>${avail.length}</span></h4>`
     +(avail.length?avail.map(id=>{const m=MISSIONS[id];return `<div style="padding:2px 0">• <b>${esc(m.title)}</b> — Habla con ${esc(m.giver)}</div>`}).join(''):'<span style="color:var(--mut)">Todas las misiones actuales ya fueron iniciadas o completadas.</span>')+`</div>`
     +`<div class="card"><h4><span>🔎 Pistas y Documentos</span><span>${c.docs.length} docs</span></h4>`
@@ -405,7 +442,8 @@ function journalDlg(){const c=MD.ensure();
     +(c.pending.length?`<div style="margin-top:5px;color:var(--ac);font-size:11.5px"><b>Pendiente:</b> ${esc(c.pending[0])}</div>`:'')+`</div>`;
   const o={n:'📖 Diario de Campaña · CERO-TEL',phone:1,o:()=>[
     ['👥 Ver los 10 Personajes Clave (estados y opiniones)',()=>{castDlg();return ''}],
-    ...avail.slice(0,4).map(id=>[`▶️ Seguir pista: ${MISSIONS[id].title} (con ${MISSIONS[id].giver})`,()=>{toast(`Habla con ${MISSIONS[id].giver} para iniciar «${MISSIONS[id].title}».`);return ''}]),
+    ...actIds.map(id=>[`🎯 ${c.tracked===id?'Siguiendo':'Seguir'} misión: ${MISSIONS[id].title}`,()=>{MD.track(id);if(typeof menu!=='undefined')menu('map');return ''}]),
+    ...avail.slice(0,4).map(id=>[`📍 Ir con ${MISSIONS[id].giver}: ${MISSIONS[id].title}`,()=>{const target=MD.mapTarget(MISSIONS[id].giver);if(target&&S.phone)S.phone.route=target;if(typeof menu!=='undefined')menu('map');toast(`Habla con ${MISSIONS[id].giver} para iniciar «${MISSIONS[id].title}».`);return ''}]),
     ['← Volver al Diario',()=>{menu('hoy');return ''}],
     ['← Pantalla de Inicio',()=>{menu('home');return ''}]
   ]};

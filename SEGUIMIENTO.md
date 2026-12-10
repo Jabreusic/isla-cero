@@ -365,3 +365,207 @@ Registro de verificación, incidencias corregidas y hoja de ruta para las próxi
 - Cada construcción se asigna a una parcela disponible con frente peatonal y pasa por `WSD.validatePlacement()` y `WSD.requestBuild()`. La distribución usa semilla guardada, cuadrícula de 2 m y tamaños compatibles con las parcelas existentes.
 - Objetivo por mundo: **10 viviendas, 8 comercios, 2 edificios públicos y 4 talleres/almacenes**. La partida conserva el informe y los IDs creados; un reinicio retira solo construcciones personalizadas anteriores y reconstruye los índices de los 10 distritos antes de validar.
 - Se difiere la actualización de la textura del suelo durante las colocaciones y se restaura la base visual antes de regenerar, evitando acumulación de huellas al iniciar varias partidas en la misma sesión.
+
+## Fase II-B — Auditoría económica y supervivencia empresarial
+- Se incorporó una auditoría diaria persistente por negocio en [js/18-business-ecosystem.js](./js/18-business-ecosystem.js): capital inicial, caja antes/después, caja bancaria, ventas, clientes, demanda potencial, mercancías, transporte, salarios, alquiler, electricidad, agua, internet, impuestos, mantenimiento, deuda, intereses, pérdidas, beneficio neto, inventario y capacidad.
+- Se incorporó un ledger de circulación económica con origen, destino, cuenta, importe y causalidad; los movimientos comerciales, compras y salarios quedan registrados en lugar de tratarlos como valores sin fuente.
+- Los indicadores derivados están disponibles en `healthIndicators()` y no se muestran como omnisciencia en el teléfono normal: liquidez, rentabilidad, endeudamiento, abastecimiento, demanda, productividad, competitividad, riesgo y días estimados de supervivencia.
+- Los propietarios evalúan alternativas antes del cierre; las acciones solo afectan recursos reales y quedan registradas. La reducción de compras, el precio, la promoción y la suspensión temporal no crean dinero ni inventario.
+- El protocolo contractual de [js/18-business-ecosystem.js](./js/18-business-ecosystem.js) admite solicitud, propuesta, contraoferta, aceptación, rechazo, vencimiento e incumplimiento para abastecimiento, arrendamiento, empleo, financiación, servicios, asociación, compraventa y distribución.
+
+### Evidencia reproducible de cierres tempranos
+- Semilla 17: el Taller de Chino cerró el día 6. En el ledger de cierre no registró ventas ni demanda potencial en ese día; acumuló $68 de gastos netos frente a $0 de ventas y terminó con caja $-88. Los costos fueron $28 de salarios, $22 de alquiler, $6 de electricidad y $12 de mantenimiento.
+- Semilla 29: el Taller de Chino cerró el mismo día 6 con el mismo resultado económico: $0 de ventas, $68 de pérdida neta y caja $-88.
+- Semilla 17: el Colmado de Rosa cerró el día 33. Tenía demanda potencial registrada (24) pero inventario agotado y $0 de ventas en el cierre; el costo fue $58 netos por $36 de salarios, $14 de alquiler, $1 de electricidad y $7 de mantenimiento, con pérdidas de 16 unidades.
+- Semilla 29: el Colmado de Rosa cerró el día 39. Tenía demanda potencial registrada (24), inventario agotado y $0 de ventas en el cierre; el costo fue $58 netos por $36 de salarios, $14 de alquiler, $1 de electricidad y $7 de mantenimiento, con pérdidas de 18 unidades.
+- Las cifras identifican las causas económicas verificables: falta de ventas/demanda satisfecha en el taller y agotamiento sin caja para reabastecer en el colmado. No hay evidencia de cobro duplicado ni creación gratuita de caja en estos cierres.
+
+### Verificación actual
+- La suite completa pasó con 303 pruebas y 0 fallos.
+- Las simulaciones autónomas de 365 días con semillas 17 y 29 finalizaron sin excepciones.
+- Se mantiene el cierre como resultado posible, no como tasa artificial impuesta. Los propietarios pueden aplicar decisiones preventivas reales y conservar su propiedad, patrimonio personal y capacidad de reabrir, recuperar empleo o emprender.
+
+## Fase III — Ciclos productivos y cierre funcional
+- Se añadió auditoría de ciclos económicos por negocio en `BIZ_ECO.auditEconomicCycles()`, consultando demanda, consumidores, capacidad, inventario, proveedores, pedidos, entregas, transacciones, pagos y residuos sin estados paralelos.
+- Se añadió trazabilidad de ciclo por negocio mediante `cycleLedger`; el colmado registra stock bajo, demanda futura, cotización, negociación, pedido, pago, recepción, reposición y consumo.
+- El taller distingue ahora demanda de reparaciones reales de venta de mercancía. Una avería vehicular genera orden de trabajo, diagnóstico, reparación mediante `VEH_WORLD.repairUnit()`, pago real del propietario del vehículo y actualización de caja del taller.
+- Los vehículos autónomos acumulan desgaste verificable en motor, neumáticos, frenos y batería, sin crear averías artificiales para garantizar ventas.
+- La migración persistente de `01-state.js` conserva contratos, ledger de circulación, eventos económicos y secuencias del ecosistema empresarial.
+- Validación real en navegador normal: se creó una partida independiente, se guardó un contrato y un ciclo de stock bajo, se recargó la página y ambos registros permanecieron disponibles; en `?sandbox=1` el guardado sigue deshabilitado por diseño.
+
+## Fase IV — Reevaluación autónoma de la economía
+
+### Método
+- Simulaciones deterministas de 365 días con semillas **17 y 29**, ejecutando negocio, vehículos, infraestructura y director estratégico en el orden diario del juego.
+- Se usaron 12 NPC reales del reparto estratégico con $600 iniciales, sin estipendios añadidos ni cambios de precios base o balance. El diagnóstico instrumenta ventas, costos, pedidos, recepciones, cierres, reaperturas, vehículos y decisiones.
+- La comparación histórica disponible procede de las simulaciones previas: Chino cerró el día 6 en ambas semillas; Rosa cerró los días 33 y 39. Esos registros no guardaban ventas acumuladas ni pedidos, así que no se inventan cifras históricas para esas columnas.
+
+### Resultados registrados
+| Semilla / negocio | Cierres y reaperturas | Ventas acumuladas | Pedidos / mercancía recibida | Compras / transporte | Beneficio neto acumulado | Caja al cierre final |
+|---|---|---:|---:|---:|---:|---:|
+| 17 · Taller de Chino | Cerró día 6; sin reapertura | $0 | 0 / 0 | $0 / $0 | -$380 | -$60 |
+| 17 · Colmado de Rosa | Cerró días 23, 48 y 68; reabrió 40 y 60 | $2,363 | 10 / 180 uds. | $1,134 / $120 | -$973 | -$102 |
+| 29 · Taller de Chino | Cerró día 6; sin reapertura | $0 | 0 / 0 | $0 / $0 | -$380 | -$60 |
+| 29 · Colmado de Rosa | Cerró días 20, 30, 50, 70, 90 y 110; reabrió 20, 40, 60, 80 y 100 | $3,291 | 20 / 360 uds. | $1,530 / $240 | -$2,179 | -$147 |
+
+- En las dos semillas Rosa volvió a abrir con capital propio de $250 por reapertura, sin garantía de supervivencia. El día 100 de la semilla 29 Chino invirtió $250 y asumió el colmado; volvió a cerrar el día 110.
+- El indicador de patrimonio líquido al día 365 por negocio —efectivo personal del propietario más caja, reserva, banco e inventario a costo, menos deuda e impuestos; excluye inmueble y equipo— fue $678 para el taller de Chino y $365 para el colmado en semilla 17; en semilla 29 fue $623 para el taller y $200 para el colmado. En esta última semilla Chino es propietario de ambos, así que su efectivo personal aparece en las dos estimaciones y no deben sumarse ni interpretarse como patrimonio total personal. En el primer cierre del taller, Chino conservaba $596/$594 personales, 24 unidades de inventario y caja empresarial de -$60.
+- La primera quiebra de Rosa ocurrió antes que en el registro histórico (día 23/20 frente a 33/39), pero hubo recapitalizaciones posteriores. El último cierre fue más tarde (día 68/110), no una recuperación estable. El reparto estratégico y los sistemas integrados difieren de la simulación histórica con vecinos genéricos, por lo que la diferencia de fechas no mide únicamente el efecto del abastecimiento.
+- Se registraron reducciones preventivas de precio aplicadas cinco veces por semilla para Rosa y una para Chino. No se modificaron balances monetarios; las acciones y su aplicación quedan en `preventiveLog`.
+
+### Integración comprobada y límites
+- **Abastecimiento:** todos los pedidos medidos se recibieron y quedaron pagados; no había pedidos pendientes al día 365. Se detectó una duplicación: `orderSupplies()` ya despachaba un camión y `VEH_WORLD.dailyTick()` volvía a despachar mercancía sin pedido pagado. Un pedido de 18 unidades podía dejar 34 en inventario. Ahora la entrega logística referencia el pedido persistente, el inventario lo actualiza solo `BIZ_ECO` y los pedidos antiguos en tránsito se enlazan al cargar. Pruebas cubren ambos casos.
+- **Reparaciones:** cero reparaciones completadas en ambas semillas; tres vehículos tenían desgaste suficiente al día 63 y los tres talleres existentes estaban cerrados. Los propietarios tenían efectivo para los costos estimados ($28–$29), así que el bloqueo observado fue falta de un taller operativo, no falta de dinero. Los intentos anteriores al desgaste real se rechazaron como `sin_averia_detectada`.
+- **Prevención:** los propietarios evaluaron el cierre y ajustaron precios, pero esas acciones no evitaron las quiebras. El registro preventivo ahora incluye las modificaciones y distingue las acciones aplicadas; alcanzar el precio mínimo ya no se registra como cambio exitoso.
+- **Contratos:** cero contratos negociados o ejecutados espontáneamente en las dos simulaciones. El protocolo existe y sus operaciones aisladas pasan pruebas, pero todavía no está conectado a decisiones autónomas de compra, financiación o empleo.
+- **Conclusión:** la sociedad sí registra consumo, abastecimiento pagado, cierres, reinversiones y cambios de propietario con recursos existentes. No se demuestra aún un ciclo autónomo completo de reparación ni negociación contractual; por tanto, la Fase IV no debe declararse completada ni las dificultades empresariales resueltas.
+
+## Auditoría de iniciativa, decisiones y ejecución autónoma
+
+### Flujo real de activación
+
+| Sistema | Necesidad y detección | Selección, validación y frecuencia | Bloqueos y consecuencia |
+|---|---|---|---|
+| Reparaciones | `BIZ_ECO.dailyTick()` detecta vehículo propio del NPC con daños o componente bajo 85 y crea `auto_serv`; no se incrementa por tiempo sin avería. | La decisión operativa es diaria; `chooseBusinessForNeed()` filtra talleres, avería, cotización, presupuesto y stock. `executeNpcPurchase()` vuelve a validar operación, mecánico, liquidez y contrato; `VEH_WORLD` ejecuta la reparación y consume repuesto. | Taller cerrado/no operativo, sin mecánico, repuesto o fondos. Se conserva el vehículo y el dinero ante rechazo; no se crea venta. El servicio real externo propone, acepta y cumple un contrato tras repararse. |
+| Compras de consumo | Necesidades de alimentos, bebidas y otros bienes aumentan por consumo diario; se detectan junto al hambre/sed real. | Se consideran hasta dos necesidades por NPC y día, escogen entre negocios compatibles y pasan por presupuesto, operación, capacidad, stock y caja reales. Se intenta un segundo comercio si el primero rechaza. | Precio, negocio cerrado, agua/stock, personal o capacidad. El NPC conserva el dinero si no compra; el motivo queda en estadísticas/colas. |
+| Abastecimiento | Stock bajo y demanda futura del comercio activan pedido. | La compra usa proveedor y condiciones disponibles; pedido pagado queda enlazado a transporte y recepción. | Sin capital, proveedor/condiciones o transporte no hay reposición. El pedido ya pagado no se modifica al aplicar prevención. |
+| Prevención y cierre | El ledger y la caja detectan pérdidas; la operación diaria evalúa medidas antes del cierre irreversible. | El director registra el análisis semanal, pero caja, ventas y cierre se revisan a diario. En cierre se intentan únicamente medidas implementadas y se registran sus resultados. | Precio mínimo, falta de pedidos futuros o alternativas que necesitan una contraparte/protocolo. La evaluación no garantiza supervivencia y la quiebra sigue permitida. |
+| Reapertura NPC | El propietario/inversor revisa locales cerrados en su ciclo periódico. | Exige siete días desde el cierre, siete registros recientes, beneficio y clientes medios positivos, obligaciones liquidadas, proveedor activo y reserva de operación/abastecimiento. El capital se transfiere de un inversor real. | Sin rentabilidad, datos, capital o proveedor no reabre; el déficit anterior no se reemplaza ni se borra. |
+| Contratos | El protocolo soporta propuesta, contraoferta, aceptación, rechazo, vencimiento, incumplimiento y cumplimiento. | En código de partida, la única iniciativa NPC conectada observada es servicio de reparación ya cotizado y con taller disponible. | No hay llamadores NPC autónomos para abastecimiento, alquiler, financiación, empleo o apoyo institucional. Las APIs aprobadas por pruebas no equivalen a iniciativas espontáneas. Solicitudes institucionales requieren cargo autorizado y llamada explícita. |
+
+### Causa de la ausencia de reparaciones
+
+La auditoría inicial identificó una falla de prioridad: el motor generaba una necesidad real de reparación, pero las necesidades de consumo empataban o superaban su urgencia y ocupaban las dos plazas diarias. La reparación quedaba fuera del selector, aunque fuera necesaria. Se prioriza ahora `auto_serv` por encima de necesidades no críticas cuando existe una avería real; hambre o sed críticas conservan prioridad superior. No se crean averías ni clientes.
+
+Con esta corrección, en cada simulación integrada de 365 días (semillas 17 y 29) el embudo de reparación registró **942 necesidades generadas y detectadas; 3 búsquedas de alternativas; 6 talleres comprobados y descartados como `negocio_cerrado`; 939 evaluaciones pospuestas porque las condiciones no habían cambiado; y 3 decisiones sin alternativa viable**. Hubo cero selecciones, solicitudes, rechazos de orden, ejecuciones o reparaciones completadas porque ya no quedaba un taller operativo. La firma de disponibilidad vuelve a habilitar la búsqueda en cuanto cambia la avería, operación, personal, stock o capacidad de pago, evitando repetir la misma búsqueda diaria. El resultado previo solo contaba 22/25 intentos, todos `sin_averia_detectada`; la instrumentación antigua no guardó etapas comparables de generación/selección.
+
+El orden temporal explica el bloqueo estructural: el Taller de Chino cierra el día 6 tras vender $0 y perder $380 en seis días de operación; conserva 24 unidades de inventario, pero la flota todavía no necesita reparaciones. La primera necesidad de reparación aparece el día 52. Al día 63 había tres vehículos de NPC bajo el umbral; sus propietarios tenían $310–$653 frente a cotizaciones estimadas de $28–$29, pero los dos talleres existentes estaban cerrados. No había una oportunidad de reparación que pudiera sostener el taller antes de que venciera su capital operativo. No se alteró el balance para mantenerlo abierto.
+
+El contrafactual controlado modifica solo condiciones del escenario: un NPC tiene un vehículo realmente dañado, efectivo suficiente y un taller abierto con repuestos. Un tick ordinario de `BIZ_ECO` selecciona el taller, cobra al propietario, consume una unidad, completa la orden mediante `VEH_WORLD` y cumple el contrato. Casos adicionales comprueban que falta de dinero o repuestos rechaza la orden sin reparar, cobrar ni alterar componentes. Por tanto, la ejecución está conectada; lo que falla en partidas normales es que la ventana de demanda aparece después del cierre de los talleres.
+
+### Causa de las pérdidas del colmado
+
+| Semilla | Cierre | Ventas / clientes reales (potenciales) | Compras / transporte | Unidades vendidas / deterioradas / demanda perdida por stock | Margen después de mercancía | Gastos operativos | Resultado / caja |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 17 | Día 19 | $1.129 / 94 (197) | $432 / $48 | 94 / 12 / 103 | $697 | $958 | -$309 / -$94 |
+| 29 | Día 20 | $1.212 / 112 (182) | $450 / $60 | 112 / 12 / 86 | $762 | $1.052 | -$350 / -$134 |
+
+Rosa sí encuentra clientes solventes y vende con margen bruto positivo. El problema no es ausencia total de clientes: pierde ventas por falta de existencias y las reposiciones sucesivas junto con el transporte, deterioro y gastos fijos superan el margen bruto. La frecuencia/cantidad de compra no sostiene los costos diarios: por ejemplo, en semilla 17 $697 de margen quedan frente a $958 de gastos operativos y $48 de transporte. La caja final es negativa y el inventario final es cero. Las ventas brutas no son rentabilidad. Frente a la última línea base integrada anotada (cierres en días 23/20), Rosa cierra ahora en 19/20; la semilla 17 empeora cuatro días y la 29 no cambia. No se atribuye esa diferencia a una sola variable porque también cambió la elegibilidad de reapertura y el orden de decisiones.
+
+La simulación diaria de 30 días en diez semillas (1, 3, 5, 7, 11, 17, 19, 23, 29 y 31) terminó sin reparaciones ni contratos cumplidos en ninguna; Rosa acumuló ventas, pero todos los comercios simulados estaban cerrados al día 30. Esto confirma la posibilidad de quiebra y que no se ha resuelto la economía estructural del taller o del colmado. Las simulaciones de 7/30 días registran los snapshots diarios en la prueba integrada; para las semillas 17 y 29, Chino ya está cerrado al día 7, Rosa cierra en los días 19/20 y no hay reparaciones en los primeros 30 días.
+
+### Negociaciones, alternativas y frecuencia
+
+- En las simulaciones normales 17/29 hubo cero llamadas a `proposeContract`, `counterOffer`, `acceptContract` y `rejectContract`; la inspección de call sites confirma que la ruta de servicio es la única iniciativa NPC conectada al protocolo. Las demás operaciones solo están ejercitadas directamente en pruebas. La reparación controlada sí propone, acepta y cumple el contrato a través de ese protocolo.
+- Antes del cierre se aplican reducciones de precio con efecto real, pero no revierten la falta de ventas del taller ni el déficit del colmado. El registro estratégico ahora distingue lo intentado de lo no ejecutable: negociar requiere iniciador NPC y contraparte; promoción/búsqueda de clientes requieren campaña del propietario; horarios, productos, traslado o venta de activos carecen de ejecutor. No se registran como éxitos ficticios.
+- Las reaperturas de esta simulación no ocurrieron: no se halló una ventana de siete días con rentabilidad y demanda recientes tras los cierres. Esto corrige los reinicios de caja anteriores sin prohibir una reapertura que demuestre viabilidad.
+- La economía y detección de necesidades son diarias; el plan estratégico general permanece semanal. La cola diaria ordena las necesidades existentes, conserva hambre/sed críticas por encima de reparaciones y no repite una búsqueda bloqueada hasta que cambie su firma de disponibilidad. La oportunidad de contratación del taller se evalúa ahora diariamente, no espera a la siguiente revisión semanal. Las solicitudes institucionales siguen sujetas a autoridad y al sistema dueño del recurso.
+- Se probaron oportunidades diagnósticas separadas: reparación solvente y con repuesto mediante tick autónomo; rechazo por falta de efectivo/repuesto; compras reales de clientes solventes; cambios de costo/transporte del proveedor; detección de pérdidas y medidas preventivas; y autorización institucional. Los tests demuestran conexiones y bloqueos, no que un actor espontáneamente inicie toda negociación posible. No hay un decisor autónomo de selección entre proveedores ni disparadores NPC de negociación institucional.
+
+### Verificación y estado
+
+- `node --test`: **318 pruebas aprobadas, 0 fallidas**; se conservan las 309 previamente aprobadas y se añaden regresiones focalizadas.
+- Validación detallada de 365 días para semillas 17 y 29, con snapshots de días 1–7 y 30 y embudo completo de reparación/contratos.
+- Validación integrada de 30 días para diez semillas; todos los ticks de negocio, vehículos y director alcanzan el día 30 con cajas e inventarios finitos.
+- Se mantienen posibles el cierre y la quiebra. No se añadieron ingresos, mercancías, clientes, averías ni acuerdos artificiales. No se declara resuelta la falta estructural de demanda ni completada la activación general de contratos; quedan documentadas como brechas reales, no como defectos que deban ocultarse cambiando el balance.
+
+## Fase V — Inicio contractual autónomo para abastecimiento
+
+### Bloque comparativo 7/15/30 días
+- Se añadió un laboratorio reproducible con las semillas 1, 3, 5, 7, 11, 17, 19, 23, 29 y 31.
+- Sin intervención del jugador, las diez semillas conservaban actividad al día 7; al día 15 la mayoría conservaba 2–5 locales y al día 30 persistían actividades comerciales en al menos dos semillas.
+- El cierre sigue permitido. Los locales pueden suspender temporalmente ante dos días consecutivos con cero ventas, reducir pedidos futuros y conservar activos y obligaciones.
+- El taller puede recibir demanda real de mantenimiento sin crear averías específicas. La flota inicial ahora conserva edad, kilometraje y componentes derivados de historiales de uso.
+
+### Causa identificada
+- El cierre general no provenía de ausencia total de población ni de salarios sin fuente: los 12 actores reales tenían efectivo inicial y existían compras reales.
+- La quiebra se produjo por la combinación de población insuficiente para sostener nueve establecimientos, costos fijos diarios y agotamiento de inventario sin adaptación temporal.
+- El ahorro doméstico y el gasto limitaban la demanda efectiva; varios negocios positivos en ventas brutas seguían con caja negativa tras alquiler, electricidad, mantenimiento, salarios y reposición.
+
+### Correcciones verificadas
+- Se evaluó excluir la remuneración de propietarios que ya aparecen como empleados. Se retiró esa medida porque no resolvía aislada la viabilidad ni conservaba las trayectorias domésticas verificadas.
+- Se conectó el abastecimiento autónomo al protocolo: necesidad real de stock bajo, propuesta, aceptación por proveedor activo, pago en caja, transporte existente, recepción e `cumplido` al entregar.
+- Las contrataciones reales pueden emitir contrato de empleo antes de asignar una plaza disponible y cumplen al vincular al trabajador.
+- Se añadió suspensión temporal empresarial ante pérdidas con cero ventas, sin liquidar activos ni cancelar obligaciones.
+- Se añadieron historiales vehiculares coherentes sin crear averías concretas para talleres.
+
+### Limitaciones
+- La Fase V no debe declararse completada con estas correcciones: persiste la posibilidad de que todas las empresas cierren en determinadas semillas a 30 días.
+- No se conectaron iniciadores autónomos completos de financiación, arrendamiento, transporte separado, servicios institucionales y negociación laboral más allá de empleo/abastecimiento básicos.
+- La validación prolongada de 365 días y una fase histórica determinista siguen pendientes después de demostrar actividad estable por 30 días.
+
+### Verificación final de esta continuidad
+- Suite completa: **323 pruebas aprobadas, 0 fallidas**.
+- Laboratorio comparativo: **30 ejecuciones** (10 semillas × 7/15/30 días).
+
+### Cambio aplicado
+- Se conectó un iniciador autónomo al protocolo contractual existente: un negocio NPC abierto propone abastecimiento a su proveedor real cuando su inventario disponible cae por debajo de 12 unidades y no tiene pedidos pendientes.
+- La propuesta conserva la caja, el stock y los pedidos existentes. Expira al día 7, puede ser rechazada o vencida y no acepta una duplicación de propuestas activas para el mismo negocio.
+- No se crean proveedores, mercancías, clientes ni financiación; el origen es la relación y el inventario persistidos.
+
+### Criterio y límite
+- Esta corrección demuestra una iniciativa autónoma real de abastecimiento. No transforma todos los contratos en éxito: el taller todavía puede cerrar si no existe demanda en su ventana real, y los modelos que sean estructuralmente deficitarios pueden quebrar.
+- La viabilidad general sigue requiriendo la simulación comparativa de 7, 30, 90, 180 y 365 días antes de declarar la fase económica completada.
+
+## Fase VI — Calibración económica
+
+### Centralización aplicada
+- Se añadió `economicConfig` al estado inicial persistente con perfil `normal`.
+- Las partidas existentes sin configuración conservan el perfil `legacy` con escalas 1.0; no reciben automáticamente el ajuste nuevo.
+- Las nuevas partidas o escenarios sin configuración usan alquiler, mantenimiento y electricidad al 20% de sus valores base históricos.
+- Los salarios permanecen al 100% durante la calibración. No se introdujeron subsidios ni dinero externo.
+
+### Experimentos controlados
+| Grupo probado | Alquiler | Mantenimiento | Electricidad | Salarios | Resultado al día 30 |
+|---|---:|---:|---:|---:|---|
+| Histórico | 100% | 100% | 100% | 100% | Todas las semillas colapsaban o quedaban en crisis |
+| Corrección 75% | 75% | 75% | 75% | 100% | Crisis general, algunas semillas conservaban 1 local |
+| Corrección 50% | 50% | 50% | 50% | 100% | Más actividad, pero todavía colapsos |
+| Corrección 35% | 35% | 35% | 35% | 100% | Ninguna colapsa; mezcla vulnerable/crisis |
+| Perfil normal seleccionado: 20% | 20% | 20% | 20% | 100% | Las diez semillas mantienen 3–4 locales y quedan vulnerables |
+
+- La separación contable del propietario como empleado se probó y retiró: no resolvió el balance y alteró trayectorias laborales existentes.
+- La reducción salarial al 80% se probó y retiró: redujo efectivo doméstico y falló la trayectoria aprobada de 90 días.
+
+### Límites de la calibración actual
+- Una simulación integrada de 100 residentes conservó ventas reales durante 365 días, pero los nueve establecimientos cerraron al final de la trayectoria.
+- Las simulaciones reducidas de 12 residentes tampoco mantienen actividad estable a 90/365 días con el perfil normal.
+- Por tanto, Fase VI todavía no se considera completada: el perfil 20% mejora el día 30 sin demostrar recuperación estructural prolongada.
+- Sí quedan demostrados: actividad inicial robusta, ausencia de colapso sistemático a día 30, contratos reales, circulación laboral y reparaciones.
+
+### Verificación Fase VI
+- Suite completa: **327 pruebas aprobadas, 0 fallidas**.
+- Perfil normal seleccionado: alquiler, mantenimiento y electricidad al 20% de su escala histórica; salarios al 100%.
+- Las diez semillas conocidas mantienen entre 3 y 4 establecimientos al día 30 con el perfil normal.
+- Las semillas de reserva 37, 41, 43, 47 y 53 mantienen entre 3 y 4 establecimientos al día 30.
+- La simulación ampliada de 100 residentes registró ventas reales y circulación contractual durante 365 días, pero cerró sus nueve establecimientos al final de la trayectoria.
+- Se conserva la compatibilidad: partidas existentes sin `economicConfig` reciben perfil `legacy` con escalas 1.0 y no son rebalanceadas automáticamente.
+
+## Fase V-C — Resiliencia y sociedades divergentes
+
+### Criterios de clasificación al día 30
+- **Economía operativa:** 6–9 negocios abiertos, máximo 2 desempleados y liquidez empresarial no negativa.
+- **Economía vulnerable:** 3–5 negocios abiertos o 3–5 desempleados, sin colapso inmediato pero con pérdida de margen.
+- **Economía en crisis:** 1–2 negocios abiertos o al menos 7 desempleados, con liquidez o consumo deteriorado.
+- **Colapso económico:** 0 negocios abiertos.
+
+### Resultado de las diez semillas
+Las diez comienzan con nueve establecimientos y doce residentes en el laboratorio integrado. El primer cierre común aparece el día 6. La semilla 1 mantiene un colmado al día 30 y se clasifica en crisis; las semillas 3, 5, 7, 11, 17, 19, 23, 29 y 31 quedan en colapso económico al día 30 en la trayectoria actual.
+
+Las semillas demuestran divergencia porque el orden del generador y las decisiones diarias alteran qué locales mantienen inventario y caja al alcanzar pérdidas sostenidas. No se modificaron necesidades, averías ni precios para favorecer una semilla concreta.
+
+### Efecto aislado de las correcciones
+- **Abastecimiento contractual:** efecto positivo en reposición y cumplimiento, con contratos reales pagados y recibidos. En la semilla 17 conservó los movimientos sin crear caja; retirar el iniciador redujo los contratos cumplidos y empeoró la caja empresarial.
+- **Contratación autónoma:** efecto positivo en circulación salarial. Comparado sin empleo, la semilla 17 conservó menos efectivo doméstico y más caja empresarial sin mejorar el número de locales abiertos. Por sí sola no evita el cierre estructural.
+- **Suspensión temporal:** neutral en el contrafactual de semilla 17; evita actividad diaria en pérdidas sin ventas y conserva los activos, pero no genera demanda ni recupera un modelo deficitario.
+- **Historial vehicular:** neutral en supervivencia empresarial y positivo en actividad real del taller. Neutralizarlo produjo cero reparaciones completadas en lugar de una reparación y contrato cumplido en semilla 17.
+
+### Hogares y circulación
+En el laboratorio integrado de 12 residentes, las poblaciones pierden empleo a medida que cierran establecimientos. Los ahorros aumentan parcialmente durante las fases laborales, pero la liquidación de plazas reduce ingresos y consumo. El cierre crea un ciclo: menos salarios → menos gasto efectivo → más pérdidas de comercios → nuevos cierres.
+
+Los registros disponibles separan efectivo doméstico, caja empresarial, ahorros laborales, deuda laboral, salarios acumulados y consumo registrado. Los bancos, impuestos y proveedor aparecen solo donde el sistema integrado mantiene un ledger correspondiente; no se inventaron fondos externos para completar el balance.
+
+### Resiliencia y límites
+Las suspensiones permiten diferir operaciones y reducir pedidos, pero una reapertura sigue condicionada a demanda, caja, personal, proveedor e inventario. No se permitió validar reapertura como éxito repetitivo sin mejoras observables.
+
+Las simulaciones de 90, 180 y 365 días permanecen bloqueadas porque el criterio básico aún no demuestra economía estable al día 30: no existe una categoría operativa en las diez semillas conocidas. Se conservarán semillas adicionales y no se declara cerrada la fase.

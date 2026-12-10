@@ -243,6 +243,24 @@ const BIZ_EXPANSIONS={
   estacionamiento:{id:'estacionamiento',n:'Estacionamiento clientes (atrae clientes de otros distritos)',cost:480,spaceAdd:4,powerAdd:500,displayAdd:0,storageAdd:0}
 };
 
+const ECON_CONFIG={
+  profile:'normal',
+  scales:{
+    wages:1,
+    rent:.20,
+    maintenance:.20,
+    electricity:.20,
+    inventoryPurchase:1,
+    transport:1,
+    consumptionDemand:1
+  }
+};
+
+function economicScale(key){
+  const scales=S&&S.economicConfig&&S.economicConfig.scales;
+  return scales&&Number.isFinite(scales[key])?scales[key]:ECON_CONFIG.scales[key];
+}
+
 const BIZ_SUPPLIERS={
   dist_alimentos:{id:'dist_alimentos',n:'Distribuidora Caribe Alimentos',unitCost:5,deliveryDays:1,transportFee:12,active:1},
   dist_ferretera:{id:'dist_ferretera',n:'Mayorista Acero y Materiales Sur',unitCost:11,deliveryDays:2,transportFee:22,active:1},
@@ -252,27 +270,37 @@ const BIZ_SUPPLIERS={
 };
 
 const BIZ_EMP_ROLES={
-  cajero:{n:'Cajero/a',wage:18,cap:12},
-  dependiente:{n:'Dependiente',wage:16,cap:10},
-  cocinero:{n:'Cocinero/a',wage:22,cap:14},
-  ayudante:{n:'Ayudante general',wage:14,cap:8},
-  almacenista:{n:'Almacenista',wage:17,cap:10},
-  repartidor:{n:'Repartidor',wage:16,cap:8},
-  tecnico:{n:'Técnico especializado',wage:28,cap:12},
-  limpieza:{n:'Personal de limpieza',wage:13,cap:5},
-  encargado:{n:'Encargado de turno',wage:26,cap:16},
-  administrador:{n:'Administrador de sucursal',wage:34,cap:18}
+  cajero:{n:'Cajero/a',wage:18*ECON_CONFIG.scales.wages,cap:12},
+  dependiente:{n:'Dependiente',wage:16*ECON_CONFIG.scales.wages,cap:10},
+  cocinero:{n:'Cocinero/a',wage:22*ECON_CONFIG.scales.wages,cap:14},
+  ayudante:{n:'Ayudante general',wage:14*ECON_CONFIG.scales.wages,cap:8},
+  almacenista:{n:'Almacenista',wage:17*ECON_CONFIG.scales.wages,cap:10},
+  repartidor:{n:'Repartidor',wage:16*ECON_CONFIG.scales.wages,cap:8},
+  tecnico:{n:'Técnico especializado',wage:28*ECON_CONFIG.scales.wages,cap:12},
+  limpieza:{n:'Personal de limpieza',wage:13*ECON_CONFIG.scales.wages,cap:5},
+  encargado:{n:'Encargado de turno',wage:26*ECON_CONFIG.scales.wages,cap:16},
+  administrador:{n:'Administrador de sucursal',wage:34*ECON_CONFIG.scales.wages,cap:18}
 };
 
 const BIZ_ECO={
   ensure(){
     if(!S.bizEco)S.bizEco=defaultBizEco();
+    if(!S.economicConfig)S.economicConfig={
+      profile:'legacy',
+      scales:{wages:1,rent:1,maintenance:1,electricity:1,inventoryPurchase:1,transport:1,consumptionDemand:1},
+      calibratedD:0
+    };
     const e=S.bizEco;
     if(!e.businesses)e.businesses={};
     if(!e.npcNeeds)e.npcNeeds={};
     if(!e.suppliers)e.suppliers={};
     if(!e.brands)e.brands={};
     if(!e.npcStudies)e.npcStudies={};
+    if(!Array.isArray(e.circulationLedger))e.circulationLedger=[];
+    if(!Array.isArray(e.contracts))e.contracts=[];
+    if(!Array.isArray(e.economicEvents))e.economicEvents=[];
+    if(!e.sequence)e.sequence={economic:1,contract:1};
+    if(!e.labor)e.labor={};
     if(!Array.isArray(e.vacantLots))e.vacantLots=['barrio_local_2','ciudad_local_1','puerto_local_1','playa_local_1'];
     if(!Array.isArray(e.history))e.history=[];
     if(!e.inited)this.initWorld();
@@ -285,6 +313,10 @@ const BIZ_ECO={
       if(!Number.isFinite(b.waterStock))b.waterStock=BIZ_CATALOG[b.type]?.needsServed.includes('bebidas')?8:0;
       if(!Number.isFinite(b.basePriceMult))b.basePriceMult=b.priceMult||1;
       if(!Array.isArray(b.queue))b.queue=[];
+      if(!Array.isArray(b.dailyLedger))b.dailyLedger=[];
+      if(!Number.isFinite(b.initialCapital))b.initialCapital=b.cash||0;
+      if(!Number.isFinite(b.bankCash))b.bankCash=0;
+      if(!b.health)b.health={liquidity:0,rentabilidad:0,endeudamiento:0,abastecimiento:0,demanda:0,productividad:0,competitividad:0,risk:'unknown',survivalDays:null};
     });
     return e;
   },
@@ -312,6 +344,7 @@ const BIZ_ECO={
       bz.invStored=Math.floor(w.stock*.6);bz.invDisplayed=Math.ceil(w.stock*.4);
       bz.waterStock=BIZ_CATALOG[w.type].needsServed.includes('bebidas')?12:0;
       bz.cash=320;
+      bz.initialCapital=bz.cash;
       bz.safeCash=80;
       // Asignar 1 empleado inicial a negocios del mundo
       const cat=BIZ_CATALOG[w.type];
@@ -346,6 +379,9 @@ const BIZ_ECO={
       equipment:eq,expansions:[],employees:[],pendingOrders:[],queue:[],
       cash:owner==='Jugador'?120:250,safeCash:0,debtSupplier:0,taxDue:0,
       consecutiveLossDays:0,
+      initialCapital:owner==='Jugador'?120:250,bankCash:0,
+      dailyLedger:[],health:{liquidity:0,rentabilidad:0,endeudamiento:0,abastecimiento:0,demanda:0,productividad:0,competitividad:0,risk:'unknown',survivalDays:null},
+      closeReason:'',
       register:{sales:0,refunds:0,voids:0,cashIn:0,cardIn:0,transferIn:0,creditIn:0,expenses:0,discrepancy:0,ledger:[]},
       stats:{totalSales:0,totalUnits:0,lostStock:0,lostNoEquip:0,lostStaff:0,lostPrice:0,customersServed:0}
     };
@@ -510,9 +546,27 @@ const BIZ_ECO={
       biz.cash-=total;
     }
     if(imported)imported.stock-=qty;
-    biz.pendingOrders.push({qty,dueD:S.d+conditions.deliveryDays,cost:total,sup:sup.n});
+    const supplyOrder={
+      id:`supply_${S.d||1}_${biz.id}_${e.sequence.economic++}`,
+      qty,dueD:S.d+conditions.deliveryDays,cost:total,sup:sup.n
+    };
+    biz.pendingOrders.push(supplyOrder);
     biz.register.expenses+=total;
-    if(typeof VEH_WORLD!=='undefined')VEH_WORLD.dispatchLogisticsTruck(bizId,qty);
+    this.recordCycleStage(biz.id,'proveedor','connected',{supplier:sup.n,units:qty});
+    this.recordCycleStage(biz.id,'cotizacion','connected',{unitCost:conditions.unitCost,transportFee:trans,total});
+    this.recordCycleStage(biz.id,'pedido','connected',{orderId:supplyOrder.id,units:qty,dueDay:supplyOrder.dueD});
+    this.recordCycleStage(biz.id,'pago','connected',{amount:total,payer:biz.owner,payee:sup.n});
+    biz._dayPurchases=(biz._dayPurchases||0)+qty*conditions.unitCost;
+    biz._dayTransport=(biz._dayTransport||0)+trans;
+    this.recordTransfer({
+      kind:'internal_authorized',from:biz.owner,fromAccount:biz.owner==='Jugador'?'efectivo_jugador':'caja_negocio',
+      to:sup.n,toAccount:'proveedor',amount:total,reason:'pedido_de_mercancia',
+      details:{businessId:biz.id,units:qty,goods:qty*conditions.unitCost,transport:trans}
+    });
+    if(typeof VEH_WORLD!=='undefined'&&typeof VEH_WORLD.dispatchLogisticsTruck==='function'){
+      const shipment=VEH_WORLD.dispatchLogisticsTruck(bizId,qty,supplyOrder.id,supplyOrder.dueD);
+      if(shipment.ok)supplyOrder.logisticsId=shipment.order.id;
+    }
     save();
     return`🚚 Pedido enviado a ${sup.n}: ${qty} unidades (-$${total}). Llega el día ${S.d+conditions.deliveryDays}.`;
   },
@@ -632,6 +686,253 @@ const BIZ_ECO={
     show({n:'👥 Contratar personal',phone:1,o:()=>ops},'Selecciona a una persona del distrito.',html);
   },
 
+  recordTransfer(transfer){
+    const e=this.ensure();
+    if(!Array.isArray(e.circulationLedger))e.circulationLedger=[];
+    const amount=Number.isFinite(transfer.amount)?Math.max(0,transfer.amount):0;
+    if(amount===0)return null;
+    const record={
+      id:`econ_${S.d||1}_${e.sequence.economic++}`,
+      day:S.d||1,
+      kind:transfer.kind||'internal_transfer',
+      from:transfer.from||'desconocido',
+      fromAccount:transfer.fromAccount||'cuenta_no_especificada',
+      to:transfer.to||'desconocido',
+      toAccount:transfer.toAccount||'cuenta_no_especificada',
+      amount,reason:transfer.reason||'operacion',
+      details:transfer.details||{}
+    };
+    e.circulationLedger.unshift(record);
+    e.circulationLedger=e.circulationLedger.slice(0,2000);
+    return record;
+  },
+
+  recordCycleStage(bizId,stage,status,evidence={}){
+    const biz=this.ensure().businesses[bizId];
+    if(!biz)return null;
+    if(!Array.isArray(biz.cycleLedger))biz.cycleLedger=[];
+    const record={
+      id:`cycle_${S.d||1}_${biz.cycleSeq||(biz.cycleSeq=1)}_${stage}`,
+      day:S.d||1,stage,status,
+      evidence:JSON.parse(JSON.stringify(evidence||{}))
+    };
+    biz.cycleLedger.unshift(record);
+    biz.cycleLedger=biz.cycleLedger.slice(0,500);
+    return record;
+  },
+
+  auditEconomicCycles(bizId){
+    const biz=this.ensure().businesses[bizId];
+    if(!biz)return{ok:false,msg:'Negocio no encontrado.',cycles:[]};
+    const cat=BIZ_CATALOG[biz.type]||BIZ_CATALOG.colmado;
+    const stages=[];
+    const add=(stage,status,evidence)=>stages.push({stage,status,evidence});
+    add('origen_demanda',typeof this.allRealNpcs==='function'&&this.allRealNpcs().length?'connected':'missing',
+      {npcCount:typeof this.allRealNpcs==='function'?this.allRealNpcs().length:0});
+    add('consumidor',Object.values(this.ensure().npcNeeds||{}).length?'connected':'missing',
+      {needsTracked:Object.keys(this.ensure().npcNeeds||{}).length});
+    add('capacidad_productiva',this.canOperate(biz).ok?'connected':'partial',
+      {operation:this.canOperate(biz)});
+    add('inventario',(biz.invStored||0)+(biz.invDisplayed||0)>0?'connected':'missing',
+      {stored:biz.invStored||0,displayed:biz.invDisplayed||0});
+    add('proveedor',!!this.ensure().suppliers[cat.supplier]?'connected':'missing',
+      {supplier:this.ensure().suppliers[cat.supplier]?.n||cat.supplier});
+    add('pedido',biz.pendingOrders?.length?'partial':'missing',
+      {pending:biz.pendingOrders?.length||0});
+    add('entrega',(biz.dailyLedger||[]).some(row=>row.purchases>0||row.transport>0)?'connected':'missing',
+      {recent:biz.dailyLedger?.[0]||null});
+    add('transaccion',(biz.register?.ledger||[]).some(row=>row.rev>0)?'connected':'missing',
+      {sales:biz.register?.sales||0});
+    add('pagos',(biz.circulationLedger||this.ensure().circulationLedger||[]).some(row=>row.details?.businessId===biz.id)?'connected':'missing',
+      {owner:biz.owner,cash:biz.cash});
+    add('residuos',Number.isFinite(biz.invExpired)&&biz.invExpired>=0?'connected':'missing',
+      {expired:biz.invExpired||0,damaged:biz.invDamaged||0});
+    if(biz.type==='taller_mec'){
+      const vehicles=typeof VEH_WORLD!=='undefined'?Object.values(VEH_WORLD.ensure().units):[];
+      const damaged=vehicles.filter(unit=>unit.damages?.length||Object.values(unit.components||{}).some(value=>value<85));
+      add('desgaste_vehiculos',vehicles.length?'connected':'missing',{vehicleCount:vehicles.length});
+      add('averias',damaged.length?'connected':'partial',{damagedCount:damaged.length});
+      add('acceso_fisico',!!biz.bId?'connected':'missing',{buildingId:biz.bId});
+      add('repuestos',(biz.invStored||0)>0?'connected':'missing',{parts:biz.invStored||0});
+      add('orden_trabajo',vehicles.some(unit=>(unit.workOrders||[]).some(order=>order.bizId===biz.id))?'connected':'missing',{});
+      add('reparacion',(biz.register?.ledger||[]).some(row=>row.service>0)?'connected':'missing',
+        {serviceRevenue:biz.register?.serviceSales||0});
+    }
+    biz.cycleAudit={day:S.d||1,stages};
+    return{ok:true,cycle:biz.type,bizId:biz.id,stages};
+  },
+
+  dailyLedger(biz){
+    if(!biz||typeof biz!=='object')return null;
+    const ledger=biz.register?.ledger?.[0]||null;
+    return ledger&&Array.isArray(biz.dailyLedger)?biz.dailyLedger.find(row=>row.day===ledger.d)||null:null;
+  },
+
+  healthIndicators(bizId){
+    const biz=this.ensure().businesses[bizId];
+    if(!biz)return null;
+    const cat=BIZ_CATALOG[biz.type]||BIZ_CATALOG.colmado;
+    const recent=(biz.register?.ledger||[]).slice(0,14);
+    const positive=recent.filter(row=>row.net>0).length;
+    const loss=recent.filter(row=>row.net<0).length;
+    const revenue=recent.reduce((sum,row)=>sum+row.rev,0);
+    const expenses=recent.reduce((sum,row)=>sum+row.exp,0);
+    const debt=(biz.debtSupplier||0)+(biz.taxDue||0);
+    const liquidity=biz.cash+(biz.safeCash||0)+(biz.bankCash||0);
+    const supplyUnits=(biz.invStored||0)+(biz.invDisplayed||0);
+    const demand=(biz.register?.ledger?.[0]?.potentialDemand||0);
+    const productivity=biz.employees.length?Math.round(revenue/(biz.employees.length*Math.max(1,recent.length))):revenue;
+    const dailyBurn=recent.length?expenses/recent.length:cat.rentDay;
+    const survivalDays=dailyBurn>0?Math.floor(Math.max(0,liquidity)/dailyBurn):null;
+    const debtRatio=liquidity+revenue>0?debt/(liquidity+revenue):debt>0?1:0;
+    const risk=biz.status==='closed'||liquidity<0?'insolvente'
+      :survivalDays!==null&&survivalDays<7?'alto'
+      :loss>positive?'moderado':'bajo';
+    biz.health={
+      liquidity,liquidez:liquidity,rentabilidad:revenue-expenses,
+      endeudamiento:debt,ratioEndeudamiento:+debtRatio.toFixed(3),
+      abastecimiento:supplyUnits,coberturaInventario:biz.storageCap?+(supplyUnits/biz.storageCap).toFixed(3):0,
+      demanda:demand,productividad:productivity,competitividad:biz.rep||0,
+      risk,riesgo:risk,survivalDays,
+      diasSupervivenciaEstimada:survivalDays
+    };
+    return biz.health;
+  },
+
+  preventClosure(bizId){
+    const biz=this.ensure().businesses[bizId];
+    if(!biz||biz.status!=='open')return{ok:false,alternatives:[],reason:'negocio_no_operativo'};
+    const health=this.healthIndicators(bizId);
+    const alternatives=[];
+    if(biz.pendingOrders.length)alternatives.push('reducir_compras');
+    if(biz.priceMult>0.75)alternatives.push('modificar_precio');
+    alternatives.push('negociar_proveedor','renegociar_alquiler','solicitar_financiacion','reestructurar_deudas');
+    alternatives.push('modificar_horarios','promocionar','buscar_clientes','cambiar_productos');
+    alternatives.push('compartir_gastos','solicitar_apoyo_socios','trasladar','vender_activos','suspender_temporalmente');
+    const negotiationRequired=alternatives.filter(action=>
+      ['negociar_proveedor','renegociar_alquiler','solicitar_financiacion',
+        'reestructurar_deudas','compartir_gastos','solicitar_apoyo_socios'].includes(action));
+    const executableAlternatives=alternatives.filter(action=>
+      ['reducir_compras','modificar_precio','suspender_temporalmente'].includes(action)
+      ||(biz.owner==='Jugador'&&['promocionar','buscar_clientes'].includes(action)));
+    const blockedAlternatives=alternatives.filter(action=>
+      !executableAlternatives.includes(action)&&!negotiationRequired.includes(action));
+    return{ok:health.risk!=='insolvente',health,alternatives,executableAlternatives,
+      blockedAlternatives,
+      negotiationRequired,risk:health.risk};
+  },
+
+  executePreventiveAction(bizId,action){
+    const biz=this.ensure().businesses[bizId];
+    if(!biz)return{ok:false,msg:'Negocio no encontrado.'};
+    const known=['reducir_compras','modificar_precio','negociar_proveedor','renegociar_alquiler','solicitar_financiacion','reestructurar_deudas','modificar_horarios','promocionar','buscar_clientes','cambiar_productos','compartir_gastos','solicitar_apoyo_socios','trasladar','vender_activos','suspender_temporalmente'];
+    if(!known.includes(action))return{ok:false,msg:'Alternativa no autorizada.'};
+    if(action==='reducir_compras'){
+      const previous=biz.autoOrderLimit||18;
+      const next=Math.min(previous,8);
+      const applied=next<previous;
+      biz.autoOrderLimit=next;
+      biz.preventiveLog=Array.isArray(biz.preventiveLog)?biz.preventiveLog:[];
+      biz.preventiveLog.unshift({day:S.d,action,applied:applied?1:0,
+        reason:applied?'limite_aplicado':'limite_ya_reducido'});
+      if(!applied)return{ok:false,msg:'Los próximos pedidos ya están limitados.',action};
+      return{ok:true,msg:'El límite de los próximos pedidos automáticos se redujo; los pedidos ya pagados permanecen intactos.',action};
+    }
+    if(action==='modificar_precio'){
+      const before=biz.basePriceMult||biz.priceMult||1;
+      biz.basePriceMult=Math.max(.75,(biz.basePriceMult||biz.priceMult||1)-.05);
+      const applied=biz.basePriceMult<before;
+      biz.preventiveLog=Array.isArray(biz.preventiveLog)?biz.preventiveLog:[];
+      biz.preventiveLog.unshift({day:S.d,action,applied:applied?1:0});
+      if(!applied)return{ok:false,msg:'El precio base ya alcanzó el mínimo preventivo.',action};
+      return{ok:true,msg:'Se redujo el precio base un 5% para preservar demanda verificable.',action};
+    }
+    if(action==='promocionar'||action==='buscar_clientes'){
+      if(biz.owner!=='Jugador'){
+        biz.preventiveLog=Array.isArray(biz.preventiveLog)?biz.preventiveLog:[];
+        biz.preventiveLog.unshift({day:S.d,action,applied:0,reason:'requiere_campana_del_propietario'});
+        return{ok:false,msg:'La promoción requiere una campaña del propietario y no puede usar los datos del jugador.',action};
+      }
+      if(typeof useData==='function'&&!useData(3)){
+        biz.preventiveLog=Array.isArray(biz.preventiveLog)?biz.preventiveLog:[];
+        biz.preventiveLog.unshift({day:S.d,action,applied:0,reason:'datos_insuficientes'});
+        return{ok:false,msg:'No hay datos para promocionar.',action};
+      }
+      biz.promoUntil=S.d+3;
+      biz.preventiveLog=Array.isArray(biz.preventiveLog)?biz.preventiveLog:[];
+      biz.preventiveLog.unshift({day:S.d,action,applied:1});
+      return{ok:true,msg:'Promoción registrada durante tres días; no crea caja ni inventario.',action};
+    }
+    if(action==='suspender_temporalmente'){
+      biz.tempClosedUntil=S.d+3;
+      biz.preventiveLog=Array.isArray(biz.preventiveLog)?biz.preventiveLog:[];
+      biz.preventiveLog.unshift({day:S.d,action,applied:1});
+      return{ok:true,msg:'Operación suspendida temporalmente tres días sin liquidar activos ni obligaciones.',action};
+    }
+    biz.preventiveLog=Array.isArray(biz.preventiveLog)?biz.preventiveLog:[];
+    biz.preventiveLog.unshift({day:S.d,action,applied:0,reason:'negociacion_o_aprobacion_no_conectada'});
+    return{ok:false,msg:`${action} requiere negociación o aprobación y todavía no tiene un ejecutor conectado.`,action};
+  },
+
+  createContract(type,from,to,terms={}){
+    const e=this.ensure();
+    if(!['abastecimiento','arrendamiento','empleo','financiacion','servicios','asociacion','compraventa','distribucion'].includes(type))return{ok:false,msg:'Tipo de contrato no soportado.'};
+    if(!from||!to||typeof terms!=='object')return{ok:false,msg:'Origen, destinatario y términos reales requeridos.'};
+    const contract={
+      id:`contract_${S.d||1}_${e.sequence.contract++}`,type,from,to,terms:JSON.parse(JSON.stringify(terms)),
+      status:'propuesto',createdDay:S.d||1,expiresDay:Number.isFinite(terms.expiresDay)?terms.expiresDay:(S.d||1)+7,
+      history:[{day:S.d||1,action:'solicitud',actor:from}]
+    };
+    e.contracts.push(contract);
+    e.contracts=e.contracts.slice(-500);
+    return{ok:true,contract};
+  },
+  proposeContract(type,from,to,terms){return this.createContract(type,from,to,terms)},
+  counterOffer(contractId,actor,terms){
+    const contract=this.ensure().contracts.find(item=>item.id===contractId);
+    if(!contract||contract.status!=='propuesto')return{ok:false,msg:'El contrato no admite contraoferta.'};
+    contract.terms=Object.assign({},contract.terms,terms);
+    contract.status='contraoferta';contract.history.push({day:S.d||1,action:'contraoferta',actor});
+    return{ok:true,contract};
+  },
+  acceptContract(contractId,actor){
+    const contract=this.ensure().contracts.find(item=>item.id===contractId);
+    if(!contract||!['propuesto','contraoferta'].includes(contract.status))return{ok:false,msg:'Contrato no disponible.'};
+    contract.status='aceptado';contract.acceptedBy=actor;contract.acceptedDay=S.d||1;
+    contract.history.push({day:S.d||1,action:'aceptacion',actor});
+    return{ok:true,contract};
+  },
+  rejectContract(contractId,actor,reason=''){
+    const contract=this.ensure().contracts.find(item=>item.id===contractId);
+    if(!contract||!['propuesto','contraoferta'].includes(contract.status))return{ok:false,msg:'Contrato no disponible.'};
+    contract.status='rechazado';contract.history.push({day:S.d||1,action:'rechazo',actor,reason});
+    return{ok:true,contract};
+  },
+  expireContracts(){
+    const day=S.d||1;
+    this.ensure().contracts.forEach(contract=>{
+      if(contract.status==='propuesto'||contract.status==='contraoferta'){
+        if(day>=contract.expiresDay){contract.status='vencido';contract.history.push({day,action:'vencimiento'});}
+      }
+    });
+  },
+  breachContract(contractId,reason=''){
+    const contract=this.ensure().contracts.find(item=>item.id===contractId);
+    if(!contract||contract.status!=='aceptado')return{ok:false,msg:'Solo se puede registrar incumplimiento de contratos aceptados.'};
+    contract.status='incumplido';contract.breachReason=reason;contract.history.push({day:S.d||1,action:'incumplimiento',reason});
+    return{ok:true,contract};
+  },
+  fulfillContract(contractId,actor,evidence={}){
+    const contract=this.ensure().contracts.find(item=>item.id===contractId);
+    if(!contract||contract.status!=='aceptado')return{ok:false,msg:'Solo se pueden completar contratos aceptados.'};
+    if(actor!==contract.from&&actor!==contract.to)return{ok:false,msg:'Solo una parte del contrato puede registrar su cumplimiento.'};
+    contract.status='cumplido';
+    contract.completedDay=S.d||1;
+    contract.evidence=Object.assign({},evidence);
+    contract.history.push({day:S.d||1,action:'cumplimiento',actor,evidence:contract.evidence});
+    return{ok:true,contract};
+  },
+
   // La nómina conserva identidad y situación laboral aunque cambie de empresa.
   laborRecord(name){
     const e=this.ensure();
@@ -704,9 +1005,18 @@ const BIZ_ECO={
       const role=(BIZ_CATALOG[opening.type]?.rolesNeeded||[])[0];
       if(!role)return;
       const wage=BIZ_EMP_ROLES[role].wage;
+      const proposal=this.proposeContract('empleo',opening.owner,rec.name,{
+        businessId:opening.id,role,wage,expiresDay:S.d+7,reason:'plaza_real_disponible'
+      });
+      if(!proposal.ok)return;
+      const accepted=this.acceptContract(proposal.contract.id,rec.name);
+      if(!accepted.ok){this.rejectContract(proposal.contract.id,rec.name,accepted.msg);return}
       opening.employees.push({name:rec.name,role,wage,exp:rec.experience,productivity:1+rec.experience/300,morale:70,absentToday:0});
       rec.status='employed';rec.businessId=opening.id;
       this.syncNpcWork(rec.name,opening);
+      this.fulfillContract(proposal.contract.id,opening.owner,{
+        businessId:opening.id,role,wage,employee:rec.name
+      });
       e.history.unshift(`Día ${S.d}: ${rec.name} consiguió trabajo en ${opening.name}.`);
     });
   },
@@ -723,6 +1033,40 @@ const BIZ_ECO={
       buyer.cash-=cost;seller.cash+=cost;
       e.history.unshift(`Día ${S.d}: ${buyer.name} compró ${qty} unidades a ${seller.name} por $${cost}.`);
     });
+  },
+
+  initiateAutonomousSupplyContracts(){
+    const e=this.ensure();
+    const initiated=[];
+    const day=S.d||1;
+    Object.values(e.businesses).filter(bz=>!bz.ambientOnly&&bz.status==='open'&&bz.owner!=='Jugador').forEach(bz=>{
+      const cat=BIZ_CATALOG[bz.type],supplier=e.suppliers[cat?.supplier];
+      if(!cat||!supplier||!supplier.active||bz.pendingOrders?.length)return;
+      const stock=(bz.invStored||0)+(bz.invDisplayed||0);
+      if(stock>=12)return;
+      const qty=Math.max(5,Math.min(bz.autoOrderLimit||18,18-stock));
+      const conditions=this.supplyConditions(bz);
+      const total=qty*conditions.unitCost+conditions.transportFee;
+      if((bz.cash||0)<total)return;
+      const exists=e.contracts.some(contract=>contract.status==='propuesto'&&contract.type==='abastecimiento'
+        &&contract.from===bz.owner&&contract.to===supplier.n&&contract.terms?.businessId===bz.id);
+      if(exists)return;
+      const proposal=this.proposeContract('abastecimiento',bz.owner,supplier.n,{
+        businessId:bz.id,supplierId:supplier.id,qty,expiresDay:day+7,reason:'stock_bajo_real'
+      });
+      if(proposal.ok){
+        initiated.push(proposal.contract);
+        const accepted=this.acceptContract(proposal.contract.id,supplier.n);
+        if(accepted.ok){
+          this.orderSupplies(bz.id,qty);
+        }else{
+          this.rejectContract(proposal.contract.id,supplier.n,accepted.msg);
+        }
+        e.history.unshift(`Día ${day}: ${bz.owner} inició una propuesta real de abastecimiento a ${supplier.n}.`);
+      }
+    });
+    e.history=e.history.slice(0,30);
+    return initiated;
   },
 
   npcMobility(){
@@ -773,27 +1117,57 @@ const BIZ_ECO={
   npcReopenClosedBusiness(){
     const e=this.ensure();
     if((S.d||1)-(e.lastNpcFoundD||0)<20)return false;
-    const open=Object.values(e.businesses).filter(b=>!b.ambientOnly&&b.status==='open');
-    if(open.length>=3)return false;
     const closed=Object.values(e.businesses).filter(b=>b.status==='closed'&&b.owner!=='Jugador'&&BIZ_CATALOG[b.type]);
     if(!closed.length)return false;
+    e.lastNpcFoundD=S.d||1;
+    const biz=closed.sort((a,b)=>(a.closedD||0)-(b.closedD||0))[0];
+    const cat=BIZ_CATALOG[biz.type];
+    const recent=(biz.dailyLedger||[]).slice(0,7);
+    const averageNet=recent.length?recent.reduce((sum,row)=>sum+(row.netProfit||0),0)/recent.length:0;
+    const averageCustomers=recent.length?recent.reduce((sum,row)=>sum+(row.customers||0),0)/recent.length:0;
+    const liabilities=Math.max(0,biz.debtSupplier||0)+Math.max(0,biz.taxDue||0);
+    const inventory=(biz.invStored||0)+(biz.invDisplayed||0);
+    const supplier=e.suppliers[cat.supplier];
+    const conditions=supplier&&this.supplyConditions(biz);
+    const transport=biz.expansions.includes('area_carga')
+      ?Math.round((conditions?.transportFee||0)*.85):(conditions?.transportFee||0);
+    const orderReserve=inventory<12&&conditions
+      ?Math.max(5,biz.autoOrderLimit||18)*(conditions.unitCost||0)+transport:0;
+    const maintenance=Object.keys(biz.equipment||{}).reduce((sum,id)=>
+      sum+(BIZ_EQUIPMENT[id]?.maintDay||1),0);
+    const operatingReserve=(cat.rentDay+maintenance)*7;
+    const investment=250;
+    const availableCash=(biz.cash||0)+investment-liabilities;
+    let reason='';
+    if((S.d||1)-(biz.closedD||S.d||1)<7)reason='periodo_de_cierre_menor_a_siete_dias';
+    else if(recent.length<7)reason='historial_insuficiente';
+    else if(averageNet<=0||averageCustomers<=0)reason='demanda_reciente_no_rentable';
+    else if(liabilities>0)reason='obligaciones_pendientes';
+    else if(!supplier||!supplier.active||!conditions)reason='proveedor_no_disponible';
+    else if(availableCash<operatingReserve+orderReserve)reason='capital_insuficiente_para_reserva_y_abastecimiento';
+    if(reason){
+      e.history.unshift(`Día ${S.d}: No se reabrió ${biz.name}: ${reason}.`);
+      return false;
+    }
     const investor=this.allRealNpcs().find(n=>n.L&&n.L.m>=400&&!e.deceased?.[n.n]&&
       !Object.values(e.businesses).some(b=>b.owner===n.n&&b.status==='open'));
-    if(!investor)return false;
-    const district=distAt(investor.x||0,investor.z||0);
-    const biz=closed.find(b=>b.dist===district)||closed[0];
+    if(!investor){
+      e.history.unshift(`Día ${S.d}: No se reabrió ${biz.name}: no hay inversor disponible con $400.`);
+      return false;
+    }
     const oldOwner=biz.owner;
-    const investment=250;
     investor.L.m-=investment;
     biz.owner=investor.n;
-    biz.cash=investment;
+    biz.cash=(biz.cash||0)+investment;
     biz.status='open';
     biz.closedD=0;
     biz.consecutiveLossDays=0;
-    biz.employees=[];
-    biz.priceMult=Math.max(.85,Math.min(1.1,biz.priceMult||1));
-    e.lastNpcFoundD=S.d;
+    biz.employees=(biz.employees||[]).filter(employee=>
+      e.labor[employee.name]?.status==='employed'&&e.labor[employee.name]?.businessId===biz.id);
     this.syncBuildingOwner(biz);
+    this.recordTransfer({kind:'capital_injection',from:investor.n,fromAccount:'efectivo_npc',
+      to:biz.name,toAccount:'caja_negocio',amount:investment,reason:'inversion_reapertura',
+      details:{businessId:biz.id,previousOwner:oldOwner}});
     e.history.unshift(`Día ${S.d}: ${investor.n} invirtió $${investment} y reabrió ${biz.name}, cerrado por ${oldOwner}.`);
     if(typeof LIFE!=='undefined')LIFE.publishArticle('empresas',`${biz.name} reabre en ${DINFO[biz.dist]?.n||biz.dist}`,
       `${investor.n} recuperó el local con capital propio.`, `reopen_${biz.id}_${S.d}`);
@@ -838,6 +1212,39 @@ const BIZ_ECO={
     return list;
   },
 
+  vehicleNeedsRepair(unit){
+    return!!(unit&&(unit.damages?.length||Object.values(unit.components||{}).some(value=>value<85)));
+  },
+
+  autoServiceDecisionSignature(npcName){
+    const actor=this.allRealNpcs().find(person=>person.n===npcName);
+    const needs=this.ensure().npcNeeds[npcName]||{};
+    const housingDue=actor?.settlement?.home
+      ?10+Math.min(5,typeof LIFE!=='undefined'?(LIFE.economicRecord(actor).householdArrears||0):0):0;
+    const availableFunds=Math.max(0,(needs.budget??actor?.L?.m??0)-housingDue);
+    const vehicles=typeof VEH_WORLD!=='undefined'
+      ?Object.values(VEH_WORLD.ensure().units).filter(unit=>
+        unit.owner===npcName&&this.vehicleNeedsRepair(unit))
+      :[];
+    const vehicle=vehicles[0]||null;
+    const workshops=Object.values(this.ensure().businesses)
+      .filter(biz=>biz.type==='taller_mec'&&!biz.ambientOnly)
+      .map(biz=>{
+        const operation=biz.status==='open'?this.canOperate(biz):{ok:false,reason:'taller_cerrado'};
+        const quote=vehicle&&operation.ok&&typeof VEH_WORLD!=='undefined'
+          &&typeof VEH_WORLD.quoteRepair==='function'
+          ?VEH_WORLD.quoteRepair(vehicle.id,biz.id):null;
+        const funded=!!(quote?.ok&&availableFunds>=quote.cost);
+        return[biz.id,biz.status,((biz.invStored||0)+(biz.invDisplayed||0))>0,
+          (biz.employees||[]).some(employee=>!employee.absentToday),
+          operation.ok,operation.reason||'',quote?.ok||false,quote?.reason||'',funded];
+      });
+    return JSON.stringify({
+      vehicles:vehicles.map(unit=>[unit.id,(unit.damages||[]).slice().sort()]),
+      workshops
+    });
+  },
+
   ensureNpcNeeds(npc){
     const e=this.ensure();
     if(!e.npcNeeds[npc.n]){
@@ -848,7 +1255,7 @@ const BIZ_ECO={
         agua:45,waterShortageDays:0,
         materiales:isBuild?55:12,herramientas:isBuild?40:10,
         reparacion_tech:isTech?45:18,tecnologia:isTech?30:10,
-        auto_serv:/Chino|Papo|Mikey|Vargas/i.test(npc.n)?45:15,
+        auto_serv:0,
         farmacia:15,ropa:15,hogar:15,
         budget:(npc.L&&npc.L.m)||85,
         dist:distAt(npc.x||0,npc.z||0)
@@ -867,10 +1274,16 @@ const BIZ_ECO={
   // Evalúa entre todos los establecimientos competidores cuál elegir para una necesidad real
   chooseBusinessForNeed(npcName,needKey,npcDist,budget){
     const e=this.ensure();
+    const serviceVehicle=needKey==='auto_serv'&&typeof VEH_WORLD!=='undefined'
+      ?Object.values(VEH_WORLD.ensure().units).find(unit=>
+        unit.owner===npcName&&this.vehicleNeedsRepair(unit)):null;
+    if(needKey==='auto_serv'&&!serviceVehicle)return null;
     const candidates=Object.values(e.businesses).filter(bz=>{
       if(bz.ambientOnly||bz.status!=='open')return false;
       const cat=BIZ_CATALOG[bz.type];
       if(!cat)return false;
+      if(needKey==='auto_serv'&&bz.type!=='taller_mec')return false;
+      if(needKey==='auto_serv'&&bz.invStored+bz.invDisplayed<1)return false;
       if(needKey==='agua'||needKey==='bebidas')return cat.needsServed.includes('bebidas')&&(bz.waterStock||0)>0;
       return cat.needsServed.includes(needKey);
     });
@@ -879,7 +1292,13 @@ const BIZ_ECO={
     let best=null,bestScore=-999;
     candidates.forEach(bz=>{
       const cat=BIZ_CATALOG[bz.type];
-      const price=Math.max(1,Math.round(cat.basePrice*bz.priceMult*PM));
+      const quote=needKey==='auto_serv'&&typeof VEH_WORLD.quoteRepair==='function'
+        ?VEH_WORLD.quoteRepair(serviceVehicle.id,bz.id):null;
+      if(needKey==='auto_serv'&&!quote?.ok){
+        bz.stats.lostNoEquip++;
+        return;
+      }
+      const price=quote?quote.cost:Math.max(1,Math.round(cat.basePrice*bz.priceMult*PM));
       if(price>budget){bz.stats.lostPrice++;return} // No puede pagar con dinero real
       const op=this.canOperate(bz);
       if(!op.ok){bz.stats.lostNoEquip++;return} // No tiene equipamiento obligatorio!
@@ -892,7 +1311,7 @@ const BIZ_ECO={
       const memoryBonus=e.npcNeeds[npcName]?.preferredBiz?.[needKey]===bz.id?8:0;
       const promoBonus=(bz.promoUntil||0)>=S.d?(bz.dist===npcDist?10:4):0;
       const score=sameDist+priceScore+repScore+qualScore+trustBonus+memoryBonus+promoBonus;
-      if(score>bestScore){bestScore=score;best={bz,price,score}}
+      if(score>bestScore){bestScore=score;best={bz,price,score,quote}}
     });
     return best;
   },
@@ -900,6 +1319,71 @@ const BIZ_ECO={
   // Procesa una compra real de un NPC en un negocio elegido
   executeNpcPurchase(npcName,needKey,chosen){
     const {bz,price}=chosen;
+    if(needKey==='auto_serv'&&bz.type==='taller_mec'){
+      const vehicles=typeof VEH_WORLD!=='undefined'?Object.values(VEH_WORLD.ensure().units).filter(unit=>unit.owner===npcName):[];
+      const vehicle=vehicles.find(unit=>this.vehicleNeedsRepair(unit));
+      if(!vehicle)return{ok:false,reason:'sin_averia_detectada'};
+      if(bz.status!=='open')return{ok:false,reason:'taller_cerrado'};
+      const operation=this.canOperate(bz);
+      if(!operation.ok)return{ok:false,reason:'taller_no_operativo',msg:operation.reason};
+      if(bz.invStored+bz.invDisplayed<1)return{ok:false,reason:'sin_repuestos'};
+      if(typeof VEH_WORLD==='undefined'||typeof VEH_WORLD.quoteRepair!=='function'
+        ||typeof VEH_WORLD.repairUnit!=='function')return{ok:false,reason:'sistema_taller_no_disponible'};
+      if(!Array.isArray(vehicle.workOrders))vehicle.workOrders=[];
+      const actor=(typeof NP!=='undefined'?NP:[]).concat(typeof AM!=='undefined'?AM:[]).find(person=>person.n===npcName);
+      if(!bz.employees.some(employee=>!employee.absentToday)&&bz.owner!==npcName)return{ok:false,reason:'sin_mecanico_disponible'};
+      if(!actor||!actor.L||!Number.isFinite(actor.L.m))return{ok:false,reason:'propietario_no_disponible'};
+      const quote=VEH_WORLD.quoteRepair(vehicle.id,bz.id);
+      if(!quote.ok)return{ok:false,reason:quote.reason||'cotizacion_rechazada',msg:quote.msg};
+      if(actor.L.m<quote.cost)return{ok:false,reason:'sin_dinero_reparacion',cost:quote.cost};
+      let contract=null;
+      if(bz.owner!==npcName){
+        const proposal=this.proposeContract('servicios',npcName,bz.owner,{
+          businessId:bz.id,vehicleId:vehicle.id,cost:quote.cost,expiresDay:S.d||1
+        });
+        if(!proposal.ok)return{ok:false,reason:'contrato_no_disponible',msg:proposal.msg};
+        contract=proposal.contract;
+        const accepted=this.acceptContract(contract.id,bz.owner);
+        if(!accepted.ok){
+          this.rejectContract(contract.id,npcName,accepted.msg);
+          return{ok:false,reason:'contrato_rechazado',msg:accepted.msg};
+        }
+      }
+      const result=VEH_WORLD.repairUnit(vehicle.id,bz.id);
+      if(!result.ok){
+        if(contract)this.breachContract(contract.id,result.msg||result.reason||'reparacion_rechazada');
+        return result;
+      }
+      const customer=bz.owner!==npcName;
+      if(customer){
+        actor.L.m-=result.cost;
+        bz.cash+=result.cost;
+        this.recordTransfer({kind:'servicio_real',from:npcName,fromAccount:'efectivo_npc',
+          to:bz.owner,toAccount:'caja_taller',amount:result.cost,
+          details:{businessId:bz.id,vehicleId:vehicle.id,need:'auto_serv',repair:true}});
+      }
+      bz.invStored>0?bz.invStored--:bz.invDisplayed--;
+      if(contract)this.fulfillContract(contract.id,bz.owner,{vehicleId:vehicle.id,cost:result.cost});
+      vehicle.workOrders.unshift({day:S.d,bizId:bz.id,status:'completada',cost:result.cost,
+        paid:customer?result.cost:0,vehicleId:vehicle.id});
+      vehicle.workOrders=vehicle.workOrders.slice(0,20);
+      if(customer){
+        bz.register.serviceSales=(bz.register.serviceSales||0)+result.cost;
+        bz.register.sales=(bz.register.sales||0)+result.cost;
+        bz.register.cashIn=(bz.register.cashIn||0)+result.cost;
+        bz.stats.totalSales=(bz.stats.totalSales||0)+result.cost;
+        bz.stats.customersServed=(bz.stats.customersServed||0)+1;
+        bz.recentCustomers=bz.recentCustomers||[];
+        bz.recentCustomers.unshift({name:npcName,need:'auto_serv',day:S.d,price:result.cost,vehicleId:vehicle.id});
+        bz.recentCustomers=bz.recentCustomers.slice(0,6);
+      }
+      this.recordCycleStage(bz.id,'orden_trabajo','connected',{
+        vehicleId:vehicle.id,owner:npcName,paid:customer?result.cost:0});
+      this.recordCycleStage(bz.id,'reparacion','connected',{vehicleId:vehicle.id,cost:result.cost});
+      this.recordCycleStage(bz.id,'consumo_final','connected',{vehicleId:vehicle.id,components:'100%'});
+      return{ok:true,price:customer?result.cost:0,quotedPrice:result.cost,
+        bizId:bz.id,service:'repair',vehicleId:vehicle.id,contractId:contract?.id||''};
+    }
     if((needKey==='agua'||needKey==='bebidas')&&!(bz.waterStock>0))return{ok:false,reason:'sin_agua'};
     this.restockDisplay(bz);
     // Capacidad de atención según empleados presentes (si un empleado se ausenta, baja la capacidad!)
@@ -934,6 +1418,9 @@ const BIZ_ECO={
     bz.register.sales+=price;
     if(useCard)bz.register.cardIn+=price;else bz.register.cashIn+=price;
     bz.cash+=price;
+    this.recordTransfer({kind:'consumo_real',from:npcName,fromAccount:'efectivo_npc',to:bz.name,
+      toAccount:'caja_registradora',amount:price,reason:`compra_${needKey}`,
+      details:{businessId:bz.id,need:needKey}});
     return{ok:true,price,bizId:bz.id};
   },
 
@@ -942,13 +1429,16 @@ const BIZ_ECO={
     const e=this.ensure();
     if(e.lastDailyD===S.d)return;
     e.lastDailyD=S.d;
+    this.expireContracts();
 
     this.syncLabor();
     this.placeUnemployed();
     this.tradeBetweenBusinesses();
+    this.initiateAutonomousSupplyContracts();
     this.updatePlayerCareer();
 
     const allBiz=Object.values(e.businesses).filter(b=>!b.ambientOnly);
+    const expiredBefore=new Map(allBiz.map(b=>[b.id,b.invExpired||0]));
     Object.values(e.businesses).filter(b=>b.ambientOnly).forEach(b=>{
       b.cash=Math.min(150,(b.cash||0)+30);
       b.safeCash=Math.min(65,(b.safeCash||0)+10);
@@ -962,6 +1452,11 @@ const BIZ_ECO={
       bz._servedToday=0;
       bz._dayRev=0;
       bz._dayExp=0;
+      bz._cashBefore=bz.cash;
+      bz._dayPurchases=0;
+      bz._dayTransport=0;
+      bz._daySalaries=0;
+      bz._potentialDemand=0;
       bz.queue=bz.queue.filter(entry=>S.d-entry.sinceD<=2);
       if(bz.status!=='open')return;
       if(bz.owner!=='Jugador'&&typeof INFRA!=='undefined'&&INFRA._inited){
@@ -980,9 +1475,31 @@ const BIZ_ECO={
 
       // Entregar pedidos pendientes
       const still=[];
-      bz.pendingOrders.forEach(ord=>{
+      bz.pendingOrders.forEach((ord,index)=>{
+        if(!ord.id)ord.id=`legacy_supply_${bz.id}_${ord.dueD}_${ord.qty}_${index}`;
+        if(typeof VEH_WORLD!=='undefined'&&typeof VEH_WORLD.ensure==='function'){
+          const legacyShipment=VEH_WORLD.ensure().logistics.find(shipment=>
+            shipment.bizId===bz.id&&shipment.status==='en_ruta'&&!shipment.supplyOrderId
+            &&shipment.qty<=ord.qty&&shipment.dispatchedD<=S.d&&ord.dueD>=shipment.dispatchedD);
+          if(legacyShipment){
+            legacyShipment.supplyOrderId=ord.id;
+            legacyShipment.dueD=ord.dueD;
+            ord.logisticsId=legacyShipment.id;
+          }
+        }
         if(S.d>=ord.dueD){
           bz.invStored=Math.min(bz.storageCap,bz.invStored+ord.qty);
+          const supplyContract=e.contracts.find(contract=>contract.status==='aceptado'
+            &&contract.type==='abastecimiento'&&contract.terms?.businessId===bz.id
+            &&contract.terms?.supplierId===BIZ_CATALOG[bz.type]?.supplier
+            &&contract.terms?.qty===ord.qty);
+          if(supplyContract){
+            this.fulfillContract(supplyContract.id,supplyContract.to,{
+              orderId:ord.id,units:ord.qty,supplier:supplyContract.to
+            });
+          }
+          this.recordCycleStage(bz.id,'recepcion','connected',{orderId:ord.id,units:ord.qty,supplier:ord.sup});
+          this.recordCycleStage(bz.id,'reposicion','connected',{inventoryStored:bz.invStored});
           if(BIZ_CATALOG[bz.type].needsServed.includes('bebidas'))bz.waterStock=Math.min(24,(bz.waterStock||0)+Math.ceil(ord.qty*.5));
         }else still.push(ord);
       });
@@ -991,7 +1508,9 @@ const BIZ_ECO={
 
       // Auto-abastecimiento para negocios propiedad de NPCs
       if(bz.owner!=='Jugador'&&bz.invStored+bz.invDisplayed<12&&!bz.pendingOrders.length){
-        this.orderSupplies(bz.id,18);
+        this.recordCycleStage(bz.id,'stock_bajo','connected',{stored:bz.invStored,displayed:bz.invDisplayed});
+        this.recordCycleStage(bz.id,'demanda_futura','connected',{recentDemand:(bz.register?.ledger?.[0]?.served||0),potentialDemand:(bz.register?.ledger?.[0]?.potentialDemand||0)});
+        this.orderSupplies(bz.id,bz.autoOrderLimit||18);
       }
 
       // Asistencia de empleados (pueden ausentarse y afectar el servicio)
@@ -1006,6 +1525,7 @@ const BIZ_ECO={
         if(!em.absentToday){
           const paid=em.lateToday?Math.max(0,em.wage-5):em.wage;
           bz._dayExp+=paid;
+          bz._daySalaries=(bz._daySalaries||0)+paid;
           em.exp=Math.min(100,em.exp+0.5);
           const rec=this.laborRecord(em.name);
           this.allocateNpcWage(em.name,paid,actor);
@@ -1037,7 +1557,11 @@ const BIZ_ECO={
       nd.higiene=Math.min(100,nd.higiene+9);
       nd.materiales=Math.min(100,nd.materiales+10);
       nd.reparacion_tech=Math.min(100,nd.reparacion_tech+8);
-      nd.auto_serv=Math.min(100,nd.auto_serv+7);
+      const needsRepair=typeof VEH_WORLD!=='undefined'
+        &&Object.values(VEH_WORLD.ensure().units).some(unit=>
+          unit.owner===npc.n&&this.vehicleNeedsRepair(unit));
+      nd.auto_serv=needsRepair?Math.max(55,nd.auto_serv||0):0;
+      if(!needsRepair)delete nd.lastAutoServiceAttempt;
       nd.farmacia=Math.min(100,nd.farmacia+6);
       nd.ropa=Math.min(100,nd.ropa+5);
 
@@ -1047,9 +1571,21 @@ const BIZ_ECO={
           k==='agua'||k==='bebidas'?Math.max(0,100-(npc.L?.thirst??100)):0;
         return Math.max(nd[k]||0,bodily);
       };
+      const priority=k=>{
+        const critical=(k==='alimentos'||k==='comida_prep')&&(npc.L?.h??100)<25
+          ||(k==='agua'||k==='bebidas')&&(npc.L?.thirst??100)<25;
+        if(critical)return 2000+urgency(k);
+        if(k==='auto_serv'&&needsRepair)return 1000+urgency(k);
+        return urgency(k);
+      };
       const urgent=[...needKeys,'agua'].filter(k=>urgency(k)>=55)
-        .sort((a,b)=>urgency(b)-urgency(a)).slice(0,2);
+        .sort((a,b)=>priority(b)-priority(a)).slice(0,2);
       urgent.forEach(nk=>{
+        if(nk==='auto_serv'){
+          const signature=this.autoServiceDecisionSignature(npc.n);
+          if(nd.lastAutoServiceAttempt?.signature===signature)return;
+          nd.lastAutoServiceAttempt={day:S.d||1,signature};
+        }
         const essential=['alimentos','comida_prep','agua','bebidas'].includes(nk);
         const critical=essential&&(npc.L?.h<25||npc.L?.thirst<25);
         const housingDue=npc.settlement?.home?10+
@@ -1057,6 +1593,7 @@ const BIZ_ECO={
         const spendable=critical?nd.budget:Math.max(0,nd.budget-housingDue);
         const chosen=this.chooseBusinessForNeed(npc.n,nk,nd.dist,spendable);
         if(!chosen){if(nk==='agua')nd.waterShortageDays=(nd.waterShortageDays||0)+1;return}
+        chosen.bz._potentialDemand=(chosen.bz._potentialDemand||0)+1;
         let res=this.executeNpcPurchase(npc.n,nk,chosen);
         if(!res.ok){
           // El comprador prueba otro local cuando no hay stock o atención.
@@ -1068,6 +1605,7 @@ const BIZ_ECO={
         }
         if(!res.ok&&nk==='agua')nd.waterShortageDays=(nd.waterShortageDays||0)+1;
         if(res.ok){
+          if(nk==='auto_serv')delete nd.lastAutoServiceAttempt;
           allBiz.forEach(b=>{b.queue=b.queue.filter(entry=>entry.name!==npc.n)});
           if(chosen.bz.dist!==nd.dist){
             nd.lastTravel={day:S.d,from:nd.dist,to:chosen.bz.dist,purpose:nk};
@@ -1093,11 +1631,21 @@ const BIZ_ECO={
     // 3. Cierre diario de caja, gastos operativos, caducidad, pérdidas y cierre por quiebra
     allBiz.forEach(bz=>{
       if(bz.status!=='open')return;
+      if((bz.tempClosedUntil||0)>=S.d){
+        bz.consecutiveLossDays=0;
+        bz._dayRev=0;
+        bz._dayExp=0;
+        bz._dayPurchases=0;
+        bz._dayTransport=0;
+        bz._daySalaries=0;
+        return;
+      }
       const cat=BIZ_CATALOG[bz.type];
-      const maint=Object.keys(bz.equipment).reduce((s,id)=>s+((BIZ_EQUIPMENT[id]?.maintDay)||1),0);
-      const elecCost=Math.round((bz.powerUsed/1000)*3);
-      const rent=cat.rentDay;
-      const opExp=bz._dayExp+maint+elecCost+rent;
+      const maint=Math.max(1,Math.round(Object.keys(bz.equipment).reduce((s,id)=>s+((BIZ_EQUIPMENT[id]?.maintDay)||1),0)*economicScale('maintenance')));
+      const elecCost=Math.max(1,Math.round((bz.powerUsed/1000)*3*economicScale('electricity')));
+      const rent=Math.max(1,Math.round(cat.rentDay*economicScale('rent')));
+      const internet=0,water=0,taxes=0,interest=0;
+      const opExp=bz._dayExp+maint+elecCost+rent+internet+water+taxes+interest;
       bz.cash-=opExp;
       bz.register.expenses+=opExp;
 
@@ -1120,20 +1668,47 @@ const BIZ_ECO={
         }
       }
 
-      const net=bz._dayRev-opExp;
+      const purchases=bz._dayPurchases||0;
+      const transport=bz._dayTransport||0;
+      const spoilage=(bz.invExpired||0)-(expiredBefore.get(bz.id)||0);
+      const net=bz._dayRev-(opExp+purchases+transport);
       const owner=npcs.find(n=>n.n===bz.owner&&n.L);
       const draw=owner&&net>0?Math.min(Math.floor(net*.35),Math.max(0,Math.floor(bz.cash-150))):0;
       if(draw>0){bz.cash-=draw;owner.L.m=Math.max(0,(owner.L.m||0)+draw)}
-      bz.register.ledger.unshift({d:S.d,rev:bz._dayRev,exp:opExp,net,draw,served:bz._servedToday});
+      bz.register.ledger.unshift({d:S.d,rev:bz._dayRev,exp:opExp+purchases+transport,net,draw,served:bz._servedToday,potentialDemand:bz._potentialDemand||0});
       bz.register.ledger=bz.register.ledger.slice(0,14);
+      const initialCapital=bz.initialCapital||0;
+      const daily={
+        day:S.d,initialCapital,cashBefore:Number.isFinite(bz._cashBefore)?bz._cashBefore:initialCapital,bank:bz.bankCash||0,
+        sales:bz._dayRev,customers:bz._servedToday,potentialDemand:bz._potentialDemand||0,
+        purchases,transport,salaries:bz._daySalaries||0,rent:rent,electricity:elecCost,
+        water, internet,taxes,maintenance:maint,debt:bz.debtSupplier||0,interest,
+        spoilage:Math.max(0,spoilage),netProfit:net,
+        inventoryStored:bz.invStored||0,inventoryDisplayed:bz.invDisplayed||0,
+        capacity:{employees:bz.employees.length,staff:bz._servedToday,storage:bz.storageCap,display:bz.displayCap},
+        closeReason:'',cashAfter:bz.cash
+      };
+      if(!Array.isArray(bz.dailyLedger))bz.dailyLedger=[];
+      bz.dailyLedger.unshift(daily);bz.dailyLedger=bz.dailyLedger.slice(0,365);
 
       if(net<0)bz.consecutiveLossDays++;
       else bz.consecutiveLossDays=0;
 
+      if(S._economicLab?.disableSuspension!==true&&bz.owner!=='Jugador'&&net<0&&bz._servedToday===0&&bz.consecutiveLossDays>=2&&(bz.tempClosedUntil||0)<S.d){
+        bz.tempClosedUntil=S.d+3;
+        bz.autoOrderLimit=Math.min(bz.autoOrderLimit||18,8);
+        e.history.unshift(`Día ${S.d}: ${bz.name} suspendió operaciones tres días por cero ventas, redujo pedidos futuros y conservó activos y obligaciones.`);
+      }
+
       // Cierre por pérdidas sostenidas y falta de capital
       if(bz.consecutiveLossDays>=4&&bz.cash<-50){
+        if(typeof STRATEGIC_NPC!=='undefined'){
+          STRATEGIC_NPC.evaluateBusinessBeforeClosure(bz);
+        }
         bz.status='closed';
         bz.closedD=S.d;
+        bz.closeReason=`pérdidas netas ${bz.consecutiveLossDays} días consecutivos y caja ${bz.cash} por debajo de -50`;
+        if(bz.dailyLedger?.[0])bz.dailyLedger[0].closeReason=bz.closeReason;
         bz.employees.forEach(em=>{
           const rec=this.laborRecord(em.name);
           rec.status='unemployed';rec.businessId='';rec.unemployedSince=S.d;rec.experience=Math.max(rec.experience,em.exp||0);
@@ -1269,14 +1844,15 @@ const BIZ_ECO={
       });
       const names=[
         ['display',biz.type==='taller_mec'?'shelf':/nevera|congelador/.test(Object.keys(biz.equipment).join(' '))?'fridge':'vitrine',
-          biz.type==='taller_mec'?'Estante de repuestos':/nevera|congelador/.test(Object.keys(biz.equipment).join(' '))?'Nevera exhibidora':'Vitrina de mercancía',-1.15,0,.8,.6]
-      ];
-      if(storageFloor)names.push(
+          biz.type==='taller_mec'?'Estante de repuestos':/nevera|congelador/.test(Object.keys(biz.equipment).join(' '))?'Nevera exhibidora':'Vitrina de mercancía',-1.15,0,.8,.6],
+        ['register','counter','Caja registradora',.15,-.9,.8,.6],
         ['inventory','desk','PC de inventario',.9,.75,.7,.55],
         ['safe','safe','Caja fuerte',0,-1.0,.75,.65],
         ['storage','shelf','Trastienda y almacén',1.15,-1.0,.8,.6]
-      );
-      if(storageFloor&&(biz.equipment.cocina||biz.equipment.freidora_ind))names.push(['kitchen','stove','Cocina comercial',-1.15,-1.0,.8,.6]);
+      ];
+      if(biz.equipment.cocina||biz.equipment.freidora_ind){
+        names.push(['kitchen','stove','Cocina comercial',-1.15,-1.0,.8,.6]);
+      }
       for(const [id,k,n,dx,dz,w,d] of names){
         const privateBusinessFixture=['storage','inventory','safe','kitchen'].includes(id);
         const room=privateBusinessFixture&&storageFloor?storageFloor:null;

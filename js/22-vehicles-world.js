@@ -159,13 +159,15 @@ const VEH_WORLD={
       km:o.km||Math.round(Math.random()*18000),
       driverStyle:o.driverStyle||DRIVER_STYLES[Object.keys(w.units).length%DRIVER_STYLES.length],
       components:{
-        motor:o.motor??92,transmision:94,frenos:92,neumaticos:90,
-        suspension:90,bateria:95,electrico:96,radiador:93,carroceria:95
+        motor:o.motor??92,transmision:o.transmision??94,frenos:o.frenos??92,neumaticos:o.neumaticos??90,
+        suspension:o.suspension??90,bateria:o.bateria??95,electrico:o.electrico??96,radiador:o.radiador??93,carroceria:o.carroceria??95
       },
       damages:[],mods:[],cargo:[],
       history:[`Día ${S.d}: Registrado a nombre de ${o.owner||'NPC'}.`],
       insured:!!o.insured
     };
+    if(Number.isFinite(o.ageDays))unit.history.push(`Historial previo: ${Math.max(0,Math.round(o.ageDays/365))} años de utilización y ${unit.km.toLocaleString('es-DO')} km.`);
+    if(o.maintenanceHistory)unit.history.push(o.maintenanceHistory);
     w.units[id]=unit;
     return unit;
   },
@@ -174,11 +176,11 @@ const VEH_WORLD={
     const w=S.vehWorld;
     w.inited=1;
     // Poblar vehículos persistentes de NPCs reales, transporte público, policía y logística (sin duplicar)
-    this.createUnit({id:'npc_v_chino',model:'pickup',owner:'Chino, mecánico',driverNpc:'Chino, mecánico',purpose:'personal',color:'#2a9d8f',x:10.5,z:-5.4,dist:'barrio',parkZoneId:'pk_taller_chino',driverStyle:'experimentado'});
-    this.createUnit({id:'npc_v_vargas',model:'deportivo',owner:'Lic. Vargas',driverNpc:'Lic. Vargas',purpose:'personal',color:'#1e293b',x:-14,z:-82,dist:'ciudad',driverStyle:'rapido',alarm:true});
-    this.createUnit({id:'npc_v_camila',model:'compacto',owner:'Camila, hotel',driverNpc:'Camila, hotel',purpose:'personal',color:'#ec4899',x:64,z:-81.6,dist:'playa',driverStyle:'prudente'});
-    this.createUnit({id:'npc_v_papo',model:'camion_carga',owner:'CeroLogística',driverNpc:'Camionero Papo',purpose:'distribution',company:'CeroLogística',companyId:'cerologistica',workplaceId:'cerologistica',color:'#f59e0b',x:84,z:-5.4,dist:'puerto',parkZoneId:'pk_puerto_carga',driverStyle:'experimentado'});
-    this.createUnit({id:'npc_v_frio',model:'camion_frio',owner:'Distribuidora Caribe Alimentos',driverNpc:'Camionero Héctor',purpose:'distribution',company:'Distribuidora Caribe Alimentos',companyId:'dist_alimentos',workplaceId:'puerto',color:'#f8fafc',x:86,z:-7,dist:'puerto',driverStyle:'prudente'});
+    this.createUnit({id:'npc_v_chino',model:'pickup',owner:'Chino, mecánico',driverNpc:'Chino, mecánico',purpose:'personal',color:'#2a9d8f',x:10.5,z:-5.4,dist:'barrio',parkZoneId:'pk_taller_chino',driverStyle:'experimentado',km:78000,ageDays:2200,motor:92,frenos:90,neumaticos:88,bateria:90,maintenanceHistory:'Historial: mantenimientos periódicos recientes; una revisión preventiva de frenos y neumáticos permanece disponible.'});
+    this.createUnit({id:'npc_v_vargas',model:'deportivo',owner:'Lic. Vargas',driverNpc:'Lic. Vargas',purpose:'personal',color:'#1e293b',x:-14,z:-82,dist:'ciudad',driverStyle:'rapido',alarm:true,km:42000,ageDays:1450,motor:88,frenos:82,neumaticos:80,maintenanceHistory:'Historial: cambio de aceite reciente y neumáticos revisados.'});
+    this.createUnit({id:'npc_v_camila',model:'compacto',owner:'Camila, hotel',driverNpc:'Camila, hotel',purpose:'personal',color:'#ec4899',x:64,z:-81.6,dist:'playa',driverStyle:'prudente',km:96000,ageDays:2600,motor:92,frenos:90,neumaticos:88,bateria:90,maintenanceHistory:'Historial: uso urbano intensivo con mantenimiento reciente.'});
+    this.createUnit({id:'npc_v_papo',model:'camion_carga',owner:'CeroLogística',driverNpc:'Camionero Papo',purpose:'distribution',company:'CeroLogística',companyId:'cerologistica',workplaceId:'cerologistica',color:'#f59e0b',x:84,z:-5.4,dist:'puerto',parkZoneId:'pk_puerto_carga',driverStyle:'experimentado',km:210000,ageDays:3300,motor:69,transmision:72,frenos:65,neumaticos:64,suspension:68,maintenanceHistory:'Historial: flota comercial con revisiones por rutas y carga.'});
+    this.createUnit({id:'npc_v_frio',model:'camion_frio',owner:'Distribuidora Caribe Alimentos',driverNpc:'Camionero Héctor',purpose:'distribution',company:'Distribuidora Caribe Alimentos',companyId:'dist_alimentos',workplaceId:'puerto',color:'#f8fafc',x:86,z:-7,dist:'puerto',driverStyle:'prudente',km:165000,ageDays:2900,motor:73,transmision:75,frenos:70,neumaticos:72,radiador:76,maintenanceHistory:'Historial: mantenimiento refrigerado periódico y desgaste por viajes frecuentes.'});
     this.createUnit({id:'npc_v_taxi1',model:'taxi',owner:'Sindicato Ruta Sur',purpose:'public_transport',company:'Sindicato Ruta Sur',companyId:'ruta_sur',routeId:'ruta_sur',workplaceId:'terminal_norte',color:'#facc15',x:0,z:-24,dist:'barrio',driverStyle:'impaciente',parked:false});
     this.createUnit({id:'npc_v_bus1',model:'autobus',owner:'FENATRACERO',purpose:'public_transport',company:'FENATRACERO',companyId:'fenatracero',routeId:'fenatracero',workplaceId:'terminal_norte',color:'#0284c7',x:0,z:-60,dist:'ciudad',driverStyle:'prudente',parked:false});
     this.createUnit({id:'npc_v_patrulla',model:'patrulla',owner:'Policía Metropolitana',driverNpc:'Sargento Ortiz',purpose:'public_service',company:'Policía Metropolitana',companyId:'policia_metropolitana',workplaceId:'comisaria',color:'#1d4ed8',x:15,z:-70.4,dist:'ciudad',driverStyle:'experimentado',parked:false});
@@ -302,19 +304,29 @@ const VEH_WORLD={
     return{ok:true,add,cost,msg:`⛽ Repostaste ${add.toFixed(1)}L en ${u.n} (-$${cost}).`};
   },
 
-  repairUnit(unitId,workshopBizId){
+  quoteRepair(unitId,workshopBizId){
     const w=this.ensure(),u=w.units[unitId];
-    if(!u)return{ok:false,msg:'Vehículo no encontrado.'};
+    if(!u)return{ok:false,reason:'vehiculo_no_encontrado',msg:'Vehículo no encontrado.'};
     const biz=typeof BIZ_ECO!=='undefined'&&workshopBizId?BIZ_ECO.ensure().businesses[workshopBizId]:null;
     const isSpec=biz&&biz.equipment&&biz.equipment.diag_auto;
     const dmgSum=Object.values(u.components).reduce((s,v)=>s+(100-v),0);
     const cost=Math.max(15,Math.round(dmgSum*(isSpec?0.28:0.36)*(S.edu&&S.edu.certs&&S.edu.certs.mec>=3?0.75:1)));
+    return{ok:true,cost,vehicleId:u.id,workshopId:biz?.id||''};
+  },
+
+  repairUnit(unitId,workshopBizId){
+    const w=this.ensure(),u=w.units[unitId];
+    if(!u)return{ok:false,msg:'Vehículo no encontrado.'};
+    const quote=this.quoteRepair(unitId,workshopBizId);
+    if(!quote.ok)return quote;
+    const biz=typeof BIZ_ECO!=='undefined'&&workshopBizId?BIZ_ECO.ensure().businesses[workshopBizId]:null;
+    const cost=quote.cost;
     if(u.owner==='Jugador'){if(S.m<cost)return{ok:false,msg:`La reparación cuesta $${cost}.`};S.m-=cost}
     Object.keys(u.components).forEach(k=>{u.components[k]=100});
     if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,'hammer',2.2);
     if(typeof AUDIO!=='undefined')AUDIO.play('tool_hit');
     u.damages=[];
-    if(biz)biz.cash+=cost;
+    if(biz&&u.owner==='Jugador')biz.cash+=cost;
     if(typeof HUELLA!=='undefined')HUELLA.practice('mec','taller_repair_'+u.model,{diff:2,tool:1});
     u.history.push(`Día ${S.d}: Reparación completa en taller ($${cost}).`);
     save();
@@ -370,7 +382,7 @@ const VEH_WORLD={
   },
 
   // ---------- FASE 5: Camiones, Logística Comercial y Entregas Reales ----------
-  dispatchLogisticsTruck(bizId,unitsQty){
+  dispatchLogisticsTruck(bizId,unitsQty,supplyOrderId,dueDay){
     const w=this.ensure();
     const biz=typeof BIZ_ECO!=='undefined'?BIZ_ECO.ensure().businesses[bizId]:null;
     if(!biz)return{ok:false,msg:'Negocio no encontrado.'};
@@ -380,9 +392,10 @@ const VEH_WORLD={
     const spec=VEH_CATALOG[truck.model];
     const load=Math.min(spec.cargoCap,Math.max(5,unitsQty||15));
     const order={
-      id:`log_${S.d}_${w.logistics.length}`,
+      id:supplyOrderId?`log_${supplyOrderId}`:`log_${S.d}_${w.logistics.length}`,
       truckId:truck.id,driverNpc:truck.driverNpc,companyId:truck.companyId||'',bizId:biz.id,bizName:biz.name,
       qty:load,origin:'puerto',dest:biz.dist,
+      supplyOrderId:supplyOrderId||'',dueD:Number.isFinite(dueDay)?dueDay:0,
       status:'en_ruta',dispatchedD:S.d,deliveredD:0
     };
     truck.cargo.push({bizId:biz.id,qty:load});
@@ -398,6 +411,7 @@ const VEH_WORLD={
     let delivered=0;
     w.logistics.forEach(ord=>{
       if(ord.status!=='en_ruta')return;
+      if(ord.dueD&&S.d<ord.dueD)return;
       const truck=w.units[ord.truckId];
       const biz=typeof BIZ_ECO!=='undefined'?BIZ_ECO.ensure().businesses[ord.bizId]:null;
       if(truck){
@@ -407,7 +421,7 @@ const VEH_WORLD={
         truck.cargo=truck.cargo.filter(c=>c.bizId!==ord.bizId);
         truck.parked=true;
       }
-      if(biz){
+      if(biz&&!ord.supplyOrderId){
         biz.invStored=Math.min(biz.storageCap,biz.invStored+ord.qty);
       }
       ord.status='entregado';
@@ -482,14 +496,15 @@ const VEH_WORLD={
       u.pos.dist=nextDist;
       u.km=+(u.km+3.2).toFixed(1);
       u.fuel=Math.max(1,+(u.fuel-1.4).toFixed(1));
+      u.components.neumaticos=Math.max(5,+(u.components.neumaticos-.12).toFixed(1));
+      u.components.motor=Math.max(5,+(u.components.motor-.08).toFixed(1));
+      u.components.frenos=Math.max(5,+(u.components.frenos-.1).toFixed(1));
+      u.components.bateria=Math.max(5,+(u.components.bateria-.05).toFixed(1));
+      if(u.components.neumaticos<20&&!u.damages.includes('emisor_desalineado'))u.damages.push('emisor_desalineado');
+      if(u.components.motor<35&&!u.damages.includes('motor_recalentado'))u.damages.push('motor_recalentado');
       u.parked=true;
     });
 
-    // 4. Despachar camión logístico automático para cualquier negocio con stock bajo en BIZ_ECO
-    if(typeof BIZ_ECO!=='undefined'){
-      const lowBiz=Object.values(BIZ_ECO.ensure().businesses).find(b=>b.status==='open'&&(b.invStored+b.invDisplayed)<18);
-      if(lowBiz)this.dispatchLogisticsTruck(lowBiz.id,16);
-    }
     save();
   },
 

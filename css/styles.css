@@ -6,6 +6,7 @@ html,body{width:100%;height:100%;height:100dvh;margin:0;overflow:hidden;backgrou
 #cv{position:fixed;inset:0;width:100vw;height:100vh;width:100dvw;height:100dvh;display:block;image-rendering:pixelated;z-index:0}
 #hud,#tk,#ob,.btn,#js,#gp,#kh{z-index:5}#scrim{position:fixed;inset:0;background:rgba(6,10,18,.72);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);z-index:9}#dlg{z-index:10}
 body.dlg-open #hud,body.dlg-open #ob,body.dlg-open #bM,body.dlg-open #bI,body.dlg-open #js,body.dlg-open #bA,body.dlg-open #bR,body.dlg-open #bP,body.dlg-open #gp,body.dlg-open #cqcBar,body.dlg-open .rc{opacity:0!important;pointer-events:none!important}
+body.deep-conversation #hud,body.deep-conversation #ob,body.deep-conversation #bM,body.deep-conversation #bI,body.deep-conversation #js,body.deep-conversation #bA,body.deep-conversation #bR,body.deep-conversation #bP,body.deep-conversation #gp,body.deep-conversation #cqcBar,body.deep-conversation .rc{opacity:0!important;pointer-events:none!important}
 body.dock-open #js,body.dock-open #bA,body.dock-open #bR,body.dock-open #bP,body.dock-open #kh{opacity:0!important;pointer-events:none!important}
 /* HUD Inteligente Separado estilo RDR2 (sin caja gigante fija) */
 #hud{position:fixed;inset:0;pointer-events:none;background:none;border:none;box-shadow:none;padding:0;max-width:none}

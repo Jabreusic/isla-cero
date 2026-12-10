@@ -296,6 +296,7 @@ gen=function(n){
     };
     options.push(
       ['Escuchar cómo se siente',()=>LIFE.listen(n)],
+      ['💬 Conversación profunda',()=>LIFE.openDeepConversation(n)],
       ['Hablar del barrio',()=>LIFE.converse(n,'barrio')],
       ['Hablar de trabajo y dinero',()=>LIFE.converse(n,'trabajo')],
       ['Hablar de música y el coro',()=>LIFE.converse(n,'musica')],

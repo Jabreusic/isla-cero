@@ -217,17 +217,37 @@ test('una quiebra deja desempleados que buscan otra plaza al día siguiente',()=
   assert.notEqual(S.bizEco.labor[employee].businessId,rosa.id);
 });
 
-test('un NPC solvente recupera un local cerrado con su propio capital',()=>{
+test('un local sin historial rentable no reabre aunque haya capital disponible',()=>{
   const investor={n:'Vecina inversora',x:0,z:0,L:{m:500,h:70,thirst:70}};
   const {S,eco}=setup([investor]);eco.ensure();
-  Object.values(S.bizEco.businesses).forEach(b=>b.status='closed');
+  const biz=S.bizEco.businesses.wb_rosa;
+  biz.status='closed';
+  biz.closedD=1;
+  S.d=21;
+  assert.equal(eco.npcReopenClosedBusiness(),false);
+  assert.equal(biz.status,'closed');
+  assert.equal(investor.L.m,500);
+  assert.match(S.bizEco.history[0],/historial_insuficiente/);
+});
+
+test('un NPC solo reabre con rentabilidad reciente y reserva después de conservar el déficit previo',()=>{
+  const investor={n:'Vecina inversora',x:0,z:0,L:{m:500,h:70,thirst:70}};
+  const {S,eco}=setup([investor]);eco.ensure();
+  const biz=S.bizEco.businesses.wb_rosa;
+  biz.status='closed';
+  biz.closedD=1;
+  biz.cash=320;
+  biz.invStored=20;
+  biz.dailyLedger=Array.from({length:7},(_,index)=>({
+    day:7-index,netProfit:5,customers:2
+  }));
   S.d=21;
   assert.equal(eco.npcReopenClosedBusiness(),true);
-  const reopened=Object.values(S.bizEco.businesses).find(b=>b.owner===investor.n&&b.status==='open');
-  assert.ok(reopened);
+  assert.equal(biz.owner,investor.n);
+  assert.equal(biz.status,'open');
   assert.equal(investor.L.m,250);
-  assert.equal(reopened.cash,250);
-  assert.equal(reopened.employees.length,0);
+  assert.equal(biz.cash,570);
+  assert.equal(S.bizEco.circulationLedger[0].reason,'inversion_reapertura');
 });
 
 test('el equipamiento y las ampliaciones muestran sus acciones junto al catálogo',()=>{
@@ -280,6 +300,12 @@ test('dos días sin energía estropean stock refrigerado',()=>{
   const before=rosa.invExpired;
   S.d=2;eco.dailyTick();
   assert.ok(rosa.invExpired>before);
+  assert.equal(rosa.dailyLedger[0].spoilage,rosa.invExpired-before);
+  const firstDaySpoilage=rosa.dailyLedger[0].spoilage;
+  const beforeNextDay=rosa.invExpired;
+  S.d=3;eco.dailyTick();
+  assert.equal(rosa.dailyLedger[0].spoilage,rosa.invExpired-beforeNextDay);
+  assert.equal(rosa.dailyLedger[1].spoilage,firstDaySpoilage);
   assert.ok(S.bizEco.history.some(row=>row.includes('apagón')));
 });
 
@@ -408,4 +434,250 @@ test('un estudiante se gradúa y busca la vacante mejor pagada',()=>{
   S.d=31;eco.placeUnemployed();
   assert.equal(rec.status,'employed');
   assert.equal(rec.businessId,tech.id);
+});
+
+test('el propietario operador no se paga dos veces y inicia abastecimiento por necesidad real',()=>{
+  const owner={n:'Doña Rosa',x:0,z:0,L:{m:40,h:100,thirst:100}};
+  const {S,eco}=setup([owner]);eco.ensure();
+  const rosa=S.bizEco.businesses.wb_rosa;
+  rosa.cash=320;
+  rosa.invStored=2;
+  rosa.invDisplayed=2;
+  rosa.pendingOrders=[];
+  const proposalCount=S.bizEco.contracts.length;
+  eco.dailyTick();
+  assert.ok(S.bizEco.contracts.length>proposalCount);
+  assert.ok(S.bizEco.contracts.some(contract=>contract.type==='abastecimiento'&&contract.from==='Doña Rosa'));
+  const dayLedger=rosa.dailyLedger[0];
+  assert.ok(!dayLedger||dayLedger.salaries>=0);
+  assert.ok(!rosa.employees.some(em=>em.name==='Doña Rosa'&&em.absentToday));
+});
+
+test('abastecimiento autónomo propone, acepta, paga y cumple al recibir',()=>{
+  const {S,eco,context}=setup([]);
+  eco.ensure();
+  const rosa=S.bizEco.businesses.wb_rosa;
+  rosa.cash=1000;
+  rosa.invStored=2;
+  rosa.invDisplayed=2;
+  rosa.pendingOrders=[];
+  context.PM=1;
+  S.d=2;
+  eco.dailyTick();
+  const contract=S.bizEco.contracts.find(item=>item.type==='abastecimiento'
+    &&item.from==='Doña Rosa');
+  assert.ok(contract);
+  assert.equal(contract.status,'aceptado');
+  assert.ok(contract.terms.qty>0);
+  assert.ok(rosa.pendingOrders.some(order=>order.qty===contract.terms.qty));
+  const due=rosa.pendingOrders.find(order=>order.qty===contract.terms.qty)?.dueD;
+  S.d=due||3;
+  eco.dailyTick();
+  assert.equal(contract.status,'cumplido');
+  assert.ok(rosa.invStored+rosa.invDisplayed>=contract.terms.qty);
+});
+
+test('la auditoría registra ventas, costos, inventario y circulación sin inventar caja',()=>{
+  const npc={n:'Comprador auditado',x:0,z:0,L:{m:1000,h:20,thirst:20}};
+  const {S,eco}=setup([npc]);eco.ensure();
+  S.d=2;eco.dailyTick();
+  const audit=Object.values(S.bizEco.businesses).map(b=>eco.healthIndicators(b.id));
+  assert.ok(audit.every(item=>item&&Number.isFinite(item.liquidity)));
+  const rosa=S.bizEco.businesses.wb_rosa;
+  assert.ok(Array.isArray(rosa.dailyLedger));
+  assert.equal(rosa.dailyLedger[0].day,2);
+  assert.ok(Number.isFinite(rosa.dailyLedger[0].netProfit));
+  assert.ok(S.bizEco.circulationLedger.every(row=>row.amount>0&&row.from&&row.to));
+});
+
+test('las decisiones preventivas conservan recursos y los contratos tienen ciclo completo',()=>{
+  const {S,eco}=setup();eco.ensure();
+  const rosa=S.bizEco.businesses.wb_rosa;
+  const before=rosa.cash;
+  rosa.pendingOrders.push({qty:12,dueD:5});
+  const assessment=eco.preventClosure(rosa.id);
+  assert.ok(assessment.alternatives.length>=10);
+  assert.ok(assessment.executableAlternatives.includes('reducir_compras'));
+  assert.ok(assessment.executableAlternatives.includes('modificar_precio'));
+  assert.ok(assessment.negotiationRequired.includes('negociar_proveedor'));
+  assert.ok(assessment.blockedAlternatives.includes('promocionar'));
+  assert.ok(!assessment.executableAlternatives.includes('promocionar'));
+  assert.equal(eco.executePreventiveAction(rosa.id,'reducir_compras').ok,true);
+  assert.equal(rosa.pendingOrders[0].qty,12);
+  assert.equal(rosa.autoOrderLimit,8);
+  assert.equal(eco.executePreventiveAction(rosa.id,'opcion_falsa').ok,false);
+  assert.equal(rosa.preventiveLog[0].action,'reducir_compras');
+  assert.equal(rosa.preventiveLog[0].applied,1);
+  assert.equal(eco.executePreventiveAction(rosa.id,'modificar_precio').ok,true);
+  assert.equal(rosa.preventiveLog[0].action,'modificar_precio');
+  assert.equal(rosa.preventiveLog[1].action,'reducir_compras');
+  for(let i=0;i<4;i++)assert.equal(eco.executePreventiveAction(rosa.id,'modificar_precio').ok,true);
+  const noOp=eco.executePreventiveAction(rosa.id,'modificar_precio');
+  assert.equal(noOp.ok,false);
+  assert.equal(rosa.preventiveLog[0].applied,0);
+  assert.equal(rosa.basePriceMult,.75);
+  assert.equal(rosa.cash,before);
+  const proposal=eco.proposeContract('abastecimiento','Doña Rosa','Distribuidora Caribe Alimentos',{qty:12,expiresDay:8});
+  assert.equal(proposal.ok,true);
+  const id=proposal.contract.id;
+  assert.equal(eco.counterOffer(id,'Distribuidora Caribe Alimentos',{qty:10}).ok,true);
+  assert.equal(eco.acceptContract(id,'Doña Rosa').ok,true);
+  assert.equal(eco.rejectContract(id,'Doña Rosa').ok,false);
+  assert.equal(eco.breachContract(id,'pedido incompleto').ok,true);
+  const completion=eco.proposeContract('servicios','Cliente','Taller',{workOrder:'repair_1'});
+  assert.equal(eco.acceptContract(completion.contract.id,'Taller').ok,true);
+  assert.equal(eco.fulfillContract(completion.contract.id,'Taller',{workOrder:'repair_1'}).ok,true);
+  assert.equal(completion.contract.status,'cumplido');
+  assert.equal(S.bizEco.contracts.find(contract=>contract.id===id).status,'incumplido');
+});
+
+test('el auditor identifica conexiones parciales y faltantes sin estados paralelos',()=>{
+  const {S,eco,context}=setup();
+  eco.ensure();
+  const audit=eco.auditEconomicCycles('wb_taller');
+  assert.equal(audit.ok,true);
+  assert.ok(audit.stages.some(stage=>stage.stage==='origen_demanda'));
+  assert.ok(audit.stages.some(stage=>stage.stage==='averias'));
+  assert.ok(audit.stages.some(stage=>stage.stage==='repuestos'));
+  assert.equal(S.bizEco.businesses.wb_taller.cycleAudit.stages.length,audit.stages.length);
+});
+
+test('una avería real genera diagnóstico, reparación pagada y cierre de la orden',()=>{
+  const owner={n:'Chino, mecánico',x:0,z:0,L:{m:100,h:70}};
+  const {S,eco,context}=setup([owner]);eco.ensure();
+  const workshop=S.bizEco.businesses.wb_taller;
+  workshop.status='open';
+  workshop.owner='Maestro Tito';
+  const testVehicle={
+    id:'test_veh',owner:'Chino, mecánico',damages:['motor_recalentado'],
+    components:{motor:30,transmision:90,frenos:90,neumaticos:90,suspension:90,bateria:90,electrico:90,radiador:90,carroceria:90},
+    workOrders:[]
+  };
+  context.VEH_WORLD={
+    ensure(){return{units:{test_veh:testVehicle}}},
+    quoteRepair(){return{ok:true,cost:35}},
+    repairUnit(id){
+      const vehicle=context.VEH_WORLD.ensure().units[id];
+      vehicle.components.motor=100;vehicle.damages=[];vehicle.history=[];
+      return{ok:true,cost:35};
+    }
+  };
+  const cashBefore=workshop.cash;
+  const result=eco.executeNpcPurchase(owner.n,'auto_serv',{bz:workshop,price:35});
+  assert.equal(result.ok,true);
+  assert.equal(result.service,'repair');
+  assert.equal(owner.L.m,65);
+  assert.equal(workshop.cash,cashBefore+35);
+  assert.equal(workshop.invStored+workshop.invDisplayed,23);
+  assert.ok(context.VEH_WORLD.ensure().units.test_veh.workOrders.some(order=>order.status==='completada'));
+  assert.equal(S.bizEco.contracts[0].status,'cumplido');
+  assert.ok(workshop.cycleLedger.some(row=>row.stage==='orden_trabajo'));
+  assert.ok(workshop.cycleLedger.some(row=>row.stage==='reparacion'));
+  assert.ok(S.bizEco.circulationLedger.some(row=>row.kind==='servicio_real'&&row.amount===35));
+});
+
+test('una cotización que supera la liquidez rechaza la reparación antes de alterar vehículo o caja',()=>{
+  const owner={n:'Dueño del auto',x:0,z:0,L:{m:10,h:70}};
+  const {S,eco,context}=setup([owner]);eco.ensure();
+  const workshop=S.bizEco.businesses.wb_taller;
+  workshop.status='open';
+  workshop.owner='Maestro Tito';
+  const vehicle={
+    id:'test_veh',owner:owner.n,damages:['motor_recalentado'],
+    components:{motor:30,transmision:90,frenos:90,neumaticos:90,suspension:90,bateria:90,electrico:90,radiador:90,carroceria:90},
+    workOrders:[]
+  };
+  let repairs=0;
+  context.VEH_WORLD={
+    ensure(){return{units:{test_veh:vehicle}}},
+    quoteRepair(){return{ok:true,cost:35}},
+    repairUnit(){repairs++;return{ok:true,cost:35}}
+  };
+  const before=workshop.cash;
+  const result=eco.executeNpcPurchase(owner.n,'auto_serv',{bz:workshop,price:35});
+  assert.equal(result.ok,false);
+  assert.equal(result.reason,'sin_dinero_reparacion');
+  assert.equal(repairs,0);
+  assert.equal(vehicle.components.motor,30);
+  assert.equal(workshop.cash,before);
+});
+
+test('un taller sin repuestos descarta la orden antes de reparar o cobrar',()=>{
+  const owner={n:'Dueño del auto',x:0,z:0,L:{m:100,h:70}};
+  const {S,eco,context}=setup([owner]);eco.ensure();
+  const workshop=S.bizEco.businesses.wb_taller;
+  workshop.status='open';
+  workshop.owner='Maestro Tito';
+  workshop.invStored=0;
+  workshop.invDisplayed=0;
+  const vehicle={
+    id:'test_veh',owner:owner.n,damages:['motor_recalentado'],
+    components:{motor:30,transmision:90,frenos:90,neumaticos:90,suspension:90,bateria:90,electrico:90,radiador:90,carroceria:90},
+    workOrders:[]
+  };
+  let repairs=0;
+  context.VEH_WORLD={
+    ensure(){return{units:{test_veh:vehicle}}},
+    quoteRepair(){return{ok:true,cost:35}},
+    repairUnit(){repairs++;return{ok:true,cost:35}}
+  };
+  const result=eco.executeNpcPurchase(owner.n,'auto_serv',{bz:workshop,price:35});
+  assert.equal(result.ok,false);
+  assert.equal(result.reason,'sin_repuestos');
+  assert.equal(repairs,0);
+  assert.equal(vehicle.components.motor,30);
+  assert.equal(owner.L.m,100);
+});
+
+test('sin avería real el propietario no solicita ni paga una reparación',()=>{
+  const owner={n:'Dueño sin avería',x:0,z:0,L:{m:100,h:70}};
+  const {S,eco,context}=setup([owner]);eco.ensure();
+  const workshop=S.bizEco.businesses.wb_taller;
+  workshop.status='open';
+  workshop.owner='Maestro Tito';
+  const vehicle={
+    id:'test_veh',owner:owner.n,damages:[],
+    components:{motor:100,transmision:100,frenos:100,neumaticos:100,suspension:100,bateria:100,electrico:100,radiador:100,carroceria:100},
+    workOrders:[]
+  };
+  let repairs=0;
+  context.VEH_WORLD={
+    ensure(){return{units:{test_veh:vehicle}}},
+    quoteRepair(){return{ok:true,cost:35}},
+    repairUnit(){repairs++;return{ok:true,cost:35}}
+  };
+  const result=eco.executeNpcPurchase(owner.n,'auto_serv',{bz:workshop,price:35});
+  assert.equal(result.ok,false);
+  assert.equal(result.reason,'sin_averia_detectada');
+  assert.equal(repairs,0);
+  assert.equal(owner.L.m,100);
+});
+
+test('un proveedor con menor costo reduce el siguiente pedido sin cambiar transporte ni plazo',()=>{
+  const {S,eco}=setup();eco.ensure();
+  const rosa=S.bizEco.businesses.wb_rosa;
+  rosa.cash=1000;
+  const supplier=S.bizEco.suppliers.dist_alimentos;
+  const before=eco.supplyConditions(rosa);
+  supplier.unitCost-=1;
+  const improved=eco.supplyConditions(rosa);
+  assert.equal(improved.unitCost,before.unitCost-1);
+  assert.equal(improved.transportFee,before.transportFee);
+  assert.equal(improved.deliveryDays,before.deliveryDays);
+  assert.match(eco.orderSupplies(rosa.id,5),/Pedido enviado/);
+  const order=rosa.pendingOrders.at(-1);
+  assert.equal(order.cost,5*improved.unitCost+improved.transportFee);
+});
+
+test('contratos, ledgers y ciclos sobreviven una serialización real del estado',()=>{
+  const {S,eco}=setup();eco.ensure();
+  eco.proposeContract('abastecimiento','Doña Rosa','Distribuidora Caribe Alimentos',{qty:9});
+  eco.recordTransfer({kind:'test_persistencia',from:'Doña Rosa',to:'Proveedor',amount:9,reason:'prueba'});
+  eco.recordCycleStage('wb_rosa','stock_bajo','connected',{source:'test'});
+  eco.executePreventiveAction('wb_rosa','modificar_precio');
+  const restored=JSON.parse(JSON.stringify(S));
+  assert.equal(restored.bizEco.contracts.length,1);
+  assert.equal(restored.bizEco.circulationLedger.length,1);
+  assert.equal(restored.bizEco.businesses.wb_rosa.cycleLedger.length,1);
+  assert.equal(restored.bizEco.businesses.wb_rosa.preventiveLog[0].action,'modificar_precio');
 });

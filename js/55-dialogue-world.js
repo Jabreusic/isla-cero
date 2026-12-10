@@ -21,6 +21,66 @@ var DIALOGUE_WORLD={
   NEEDS:{hambre:['Tengo hambre; necesito comer antes de seguir.','No he comido bien hoy y se me nota.'],sed:['Hace calor y necesito agua.','Voy a buscar algo de beber antes de continuar.'],sueno:['Dormí poco; hoy voy más despacio.','Me vendría bien terminar el turno y descansar.'],higiene:['Necesito agua para asearme y aquí está escasa.','Voy a buscar dónde lavar la ropa y darme un baño.'],salud:['No me encuentro bien; voy a atenderme.','Hoy la salud va primero, el resto puede esperar.'],social:['Me alegró que te acercaras a conversar.','Llevaba rato sin hablar con nadie con calma.']},
   OBJECTS:{nevera:['Revisa si la nevera tiene luz; sin frío se pierde la comida.','Si la nevera dejó de enfriar, hay que mover lo perecedero.'],generador:['El generador ayuda en el apagón, pero hay que contar el combustible.','Antes de encender el generador, compruebo que haya ventilación.'],ducha:['Sin presión de agua, la ducha no resuelve nada.','Voy a averiguar si ya volvió el agua antes de bañarme.'],computadora:['Con CERORED caído, la computadora sirve para trabajar sin conexión.','Necesito luz y red para terminar lo que hago en la computadora.'],pos:['Si la red cae, toca cobrar en efectivo y llevar la cuenta.','El terminal de pago depende de luz y conexión.'],estufa:['Si falla el combustible, habrá que cocinar de otra manera.','Una comida caliente cambia el ánimo después del turno.']},
   ROLE_LINES:{comerciante:['Si se corta la luz, reviso primero la mercancía fría.','Hoy me preguntaron por el precio antes que por la marca.'],mecanico:['Una avería pequeña se vuelve grande si nadie la revisa a tiempo.','En el taller siempre aparece alguien que necesita llegar al trabajo.'],tecnico:['Primero confirmo la falla; después digo cuánto tardará la reparación.','Un cable arreglado aquí puede devolverle la luz a varias casas.'],salud:['Cuando alguien llega enfermo, escucho los síntomas antes de recomendar nada.','La falta de agua limpia termina llenando la consulta.'],agricultor:['Si la ruta del puerto se atrasa, la cosecha pierde valor.','Miro el tiempo antes de sacar producto hacia el mercado.'],industrial:['Un retraso en el puerto cambia el turno de todos.','Aquí se nota enseguida cuando falta transporte o electricidad.'],residente:['Estoy pendiente de los servicios de mi sector.','Hay días en que todo depende de que pase la guagua.']},
+  contextualTopics(npc){
+    if(!npc||!npc.n)return [];
+    const mind=typeof NPC_MIND!=='undefined'?NPC_MIND.getMind(npc.n,npc):null;
+    const profile=typeof LIFE!=='undefined'?LIFE.profile(npc.n):null;
+    const role=mind&&mind.occupation||profile&&profile.job&&String(profile.job).toLowerCase();
+    const rel=typeof LIFE!=='undefined'?LIFE.getRel(npc.n,'Jugador'):null;
+    let trust=0;
+    if(rel){
+      const side=rel.a===npc.n?rel.aToB:rel.bToA;
+      trust=side&&side.trust||0;
+    }
+    const needs=mind&&mind.needs||npc.L||{};
+    const ctx=this.situation(npc,mind||{needs:{},knownPlaces:[],knownFacts:[],memory:[],inventory:[],dialogueHistory:{}});
+    const topics=[
+      {id:'general',label:'Hablar de cómo va el día',category:'vida',priority:20,intention:'conocer',reason:'El NPC puede hablar de su situación inmediata.'},
+      {id:'barrio',label:`Hablar de ${ctx.label}`,category:'lugar',priority:40,intention:'informarse',reason:'El tema está ligado al distrito actual del NPC.'},
+      {id:'planes',label:'Hablar de planes futuros',category:'aspiraciones',priority:35,intention:'conocer',reason:'El NPC tiene una aspiración persistente registrada.'}
+    ];
+    if(needs.hambre<30||needs.h<30)topics.push({id:'comida',label:'Hablar de comida y provisiones',category:'necesidad',priority:85,intention:'ayudar',reason:'La necesidad de hambre del NPC está por debajo del umbral crítico.'});
+    if(needs.sed<30||needs.thirst<30)topics.push({id:'objetos',label:'Hablar de agua y objetos útiles',category:'necesidad',priority:82,intention:'ayudar',reason:'La necesidad de agua del NPC está por debajo del umbral crítico.'});
+    if(needs.salud<30||needs.hp<50)topics.push({id:'objetos',label:'Hablar de atención y servicios',category:'necesidad',priority:88,intention:'ayudar',reason:'La necesidad de salud o heridas están activas.'});
+    if(/comerciante|Rosa/i.test(role||npc.n))topics.push({id:'trabajo',label:'Preguntar por mercancía y ventas',category:'negocio',priority:78,intention:'informarse',reason:'El NPC administra o participa en un comercio real.'});
+    if(/mecanic|Chino/i.test(role||npc.n))topics.push({id:'trabajo',label:'Preguntar por el taller y los repuestos',category:'negocio',priority:78,intention:'informarse',reason:'El NPC tiene un taller, empleados o una actividad mecánica registrada.'});
+    if(/periodista|Sofía/i.test(role||npc.n))topics.push({id:'noticias',label:'Preguntar por investigaciones y pruebas',category:'informacion',priority:80,intention:'informarse',reason:'El oficio periodístico y las pruebas conocidas respaldan el tema.'});
+    if(/sindical|Mateo/i.test(role||npc.n))topics.push({id:'trabajo',label:'Hablar de condiciones laborales',category:'contrato',priority:82,intention:'negociar',reason:'El NPC tiene actividad sindical y condiciones laborales existentes.'});
+    if(/hotel|Camila/i.test(role||npc.n))topics.push({id:'trabajo',label:'Hablar de empleo y turnos del hotel',category:'empleo',priority:78,intention:'informarse',reason:'El NPC trabaja en turnos hoteleros reales.'});
+    if(trust>=20)topics.push({id:'familia',label:'Hablar de familia y vida personal',category:'personal',priority:55,intention:'conocer',reason:`La relación tiene ${trust}% de confianza, suficiente para entrar en asuntos personales.`});
+    if(S.ev)topics.push({id:'noticias',label:'Hablar del acontecimiento reciente',category:'noticia',priority:75,intention:'informarse',reason:`Existe un acontecimiento mundial activo: ${S.ev}.`});
+    const unique=new Map();
+    topics.forEach(topic=>{const key=topic.id+':'+topic.label;if(!unique.has(key))unique.set(key,topic)});
+    return Array.from(unique.values()).sort((a,b)=>b.priority-a.priority);
+  },
+  conversationDiagnostic(npc){
+    if(!npc||!npc.n)return null;
+    const topics=this.contextualTopics(npc);
+    return {npc:npc.n,selectedTopics:topics,alternatives:topics.map(topic=>topic.id),dataSources:['NPC_MIND','LIFE','DIALOGUE_WORLD','S']};
+  },
+  emotion(npc,mind){
+    const ctx=this.situation(npc,mind||{needs:{},knownPlaces:[],knownFacts:[],memory:[],inventory:[],dialogueHistory:{}});
+    if(ctx.low&&ctx.low[0]==='hambre')return'preocupación';
+    if(ctx.low&&ctx.low[0]==='sueno')return'cansancio';
+    if(ctx.low&&ctx.low[0]==='salud')return'preocupación';
+    if(typeof S!=='undefined'&&S.ev==='huelga')return'frustración';
+    if(typeof S!=='undefined'&&S.ev==='tormenta')return'preocupación';
+    if(typeof LIFE!=='undefined'){
+      const rel=LIFE.relSide(npc.n,'Jugador');
+      if(rel&&rel.resent>=25)return'enojo';
+      if(rel&&rel.aff>=45)return'entusiasmo';
+    }
+    return'calma';
+  },
+  personalitySpeech(npc,profile,text){
+    const speech=profile&&profile.speech||'amable y pausado';
+    const emotion=typeof LIFE!=='undefined'&&LIFE.socialState(npc).pressure;
+    if(speech==='formal y medido')return text.replace(/qué lo qué|mano|tú sabes|jevi|pila/gi,'');
+    if(speech==='cortante y reservado')return text.replace(/¡|!|muchacho|amigo/gi,'');
+    if(speech==='expresivo y bromista'&&!/!/.test(text))return text.replace(/\.$/,'.');
+    if(emotion==='salud'||emotion==='cansancio')return text.replace(/./,m=>m);
+    return text;
+  },
   district(npc,mind){const pos=typeof pp==='function'?pp(npc):[npc.x||npc.px||0,npc.z||npc.pz||0];return typeof distAt==='function'?distAt(pos[0],pos[1]):mind.district||'barrio'},
   pick(mind,key,lines){if(!lines||!lines.length)return '';const hist=mind.dialogueHistory||(mind.dialogueHistory={});const used=hist[key]||[];const candidates=lines.map((_,i)=>i).filter(i=>!used.includes(i));const pool=candidates.length?candidates:lines.map((_,i)=>i);const index=pool[Math.floor(Math.random()*pool.length)];hist[key]=used.concat(index).slice(-Math.min(2,lines.length-1)||undefined);return lines[index]},
   situation(npc,mind){

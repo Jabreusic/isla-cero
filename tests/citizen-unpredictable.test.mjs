@@ -110,7 +110,6 @@ test('137: una trabajadora despedida busca plaza y conserva una trayectoria de 3
   assert.equal(snapshots[0].work, 'unemployed');
   assert.equal(snapshots[1].work, 'employed');
   assert.ok(snapshots.every(x => Number.isFinite(x.cash) && x.cash >= 0));
-  t.diagnostic(JSON.stringify(snapshots));
 });
 
 test('81 y 83: precio de PC$1 y salario triple se cargan al negocio real', () => {
@@ -262,11 +261,11 @@ test('137 y 139: una trabajadora y su barrio avanzan 90 días con capital inicia
       employer: eco.laborRecord(worker.n).businessId,
       openShops: Object.values(S.bizEco.businesses).filter(b => b.status === 'open').length });
   }
+  t.diagnostic(JSON.stringify(snapshots));
   assert.equal(snapshots.length, 7);
   assert.equal(snapshots[4].housing, 'alojado');
   assert.equal(snapshots[4].work, 'employed');
   assert.ok(snapshots[4].cash > snapshots[0].cash);
-  t.diagnostic(JSON.stringify(snapshots));
 });
 
 test('127 y 138: las ganancias de un comercio NPC circulan hacia su propietaria', () => {

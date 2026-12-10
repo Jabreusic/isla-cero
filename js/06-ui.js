@@ -84,7 +84,7 @@ else if(r<.36){PM=1.3;S.ev='alza';rows.push('Alza de precios: «ajuste del Conso
 else if(r<.5){S.ev='huelga';rows.push('Huelga de transporte: las carreras y repartos pagan extra.')}
 else if(r<.62){S.ev='tormenta';rainT=1;rows.push('Tormenta tropical sobre Isla Cero. Abrígate bajo techo.')}
 else if(r<.72){S.ev='redada';rows.push('Redada policial en el norte. Cuidado con encargos turbios.')}
-bizDailyTick();socialDailyTick();if(typeof groomDailyTick==='function')groomDailyTick();if(typeof EDU!=='undefined')EDU.dailyTick();if(typeof LIFE!=='undefined')LIFE.dailyTick();if(typeof BIZ_ECO!=='undefined')BIZ_ECO.dailyTick();if(typeof CRIM!=='undefined')CRIM.dailyTick();if(typeof HOME!=='undefined')HOME.dailyTick();if(typeof INTERIOR!=='undefined')INTERIOR.dailyTick();if(typeof VEH_WORLD!=='undefined')VEH_WORLD.dailyTick();if(typeof COMBAT!=='undefined')COMBAT.dailyTick();if(typeof PHYS!=='undefined')PHYS.dailyTick();if(typeof INFRA!=='undefined')INFRA.dailyTick();if(typeof INFO_GOV!=='undefined')INFO_GOV.dailyTick();if(typeof WORLD_EXP!=='undefined')WORLD_EXP.dailyTick();if(typeof NEIGHBOR_UTILS!=='undefined')NEIGHBOR_UTILS.dailyTick();if(typeof scheduledBlackoutCheck==='function'&&Math.random()<.55)scheduledBlackoutCheck();if(typeof CAST_SYS!=='undefined')CAST_SYS.dailyTick();if(typeof HUELLA!=='undefined')HUELLA.dailyOpportunity();if(typeof ECO!=='undefined')ECO.dailyTick();if(typeof URBAN!=='undefined')URBAN.dailyTick();if(typeof MD!=='undefined'&&MD.dynamicTick)MD.dynamicTick();
+bizDailyTick();socialDailyTick();if(typeof groomDailyTick==='function')groomDailyTick();if(typeof EDU!=='undefined')EDU.dailyTick();if(typeof LIFE!=='undefined')LIFE.dailyTick();if(typeof BIZ_ECO!=='undefined')BIZ_ECO.dailyTick();if(typeof CRIM!=='undefined')CRIM.dailyTick();if(typeof HOME!=='undefined')HOME.dailyTick();if(typeof INTERIOR!=='undefined')INTERIOR.dailyTick();if(typeof VEH_WORLD!=='undefined')VEH_WORLD.dailyTick();if(typeof COMBAT!=='undefined')COMBAT.dailyTick();if(typeof PHYS!=='undefined')PHYS.dailyTick();if(typeof INFRA!=='undefined')INFRA.dailyTick();if(typeof INFO_GOV!=='undefined')INFO_GOV.dailyTick();if(typeof WORLD_EXP!=='undefined')WORLD_EXP.dailyTick();if(typeof NEIGHBOR_UTILS!=='undefined')NEIGHBOR_UTILS.dailyTick();if(typeof scheduledBlackoutCheck==='function'&&Math.random()<.55)scheduledBlackoutCheck();if(typeof STRATEGIC_NPC!=='undefined')STRATEGIC_NPC.dailyTick();if(typeof CAST_SYS!=='undefined')CAST_SYS.dailyTick();if(typeof HUELLA!=='undefined')HUELLA.dailyOpportunity();if(typeof ECO!=='undefined')ECO.dailyTick();if(typeof URBAN!=='undefined')URBAN.dailyTick();if(typeof MD!=='undefined'&&MD.dynamicTick)MD.dynamicTick();if(typeof MI_CAMINO!=='undefined')MI_CAMINO.dailyTick();
 if((S.moto||S.car)&&Math.random()<.12){const vk=S.car?'car':'moto';if(S.vs[vk].alarm)msg('Alarma Antirrobo',`🚨 Alguien intentó forzar tu ${vk==='car'?'carro':'moto'} de noche, pero la alarma lo ahuyentó.`);else{S.vs[vk].eng=Math.max(15,S.vs[vk].eng-12);msg('Barrio Sur',`⚠️ Alguien intentó abrir tu ${vk==='car'?'carro':'moto'} sin alarma (-12% motor). Instala una Alarma en Taller de Chino.`)}}
 if(rows.length){news(rows[0]);toast(rows.join(' '))}}
 function faint(){if(cur)closeDlg();if(riding){vel=0;riding=null}
@@ -151,8 +151,27 @@ function openPhoneRecents(){if(!cur||!cur.phone||cur.phoneRecent)return;const pr
 function setTheme(t){try{localStorage.setItem('islacero_theme',t)}catch(e){}if(document.documentElement)document.documentElement.setAttribute('data-theme',t)}
 try{const th=localStorage.getItem('islacero_theme');if(th&&document.documentElement)document.documentElement.setAttribute('data-theme',th)}catch(e){}
 let dlgCat=null,dlgObj=null,dlgLastMsg='',piePage=0,subTmr=null,lastPiePos=null,pieDialogueText='';
+window.DEEP_CONVERSATION_CAMERA={
+  state:null,
+  start(npc){
+    if(!npc||!draw)return;
+    const position=typeof pp==='function'?pp(npc):[npc.px??npc.x??0,npc.pz??npc.z??0];
+    this.state={
+      npc,
+      startedAt:typeof tm==='number'?tm:0,
+      progress:0,
+      restore:{cx:Number.isFinite(draw.cx)?draw.cx:pl.x,cz:Number.isFinite(draw.cz)?draw.cz:pl.z},
+      player:{x:pl.x,z:pl.z},
+      target:{x:position[0],z:position[1]}
+    };
+  },
+  end(){
+    if(!this.state)return;
+    this.state=null;
+  }
+};
 function showSub(who,txt,sec){const el=$('sub');if(!el)return;const clean=formatPCMoneyText(String(txt||'').replace(/\s+/g,' ').trim());if(!clean){el.hidden=true;return}el.textContent=clean.length>180?clean.slice(0,177).trim()+'…':clean;el.hidden=false;clearTimeout(subTmr);subTmr=setTimeout(()=>{if($('sub'))$('sub').hidden=true},(sec||4.2)*1000)}
-function closeDlg(){if(!cur)return;const invPopup=$('invSelectedActions');if(invPopup)invPopup.remove();cur=null;phoneHistory=[];dlgCat=null;dlgObj=null;dlgLastMsg='';piePage=0;pieDialogueText='';const d=$('dlg'),p=$('pie'),pn=$('phone-nav');if(d){d.hidden=true;if(d.classList){d.classList.toggle('phone',false);d.classList.toggle('phone-launcher',false);d.classList.toggle('phone-recent',false);d.classList.toggle('live-dock',false)}}if(p)p.hidden=true;if(pn)pn.hidden=true;$('scrim').hidden=true;$('tabs').hidden=true;$('mm').hidden=true;$('dv').hidden=true;$('dm').hidden=false;if(document.body&&document.body.classList){document.body.classList.toggle('dlg-open',false);document.body.classList.toggle('dock-open',false)}save()}
+function closeDlg(){if(!cur&&!(!window.DEEP_CONVERSATION_CAMERA||!window.DEEP_CONVERSATION_CAMERA.state))return;const invPopup=$('invSelectedActions');if(invPopup)invPopup.remove();cur=null;phoneHistory=[];dlgCat=null;dlgObj=null;dlgLastMsg='';piePage=0;pieDialogueText='';if(window.DEEP_CONVERSATION_CAMERA)window.DEEP_CONVERSATION_CAMERA.end();const d=$('dlg'),p=$('pie'),pn=$('phone-nav');if(d){d.hidden=true;if(d.classList){d.classList.toggle('phone',false);d.classList.toggle('phone-launcher',false);d.classList.toggle('phone-recent',false);d.classList.toggle('live-dock',false)}}if(p)p.hidden=true;if(pn)pn.hidden=true;$('scrim').hidden=true;$('tabs').hidden=true;$('mm').hidden=true;$('dv').hidden=true;$('dm').hidden=false;if(document.body&&document.body.classList){document.body.classList.toggle('dlg-open',false);document.body.classList.toggle('dock-open',false);document.body.classList.toggle('deep-conversation',false)}save()}
 $('dx').addEventListener('click',()=>{if(cur&&!(cur.lock&&cur.lock()))closeDlg()});
 $('scrim').addEventListener('click',()=>{if(cur&&!(cur.lock&&cur.lock()))closeDlg()});
 $('phone-back').addEventListener('click',phoneBack);
@@ -420,7 +439,7 @@ function showPie(o,opts,chipTxt){
   const displayChip=category?`${category[1]} · ${chipTxt||o.n||''}`:chipTxt;
   const chip=$('pieChip');if(chip){chip.textContent=displayChip||'';chip.hidden=!displayChip}
   const dialogue=$('pieDialogue');
-  if(dialogue){dialogue.hidden=!(dlgCat==='talk'&&pieDialogueText);dialogue.textContent=dialogue.hidden?'':`${o.n}: ${pieDialogueText}`;dialogue.classList.toggle('bottom',py<(typeof innerHeight==='number'?innerHeight:720)*.4)}
+  if(dialogue){const deep=o&&o.deepConversation&&pieDialogueText;dialogue.hidden=!((dlgCat==='talk'||deep)&&pieDialogueText);dialogue.textContent=dialogue.hidden?'':`${o.n}: ${pieDialogueText}`;dialogue.classList.toggle('bottom',py<(typeof innerHeight==='number'?innerHeight:720)*.4)}
   const nm=String(o.n||'').replace(/^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\s]+/u,'').split(/[·,(]/)[0].trim()||'Acción';
   if($('pieIc'))$('pieIc').textContent=dlgCat?'↩️':pieIconFor(o);
   if($('pieNm'))$('pieNm').textContent=dlgCat?'Volver':nm;
@@ -505,6 +524,7 @@ const noSeller=o.seller&&!attendant;
 const enemySeller=!noSeller&&attendant&&isEnemy(attendant);
 let msgTxt=(m!==undefined&&m!==null&&m!=='undefined')?String(m):(o.i||(typeof o.d==='string'?o.d:`${o.n||'Isla Cero'}`));
 if(!msgTxt||msgTxt==='undefined')msgTxt=o.n||'…';
+if(o&&o.deepConversation){const quote=String(msgTxt).match(/«([\s\S]*?)»/);pieDialogueText=(quote?quote[1]:String(msgTxt)).replace(/^[^:]+:\s*/,'').trim();}
 if(noSeller&&!m){const sn=findNpc(o.seller);const actN=sn&&sn.L&&sn.L.gl?({eat:'comer al colmado',bank:'hacer una diligencia al banco',med:'la botica',rest:'descansar un momento',back:'volver a su puesto'}[sn.L.gl.act]||'hacer una diligencia'):null;const why=!sn||!sn.vis?'fuera de horario laboral':actN?`salió a ${actN}`:'se alejó del mostrador';msgTxt=`🔒 Mostrador cerrado — Sin vendedor:\n${o.seller} no está atendiendo ahora (${why}).\n\nVuelve más tarde cuando regrese a su puesto.`}
 if(enemySeller&&!m)msgTxt=`💀 Puerta cerrada — Enemistad:\n${o.seller} te niega el servicio por problemas pasados (Relación: ${R(o.seller)}). Disculpa el daño ($25) para volver a ser atendido.`;
 if(!noSeller&&!enemySeller&&!m&&o.b&&o.b.int&&o.seller&&typeof ECO!=='undefined'){const vn=ECO.onVisitShop(o.b.int.id,o.seller);if(vn)msgTxt+='\n\n'+vn}
@@ -873,6 +893,7 @@ function openApp(id){if(S.phone.bat<=0){phoneDeadScreen();return}if(drainBat(1)<
     if(id==='eats')return typeof PHYS!=='undefined'?PHYS.openDeliveryApp():menu('home');
     if(id==='shop')return typeof PHYS!=='undefined'?PHYS.openOnlineShopApp():menu('home');
     if(id==='agenda')return typeof PHYS!=='undefined'?PHYS.openAgendaApp():menu('home');
+    if(id==='miCamino')return typeof MI_CAMINO!=='undefined'?miCaminoApp():menu('home');
     if(id==='loans')return typeof PHYS!=='undefined'?PHYS.openLoansDlg():menu('home');
     if(id==='infra')return typeof INFO_GOV!=='undefined'?INFO_GOV.openCitizenServicesApp():typeof INFRA!=='undefined'?INFRA.openInfraApp('resumen'):menu('home');
     if(id==='cfg')return appAjustes();
@@ -1149,6 +1170,7 @@ function menu(tab){if(S.phone&&S.phone.bat<=0&&tab!=='force'){phoneDeadScreen();
       ['agenda','📅','Agenda','#0d9488',typeof PHYS!=='undefined'&&PHYS.getAgenda().length?String(PHYS.getAgenda().length):''],
       ['infra','🏛️','Servicios','#0284c7',typeof INFRA!=='undefined'&&INFRA.ensure().crises.some(c=>c.active)?'!':''],
       ['loans','💳','Préstamos','#b45309',typeof PHYS!=='undefined'&&PHYS.totalDebt()>0?'!':''],
+      ['miCamino','🌿','Mi Camino','#0d9488',''],
       ['hoy','📋','Diario','#475569',''],
       ['perfil','🧬','Mi Perfil','#0d9488',''],
       ['gente','🤝','Facciones','#db2777',''],
@@ -1169,6 +1191,10 @@ const dn=DINFO[distAt(pl.x,pl.z)];
 let body='',html='',opts=[];
 if(phTab==='hoy'){
   const chT=['','Cap. 1 · Nadie te conoce','Cap. 2 · La deuda','Cap. 3 · La reputación','Cap. 4 · República de Cero'][S.ch]||'Cap. 1';
+  const trackedMission=typeof MD!=='undefined'&&MD.ensure().tracked?MISSIONS[MD.ensure().tracked]:null;
+  const trackedState=trackedMission&&MD.ensure().active[trackedMission.id]?MD.ensure().active[trackedMission.id]:null;
+  const trackedProgress=trackedMission&&trackedState?`${trackedState.clues.length}/${trackedMission.minClues||1} pistas`:'';
+  const trackedObjective=trackedMission?MD.objective(trackedMission.id):'';
   const goals=[
     `${S.job?'✅':'⬜'} Conseguir trabajo en Barrio Sur / Puerto / Ciudad / Playa`,
     `${S.rent>=S.d?'✅':'⬜'} Alquilar un cuarto ($45 / 7 días)`,
@@ -1182,9 +1208,10 @@ if(phTab==='hoy'){
   const secNow=sectorAt(pl.x,pl.z),scNow=S.sectors[secNow]||{st:'normal'};
   const gridTxt=`⚡ Sector ${secNow}: ${scNow.st} · 💧 ${S.grid.watCut&&!S.grid.fairMode?'Escasez Sur':'Normal'} · 📡 ${Math.round(S.phone.data)}MB`;
   const homeTxt=S.home.ownApto?'Apto VIP Propio':S.home.aptoRent>=S.d?`Apto VIP (día ${S.home.aptoRent})`:S.home.ownBarrio?'Casa Propia Sur':S.rent>=S.d?`Cuarto (día ${S.rent})`:'Sin vivienda';
-  body=`${chT} · ${upFloor?upFloor.n:dn.n} · Día ${S.d} (${dayN()})\nClima/Evento: ${evName}${RAIN>.25?' · 🌧️ Lloviendo':''}${BLK?' · ⚡ Sin luz':''}\nRED CERO: ${gridTxt}\n\n${S.task?'🎯 ENCARGO ACTIVO:\n'+S.task.t+' — '+S.task.d+'\n\n':''}OBJETIVOS:\n${goals.join('\n')}\n\nSALUD: ${medTxt}\nPOLICÍA: ${polTxt}\n\nCUENTAS:\nEfectivo: $${S.m} · Banco: $${S.bank||0}${S.sCash?` · Cuarto: $${S.sCash}`:''}${S.gCash?` · Guantera: $${S.gCash}`:''}\nDeuda Mikey: $${S.debt} · Fiado Rosa: $${S.fiado}\nVivienda: ${homeTxt} · Consorcio: $${S.bill}${vehSt}\n\nBOLSILLO (${S.inv.length}/${invCap()} · ${invW().toFixed(1)}/${maxW()}kg): ${bagTxt}`;
+  body=`${chT} · ${upFloor?upFloor.n:dn.n} · Día ${S.d} (${dayN()})\nClima/Evento: ${evName}${RAIN>.25?' · 🌧️ Lloviendo':''}${BLK?' · ⚡ Sin luz':''}\nRED CERO: ${gridTxt}\n\n${trackedMission?'🎯 MISIÓN SEGUIDA:\n'+trackedMission.title+' ('+trackedProgress+')\n'+trackedObjective+'\n\n':''}${S.task?'🎯 ENCARGO ACTIVO:\n'+S.task.t+' — '+S.task.d+'\n\n':''}OBJETIVOS:\n${goals.join('\n')}\n\nSALUD: ${medTxt}\nPOLICÍA: ${polTxt}\n\nCUENTAS:\nEfectivo: $${S.m} · Banco: $${S.bank||0}${S.sCash?` · Cuarto: $${S.sCash}`:''}${S.gCash?` · Guantera: $${S.gCash}`:''}\nDeuda Mikey: $${S.debt} · Fiado Rosa: $${S.fiado}\nVivienda: ${homeTxt} · Consorcio: $${S.bill}${vehSt}\n\nBOLSILLO (${S.inv.length}/${invCap()} · ${invW().toFixed(1)}/${maxW()}kg): ${bagTxt}`;
   const vCard=(nm,fl,st)=>`<div class="card"><h4><span>${nm}</span><span>⛽ ${Math.round(fl)}%</span></h4><div class="kv"><div class="kvi"><small>Motor</small><strong>${Math.round(st.eng)}%</strong><div class="mbar"><span style="width:${st.eng}%;background:${st.eng<25?'#f43f5e':'#34d399'}"></span></div></div><div class="kvi"><small>Emisores</small><strong>${Math.round(st.tir)}%</strong><div class="mbar"><span style="width:${st.tir}%;background:${st.tir<25?'#f43f5e':'#38bdf8'}"></span></div></div><div class="kvi"><small>Aceite</small><strong>${Math.round(st.oil)}%</strong><div class="mbar"><span style="width:${st.oil}%;background:${st.oil<20?'#f43f5e':'#facc15'}"></span></div></div><div class="kvi"><small>Maletero</small><strong>${st.trunk.length} obj.</strong></div></div></div>`;
   html=`<div class="card"><h4><span>${esc(chT)}</span><span>Día ${S.d} (${dayN()})</span></h4><div>📍 <b>${esc(upFloor?upFloor.n:dn.n)}</b> · ${esc(evName)}${RAIN>.25?' · 🌧️':''}${BLK?' · ⚡ Apagón':''}</div><div style="margin-top:4px;font-size:11.5px;color:var(--mut)">${esc(gridTxt)}</div></div>`
+    +(trackedMission?`<div class="card" style="border-left:4px solid var(--ac)"><h4><span>🎯 Misión seguida</span><span>${esc(trackedProgress)}</span></h4><b>${esc(trackedMission.title)}</b><div style="color:var(--mut);font-size:11.5px;margin-top:3px"><b>Siguiente paso:</b> ${esc(trackedObjective)}</div></div>`:'')
     +(S.task?`<div class="card" style="border-left:4px solid var(--ac)"><h4><span>🎯 Encargo activo</span><span>+$${S.task.pay}</span></h4><b>${esc(S.task.t)}</b><div style="color:var(--mut);margin-top:2px">${esc(S.task.d)}</div></div>`:'')
     +`<div class="card" style="${S.wanted?'border-left:4px solid var(--bad)':''}"><h4><span>🚔 Expediente Policial</span><span>${S.wanted?'🚨 Nv.'+S.wanted:S.fines?'⚠️ Multas':'✅ Limpio'}</span></h4><div>${esc(polTxt)}</div></div>`
     +`<div class="card" style="${S.inj||S.ill?'border-left:4px solid #f59e0b':''}"><h4><span>🏥 Estado Sanitario</span><span>${S.ins>=S.d?'🛡️ Seguro':'Sin seguro'}</span></h4><div>${esc(medTxt)}</div></div>`
