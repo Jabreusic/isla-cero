@@ -126,6 +126,7 @@ bld(20,-48,11,6,7.2,'#cbd5e1','Ayuntamiento de Isla Cero','Palacio Municipal de 
 {k:'desk',n:'Ventanilla Municipal',seller:'Secretaria Magaly',i:'Trámites municipales, arbitrios, ayudas sociales y empleos de inspección.',x:19.4,z:-49.6,w:4,d:1,h:1.05,c:'#92400e',sol:1,o:()=>[
   ...(!S.idDoc?[['🪪 Registro Civil: Sacar Cédula Insular ($15 · obligatorio para empleos formales)',()=>buyLicense('idDoc',15,'Cédula Insular emitida en el Registro Civil del Ayuntamiento. Ya aparece en tu app Identidad.')]]:[]),
   ['📜 Pagar Arbitrio Municipal ($25 · +5 Comerciantes, +4 Policía)',()=>{if(S.m<25)return 'Necesitas $25.';S.m-=25;H('m',5);H('p',4);return 'Recibo sellado con tres firmas y un timbre fiscal. «Ciudadano al día.»'}],
+  [`🏛️ Contribución patrimonial pendiente: $${fiscalState().taxDue||0}`,payMunicipalTax],
   ['🤝 Solicitar Ayuda Social del Barrio (+$35 cada 3 días)',muniAid],
   ['💼 Turno Inspector Municipal 4h (req. Bachillerato + Cédula)',()=>workMuni(false)],
   ['💰 Turno Inspector «flexible» 4h (cobra peaje · más dinero)',()=>workMuni(true)],
@@ -299,6 +300,37 @@ function bankAccounts(){
   return S.bankAccounts;
 }
 function bankOpeningMinimum(bk){const base=BANKS[bk].minDeposit;return bk==='cero'&&!S.job&&!S.shifts&&!S.biz?.type?base*2:base}
+function fiscalState(){
+  if(!S.fiscal)S.fiscal={illicitCash:0,depositDay:0,depositTotal:0,declaredShifts:0,taxDue:0,lastAssessment:0};
+  return S.fiscal;
+}
+function markIllicitCash(amount,origin){
+  const f=fiscalState();f.illicitCash=Math.min(Math.max(0,S.m||0),(f.illicitCash||0)+Math.max(0,amount||0));
+  f.lastOrigin=origin;f.lastCrimeDay=S.d;
+}
+function reviewCashDeposit(amount,source){
+  const f=fiscalState(),v=Math.max(0,Math.round(amount||0));
+  if(f.depositDay!==S.d){f.depositDay=S.d;f.depositTotal=0}
+  const clean=Math.max(0,(S.m||0)-Math.min(f.illicitCash||0,S.m||0));
+  if(v>clean)return 'Depósito retenido: hay efectivo vinculado a un robo en tu bolsillo. El banco solicita justificar su procedencia.';
+  if(v>5000)return 'Depósito superior a $5,000 retenido para revisión de procedencia; no se movió efectivo.';
+  if(source==='salario'&&!(S.shifts>(f.declaredShifts||0))&&!(S.job&&f.salaryDay!==S.d))return 'No hay turnos nuevos registrados para justificar este salario.';
+  if(source==='negocio'&&!S.biz?.type)return 'No hay negocio registrado para justificar este depósito.';
+  const dayLimit=source==='salario'?150*Math.max(1,(S.shifts||0)-(f.declaredShifts||0)):source==='negocio'?1000:(S.job||S.shifts||S.biz?.type)?500:200;
+  if(v+(source==='salario'?0:(f.depositTotal||0))>dayLimit)return 'Depósito retenido para revisión de procedencia: supera los ingresos declarados o el límite diario de efectivo.';
+  return '';
+}
+function recordCashDeposit(amount,source){const f=fiscalState();f.depositTotal=(f.depositTotal||0)+amount;if(source==='salario'){f.declaredShifts=S.shifts||0;f.salaryDay=S.d}}
+function ceroRevenueDaily(){
+  const f=fiscalState();if(S.d%7!==0||f.lastAssessment===S.d)return;
+  if((S.m||0)<=0)f.illicitCash=0;
+  f.lastAssessment=S.d;
+  if(f.taxDue>50){f.taxDue+=Math.max(2,Math.round(f.taxDue*.05));if(typeof msg==='function')msg('Gobierno Municipal',`Recargo por mora fiscal. Total pendiente: $${f.taxDue}.`)}
+  const wealth=Math.max(0,S.m||0)+Math.max(0,S.banks?.cero||0)+Math.max(0,S.banks?.coop||0);
+  const levy=wealth>300?Math.min(500,Math.max(10,Math.round((wealth-300)*.05))):0;
+  if(levy){f.taxDue=(f.taxDue||0)+levy;if(typeof msg==='function')msg('Gobierno Municipal',`Contribución patrimonial: $${levy}. Total pendiente: $${f.taxDue}. Paga en el Ayuntamiento.`)}
+}
+function payMunicipalTax(){const f=fiscalState(),due=f.taxDue||0;if(!due)return 'No tienes contribuciones municipales pendientes.';const available=(S.m||0)+(S.banks?.cero||0)+(S.banks?.coop||0);if(available<due)return `Debes $${due}; reúne fondos para saldar la contribución.`;let left=due;const cash=Math.min(S.m||0,left);S.m-=cash;f.illicitCash=Math.min(f.illicitCash||0,S.m);left-=cash;for(const bk of ['cero','coop']){const paid=Math.min(S.banks?.[bk]||0,left);if(paid){S.banks[bk]-=paid;left-=paid}}f.taxDue=0;if(typeof syncBankTotal==='function')syncBankTotal();return `Pagaste $${due} al Gobierno Municipal. «El progreso tiene su precio.»`}
 function bankFee(bk,op,amt){const B0=BANKS[bk]||BANKS.cero;if(amt<=0)return 0;
   if(op==='wdr')return Math.max(B0.wdrMin,Math.round(amt*B0.wdrPct));
   if(op==='xfer')return B0.xferPct?Math.max(B0.xferMin,Math.round(amt*B0.xferPct)):0;
@@ -310,13 +342,14 @@ function bankOp(bk,op,amt,toBk,source){const B0=BANKS[bk]||BANKS.cero;S.banks=S.
     if(bk==='coop'&&!S.idDoc&&!S.lic)return 'La Cooperativa exige cédula o licencia para identificarte.';
     const minimum=bankOpeningMinimum(bk);
     if(S.m<minimum)return `Depósito inicial mínimo: $${minimum}. Tienes $${S.m}.`;
+    const review=reviewCashDeposit(minimum);if(review)return review;
     S.m-=minimum;S.banks[bk]=(S.banks[bk]||0)+minimum;accounts[bk]=1;syncBankTotal();
     S.txLog.unshift({d:S.d,b:bk,t:'Apertura de cuenta',a:minimum});S.txLog=S.txLog.slice(0,20);
     return `Abriste cuenta en ${B0.n} con $${minimum}. La tarjeta se solicita por separado.`;
   }
   if(!accounts[bk])return `Primero abre una cuenta presencial en ${B0.n}.`;
   if(op==='card'){if(S.cards[bk])return `Ya tienes tu tarjeta ${B0.cardN} activa.`;if(S.m<B0.cardCost)return `Emitir ${B0.cardN} cuesta $${B0.cardCost} en efectivo.`;S.m-=B0.cardCost;S.cards[bk]=1;S.txLog.unshift({d:S.d,b:bk,t:`Emisión ${B0.cardN}`,a:-B0.cardCost});S.txLog=S.txLog.slice(0,20);return `💳 Tarjeta ${B0.cardN} emitida (-$${B0.cardCost}). Ya puedes pagar compras y recargas con tarjeta.`}
-  if(op==='dep'){const v=Math.min(amt,S.m);if(v<=0)return 'No tienes ese efectivo para depositar.';if(v>500&&!source)return 'Para depósitos mayores de $500 declara la procedencia del dinero en ventanilla.';if(v>5000)return 'Depósito superior a $5,000 retenido para revisión de procedencia; no se movió efectivo.';if(source==='salario'&&!S.job&&!S.shifts)return 'No hay empleo o turnos registrados para justificar este depósito.';if(source==='negocio'&&!S.biz?.type)return 'No hay negocio registrado para justificar este depósito.';S.m-=v;S.banks[bk]=(S.banks[bk]||0)+v;syncBankTotal();S.txLog.unshift({d:S.d,b:bk,t:`Depósito${source?` (${source})`:''}`,a:v});S.txLog=S.txLog.slice(0,20);if(typeof HUELLA!=='undefined'){HUELLA.practice('adm','bank_dep',{diff:1});HUELLA.learn('tarifas_banco',B0.n)}return `Depositaste $${v} en ${B0.n}. Saldo: $${S.banks[bk]}.`}
+  if(op==='dep'){const v=Math.min(amt,S.m);if(v<=0)return 'No tienes ese efectivo para depositar.';if(v>500&&!source)return 'Para depósitos mayores de $500 declara la procedencia del dinero en ventanilla.';const review=reviewCashDeposit(v,source);if(review)return review;S.m-=v;S.banks[bk]=(S.banks[bk]||0)+v;recordCashDeposit(v,source);syncBankTotal();S.txLog.unshift({d:S.d,b:bk,t:`Depósito${source?` (${source})`:''}`,a:v});S.txLog=S.txLog.slice(0,20);if(typeof HUELLA!=='undefined'){HUELLA.practice('adm','bank_dep',{diff:1});HUELLA.learn('tarifas_banco',B0.n)}return `Depositaste $${v} en ${B0.n}. Saldo: $${S.banks[bk]}.`}
   if(op==='wdr'){const bal=S.banks[bk]||0;const fee=bankFee(bk,'wdr',amt);if(amt>B0.tellerLimit)return `Límite por retiro en ventanilla: $${B0.tellerLimit}.`;if(amt<=0||bal<amt+fee)return `Fondos insuficientes: necesitas $${amt+fee} ($${amt} + $${fee} comisión).`;S.banks[bk]-=(amt+fee);S.m+=amt;syncBankTotal();S.txLog.unshift({d:S.d,b:bk,t:`Retiro (com. $${fee})`,a:-(amt+fee)});S.txLog=S.txLog.slice(0,20);if(typeof HUELLA!=='undefined')HUELLA.learn('tarifas_banco',B0.n);return `Retiraste $${amt} de ${B0.n} (comisión $${fee}). Saldo: $${S.banks[bk]}.`}
   if(op==='xfer'&&toBk&&toBk!==bk){if(!accounts[toBk])return `Primero abre una cuenta en ${BANKS[toBk].n}.`;const bal=S.banks[bk]||0,fee=bankFee(bk,'xfer',amt);if(amt<=0||bal<amt+fee)return `Necesitas $${amt+fee} ($${amt} + $${fee} comisión) en ${B0.n}.`;S.banks[bk]-=(amt+fee);S.banks[toBk]=(S.banks[toBk]||0)+amt;syncBankTotal();S.txLog.unshift({d:S.d,b:bk,t:`Transf. a ${BANKS[toBk].n} (com. $${fee})`,a:-(amt+fee)});S.txLog=S.txLog.slice(0,20);return `Transferiste $${amt} a ${BANKS[toBk].n} (comisión $${fee}).`}
   return ''}

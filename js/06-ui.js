@@ -1,6 +1,8 @@
 // ISLA CERO — 06: Tiempo/clima diario, diálogos, Teléfono CERO-TEL, controles, navegación y horarios
 // ---------- Tiempo, eventos del barrio y simulación ----------
 function newDay(){const rows=[],dw=(S.d-1)%7;
+if(typeof bankFearDaily==='function')bankFearDaily();
+if(typeof ceroRevenueDaily==='function')ceroRevenueDaily();
 if(dw===0){S.paidW=0;S.friDone=0}
 if(S.d%7===0&&S.banks&&S.banks.cero>0){const mt=Math.min(S.banks.cero,BANKS.cero.maint);S.banks.cero-=mt;syncBankTotal();S.txLog.unshift({d:S.d,b:'cero',t:'Mantenimiento semanal',a:-mt});S.txLog=S.txLog.slice(0,20)}
 if((S.sCash||0)>0&&S.rent>=S.d&&!S.home.ownBarrio&&!S.home.ownApto&&S.debt>100&&Math.random()<.12){const st=Math.min(S.sCash,Math.round(S.sCash*.25));S.sCash-=st;news('Hubo un hurto menor en la Casa de cuartos.');msg('Casera',`Entraron a curiosear al pasillo y te faltaron $${st} de debajo del colchón. Usa un banco.`)}
@@ -112,7 +114,7 @@ $('phone-back').addEventListener('click',phoneBack);
 $('phone-home').addEventListener('click',()=>{if(cur&&cur.phone)menu('home')});
 $('phone-recents').addEventListener('click',openPhoneRecents);
 $('pclk').addEventListener('click',phoneCheatTap);
-function sellerHere(name,sx,sz){const n=findNpc(name);if(!n||!n.vis)return false;if(n.at>tm&&(n.aa==='down'||n.aa==='fall'))return false;const q=pp(n);return Math.hypot(q[0]-sx,q[1]-sz)<4.8}
+function sellerHere(name,sx,sz){const n=findNpc(name);if(!n||!n.vis)return false;const mind=S.npcMind?.agents?.[name];if((n.crimeFearUntil||mind?.crimeFearUntil||n.bankFearUntil||mind?.bankFearUntil||0)>(S.d||1)*1440+(S.t||0))return false;if(n.at>tm&&(n.aa==='down'||n.aa==='fall'))return false;const q=pp(n);return Math.hypot(q[0]-sx,q[1]-sz)<4.8}
 function servingSeller(name,sx,sz){
   if(sellerHere(name,sx,sz))return name;
   const workers=typeof NP!=='undefined'&&typeof AM!=='undefined'?NP.concat(AM):[];

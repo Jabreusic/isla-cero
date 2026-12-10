@@ -5,6 +5,8 @@ import test from 'node:test';
 
 const source = readFileSync(new URL('../js/20-home-system.js', import.meta.url), 'utf8');
 const businessSource = readFileSync(new URL('../js/18-business-ecosystem.js', import.meta.url), 'utf8');
+const physicalSource = readFileSync(new URL('../js/26-physical-life.js', import.meta.url), 'utf8');
+const stateSource = readFileSync(new URL('../js/01-state.js', import.meta.url), 'utf8');
 
 function homeContext() {
   const views = [];
@@ -35,6 +37,21 @@ test('purchased appliances can be moved and each one has a management action', (
   assert.equal(context.S.homeSys.storage.length, 0);
 });
 
+test('an appliance bought at a physical store appears as an interactive object at home', () => {
+  const { context, home } = homeContext();
+  context.FLOORS = { casa_barrio: { zones: [
+    { x: -8, z: -5, w: 6, d: 6 }, { x: -2, z: -5, w: 4, d: 6 }, { x: 2, z: -5, w: 6, d: 6 }
+  ], st: [] } };
+  const start = stateSource.indexOf('const APPLIANCES=');
+  const end = stateSource.indexOf('function useAppliance(', start);
+  runInContext(stateSource.slice(start, end), context);
+  assert.match(runInContext("buyAppliance('lavadora')", context), /Compraste e instalaste/);
+  const object = home.floorObjects('casa_barrio').find(o => o.n === 'Lavadora Automática');
+  assert.ok(object);
+  assert.match(object.o()[0][1](), /lavado completado/);
+  assert.ok(object.o().some(([label]) => label.includes('Gestionar')));
+});
+
 test('legacy purchases become physical furniture and stay interactive', () => {
   const { context, home } = homeContext();
   context.S.appliances = { cafetera: 1, tv: 1 };
@@ -48,6 +65,45 @@ test('legacy purchases become physical furniture and stay interactive', () => {
   assert.ok(physical.every(object => object.o().some(action => action[0].includes('Gestionar'))));
   home.ensure();
   assert.equal(prop.placed.length, 2);
+});
+
+test('CeroShop appliance deliveries become visible and usable objects at their destination', () => {
+  const { context, home } = homeContext();
+  context.FLOORS = { casa_barrio: { zones: [
+    { x: -8, z: -5, w: 6, d: 6 }, { x: -2, z: -5, w: 4, d: 6 }, { x: 2, z: -5, w: 6, d: 6 }
+  ], st: [] } };
+  const start = physicalSource.indexOf('  receiveOnlinePackage(orderId){');
+  const end = physicalSource.indexOf('  // =========================================================================', start);
+  runInContext(`this.PHYS={ensure(){return S.phys},${physicalSource.slice(start, end)}};`, context);
+  const orders = [
+    ['smart_tv', 'tv_smart'], ['abanico_pedestal', 'abanico_pedestal'],
+    ['aire_acondicionado', 'aire_ac'], ['microondas', 'microondas']
+  ];
+  context.S.phys = { onlineOrders: orders.map(([itemId], index) => ({
+    id: `pkg_${index}`, itemId, kind: 'appliance', destProp: 'casa_barrio',
+    status: 'en_reparto', etaDay: 1
+  })), deliveriesDone: [] };
+  for (const [index, [, itemId]] of orders.entries()) {
+    assert.equal(context.PHYS.receiveOnlinePackage(`pkg_${index}`).ok, true);
+    const placed = home.ensure().props.casa_barrio.placed.find(p => p.itemId === itemId);
+    assert.ok(placed, `${itemId} must be installed`);
+    const object = home.floorObjects('casa_barrio').find(o => o.n === runInContext(`HOME_CATALOG.${itemId}.n`, context));
+    assert.ok(object, `${itemId} must be visible in the room`);
+    assert.ok(object.o().some(([label]) => label.includes('Usar')));
+    assert.ok(object.o().some(([label]) => label.includes('Gestionar')));
+  }
+  assert.equal(context.PHYS.receiveOnlinePackage('pkg_0').ok, false);
+});
+
+test('older CeroShop packages in storage can still be placed physically', () => {
+  const { context, home } = homeContext();
+  context.S.phys = { onlineOrders: [{ id: 'pkg_old', destProp: 'casa_barrio' }] };
+  context.S.homeSys.storage.push({ id: 'smart_tv', fromOrder: 'pkg_old', boughtDay: 1 });
+  const entry = home.ensure().storage[0];
+  assert.equal(entry.itemId, 'tv_smart');
+  assert.equal(entry.propId, 'casa_barrio');
+  assert.equal(home.placeStoredItem(0, 'casa_barrio', 'sala').ok, true);
+  assert.equal(home.ensure().props.casa_barrio.placed[0].itemId, 'tv_smart');
 });
 
 test('storage is tied to its home and placement never consumes an item without room', () => {

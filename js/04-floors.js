@@ -265,6 +265,15 @@ function openNpcChoiceList(npc,title,choices,emptyMessage){
 }
 gen=function(n){
   const options=npcOptionsWithItemTransfers(n).filter(([label])=>label!=='Ayudar (cargar cajas)');
+  const crimeMemory=S.npcMind?.agents?.[n.n];
+  if(crimeMemory?.lastRobbery||crimeMemory?.bankRobberyDay){
+    options.unshift(['🚨 Hablar del asalto',()=>{
+      const afraid=(crimeMemory.crimeFearUntil||crimeMemory.bankFearUntil||0)>(S.d||1)*1440+(S.t||0);
+      const place=crimeMemory.lastRobbery?.placeName||'Banco de Cero';
+      return afraid?`${n.n} tiembla y se aparta: «Vi el asalto a ${place}. Déjame en paz.»`
+        :`${n.n} mantiene la distancia: «Recuerdo lo que pasó en ${place}. No vuelvo a confiar en ti.»`;
+    }]);
+  }
   options.push(...npcHelpOptions(n));
   if(n&&n.L&&n.t!=='dog'&&typeof LIFE!=='undefined'){
     const apology=options.find(([label])=>label.startsWith('🕊️'));
@@ -276,6 +285,7 @@ gen=function(n){
     };
     const greeting=options.find(([label])=>label==='Saludar');
     if(greeting)greeting[1]=()=>{
+      if(crimeMemory?.lastRobbery||crimeMemory?.bankRobberyDay)return `${n.n} retrocede: «No voy a fingir que olvidé el asalto.»`;
       anm(pl,'wave',1.5);anm(n,'wave',1.5);
       if(S.y<25)return `${n.n} te saluda de lejos: «¡Ey! Date un bañito cuando puedas, mano.»`;
       if(LIFE.socialState(n).guarded)return `${n.n} evita el saludo. Aún recuerda lo que pasó entre ustedes.`;

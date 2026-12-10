@@ -9,7 +9,7 @@ const source=ui.slice(ui.indexOf('function sellerHere('),ui.indexOf('function gr
 test('un turno temporal atiende solo mientras el NPC está activo junto al mostrador',()=>{
   const owner={n:'Dueña',vis:false,x:0,z:0};
   const worker={n:'Ayudante',vis:true,x:1,z:1,L:{gl:{act:'work',workUntil:100,tx:{coverSeller:'Dueña',counterX:0,counterZ:0}}}};
-  const context=createContext({NP:[owner,worker],AM:[],tm:50,Math,findNpc:name=>[owner,worker].find(n=>n.n===name),pp:n=>[n.x,n.z]});
+  const context=createContext({S:{d:1,t:0},NP:[owner,worker],AM:[],tm:50,Math,findNpc:name=>[owner,worker].find(n=>n.n===name),pp:n=>[n.x,n.z]});
   runInContext(source,context);
   assert.equal(runInContext("servingSeller('Dueña',0,0)",context),'Ayudante');
   worker.x=8;

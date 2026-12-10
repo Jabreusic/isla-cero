@@ -62,6 +62,27 @@ test('un amigo pregunta por el jugador tras una semana de silencio y respeta la 
   assert.equal(thread.msgs.length,2);
 });
 
+test('la clínica conserva una cola de urgencias y limita la atención diaria',()=>{
+  const {S,life}=world();
+  for(let i=0;i<6;i++)assert.equal(life.reserveClinicSlot(`Paciente ${i}`,'clinica',20).ok,true);
+  assert.equal(life.reserveClinicSlot('Paciente estable','clinica',10).ok,false);
+  assert.equal(life.reserveClinicSlot('Paciente grave','clinica',90).ok,false);
+  S.d=2;
+  assert.equal(life.reserveClinicSlot('Paciente grave','clinica',90).ok,true);
+  assert.equal(life.reserveClinicSlot('Paciente estable','clinica',10).ok,true);
+  assert.equal(S.life.clinics.clinica.served.length,2);
+});
+
+test('una deuda médica se descuenta gradualmente del próximo turno de trabajo',()=>{
+  const {life,npcs}=world();
+  const npc={n:'Paciente trabajador',L:{m:0,e:80,fun:80,social:80}};
+  npcs.push(npc);
+  life.economicRecord(npc.n).medicalDebt=30;
+  life.finishEconomicShift(npc.n,20);
+  assert.equal(npc.L.m,14);
+  assert.equal(life.economicRecord(npc.n).medicalDebt,24);
+});
+
 test('a hostile NPC keeps distance and does not advance discovery',()=>{
   const {life,S}=world(),npc={n:'Vecina Carmen',L:{h:80,e:80,hp:90,social:80}};
   life.adjustRel(npc.n,'Jugador',{aff:-35,trust:-30,resent:30});

@@ -271,6 +271,7 @@ else if(an==='think'){m='n';br=1}
 else if(an==='doubt'){m='o';br=2}
 else if(an==='argue'||an==='punch'){m='f';br=2}
 else if(an==='hit'||an==='fall'||an==='dodge'){m='o';br=3}
+else if(an==='panic'){m='o';br=3}
 else if(an==='dazed'){m='o';br=1}
 else if(k!==9&&((tm+k*2.7)%11)<.75){br=3;m='o'}
 const bl=((tm+k*1.3)%3.6)<.12,tr=(k===9&&S.e<20)||an==='tired';
@@ -820,13 +821,20 @@ if(a==='eat'||a==='drink'){
 else if(a==='bank'){if(!L.rs)L.rs=tm+6;if(tm>L.rs){L.rs=0;shout(o,'Listo, vuelvo al negocio.',2);done(o)}}
 else if(a==='med'){
   const cost=place&&place.cost||10;
-  if(L.m<cost){shout(o,'No me alcanza para la consulta; voy a descansar.',2.5);goal(o,o.hx,o.hz,'rest');return}
+  const urgent=L.hp<30||!!L.inj;
+  if(L.m<cost&&!urgent){shout(o,'No me alcanza para la consulta; voy a descansar.',2.5);goal(o,o.hx,o.hz,'rest');return}
   const desk=place&&place.building&&place.building.int&&place.building.int.st
     ?place.building.int.st.find(item=>item&&['desk','counter'].includes(item.k))
     :null;
   if(!interactNeedObject(o,g,desk||{n:place&&place.placeName||'consultorio'},'consultarse','interact',2.4))return;
+  if(!g.clinicAdmitted&&typeof LIFE!=='undefined'){
+    const slot=LIFE.reserveClinicSlot(o.n,place&&place.id||'clinica',100-L.hp+(L.inj?25:0));
+    if(!slot.ok){shout(o,`La clínica está llena; me toca esperar (${slot.position} en cola).`,2.5);done(o);return}
+    g.clinicAdmitted=1;
+  }
   if(!L.rs)L.rs=tm+6;
-  if(tm>L.rs){L.rs=0;L.m-=cost;L.hp=Math.min(100,L.hp+35);L.e=Math.min(100,L.e+12);L.ill='';L.inj='';L.illnessRest=0;L.injuryRest=0;shout(o,'Me atendieron; ya puedo volver.',2.5);done(o)}
+  if(tm>L.rs){L.rs=0;if(L.m>=cost)L.m-=cost;else if(typeof LIFE!=='undefined')LIFE.economicRecord(o.n).medicalDebt=(LIFE.economicRecord(o.n).medicalDebt||0)+cost;
+    L.hp=Math.min(100,L.hp+35);L.e=Math.min(100,L.e+12);L.ill='';L.inj='';L.illnessRest=0;L.injuryRest=0;shout(o,'Me atendieron; ya puedo volver.',2.5);done(o)}
 }
 else if(a==='pay'){if(L.d>0&&L.m>=Math.min(L.d,40)){const c=Math.min(L.m-5,L.d);L.m-=c;L.d-=c;M.L.m+=c;anm(o,'give',1.8);anm(M,'receive',1.8);shout(o,'¡Aquí tienes, Mikey!',2)}else{argue(M,o,5,['¡Ya venció lo mío!','¡El viernes o te busco!'],['¡Dame hasta mañana!','¡No tengo, Mikey!']);L.d=Math.round(L.d*1.05)}done(o)}
 else if(a==='beg'){const d=g.tx;if(d&&d.L.m>25&&Math.random()<.6){d.L.m-=12;L.m+=12;shout(d,'Toma, pero es pa comida.',2);shout(o,'¡Dios te lo pague!',2)}else{if(d)shout(d,'No tengo, mano.',2);if(d&&Math.random()<.2)argue(o,d,4,['¡Eres un tacaño!'],['¡Trabaja, pues!'])}done(o)}
@@ -963,6 +971,7 @@ else if(a==='rest'){
 else if(a==='shelter'){L.comfort=Math.min(100,L.comfort+8*dt);if(RAIN<.15){o.sp=o.clerk?1.55:1.4;done(o)}}
 else if(a==='cool_off'){anm(o,'tired',2.5);L.comfort=Math.min(100,L.comfort+2.5*dt);if(!BLK){done(o)}else{if(!L.rs)L.rs=tm+14;if(tm>L.rs){L.rs=0;done(o)}}}
 else if(a==='fetch_water'){if(!L.rs)L.rs=tm+8;anm(o,'pay',2);if(tm>L.rs){L.rs=0;L.thirst=Math.min(100,L.thirst+32);shout(o,'Conseguí algo de agua pa resolver.',2.2);done(o)}}
+else if(a==='flee_bank'||a==='flee_robbery'){o.mv=0}
 else if(a==='watch'){if(tm>g.tx||!ACC.length)done(o)}else if(a==='back'){L.gl=null;L.lastDecision='rutina_normal';if(o.t0){o.t=o.t0;o.t0=null}if(typeof NPC_MIND!=='undefined')NPC_MIND.getMind(o.n,o).lastDecision='rutina_normal'}}
 function bump(a,b){a.bc=b.bc=tm+4;anm(a,'hit',.5);anm(b,'hit',.5);variedShout(a,'choque_persona',['¡Fíjate!','¡Ey, mira por dónde vas!','¡Ay, cuidado ahí!','¡Casi me tumbas!'],1.5);variedShout(b,'choque_persona',['¡Ay, cuidado!','¡Oye, suave!','¡Mira por dónde caminas!','¡Tú me empujaste!'],1.5);const k=a.t==='kid'?a:b.t==='kid'?b:null;if(k&&Math.random()<.5)trip(k);else if(Math.random()<.2)argue(a,b,4,['¡Mira por dónde caminas!','¡Fíjate, manín!','¡Casi me tumbas!'],['¡Tú me empujaste!','¡Iba mirando, loco!','¡Suave, que no hay que pelear!'], 'discusion_choque')}
 function knockH(h,v){h.L.hp=Math.max(0,h.L.hp-20);h.L.inj=h.L.hp<40?'fractura':'golpe';h.L.injuryRest=0;tumble(h,3.5);variedShout(h,'atropello_victima',['¡Ay, me pegó!','¡Diache, me diste!','¡Llamen a alguien, me duele!','¡Mira cómo me dejaste!'],3);v.hold=8;v.v=0;variedShout(v,'atropello_conductor',['¡Se me atravesó!','¡Frena, frena!','¡Ay, no lo vi!','¡Qué lío, déjame ver si está bien!'],3);if(v.t==='moto')v.dn=tm+8;news(`${h.n} fue atropellado por un ${v.t==='moto'?'motorista':'vehículo'}.`);const p=pp(h);spawnAmb(p[0],p[1],'¡Atropello en la calle!');witAt(p[0],p[1],['¡Lo atropellaron!','¡Llamen a alguien!','¡Oye, busca una ambulancia!','¡Tenía que venir más despacio!'],'testigo_atropello')}
@@ -995,7 +1004,7 @@ if(o.sleepTask){
 }
 if(L.gl&&Math.hypot(pos[0]-L.gl.x,pos[1]-L.gl.z)<1.35)arrive(o,L.gl,dt)
 }
-function life(dt){const hs=humans();
+function life(dt){if(typeof bankWitnessTick==='function')bankWitnessTick();const hs=humans();
 if(S.d!==lastD){if(lastD){hs.forEach(o=>{o.L.d=Math.round(o.L.d*1.04)});const w=hs.filter(o=>!o.L.gl&&o.L.d>70&&o!==NP[2]).sort((a,b)=>b.L.d-a.L.d)[0];if(w){const q=pp(NP[2]);goal(w,q[0],q[1],'pay');news(`Mikey fue a cobrarle a ${w.n}.`)}}lastD=S.d}
 for(const o of hs){const step=typeof WORLD_ACTIVITY!=='undefined'?WORLD_ACTIVITY.simulationStep(o,dt):{dt,detailed:true};if(!step)continue;if(!step.detailed){summarizeNpcLife(o,step.dt);continue}const stepDt=step.dt;showNextNpcSpeech(o);const L=o.L,sl=!o.vis,pos0=pp(o),indoors=!!bldAt(pos0[0],pos0[1],.1),scale=sl?.7:1;
 L.h=Math.max(0,L.h-.06*stepDt);L.e=Math.min(100,Math.max(0,L.e-.04*stepDt+(sl?.34*stepDt:0)));
@@ -1082,7 +1091,7 @@ if(sev>=7){addMedicalAilment('fractura',92,'choque vehicular');addMedicalAilment
 if(bk&&sev>=4)fall();else if(bk){anm(pl,'hit',.6);toast('¡Casi te caes! Rozaste un carro.')}else{toast('¡Choque '+lv+'!');if(sev>8)v.on=false}
 if(sev>=2.5){news('Hubo un choque en la calle.');openAcc([q],sev,{pl:1})}else q.hold=1.5}
 function tcrash2(a,b,sev){a.cd=b.cd=tm+10;a.v=0;b.v=0;if(sev<2.4){a.hold=1.8;b.hold=1.8;shout(a,'¡Ey, cuidado!',2);shout(b,'¡Me rayaste!',2);return}if(sev>=3.2){a.smoke=b.smoke=tm+20;a.spark=b.spark=tm+1.4}shout(a,'¡Ciego!',2.2);shout(b,'¡Mira por dónde vas!',2.2);openAcc([a,b],sev,{})}
-const CHARACTER_ANIMATIONS=Object.freeze({idle:0,walk:0,run:0,sit:0,lie:0,crouch:0,tired:0,dance:4,think:3,eat:2.6,drink:2.2,sleep:5,talk:3,doubt:2.8,cheer:2.5,use:2.4,interact:2.4,receive:1.8,give:1.8,wave:2,handshake:2,phone:3,carry:3,pay:2,shower:3,cook:3,wrench:3,hammer:3,sweep:3,laundry:3,smoke:3,punch:1,hit:1,down:3,fall:1,dazed:2,argue:2,dodge:1,slam:1,knock:1,ride:0});
+const CHARACTER_ANIMATIONS=Object.freeze({idle:0,walk:0,run:0,sit:0,lie:0,crouch:0,tired:0,dance:4,think:3,eat:2.6,drink:2.2,sleep:5,talk:3,doubt:2.8,cheer:2.5,use:2.4,interact:2.4,receive:1.8,give:1.8,wave:2,handshake:2,phone:3,carry:3,pay:2,shower:3,cook:3,wrench:3,hammer:3,sweep:3,laundry:3,smoke:3,punch:1,hit:1,down:3,fall:1,dazed:2,argue:2,dodge:1,panic:4,slam:1,knock:1,ride:0});
 function anm(o,a,d){if(!o||!a)return false;o.aa=a;o.at=tm+(Number.isFinite(d)&&d>0?d:CHARACTER_ANIMATIONS[a]||1);return true}
 initLife();applyPlayerLook();
 function limb(u,x,y,a,kb,l,wd,col,shoe,dim,pantsStyle,shoeStyle,skin){ctx.save();ctx.translate(x*u,y*u);const l1=l*.52,l2=l*.5;ctx.rotate(a);ctx.fillStyle=dim?sh(col,.76):col;ctx.beginPath();ctx.roundRect?ctx.roundRect(-wd*u/2,-.03*u,wd*u,(l1+.05)*u,wd*u*.4):ctx.rect(-wd*u/2,0,wd*u,l1*u);ctx.fill();ctx.stroke();
@@ -1199,6 +1208,7 @@ else if(an==='cheer'){const b=Math.abs(Math.sin(t*8.5));P.ar=[[2.85,.18],[2.85,.
 else if(an==='down'){P.rot=-d*1.48;P.dx=-d*.55;P.dy=-.05;P.ar=[[1.6,.4],[.7,.6]];P.lg=[.2,-.15];P.kn=[.35,.2]}
 else if(an==='fall'){P.rot=-d*(.55+Math.sin(t*12)*.35);P.dy=.28;P.dx=-d*.32;P.ar=[[2.55,.4],[2.25,.5]];P.lg=[1.2,-.5];P.kn=[.6,.4]}
 else if(an==='dazed'){P.rot=Math.sin(t*4.5)*.2;P.hr=Math.cos(t*4.5)*.16;P.ar=[[.55,.45],[1.25,.65]];P.lg=[.1,-.1];P.kn=[.25,.25]}
+else if(an==='panic'){P.ar=[[2.35+Math.sin(t*13)*.18,.3],[2.35-Math.sin(t*13)*.18,.3]];P.hr=Math.sin(t*15)*.12;P.rot=Math.sin(t*12)*.08;P.dy=Math.abs(Math.sin(t*11))*.08;P.lg=[.25,-.25];P.kn=[.3,.3]}
 else if(an==='argue'){P.ar=[[1.05+Math.sin(t*9+k)*.65,.55],[1.45+Math.sin(t*11+k)*.75,.45+Math.sin(t*8)*.4]];P.dx=d*.12*(.5+Math.sin(t*3.2));P.rot=d*.1;P.hr=d*.08+Math.sin(t*10)*.07;P.lg=[.22,-.22];P.kn=[.15,.15];P.dy=Math.abs(Math.sin(t*9))*.03}
 else if(an==='dodge'){P.dy=Math.abs(Math.sin(t*10))*.32;P.ar=[[2.25,.25],[2.25,.25]];P.lg=[.75,-.75];P.kn=[.5,.5];P.rot=-d*.14}
 else if(an==='pay'){const s=Math.sin(t*5+k);P.ar=[[.15,.22],[1.22+s*.15,.18]];P.hr=d*(.08+s*.04);P.rot=d*.05;P.tool='cash'}

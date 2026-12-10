@@ -470,7 +470,7 @@ const PROC_WORLD=(()=>{
           const eco=BIZ_ECO.ensure();
           if(!eco.businesses[bzId]){
             const bz=BIZ_ECO.createBusinessRecord(bzId,bizType,building.n||`Negocio ${bid}`,'Ciudad',ent.district,true);
-            bz.bId=bid;bz.rep=60;bz.cash=280;
+            bz.bId=bid;bz.rep=60;bz.cash=280;bz.safeCash=70;
             bz.invStored=18;bz.invDisplayed=12;
             eco.businesses[bzId]=bz;
             building.int.ownerNpc='Ciudad';
@@ -660,6 +660,7 @@ const PROC_WORLD=(()=>{
     }
 
     const activation=activateGeneratedWorld(buildingIds);
+    if(typeof BIZ_ECO!=='undefined')BIZ_ECO.syncBusinessFixtures();
     if(typeof rebakeGround==='function')rebakeGround();
     if(typeof WSD.auditWorld==='function')WSD.auditWorld();
     const audit=typeof WSD.auditWorld==='function'?WSD.auditWorld():null;
@@ -696,6 +697,7 @@ const PROC_WORLD=(()=>{
       if(building&&building.wsdId&&currentIds.has(building.wsdId))building.proceduralWorld=true;
     }
     const activation=activateGeneratedWorld(buildingIds);
+    if(typeof BIZ_ECO!=='undefined')BIZ_ECO.syncBusinessFixtures();
     if(typeof rebakeGround==='function')rebakeGround();
     return{ok:true,buildingIds,activation};
   }

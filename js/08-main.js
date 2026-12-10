@@ -820,7 +820,8 @@ ob.hidden=!txt;if(txt)ob.textContent=formatPCMoneyText(txt)}
 if(!drawFrameMs||now-lastDraw>=drawFrameMs){draw();lastDraw=now}
 if(cur&&$('pie')&&!$('pie').hidden&&typeof updatePiePos==='function')updatePiePos(cur);const hh=Math.floor(S.t/60),mm=Math.floor(S.t%60),wI=BLK?'⚡':RAIN>.25?'🌧️':(hh<6||hh>=19)?'🌙':(hh>=17)?'🌅':'☀️';
 $('mo').textContent=`💵 ${formatPCAmount(S.m)}`;$('ti').textContent=`${wI} ${S.env&&S.env.temp?S.env.temp+'°C ':''}${dayN()} ${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}`;const totDebt=typeof PHYS!=='undefined'?PHYS.totalDebt():(S.debt||0);
-$('de').textContent=S.wanted>0?`🚨 Nv.${S.wanted} · ${formatPCAmount(S.fines)}`:riding&&riding.t!=='bici'?`⛽ ${Math.round(S[FK(riding)])}%${totDebt>0?` · 💳 ${formatPCAmount(totDebt)}`:''}`:`📍 ${upFloor?upFloor.n.split('·')[0].trim():DINFO[curDist].n.split(' ')[0]}${totDebt>0?` · 💳 ${formatPCAmount(totDebt)}`:''}`;
+$('de').textContent=S.wanted>0?`🚨 Nv.${S.wanted} · ${formatPCAmount(S.fines)}`:riding&&riding.t!=='bici'?`⛽ ${Math.round(S[FK(riding)])}%`:`📍 ${upFloor?upFloor.n.split('·')[0].trim():DINFO[curDist].n.split(' ')[0]}`;
+const debtHud=$('debt');debtHud.hidden=totDebt<=0;if(!debtHud.hidden)debtHud.textContent=`💳 ${formatPCAmount(totDebt)}`;
 const hunger=clamp(S.h,0,100),thirst=clamp(S.thirst,0,100),hungerHalf=$('needHunger'),thirstHalf=$('needThirst');
 [[hungerHalf,hunger], [thirstHalf,thirst]].forEach(([el,value])=>{el.style.setProperty('--p',Math.round(value));el.classList.toggle('low',value<30);el.classList.toggle('critical',value<15)});
 $('needsGauge').setAttribute('aria-label',`Hambre ${Math.round(hunger)}%, sed ${Math.round(thirst)}%`);

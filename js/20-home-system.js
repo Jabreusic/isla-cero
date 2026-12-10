@@ -114,6 +114,13 @@ const HOME={
     if(!h.props)h.props={};
     if(!Array.isArray(h.storage))h.storage=[];
     if(!Array.isArray(h.deliveries))h.deliveries=[];
+    // Paquetes de CeroShop de partidas anteriores usaban `id` y no tenían vivienda.
+    for(const entry of h.storage){
+      if(!entry.itemId&&entry.id){
+        entry.itemId=({smart_tv:'tv_smart',aire_acondicionado:'aire_ac',sofa_sala:'sofa'})[entry.id]||entry.id;
+        entry.propId=entry.propId||S.phys?.onlineOrders?.find(o=>o.id===entry.fromOrder)?.destProp||(S.home?.ownBarrio?'casa_barrio':S.home?.ownApto?'apto_ciudad':'cuarto_p2');
+      }
+    }
     Object.values(HOME_PROPERTIES_DEF).forEach(def=>{
       if(!h.props[def.id]){
         h.props[def.id]={

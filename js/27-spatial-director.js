@@ -725,6 +725,9 @@ const WSD={
     if(!sp||!sp.customBuildings)return;
     for(const cb of Object.values(sp.customBuildings)){
       if(this.entities[cb.id])continue;
+      // Los distritos de expansión se registran después del arranque de WSD.
+      // Restaurarlos antes deja edificios permanentes sin parcela ni acceso.
+      if(!this.DISTRICTS[cb.district])continue;
       const int=cb.entrySide?{id:cb.id,fl:'cement',dw:Math.min(2,cb.w),entrySide:cb.entrySide,st:[]}:null;
       const val=int?this.validatePlacement({
         id:cb.id,name:cb.name,x:cb.x,z:cb.z,w:cb.w,d:cb.d,h:cb.h,district:cb.district,
@@ -738,7 +741,7 @@ const WSD={
       bObj.c=cb.color||'#64748b';
       if(typeof B!=='undefined'&&B.indexOf(bObj)<0)B.push(bObj);
       this.registerEntity(bObj,{
-        id:cb.id,district:cb.district,parcelId:val.parcelId,category:cb.category,
+        id:cb.id,district:cb.district,parcelId:val.ok?val.parcelId:cb.parcelId,category:cb.category,
         subcategory:cb.subcategory,owner:cb.owner,createdDay:cb.createdDay,sitePlan:val.ok?val.sitePlan:null
       });
       if(!val.ok){

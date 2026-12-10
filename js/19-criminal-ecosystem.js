@@ -71,6 +71,79 @@ const CRIM={
     return Math.min(.9,Math.max(.02,(.28-rating.score*.002)*(1+heat/100)*(night?1.25:1)*(powerDown?1.45:1)));
   },
 
+  // La denuncia describe el faltante; la identidad solo procede de observación real.
+  playerBusinessTheft(bizId,part,approach){
+    const biz=typeof BIZ_ECO!=='undefined'?BIZ_ECO.ensure().businesses[bizId]:null;
+    if(!biz||biz.owner==='Jugador')return{ok:false,msg:'No hay un negocio ajeno disponible.'};
+    const building=typeof B!=='undefined'?B.find(b=>b.int?.id===biz.bId):null;
+    const mode=approach||'sigilo',area=part||'mostrador';
+    const closed=building&&typeof bldClosed==='function'?bldClosed(building):false;
+    const entered=building&&typeof inBld!=='undefined'&&inBld===building;
+    if(mode==='asalto'&&closed)return{ok:false,msg:'No hay personal a quien asaltar. Entra para robar en sigilo.'};
+    const inStorage=area==='trastienda'&&biz.storageFloorId&&typeof upFloor!=='undefined'&&upFloor?.id===biz.storageFloorId;
+    if(area==='trastienda'&&biz.storageFloorId&&!inStorage)return{ok:false,msg:'Debes entrar a la trastienda o subir al almacén para alcanzar la mercancía.'};
+    if(mode!=='asalto'&&building&&!entered&&!inStorage)return{ok:false,msg:'Debes entrar al local para alcanzar ese objeto.'};
+    if(area==='caja_fuerte'&&!biz.equipment?.caja_fuerte)return{ok:false,msg:'Este local no tiene caja fuerte.'};
+    if(area==='caja_fuerte'&&typeof S!=='undefined'&&!S.inv?.some(id=>['ganzua','destornillador'].includes(id)))return{ok:false,msg:'La caja fuerte requiere ganzúa o destornillador.'};
+    if(S.e<(mode==='asalto'?18:10))return{ok:false,msg:'Estás demasiado cansado.'};
+    const key=`business_theft_${biz.id}_${area}`;
+    if(S.st?.[key]===S.d)return{ok:false,msg:'Ya vaciaste este lugar hoy.'};
+    const nearby=inStorage&&typeof upFloor!=='undefined'&&typeof pl!=='undefined'
+      ?(upFloor.npcs||[]).filter(n=>!n.dead&&Math.hypot(n.x-pl.x,n.z-pl.z)<5).map(n=>n.n)
+      :typeof NP!=='undefined'&&typeof AM!=='undefined'&&typeof pl!=='undefined'
+      ?NP.concat(AM).filter(n=>n.vis&&!n.dead&&n.t!=='dog'&&
+        (!building||typeof bldAt!=='function'||bldAt((typeof pp==='function'?pp(n)[0]:n.x),(typeof pp==='function'?pp(n)[1]:n.z))===building)&&
+        Math.hypot((typeof pp==='function'?pp(n)[0]:n.x)-pl.x,(typeof pp==='function'?pp(n)[1]:n.z)-pl.z)<(mode==='asalto'?9:5)).map(n=>n.n):[];
+    const workers=nearby;
+    if(mode==='asalto'&&!workers.length)return{ok:false,msg:'No hay nadie presente. Puedes entrar y robar sin confrontación.'};
+    const powered=typeof INFRA==='undefined'||!INFRA._inited||INFRA.getBuildingPowerState(biz.bId||biz.id,biz.dist).hasPower;
+    const camera=!!(powered&&typeof BLK!=='undefined'&&!BLK&&typeof tm!=='undefined'&&typeof camOff!=='undefined'&&tm>=camOff&&biz.equipment?.camaras?.durability>20);
+    const alarm=!!(powered&&biz.equipment?.alarma?.durability>20);
+    let cash=0,units=0;
+    if(area==='caja_fuerte'){cash=Math.min(biz.safeCash||0,Math.max(25,Math.round((biz.safeCash||0)*.6)));biz.safeCash-=cash}
+    else if(area==='trastienda'){units=Math.min(biz.invStored||0,4);biz.invStored-=units}
+    else if(area==='vitrina'){units=Math.min(biz.invDisplayed||0,3);biz.invDisplayed-=units}
+    else{cash=Math.min(biz.cash||0,Math.max(20,Math.round((biz.cash||0)*.4)));biz.cash-=cash}
+    if(!cash&&!units)return{ok:false,msg:'No queda botín en este lugar.'};
+    const value=cash+units*(BIZ_CATALOG[biz.type]?.basePrice||12);
+    S.st=S.st||{};S.st[key]=S.d;S.e=Math.max(0,S.e-(mode==='asalto'?18:10));
+    if(cash){S.m+=cash;if(typeof markIllicitCash==='function')markIllicitCash(cash,`Robo en ${biz.name}`)}
+    if(units)this.registerStolenItem(`Mercancía de ${biz.name} (${units} uds)`,biz.id,biz.owner,value,false);
+    const evidence=[];
+    if(camera&&!S.mask)evidence.push({desc:`Cámara de ${biz.name}`,pointsTo:'Jugador',strength:48});
+    if(workers.length&&!S.mask)evidence.push({desc:`Identificación de ${workers[0]}`,pointsTo:'Jugador',strength:45});
+    const immediate=mode==='asalto'||workers.length>0||alarm;
+    const incident={d:S.d,bizId:biz.id,owner:biz.owner,realCulprit:'Jugador',loss:value,witnesses:workers,evidence,immediate,discovered:immediate};
+    const c=this.ensure();c.pendingBusinessThefts=c.pendingBusinessThefts||[];c.pendingBusinessThefts.push(incident);
+    biz.invDamaged=(biz.invDamaged||0)+units;
+    if(immediate)this.discoverBusinessTheft(incident);
+    if(workers.length&&typeof robberyWitnesses==='function'&&typeof pl!=='undefined'){
+      robberyWitnesses({x:pl.x,z:pl.z,loot:value,cameraOn:camera,placeId:biz.bId,
+        placeName:biz.name,sellerName:biz.owner,witnessNames:workers,theftKind:mode});
+      if(typeof addCrime==='function')addCrime(2,`${mode==='asalto'?'Asalto':'Hurto de mercancía'} en ${biz.name}`,
+        Math.max(55,Math.round(value*.8)),true);
+    }
+    if(typeof ECO!=='undefined')ECO.addHeat(biz.dist,immediate?8:2);
+    if(typeof H==='function')H('c',mode==='asalto'?8:4);
+    save();
+    return{ok:true,cash,units,detected:immediate,identified:evidence.some(e=>e.pointsTo==='Jugador'),msg:`Te llevaste ${cash?'$'+cash:''}${cash&&units?' y ':''}${units?units+' unidades de mercancía':''} de ${biz.name}.${workers.length?' ¡Te vieron! El personal entró en pánico y llamó a la policía.':immediate?' La alarma avisó del robo.':' Nadie advirtió el hecho por ahora.'}`};
+  },
+
+  discoverBusinessTheft(incident){
+    if(incident.reported)return;
+    incident.discovered=true;incident.reported=true;
+    const biz=typeof BIZ_ECO!=='undefined'?BIZ_ECO.ensure().businesses[incident.bizId]:null;
+    if(!biz)return;
+    this.openCase({cat:'establecimiento',title:`Robo en ${biz.name}`,victim:biz.owner,bizId:biz.id,
+      realCulprit:incident.realCulprit||'',reportedBy:incident.witnesses[0]||biz.owner,witnesses:incident.witnesses,
+      evidence:incident.evidence,suspects:incident.evidence.filter(e=>e.pointsTo).map(e=>e.pointsTo),lossValue:incident.loss});
+    if(typeof LIFE!=='undefined'){
+      LIFE.createPost(biz.owner,'estado',`Descubrí un robo en ${biz.name}. Faltan bienes por $${incident.loss}.`,'#dc2626','#SeguridadCero');
+      LIFE.addMemory('robo',[biz.owner],`Robo de $${incident.loss} en ${biz.name}.`,4,-70,[biz.owner,...incident.witnesses]);
+    }
+    biz.rep=Math.max(15,biz.rep-3);
+  },
+
   // ---------- Procedencia y Trazabilidad de Objetos Robados ----------
   registerStolenItem(name,originBizId,ownerName,value,reported){
     const c=this.ensure();
@@ -95,6 +168,7 @@ const CRIM={
     const pay=Math.max(4,Math.round(it.value*factor));
     it.sold=true;
     S.m+=pay;
+    if(typeof markIllicitCash==='function')markIllicitCash(pay,`Venta de ${it.name} robado`);
     if(it.reported&&Math.random()<.35){
       this.addEvidenceToOrigin(it.originBizId,`Venta de mercancía denunciada (${it.name}) rastreada en empeño`,'Jugador',35);
     }
@@ -232,7 +306,6 @@ const CRIM={
     biz.cash-=stealCash;
     const unitVal=Math.round((BIZ_CATALOG[biz.type]?.basePrice||12));
     const totalLoss=stealUnits*unitVal+stealCash;
-    biz.rep=Math.max(15,biz.rep-3);
     if(typeof ECO!=='undefined')ECO.addHeat(biz.dist,sec.camWorking?5:10);
 
     // Registrar procedencia de mercancía robada
@@ -261,8 +334,9 @@ const CRIM={
 
     // Descubrimiento del faltante por el comerciante + mejora posterior de seguridad
     const discoveredMissing=stealUnits>0||stealCash>0;
+    const noticedNow=witnesses.length>0||sec.camWorking||sec.alarmWorking;
     let securityUpgraded=false;
-    if(discoveredMissing){
+    if(discoveredMissing&&noticedNow){
       biz.invDamaged=(biz.invDamaged||0)+1;
       // El negocio refuerza seguridad si tiene fondos y le faltan cámaras o alarma
       if(!biz.equipment.camaras&&biz.cash>=150){
@@ -279,7 +353,7 @@ const CRIM={
     }
 
     // Abrir investigación si fue denunciado por dueño o testigo
-    const reported=o.report!==false&&(witnesses.length>0||discoveredMissing);
+    const reported=o.report!==false&&noticedNow;
     let policeCase=null;
     if(reported){
       policeCase=this.openCase({
@@ -297,12 +371,17 @@ const CRIM={
     }
 
     // Consecuencias sociales y digitales (sin filtrar al culpable si no hay pruebas!)
-    if(typeof LIFE!=='undefined'){
+    if(typeof LIFE!=='undefined'&&noticedNow){
       const pubText=witnesses.length
         ?`⚠️ ¡Robaron en ${biz.name}! ${witnesses[0]} vio el movimiento y ya se puso la denuncia.`
         :`⚠️ Hoy descubrimos faltantes de inventario en ${biz.name} (-$${totalLoss}). ¡Hay que reforzar seguridad!`;
       LIFE.createPost(biz.owner==='Jugador'?'Vecina Carmen':biz.owner,'estado',pubText,'#dc2626','#SeguridadCero');
       LIFE.addMemory('robo',[biz.owner,thiefName],`Robo de $${totalLoss} en ${biz.name}.`,4,-70,[biz.owner,...witnesses]);
+    }
+    if(!noticedNow&&o.report!==false){
+      c.pendingBusinessThefts=c.pendingBusinessThefts||[];
+      c.pendingBusinessThefts.push({d:S.d,bizId:biz.id,owner:biz.owner,realCulprit:thiefName,
+        loss:totalLoss,witnesses:[],evidence:[],discovered:false,reported:false});
     }
     save();
     return{ok:true,stealUnits,stealCash,totalLoss,discoveredMissing,securityUpgraded,stolenItem,policeCase};
@@ -512,6 +591,10 @@ const CRIM={
     const c=this.ensure();
     if(c.lastDailyD===S.d)return;
     c.lastDailyD=S.d;
+
+    (c.pendingBusinessThefts||[]).forEach(incident=>{
+      if(!incident.discovered&&incident.d<S.d)this.discoverBusinessTheft(incident);
+    });
 
     // 1. Avanzar investigaciones policiales abiertas con base en evidencias reales
     this.advanceInvestigations();

@@ -86,6 +86,7 @@ const LIFE={
     if(!l.rep)l.rep={barrio:0,trabajo:0,comercio:0,amigos:0,digital:0};
     if(!Array.isArray(l.following))l.following=[];
     if(!Array.isArray(l.blocked))l.blocked=[];
+    if(!l.clinics)l.clinics={};
     if(!l.inited)this.initWorld();
     return l;
   },
@@ -312,6 +313,26 @@ const LIFE={
     return rec;
   },
 
+  reserveClinicSlot(name,clinicId,severity=0){
+    const l=this.ensure(),id=clinicId||'clinica';
+    const clinic=l.clinics[id]||(l.clinics[id]={day:S.d||1,served:[],queue:[]});
+    if(clinic.day!==(S.d||1)){
+      clinic.day=S.d||1;clinic.served=[];
+      clinic.queue=clinic.queue.filter(q=>(S.d||1)-q.sinceD<=2)
+        .sort((a,b)=>b.severity-a.severity||a.sinceD-b.sinceD);
+    }
+    if(clinic.served.includes(name))return{ok:true,alreadyServed:true};
+    let entry=clinic.queue.find(q=>q.name===name);
+    if(!entry){entry={name,severity:Math.max(0,severity||0),sinceD:S.d||1};clinic.queue.push(entry)}
+    else entry.severity=Math.max(entry.severity,severity||0);
+    clinic.queue.sort((a,b)=>b.severity-a.severity||a.sinceD-b.sinceD);
+    const capacity=id==='clinica'?6:3;
+    if(clinic.served.length>=capacity||clinic.queue[0]!==entry)
+      return{ok:false,position:clinic.queue.indexOf(entry)+1,capacity};
+    clinic.queue.shift();clinic.served.push(name);
+    return{ok:true,capacity};
+  },
+
   economicCosts(npc){
     const dependent=npc&&npc.t==='kid';
     const person=dependent?10:14;
@@ -509,8 +530,9 @@ const LIFE={
     const buildings=typeof B!=='undefined'?B.filter(b=>b&&b.int&&(typeof bldClosed!=='function'||!bldClosed(b))):[];
     const candidates=buildings.filter(b=>typeof distAt!=='function'||distAt(b.x,b.z)===district);
     candidates.sort((a,b)=>Math.hypot(a.x-pos[0],a.z-pos[1])-Math.hypot(b.x-pos[0],b.z-pos[1]));
+    const workers=(typeof NP!=='undefined'?NP:[]).concat(typeof AM!=='undefined'?AM:[]);
     const uncovered=candidates.flatMap(b=>(b.int.st||[]).filter(s=>s.seller&&['counter','desk','grille','pump'].includes(s.k)&&typeof sellerHere==='function'&&!sellerHere(s.seller,s.x,s.z)&&!bldClosed(b)).map(s=>({b,s})))
-      .find(({s})=>!this.liveNpcs().some(worker=>{const g=worker.L&&worker.L.gl;return worker.vis&&g&&g.act==='work'&&g.tx&&g.tx.coverSeller===s.seller}));
+      .find(({s})=>!workers.some(worker=>{const g=worker.L&&worker.L.gl;return worker.vis&&g&&g.act==='work'&&g.tx&&g.tx.coverSeller===s.seller}));
     if(uncovered){
       const {b,s}=uncovered;
       const side=b.int.entrySide||'north',horizontal=side==='north'||side==='south',offset=(horizontal?s.d:s.w)/2+.45;
@@ -531,8 +553,10 @@ const LIFE={
 
   finishEconomicShift(name,amount){
     const rec=this.economicRecord(name),npc=this.liveNpc(name);
+    const debtPayment=Math.min(rec.medicalDebt||0,Math.floor(Math.max(0,amount)*.3));
+    rec.medicalDebt=Math.max(0,(rec.medicalDebt||0)-debtPayment);
     if(npc){
-      npc.L.m=Math.max(0,(npc.L.m||0)+amount);
+      npc.L.m=Math.max(0,(npc.L.m||0)+amount-debtPayment);
       npc.L.e=Math.max(0,npc.L.e-10);
       npc.L.fun=Math.max(0,npc.L.fun-8);
       npc.L.social=Math.max(0,npc.L.social-4);

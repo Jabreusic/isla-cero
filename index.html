@@ -1,8 +1,8 @@
 <!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>ISLA CERO</title>
-<link rel="stylesheet" href="css/styles.css?v=69">
+<link rel="stylesheet" href="css/styles.css?v=70">
 </head><body>
 <canvas id="cv"></canvas>
-<div id="hud"><div id="r1"><span id="mo"></span><span id="ti"></span><span id="de"></span></div>
+<div id="hud"><div id="r1"><span id="mo"></span><span id="ti"></span><span id="de"></span><span id="debt" hidden></span></div>
 <div id="bars"><div id="needsGauge" role="group" aria-label="Hambre 75%, sed 100%"><div id="needHunger" class="need-half hunger" title="Hambre"><span aria-hidden="true">🍗</span><div class="need-reading"><small class="vital-trend" id="trendHunger" aria-hidden="true">·</small></div></div><div id="needThirst" class="need-half thirst" title="Sed"><span aria-hidden="true">💧</span><div class="need-reading"><small class="vital-trend" id="trendThirst" aria-hidden="true">·</small></div></div></div><div id="s2"><span>⚡ Energía</span><i><b id="b2" style="background:linear-gradient(90deg,#d97706,#facc15)"></b></i></div><div id="s3"><span>🧼 Higiene</span><i><b id="b3" style="background:linear-gradient(90deg,#0284c7,#38bdf8)"></b></i></div><div id="s4"><span>❤️ Salud</span><i><b id="b4" style="background:linear-gradient(90deg,#059669,#34d399)"></b></i></div><div id="illnessStatus" hidden role="status" aria-live="polite"><span>🤒 Enfermedad</span><b id="illSeverity"></b></div></div><button id="hudTopPeek" class="hud-peek" type="button" aria-label="Mostrar HUD superior durante unos segundos" title="Mostrar información superior">⌄</button><button id="hudNeedsPeek" class="hud-peek" type="button" aria-label="Mostrar necesidades durante unos segundos" title="Mostrar necesidades">›</button></div>
 <div id="ob" hidden></div>
 <div id="npcPerception" hidden aria-live="polite"><span id="npcPerceptionEye">🙈</span><span id="npcPerceptionCam">📷</span></div>
@@ -21,7 +21,7 @@
 <script src="js/05-city.js?v=48"></script>
 <script src="js/06-ui.js?v=88"></script>
 <script src="js/07-render.js?v=73"></script>
-<script src="js/08-main.js?v=79"></script>
+<script src="js/08-main.js?v=80"></script>
 <script src="js/09-missions.js?v=47"></script>
 <script src="js/10-huella.js?v=51"></script>
 <script src="js/11-eco.js?v=47"></script>
@@ -30,7 +30,7 @@
 <script src="js/14-life-craft.js?v=52"></script>
 <script src="js/15-nightlife-env.js?v=49"></script>
 <script src="js/16-education.js?v=48"></script>
-<script src="js/17-life-network.js?v=56"></script>
+<script src="js/17-life-network.js?v=57"></script>
 <script src="js/18-business-ecosystem.js?v=49"></script>
 <script src="js/19-criminal-ecosystem.js?v=47"></script>
 <script src="js/20-home-system.js?v=48"></script>
@@ -39,10 +39,10 @@
 <script src="js/23-audio-world.js?v=51"></script>
 <script src="js/24-npc-coherence.js?v=47"></script>
 <script src="js/25-combat-weapons.js?v=47"></script>
-<script src="js/26-physical-life.js?v=53"></script>
-<script src="js/27-spatial-director.js?v=55"></script>
+<script src="js/26-physical-life.js?v=54"></script>
+<script src="js/27-spatial-director.js?v=56"></script>
 <script src="js/28-world-expansion.js?v=48"></script>
-<script src="js/29-expansion-life.js?v=54"></script>
+<script src="js/29-expansion-life.js?v=55"></script>
 <script src="js/30-infra-economy.js?v=47"></script>
 <script src="js/31-objects-3d.js?v=48"></script>
 <script src="js/32-npc-mind.js?v=57"></script>

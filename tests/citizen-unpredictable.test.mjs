@@ -201,3 +201,93 @@ test('137: empleo y vivienda de una persona avanzan juntos sin ingreso artificia
   assert.ok(snapshots.every(x => Number.isFinite(x.cash) && x.cash >= 0));
   t.diagnostic(JSON.stringify(snapshots));
 });
+
+test('124: un cliente espera cuando se agota la atención y vuelve a comprar al día siguiente', () => {
+  const npc = { n: 'Cliente paciente', x: 0, z: 0, L: { m: 100, h: 10, thirst: 80, hp: 90 } };
+  const S = { d: 1, m: 0, grid: {}, biz: { type: '' }, bizEco: { inited: 0, businesses: {},
+    npcNeeds: {}, suppliers: {}, brands: {}, vacantLots: [], history: [] } };
+  const context = createContext({ S, NP: [npc], AM: [], PM: 1, BLK: false, DINFO: {},
+    distAt: () => 'barrio', hasPower: () => true, save() {}, msg() {}, H() {} });
+  runInContext(businessSource, context);
+  const eco = runInContext('BIZ_ECO', context);
+  eco.ensure();
+  const shop = S.bizEco.businesses.wb_rosa;
+  Object.values(S.bizEco.businesses).forEach(b => { if (b !== shop) b.status = 'closed'; });
+  shop.employees = [];
+  shop._servedToday = 6;
+  const chosen = eco.chooseBusinessForNeed(npc.n, 'alimentos', 'barrio', npc.L.m);
+  assert.equal(eco.executeNpcPurchase(npc.n, 'alimentos', chosen).reason, 'saturado_personal');
+  assert.equal(shop.queue[0].name, npc.n);
+  S.d = 2;
+  eco.dailyTick();
+  assert.equal(shop.queue.length, 0);
+  assert.ok(shop.stats.customersServed > 0);
+});
+
+test('137 y 139: una trabajadora y su barrio avanzan 90 días con capital inicial finito', t => {
+  const home = { buildingId: 'casa_barrio', floorId: 'cuarto_p2', name: 'Cuarto', district: 'barrio' };
+  const worker = { n: 'Trabajadora del barrio', x: 0, z: 0, vis: 1,
+    settlement: { home }, L: { m: 15, h: 70, thirst: 70, hp: 90, e: 80 } };
+  const neighbors = Array.from({ length: 45 }, (_, i) => ({ n: `Cliente ${i}`, x: 0, z: 0,
+    L: { m: 450, h: 60, thirst: 65, hp: 90, e: 80 } }));
+  const owners = ['Doña Rosa', 'Tito, colmadero', 'Chef Marcos', 'Don Ernesto',
+    'Ing. Valdés', 'Chino, mecánico', 'Maestro Tito', 'Doña Milagros', 'Doña Elsa, cajera']
+    .map(n => ({ n, x: 0, z: 0, L: { m: 80, h: 65, thirst: 65, hp: 90, e: 80 } }));
+  const S = { d: 1, t: 720, m: 0, met: {}, rel: {}, social: { allies: [], enemies: [], partner: '' },
+    life: { inited: 1, profiles: {}, knowledge: {}, rels: {}, memories: [], posts: [],
+      newsPortal: [], chats: {}, rumors: [], rep: {}, following: [], blocked: [] },
+    grid: {}, biz: { type: '' }, bizEco: { inited: 0, businesses: {}, npcNeeds: {},
+      suppliers: {}, brands: {}, vacantLots: [], history: [] } };
+  const math = Object.create(Math); math.random = () => .9;
+  const context = createContext({ S, NP: [worker, ...neighbors, ...owners], AM: [], Math: math,
+    PM: 1, BLK: false, DINFO: { barrio: { n: 'Barrio Sur' } }, pp: n => [n.x, n.z],
+    clamp: (v, a, b) => Math.max(a, Math.min(b, v)), distAt: () => 'barrio',
+    hasPower: () => true, save() {}, msg() {}, H() {} });
+  runInContext(businessSource, context);
+  runInContext(lifeSource, context);
+  const eco = runInContext('BIZ_ECO', context), life = runInContext('LIFE', context);
+  eco.ensure();
+  const rosa = S.bizEco.businesses.wb_rosa;
+  rosa.employees.push({ name: worker.n, role: 'dependiente', wage: 16, exp: 10,
+    productivity: 1, morale: 80, absentToday: 0 });
+  rosa.cash = -300; rosa.consecutiveLossDays = 3;
+  const snapshots = [];
+  for (let day = 1; day <= 90; day++) {
+    S.d = day;
+    eco.dailyTick();
+    life.economicTick(true);
+    if ([1, 4, 10, 20, 30, 60, 90].includes(day)) snapshots.push({ day, cash: worker.L.m,
+      housing: life.economicRecord(worker.n).housingStatus || 'alojado',
+      work: eco.laborRecord(worker.n).status,
+      employer: eco.laborRecord(worker.n).businessId,
+      openShops: Object.values(S.bizEco.businesses).filter(b => b.status === 'open').length });
+  }
+  assert.equal(snapshots.length, 7);
+  assert.equal(snapshots[4].housing, 'alojado');
+  assert.equal(snapshots[4].work, 'employed');
+  assert.ok(snapshots[4].cash > snapshots[0].cash);
+  t.diagnostic(JSON.stringify(snapshots));
+});
+
+test('127 y 138: las ganancias de un comercio NPC circulan hacia su propietaria', () => {
+  const owner = { n: 'Doña Rosa', x: 0, z: 0, L: { m: 0, h: 100, thirst: 100, hp: 100 } };
+  const buyers = Array.from({ length: 24 }, (_, i) => ({ n: `Comprador ${i}`, x: 0, z: 0,
+    L: { m: 100, h: 25, thirst: 90, hp: 100 } }));
+  const S = { d: 2, m: 0, grid: {}, biz: { type: '' }, bizEco: { inited: 0, businesses: {},
+    npcNeeds: {}, suppliers: {}, brands: {}, vacantLots: [], history: [] } };
+  const math = Object.create(Math); math.random = () => .9;
+  const context = createContext({ S, NP: [owner, ...buyers], AM: [], PM: 1, BLK: false,
+    DINFO: {}, Math: math, distAt: () => 'barrio', hasPower: () => true,
+    save() {}, msg() {}, H() {} });
+  runInContext(businessSource, context);
+  const eco = runInContext('BIZ_ECO', context);
+  eco.ensure();
+  Object.values(S.bizEco.businesses).forEach(b => { if (b.id !== 'wb_rosa') b.status = 'closed'; });
+  S.bizEco.npcNeeds[owner.n] = { alimentos: 0, bebidas: 0, comida_prep: 0, agua: 0,
+    higiene: 0, materiales: 0, reparacion_tech: 0, auto_serv: 0, farmacia: 0, ropa: 0,
+    budget: 0, dist: 'barrio' };
+  eco.dailyTick();
+  const shop = S.bizEco.businesses.wb_rosa;
+  assert.ok(shop.register.ledger[0].draw > 0);
+  assert.ok(owner.L.m >= shop.register.ledger[0].draw);
+});

@@ -675,11 +675,18 @@ const PHYS={
     o.status='entregado';
     ph.deliveriesDone.push(o.id);
     if(o.kind==='appliance'||o.kind==='furniture'){
-      if(typeof HOME!=='undefined'&&S.homeSys){
-        S.homeSys.storage=S.homeSys.storage||[];
-        S.homeSys.storage.push({id:o.itemId,boughtDay:S.d||1,fromOrder:o.id});
+      const homeItemId=({smart_tv:'tv_smart',aire_acondicionado:'aire_ac',sofa_sala:'sofa'})[o.itemId]||o.itemId;
+      if(typeof HOME!=='undefined'){
+        const home=HOME.ensure(),prop=home.props[o.destProp];
+        const placed=prop&&['owner','tenant'].includes(prop.role)
+          ?HOME.autoPlaceItem(o.destProp,homeItemId):null;
+        if(!placed?.ok)home.storage.push({itemId:homeItemId,propId:o.destProp,boughtD:S.d||1,fromOrder:o.id});
       }
-      if(S.appliances&&o.kind==='appliance')S.appliances[o.itemId]=1;
+      if(o.kind==='appliance'){
+        S.appliances=S.appliances||{};
+        const legacyId=({tv_smart:'tv',aire_ac:'ac',abanico_pedestal:'ventilador'})[homeItemId]||homeItemId;
+        S.appliances[legacyId]=1;
+      }
     }else{
       (o.items||[o.itemId]).forEach(id=>{if(ITEMS[id])S.inv.push(id)});
     }
@@ -711,8 +718,12 @@ const PHYS={
     if(op==='depositar'){
       if(amt>500)return {ok:false,msg:'El cajero admite hasta $500 por depósito. Para montos mayores acude a ventanilla y declara su procedencia.'};
       if(amt<=0||S.m<amt)return {ok:false,msg:'Efectivo insuficiente para depositar.'};
+      if(typeof reviewCashDeposit==='function'){
+        const review=reviewCashDeposit(amt);if(review)return {ok:false,msg:review};
+      }
       S.m-=amt;
       S.banks[bk]=bal+amt;
+      if(typeof recordCashDeposit==='function')recordCashDeposit(amt);
       atm.cashReserve=Math.min(atm.maxReserve,atm.cashReserve+amt);
       if(typeof syncBankTotal==='function')syncBankTotal();
       atm.history.unshift({d:S.d||1,op:'dep',amt});
@@ -781,6 +792,8 @@ const PHYS={
         stolenValue:0
       });
     }
+    if(typeof robberyWitnesses==='function')robberyWitnesses({x:atm.x,z:atm.z,loot:0,cameraOn:!!atm.hasInkProtection,
+      placeId:atm.id,placeName:atm.name,sellerName:''});
 
     // Protección de tinta de seguridad (solo en cajeros configurados con hasInkProtection)
     if(atm.hasInkProtection&&!hasProtection){
@@ -805,6 +818,7 @@ const PHYS={
       const stolen=Math.min(atm.cashReserve,Math.round(110+Math.random()*180));
       atm.cashReserve-=stolen;
       S.m+=stolen;
+      if(typeof markIllicitCash==='function')markIllicitCash(stolen,`Robo en ${atm.name}`);
       if(typeof H==='function'){H('c',8);H('p',-10)}
       return {ok:true,inkTriggered:false,usableCash:stolen,msg:`💰 Lograste extraer $${stolen} del ${atm.name} (reserva restante: $${atm.cashReserve}). Alarma activada y caso policial abierto.`};
     }
@@ -884,7 +898,7 @@ const PHYS={
   // PERSONALIZACIÓN DE HOGAR, POSICIONAMIENTO 3D DE MUEBLES Y HUD INTELIGENTE RDR2
   // =========================================================================
   decorMode:{active:false,propId:'casa_barrio',itemId:'',itemName:'',kind:'appliance',color:'#38bdf8',w:1.1,d:0.8,h:1.0},
-  hudState:{mode:'smart',wakeMo:5,wakeLoc:5,wakeVitals:5,wakeOb:5,lastM:-1,lastHp:-1,lastH:-1,lastE:-1,lastY:-1,lastThirst:-1,lastIll:'',lastDist:'',lastInBld:'',lastWanted:0},
+  hudState:{mode:'smart',wakeMo:5,wakeLoc:5,wakeVitals:5,wakeOb:5,lastM:-1,lastDebt:-1,lastHp:-1,lastH:-1,lastE:-1,lastY:-1,lastThirst:-1,lastIll:'',lastDist:'',lastInBld:'',lastWanted:0},
 
   wakeHud(sec){
     const until=(typeof tm==='number'?tm:0)+(sec||4.5);
@@ -932,7 +946,8 @@ const PHYS={
     const inB=(typeof inBld!=='undefined'&&inBld&&inBld.int)?inBld.int.id:'';
     const dNow=typeof curDist==='string'?curDist:'';
     // Cada micro-HUD despierta independientemente solo cuando su dato cambia
-    if(S.m!==st.lastM){st.lastM=S.m;st.wakeMo=Math.max(st.wakeMo,now+4.2)}
+    const currentDebt=this.totalDebt();
+    if(S.m!==st.lastM||currentDebt!==st.lastDebt){st.lastM=S.m;st.lastDebt=currentDebt;st.wakeMo=Math.max(st.wakeMo,now+4.2)}
     if(dNow!==st.lastDist||inB!==st.lastInBld||(S.wanted||0)!==st.lastWanted){
       st.lastDist=dNow;st.lastInBld=inB;st.lastWanted=S.wanted||0;
       st.wakeLoc=Math.max(st.wakeLoc,now+4.5);st.wakeOb=Math.max(st.wakeOb,now+4.5);

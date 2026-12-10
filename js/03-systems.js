@@ -27,6 +27,10 @@ function treatBotica(field,val,cost,txt){const c=p(cost);
 function treatClinic(){const hasIns=S.ins>=S.d,base=hasIns?8:p(55+(BLK?15:0));
   ensureMedical();
   if(!Object.keys(S.medical.ailments).length&&S.hp>=95)return 'Dra. Salcedo: «Está sano. Pero igual le cobro $15 si quiere una constancia.»';
+  if(typeof LIFE!=='undefined'){
+    const slot=LIFE.reserveClinicSlot('Jugador','clinica',100-S.hp+(S.inj?25:0));
+    if(!slot.ok)return `La clínica está llena. Tu turno figura en la cola (${slot.position}). Vuelve el próximo día.`;
+  }
   let payNote='';if(S.m>=base){S.m-=base;payNote=`Pagaste $${base}.`}else{S.medBill+=base;payNote=`Sin efectivo: $${base} sumados a tu factura médica (total $${S.medBill}).`}
   const summary=medAilmentSummary();
   S.medical.ailments={};syncLegacyMedical();S.hp=100;S.e=Math.max(S.e,75);
@@ -77,13 +81,86 @@ function pawnDlg(){const t=pawnTier(),pct=[0,.55,.75,.95][t],tName=['','Novato (
   showStorefront('Casa de Empeño El Gato',`Nivel ${t} · ${Math.round(pct*100)}% del valor · Calle ${Math.round(S.hon.c)}. Compra equipo y vende artículos según tu reputación.`,o.o())}
 const CAM_IDS=['banco','consorcio','cafe','hotel','clinica','comisaria','gas2','casino','ayuntamiento'];
 function camActive(bId){const ub=UBOX.find(u=>u.bId===bId),dynCam=!!(S.eco&&S.eco.bizSec&&S.eco.bizSec[bId]&&S.eco.bizSec[bId].cam);return (CAM_IDS.includes(bId)||dynCam)&&!BLK&&tm>=camOff&&!(ub&&ub.cutUntil>tm)}
+function robberyWitnesses(incident){
+  if(typeof AM==='undefined'||typeof NP==='undefined')return[];
+  const now=(S.d||1)*1440+(S.t||0),until=now+90;
+  const place=incident.placeName||'un cajero automático';
+  const shoplifting=incident.theftKind==='sigilo';
+  const witnesses=NP.concat(AM).filter(o=>o&&o.vis&&o.t!=='dog'&&o.L&&
+    (!Array.isArray(incident.witnessNames)||incident.witnessNames.includes(o.n))&&
+    Math.hypot(pp(o)[0]-incident.x,pp(o)[1]-incident.z)<=11);
+  for(const o of witnesses){
+    const staff=o.n===incident.sellerName;
+    const mind=typeof NPC_MIND!=='undefined'?NPC_MIND.getMind(o.n,o):null;
+    if(mind){
+      mind.crimeFear=Math.max(mind.crimeFear||0,staff?90:65);
+      mind.crimeFearDay=S.d;
+      mind.crimeFearUntil=until;
+      mind.lastRobbery={day:S.d,placeId:incident.placeId||'',placeName:place,loot:incident.loot||0};
+      NPC_MIND.recordPlayerAction(o.n,o,{action:shoplifting?'hurto_local':'asalto_local',effect:'damage',target:o.n,
+        direct:staff,witnessed:true,cameraRelevant:incident.cameraOn,
+        detail:`Presencié ${shoplifting?'el hurto en':'el asalto a'} ${place} y vi al agresor.`,amount:incident.loot||0});
+    }
+    if(typeof LIFE!=='undefined'){
+      LIFE.addMemory(shoplifting?'hurto_local':'asalto_local',[o.n,'Jugador'],`${o.n} presenció ${shoplifting?'el hurto en':'el asalto a'} ${place}.`,5,-85,[o.n]);
+      if(typeof LIFE.adjustRel==='function')LIFE.adjustRel(o.n,'Jugador',{trust:staff?-25:-15,aff:-12});
+    }
+    o.crimeFearUntil=until;
+    const p=pp(o),awayX=p[0]>=incident.x?1:-1,awayZ=p[1]>=incident.z?1:-1;
+    o.crimeSafeX=Math.max(-100,Math.min(130,p[0]+awayX*8));
+    o.crimeSafeZ=Math.max(-165,Math.min(125,p[1]+awayZ*9));
+    o.sp=Math.max(o.sp||1.4,2.8);
+    if(typeof goal==='function')goal(o,o.crimeSafeX,o.crimeSafeZ,'flee_robbery');
+    if(typeof anm==='function')anm(o,'panic',4);
+    if(typeof shout==='function')shout(o,shoplifting?`¡Están robando en ${place}! ¡Llamen a la policía!`:staff?`¡Atraco en ${place}! ¡Llamen a la policía!`:'¡Corran, están asaltando! ¡Policía!',3);
+  }
+  S.robberyIncidents=S.robberyIncidents||[];
+  S.robberyIncidents.push({day:S.d,until,x:incident.x,z:incident.z,placeId:incident.placeId||'',placeName:place,
+    witnesses:witnesses.map(o=>o.n),cameraOn:!!incident.cameraOn,loot:incident.loot||0});
+  S.robberyIncidents=S.robberyIncidents.slice(-8);
+  return witnesses;
+}
+function bankRobberyWitnesses(incident){return robberyWitnesses({...incident,placeId:'banco',placeName:'Banco de Cero',sellerName:'Rubén, cajero'})}
+function bankWitnessTick(){
+  if(typeof AM==='undefined'||typeof NP==='undefined')return;
+  if(S.bankIncident){S.robberyIncidents=S.robberyIncidents||[];S.robberyIncidents.push({...S.bankIncident,x:15,z:-89});S.bankIncident=null}
+  if(!S.robberyIncidents?.length)return;
+  const now=(S.d||1)*1440+(S.t||0),people=NP.concat(AM);
+  for(const incident of S.robberyIncidents){
+    for(const name of incident.witnesses||[]){
+      const o=people.find(n=>n.n===name);
+      if(!o||!o.L)continue;
+      const mind=typeof NPC_MIND!=='undefined'?NPC_MIND.getMind(o.n,o):null;
+      const until=Number(mind?.crimeFearUntil||mind?.bankFearUntil||o.crimeFearUntil||o.bankFearUntil||0);
+      if(!until)continue;
+      if(now>=until){
+        o.crimeFearUntil=0;o.bankFearUntil=0;
+        if(mind){mind.crimeFearUntil=0;mind.bankFearUntil=0;mind.crimeFear=Math.max(20,Math.round((mind.crimeFear||mind.bankFear||0)*.5))}
+        if(['flee_robbery','flee_bank'].includes(o.L.gl?.act)&&typeof done==='function')done(o);
+        o.sp=o.clerk?1.55:1.4;
+        continue;
+      }
+      o.crimeFearUntil=until;
+      if(o.vis&&!['flee_robbery','flee_bank'].includes(o.L.gl?.act)&&typeof goal==='function')
+        goal(o,o.crimeSafeX||o.bankSafeX||(incident.x||15)+8,o.crimeSafeZ||o.bankSafeZ||(incident.z??-89)+9,'flee_robbery');
+    }
+  }
+  S.robberyIncidents=S.robberyIncidents.filter(incident=>now<incident.until);
+}
+function bankFearDaily(){
+  for(const mind of Object.values(S.npcMind?.agents||{})){
+    if(!mind.crimeFear&&!mind.bankFear)continue;
+    const elapsed=Math.max(0,(S.d||1)-(mind.crimeFearDay||mind.bankFearDay||mind.lastRobbery?.day||mind.bankRobberyDay||S.d));
+    if(elapsed){mind.crimeFear=Math.max(0,(mind.crimeFear||mind.bankFear||0)-elapsed*8);mind.crimeFearDay=S.d}
+  }
+}
 function pickpocket(n){if(S.e<10)return 'Estás demasiado cansado para meter la mano sin temblar.';
   if(!n.pkt||(n.pkt.cash<=0&&!n.pkt.items.length))return `Tanteas con disimulo: ${n.n} ya no lleva nada de valor en los bolsillos.`;
   S.e=Math.max(0,S.e-8);const d=distAt(pl.x,pl.z);
   const ch=clamp(.58+(S.mask?.08:0)+(S.hon.c>=15?.08:0)-(d==='ciudad'?.1:0),.25,.88);
   if(Math.random()<ch){
     if(n.pkt.items.length&&Math.random()<.65){const itId=n.pkt.items[0],err=addItem(itId);if(!err){n.pkt.items.shift();H('c',3);H('g',-2);if(typeof NPC_MIND!=='undefined')NPC_MIND.recordPlayerAction(n.n,n,{action:'bolsilleo',effect:'harm',witnessed:false,direct:false,cameraRelevant:false,detail:`No vi cómo me sacaron ${ITEMS[itId].n} del bolsillo.`});return `¡Limpieza total! Le sacaste ${ITEMS[itId].n} del bolsillo a ${n.n} sin que lo note.`}}
-    if(n.pkt.cash>0){const got=Math.min(n.pkt.cash,Math.max(8,Math.round(n.pkt.cash*(.35+Math.random()*.45))));n.pkt.cash-=got;S.m+=got;H('c',3);H('g',-2);if(typeof NPC_MIND!=='undefined')NPC_MIND.recordPlayerAction(n.n,n,{action:'bolsilleo',effect:'harm',witnessed:false,direct:false,cameraRelevant:false,detail:`Me sacaron $${got} del bolsillo sin que me diera cuenta.`});return `¡Mano de seda! Le sacaste $${got} del bolsillo a ${n.n} sin levantar sospechas.`}
+    if(n.pkt.cash>0){const got=Math.min(n.pkt.cash,Math.max(8,Math.round(n.pkt.cash*(.35+Math.random()*.45))));n.pkt.cash-=got;S.m+=got;if(typeof markIllicitCash==='function')markIllicitCash(got,`Bolsilleo a ${n.n}`);H('c',3);H('g',-2);if(typeof NPC_MIND!=='undefined')NPC_MIND.recordPlayerAction(n.n,n,{action:'bolsilleo',effect:'harm',witnessed:false,direct:false,cameraRelevant:false,detail:`Me sacaron $${got} del bolsillo sin que me diera cuenta.`});return `¡Mano de seda! Le sacaste $${got} del bolsillo a ${n.n} sin levantar sospechas.`}
     return 'Tienes los bolsillos o la mochila al tope: no pudiste llevarte el objeto.'}
   shout(n,'¡LADRÓN! ¡Me metió la mano al bolsillo!',3);anm(n,'argue',3);addR(n.n,-20);H('g',-6);H('c',1);
   if(typeof NPC_MIND!=='undefined')NPC_MIND.recordPlayerAction(n.n,n,{action:'bolsilleo',effect:'damage',witnessed:true,direct:true,cameraRelevant:false,detail:S.mask?'Me sorprendieron intentándome sacar el bolsillo, pero no vi bien el rostro.':'Me atraparon claramente intentando sacarme el bolsillo.',amount:1});
@@ -93,10 +170,12 @@ function scamNpc(n){if(S.e<12)return 'Necesitas energía para montar el cuento.'
   if(n._scamD===S.d)return `${n.n} ya desconfía de ti hoy.`;
   n._scamD=S.d;S.e=Math.max(0,S.e-10);adv(15);const d=distAt(pl.x,pl.z);
   const ch=clamp(.52+(S.outfit===2?.15:0)+(S.hon.c>=12?.08:0)-(S.y<30?.2:0),.2,.88);
-  if(Math.random()<ch){const got=Math.max(28,Math.min((n.pkt&&n.pkt.cash)||55,Math.round(30+Math.random()*35)));if(n.pkt)n.pkt.cash=Math.max(0,n.pkt.cash-got);S.m+=got;H('c',4);H('g',-3);addR(n.n,-10);news(`Circula una nueva estafa callejera en ${DINFO[d].n}.`);return `¡Cayó redondo! Le vendiste un «pase VIP del Consorcio» falso a ${n.n} por +$${got}${S.outfit===2?' (tu ropa elegante ayudó)':''}.`}
+  if(Math.random()<ch){const got=Math.max(28,Math.min((n.pkt&&n.pkt.cash)||55,Math.round(30+Math.random()*35)));if(n.pkt)n.pkt.cash=Math.max(0,n.pkt.cash-got);S.m+=got;if(typeof markIllicitCash==='function')markIllicitCash(got,`Estafa a ${n.n}`);H('c',4);H('g',-3);addR(n.n,-10);news(`Circula una nueva estafa callejera en ${DINFO[d].n}.`);return `¡Cayó redondo! Le vendiste un «pase VIP del Consorcio» falso a ${n.n} por +$${got}${S.outfit===2?' (tu ropa elegante ayudó)':''}.`}
   shout(n,'¡Eso es una estafa! ¡Llamen a la policía!',3);anm(n,'argue',3);addR(n.n,-18);H('g',-5);
   addCrime(1,'Estafa callejera',50,d!=='barrio');return `${n.n} olió la mentira al instante y armó escándalo.`}
 function stealShop(bId,itemId,nm){if(S.e<10)return 'Estás agotado para hurtar en sigilo.';
+  const liveBiz=typeof BIZ_ECO!=='undefined'&&typeof CRIM!=='undefined'?Object.values(BIZ_ECO.ensure().businesses).find(b=>b.bId===bId):null;
+  if(liveBiz)return CRIM.playerBusinessTheft(liveBiz.id,'vitrina','sigilo').msg;
   const it=ITEMS[itemId];if(!it)return 'Objeto inválido.';
   if(S.inv.length>=invCap())return `Sin espacio en bolsillos/mochila (${S.inv.length}/${invCap()}).`;
   if(invW()+it.w>maxW()+1e-6)return `Demasiado peso (${invW().toFixed(1)}/${maxW()}kg). Consigue una mochila más grande.`;
@@ -110,14 +189,19 @@ function stealShop(bId,itemId,nm){if(S.e<10)return 'Estás agotado para hurtar e
   H('m',-8);H('g',-4);addCrime(2,`Hurto frustrado en ${nm}`,65,!S.mask||cam);
   return `¡Te cacharon metiendo ${it.n} en la bolsa en ${nm}! ${cam&&!S.mask?'Las cámaras te grabaron de frente.':S.mask?'Al menos llevabas el rostro cubierto.':'Sal rápido antes de que llegue la patrulla.'}`}
 function robShop(bId,nm,maxC){if(S.e<18)return 'Estás demasiado cansado para un asalto.';
+  const liveBiz=typeof BIZ_ECO!=='undefined'&&typeof CRIM!=='undefined'?Object.values(BIZ_ECO.ensure().businesses).find(b=>b.bId===bId):null;
+  if(liveBiz)return CRIM.playerBusinessTheft(liveBiz.id,'mostrador','asalto').msg;
   if(S.st['rob_'+bId]===S.d)return `Ya golpeaste ${nm} hoy. La caja está vacía y la zona caliente.`;
   if(bId==='banco'&&!S.inv.includes('ganzua')&&!S.inv.includes('usb'))return 'El Banco de Cero tiene bóveda blindada: necesitas una Ganzúa o un USB Hackeador Cero-OS (Empeño El Gato).';
   S.st['rob_'+bId]=S.d;S.e=Math.max(0,S.e-18);adv(15);
   const cam=camActive(bId),bs=typeof ECO!=='undefined'?ECO.biz(bId):null,capM=bs?bs.cashCap:1,loot=Math.round(maxC*capM*(.65+Math.random()*.35));
-  S.m+=loot;H('c',8);H('g',-8);H('m',-10);
+  S.m+=loot;if(typeof markIllicitCash==='function')markIllicitCash(loot,`Asalto a ${nm}`);H('c',8);H('g',-8);H('m',-10);
   if(typeof ECO!=='undefined')ECO.onShopCrime(bId,nm,'rob',cam,true);
   const lvl=bId==='banco'?3:2,fine=(bId==='banco'?180:85)-(cam?0:25)+(bs&&bs.alarm?20:0);
   addCrime(lvl,`Asalto a ${nm}`,Math.max(40,fine),true);
+  const target=typeof B!=='undefined'?B.find(b=>b.int?.id===bId):null;
+  const sellerName=target?.int?.st?.find(st=>st.seller)?.seller||'';
+  robberyWitnesses({x:pl.x,z:pl.z,loot,cameraOn:cam,placeId:bId,placeName:nm,sellerName});
   let extra='';if(bId==='banco'&&!addItem('joya'))extra=' Además te llevas una 💎 Joya de caja fuerte.';
   news(`¡ASALTO! Robaron ${nm} en ${DINFO[distAt(pl.x,pl.z)].n}.`);
   return `¡Asalto ejecutado en ${nm}! Botín: +$${loot}.${extra}\n${cam&&!S.mask?'⚠️ La cámara de seguridad grabó tu rostro completo.':S.mask?'🎭 Tu máscara impide identificación directa, pero las patrullas cercan la zona.':'⚡ Cámaras inactivas: menos cargos, ¡pero huye ya!'}`}
@@ -127,7 +211,7 @@ function hackTarget(kind,bId){if(!S.inv.includes('usb'))return 'Necesitas un �
   if(kind==='cams'){camOff=tm+180;H('c',5);H('k',-6);toast('💻 Cámaras de seguridad apagadas por 3 minutos.');news('Un ciberataque dejó ciegas las cámaras del Consorcio Cero.');return 'Conectas el USB Cero-OS a la consola. ¡Red de cámaras de toda Isla Cero desconectada durante 3 minutos!'}
   if(S.st.hackAtm===S.d)return 'El cajero del Banco ya bloqueó el puerto USB por hoy.';
   S.st.hackAtm=S.d;const ch=clamp(.68+(BLK?.12:0)+(tm<camOff?.15:0),.4,.95);
-  if(Math.random()<ch){const got=Math.round(95+Math.random()*60);S.m+=got;H('c',7);H('k',-8);news('Detectan retiro fantasma en un cajero del Banco de Cero.');return `¡Bypass Cero-OS exitoso! El cajero escupe +$${got} en billetes limpios.`}
+  if(Math.random()<ch){const got=Math.round(95+Math.random()*60);S.m+=got;if(typeof markIllicitCash==='function')markIllicitCash(got,'Hackeo bancario');H('c',7);H('k',-8);news('Detectan retiro fantasma en un cajero del Banco de Cero.');return `¡Bypass Cero-OS exitoso! El cajero escupe +$${got} en billetes rastreables.`}
   addCrime(2,'Hackeo bancario Cero-OS',110,true);return '¡Saltó el cortafuegos del Consorcio! El cajero dispara la alarma policial.'}
 // ---------- Sistema CERO de Servicios (Luz, Agua, Internet) y Conexiones ----------
 const BIZ_UTIL={

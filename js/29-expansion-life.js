@@ -214,6 +214,17 @@ var EXP_LIFE={
   },
 
   // --- Registro seguro de edificio de expansión (conectado a bld + WSD + WSD.INT + BIZ_UTIL + UBOX + ground) ---
+  gridFootprint(x,z,w,d){
+    const cell=WSD.GRID.cellSize;
+    const width=Math.max(cell,Math.round(w/cell)*cell);
+    const depth=Math.max(cell,Math.round(d/cell)*cell);
+    return {
+      x:Math.round((x-width/2)/cell)*cell+width/2,
+      z:Math.round((z-depth/2)/cell)*cell+depth/2,
+      w:width,d:depth
+    };
+  },
+
   addBuilding(cfg){
     if(typeof WSD==='undefined'||!WSD.requestBuild){
       console.error(`[WSD] No se pudo generar ${cfg.name||cfg.id}: el director espacial no está disponible.`);
@@ -224,10 +235,11 @@ var EXP_LIFE={
     const intCfg=Object.assign({
       id:cfg.id,ownerNpc:cfg.ownerNpc||'',fl:'cement',dw:1.8,st:[]
     },cfg.int||{});
+    const footprint=this.gridFootprint(cfg.x,cfg.z,cfg.w,cfg.d);
     const result=WSD.requestBuild({
       id:`exp_${cfg.id}`,name:cfg.name,info:cfg.info,category:cfg.cat||'comercial',
       subcategory:cfg.subcategory||'general',district:cfg.district,
-      x:cfg.x,z:cfg.z,w:cfg.w,d:cfg.d,h:cfg.h,color:cfg.col||'#64748b',
+      ...footprint,h:cfg.h,color:cfg.col||'#64748b',
       o:cfg.o||null,int:intCfg,owner:cfg.ownerNpc||'Ciudad',persist:false
     });
     if(!result.ok){
@@ -742,9 +754,10 @@ var EXP_LIFE={
     fillSpecs.forEach((sp,idx)=>{
       const id=`exp_fill_${idx+1}`;
       if(B.some(item=>item.int&&item.int.id===id))return;
+      const footprint=this.gridFootprint(sp.x,sp.z,sp.w,sp.d);
       const result=WSD.requestBuild({
         id,name:sp.sg||`Edificio ${sp.dist} #${idx+1}`,category:sp.cat,
-        district:sp.dist,x:sp.x,z:sp.z,w:sp.w,d:sp.d,h:sp.h,
+        district:sp.dist,...footprint,h:sp.h,
         color:sp.col,int:{id,fl:'cement',dw:1.8,st:[]},persist:false
       });
       if(!result.ok){
@@ -1247,3 +1260,4 @@ var EXP_LIFE={
 
 EXP_LIFE.init();
 if(typeof BIZ_ECO!=='undefined')BIZ_ECO.syncPlayerLocations();
+if(typeof BIZ_ECO!=='undefined')BIZ_ECO.syncBusinessFixtures();

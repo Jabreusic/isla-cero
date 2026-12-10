@@ -30,6 +30,35 @@ test('fundar en Barrio Sur ocupa el local existente y permite gestionarlo allí'
   assert.equal(S.biz.type,'');
 });
 
+test('un comercio de servicios existente recibe equipo visible e interactivo',()=>{
+  const {S,context,eco}=setup();
+  const building={x:4,z:3,w:6,d:5,n:'Panadería de Luis',int:{id:'panaderia',st:[{k:'counter',seller:'Luis',o:()=>[]}]}};
+  context.B=[building];context.ST=[];context.CRIM={playerBusinessTheft(){return{msg:'robo'}}};
+  eco.syncBusinessFixtures();
+  const biz=S.bizEco.businesses.local_panaderia;
+  assert.ok(biz);
+  assert.ok(['caja_reg','computadora','caja_fuerte','cocina'].every(id=>biz.equipment[id]));
+  assert.deepEqual([...new Set(building.int.st.filter(s=>s.businessSystem).map(s=>s.businessSystem))].sort(),
+    ['display','inventory','kitchen','register','safe','storage']);
+  assert.ok(building.int.st.find(s=>s.businessSystem==='safe').o().some(action=>/robar/.test(action[0])));
+  const count=building.int.st.length;
+  eco.syncBusinessFixtures();
+  assert.equal(building.int.st.length,count);
+});
+
+test('la mercancía de Rosa se coloca en su trastienda transitable',()=>{
+  const {S,context,eco}=setup();
+  const building={x:-13,z:-10,w:7,d:5,n:'Colmado de Rosa',int:{id:'rosa',st:[]}};
+  const floor={id:'rosa_back',w:14,d:9,zones:[{x:-7,z:-4.5,w:7,d:9,lb:'Almacén'}],st:[]};
+  context.B=[building];context.ST=[];context.FLOORS={rosa_back:floor};context.CRIM={playerBusinessTheft(){return{msg:'robo'}}};
+  eco.syncBusinessFixtures();
+  assert.equal(S.bizEco.businesses.wb_rosa.storageFloorId,'rosa_back');
+  assert.equal(building.int.st.some(s=>s.businessSystem==='storage'),false);
+  assert.equal(floor.st.filter(s=>s.businessSystem==='storage').length,1);
+  eco.syncBusinessFixtures();
+  assert.equal(floor.st.filter(s=>s.businessSystem==='storage').length,1);
+});
+
 test('sin parcela disponible no cobra la inversión ni crea un negocio invisible',()=>{
   const {S,context,eco}=setup();
   context.B=[];
@@ -52,8 +81,9 @@ test('una sucursal nueva queda anclada a una parcela, al mapa y a su mostrador',
   assert.ok(context.B[0].int.st.some(item=>item.businessFixture===biz.id));
   assert.equal(context.ST.length,1);
   assert.equal(context.B[0].x,13);
+  const fixturesBefore= context.B[0].int.st.filter(item=>item.businessFixture===biz.id).length;
   eco.attachPlayerCounter(biz);
-  assert.equal(context.B[0].int.st.filter(item=>item.businessFixture===biz.id).length,2);
+  assert.equal(context.B[0].int.st.filter(item=>item.businessFixture===biz.id).length,fixturesBefore);
   eco.expandBusiness(biz.id,'segundo_nivel');
   assert.equal(context.B[0].h,6.1);
 });
