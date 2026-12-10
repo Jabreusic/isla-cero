@@ -1414,10 +1414,11 @@ const PHYS={
   openAgendaApp(){
     const items=this.getAgenda();
     const hh=Math.floor((S.t||420)/60),mm=Math.floor((S.t||420)%60);
-    const today=items.filter(it=>(it.day||S.d)<=S.d),later=items.filter(it=>(it.day||S.d)>S.d);
+    const today=items.filter(it=>(it.day||S.d)===S.d),later=items.filter(it=>(it.day||S.d)>S.d),overdue=items.filter(it=>(it.day||S.d)<S.d);
     const rows=list=>list.map(it=>`<div class="agenda-item"><span class="agenda-dot"></span><div><small>${esc(it.time)}</small><strong>${esc(it.title)}</strong><span>${esc(it.detail)}</span></div></div>`).join('');
     const html=`<div class="agenda-hero"><small>${typeof dayN==='function'?dayN():''} · DÍA ${S.d}</small><strong>${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}</strong><span>${today.length?`${today.length} pendiente${today.length===1?'':'s'} para hoy`:'Tu día está libre por ahora'}</span></div>`
       +`<div class="id-section-title">Hoy</div>${today.length?rows(today):'<div class="app-empty">Sin tareas ni vencimientos para hoy.</div>'}`
+      +`<div class="id-section-title">Vencidos</div>${overdue.length?rows(overdue):'<div class="app-empty">No hay pagos ni entregas vencidas.</div>'}`
       +`<div class="id-section-title">Próximamente</div>${later.length?rows(later):'<div class="app-empty">No hay eventos próximos registrados.</div>'}`;
     show({n:'Agenda',phone:1,o:()=>[]},'Tus horarios, pagos y entregas.',html);
   },

@@ -65,7 +65,8 @@ function teleport(g,x,z){
 }
 
 function inspect(g,x,z){
-  const info=g.WSD.GRID.inspectAt(x,z);
+  const y=Number(document.getElementById('inspectY').value)||0;
+  const info=g.WSD.GRID.inspectAt(x,z,y);
   info.subCell=g.WSD.GRID.worldToSubCell(x,z);
   info.subCellSize=g.WSD.GRID.subCellSize();
   resultEl.textContent=JSON.stringify(info,null,2);

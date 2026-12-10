@@ -308,9 +308,9 @@ function bizUtilInfo(bId,nm){const u=BIZ_UTIL[bId]||{luz:'legal',agua:'legal',ne
   const pw=hasPower(bId,d),wa=u.agua!=='none'&&hasWater(d,false),nt=u.net!=='none'&&(!S.grid.netCut||u.gen);
   const tag=v=>v==='legal'?'Legal (CERO)':v==='ilegal'?'⚠️ Ilegal (enganchada)':'Sin servicio';
   return `Caja de Conexiones exterior de ${nm} (${SEC_LABELS[sec]||DINFO[d].n}):\n• ⚡ Luz: ${tag(u.luz)}${u.gen?' + Planta/Inversor':''}${ub&&ub.cutUntil>tm?' · ⚠️ BREAKER CORTADO':''} → ${pw?'CON LUZ':'❌ SIN LUZ'} (Sector: ${sc.st})\n• 💧 Agua: ${tag(u.agua)} → ${wa?'CON PRESIÓN':'❌ SIN AGUA'}\n• 📡 Internet: ${tag(u.net)} → ${nt?'EN LÍNEA':'❌ SIN SEÑAL'}`}
-function uboxDlg(ub){const id=ub.bId;
-  if(typeof MD!=='undefined')MD.onEvent('ubox_inspect',id);
-  if(typeof HUELLA!=='undefined'&&hasElecTool()){HUELLA.practice('elec','inspect_'+id,{diff:2,tool:1});HUELLA.learn('diag_elec','Caja exterior UBOX')}
+function uboxDlg(ub,notice='',recordVisit=true){const id=ub.bId;
+  if(recordVisit&&typeof MD!=='undefined')MD.onEvent('ubox_inspect',id);
+  if(recordVisit&&typeof HUELLA!=='undefined'&&hasElecTool()){HUELLA.practice('elec','inspect_'+id,{diff:2,tool:1});HUELLA.learn('diag_elec','Caja exterior UBOX')}
   if(id==='cuarto'||id==='casa_barrio'||id==='apto_ciudad'){utilDlg(id==='cuarto'?'cuarto_p2':id);return}
   const u=BIZ_UTIL[id]||{luz:'legal',agua:'legal',net:'none',gen:0},pw=hasPower(id,ub.sty),wa=u.agua!=='none'&&hasWater(ub.sty,false),nt=u.net!=='none'&&(!S.grid.netCut||u.gen),sc=S.sectors[ub.sec]||{st:'normal'};
   const toolOk=hasElecTool();
@@ -351,7 +351,15 @@ function uboxDlg(ub){const id=ub.bId;
     }
     if(typeof NEIGHBOR_UTILS!=='undefined')ops.push(...NEIGHBOR_UTILS.boxOptions(ub));
     return ops}};
-  show(o)}
+  const ops=o.o();
+  const actionHtml=`<div class="storefront"><div class="store-hero"><small>UBOX · SERVICIOS DEL EDIFICIO</small><strong>${esc(ub.b.n)}</strong><span>Panel de conexiones y operaciones disponibles.</span><div class="store-balances"><b>${pw?'🟢':'🔴'} Electricidad: ${pw?'Activa':'Cortada'}</b><b>${wa?'💧 Agua: Activa':'💧 Agua: Sin presión'}</b><b>${nt?'📡 Red: En línea':'📡 Red: Desconectada'}</b><b>🔧 ${toolOk?'Herramienta disponible':'Sin herramienta'}</b></div></div>${notice?`<div class="store-notice" role="status">${esc(notice)}</div>`:''}<div class="store-list">${ops.map(([label],index)=>{const danger=/cortar breaker/i.test(label),icon=/reconectar|breaker|balancear/i.test(label)?'⚡':/generador|repostar/i.test(label)?'🔋':/válvula|agua/i.test(label)?'💧':/nodo|red/i.test(label)?'📡':/tablero/i.test(label)?'📊':'🔧',detail=danger?'Interrumpe temporalmente la electricidad; puede generar testigos y consecuencias.':/reconectar/i.test(label)?'Restaura la conexión eléctrica del edificio.':/balancear/i.test(label)?'Servicio técnico del medidor y los fusibles.':'Gestiona las conexiones y servicios de este edificio.';return `<div class="store-entry"><button type="button" class="store-product${danger?' store-danger':''}" data-ubox-action="${index}"><span class="store-icon" aria-hidden="true">${icon}</span><span class="store-copy"><strong>${esc(label)}</strong><small>${detail}</small></span><span class="store-price">Ejecutar</span></button></div>`}).join('')}</div></div>`;
+  show({...o,modal:1,o:()=>[]},body,actionHtml);
+  if(typeof document!=='undefined')document.querySelectorAll('#dv [data-ubox-action]').forEach(button=>button.addEventListener('click',()=>{
+    const action=ops[Number(button.dataset.uboxAction)];if(!action)return;
+    const before=cur,result=action[1]();if(cur!==before)return;
+    uboxDlg(ub,result===undefined||result===null?'':String(result),false);
+  }));
+}
 // ---------- Sistema de Educación, Cursos Técnicos y Carrera Laboral (delegado al motor EDU en 16-education.js) ----------
 function eduMult(trade){if(typeof EDU!=='undefined')return EDU.salaryMult(trade);return S.edu.lvl>=2?1.3:S.edu.lvl===1?1.15:1}
 function eduDlg(online){if(typeof EDU!=='undefined'){EDU.openMenu(!!online,'resumen');return}show({n:'🎓 Instituto Técnico Cero',o:()=>[]},'Sistema educativo cargando...')}
@@ -409,16 +417,11 @@ function mayorDeal(kind){
   if(kind==='kickback'){if((S.edu.lvl||0)<1&&S.hon.c<15)return 'El Contratista Tapia te mide: «Necesitamos alguien con título o fama en la calle (Calle ≥15) para firmar esto.»';if(S.st.kickD===S.d)return 'Ya firmaste una licitación fantasma hoy.';S.st.kickD=S.d;S.m+=140;H('g',-12);H('k',8);H('c',4);news('El Ayuntamiento aprobó otra obra fantasma millonaria en Barrio Sur.');return 'Firmas la recepción de un «parque ecológico» inexistente. Recibes +$140 de comisión bajo la mesa (-12 Barrio).'}
   if(kind==='sell'){if(!S.st.muniDocs||S.st.muniSold)return 'No tienes expediente municipal nuevo que negociar.';S.st.muniSold=1;S.m+=220;H('k',10);H('g',-15);news('Una investigación sobre desvíos del Ayuntamiento fue archivada súbitamente.');return 'Don Aurelio quema tus fotos en el cenicero y te pasa $220 en efectivo: «Sabía que eras inteligente.»'}
   return ''}
-function utilDlg(flId){const fid=flId||(upFloor&&upFloor.id)||'cuarto_p2',isVip=fid==='apto_ciudad',pw=homePower(fid),wa=hasWater(isVip?'ciudad':'barrio',true),nt=homeNet(fid);
+function utilDlg(flId,notice=''){const fid=flId||(upFloor&&upFloor.id)||'cuarto_p2',isVip=fid==='apto_ciudad',pw=homePower(fid),wa=hasWater(isVip?'ciudad':'barrio',true);
   ensureWaterState();
   const lb=v=>v==='legal'?'✅ Legal (CERO)':v==='ilegal'?'⚠️ Ilegal (riesgo multa)':'❌ Desconectado';
-  const ws=S.water.storage;
+  const ws=S.water.storage,nt=homeNet(fid);
   const body=`Servicios de tu vivienda (${fid==='apto_ciudad'?'Apartamento VIP':fid==='casa_barrio'?'Casa Propia Barrio Sur':'Cuarto alquilado'}):\n• ⚡ Luz: ${isVip?'VIP 24/7':lb(S.util.luz)} ${S.util.inv?'+ 🔋 Inversor':''} → ${pw?'Activa':'SIN LUZ'}\n• 💧 Agua: ${isVip?'VIP 24/7':lb(S.util.agua)} ${S.util.tinaco?'+ 🛢️ Tinaco 450L':''} → ${wa?'Activa':'SIN AGUA'}\n• 💧 Almacenamiento: Tinaco ${ws.tinacoLevel||0}/${ws.tinacoCapacity||450}L · Cisterna ${ws.cisternaLevel||0}/${ws.cisternaCapacity||1000}L · Agua potable ${ws.potable||0}L\n• 📡 Wi-Fi de vivienda: ${isVip?'Fibra VIP':lb(S.util.net)} ${S.util.fibra?'+ 🚀 Fibra':''} → ${nt?'En línea':'Sin red'}`;
-  const html=`<div class="card"><h4><span>🔌 Conexiones del Hogar</span><span>${isVip?'VIP 24/7':pw&&wa?'OK':'⚠️ Corte activo'}</span></h4><div class="kv">`
-    +`<div class="kvi"><small>⚡ Luz</small><strong>${pw?'🟢 Con luz':'🔴 Sin luz'}</strong></div>`
-    +`<div class="kvi"><small>💧 Agua</small><strong>${wa?'🟢 Con agua':'🔴 Sin agua'}</strong></div>`
-    +`<div class="kvi"><small>📡 Internet</small><strong>${nt?'🟢 Cero-Net':'⚪ Sin red'}</strong></div>`
-    +`<div class="kvi"><small>Mejoras</small><strong>${[S.util.inv?'🔋':'',S.util.tinaco?'🛢️':'',S.util.fibra?'🚀':'',S.util.cama?'🛏️':''].filter(Boolean).join(' ')||'Ninguna'}</strong></div></div></div>`;
   const o={n:'🔌 Servicios CERO y Mejoras',o:()=>{const ops=[];
     if(!isVip){
       if(S.util.luz!=='legal')ops.push(['⚡ Contratar Cero-Luz Legal ($20 + recibo)',()=>{if(S.m<20)return 'Necesitas $20.';S.m-=20;S.util.luz='legal';H('k',2);utilDlg(fid);return ''}]);
@@ -436,7 +439,16 @@ function utilDlg(flId){const fid=flId||(upFloor&&upFloor.id)||'cuarto_p2',isVip=
     }
     if(isVip&&typeof NEIGHBOR_UTILS!=='undefined')ops.push(['📡 Ver redes vecinas y medidor',()=>{NEIGHBOR_UTILS.openHome();return ''}]);
     return ops}};
-  show(o,body,html)}
+  const ops=o.o(),improvements=[S.util.inv?'Inversor instalado':'',S.util.tinaco?'Tinaco instalado':'',S.util.fibra?'Fibra óptica':'',S.util.cama?'Colchón ortopédico':''].filter(Boolean);
+  const icon=label=>/luz|inversor/i.test(label)?'⚡':/agua|tinaco|cisterna/i.test(label)?'💧':/internet|red|fibra/i.test(label)?'📡':/colchón|cama/i.test(label)?'🛏️':'🔌';
+  const actionHtml=`<div class="storefront"><div class="store-hero"><small>UBOX · SERVICIOS DEL HOGAR</small><strong>${fid==='apto_ciudad'?'Apartamento VIP':fid==='casa_barrio'?'Casa Propia · Barrio Sur':'Cuarto alquilado · Barrio Sur'}</strong><span>Conexiones, servicios y mejoras residenciales.</span><div class="store-balances"><b>${pw?'🟢':'🔴'} Electricidad: ${pw?'Activa':'Cortada'}</b><b>${wa?'💧 Agua: Activa':'💧 Agua: Sin presión'}</b><b>${nt?'📡 Red: En línea':'📡 Red: Desconectada'}</b><b>🔧 Mejoras: ${improvements.length?improvements.map(esc).join(' · '):'Ninguna'}</b></div></div>${notice?`<div class="store-notice" role="status">${esc(notice)}</div>`:''}<div class="store-list">${ops.map(([label],index)=>{const danger=/ilegal|enganchar|toma ilegal/i.test(label);return `<div class="store-entry"><button type="button" class="store-product${danger?' store-danger':''}" data-home-utility-action="${index}"><span class="store-icon" aria-hidden="true">${icon(label)}</span><span class="store-copy"><strong>${esc(label)}</strong><small>${danger?'Opción de riesgo: puede provocar multas y afectar tu reputación.':'Administra el servicio o mejora de la vivienda.'}</small></span><span class="store-price">Ejecutar</span></button></div>`}).join('')}</div></div>`;
+  show({...o,modal:1,o:()=>[]},body,actionHtml);
+  if(typeof document!=='undefined')document.querySelectorAll('#dv [data-home-utility-action]').forEach(button=>button.addEventListener('click',()=>{
+    const action=ops[Number(button.dataset.homeUtilityAction)];if(!action)return;
+    const before=cur,result=action[1]();if(cur!==before)return;
+    utilDlg(fid,result===undefined||result===null?'':String(result));
+  }));
+}
 function remoteWork(flId){const fid=flId||(upFloor&&upFloor.id)||'cuarto_p2';
   if(fid==='cuarto_p2'&&S.rent<S.d)return '🔒 Primero debes alquilar el cuarto ($45 / 7 días) en la recepción de Casa de Cuartos para usar el escritorio.';
   const hasLaptop=S.inv.includes('laptop')||(S.appliances&&S.appliances.laptop)||(fid==='apto_ciudad');
@@ -651,35 +663,36 @@ function bizDailyTick(){if(!S.biz||!S.biz.type)return '';const bt=BIZ_TYPES[S.bi
   if(typeof HUELLA!=='undefined'){HUELLA.practice('com','biz_day_'+S.biz.type,{diff:2,solo:!S.biz.emp});HUELLA.practice('adm','biz_adm',{diff:2});HUELLA.learn('gestion_inv',bt.n)}
   msg('Tu Negocio',`🏪 ${bt.n}: ventas $${gross}${wage?` - empleado $${wage}`:''} = +$${net} a caja (acumulado: $${S.biz.cash}). Stock: ${S.biz.stock}/${bt.maxStock}.${note}`);
   return ''}
-function bizDlg(){const b=S.biz,bt=b.type?BIZ_TYPES[b.type]:null,pwr=hasPower('mybiz','barrio'),wat=hasWater('barrio',false);
+function bizDlg(notice=''){const b=S.biz,bt=b.type?BIZ_TYPES[b.type]:null,pwr=hasPower('mybiz','barrio'),wat=hasWater('barrio',false);
   const body=bt?`${bt.n}\n• Caja acumulada: $${b.cash||0} · Stock: ${b.stock||0}/${bt.maxStock}\n• Empleado NPC (Júnior): ${b.emp?`✅ Contratado ($${bt.empWage}/día · +35% ventas)`:'⬜ Sin empleado'}\n• Servicios: ⚡ ${pwr?'Con luz':'SIN LUZ'} · 💧 ${wat?'Con agua':'SIN AGUA'}\n• Arbitrio municipal pendiente: $${b.taxDue||0} · Protección Mikey ($${bt.prot}/sem): ${b.protPaid?'✅ Pagada':b.protRefused?'⚔️ Rechazada':'Pendiente'}`
     :'Aún no tienes negocio propio.\nElige un emprendimiento en Barrio Sur para generar ingresos pasivos diarios, contratar empleado NPC y gestionar stock, luz/agua, arbitrios y protección:';
-  const html=bt?`<div class="card estate-hero"><small>NEGOCIO DE BARRIO · ${pwr&&wat?'OPERATIVO':'REVISAR SERVICIOS'}</small><h3>${esc(bt.n)}</h3><p>Genera $${bt.minInc}–$${bt.maxInc} diarios con mercancía disponible${b.emp?' · Júnior aumenta las ventas un 35%':''}.</p><div class="estate-stats"><span>💵 Caja $${b.cash||0}</span><span>📦 ${b.stock||0}/${bt.maxStock} stock</span></div></div><div class="card"><h4>Operación diaria</h4><div class="kv">`
-    +`<div class="kvi"><small>📦 Stock</small><strong>${b.stock||0}/${bt.maxStock}</strong></div>`
-    +`<div class="kvi"><small>👤 Empleado</small><strong>${b.emp?'✅ Júnior':'Sin emp.'}</strong></div>`
-    +`<div class="kvi"><small>⚡/💧 Servicios</small><strong>${pwr?'⚡OK':'⚡NO'} · ${wat?'💧OK':'💧NO'}</strong></div>`
-    +`<div class="kvi"><small>🏛️ Arbitrio / Mikey</small><strong>$${b.taxDue||0} · ${b.protPaid?'✅Prot':'⚠️Prot'}</strong></div></div></div>`
-    :`<div class="card"><h4><span>🏪 Emprendimiento · Isla Cero</span><span>💵 $${S.m} · 🏦 $${S.bank||0}</span></h4>`
-    +Object.entries(BIZ_TYPES).map(([,t])=>`<div style="padding:3px 0;border-bottom:1px solid var(--bd)"><b>${esc(t.n)}</b> — $${t.cost} <small style="color:var(--mut)">(+$${t.minInc}–$${t.maxInc}/día)</small></div>`).join('')+`</div>`;
   const o={n:bt?bt.n:'🏪 Abrir Tu Negocio Propio',o:()=>{const ops=[];
     if(!bt){
       if(typeof BIZ_ECO!=='undefined')ops.push(['🏢 Ecosistema Empresarial Completo (Categorías A–F, Equipamiento y Mercado)',()=>{BIZ_ECO.openManagerDlg('mis_negocios');return ''}]);
       Object.entries(BIZ_TYPES).forEach(([k,t])=>{
-        ops.push([`💵 Abrir ${t.n} ($${t.cost} efectivo)`,()=>{toast(buyBiz(k,'cash'));bizDlg();return ''}]);
-        if(S.cards.cero||S.cards.coop){const bk=S.cards.coop&&(S.banks.coop||0)>=t.cost?'coop':S.cards.cero?'cero':'coop';ops.push([`💳 Abrir ${t.n} ($${t.cost} tarjeta)`,()=>{toast(buyBiz(k,bk));bizDlg();return ''}])}
+        ops.push([`💵 Abrir ${t.n} ($${t.cost} efectivo)`,()=>{toast(buyBiz(k,'cash'));return ''}]);
+        if(S.cards.cero||S.cards.coop){const bk=S.cards.coop&&(S.banks.coop||0)>=t.cost?'coop':S.cards.cero?'cero':'coop';ops.push([`💳 Abrir ${t.n} ($${t.cost} tarjeta)`,()=>{toast(buyBiz(k,bk));return ''}])}
       });
       return ops
     }
-    if((b.cash||0)>0)ops.push([`💰 Retirar ganancias de caja (+$${b.cash})`,()=>{const g=b.cash;S.m+=g;b.cash=0;H('m',2);toast(`Retiraste $${g} de tu negocio.`);bizDlg();return ''}]);
+    if((b.cash||0)>0)ops.push([`💰 Retirar ganancias de caja (+$${b.cash})`,()=>{const g=b.cash;S.m+=g;b.cash=0;H('m',2);toast(`Retiraste $${g} de tu negocio.`);return ''}]);
     if((b.stock||0)<bt.maxStock)ops.push([`📦 Reponer +10 stock ($20 · tienes ${b.stock}/${bt.maxStock})`,()=>{if(S.m<20)return 'Necesitas $20.';S.m-=20;b.stock=Math.min(bt.maxStock,(b.stock||0)+10);bizDlg();return ''}]);
-    ops.push([b.emp?'👤 Despedir a Júnior (ahorrar salario diario)':`👤 Contratar a Júnior ($${bt.empWage}/día · atiende local +35% ventas)`,()=>{b.emp=b.emp?0:1;toast(b.emp?'Júnior contratado en tu negocio.':'Despediste a Júnior.');bizDlg();return ''}]);
-    if((b.taxDue||0)>0)ops.push([`🏛️ Pagar arbitrio municipal ($${b.taxDue} · +4 Comerciantes)`,()=>{if(S.m<b.taxDue)return `Necesitas $${b.taxDue}.`;S.m-=b.taxDue;b.taxDue=0;H('m',4);H('p',2);bizDlg();return ''}]);
-    if(!b.protPaid)ops.push([`🤝 Pagar cuota de protección a Mikey ($${bt.prot}/sem)`,()=>{if(S.m<bt.prot)return `Necesitas $${bt.prot}.`;S.m-=bt.prot;b.protPaid=1;b.protRefused=0;addR('Mikey',4);H('c',2);bizDlg();return ''}]);
-    if(!b.protPaid&&!b.protRefused)ops.push(['⚔️ Negarte a pagar protección a Mikey (arriesgado · +6 Barrio)',()=>{b.protRefused=1;H('g',6);addR('Mikey',-12);bizDlg();return ''}]);
-    Object.entries(BIZ_TYPES).forEach(([k,t])=>{if(t.cost>bt.cost)ops.push([`⬆️ Expandir a ${t.n} ($${t.cost})`,()=>{toast(buyBiz(k,'cash'));bizDlg();return ''}])});
+    ops.push([b.emp?'👤 Despedir a Júnior (ahorrar salario diario)':`👤 Contratar a Júnior ($${bt.empWage}/día · atiende local +35% ventas)`,()=>{b.emp=b.emp?0:1;toast(b.emp?'Júnior contratado en tu negocio.':'Despediste a Júnior.');return ''}]);
+    if((b.taxDue||0)>0)ops.push([`🏛️ Pagar arbitrio municipal ($${b.taxDue} · +4 Comerciantes)`,()=>{if(S.m<b.taxDue)return `Necesitas $${b.taxDue}.`;S.m-=b.taxDue;b.taxDue=0;H('m',4);H('p',2);return ''}]);
+    if(!b.protPaid)ops.push([`🤝 Pagar cuota de protección a Mikey ($${bt.prot}/sem)`,()=>{if(S.m<bt.prot)return `Necesitas $${bt.prot}.`;S.m-=bt.prot;b.protPaid=1;b.protRefused=0;addR('Mikey',4);H('c',2);return ''}]);
+    if(!b.protPaid&&!b.protRefused)ops.push(['⚔️ Negarte a pagar protección a Mikey (arriesgado · +6 Barrio)',()=>{b.protRefused=1;H('g',6);addR('Mikey',-12);return ''}]);
+    Object.entries(BIZ_TYPES).forEach(([k,t])=>{if(t.cost>bt.cost)ops.push([`⬆️ Expandir a ${t.n} ($${t.cost})`,()=>{toast(buyBiz(k,'cash'));return ''}])});
     if(typeof BIZ_ECO!=='undefined')ops.push(['🏢 Ecosistema Empresarial (Sucursales, Equipamiento y Competencia)',()=>{BIZ_ECO.openManagerDlg('mis_negocios');return ''}]);
     return ops}};
-  show(o,body,html)}
+  const ops=o.o(),icon=label=>/caja|retirar|ganancias/i.test(label)?'💰':/stock|reponer/i.test(label)?'📦':/emplead|júnior/i.test(label)?'👤':/expandi|emprendimiento|abrir/i.test(label)?'🏗️':/arbitrio|impuesto/i.test(label)?'🏛️':/protección|negarte/i.test(label)?'🤝':'🏪';
+  const actionHtml=`<div class="storefront"><div class="store-hero"><small>NEGOCIO DE BARRIO · ${bt?(pwr&&wat?'OPERATIVO':'REVISAR SERVICIOS'):'EMPRENDIMIENTO'}</small><strong>${esc(bt?.n||'Tu próximo negocio')}</strong><span>${bt?`Ventas estimadas $${bt.minInc}–$${bt.maxInc}/día · ${b.emp?'Júnior aumenta las ventas 35%':'Atención sin empleado'}`:'Elige un emprendimiento y gestiona su operación desde este panel.'}</span><div class="store-balances"><b>💵 Efectivo: $${S.m}</b>${bt?`<b>📦 Stock: ${b.stock||0}/${bt.maxStock}</b><b>💰 Caja: $${b.cash||0}</b><b>👤 ${b.emp?'Júnior contratado':'Sin empleado'}</b><b>🏛️ Arbitrio: $${b.taxDue||0}</b><b>⚡ ${pwr?'Luz':'Sin luz'} · 💧 ${wat?'Agua':'Sin agua'}</b>`:`<b>🏦 Banco: $${S.bank||0}</b>`}</div></div>${notice?`<div class="store-notice" role="status">${esc(notice)}</div>`:''}<div class="store-list">${ops.map(([label],index)=>{const danger=/negarte|arriesgad/i.test(label);return `<div class="store-entry"><button type="button" class="store-product${danger?' store-danger':''}" data-legacy-biz-action="${index}"><span class="store-icon" aria-hidden="true">${icon(label)}</span><span class="store-copy"><strong>${esc(label)}</strong><small>${danger?'Puede causar represalias contra el negocio.':'Gestiona directamente esta opción del negocio.'}</small></span><span class="store-price">Ejecutar</span></button></div>`}).join('')}</div></div>`;
+  show({...o,modal:1,o:()=>[]},body,actionHtml);
+  if(typeof document!=='undefined')document.querySelectorAll('#dv [data-legacy-biz-action]').forEach(button=>button.addEventListener('click',()=>{
+    const action=ops[Number(button.dataset.legacyBizAction)];if(!action)return;
+    const before=cur,result=action[1]();if(cur!==before)return;
+    bizDlg(result===undefined||result===null?'':String(result));
+  }));
+}
 const HAIR_STYLES=[['short','Corto clásico'],['afro','Afro caribeño'],['bun','Moño'],['long','Pelo largo'],['braids','Trenzas'],['mohawk','Mohawk'],['cap','Gorra urbana'],['bald','Rapado / Calvo'],['fade','Degradado'],['med','Media melena'],['curly','Rizos'],['dreads','Rastas'],['ponytail','Cola de caballo'],['waves','Ondas cortas'],['pixie','Pixie'],['sideswept','Flequillo lateral']];
 const HAIR_COLS=[['#1a1410','Negro azabache'],['#4a2c17','Castaño'],['#c9a227','Rubio dorado'],['#9b2c1a','Cobrizo'],['#bdbdbd','Platinado'],['#e11d48','Rojo urbano']];
 const BEARDS=[['none','Sin barba'],['stubble','Sombra 3 días'],['full','Barba completa'],['long','Barba larga'],['goatee','Candado'],['mustache','Bigote']];

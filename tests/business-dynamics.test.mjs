@@ -230,6 +230,22 @@ test('un NPC solvente recupera un local cerrado con su propio capital',()=>{
   assert.equal(reopened.employees.length,0);
 });
 
+test('el equipamiento y las ampliaciones muestran sus acciones junto al catálogo',()=>{
+  const {S,context,eco}=setup();
+  const views=[];
+  context.esc=value=>String(value);
+  context.show=(view,message,html)=>views.push({view,message,html});
+  const biz=eco.createBusinessRecord('ui','colmado','Colmado de prueba','Jugador','barrio',true);
+  S.bizEco.businesses[biz.id]=biz;
+  const firstEquipment=runInContext('BIZ_CATALOG.colmado.reqEquip[0]',context);
+  eco.openManagerDlg('equip',biz.id,firstEquipment);
+  assert.match(views.at(-1).html,new RegExp(`data-biz-equip-item="${firstEquipment}"`));
+  assert.match(views.at(-1).html,new RegExp(`data-biz-equip-buy="${firstEquipment}"`));
+  eco.openManagerDlg('expand',biz.id,'ampliar_local');
+  assert.match(views.at(-1).html,/data-biz-expansion-item="ampliar_local"/);
+  assert.match(views.at(-1).html,/data-biz-expand="ampliar_local"/);
+});
+
 test('empleado enfermo falta y comerciante enfermo cierra sin sustituto',()=>{
   const employee={n:'Trabajadora enferma',x:0,z:0,L:{m:0,h:70,hp:25,ill:'fiebre'}};
   const owner={n:'Doña Rosa',x:0,z:0,L:{m:50,h:70,hp:25,ill:'fiebre'}};

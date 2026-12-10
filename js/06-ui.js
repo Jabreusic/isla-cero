@@ -1,5 +1,48 @@
 // ISLA CERO — 06: Tiempo/clima diario, diálogos, Teléfono CERO-TEL, controles, navegación y horarios
 // ---------- Tiempo, eventos del barrio y simulación ----------
+function ensureCeroBillLedger(){
+  if(!Array.isArray(S.billItems))S.billItems=[];
+  const due=Math.max(0,Number(S.bill)||0);
+  let tracked=S.billItems.reduce((sum,item)=>sum+Math.max(0,Number(item.amount)||0),0);
+  if(tracked<due){
+    S.billItems.push({d:S.d||1,description:'Saldo anterior o cargos sin detalle',category:'ajuste',amount:due-tracked});
+  }else if(tracked>due){
+    let credit=tracked-due;
+    for(const item of S.billItems){
+      const applied=Math.min(credit,Math.max(0,Number(item.amount)||0));
+      item.amount-=applied;credit-=applied;
+      if(credit<=0)break;
+    }
+    S.billItems=S.billItems.filter(item=>item.amount>0);
+  }
+  return S.billItems;
+}
+function addCeroBillCharge(amount,description,category){
+  const charge=Math.max(0,Math.round(Number(amount)||0));
+  if(!charge)return 0;
+  const items=ensureCeroBillLedger();
+  items.push({d:S.d||1,description,category:category||'servicios',amount:charge});
+  S.bill=(Number(S.bill)||0)+charge;
+  return charge;
+}
+function settleCeroBill(amount,method){
+  const items=ensureCeroBillLedger(),due=Math.max(0,Number(S.bill)||0);
+  const paid=Math.min(due,Math.max(0,Math.round(Number(amount)||0)));
+  let remaining=paid;
+  for(const item of items){
+    const applied=Math.min(remaining,Math.max(0,Number(item.amount)||0));
+    item.amount-=applied;remaining-=applied;
+    if(remaining<=0)break;
+  }
+  S.bill=due-paid;
+  S.billItems=items.filter(item=>item.amount>0);
+  if(paid&&method){
+    if(!Array.isArray(S.billPayments))S.billPayments=[];
+    S.billPayments.unshift({d:S.d||1,amount:paid,method});
+    S.billPayments=S.billPayments.slice(0,10);
+  }
+  return paid;
+}
 function newDay(){const rows=[],dw=(S.d-1)%7;
 if(typeof bankFearDaily==='function')bankFearDaily();
 if(typeof ceroRevenueDaily==='function')ceroRevenueDaily();
@@ -11,10 +54,12 @@ if(S.d%7===0&&S.debt>0){S.debt=Math.round(S.debt*1.1);rows.push(`La deuda sube p
 if(S.rent>0&&S.d>S.rent){S.rent=0;rows.push('Te desalojaron por no pagar el alquiler.');news('Te desalojaron.');msg('Casera','Se venció tu semana. Cambié el candado hasta que traigas $45.')}
 if(S.home.aptoRent>0&&S.d>S.home.aptoRent&&!S.home.ownApto){S.home.aptoRent=0;msg('Residencial Mirador','Se venció tu semana VIP. Tu tarjeta de ascensor fue desactivada.')}
 if((S.rent>=S.d||S.home.ownBarrio)&&S.d%4===0){
-  let uSum=0;if(S.util.luz==='legal')uSum+=14;if(S.util.agua==='legal')uSum+=10;if(S.util.net==='legal')uSum+=16;
-  if(uSum>0){S.bill+=uSum;msg('Consorcio Cero',`Recibo CERO (Luz/Agua/Red): $${uSum}. Total pendiente: $${S.bill}. Paga desde tu teléfono.`)}
-}else if(S.bill>0){S.bill+=4;H('k',-3);rows.push(`Recargo del Consorcio: debes $${S.bill} de servicios.`)}
-if((S.util.luz==='ilegal'||S.util.agua==='ilegal'||S.util.net==='ilegal')&&Math.random()<.22){S.bill+=30;H('k',-6);msg('Inspección CERO','Detectamos una conexión ilegal en tu vivienda. Multa de $30 añadida a tu recibo.')}
+  const services=[];if(S.util.luz==='legal')services.push([14,'Electricidad']);if(S.util.agua==='legal')services.push([10,'Agua']);if(S.util.net==='legal')services.push([16,'Red CERO']);
+  const uSum=services.reduce((sum,[amount])=>sum+amount,0);
+  services.forEach(([amount,name])=>addCeroBillCharge(amount,`Servicio de ${name}`,'servicios'));
+  if(uSum>0){msg('Consorcio Cero',`Recibo CERO (Luz/Agua/Red): $${uSum}. Total pendiente: $${S.bill}. Paga desde tu teléfono.`)}
+}else if(S.bill>0){addCeroBillCharge(4,'Recargo por saldo vencido','mora');H('k',-3);rows.push(`Recargo del Consorcio: debes $${S.bill} de servicios.`)}
+if((S.util.luz==='ilegal'||S.util.agua==='ilegal'||S.util.net==='ilegal')&&Math.random()<.22){addCeroBillCharge(30,'Multa por conexión ilegal','multa');H('k',-6);msg('Inspección CERO','Detectamos una conexión ilegal en tu vivienda. Multa de $30 añadida a tu recibo.')}
 if(!S.utilityDebt)S.utilityDebt={overdueDays:0,suspended:0,planUntil:0};
 if(S.bill<=0){S.utilityDebt.overdueDays=0;S.utilityDebt.suspended=0;S.utilityDebt.planUntil=0}
 else if(S.utilityDebt.planUntil<S.d&&S.bill>=80){
@@ -603,6 +648,59 @@ function appIdentidad(){if(S.phone.bat<=0){phoneDeadScreen();return}
     ['🗺️ Ver oficinas en el mapa',()=>{menu('map');return ''}],
     ['🎓 Abrir CV y cursos',()=>{eduDlg(false);return ''}]
   ]},'Documentos del personaje',html)}
+function npcPaymentRoster(){
+  const people=typeof NP!=='undefined'&&typeof AM!=='undefined'?NP.concat(AM):[];
+  const unique=new Map();
+  people.forEach(n=>{if(n&&n.n&&n.t!=='dog'&&!unique.has(n.n))unique.set(n.n,n)});
+  return Array.from(unique.values()).sort((a,b)=>{
+    const rank=n=>n.n==='Mikey'?0:n.clerk?1:2;
+    return rank(a)-rank(b)||a.n.localeCompare(b.n,'es')
+  })
+}
+function npcPaymentsApp(page,name){
+  const roster=npcPaymentRoster(),pageSize=8,maxPage=Math.max(0,Math.ceil(roster.length/pageSize)-1);
+  page=Math.max(0,Math.min(maxPage,Math.floor(Number(page)||0)));
+  if(name){
+    const npc=roster.find(person=>person.n===name);
+    if(!npc){show({n:'💸 Pagos NPC',phone:1,o:()=>[['← Volver al banco',()=>{appBanco();return ''}]]},'No se encontró a esa persona en la isla.');return}
+    const funds=npcBankBalance(npc),amounts=[10,20,50,100],options=[];
+    if(name==='Mikey'&&S.debt>0){
+      [20,50,S.debt].map(amount=>Math.min(amount,S.debt)).filter((amount,index,all)=>amount>0&&all.indexOf(amount)===index).forEach(amount=>{
+        options.push([`🧾 Abonar $${amount} a tu deuda con Mikey`,()=>{
+          const bk=npcTransferBank(amount);
+          toast(bk?payMikeyDebtFromBank(bk,amount):'No tienes saldo suficiente en una cuenta bancaria abierta.');
+          npcPaymentsApp(page,name);return ''
+        }])
+      });
+    }
+    amounts.forEach(amount=>{
+      options.push([`↗️ Enviar $${amount} a ${name}`,()=>{
+        const bk=npcTransferBank(amount);
+        toast(bk?npcBankTransfer(name,'send',amount,bk):'No tienes saldo suficiente en una cuenta bancaria abierta.');
+        npcPaymentsApp(page,name);return ''
+      }]);
+      if(funds>=amount){
+        options.push([`↙️ Recibir $${amount} de ${name}`,()=>{
+          const bk=['coop','cero'].find(key=>bankAccounts()[key]);
+          toast(bk?npcBankTransfer(name,'receive',amount,bk):'Abre una cuenta bancaria para recibir transferencias.');
+          npcPaymentsApp(page,name);return ''
+        }]);
+      }
+    });
+    options.push(['← Lista de personas',()=>{npcPaymentsApp(page);return ''}],['← Volver al banco',()=>{appBanco();return ''}]);
+    show({n:`💸 Pagos · ${name}`,phone:1,o:()=>options},
+      `${name} · Saldo NPC disponible: $${funds}${name==='Mikey'&&S.debt?` · Tu deuda pendiente: $${S.debt}`:''}`);
+    return
+  }
+  const visible=roster.slice(page*pageSize,(page+1)*pageSize),options=visible.map(n=>[
+    `${n.clerk?'🏪':'👤'} ${n.n}`,()=>npcPaymentsApp(page,n.n)
+  ]);
+  if(page>0)options.push(['← Personas anteriores',()=>npcPaymentsApp(page-1)]);
+  if(page<maxPage)options.push(['Más personas →',()=>npcPaymentsApp(page+1)]);
+  options.push(['← Volver al banco',()=>{appBanco();return ''}]);
+  show({n:'💸 Pagos a NPC y comercios',phone:1,o:()=>options},
+    `Elige un NPC o comerciante. Puedes enviar dinero desde tu cuenta o recibir hasta el saldo disponible de esa persona. · Página ${page+1}/${maxPage+1}`);
+}
 function appBanco(){if(S.phone.bat<=0){phoneDeadScreen();return}
   const netOk=useData(3);
   if(!netOk){
@@ -618,11 +716,53 @@ function appBanco(){if(S.phone.bat<=0){phoneDeadScreen();return}
     +`</div></div>`
     +`<div class="card"><h4>Movimientos Recientes</h4>${recent.length?recent.map(x=>`<div style="display:flex;justify-content:space-between;padding:2px 0;border-bottom:1px solid var(--bd)"><span>D${x.d} · ${x.b==='coop'?'Coop':'Cero'} · ${esc(x.t)}</span><b style="color:${x.a>=0?'var(--ok)':'var(--bad)'}">${x.a>=0?'+':''}$${x.a}</b></div>`).join(''):'<span style="color:var(--mut)">Sin movimientos registrados.</span>'}</div>`;
   show({n:'Banco',phone:1,o:()=>[
+    ['💸 Pagos a NPC y comercios',()=>{npcPaymentsApp(0);return ''}],
     ['🏦 Banco de Cero',()=>{bankDlg('cero',true);return ''}],
     ['🏛️ Cooperativa Sur',()=>{bankDlg('coop',true);return ''}],
     ['📡 Recargar datos móviles',()=>{dataPackDlg('Banca Móvil',true);return ''}],
     ['← Pantalla de Inicio',()=>{menu('home');return ''}]
   ]},body,html)}
+function appConsorcio(){
+  if(S.phone.bat<=0){phoneDeadScreen();return}
+  if(!usePhoneContent('consorcio',3)){
+    show({n:'🏢 Consorcio Cero · Sin Conexión',phone:1,o:()=>[['📡 Recargar datos móviles',()=>{dataPackDlg('CERO-NET',true);return ''}]]},
+      '📵 Consultar el recibo requiere Wi-Fi o 3 MB de datos móviles.');
+    return;
+  }
+  const items=ensureCeroBillLedger(),due=Math.max(0,Number(S.bill)||0);
+  const payments=Array.isArray(S.billPayments)?S.billPayments:[];
+  const labels={servicios:'Servicios',consumo:'Consumo',mora:'Recargos',multa:'Multas',contribucion:'Contribuciones',ajuste:'Saldo anterior'};
+  const rows=items.slice().reverse().map(item=>`<div class="bill-row"><div><strong>${esc(item.description||'Cargo del Consorcio')}</strong><small>Día ${Math.max(1,Number(item.d)||1)} · ${esc(labels[item.category]||'Otros cargos')}</small></div><b>$${Math.max(0,Number(item.amount)||0)}</b></div>`).join('');
+  const history=payments.slice(0,4).map(item=>`<div class="bill-row"><div><strong>${esc(item.method||'Pago')}</strong><small>Día ${Math.max(1,Number(item.d)||1)}</small></div><b>−$${Math.max(0,Number(item.amount)||0)}</b></div>`).join('');
+  const ops=[];
+  const addPayment=(label,amount,bk)=>{
+    ops.push([label,()=>{
+      const result=bk?payBillFromBank(bk,amount):payBillByCash(amount);
+      toast(result);
+      appConsorcio();
+      return '';
+    }]);
+  };
+  if(due>0){
+    if(S.m>=due)addPayment(`💵 Pagar saldo completo en efectivo ($${due})`,due);
+    else if(S.m>0){const amount=Math.min(due,S.m);addPayment(`💵 Abonar $${amount} en efectivo`,amount)}
+    if(typeof bankAccounts==='function'&&S.banks&&typeof S.banks==='object'){
+      ['coop','cero'].forEach(bk=>{
+        const balance=Math.max(0,Number(S.banks[bk])||0);
+        if(!bankAccounts()[bk]||balance<=0)return;
+        const amount=Math.min(due,balance);
+        addPayment(`${amount===due?'🏦 Pagar saldo':'🏦 Abonar'} desde ${BANKS[bk].n} ($${amount})`,amount,bk);
+      });
+    }
+    if(due>=80)ops.push([`📝 Negociar plan de pago (abono inicial $${Math.max(20,Math.ceil(due*.25))})`,()=>{toast(negotiateBill());appConsorcio();return ''}]);
+  }
+  const status=S.utilityDebt&&S.utilityDebt.suspended?'Servicios suspendidos por mora':S.utilityDebt&&S.utilityDebt.planUntil>=S.d?`Plan vigente hasta el día ${S.utilityDebt.planUntil}`:S.utilityDebt&&S.utilityDebt.overdueDays>0?`Vencido hace ${S.utilityDebt.overdueDays} día${S.utilityDebt.overdueDays===1?'':'s'}`:'Servicios activos';
+  const html=`<div class="bill-hero"><small>RECIBO CERO · DÍA ${S.d||1}</small><strong>$${due}</strong><span>${due?'Saldo pendiente':'No tienes deuda pendiente'}</span><small>${esc(status)}</small></div>`
+    +`<div class="id-section-title">Detalle de cargos <span>${items.length}</span></div>${rows||'<div class="app-empty">Tu cuenta está al día. Cuando se emita un recibo, aquí verás cada servicio y su motivo.</div>'}`
+    +`<div class="id-section-title">Pagos recientes</div>${history||'<div class="app-empty">Todavía no hay pagos registrados.</div>'}`
+    +`<div class="id-section-title">Formas de pago</div><div class="bill-payment-note">Efectivo · cuenta de Cooperativa Popular del Sur o Banco de Cero · acuerdo de pago con abono inicial.</div>`;
+  show({n:'Consorcio Cero',phone:1,o:()=>ops},'Recibo de servicios, cargos y pagos del Consorcio Cero.',html);
+}
 function phoneNavigate(page){const prev=capturePhoneView();if(prev)phoneHistory.push(prev);appInternet(page)}
 function phoneWebAction(kind,id){const prev=capturePhoneView();if(prev)phoneHistory.push(prev);
   if(kind==='map'){phoneMapCategory='cerca';S.phone.route=id;menu('map')}
@@ -720,6 +860,7 @@ function openApp(id){if(S.phone.bat<=0){phoneDeadScreen();return}if(drainBat(1)<
   try{
     if(id==='id')return appIdentidad();
     if(id==='bank')return appBanco();
+    if(id==='consorcio')return appConsorcio();
     if(id==='net')return appInternet('home');
     if(id==='msg')return menu('msg');
     if(id==='map')return menu('map');
@@ -998,6 +1139,7 @@ function menu(tab){if(S.phone&&S.phone.bat<=0&&tab!=='force'){phoneDeadScreen();
     const apps=[
       ['id','🪪','Identidad','#2563eb',(!S.idDoc||!S.lic)?'!':''],
       ['bank','🏦','Banco','#059669',''],
+      ['consorcio','🏢','Consorcio','#0f766e',S.bill>0?'!':''],
       ['net','🌐','Internet','#0284c7',badSec?String(badSec):''],
       ['msg','💬','Mensajes','#7c3aed',unr?String(unr):''],
       ['map','🗺️','Mapa','#d97706',''],

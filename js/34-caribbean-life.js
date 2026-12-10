@@ -259,11 +259,20 @@ const CARIB = (() => {
       if (!b.int || !b.int.id) return;
       const id = b.int.id;
       const x0 = b.x - b.w / 2, x1 = b.x + b.w / 2, z0 = b.z - b.d / 2, z1 = b.z + b.d / 2;
-      if (registerIds.has(id) && !(b.int.st || []).some(s => s.k === 'register')) {
-        placeInBld(b, {
-          k:'register', n:`💵 Caja Registradora · ${b.n}`, x: x1 - 1.15, z: z0 + 1.55, w:.85, d:.65, h:1.05, c:'#334155', sol:1,
-          pieChip:'💵 Cobro y Arqueo', o:()=>CARIB.registerOpts(id, b.n, b.sty || 'barrio')
-        });
+      if (registerIds.has(id)) {
+        b.int.st=(b.int.st||[]).filter(s=>!(s.k==='register'&&s.pieChip==='💵 Cobro y Arqueo'));
+        const counter=(b.int.st||[]).find(s=>s.seller&&['counter','desk','grille'].includes(s.k))
+          ||(b.int.st||[]).find(s=>['counter','desk','grille'].includes(s.k));
+        if(counter){
+          const baseOpts=typeof counter.o==='function'?counter.o:[];
+          counter.n=/mostrador|caja/i.test(counter.n||'')?counter.n:`Mostrador y Caja · ${b.n}`;
+          counter.i='Atiende ventas y muestra las opciones de cobro y arqueo del mostrador.';
+          counter.pieChip='🏪 Mostrador y Caja';
+          counter.o=()=>{
+            const base=typeof baseOpts==='function'?baseOpts():baseOpts;
+            return [...(Array.isArray(base)?base:[]),...CARIB.registerOpts(id,b.n,b.sty||'barrio')];
+          };
+        }
       }
       if (vitrinaIds.has(id) && !(b.int.st || []).some(s => s.k === 'vitrina')) {
         placeInBld(b, {

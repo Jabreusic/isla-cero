@@ -647,18 +647,22 @@ const HOME={
     ]},'Dónde comprar electrodomésticos, muebles, materiales y solicitar expansiones.',html);
   },
 
-  openShopDlg(catId,online,propId){
-    const curCat=catId||'clima',pid=propId||this.activePropId();
-    const list=Object.values(HOME_CATALOG).filter(it=>it.cat===curCat);
-    const html=`<div class="card estate-hero"><small>CATÁLOGO · ${esc(this.ensure().props[pid]?.n||'Vivienda')}</small><h3>${HOME_CATS[curCat]}</h3><p>Compra e instala equipos con efectos reales en tu día a día.</p><div class="estate-stats"><span>💵 $${S.m} disponibles</span><span>${list.length} opciones</span></div></div><div class="estate-list">`
-      +list.map(it=>`<div class="estate-row"><div class="estate-row-head"><b>${esc(it.n)}</b><strong>$${it.price+(online?12:0)}</strong></div><p>${esc(it.desc)}</p><small>${it.needsPower?'⚡ Requiere luz · ':''}${it.needsWater?'💧 Requiere agua · ':''}${it.powerW}W ${online?'· Envío $12':''}</small></div>`).join('')+`</div>`;
-    const ops=list.map(it=>[
-      `🛒 Comprar ${it.n} ($${it.price+(online?12:0)})`,
-      ()=>{const r=this.buyHomeItem(it.id,pid,online);toast(r.msg);this.openShopDlg(curCat,online,pid);return ''}
-    ]);
-    Object.keys(HOME_CATS).forEach(k=>{if(k!==curCat)ops.push([`📂 Ver ${HOME_CATS[k]}`,()=>{this.openShopDlg(k,online,pid);return ''}])});
-    ops.push(['← Volver a Mi Vivienda',()=>{this.openMyHomeDlg(pid);return ''}]);
-    show({n:online?'📦 Tienda Residencial Online':'🏬 Tienda de Muebles y Electrodomésticos',phone:1,o:()=>ops},`Destino: ${this.ensure().props[pid]?.n||'sin vivienda'}. Se instala en el primer espacio libre; si no cabe, pasa al almacén.`,html);
+  openShopDlg(catId,online,propId,selectedId=''){
+    const curCat=catId||'clima',pid=propId||this.activePropId(),prop=this.ensure().props[pid];
+    const list=Object.values(HOME_CATALOG).filter(it=>it.cat===curCat),selected=list.find(it=>it.id===selectedId);
+    const selectedHtml=selected?`<div class="store-inline-detail"><div class="store-inline-copy"><strong>${esc(selected.n)}</strong><span>${esc(selected.desc||'')}</span><small>${selected.needsPower?'⚡ Requiere luz · ':''}${selected.needsWater?'💧 Requiere agua · ':''}${selected.powerW}W ${online?'· Envío $12':''}</small></div><div class="store-actions"><button type="button" data-home-buy="${selected.id}"><strong>🛒 Comprar e instalar</strong><span>$${selected.price+(online?12:0)}</span></button></div></div>`:'';
+    const html=`<div class="storefront"><div class="store-hero"><small>HOGAR · ${online?'TIENDA EN LÍNEA':'TIENDA RESIDENCIAL'}</small><strong>${esc(prop?.n||'Vivienda')}</strong><span>Compra muebles y equipos con efectos reales en tu hogar.</span><div class="store-balances"><b>💵 Efectivo: $${S.m}</b><b>${list.length} opciones</b></div></div>`
+      +`<div class="store-tabs" role="tablist" aria-label="Categorías del hogar">${Object.entries(HOME_CATS).map(([key,label])=>`<button type="button" role="tab" aria-selected="${key===curCat}" class="${key===curCat?'on':''}" data-home-category="${key}">${label}</button>`).join('')}</div>`
+      +`<div class="store-list">${list.map(it=>`<div class="store-entry"><button type="button" class="store-product${selected&&selected.id===it.id?' on':''}" aria-expanded="${!!(selected&&selected.id===it.id)}" data-home-item="${it.id}"><span class="store-icon" aria-hidden="true">${it.cat==='clima'?'❄️':it.cat==='entretenimiento'?'📺':it.cat==='cocina'?'🍳':it.cat==='mobiliario'?'🛋️':'🏠'}</span><span class="store-copy"><strong>${esc(it.n)}</strong><small>${esc(it.desc||'')}</small></span><span class="store-price">$${it.price+(online?12:0)}</span></button>${selected&&selected.id===it.id?selectedHtml:''}</div>`).join('')}</div>`
+      +`<button type="button" class="store-back" data-home-back>← Volver a Mi Vivienda</button></div>`;
+    show({n:online?'📦 Tienda Residencial Online':'🏬 Tienda de Muebles y Electrodomésticos',phone:1,o:()=>[]},`Destino: ${prop?.n||'sin vivienda'}. Se instala en el primer espacio libre; si no cabe, pasa al almacén.`,html);
+    if(typeof document==='undefined')return;
+    document.querySelectorAll('#dv [data-home-category]').forEach(button=>button.addEventListener('click',()=>this.openShopDlg(button.dataset.homeCategory,online,pid)));
+    document.querySelectorAll('#dv [data-home-item]').forEach(button=>button.addEventListener('click',()=>this.openShopDlg(curCat,online,pid,selected&&selected.id===button.dataset.homeItem?'':button.dataset.homeItem)));
+    const buy=document.querySelector('#dv [data-home-buy]');
+    if(buy)buy.addEventListener('click',()=>{const result=this.buyHomeItem(selected.id,pid,online);toast(result.msg);this.openShopDlg(curCat,online,pid,selected.id)});
+    const back=document.querySelector('#dv [data-home-back]');
+    if(back)back.addEventListener('click',()=>this.openMyHomeDlg(pid));
   },
 
   openItemDlg(propId,uid){
@@ -718,16 +722,19 @@ const HOME={
     show({n:'🏠 Mi Vivienda · Isla Cero',phone:1,o:()=>ops},'Gestión integral de tu propiedad, muebles, electrodomésticos, servicios y expansiones.',html);
   },
 
-  openExpansionsDlg(propId){
+  openExpansionsDlg(propId,selectedId=''){
     const h=this.ensure(),pr=h.props[propId];
     const avail=Object.values(HOME_EXPANSIONS).filter(x=>!pr.expansions.includes(x.id));
-    const html=`<div class="card"><h4>🏗️ Obras · ${esc(pr.n)}</h4><div>Terminadas: ${pr.expansions.length} · disponibles: ${avail.length}</div>${pr.construction?`<div>En curso: ${esc(HOME_EXPANSIONS[pr.construction.expId]?.n||pr.construction.expId)} · ${pr.construction.daysDone}/${pr.construction.daysReq} días</div>`:''}${pr.expansions.map(id=>`<div>✓ ${esc(HOME_EXPANSIONS[id]?.n||id)}</div>`).join('')}</div>`
-      +`<div class="card"><h4>Presupuestos disponibles</h4>${avail.map(ex=>`<div style="padding:3px 0;border-bottom:1px solid var(--bd);font-size:11.5px"><b>${esc(ex.n)}</b> (${ex.kind}) — $${ex.cost+ex.mats*15} · ${ex.days} días · ${ex.room.w}×${ex.room.d}</div>`).join('')}</div>`;
-    const ops=avail.map(ex=>[
-      `🏗️ ${ex.n} ($${ex.cost+ex.mats*15} · ${ex.days}d)`,
-      ()=>{toast(this.startExpansion(propId,ex.id).msg);this.openExpansionsDlg(propId);return ''}
-    ]);
-    ops.push(['← Volver a Mi Vivienda',()=>{this.openMyHomeDlg(propId);return ''}]);
-    show({n:`🏗️ Expansiones · ${pr.n}`,phone:1,o:()=>ops},'Las ampliaciones añaden habitaciones reales y aumentan el valor de tu vivienda.',html);
+    const selected=avail.find(ex=>ex.id===selectedId);
+    const selectedHtml=selected?`<div class="store-inline-detail"><div class="store-inline-copy"><strong>${esc(selected.n)}</strong><span>${selected.kind==='interior'?'Ampliación interior':'Ampliación exterior'} · ${selected.room.w}×${selected.room.d} m · +$${selected.valAdd} al valor</span><small>Obra: $${selected.cost} · Materiales: $${selected.mats*15} · Total: $${selected.cost+selected.mats*15} · ${selected.days} días</small></div><div class="store-actions"><button type="button" data-home-expansion="${selected.id}" ${pr.construction?'disabled':''}><strong>🏗️ Solicitar obra</strong><span>${pr.construction?'Obra en curso':`$${selected.cost+selected.mats*15}`}</span></button></div></div>`:'';
+    const html=`<div class="storefront"><div class="store-hero"><small>MEJORAS DEL HOGAR · ${pr.role==='owner'?'PROPIETARIO':'SOLO PROPIETARIO'}</small><strong>${esc(pr.n)}</strong><span>Elige una obra para ampliar tu vivienda y aumentar su valor.</span><div class="store-balances"><b>💵 Efectivo: $${S.m}</b><b>🏗️ Completadas: ${pr.expansions.length}</b><b>Disponibles: ${avail.length}</b></div>${pr.expansions.length?`<div class="store-notice">✓ Terminadas: ${pr.expansions.map(id=>esc(HOME_EXPANSIONS[id]?.n||id)).join(' · ')}</div>`:''}${pr.construction?`<div class="store-notice">🚧 En curso: ${esc(HOME_EXPANSIONS[pr.construction.expId]?.n||pr.construction.expId)} · ${pr.construction.daysDone}/${pr.construction.daysReq} días</div>`:''}</div>`
+      +`<div class="store-list">${avail.map(ex=>`<div class="store-entry"><button type="button" class="store-product${selected&&selected.id===ex.id?' on':''}" aria-expanded="${!!(selected&&selected.id===ex.id)}" data-home-expansion-item="${ex.id}"><span class="store-icon" aria-hidden="true">${ex.kind==='interior'?'🛋️':'🏡'}</span><span class="store-copy"><strong>${esc(ex.n)}</strong><small>${ex.kind==='interior'?'Interior':'Exterior'} · ${ex.days} días · ${ex.room.w}×${ex.room.d} m</small></span><span class="store-price">$${ex.cost+ex.mats*15}</span></button>${selected&&selected.id===ex.id?selectedHtml:''}</div>`).join('')}</div><button type="button" class="store-back" data-home-back>← Volver a Mi Vivienda</button></div>`;
+    show({n:`🏗️ Expansiones · ${pr.n}`,phone:1,o:()=>[]},'Las ampliaciones añaden habitaciones reales y aumentan el valor de tu vivienda.',html);
+    if(typeof document==='undefined')return;
+    document.querySelectorAll('#dv [data-home-expansion-item]').forEach(button=>button.addEventListener('click',()=>this.openExpansionsDlg(propId,selected&&selected.id===button.dataset.homeExpansionItem?'':button.dataset.homeExpansionItem)));
+    const build=document.querySelector('#dv [data-home-expansion]');
+    if(build)build.addEventListener('click',()=>{const result=this.startExpansion(propId,selected.id);toast(result.msg);this.openExpansionsDlg(propId,selected.id)});
+    const back=document.querySelector('#dv [data-home-back]');
+    if(back)back.addEventListener('click',()=>this.openMyHomeDlg(propId));
   }
 };

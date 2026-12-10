@@ -987,7 +987,7 @@ var INFRA={
     const inf=this.ensure();
     inf.lastTickD=S.d||1;
     this.tickDirector();
-    if(S.ceroTax>0){S.m=Math.max(0,S.m-Math.min(S.ceroTax,15));S.bill=(S.bill||0)+Math.round(S.ceroTax*.5);S.ceroTax=Math.max(0,S.ceroTax-Math.ceil(S.ceroTax*.35));}
+    if(S.ceroTax>0){S.m=Math.max(0,S.m-Math.min(S.ceroTax,15));addCeroBillCharge(Math.round(S.ceroTax*.5),'Contribución trasladada al recibo CERO','contribucion');S.ceroTax=Math.max(0,S.ceroTax-Math.ceil(S.ceroTax*.35));}
     // 1. Procesar llegadas portuarias y reponer automáticamente si terminal baja
     if(inf.port.delayedDays>0)inf.port.delayedDays=Math.max(0,inf.port.delayedDays-1);
     this.processPortArrivals();

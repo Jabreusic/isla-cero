@@ -6,6 +6,10 @@ import test from 'node:test';
 const source = readFileSync(new URL('../js/06-ui.js', import.meta.url), 'utf8');
 const browserSource = source.slice(source.indexOf('function phoneNavigate('), source.indexOf('function gfxDlg('));
 const mapSource = source.slice(source.indexOf('const PHONE_MAP_PLACES='), source.indexOf('const CREATOR_NAMES='));
+const worldSource = readFileSync(new URL('../js/02-world.js', import.meta.url), 'utf8');
+const npcPaymentSource = worldSource.slice(worldSource.indexOf('function npcBankBalance('), worldSource.indexOf('function bankOp('));
+const storefrontSource = readFileSync(new URL('../js/53-storefront.js', import.meta.url), 'utf8');
+const npcBankAppSource = source.slice(source.indexOf('function npcPaymentRoster('), source.indexOf('function appConsorcio('));
 
 test('browser sections open distinct pages and use current game state', () => {
   let view;
@@ -53,4 +57,255 @@ test('map selection stores a route without replacing the active mission', () => 
   assert.equal(runInContext('phoneMapAllPlaces()[0].n', context), 'Mercado del Valle');
   runInContext('phoneMapClear()', context);
   assert.equal(S.phone.route, undefined);
+});
+
+test('agenda separates today, overdue, and upcoming events', () => {
+  const physicalSource = readFileSync(new URL('../js/26-physical-life.js', import.meta.url), 'utf8');
+  const methodSource = physicalSource.slice(
+    physicalSource.indexOf('  openAgendaApp(){'),
+    physicalSource.indexOf('  openLoansDlg(){')
+  );
+  let view;
+  const S = { d: 3, t: 540 };
+  const items = [
+    { day: 2, time: 'Día 2', title: 'Vencido', detail: 'Pendiente atrasado' },
+    { day: 3, time: 'Hoy', title: 'Evento de hoy', detail: 'Debe aparecer hoy' },
+    { day: 4, time: 'Día 4', title: 'Próximo', detail: 'Aun no vence' }
+  ];
+  const context = createContext({
+    S,
+    items,
+    show: (o, m, html) => { view = { o, m, html }; },
+    esc: s => String(s),
+    dayN: () => 'Viernes'
+  });
+  runInContext(`const PHYS={${methodSource}\n};`, context);
+  runInContext('PHYS.getAgenda=()=>items;PHYS.openAgendaApp()', context);
+
+  assert.match(view.html, /Vencidos<\/div>[\s\S]*Vencido[\s\S]*Próximamente/);
+  assert.match(view.html, /Hoy<\/div>[\s\S]*Evento de hoy[\s\S]*Vencidos/);
+  assert.match(view.html, /Próximamente<\/div>[\s\S]*Próximo/);
+});
+
+test('consortium bill app explains legacy balance and shows itemized charges', () => {
+  const ledgerSource = source.slice(source.indexOf('function ensureCeroBillLedger('), source.indexOf('function newDay('));
+  const appSource = source.slice(source.indexOf('function appConsorcio('), source.indexOf('function phoneNavigate('));
+  let view;
+  const S = { bill: 30, d: 4, m: 0, phone: { bat: 90 }, banks: {}, utilityDebt: {} };
+  const context = createContext({
+    S, usePhoneContent: () => true, esc: value => String(value),
+    show: (o, message, html) => { view = { o, message, html }; },
+    bankAccounts: () => ({ cero: false, coop: false }),
+    toast: () => {}, dataPackDlg: () => {}
+  });
+  runInContext(`${ledgerSource}\n${appSource};appConsorcio()`, context);
+
+  assert.equal(S.bill, 30);
+  assert.match(view.html, /Saldo anterior o cargos sin detalle/);
+  assert.match(view.html, /\$30/);
+  assert.match(view.html, /Formas de pago/);
+});
+
+test('consortium bill app accepts partial bank payment and keeps the remaining balance', () => {
+  const ledgerSource = source.slice(source.indexOf('function ensureCeroBillLedger('), source.indexOf('function newDay('));
+  const appSource = source.slice(source.indexOf('function appConsorcio('), source.indexOf('function phoneNavigate('));
+  const worldSource = readFileSync(new URL('../js/02-world.js', import.meta.url), 'utf8');
+  const paymentSource = worldSource.slice(worldSource.indexOf('function payBillByCash('), worldSource.indexOf('function negotiateBill('));
+  let view;
+  const S = {
+    bill: 50, billItems: [{ d: 2, description: 'Agua', category: 'servicios', amount: 50 }],
+    billPayments: [], d: 4, m: 0, phone: { bat: 90 }, banks: { coop: 40, cero: 0 },
+    bankAccounts: { coop: true, cero: false }, txLog: [], utilityDebt: {}
+  };
+  const context = createContext({
+    S, usePhoneContent: () => true, esc: value => String(value),
+    show: (o, message, html) => { view = { o, message, html }; },
+    bankAccounts: () => S.bankAccounts,
+    syncBankTotal: () => { S.bank = S.banks.cero + S.banks.coop; },
+    H: () => {}, toast: () => {}, dataPackDlg: () => {}
+  });
+  runInContext(`const BANKS={coop:{n:'Cooperativa Popular del Sur'},cero:{n:'Banco de Cero'}};\n${ledgerSource}\n${paymentSource}\n${appSource};appConsorcio()`, context);
+  const bankAction = view.o.o().find(([label]) => label.includes('Cooperativa Popular del Sur'));
+  assert.ok(bankAction, 'the open account should be offered as a payment method');
+  bankAction[1]();
+
+  assert.equal(S.bill, 10);
+  assert.equal(S.billItems[0].amount, 10);
+  assert.equal(S.banks.coop, 0);
+  assert.equal(S.billPayments[0].d, 4);
+  assert.equal(S.billPayments[0].amount, 40);
+  assert.equal(S.billPayments[0].method, 'Cooperativa Popular del Sur');
+  assert.match(view.html, /\$10/);
+});
+
+test('consortium bill app clears the invoice and records a cash payment', () => {
+  const ledgerSource = source.slice(source.indexOf('function ensureCeroBillLedger('), source.indexOf('function newDay('));
+  const appSource = source.slice(source.indexOf('function appConsorcio('), source.indexOf('function phoneNavigate('));
+  const worldSource = readFileSync(new URL('../js/02-world.js', import.meta.url), 'utf8');
+  const paymentSource = worldSource.slice(worldSource.indexOf('function payBillByCash('), worldSource.indexOf('function negotiateBill('));
+  let view;
+  const S = {
+    bill: 12, billItems: [{ d: 2, description: 'Agua', category: 'servicios', amount: 12 }],
+    billPayments: [], d: 4, m: 20, phone: { bat: 90 }, banks: {},
+    bankAccounts: { coop: false, cero: false }, txLog: [], utilityDebt: {}
+  };
+  const context = createContext({
+    S, usePhoneContent: () => true, esc: value => String(value),
+    show: (o, message, html) => { view = { o, message, html }; },
+    bankAccounts: () => S.bankAccounts, H: () => {}, toast: () => {},
+    dataPackDlg: () => {}
+  });
+  runInContext(`${ledgerSource}\n${paymentSource}\n${appSource};appConsorcio()`, context);
+  const cashAction = view.o.o().find(([label]) => label.includes('efectivo'));
+  assert.ok(cashAction);
+  cashAction[1]();
+
+  assert.equal(S.bill, 0);
+  assert.equal(S.m, 8);
+  assert.equal(S.billItems.length, 0);
+  assert.equal(S.billPayments[0].amount, 12);
+  assert.equal(S.billPayments[0].method, 'Efectivo');
+  assert.match(view.html, /No tienes deuda pendiente/);
+});
+
+test('bank transfers settle Mikey debt and update both account balances', () => {
+  const mikey = { n: 'Mikey', L: { m: 30 } };
+  const S = {
+    debt: 70, paidW: 0, banks: { coop: 70, cero: 0 }, bankAccounts: { coop: true, cero: false },
+    txLog: [], npcTransfers: [], d: 5, st: {}
+  };
+  const context = createContext({
+    S, BANKS: { coop: { n: 'Cooperativa Popular del Sur', xferPct: 0, xferMin: 0 }, cero: { n: 'Banco de Cero' } },
+    bankAccounts: () => S.bankAccounts, bankFee: () => 0,
+    findNpc: name => name === 'Mikey' ? mikey : null,
+    syncBankTotal: () => { S.bank = S.banks.cero + S.banks.coop; },
+    H: () => {}, addR: () => {}, checkCh: () => {}
+  });
+  runInContext(npcPaymentSource, context);
+
+  const message = runInContext("payMikeyDebtFromBank('coop', 50)", context);
+
+  assert.match(message, /Abonaste \$50 a Mikey/);
+  assert.equal(S.debt, 20);
+  assert.equal(S.paidW, 50);
+  assert.equal(S.banks.coop, 20);
+  assert.equal(S.bank, 20);
+  assert.equal(mikey.L.m, 80);
+  assert.equal(S.npcTransfers[0].npc, 'Mikey');
+  assert.equal(S.npcTransfers[0].direction, 'send');
+});
+
+test('NPC bank transfers move money in either direction and reject insufficient funds', () => {
+  const npc = { n: 'Nora', L: { m: 25 } };
+  const S = {
+    banks: { coop: 0, cero: 100 }, bankAccounts: { coop: true, cero: true },
+    txLog: [], npcTransfers: [], d: 2
+  };
+  const context = createContext({
+    S, BANKS: { coop: { n: 'Cooperativa', xferPct: 0, xferMin: 0 }, cero: { n: 'Banco de Cero', xferPct: .02, xferMin: 1 } },
+    bankAccounts: () => S.bankAccounts, bankFee: (bank, op, amount) => bank === 'cero' ? Math.max(1, Math.round(amount * .02)) : 0,
+    findNpc: name => name === 'Nora' ? npc : null,
+    syncBankTotal: () => { S.bank = S.banks.cero + S.banks.coop; }
+  });
+  runInContext(npcPaymentSource, context);
+
+  const sent = runInContext("npcBankTransfer('Nora', 'send', 10, 'cero')", context);
+  assert.match(sent, /Transferiste \$10 a Nora/);
+  assert.equal(S.banks.cero, 89);
+  assert.equal(npc.L.m, 35);
+  assert.equal(S.npcBankBalances.Nora, 35);
+
+  const received = runInContext("npcBankTransfer('Nora', 'receive', 20, 'coop')", context);
+  assert.match(received, /Recibiste \$20 de Nora/);
+  assert.equal(S.banks.coop, 20);
+  assert.equal(npc.L.m, 15);
+  assert.equal(S.npcBankBalances.Nora, 15);
+
+  const failed = runInContext("npcBankTransfer('Nora', 'receive', 30, 'coop')", context);
+  assert.match(failed, /solo tiene \$15 disponible/);
+  assert.equal(S.banks.coop, 20);
+  assert.equal(npc.L.m, 15);
+});
+
+test('shopkeepers can receive bank transfers without charging the player cash', () => {
+  const S = { m: 8, banks: { coop: 40, cero: 0 }, bankAccounts: { coop: true, cero: false } };
+  let merchantBalance = 12;
+  const context = createContext({
+    S, cur: {},
+    findNpc: name => name === 'Nora' ? { n: name } : null,
+    npcTransferBank: amount => amount <= S.banks.coop ? 'coop' : '',
+    npcBankTransfer: (name, direction, amount, bank) => {
+      S.banks[bank] -= amount;
+      merchantBalance += amount;
+      return `Transferiste $${amount} a ${name} desde Cooperativa.`;
+    }
+  });
+  const storePayment = storefrontSource.slice(
+    storefrontSource.indexOf('function storefrontBankPurchase('),
+    storefrontSource.indexOf('function openStorefront(')
+  );
+  runInContext(storePayment, context);
+  runInContext("var result=storefrontBankPurchase({price:'$25',run:()=>{if(S.m<25)return 'No alcanza';S.m-=25;return 'Compraste el almuerzo.'}},{seller:'Nora'})", context);
+
+  assert.equal(S.m, 8);
+  assert.equal(S.banks.coop, 15);
+  assert.equal(merchantBalance, 37);
+  assert.match(context.result, /Compraste el almuerzo.*Transferiste \$25 a Nora/);
+});
+
+test('bank app offers Mikey debt payments and refreshes the debt after a transfer', () => {
+  let view, notification = '';
+  const mikey = { n: 'Mikey', L: { m: 20 } };
+  const S = {
+    phone: { bat: 90 }, banks: { coop: 60, cero: 0 }, cards: {}, bankAccounts: { coop: true, cero: false },
+    txLog: [], npcTransfers: [], debt: 50, paidW: 0, d: 3, st: {}
+  };
+  const context = createContext({
+    S, NP: [mikey], AM: [],
+    BANKS: { coop: { n: 'Cooperativa', xferPct: 0, xferMin: 0 }, cero: { n: 'Banco de Cero' } },
+    bankAccounts: () => S.bankAccounts, bankFee: () => 0,
+    findNpc: name => name === 'Mikey' ? mikey : null,
+    syncBankTotal: () => { S.bank = S.banks.cero + S.banks.coop; },
+    useData: () => true, phoneDeadScreen: () => {}, dataPackDlg: () => {},
+    show: (o, message, html) => { view = { o, message, html }; },
+    toast: message => { notification = message; }, H: () => {}, addR: () => {}, checkCh: () => {},
+    esc: value => String(value)
+  });
+  runInContext(`${npcPaymentSource}\n${npcBankAppSource}`, context);
+  runInContext('appBanco()', context);
+  view.o.o().find(([label]) => label.includes('Pagos a NPC'))[1]();
+  view.o.o().find(([label]) => label.includes('Mikey'))[1]();
+  view.o.o().find(([label]) => label.includes('Abonar $20'))[1]();
+
+  assert.equal(S.debt, 30);
+  assert.equal(S.banks.coop, 40);
+  assert.match(notification, /Abonaste \$20 a Mikey/);
+  assert.match(view.message, /deuda pendiente: \$30/);
+});
+
+test('merchant storefront exposes bank transfer as an alternative payment method', () => {
+  let html = '', itemButtons = [];
+  const context = createContext({
+    ITEMS: {}, S: { m: 30, inv: [] }, cur: {},
+    invCap: () => 6, esc: value => String(value),
+    show: (_view, _message, content) => { html = content; },
+    document: {
+      querySelectorAll(selector) {
+        const attribute = selector.includes('data-store-item') ? 'data-store-item' : selector.includes('data-store-tab') ? 'data-store-tab' : 'data-store-action';
+        const pattern = new RegExp(`${attribute}="([^"]*)"`, 'g');
+        const buttons = Array.from(html.matchAll(pattern), match => {
+          const button = { dataset: { [attribute.replace('data-','').replace(/-(.)/g,(_match,char)=>char.toUpperCase())]: match[1] } };
+          button.addEventListener = (_type, handler) => { button.click = handler; };
+          return button;
+        });
+        if(attribute==='data-store-item')itemButtons=buttons;
+        return buttons;
+      }
+    }
+  });
+  runInContext(storefrontSource, context);
+  runInContext("showStorefront('Colmado de Nora','Comercio', [['Fritura $12',()=> 'Compraste una fritura.']], 'compras', '', {seller:'Nora',o:()=>[['Fritura $12',()=> 'Compraste una fritura.']]})", context);
+  itemButtons[0].click();
+
+  assert.match(html, /Transferir ·/);
 });

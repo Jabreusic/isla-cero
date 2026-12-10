@@ -33,7 +33,7 @@ var NPC_SOCIAL={
     for(const request of candidates){
       if(request.type==='food'){
         const itemId=(S.inv||[]).find(id=>typeof ITEMS!=='undefined'&&ITEMS[id]&&(ITEMS[id].food||ITEMS[id].h>0)&&!ITEMS[id].drink);
-        if(itemId)return Object.assign(request,{itemId,label:ITEMS[itemId].n});
+        if(itemId)return Object.assign(request,{itemId,label:ITEMS[itemId].n||itemId});
       }else if((S.inv||[]).includes(request.itemId))return request;
     }
     if(L.h<24&&L.m<8&&S.m>=8)return{type:'cash',score:24-L.h,itemId:'',amount:8,label:'$8 para comprar comida'};
@@ -48,7 +48,7 @@ var NPC_SOCIAL={
     const state=this.ensure(),now=(S.d||1)*1440+(S.t||0);
     if(state.lastRequestDay===S.d||now-state.lastRequestAt<35)return;
     const candidates=this.people().map(npc=>{
-      if(npc.vis===false)return null;
+      if(!npc.vis)return null;
       const [x,z]=this.position(npc),distance=Math.hypot(x-pl.x,z-pl.z);
       if(distance>5.2||!Number.isFinite(distance))return null;
       const cooldown=state.requestCooldown[npc.n]||0;
@@ -68,9 +68,17 @@ var NPC_SOCIAL={
   },
 
   openRequest(npc,request){
+    const item=typeof ITEMS!=='undefined'&&request.itemId?ITEMS[request.itemId]:null;
+    const label=typeof request.label==='string'&&request.label.trim()
+      ?request.label
+      :request.type==='cash'&&Number.isFinite(request.amount)&&request.amount>0
+        ?`$${request.amount} para comprar comida`
+        :item&&item.n||request.itemId||'ayuda';
     const detail=request.type==='cash'
-      ?`¿Me prestas ${request.label}? Hoy no me alcanza para comer.`
-      :`¿Me ayudas con ${request.label}? Lo necesito ahora.`;
+      ?`¿Me prestas ${label}? Hoy no me alcanza para comer.`
+      :`¿Me ayudas con ${label}? Lo necesito ahora.`;
+    if(typeof anm==='function')anm(npc,'talk',3.2);
+    if(typeof shout==='function')shout(npc,detail,3.2,true);
     const option=[
       ['✅ Aceptar la petición',()=>{const result=this.resolveRequest(npc,request,true);closeDlg();toast(result);return ''}],
       ['❌ Rechazar',()=>{const result=this.resolveRequest(npc,request,false);closeDlg();toast(result);return ''}]

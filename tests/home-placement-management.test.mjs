@@ -133,6 +133,13 @@ test('owned homes and completed expansions remain visible', () => {
   assert.match(views.at(-1).html, /Residencial Colina Verde/);
   home.openExpansionsDlg('casa_puerto');
   assert.match(views.at(-1).html, /Galería Frontal Caribeña/);
+  assert.match(views.at(-1).html, /class="storefront"/);
+  home.openExpansionsDlg('casa_puerto','balcon');
+  assert.match(views.at(-1).html, /data-home-expansion-item="balcon"/);
+  assert.match(views.at(-1).html, /data-home-expansion="balcon"/);
+  home.openShopDlg('clima',false,'casa_barrio','abanico_pedestal');
+  assert.match(views.at(-1).html, /data-home-item="abanico_pedestal"/);
+  assert.match(views.at(-1).html, /data-home-buy="abanico_pedestal"/);
 });
 
 test('business panel shows every owned local, home, and completed expansion', () => {

@@ -235,10 +235,13 @@ const PROC_WORLD=(()=>{
         {x:0,z:-d/2,w:w/2,d:d,c:'#e7e5e4',lb:'Venta y almacén'}
       ];
       floor.st=[
-        {k:'counter',n:'Mostrador operativo',x:-w/3,z:-d/4,w:3,d:.8,h:.95,c:'#92400e',sol:1},
+        {k:'counter',n:'Mostrador y Caja Registradora',x:-w/3,z:-d/4,w:3,d:.8,h:.95,c:'#92400e',sol:1,
+          o:()=>[
+            ['🧾 Consultar ventas del día',()=> 'Caja registradora operativa. El efectivo de la gaveta debe revisarse en el arqueo.'],
+            ['🕶️ Vaciar caja registradora',()=>typeof CRIM!=='undefined'?CRIM.playerBusinessTheft(floorId,'mostrador','sigilo').msg:'Acción no disponible ahora.']
+          ]},
         {k:'shelf',n:'Estantería surtida',x:w/3,z:-d/3,w:2.4,d:.7,h:1.8,c:'#78716c',sol:1},
         {k:'fridge',n:'Nevera exhibidora',x:-w/2+.9,z:d/4,w:1.2,d:.8,h:1.9,c:'#38bdf8',sol:1},
-        {k:'register',n:'Caja registradora',x:-w/3,z:-d/4+.2,w:.9,d:.5,h:.75,c:'#1e293b',sol:1},
         {k:'table',n:'Mesa de atención',x:w/4,z:d/4,w:1.8,d:.8,h:.75,c:'#92400e',sol:1},
       ];
     }else if(isIndustrial){

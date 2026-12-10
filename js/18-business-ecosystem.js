@@ -1204,9 +1204,21 @@ const BIZ_ECO={
     }
     counter.businessId=biz.id;
     counter._storeView=1;
-    counter.n=`Caja · ${biz.name}`;
-    counter.i='Atiende clientes, revisa el inventario y gestiona tu local.';
-    counter.o=()=>[[`🏪 Abrir gestión de ${biz.name}`,()=>{this.openLocalDlg(biz.id);return ''}]];
+    counter.n=`Mostrador y Caja · ${biz.name}`;
+    counter.i='Atiende clientes desde el mostrador. La caja, el inventario y la bóveda se gestionan desde sus áreas internas.';
+    counter.o=()=>{
+      const owner=biz.owner==='Jugador';
+      const actions=owner
+        ?[
+            [`🏪 Abrir gestión de ${biz.name}`,()=>{this.openLocalDlg(biz.id);return ''}],
+            [`💵 Caja registradora · $${biz.cash||0}`,()=>`Caja registradora: $${biz.cash||0} disponibles. El inventario de oficina está fuera del área de atención.`]
+          ]
+        :[
+            [`💵 Consultar caja registradora`,()=>`Caja registradora de ${biz.name}: operación disponible desde el mostrador.`],
+            ['🕶️ Vaciar caja registradora',()=>typeof CRIM!=='undefined'?CRIM.playerBusinessTheft(biz.id,'mostrador','sigilo').msg:'Acción no disponible ahora.']
+          ];
+      return actions;
+    };
     building.int.st=building.int.st.filter(s=>s.businessFixture!==biz.id||s.businessSystem);
     const extra=Object.keys(biz.equipment).filter(id=>!['mostrador','caja_reg'].includes(id)).slice(0,4);
     extra.forEach((id,index)=>{
@@ -1249,17 +1261,25 @@ const BIZ_ECO={
           ?building.int.homeFloorId:'';
       const storageFloor=typeof FLOORS!=='undefined'&&annexId?FLOORS[annexId]:null;
       biz.storageFloorId=storageFloor?annexId:'';
+      building.int.st=building.int.st.filter(s=>{
+        if(s.businessFixture===biz.id&&['register','inventory','safe','storage'].includes(s.businessSystem)){
+          return false;
+        }
+        return true;
+      });
       const names=[
-        ['register','counter','Caja registradora',-.9,.75,.75,.5],
+        ['display',biz.type==='taller_mec'?'shelf':/nevera|congelador/.test(Object.keys(biz.equipment).join(' '))?'fridge':'vitrine',
+          biz.type==='taller_mec'?'Estante de repuestos':/nevera|congelador/.test(Object.keys(biz.equipment).join(' '))?'Nevera exhibidora':'Vitrina de mercancía',-1.15,0,.8,.6]
+      ];
+      if(storageFloor)names.push(
         ['inventory','desk','PC de inventario',.9,.75,.7,.55],
         ['safe','safe','Caja fuerte',0,-1.0,.75,.65],
-        ['display',biz.type==='taller_mec'?'shelf':/nevera|congelador/.test(Object.keys(biz.equipment).join(' '))?'fridge':'vitrine',
-          biz.type==='taller_mec'?'Estante de repuestos':/nevera|congelador/.test(Object.keys(biz.equipment).join(' '))?'Nevera exhibidora':'Vitrina de mercancía',-1.15,0,.8,.6],
         ['storage','shelf','Trastienda y almacén',1.15,-1.0,.8,.6]
-      ];
-      if(biz.equipment.cocina||biz.equipment.freidora_ind)names.push(['kitchen','stove','Cocina comercial',-1.15,-1.0,.8,.6]);
+      );
+      if(storageFloor&&(biz.equipment.cocina||biz.equipment.freidora_ind))names.push(['kitchen','stove','Cocina comercial',-1.15,-1.0,.8,.6]);
       for(const [id,k,n,dx,dz,w,d] of names){
-        const room=id==='storage'&&storageFloor?storageFloor:null;
+        const privateBusinessFixture=['storage','inventory','safe','kitchen'].includes(id);
+        const room=privateBusinessFixture&&storageFloor?storageFloor:null;
         const groundStorage=room?building.int.st.find(s=>s.businessSystem===id&&s.businessFixture===biz.id):null;
         if(groundStorage){
           building.int.st.splice(building.int.st.indexOf(groundStorage),1);
@@ -1416,7 +1436,7 @@ const BIZ_ECO={
   },
 
   // ---------- UI del Ecosistema Comercial (Gestión, Equipamiento, Expansión, Proveedores y Mercado) ----------
-  openManagerDlg(tab,selBizId){
+  openManagerDlg(tab,selBizId,selectedId=''){
     const e=this.ensure(),curTab=tab||'mis_negocios';
     if(typeof B!=='undefined'&&Object.values(e.businesses).some(b=>b.owner==='Jugador'&&(!b.bId||!B.some(site=>site.int?.id===b.bId))))
       this.syncPlayerLocations();
@@ -1440,36 +1460,41 @@ const BIZ_ECO={
       const cat=BIZ_CATALOG[biz.type];
       const eqKeys=[...cat.reqEquip,...cat.recEquip,...cat.optEquip,...Object.keys(cat.restrictedEquip||{}),...(cat.incompatibleEquip||[]).slice(0,2)];
       const uniq=Array.from(new Set(eqKeys));
-      const html=`<div class="card estate-hero"><small>MI NEGOCIO · EQUIPAMIENTO</small><h3>${esc(biz.name)}</h3><p>Elige equipos compatibles para aumentar la capacidad de atención.</p><div class="estate-stats"><span>Espacio ${biz.spaceUsed}/${biz.spaceMax}</span><span>⚡ ${biz.powerUsed}/${biz.powerMax}W</span></div></div><div class="card"><h4>Opciones para tu local</h4>`
-        +uniq.map(id=>{
-          const eq=BIZ_EQUIPMENT[id],chk=this.checkEquipCompat(biz,id);
-          return `<div class="estate-row"><div class="estate-row-head"><b>${esc(eq.n)}</b><strong>$${eq.price}</strong></div><p>${esc(chk.reason)}</p><small>${biz.equipment[id]?'✅ Instalado':esc(chk.cls)} · ${eq.space} espacio · ${eq.powerW}W · ${eq.capacity} capacidad</small></div>`;
-        }).join('')+`</div>`;
-      const ops=uniq.filter(id=>!biz.equipment[id]).slice(0,8).map(id=>{
-        const eq=BIZ_EQUIPMENT[id],chk=this.checkEquipCompat(biz,id);
-        return[`${chk.canBuy?'✅':'⛔'} ${eq.n} ($${eq.price} · ${chk.cls})`,()=>{toast(this.installEquipment(biz.id,id));this.openManagerDlg('equip',biz.id);return ''}];
-      });
-      ops.push(['← Volver al negocio',()=>{this.openManagerDlg('mis_negocios',biz.id);return ''}]);
-      show({n:`⚙️ Equipamiento · ${biz.name}`,o:()=>ops},'Solo puedes instalar equipos compatibles con tu rubro, espacio y capacidad eléctrica.',html);
+      const selected=uniq.includes(selectedId)?selectedId:'',selectedEq=selected&&BIZ_EQUIPMENT[selected],selectedCheck=selectedEq&&this.checkEquipCompat(biz,selected);
+      const selectedHtml=selectedEq?`<div class="store-inline-detail"><div class="store-inline-copy"><strong>${esc(selectedEq.n)}</strong><span>${esc(selectedCheck.reason)}</span><small>${selectedEq.space} espacio · ${selectedEq.powerW}W · Capacidad ${selectedEq.capacity} · ${selectedCheck.cls}</small></div><div class="store-actions"><button type="button" data-biz-equip-buy="${selected}" ${selectedCheck.canBuy?'':'disabled'}><strong>${selectedCheck.canBuy?'⚙️ Instalar equipo':biz.equipment[selected]?'✅ Ya instalado':'🔒 No disponible'}</strong><span>${biz.equipment[selected]?'Instalado':`$${selectedEq.price}`}</span></button></div></div>`:'';
+      const html=`<div class="storefront"><div class="store-hero"><small>MEJORAS DEL NEGOCIO · EQUIPAMIENTO</small><strong>${esc(biz.name)}</strong><span>Selecciona un equipo para revisar compatibilidad y capacidad.</span><div class="store-balances"><b>💵 Efectivo: $${S.m}</b><b>Espacio: ${biz.spaceUsed}/${biz.spaceMax}</b><b>⚡ ${biz.powerUsed}/${biz.powerMax}W</b></div></div><div class="store-list">`
+        +uniq.map(id=>{const eq=BIZ_EQUIPMENT[id],chk=this.checkEquipCompat(biz,id),isSelected=selected===id;return `<div class="store-entry"><button type="button" class="store-product${isSelected?' on':''}" aria-expanded="${isSelected}" data-biz-equip-item="${id}"><span class="store-icon" aria-hidden="true">⚙️</span><span class="store-copy"><strong>${esc(eq.n)}</strong><small>${biz.equipment[id]?'✅ Instalado':esc(chk.cls)} · ${eq.space} espacio · ${eq.powerW}W</small></span><span class="store-price">$${eq.price}</span></button>${isSelected?selectedHtml:''}</div>`}).join('')+`</div><button type="button" class="store-back" data-biz-back>← Volver al negocio</button></div>`;
+      show({n:`⚙️ Equipamiento · ${biz.name}`,phone:1,o:()=>[]},'Solo puedes instalar equipos compatibles con tu rubro, espacio y capacidad eléctrica.',html);
+      if(typeof document!=='undefined'){
+        document.querySelectorAll('#dv [data-biz-equip-item]').forEach(button=>button.addEventListener('click',()=>this.openManagerDlg('equip',biz.id,selected===button.dataset.bizEquipItem?'':button.dataset.bizEquipItem)));
+        const install=document.querySelector('#dv [data-biz-equip-buy]');
+        if(install)install.addEventListener('click',()=>{toast(this.installEquipment(biz.id,selected));this.openManagerDlg('equip',biz.id,selected)});
+        const back=document.querySelector('#dv [data-biz-back]');
+        if(back)back.addEventListener('click',()=>this.openManagerDlg('mis_negocios',biz.id));
+      }
       return;
     }
 
     if(curTab==='expand'&&biz){
       const completed=biz.expansions.map(id=>BIZ_EXPANSIONS[id]?.n||id);
       const available=Object.values(BIZ_EXPANSIONS).filter(x=>!biz.expansions.includes(x.id));
-      const html=`<div class="card"><h4>🏗️ ${esc(biz.name)}</h4><div>Espacio ${biz.spaceUsed}/${biz.spaceMax} · Energía ${biz.powerUsed}/${biz.powerMax}W · Exhibición ${biz.displayCap} · Almacén ${biz.storageCap}</div><div style="margin-top:5px"><b>Ampliaciones terminadas (${completed.length})</b>${completed.length?completed.map(n=>`<div>✓ ${esc(n)}</div>`).join(''):'<div style="color:var(--mut)">Ninguna todavía.</div>'}</div></div>`
-        +`<div class="card"><h4>Opciones disponibles (${available.length})</h4>${available.map(ex=>`<div>${esc(ex.n)} · $${ex.cost} · +${ex.spaceAdd} espacio · +${ex.powerAdd}W · +${ex.displayAdd} exhibición · +${ex.storageAdd} almacén</div>`).join('')}</div>`;
-      const ops=available.map(ex=>[
-        `🏗️ ${ex.n} ($${ex.cost})`,
-        ()=>{toast(this.expandBusiness(biz.id,ex.id));this.openManagerDlg('expand',biz.id);return ''}
-      ]);
       const cat=BIZ_CATALOG[biz.type];
-      if(cat.evolvesTo){
-        const nc=BIZ_CATALOG[cat.evolvesTo];
-        ops.unshift([`🚀 Evolucionar formato a ${nc.n} ($${Math.round(nc.startupCost*.55)})`,()=>{toast(this.evolveBusiness(biz.id));this.openManagerDlg('mis_negocios',biz.id);return ''}]);
+      const nextCat=cat.evolvesTo&&BIZ_CATALOG[cat.evolvesTo],selected=selectedId==='evolucion'?'evolucion':available.some(ex=>ex.id===selectedId)?selectedId:'';
+      const selectedEx=available.find(ex=>ex.id===selected);
+      const selectedHtml=selected==='evolucion'&&nextCat?`<div class="store-inline-detail"><div class="store-inline-copy"><strong>🚀 Evolucionar a ${esc(nextCat.n)}</strong><span>Actualiza el formato y los servicios disponibles de ${esc(biz.name)}.</span><small>Inversión: $${Math.round(nextCat.startupCost*.55)}</small></div><div class="store-actions"><button type="button" data-biz-evolve><strong>🚀 Confirmar evolución</strong><span>$${Math.round(nextCat.startupCost*.55)}</span></button></div></div>`:selectedEx?`<div class="store-inline-detail"><div class="store-inline-copy"><strong>${esc(selectedEx.n)}</strong><span>Ampliación física del establecimiento.</span><small>+${selectedEx.spaceAdd} espacio · +${selectedEx.powerAdd}W · +${selectedEx.displayAdd} exhibición · +${selectedEx.storageAdd} almacén</small></div><div class="store-actions"><button type="button" data-biz-expand="${selectedEx.id}"><strong>🏗️ Construir ampliación</strong><span>$${selectedEx.cost}</span></button></div></div>`:'';
+      const expansionCards=available.map(ex=>`<div class="store-entry"><button type="button" class="store-product${selected===ex.id?' on':''}" aria-expanded="${selected===ex.id}" data-biz-expansion-item="${ex.id}"><span class="store-icon" aria-hidden="true">🏗️</span><span class="store-copy"><strong>${esc(ex.n)}</strong><small>+${ex.spaceAdd} espacio · +${ex.powerAdd}W</small></span><span class="store-price">$${ex.cost}</span></button>${selected===ex.id?selectedHtml:''}</div>`).join('');
+      const evolutionCard=nextCat?`<div class="store-entry"><button type="button" class="store-product${selected==='evolucion'?' on':''}" aria-expanded="${selected==='evolucion'}" data-biz-expansion-item="evolucion"><span class="store-icon" aria-hidden="true">🚀</span><span class="store-copy"><strong>Evolucionar a ${esc(nextCat.n)}</strong><small>Nuevo formato comercial</small></span><span class="store-price">$${Math.round(nextCat.startupCost*.55)}</span></button>${selected==='evolucion'?selectedHtml:''}</div>`:'';
+      const html=`<div class="storefront"><div class="store-hero"><small>MEJORAS DEL NEGOCIO · EXPANSIÓN</small><strong>${esc(biz.name)}</strong><span>Elige una obra para ampliar las capacidades del local.</span><div class="store-balances"><b>💵 Efectivo: $${S.m}</b><b>Espacio: ${biz.spaceUsed}/${biz.spaceMax}</b><b>⚡ ${biz.powerUsed}/${biz.powerMax}W</b><b>Exhibición: ${biz.displayCap}</b><b>Almacén: ${biz.storageCap}</b><b>Completadas: ${completed.length}</b></div>${completed.length?`<div class="store-notice">✓ ${completed.map(esc).join(' · ')}</div>`:''}</div><div class="store-list">${evolutionCard}${expansionCards}</div><button type="button" class="store-back" data-biz-back>← Volver al negocio</button></div>`;
+      show({n:`🏗️ Expansión Física · ${biz.name}`,phone:1,o:()=>[]},'Supervisa las mejoras terminadas y elige la siguiente obra.',html);
+      if(typeof document!=='undefined'){
+        document.querySelectorAll('#dv [data-biz-expansion-item]').forEach(button=>button.addEventListener('click',()=>this.openManagerDlg('expand',biz.id,selected===button.dataset.bizExpansionItem?'':button.dataset.bizExpansionItem)));
+        const expand=document.querySelector('#dv [data-biz-expand]');
+        if(expand)expand.addEventListener('click',()=>{toast(this.expandBusiness(biz.id,selected));this.openManagerDlg('expand',biz.id,selected)});
+        const evolve=document.querySelector('#dv [data-biz-evolve]');
+        if(evolve)evolve.addEventListener('click',()=>{toast(this.evolveBusiness(biz.id));this.openManagerDlg('mis_negocios',biz.id)});
+        const back=document.querySelector('#dv [data-biz-back]');
+        if(back)back.addEventListener('click',()=>this.openManagerDlg('mis_negocios',biz.id));
       }
-      ops.push(['← Volver al negocio',()=>{this.openManagerDlg('mis_negocios',biz.id);return ''}]);
-      show({n:`🏗️ Expansión Física · ${biz.name}`,phone:1,o:()=>ops},'Supervisa las mejoras terminadas y elige la siguiente obra.',html);
       return;
     }
 

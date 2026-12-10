@@ -263,7 +263,7 @@ function sleepHome(flId){const fid=flId||(upFloor&&upFloor.id)||'cuarto_p2';
   advanceToHour(7,'sleep');
   const eMax=typeof HUELLA!=='undefined'?HUELLA.bonuses().energyMax:100;
   S.e=hasAC?eMax:pwr?(noisy?Math.round(eMax*.86):eMax):(noisy?Math.round(eMax*.64):Math.round(eMax*.76));S.hp=Math.min(100,S.hp+(hasAC?32:(S.util.cama||isOwn||hasFan)?25:15));S.y=Math.max(0,S.y-(hasAC?1:hasFan?2:pwr?4:9));
-  if(hasAC&&!isVip)S.bill=(S.bill||0)+4;
+  if(hasAC&&!isVip)addCeroBillCharge(4,'Consumo de aire acondicionado','consumo');
   if(noisy)return `Dormiste con el escándalo del carro chipeado afuera (${S.e}% energía). Un Aire Acondicionado aísla el ruido.`;
   if(!pwr)return 'Dormiste con calor sin luz ni abanico (apagón en Barrio Sur): solo recuperas 76% energía. Instala un inversor o mejora de vivienda.';
   return isVip?'Duermes con aire acondicionado y agua garantizada en Residencial Mirador. 100% energía y +30 salud.':(S.util.cama||isOwn)?'Descanso profundo en tu casa propia. 100% energía y +25 salud.':'Duermes completo. Despiertas con energía.'}
@@ -274,12 +274,35 @@ function washHome(flId){const fid=flId||(upFloor&&upFloor.id)||'cuarto_p2';
   const before=S.y,result=buy(2,'y',65,'Te cuelas rápido en el baño compartido por $2.');if(S.y>before&&typeof pl!=='undefined'&&typeof tm==='number')pl.showeringUntil=tm+2.6;return result}
 function sleepStreet(){advanceToHour(7,'sleep');S.e=Math.min(100,S.e+45);S.hp=Math.max(1,S.hp-8);ensureMedical();const gotIll=!Object.keys(S.medical.ailments).length&&Math.random()<.28;if(gotIll)addMedicalAilment('gripe_tropical',48,'dormir a la intemperie');if(Math.random()<.4){const l=Math.round(S.m*.3);S.m-=l;news('Te robaron durmiendo en la calle.');return `Alguien te robó $${l} mientras dormías.`+(gotIll?' Además amaneces con gripe tropical.':'')}return gotIll?'Dormiste con frío a la intemperie y amaneces con gripe tropical. Pasa por la Botica de Doña Milagros.':'Dormiste mal, con frío y un ojo abierto.'}
 function payDebt(amt){const c=Math.min(amt||50,S.debt);if(!S.debt)return 'Ya no debes nada.';if(S.m<c)return `No tienes $${c} para pagar.`;S.m-=c;S.debt-=c;S.paidW+=c;S.st.paid=1;H('c',2);addR('Mikey',4);checkCh();return S.debt?`Pagas $${c}. Deuda restante: $${S.debt}.`:'¡Saldaste toda la deuda con Mikey! El barrio comenta que cumples tu palabra.'}
-function payBill(){if(!S.bill)return 'No tienes recibos pendientes.';if(S.m<S.bill)return `No te alcanza para pagar los $${S.bill} del Consorcio.`;const c=S.bill;S.m-=c;S.bill=0;S.utilityDebt={overdueDays:0,suspended:0,planUntil:0};H('k',3);return `Pagaste $${c} al Consorcio Cero. «Gracias por financiar el futuro.»`}
+function payBillByCash(amount){
+  if(!S.bill)return 'No tienes recibos pendientes.';
+  const c=Math.min(S.bill,Math.max(0,Math.round(Number(amount)||0)));
+  if(!c)return 'Indica un monto válido para pagar.';
+  if(S.m<c)return `No te alcanza el efectivo: necesitas $${c}.`;
+  S.m-=c;settleCeroBill(c,'Efectivo');
+  if(!S.bill)S.utilityDebt={overdueDays:0,suspended:0,planUntil:0};
+  H('k',3);
+  return S.bill?`Abonaste $${c} en efectivo. Saldo pendiente: $${S.bill}.`:`Pagaste $${c} al Consorcio Cero. «Gracias por financiar el futuro.»`;
+}
+function payBill(){if(!S.bill)return 'No tienes recibos pendientes.';return payBillByCash(S.bill)}
+function payBillFromBank(bk,amount){
+  if(!S.bill)return 'No tienes recibos pendientes.';
+  if(!BANKS[bk]||!bankAccounts()[bk])return 'No tienes una cuenta habilitada en ese banco.';
+  const c=Math.min(S.bill,Math.max(0,Math.round(Number(amount)||0)));
+  const balance=Math.max(0,Number(S.banks&&S.banks[bk])||0);
+  if(!c)return 'Indica un monto válido para pagar.';
+  if(balance<c)return `Saldo insuficiente en ${BANKS[bk].n}: necesitas $${c}.`;
+  S.banks[bk]-=c;syncBankTotal();settleCeroBill(c,BANKS[bk].n);
+  S.txLog.unshift({d:S.d,b:bk,t:'Pago recibo Consorcio Cero',a:-c});S.txLog=S.txLog.slice(0,20);
+  if(!S.bill)S.utilityDebt={overdueDays:0,suspended:0,planUntil:0};
+  H('k',3);
+  return S.bill?`Abonaste $${c} desde ${BANKS[bk].n}. Saldo pendiente: $${S.bill}.`:`Pagaste $${c} al Consorcio Cero desde ${BANKS[bk].n}.`;
+}
 function negotiateBill(){
   if(!S.bill)return 'No tienes recibos pendientes.';
   const down=Math.max(20,Math.ceil(S.bill*.25));
   if(S.m<down)return `El acuerdo requiere un abono inicial de $${down}.`;
-  S.m-=down;S.bill-=down;
+  S.m-=down;settleCeroBill(down,'Efectivo · plan de pago');
   S.utilityDebt={overdueDays:0,suspended:0,planUntil:S.d+7};
   msg('Consorcio Cero',`Acuerdo activo hasta el día ${S.utilityDebt.planUntil}. Saldo pendiente: $${S.bill}.`);
   return `Abonaste $${down}. Restablecieron el servicio y tienes hasta el día ${S.utilityDebt.planUntil} para pagar $${S.bill}.`;
@@ -335,6 +358,79 @@ function bankFee(bk,op,amt){const B0=BANKS[bk]||BANKS.cero;if(amt<=0)return 0;
   if(op==='wdr')return Math.max(B0.wdrMin,Math.round(amt*B0.wdrPct));
   if(op==='xfer')return B0.xferPct?Math.max(B0.xferMin,Math.round(amt*B0.xferPct)):0;
   return 0}
+function npcBankBalance(npc){
+  if(!npc||!npc.n)return 0;
+  if(!S.npcBankBalances||typeof S.npcBankBalances!=='object')S.npcBankBalances={};
+  if(!S.npcBankCashSnapshot||typeof S.npcBankCashSnapshot!=='object')S.npcBankCashSnapshot={};
+  const cash=Number(npc.L&&npc.L.m);
+  if(!Object.prototype.hasOwnProperty.call(S.npcBankBalances,npc.n))
+    S.npcBankBalances[npc.n]=Math.max(0,Math.round(Number.isFinite(cash)?cash:0));
+  if(Number.isFinite(cash)){
+    if(Object.prototype.hasOwnProperty.call(S.npcBankCashSnapshot,npc.n)){
+      const change=cash-S.npcBankCashSnapshot[npc.n];
+      S.npcBankBalances[npc.n]=Math.max(0,(Number(S.npcBankBalances[npc.n])||0)+change);
+    }
+    S.npcBankCashSnapshot[npc.n]=cash;
+  }
+  return Math.max(0,Number(S.npcBankBalances[npc.n])||0)
+}
+function npcTransferBank(amount){
+  const numeric=Number(amount);
+  if(!Number.isFinite(numeric)||numeric<=0)return '';
+  const total=Math.round(numeric*100)/100;
+  return ['coop','cero'].find(bk=>bankAccounts()[bk]&&
+    (Number(S.banks&&S.banks[bk])||0)>=total+bankFee(bk,'xfer',total))||''
+}
+function npcBankTransfer(name,direction,amount,bk){
+  const numeric=Number(amount),value=Math.round(numeric*100)/100,npc=typeof findNpc==='function'?findNpc(name):null;
+  if(!npc||!npc.n)return 'No se encontró a esa persona en la isla.';
+  if(direction!=='send'&&direction!=='receive')return 'Tipo de transferencia no válido.';
+  if(!BANKS[bk]||!bankAccounts()[bk])return 'Necesitas una cuenta bancaria abierta para transferir.';
+  if(!Number.isFinite(numeric)||value<=0)return 'Indica un monto válido.';
+  S.banks=S.banks||{cero:0,coop:0};
+  const balance=Math.max(0,Number(S.banks[bk])||0),npcBalance=npcBankBalance(npc);
+  const fee=direction==='send'?bankFee(bk,'xfer',value):0;
+  if(direction==='send'&&balance<value+fee)return `Saldo insuficiente: necesitas $${value+fee} en ${BANKS[bk].n}.`;
+  if(direction==='receive'&&npcBalance<value)return `${npc.n} solo tiene $${npcBalance} disponible para transferirte.`;
+  if(direction==='send'){
+    S.banks[bk]=balance-value-fee;
+    S.npcBankBalances[npc.n]=npcBalance+value;
+    if(npc.L&&Number.isFinite(Number(npc.L.m))){
+      npc.L.m+=value;
+      S.npcBankCashSnapshot[npc.n]=npc.L.m;
+    }
+  }else{
+    S.banks[bk]=balance+value;
+    S.npcBankBalances[npc.n]=npcBalance-value;
+    if(npc.L&&Number.isFinite(Number(npc.L.m))){
+      npc.L.m=Math.max(0,npc.L.m-value);
+      S.npcBankCashSnapshot[npc.n]=npc.L.m;
+    }
+  }
+  syncBankTotal();
+  const sent=direction==='send';
+  const description=`Transferencia ${sent?'a':'de'} ${npc.n}`;
+  S.txLog=S.txLog||[];
+  S.txLog.unshift({d:S.d||1,b:bk,t:`${description}${fee?` (com. $${fee})`:''}`,a:sent?-(value+fee):value});
+  S.txLog=S.txLog.slice(0,20);
+  if(!Array.isArray(S.npcTransfers))S.npcTransfers=[];
+  S.npcTransfers.unshift({d:S.d||1,npc:npc.n,direction,bank:bk,amount:value,fee});
+  S.npcTransfers=S.npcTransfers.slice(0,30);
+  if(typeof save==='function')save();
+  return sent?`Transferiste $${value} a ${npc.n} desde ${BANKS[bk].n}${fee?` (comisión $${fee})`:''}.`:`Recibiste $${value} de ${npc.n} en ${BANKS[bk].n}.`
+}
+function payMikeyDebtFromBank(bk,amount){
+  if(!S.debt)return 'Ya no debes nada a Mikey.';
+  const paid=Math.min(S.debt,Math.max(0,Math.round(Number(amount)||0)));
+  if(!paid)return 'Indica un monto válido.';
+  if(!BANKS[bk]||!bankAccounts()[bk])return 'Necesitas una cuenta bancaria abierta para pagar.';
+  const result=npcBankTransfer('Mikey','send',paid,bk);
+  if(!result.startsWith('Transferiste $'))return result;
+  S.debt-=paid;S.paidW=(S.paidW||0)+paid;S.st=S.st||{};S.st.paid=1;
+  H('c',2);addR('Mikey',4);checkCh();
+  if(typeof save==='function')save();
+  return S.debt?`Abonaste $${paid} a Mikey desde ${BANKS[bk].n}. Deuda restante: $${S.debt}.`:'¡Pagaste toda la deuda con Mikey desde el banco! El barrio comenta que cumples tu palabra.'
+}
 function bankOp(bk,op,amt,toBk,source){const B0=BANKS[bk]||BANKS.cero;S.banks=S.banks||{cero:S.bank||0,coop:0};S.cards=S.cards||{cero:0,coop:0};const accounts=bankAccounts();
   if(op==='open'){
     if(accounts[bk])return `Ya tienes cuenta en ${B0.n}.`;

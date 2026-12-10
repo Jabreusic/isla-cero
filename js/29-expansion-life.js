@@ -246,6 +246,9 @@ var EXP_LIFE={
       console.warn(`[WSD] Se rechazó ${cfg.name||cfg.id} (${result.code}): ${result.reason}`);
       return null;
     }
+    if(result.relocated){
+      console.info(`[WSD] ${cfg.name||cfg.id} se reubicó en un distrito alternativo.`);
+    }
     const b=result.building;
     b.expDistrict=cfg.district;
     // Servicios públicos BIZ_UTIL; la caja queda anclada por WSD.requestBuild.
@@ -763,6 +766,9 @@ var EXP_LIFE={
       if(!result.ok){
         console.warn(`[WSD] Se rechazó ${sp.sg||id} (${result.code}): ${result.reason}`);
         return;
+      }
+      if(result.relocated){
+        console.info(`[WSD] ${sp.sg||id} se reubicó en un distrito alternativo.`);
       }
       const b=result.building;
       if(sp.sg)b.sg=sp.sg;

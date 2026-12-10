@@ -22,6 +22,8 @@ Juego de simulación y supervivencia urbana en navegador ambientado en **Barrio 
 - **4 distritos principales + 6 zonas de expansión**: el núcleo conecta sin cortes **Barrio Sur** (suroeste), **Distrito Central** (norte), **Zona Industrial / El Puerto** (este) y **Costa Dorada / La Playa** (noreste), y se amplía con Lomas Oeste, Valle Verde, Centro Norte, Bahía Norte, Ensanche Sur y Parque Industrial Sur. El perímetro de ciudad no es transitable al Norte/Oeste/Sur y el Mar Caribe limita al Este.
 - **Interiores transitables sin cortes (diorama de cartón)**: colmados, taller, viviendas, banca, ducha, servicios públicos, bancos, comercio, hotel, casino y locales industriales cuentan con pisos, fachada abatible, zoom suave y muebles 3D interactivos.
 - **Teléfono (`📱`) con Minimapa**: pestañas Hoy, Mensajes, Mapa en vivo de la isla, Gente/Facciones y Radio.
+- **Recibo CERO en el teléfono**: detalle de servicios, consumo, recargos y multas del Consorcio, saldo pendiente, pagos recientes y abonos en efectivo o desde cuentas bancarias.
+- **Transferencias NPC desde Banco Móvil**: enviar o recibir dinero con NPCs según sus fondos disponibles, pagar la deuda con Mikey desde una cuenta y elegir transferencia bancaria en comercios compatibles; los movimientos quedan en el historial.
 - **Guardado automático**: persistencia local en `localStorage` bajo la clave `islacero2`.
 
 ## Controles
@@ -47,10 +49,13 @@ Juego de simulación y supervivencia urbana en navegador ambientado en **Barrio 
 ## Uso
 
 Abrir `index.html` directamente en un navegador moderno o servir la carpeta `isla-cero/` con `node serve.mjs`.
+La vista piloto Three.js es una herramienta de desarrollo: se carga solo en `sandbox.html` o al abrir `index.html?pilot3d=1` desde `node serve.mjs`. La partida normal mantiene Mode 7 y no carga el módulo 3D.
 
 ## Herramientas de pruebas
 
 - `sandbox.html`: observador separado para probar terreno 3D/Mode 7, cuadrícula 4×4, teletransporte por distrito o coordenadas e interrupciones de servicios. El modo de selección inspecciona objetos, edificios, vehículos y NPCs; permite abrir sus interacciones reales, editar el modelo y aplicar pruebas temporales de dinero, necesidades, fiebre o fractura. En NPCs también muestra perfil, intereses, condición y decisión actual. El estado del Sandbox no se guarda en la partida principal.
+- En el Sandbox, `F5` alterna la vista piloto Three.js de Barrio Sur y `F6` cambia su cámara superior. La vista vuelve a Mode 7 al entrar en un interior o salir del distrito.
+- `ciudad-3d.html`: experimento isométrico 3D que genera desde cero un plano urbano nuevo por semilla —forma del terreno, costa, posición de barrios, trazado de calles, manzanas y edificios— dentro del universo de Isla Cero.
 - `model-editor.html`: editor visual de vehículos, edificios, muebles, props del mapa e hitos. La vista «Original del juego» llama a los mismos renderizadores procedurales del juego; las vistas de órbita 3D y cámara del juego muestran la geometría personalizada editable. Cambia el frente de los vehículos, selecciona caras y muestra colisionadores. También guarda apariencia y proporciones visuales de NPCs con el sprite articulado original, y permite previsualizar poses sin cambiar colisiones ni IA. Usa `serve.mjs` para guardar geometría o apariencia en `js/36-model-editor-data.js`; recarga el juego para aplicarlos.
 - `index.html`: juego normal, sin acceso al modo Sandbox.
 

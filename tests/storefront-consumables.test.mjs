@@ -76,3 +76,35 @@ test('comidas y bebidas de los locales se vinculan a objetos de inventario',()=>
   ];
   for(const [label,id] of examples)assert.equal(runInContext(`storeProductKey(${JSON.stringify(label)})`,context),id,label);
 });
+
+test('al elegir un artículo sus acciones aparecen debajo sin ocultar el catálogo',()=>{
+  let html='',itemButtons=[];
+  const context=createContext({
+    ITEMS:{funda_agua:{n:'Funda de agua potable',d:'Agua potable',w:.5}},
+    S:{m:10,inv:[]},
+    invCap:()=>8,
+    esc:value=>String(value),
+    show:(_view,_message,content)=>{html=content},
+    document:{
+      querySelectorAll(selector){
+        const attribute=selector.includes('data-store-item')?'data-store-item':selector.includes('data-store-tab')?'data-store-tab':selector.includes('data-store-action')?'data-store-action':'';
+        if(!attribute)return[];
+        const pattern=new RegExp(`${attribute}="([^"]*)"`, 'g');
+        const buttons=Array.from(html.matchAll(pattern),match=>{
+          const button={dataset:{[attribute.replace('data-','').replace(/-(.)/g,(_match,char)=>char.toUpperCase())]:match[1]}};
+          button.addEventListener=(_type,handler)=>{button.click=handler};
+          return button;
+        });
+        if(attribute==='data-store-item')itemButtons=buttons;
+        return buttons;
+      }
+    }
+  });
+  runInContext(store,context);
+  runInContext("showStorefront('Colmado','Compra algo', [['Beber agua potable aquí $1',()=>{}],['Funda de agua potable $1',()=>{}]])",context);
+  itemButtons[0].click();
+  assert.match(html,/class="store-inline-detail"/);
+  assert.match(html,/data-store-action="0"/);
+  assert.match(html,/aria-expanded="true"/);
+  assert.equal((html.match(/data-store-item=/g)||[]).length,1);
+});

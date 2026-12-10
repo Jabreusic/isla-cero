@@ -597,7 +597,7 @@ function drawPlayerOcclusionCue(x,y,s,alpha,ridingNow){
   else{ctx.beginPath();ctx.arc(0,-u*2.35,u*.34,0,7);ctx.moveTo(-u*.36,-u*1.83);ctx.lineTo(u*.36,-u*1.83);ctx.lineTo(u*.29,-u*.86);ctx.lineTo(-u*.29,-u*.86);ctx.closePath();ctx.fill();ctx.stroke();ctx.beginPath();ctx.moveTo(-u*.18,-u*.86);ctx.lineTo(-u*.25,-u*.15);ctx.moveTo(u*.18,-u*.86);ctx.lineTo(u*.25,-u*.15);ctx.stroke()}
   ctx.restore();
 }
-function draw(){const h=S.t/60,f=clamp(Math.sin((h-6)/12*Math.PI),0,1),du=clamp(h>17&&h<20?1-Math.abs(h-18.5)/1.5:0,0,1),da=clamp(h>5&&h<7.5?1-Math.abs(h-6.25)/1.25:0,0,1),twi=Math.max(du,da);
+function draw(){if(window.ISLA_PILOT_3D&&window.ISLA_PILOT_3D.active)return;const h=S.t/60,f=clamp(Math.sin((h-6)/12*Math.PI),0,1),du=clamp(h>17&&h<20?1-Math.abs(h-18.5)/1.5:0,0,1),da=clamp(h>5&&h<7.5?1-Math.abs(h-6.25)/1.25:0,0,1),twi=Math.max(du,da);
 NT=f<.22;if(upFloor){drawFloor(f,NT);return}
 const baseTop=lerpc(lerpc([10,18,38],[46,134,218],f),[96,74,118],twi*.55);
 const baseHor=lerpc(lerpc([24,36,64],[164,224,252],f),[255,168,108],twi*.75);

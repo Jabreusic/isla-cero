@@ -11,6 +11,8 @@ const renderSource=readFileSync(new URL('../js/07-render.js',import.meta.url),'u
 function socialWorld({playerItems=[],npcList=[],minds={},items={}}={}){
   const S={d:2,t:720,m:20,inv:playerItems,npcSocial:null,npcMind:{agents:minds}};
   const shown=[];
+  const shouts=[];
+  const animations=[];
   const context=vm.createContext({
     S,NP:npcList,AM:[],ITEMS:items,pl:{x:0,z:0},cur:null,
     pp:npc=>[npc.x||0,npc.z||0],
@@ -21,15 +23,15 @@ function socialWorld({playerItems=[],npcList=[],minds={},items={}}={}){
       PLACE_DIRECTORY:{comida:[],higiene:[],salud:[]},
       getMind:name=>minds[name]
     },
-    shout:()=>{},anm:()=>{}
+    shout:(npc,text)=>shouts.push({npc,text}),anm:(npc,animation)=>animations.push({npc,animation})
   });
   vm.runInContext(`${socialSource}\nglobalThis.social=NPC_SOCIAL;`,context);
-  return{context,S,shown,social:context.social};
+  return{context,S,shown,shouts,animations,social:context.social};
 }
 
 test('a nearby NPC opens an accept-or-decline request and receives the requested food',()=>{
   const npc={n:'Vecina',x:1,z:0,vis:1,L:{h:8,thirst:90,hp:100,m:3}};
-  const {S,shown,social}=socialWorld({
+  const {S,shown,shouts,animations,social}=socialWorld({
     playerItems:['empanada'],npcList:[npc],
     items:{empanada:{n:'Empanada tibia',food:1,h:18,c:2}}
   });
@@ -37,6 +39,9 @@ test('a nearby NPC opens an accept-or-decline request and receives the requested
   social.tickRequests(2);
 
   assert.equal(shown.length,1);
+  assert.equal(shouts[0].npc,npc);
+  assert.match(shouts[0].text,/Empanada tibia/);
+  assert.deepEqual(animations[0],{npc,animation:'talk'});
   const options=shown[0].dialog.o();
   assert.match(options[0][0],/Aceptar/);
   assert.match(options[1][0],/Rechazar/);
@@ -44,6 +49,34 @@ test('a nearby NPC opens an accept-or-decline request and receives the requested
   assert.equal(S.inv.length,0);
   assert.equal(npc.L.h,46);
   assert.equal(S.npcSocial.requests[0].status,'accepted');
+});
+
+test('a nearby invisible NPC cannot make a request and unnamed items use their id',()=>{
+  const hidden={n:'Vecina oculta',x:0,z:0,vis:0,L:{h:3,thirst:90,hp:100,m:3}};
+  const visible={n:'Vecino visible',x:1,z:0,vis:1,L:{h:3,thirst:90,hp:100,m:3}};
+  const {shown,shouts,social}=socialWorld({
+    playerItems:['comida_sin_nombre'],npcList:[hidden,visible],
+    items:{comida_sin_nombre:{food:1,h:18,c:2}}
+  });
+
+  social.tickRequests(2);
+
+  assert.equal(shown.length,1);
+  assert.equal(shown[0].dialog.n,'📣 Vecino visible te pide ayuda');
+  assert.match(shown[0].text,/comida_sin_nombre/);
+  assert.doesNotMatch(shown[0].text,/undefined/);
+  assert.equal(shouts[0].npc,visible);
+});
+
+test('a cash request names the purpose instead of rendering an undefined label',()=>{
+  const npc={n:'Vecina',x:1,z:0,vis:1,L:{h:3,thirst:90,hp:100,m:2}};
+  const {shown,shouts,social}=socialWorld({npcList:[npc]});
+
+  social.tickRequests(2);
+
+  assert.match(shown[0].text,/¿Me prestas \$8 para comprar comida\?/);
+  assert.doesNotMatch(shown[0].text,/undefined/);
+  assert.equal(shouts[0].npc,npc);
 });
 
 test('a request is marked unavailable when the player no longer has the promised item',()=>{

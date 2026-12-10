@@ -80,6 +80,25 @@ function storeConsumableActions(entry,source){
   if(entry.productId==='botella_agua'&&!actions.some(action=>action.label==='Beber aquí'))actions.unshift({label:'Beber aquí',price:actions[0]?.price||'',run:()=>buyDrinkHere('botella_agua'),index:-2});
   return actions;
 }
+function storefrontBankPurchase(action,source){
+  const rawPrice=String(action.price||'').replace(/[^\d,.-]/g,'').replace(',','.');
+  const amount=Math.round((Number(rawPrice)||0)*100)/100;
+  const recipient=source&&source.seller;
+  if(!amount||!recipient)return 'No hay un monto o comercio válido para transferir.';
+  if(typeof findNpc==='function'&&!findNpc(recipient))return `No se encontró a ${recipient} para recibir la transferencia.`;
+  const bank=npcTransferBank(amount);
+  if(!bank)return 'No tienes saldo suficiente en una cuenta bancaria abierta para esta transferencia.';
+  const cashBefore=Number(S.m)||0,before=cur;
+  S.m=cashBefore+amount;
+  let result;
+  try{result=action.run()}catch(error){S.m=cashBefore;throw error}
+  const cashAfter=Number(S.m)||0;
+  if(cur!==before||cashAfter>cashBefore){S.m=cashBefore;return result}
+  S.m=cashBefore;
+  const receipt=npcBankTransfer(recipient,'send',amount,bank);
+  if(!receipt.startsWith('Transferiste $'))return receipt;
+  return `${result?`${result} `:''}${receipt}`
+}
 function openStorefront(source,section='compras',notice=''){
   const opts=source.o().filter(opt=>opt&&opt[1]&&!/^←/.test(String(opt[0]||'')));
   const title=(source.b&&source.b.n)||source.n||'Tienda';
@@ -92,22 +111,25 @@ function showStorefront(title,description,opts,section='compras',notice='',sourc
   if(!counts[section])section=sections.find(([key])=>counts[key])?.[0]||'compras';
   const entries=storeEntries(opts,section),selected=entries.find(entry=>entry.key===selectedKey),current=section;
   const base=`<div class="storefront"><div class="store-hero"><small>COMERCIO · ISLA CERO</small><strong>${esc(title)}</strong><span>${esc(description)}</span><div class="store-balances"><b>💵 Efectivo: $${S.m}</b><b>🎒 Mochila: ${S.inv.length}/${invCap()}</b></div></div>${notice?`<div class="store-notice" role="status">${esc(notice)}</div>`:''}`;
-  let body='';
-  if(selected){
+  const selectedActions=selected?(()=>{
     const first=selected.options[0].opt[0],it=selected.productId&&ITEMS[selected.productId];
     const name=it?it.n:String(first).replace(/\$\s*[\d.,]+/,'').replace(/\s*\([^)]*\)/g,'').trim();
     const actions=storeConsumableActions(selected,source);
-    body=`<button type="button" class="store-back" data-store-back>← Volver al catálogo</button><div class="store-detail"><div class="store-detail-icon">${/agua|refresco|galón|cubeta/i.test(selected.productId)?'💧':'📦'}</div><small>ARTÍCULO · ${section.toUpperCase()}</small><h3>${esc(name)}</h3><p>${esc(it?.d||storeItemDetail(first))}</p>${it?`<div class="store-facts"><span>Peso: ${it.w} kg</span><span>En mochila: ${S.inv.filter(id=>id===selected.productId).length}</span></div>`:''}<div class="store-actions">${actions.map((action,i)=>`<button type="button" data-store-action="${i}"><strong>${esc(action.label)}</strong><span>${action.price?esc(action.price):'Elegir'}</span></button>`).join('')}</div></div>`;
-    body+=`<div class="store-hint">${selected.productId==='cubeta_agua'?'La cubeta contiene agua no potable.':selected.productId&&/agua|refresco/.test(selected.productId)?'Beber aquí recupera sed ahora. Guardar deja el artículo en la mochila para beberlo después.':'Elige una acción para completar la operación.'}</div>`;
+    const transferActions=section==='compras'&&source&&source.seller
+      ?actions.filter(action=>action.price&&action.label!=='Vender ahora').map(action=>({
+        ...action,label:`🏦 Transferir · ${action.label}`,
+        run:()=>storefrontBankPurchase(action,source),transfer:1
+      }))
+      :[];
+    actions.push(...transferActions);
     selected._actions=actions;
-  }else{
-    body=`<div class="store-tabs" role="tablist" aria-label="Secciones de la tienda">${sections.filter(([key])=>counts[key]).map(([key,label])=>`<button type="button" role="tab" aria-selected="${key===current}" class="${key===current?'on':''}" data-store-tab="${key}">${label} <small>${counts[key]}</small></button>`).join('')}</div><div class="store-list">${entries.map((entry,index)=>{const label=String(entry.options[0].opt[0]),it=entry.productId&&ITEMS[entry.productId],price=label.match(/\$\s*[\d.,]+/),name=it?it.n:label.replace(/\$\s*[\d.,]+/,'').replace(/\s*\([^)]*\)/g,'').trim();const icon=/agua|funda|botella|refresco|galón|cubeta/i.test(name)?'💧':/comida|fritura|mangú|empanada|pescado|coco/i.test(name)?'🍽️':/vender/i.test(name)?'💰':/recargar|datos|cargar/i.test(name)?'🔌':'📦';return `<button type="button" class="store-product" data-store-item="${index}"><span class="store-icon" aria-hidden="true">${icon}</span><span class="store-copy"><strong>${esc(name)}</strong><small>${esc(it?.d||storeItemDetail(label))}</small></span><span class="store-price">${price?esc(price[0]):'Abrir'}</span></button>`}).join('')}</div>`;
-  }
+    return `<div class="store-inline-detail"><div class="store-inline-copy"><strong>${esc(name)}</strong><span>${esc(it?.d||storeItemDetail(first))}</span>${it?`<small>Peso: ${it.w} kg · En mochila: ${S.inv.filter(id=>id===selected.productId).length}</small>`:''}</div><div class="store-actions">${actions.map((action,i)=>`<button type="button" data-store-action="${i}"><strong>${esc(action.label)}</strong><span>${action.price?esc(action.price):'Elegir'}</span></button>`).join('')}</div><div class="store-hint">${selected.productId==='cubeta_agua'?'La cubeta contiene agua no potable.':selected.productId&&/agua|refresco/.test(selected.productId)?'Beber aquí recupera sed ahora. Guardar deja el artículo en la mochila para beberlo después.':'Elige una acción para completar la operación.'}</div></div>`;
+  })():'';
+  const body=`<div class="store-tabs" role="tablist" aria-label="Secciones de la tienda">${sections.filter(([key])=>counts[key]).map(([key,label])=>`<button type="button" role="tab" aria-selected="${key===current}" class="${key===current?'on':''}" data-store-tab="${key}">${label} <small>${counts[key]}</small></button>`).join('')}</div><div class="store-list">${entries.map((entry,index)=>{const label=String(entry.options[0].opt[0]),it=entry.productId&&ITEMS[entry.productId],price=label.match(/\$\s*[\d.,]+/),name=it?it.n:label.replace(/\$\s*[\d.,]+/,'').replace(/\s*\([^)]*\)/g,'').trim();const isSelected=!!(selected&&selected.key===entry.key),icon=/agua|funda|botella|refresco|galón|cubeta/i.test(name)?'💧':/comida|fritura|mangú|empanada|pescado|coco/i.test(name)?'🍽️':/vender/i.test(name)?'💰':/recargar|datos|cargar/i.test(name)?'🔌':'📦';return `<div class="store-entry"><button type="button" class="store-product${isSelected?' on':''}" aria-expanded="${isSelected}" data-store-item="${index}"><span class="store-icon" aria-hidden="true">${icon}</span><span class="store-copy"><strong>${esc(name)}</strong><small>${esc(it?.d||storeItemDetail(label))}</small></span><span class="store-price">${price?esc(price[0]):'Abrir'}</span></button>${isSelected?selectedActions:''}</div>`}).join('')}</div>`;
   const html=base+body+'</div>',view={n:`🏪 ${title}`,_storeView:1,modal:1,o:()=>[]};
   show(view,'',html);
   document.querySelectorAll('#dv [data-store-tab]').forEach(button=>button.addEventListener('click',()=>showStorefront(title,description,opts,button.dataset.storeTab,'',source)));
-  document.querySelectorAll('#dv [data-store-item]').forEach(button=>button.addEventListener('click',()=>showStorefront(title,description,opts,current,'',source,entries[Number(button.dataset.storeItem)].key)));
-  const back=document.querySelector('#dv [data-store-back]');if(back)back.addEventListener('click',()=>showStorefront(title,description,opts,current,'',source));
+  document.querySelectorAll('#dv [data-store-item]').forEach(button=>button.addEventListener('click',()=>{const entry=entries[Number(button.dataset.storeItem)];showStorefront(title,description,opts,current,'',source,selected&&selected.key===entry.key?'':entry.key)}));
   document.querySelectorAll('#dv [data-store-action]').forEach(button=>button.addEventListener('click',()=>{
     const action=selected?selected._actions[Number(button.dataset.storeAction)]:null;if(!action)return;
     if(source&&source.seller&&!servingSeller(source.seller,source.x,source.z)){
@@ -122,7 +144,7 @@ function showStorefront(title,description,opts,section='compras',notice='',sourc
       return;
     }
     const before=cur,beforeCash=S.m,result=action.run();if(cur!==before)return;
-    if(waterBiz&&S.m<beforeCash)BIZ_ECO.takeWaterFromStore(title);
+    if(waterBiz&&(S.m<beforeCash||action.transfer&&String(result||'').includes('Transferiste $')))BIZ_ECO.takeWaterFromStore(title);
     const message=result===undefined||result===null?'':String(result);
     showStorefront(title,description,source?source.o().filter(opt=>opt&&opt[1]&&!/^←/.test(String(opt[0]||''))):opts,current,message,source,selected.key);
     if(typeof save==='function')save();

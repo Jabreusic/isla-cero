@@ -206,7 +206,7 @@ const NEIGHBOR_UTILS={
     if(intr.claimed)return 'Ya presentaste este reclamo.';
     intr.claimed=1;intr.active=0;
     const compensation=Math.min(S.bill||0,intr.charges);
-    S.bill=Math.max(0,(S.bill||0)-compensation);
+    if(compensation)settleCeroBill(compensation);
     this.state().cases.push({kind:'a_favor',npc:intr.npc,service:kind,day:S.d,evidence:intr.charges,status:'resuelto',compensation});
     if(typeof msg==='function')msg('Servicios CERO',`Reclamo resuelto: ${intr.npc} usó tu ${kind==='wifi'?'Wi-Fi':'luz'}.${compensation?` Crédito de $${compensation} aplicado al recibo.`:' Conexión ajena cortada.'}`);
     return `El reclamo prospera: se corta la conexión de ${intr.npc}${compensation?` y recibes $${compensation} de crédito en la factura`:'. No había cargos pendientes que devolver'}.`;
@@ -263,7 +263,7 @@ const NEIGHBOR_UTILS={
     st.lastBillDay=S.d;
     for(const kind of ['wifi','power']){
       const intr=st.intrusions[kind];
-      if(intr&&intr.active){const amount=kind==='wifi'?6:22;intr.charges+=amount;S.bill=(S.bill||0)+amount;msg('Consorcio Cero',`Consumo anómalo de ${kind==='wifi'?'Wi-Fi':'luz'}: +$${amount} en tu recibo. Puedes investigar el medidor.`)}
+      if(intr&&intr.active){const amount=kind==='wifi'?6:22;intr.charges+=amount;addCeroBillCharge(amount,`Consumo ajeno de ${kind==='wifi'?'Wi-Fi':'electricidad'}`,'consumo');msg('Consorcio Cero',`Consumo anómalo de ${kind==='wifi'?'Wi-Fi':'luz'}: +$${amount} en tu recibo. Puedes investigar el medidor.`)}
       const link=st[kind];if(link&&link.active&&link.mode!=='shared'&&(kind==='wifi'?this.sourceOnline(link.sourceId):this.sourcePower(link.sourceId))){
         const target=this.target(link.sourceId),amount=kind==='wifi'?6:22;
         target.extraBill+=amount;target.suspicion+=kind==='wifi'?9:14;
