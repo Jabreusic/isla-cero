@@ -273,7 +273,31 @@ function washHome(flId){const fid=flId||(upFloor&&upFloor.id)||'cuarto_p2';
   if(fid==='apto_ciudad'||fid==='casa_barrio'||S.rent>=S.d){const heater=fid==='casa_barrio'&&typeof OBJ3D!=='undefined'&&OBJ3D.ensure().instances.seed_bano_cal,hot=!!(heater&&heater.on&&!heater.broken&&OBJ3D.checkPower(heater));S.y=Math.min(100,S.y+(fid==='apto_ciudad'?95:hot?90:fid==='casa_barrio'?65:75));if(hot)S.e=Math.min(100,S.e+12);if(typeof pl!=='undefined'&&typeof tm==='number')pl.showeringUntil=tm+2.6;adv(15);return fid==='apto_ciudad'?'Ducha caliente con presión VIP 24/7 (+95 higiene).':hot?'Te duchas con agua caliente del calentador (+90 higiene, +12 energía).':fid==='casa_barrio'?'Te duchas con agua fría en casa (+65 higiene).':'Te duchas en casa con buena presión (+75 higiene).'}
   const before=S.y,result=buy(2,'y',65,'Te cuelas rápido en el baño compartido por $2.');if(S.y>before&&typeof pl!=='undefined'&&typeof tm==='number')pl.showeringUntil=tm+2.6;return result}
 function sleepStreet(){advanceToHour(7,'sleep');S.e=Math.min(100,S.e+45);S.hp=Math.max(1,S.hp-8);ensureMedical();const gotIll=!Object.keys(S.medical.ailments).length&&Math.random()<.28;if(gotIll)addMedicalAilment('gripe_tropical',48,'dormir a la intemperie');if(Math.random()<.4){const l=Math.round(S.m*.3);S.m-=l;news('Te robaron durmiendo en la calle.');return `Alguien te robó $${l} mientras dormías.`+(gotIll?' Además amaneces con gripe tropical.':'')}return gotIll?'Dormiste con frío a la intemperie y amaneces con gripe tropical. Pasa por la Botica de Doña Milagros.':'Dormiste mal, con frío y un ojo abierto.'}
-function payDebt(amt){const c=Math.min(amt||50,S.debt);if(!S.debt)return 'Ya no debes nada.';if(S.m<c)return `No tienes $${c} para pagar.`;S.m-=c;S.debt-=c;S.paidW+=c;S.st.paid=1;H('c',2);addR('Mikey',4);checkCh();return S.debt?`Pagas $${c}. Deuda restante: $${S.debt}.`:'¡Saldaste toda la deuda con Mikey! El barrio comenta que cumples tu palabra.'}
+function recordMikeyDebtPayment(amount,creditMikey){
+  const paid=Math.min(Math.max(0,Number(amount)||0),Math.max(0,Number(S.debt)||0));
+  if(!paid)return 0;
+  S.debt=Math.max(0,(Number(S.debt)||0)-paid);
+  S.paidW=(Number(S.paidW)||0)+paid;
+  S.st=S.st||{};
+  S.st.paid=1;
+  if(creditMikey&&typeof findNpc==='function'){
+    const mikey=findNpc('Mikey');
+    if(mikey&&mikey.L)mikey.L.m=Math.max(0,Number(mikey.L.m)||0)+paid;
+  }
+  return paid;
+}
+function payDebt(amt){
+  if(!(Number(S.debt)>0))return 'Ya no debes nada.';
+  const requested=amt===undefined?50:Number(amt);
+  if(!Number.isFinite(requested)||requested<=0)return 'Indica un monto válido para pagar.';
+  const c=Math.min(requested,S.debt);
+  if(S.m<c)return `No tienes $${c} para pagar.`;
+  S.m-=c;
+  recordMikeyDebtPayment(c,true);
+  H('c',2);addR('Mikey',4);checkCh();
+  if(typeof save==='function')save();
+  return S.debt?`Pagas $${c}. Deuda restante: $${S.debt}.`:'¡Saldaste toda la deuda con Mikey! El barrio comenta que cumples tu palabra.'
+}
 function payBillByCash(amount){
   if(!S.bill)return 'No tienes recibos pendientes.';
   const c=Math.min(S.bill,Math.max(0,Math.round(Number(amount)||0)));
@@ -374,6 +398,17 @@ function npcBankBalance(npc){
   }
   return Math.max(0,Number(S.npcBankBalances[npc.n])||0)
 }
+function npcBankReserve(npc){
+  const balance=npcBankBalance(npc);
+  if(!S.npcBankReserves||typeof S.npcBankReserves!=='object')S.npcBankReserves={};
+  if(!Object.prototype.hasOwnProperty.call(S.npcBankReserves,npc.n)){
+    S.npcBankReserves[npc.n]=Math.max(10,Math.round(balance*.15));
+  }
+  return Math.max(0,Number(S.npcBankReserves[npc.n])||0)
+}
+function npcBankAvailable(npc){
+  return Math.max(0,npcBankBalance(npc)-npcBankReserve(npc))
+}
 function npcTransferBank(amount){
   const numeric=Number(amount);
   if(!Number.isFinite(numeric)||numeric<=0)return '';
@@ -389,9 +424,10 @@ function npcBankTransfer(name,direction,amount,bk){
   if(!Number.isFinite(numeric)||value<=0)return 'Indica un monto válido.';
   S.banks=S.banks||{cero:0,coop:0};
   const balance=Math.max(0,Number(S.banks[bk])||0),npcBalance=npcBankBalance(npc);
+  const npcAvailable=npcBankAvailable(npc);
   const fee=direction==='send'?bankFee(bk,'xfer',value):0;
   if(direction==='send'&&balance<value+fee)return `Saldo insuficiente: necesitas $${value+fee} en ${BANKS[bk].n}.`;
-  if(direction==='receive'&&npcBalance<value)return `${npc.n} solo tiene $${npcBalance} disponible para transferirte.`;
+  if(direction==='receive'&&npcAvailable<value)return `${npc.n} solo tiene $${npcAvailable} disponible para transferirte.`;
   if(direction==='send'){
     S.banks[bk]=balance-value-fee;
     S.npcBankBalances[npc.n]=npcBalance+value;
@@ -426,7 +462,7 @@ function payMikeyDebtFromBank(bk,amount){
   if(!BANKS[bk]||!bankAccounts()[bk])return 'Necesitas una cuenta bancaria abierta para pagar.';
   const result=npcBankTransfer('Mikey','send',paid,bk);
   if(!result.startsWith('Transferiste $'))return result;
-  S.debt-=paid;S.paidW=(S.paidW||0)+paid;S.st=S.st||{};S.st.paid=1;
+  recordMikeyDebtPayment(paid,false);
   H('c',2);addR('Mikey',4);checkCh();
   if(typeof save==='function')save();
   return S.debt?`Abonaste $${paid} a Mikey desde ${BANKS[bk].n}. Deuda restante: $${S.debt}.`:'¡Pagaste toda la deuda con Mikey desde el banco! El barrio comenta que cumples tu palabra.'

@@ -13,12 +13,15 @@ function socialWorld({playerItems=[],npcList=[],minds={},items={}}={}){
   const shown=[];
   const shouts=[];
   const animations=[];
+  const messages=[];
+  const actions=[];
   const context=vm.createContext({
     S,NP:npcList,AM:[],ITEMS:items,pl:{x:0,z:0},cur:null,
     pp:npc=>[npc.x||0,npc.z||0],
     show:(dialog,text)=>shown.push({dialog,text}),
+    msg:(from,text)=>messages.push({from,text}),
     closeDlg:()=>{},toast:()=>{},addR:()=>{},isEnemy:()=>false,
-    LIFE:{onPlayerAction:()=>{},adjustRel:()=>{}},
+    LIFE:{onPlayerAction:(...action)=>actions.push(action),adjustRel:()=>{}},
     NPC_MIND:{
       PLACE_DIRECTORY:{comida:[],higiene:[],salud:[]},
       getMind:name=>minds[name]
@@ -26,7 +29,7 @@ function socialWorld({playerItems=[],npcList=[],minds={},items={}}={}){
     shout:(npc,text)=>shouts.push({npc,text}),anm:(npc,animation)=>animations.push({npc,animation})
   });
   vm.runInContext(`${socialSource}\nglobalThis.social=NPC_SOCIAL;`,context);
-  return{context,S,shown,shouts,animations,social:context.social};
+  return{context,S,shown,shouts,animations,messages,actions,social:context.social};
 }
 
 test('a nearby NPC opens an accept-or-decline request and receives the requested food',()=>{
@@ -79,6 +82,35 @@ test('a cash request names the purpose instead of rendering an undefined label',
   assert.equal(shouts[0].npc,npc);
 });
 
+test('cash borrowed from an NPC is repaid automatically when due and affordable',()=>{
+  const npc={n:'Vecina',x:1,z:0,vis:1,L:{h:3,thirst:90,hp:100,m:2}};
+  const {context,S,messages,actions,social}=socialWorld({npcList:[npc]});
+  context.npcBankAvailable=actor=>Math.max(0,actor.L.m-10);
+
+  social.tickRequests(2);
+  const request=S.npcSocial.requests[0];
+  social.resolveRequest(npc,request,true);
+
+  assert.equal(S.m,12);
+  assert.equal(npc.L.m,10);
+  assert.equal(request.loanRemaining,8);
+  assert.equal(request.dueDay,4);
+  assert.equal(request.label,'$8 para comprar comida');
+  assert.doesNotMatch(actions[0][2],/undefined/);
+
+  S.d=4;
+  npc.L.m=30;
+  social.tickRepayments(8);
+
+  assert.equal(S.m,20);
+  assert.equal(npc.L.m,22);
+  assert.equal(request.loanRemaining,0);
+  assert.equal(request.loanStatus,'repaid');
+  assert.match(messages[0].text,/Te devolví los \$8/);
+  social.tickRepayments(8);
+  assert.equal(S.m,20);
+});
+
 test('a request is marked unavailable when the player no longer has the promised item',()=>{
   const npc={n:'Vecina',L:{h:8,thirst:90,hp:100,m:3}};
   const {S,social}=socialWorld({
@@ -108,6 +140,21 @@ test('an NPC accepts a fair needed-item offer but rejects a price above its budg
   const counterPrice=Number(expensive.reason.match(/hasta \$(\d+)/)[1]);
   assert.match(expensive.reason,/si lo bajas a ese precio, te lo compro/i);
   assert.equal(social.evaluateOffer(npc,'empanada',counterPrice).accepted,true);
+});
+
+test('item offers cannot spend an NPC reserve',()=>{
+  const npc={n:'Comerciante',clerk:1,L:{h:90,thirst:90,hp:100,m:100}};
+  const {context,social}=socialWorld({
+    npcList:[npc],
+    minds:{Comerciante:{inventory:[],knownPlaces:[],occupation:'comerciante'}},
+    items:{reloj:{n:'Reloj',c:200}}
+  });
+  context.npcBankAvailable=actor=>Math.max(0,actor.L.m-10);
+
+  const offer=social.evaluateOffer(npc,'reloj',95);
+
+  assert.equal(offer.accepted,false);
+  assert.match(offer.reason,/solo tiene \$90 disponibles/);
 });
 
 test('an NPC compares a known cheaper shop and an entrepreneur can buy surplus to resell',()=>{

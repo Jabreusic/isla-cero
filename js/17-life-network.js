@@ -617,7 +617,9 @@ const LIFE={
     }
     if(mode==='sell'&&offeredPrice!==undefined&&typeof NPC_SOCIAL==='undefined'
       &&(!Number.isFinite(value)||value<1||Math.floor(value)!==value))return 'El precio debe ser un monto entero mayor que cero.';
-    if(mode==='sell'&&(!Number.isFinite(npc.L.m)||npc.L.m<value))return `${npcName} no tiene suficiente dinero para pagar $${value}.`;
+    const available=typeof npcBankAvailable==='function'
+      ?npcBankAvailable(npc):Math.max(0,Number(npc.L.m)||0);
+    if(mode==='sell'&&(!Number.isFinite(npc.L.m)||npc.L.m<value||available<value))return `${npcName} no tiene suficiente dinero disponible para pagar $${value}.`;
     S.inv.splice(inventoryIndex,1);
     mind.inventory.push(itemId);
     if(mode==='sell'){

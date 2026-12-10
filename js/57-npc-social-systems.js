@@ -2,6 +2,7 @@
 var NPC_SOCIAL={
   _requestTimer:0,
   _barterTimer:0,
+  _repaymentTimer:0,
 
   ensure(){
     if(!S.npcSocial||typeof S.npcSocial!=='object'){
@@ -40,6 +41,14 @@ var NPC_SOCIAL={
     return null;
   },
 
+  requestLabel(request){
+    if(typeof request.label==='string'&&request.label.trim())return request.label;
+    const item=typeof ITEMS!=='undefined'&&request.itemId?ITEMS[request.itemId]:null;
+    if(request.type==='cash'&&Number.isFinite(request.amount)&&request.amount>0)
+      return`$${request.amount} para comprar comida`;
+    return item&&item.n||request.itemId||'ayuda';
+  },
+
   tickRequests(dt){
     this._requestTimer+=dt;
     if(this._requestTimer<2)return;
@@ -54,6 +63,8 @@ var NPC_SOCIAL={
       const cooldown=state.requestCooldown[npc.n]||0;
       if((S.d||1)<cooldown)return null;
       const request=this.needFor(npc);
+      if(request&&request.type==='cash'&&state.requests.some(record=>
+        record.npc===npc.n&&record.status==='accepted'&&record.loanRemaining>0))return null;
       return request?{npc,request,distance}:null;
     }).filter(Boolean).sort((a,b)=>b.request.score-a.request.score||a.distance-b.distance);
     if(!candidates.length)return;
@@ -61,21 +72,16 @@ var NPC_SOCIAL={
     state.lastRequestDay=S.d;
     state.lastRequestAt=now;
     state.requestCooldown[npc.n]=(S.d||1)+2;
-    const pending={npc:npc.n,type:request.type,itemId:request.itemId,amount:request.amount||0,day:S.d};
+    const pending={npc:npc.n,type:request.type,itemId:request.itemId,amount:request.amount||0,label:request.label,day:S.d};
     state.requests.unshift(Object.assign({status:'pending'},pending));
     state.requests=state.requests.slice(0,40);
     this.openRequest(npc,pending);
   },
 
   openRequest(npc,request){
-    const item=typeof ITEMS!=='undefined'&&request.itemId?ITEMS[request.itemId]:null;
-    const label=typeof request.label==='string'&&request.label.trim()
-      ?request.label
-      :request.type==='cash'&&Number.isFinite(request.amount)&&request.amount>0
-        ?`$${request.amount} para comprar comida`
-        :item&&item.n||request.itemId||'ayuda';
+    const label=this.requestLabel(request);
     const detail=request.type==='cash'
-      ?`¿Me prestas ${label}? Hoy no me alcanza para comer.`
+      ?`¿Me prestas ${label}? Hoy no me alcanza para comer. Te lo devuelvo en 2 días.`
       :`¿Me ayudas con ${label}? Lo necesito ahora.`;
     if(typeof anm==='function')anm(npc,'talk',3.2);
     if(typeof shout==='function')shout(npc,detail,3.2,true);
@@ -89,24 +95,59 @@ var NPC_SOCIAL={
   resolveRequest(npc,request,accept){
     const state=this.ensure(),record=state.requests.find(r=>r.status==='pending'&&r.npc===npc.n&&r.day===request.day);
     if(!record)return'La petición ya fue resuelta.';
+    const label=this.requestLabel(request);
     if(!accept){record.status='declined';if(typeof save==='function')save();return`${npc.n}: «Entiendo. Gracias por escucharme.»`}
     const L=npc.L;
     if(request.type==='cash'){
+      if(!Number.isFinite(request.amount)||request.amount<=0){
+        record.status='unavailable';if(typeof save==='function')save();
+        return'No se pudo registrar el monto del préstamo.';
+      }
       if(S.m<request.amount){record.status='unavailable';if(typeof save==='function')save();return'Ya no tienes efectivo suficiente para ayudar.'}
+      record.status='accepted';
+      record.loanRemaining=request.amount;
+      record.dueDay=(S.d||1)+2;
     }else{
       const index=(S.inv||[]).indexOf(request.itemId);
-      if(index<0){record.status='unavailable';if(typeof save==='function')save();return`Ya no tienes ${request.label} para ayudar.`}
+      if(index<0){record.status='unavailable';if(typeof save==='function')save();return`Ya no tienes ${label} para ayudar.`}
       S.inv.splice(index,1);
       record.status='accepted';
       if(request.type==='water')L.thirst=Math.min(100,L.thirst+42);
       if(request.type==='food')L.h=Math.min(100,L.h+38);
       if(request.type==='health')L.hp=Math.min(100,L.hp+30);
     }
-    if(request.type==='cash'){record.status='accepted';S.m-=request.amount;L.m=(L.m||0)+request.amount}
+    if(request.type==='cash'){S.m-=request.amount;L.m=(Number(L.m)||0)+request.amount}
     if(typeof addR==='function')addR(npc.n,5);
-    if(typeof LIFE!=='undefined'&&LIFE.onPlayerAction)LIFE.onPlayerAction('help',npc.n,`Aceptaste la petición de ${npc.n}: ${request.label}.`);
+    if(typeof LIFE!=='undefined'&&LIFE.onPlayerAction)LIFE.onPlayerAction('help',npc.n,`Aceptaste la petición de ${npc.n}: ${label}.`);
     if(typeof save==='function')save();
     return`${npc.n}: «Gracias, me hacía falta.»`;
+  },
+
+  tickRepayments(dt){
+    this._repaymentTimer+=dt;
+    if(this._repaymentTimer<8)return;
+    this._repaymentTimer=0;
+    const state=this.ensure(),people=this.people();
+    for(const record of state.requests){
+      if(record.status!=='accepted'||record.loanRemaining<=0||record.dueDay>(S.d||1))continue;
+      const npc=people.find(person=>person.n===record.npc);
+      if(!npc||!npc.L)continue;
+      const available=typeof npcBankAvailable==='function'
+        ?npcBankAvailable(npc):Math.max(0,(Number(npc.L.m)||0)-10);
+      if(available<record.loanRemaining){
+        record.dueDay=(S.d||1)+1;
+        continue;
+      }
+      const paid=record.loanRemaining;
+      npc.L.m=Math.max(0,(Number(npc.L.m)||0)-paid);
+      S.m=(Number(S.m)||0)+paid;
+      record.loanRemaining=0;
+      record.loanStatus='repaid';
+      record.repaidDay=S.d||1;
+      if(typeof addR==='function')addR(npc.n,3);
+      if(typeof msg==='function')msg(npc.n,`Te devolví los $${paid} que me prestaste. Gracias por ayudarme.`);
+      if(typeof save==='function')save();
+    }
   },
 
   offerCategory(itemId,item){
@@ -121,7 +162,9 @@ var NPC_SOCIAL={
     const amount=Number(price),base=Math.max(1,Number(item&&item.c)||1);
     if(!npc||!npc.L||!item||!Number.isFinite(amount)||amount<1||Math.floor(amount)!==amount)return{accepted:false,reason:'El precio debe ser un monto entero mayor que cero.'};
     if(isEnemy(npc.n))return{accepted:false,reason:`${npc.n} no acepta ofertas mientras siga enemistado contigo.`};
-    if(!Number.isFinite(npc.L.m)||npc.L.m<amount)return{accepted:false,reason:`${npc.n} no puede pagar $${amount}; solo tiene $${Math.max(0,Math.floor(npc.L.m||0))}.`};
+    const available=typeof npcBankAvailable==='function'
+      ?npcBankAvailable(npc):Math.max(0,Number(npc.L.m)||0);
+    if(!Number.isFinite(available)||available<amount)return{accepted:false,reason:`${npc.n} no puede pagar $${amount}; solo tiene $${Math.max(0,Math.floor(available||0))} disponibles.`};
     const mind=typeof NPC_MIND!=='undefined'?NPC_MIND.getMind(npc.n,npc):null;
     const inventory=mind&&Array.isArray(mind.inventory)?mind.inventory:[];
     if(inventory.length>=16)return{accepted:false,reason:`${npc.n} no tiene espacio para guardar más artículos.`};
@@ -239,6 +282,7 @@ var NPC_SOCIAL={
   tick(dt){
     if(!Number.isFinite(dt)||dt<=0)return;
     this.tickRequests(dt);
+    this.tickRepayments(dt);
     this.tickBarter(dt);
   }
 };

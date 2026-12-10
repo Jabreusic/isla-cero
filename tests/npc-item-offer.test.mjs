@@ -7,6 +7,9 @@ const source=readFileSync(new URL('../js/17-life-network.js',import.meta.url),'u
 const offerStart=source.indexOf('  openItemOffer(');
 const offerEnd=source.indexOf('\n  // Vista direccional',offerStart);
 const offerMethod=source.slice(offerStart,offerEnd).trim().replace(/,$/,'');
+const transferStart=source.indexOf('  transferItem(');
+const transferEnd=source.indexOf('\n  openItemOffer(',transferStart);
+const transferMethod=source.slice(transferStart,transferEnd).trim().replace(/,$/,'');
 
 test('item offer has one close control and keeps the proposed price after rejection',()=>{
   let shown;
@@ -42,4 +45,21 @@ test('submitting an offer forwards the chosen price and retains it on rejection'
 
   assert.deepEqual(state.transferred,{npcName:'Nora',itemId:'watch',mode:'sell',price:73});
   assert.deepEqual(state.reopened,{npcName:'Nora',itemId:'watch',message:'La oferta fue rechazada.',price:73});
+});
+
+test('default-price item sales cannot bypass the NPC reserve',()=>{
+  const npc={n:'Nora',L:{m:20}};
+  const S={inv:['watch']};
+  const context=vm.createContext({
+    S,ITEMS:{watch:{n:'Reloj',c:20}},NP:[npc],AM:[],
+    npcBankAvailable:()=>10,isEnemy:()=>false,save:()=>{},
+    NPC_MIND:{getMind:()=>({inventory:[]})}
+  });
+  vm.runInContext(`globalThis.LIFE={${transferMethod}}`,context);
+
+  const result=context.LIFE.transferItem('Nora','watch','sell');
+
+  assert.match(result,/no tiene suficiente dinero disponible/);
+  assert.equal(S.inv.length,1);
+  assert.equal(npc.L.m,20);
 });

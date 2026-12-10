@@ -663,7 +663,7 @@ function npcPaymentsApp(page,name){
   if(name){
     const npc=roster.find(person=>person.n===name);
     if(!npc){show({n:'💸 Pagos NPC',phone:1,o:()=>[['← Volver al banco',()=>{appBanco();return ''}]]},'No se encontró a esa persona en la isla.');return}
-    const funds=npcBankBalance(npc),amounts=[10,20,50,100],options=[];
+    const funds=npcBankAvailable(npc),amounts=[10,20,50,100],options=[];
     if(name==='Mikey'&&S.debt>0){
       [20,50,S.debt].map(amount=>Math.min(amount,S.debt)).filter((amount,index,all)=>amount>0&&all.indexOf(amount)===index).forEach(amount=>{
         options.push([`🧾 Abonar $${amount} a tu deuda con Mikey`,()=>{
@@ -689,7 +689,7 @@ function npcPaymentsApp(page,name){
     });
     options.push(['← Lista de personas',()=>{npcPaymentsApp(page);return ''}],['← Volver al banco',()=>{appBanco();return ''}]);
     show({n:`💸 Pagos · ${name}`,phone:1,o:()=>options},
-      `${name} · Saldo NPC disponible: $${funds}${name==='Mikey'&&S.debt?` · Tu deuda pendiente: $${S.debt}`:''}`);
+      `${name} · Saldo disponible para transferirte (reserva protegida): $${funds}${name==='Mikey'&&S.debt?` · Tu deuda pendiente: $${S.debt}`:''}`);
     return
   }
   const visible=roster.slice(page*pageSize,(page+1)*pageSize),options=visible.map(n=>[

@@ -7,7 +7,8 @@ const source = readFileSync(new URL('../js/06-ui.js', import.meta.url), 'utf8');
 const browserSource = source.slice(source.indexOf('function phoneNavigate('), source.indexOf('function gfxDlg('));
 const mapSource = source.slice(source.indexOf('const PHONE_MAP_PLACES='), source.indexOf('const CREATOR_NAMES='));
 const worldSource = readFileSync(new URL('../js/02-world.js', import.meta.url), 'utf8');
-const npcPaymentSource = worldSource.slice(worldSource.indexOf('function npcBankBalance('), worldSource.indexOf('function bankOp('));
+const npcPaymentSource = worldSource.slice(worldSource.indexOf('function recordMikeyDebtPayment('), worldSource.indexOf('function bankOp('));
+const debtPaymentSource = worldSource.slice(worldSource.indexOf('function recordMikeyDebtPayment('), worldSource.indexOf('function payBillByCash('));
 const storefrontSource = readFileSync(new URL('../js/53-storefront.js', import.meta.url), 'utf8');
 const npcBankAppSource = source.slice(source.indexOf('function npcPaymentRoster('), source.indexOf('function appConsorcio('));
 
@@ -195,6 +196,27 @@ test('bank transfers settle Mikey debt and update both account balances', () => 
   assert.equal(S.npcTransfers[0].direction, 'send');
 });
 
+test('cash debt payments update Mikey, weekly progress, and persisted chapter flags', () => {
+  const mikey = { n: 'Mikey', L: { m: 30 } };
+  const S = { m: 40, debt: 70, paidW: 0, st: {} };
+  let saves = 0;
+  const context = createContext({
+    S, findNpc: name => name === 'Mikey' ? mikey : null,
+    H: () => {}, addR: () => {}, checkCh: () => {}, save: () => { saves++; }
+  });
+  runInContext(debtPaymentSource, context);
+
+  const message = runInContext('payDebt(20)', context);
+
+  assert.match(message, /Deuda restante: \$50/);
+  assert.equal(S.m, 20);
+  assert.equal(S.debt, 50);
+  assert.equal(S.paidW, 20);
+  assert.equal(S.st.paid, 1);
+  assert.equal(mikey.L.m, 50);
+  assert.equal(saves, 1);
+});
+
 test('NPC bank transfers move money in either direction and reject insufficient funds', () => {
   const npc = { n: 'Nora', L: { m: 25 } };
   const S = {
@@ -222,9 +244,10 @@ test('NPC bank transfers move money in either direction and reject insufficient 
   assert.equal(S.npcBankBalances.Nora, 15);
 
   const failed = runInContext("npcBankTransfer('Nora', 'receive', 30, 'coop')", context);
-  assert.match(failed, /solo tiene \$15 disponible/);
+  assert.match(failed, /solo tiene \$5 disponible/);
   assert.equal(S.banks.coop, 20);
   assert.equal(npc.L.m, 15);
+  assert.equal(runInContext("npcBankAvailable(findNpc('Nora'))", context), 5);
 });
 
 test('shopkeepers can receive bank transfers without charging the player cash', () => {
