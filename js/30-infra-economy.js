@@ -693,7 +693,7 @@ var INFRA={
     if(kind==='power'){
       const sub=inf.power.substations[distId];
       if(inf.power.thermo.fault){inf.power.thermo.fault=0;inf.power.thermo.health=85;S.m+=95;H('g',6);adv(90,'work');return '⚡ Reparaste la avería en la Central Termoeléctrica (+$95).'}
-      if(sub&&sub.status!=='ok'){sub.status='ok';sub.health=90;sub.outageReason='';S.m+=62;H('g',5);adv(60,'work');if(typeof WORLD_NEXUS!=='undefined')WORLD_NEXUS.emit('relief_event',{district:distId||'barrio',summary:`Subestación reparada en ${distId}`,cooldown:6});return `⚡ Reparaste transformador/subestación en ${DINFO[distId]?DINFO[distId].n:distId} (+$62).`}
+      if(sub&&sub.status!=='ok'){sub.status='ok';sub.health=90;sub.outageReason='';S.m+=62;H('g',5);adv(60,'work');if(typeof WORLD_NEXUS!=='undefined')WORLD_NEXUS.emit('relief_event',{district:distId||'barrio',sourceId:'substation',playerInvolved:true,summary:`Subestación reparada en ${distId}`,data:{kind:'power'},cooldown:6});return `⚡ Reparaste transformador/subestación en ${DINFO[distId]?DINFO[distId].n:distId} (+$62).`}
       return 'La red eléctrica de ese sector está operando normal.';
     }
     if(kind==='water'){

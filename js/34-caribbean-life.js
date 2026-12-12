@@ -478,7 +478,7 @@ const CARIB = (() => {
         S.y = Math.max(0, S.y - 6);
         bin.fill = Math.max(0, bin.fill - 45);
         S.m += 15; H('g', 4); adv(20, 'work');
-        if (typeof WORLD_NEXUS !== 'undefined') WORLD_NEXUS.emit('relief_event', { district: bin.dist || 'barrio', summary: `Limpieza comunitaria en ${bin.n}`, cooldown: 6 });
+        if (typeof WORLD_NEXUS !== 'undefined') WORLD_NEXUS.emit('relief_event', { district: bin.dist || 'barrio', sourceId: bin.id || 'trash', playerInvolved: true, summary: `Limpieza comunitaria en ${bin.n}`, data: { kind: 'sanitation' }, cooldown: 6 });
         return `🧹 Limpiaste la basura desbordada en ${bin.n} (+$15, +4 Barrio).`;
       }],
       ['📞 Reportar retraso del camión', () => {

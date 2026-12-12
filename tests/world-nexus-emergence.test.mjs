@@ -98,7 +98,7 @@ test('trash overflow cascades organically through health demand, botica depletio
   assert.ok(rumors.some(r => /Escasez/.test(r.title)));
 });
 
-test('night power cut cascades into security drop, district value migration, repair dispatch, and news', () => {
+test('night power cut cascades into security drop, local value erosion without magic transfer, repair dispatch, and news', () => {
   const {nexus, S, repairs, newsLog, getEcoHeatCalls} = nexusWorld({night: true});
   const barrioBefore = S.city.distVal.barrio;
   const ciudadBefore = S.city.distVal.ciudad;
@@ -110,24 +110,26 @@ test('night power cut cascades into security drop, district value migration, rep
   assert.equal(secEvt.causeId, root.id);
   assert.equal(getEcoHeatCalls(), 1);
   assert.ok(S.city.distVal.barrio < barrioBefore);
-  assert.ok(S.city.distVal.ciudad > ciudadBefore);
+  assert.equal(S.city.distVal.ciudad, ciudadBefore);
   assert.equal(repairs.length, 1);
   assert.equal(repairs[0].kind, 'power');
   assert.ok(newsLog.some(n => n.cat === 'seguridad'));
 });
 
-test('social tension peak bifurcates into solidarity with high honor or union strike cascade with low honor', () => {
-  const highHonor = nexusWorld({honG: 15});
-  highHonor.nexus.emit('social_tension_peak', {district: 'barrio', force: true});
-  assert.ok(highHonor.S.nexus.chainLog.some(e => e.signal === 'neighbor_solidarity'));
-  assert.equal(highHonor.caribState.union.strike, 0);
+test('social tension peak bifurcates by district socialCohesion (independent of player S.hon.g)', () => {
+  const highCohesion = nexusWorld({honG: 0});
+  highCohesion.nexus.ensure().field.barrio.socialCohesion = 72;
+  highCohesion.nexus.emit('social_tension_peak', {district: 'barrio', force: true});
+  assert.ok(highCohesion.S.nexus.chainLog.some(e => e.signal === 'neighbor_solidarity'));
+  assert.equal(highCohesion.caribState.union.strike, 0);
 
-  const lowHonor = nexusWorld({honG: 2});
-  lowHonor.nexus.emit('social_tension_peak', {district: 'barrio', force: true});
-  assert.equal(lowHonor.caribState.union.strike, 1);
-  assert.ok(lowHonor.S.nexus.chainLog.some(e => e.signal === 'logistics_disrupted'));
-  assert.ok(lowHonor.S.nexus.chainLog.some(e => e.signal === 'stock_depleted'));
-  assert.ok(lowHonor.S.nexus.chainLog.some(e => e.signal === 'barter_surge'));
+  const lowCohesion = nexusWorld({honG: 50});
+  lowCohesion.nexus.ensure().field.barrio.socialCohesion = 30;
+  lowCohesion.nexus.emit('social_tension_peak', {district: 'barrio', force: true});
+  assert.equal(lowCohesion.caribState.union.strike, 1);
+  assert.ok(lowCohesion.S.nexus.chainLog.some(e => e.signal === 'logistics_disrupted'));
+  assert.ok(lowCohesion.S.nexus.chainLog.some(e => e.signal === 'stock_depleted'));
+  assert.ok(lowCohesion.S.nexus.chainLog.some(e => e.signal === 'barter_surge'));
 });
 
 test('relief events stabilize district metrics and cascade depth guard stops runaway loops', () => {

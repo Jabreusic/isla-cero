@@ -326,7 +326,7 @@ function uboxDlg(ub,notice='',recordVisit=true){const id=ub.bId;
     if(S.edu.courses.elec&&S.st['fixu_'+id]!==S.d&&!reconnectJob)ops.push(['⚡ Balancear caja (+$32)',()=>{if(S.e<12)return 'Estás cansado.';if(typeof ECO!=='undefined'){const fx=ECO.onUboxFix(ub);if(fx.blocked)return fx.msg}S.st['fixu_'+id]=S.d;ub.cutUntil=0;if(typeof NEIGHBOR_UTILS!=='undefined')NEIGHBOR_UTILS.clearCut(ub);S.e=Math.max(0,S.e-10);S.m+=32;H('m',2);H('g',1);adv(30,'work');return `Ajustas el medidor y los fusibles de ${ub.b.n}. El dueño te paga +$32 por el servicio técnico.`}]);
     if(ub.cutUntil>tm){
       if(reconnectJob)ops.push(['🔧 Reconectar por encargo',()=>NEIGHBOR_UTILS.completeReconnect(ub)]);
-      else ops.push(['🔧 Reconectar luz',()=>{if(!hasElecTool())return '🔒 Necesitas un Alicate o Destornillador aislado para abrir la caja.';ub.cutUntil=0;if(typeof NEIGHBOR_UTILS!=='undefined')NEIGHBOR_UTILS.clearCut(ub);if(typeof WORLD_NEXUS!=='undefined')WORLD_NEXUS.emit('relief_event',{district:ub.sty||'barrio',summary:`Reconexión eléctrica en ${ub.b.n}`,cooldown:6});H('g',1);return `Subes el disyuntor de ${ub.b.n}. La luz y las cámaras vuelven a encenderse.`}]);
+      else ops.push(['🔧 Reconectar luz',()=>{if(!hasElecTool())return '🔒 Necesitas un Alicate o Destornillador aislado para abrir la caja.';ub.cutUntil=0;if(typeof NEIGHBOR_UTILS!=='undefined')NEIGHBOR_UTILS.clearCut(ub);if(typeof WORLD_NEXUS!=='undefined')WORLD_NEXUS.emit('relief_event',{district:ub.sty||'barrio',sourceId:id,playerInvolved:true,summary:`Reconexión eléctrica en ${ub.b.n}`,data:{kind:'power'},cooldown:6});H('g',1);return `Subes el disyuntor de ${ub.b.n}. La luz y las cámaras vuelven a encenderse.`}]);
     }else if(!reconnectJob)ops.push(['✂️ Cortar breaker',()=>{
       const bs=typeof ECO!=='undefined'?ECO.biz(id):null;
       if(bs&&bs.lockBox&&!S.inv.includes('ganzua')&&!S.inv.includes('alicate'))return '🔒 Esta caja tiene candado de seguridad: necesitas Ganzúa o Alicate electricista.';
@@ -337,7 +337,7 @@ function uboxDlg(ub,notice='',recordVisit=true){const id=ub.bId;
       const neighborMsg=typeof NEIGHBOR_UTILS!=='undefined'?NEIGHBOR_UTILS.onCut(ub):'';
       const trapMsg=typeof ECO!=='undefined'?ECO.onUboxCut(ub,rx.witnesses):'';
       const sabMsg=typeof INFRA!=='undefined'?INFRA.onUboxSabotage(id,ub.sty):'';
-      if(typeof WORLD_NEXUS!=='undefined')WORLD_NEXUS.emit('power_cut',{district:ub.sty||'barrio',summary:`Corte de breaker en ${ub.b.n}`,data:{bId:id,witnesses:rx.witnesses},cooldown:6});
+      if(typeof WORLD_NEXUS!=='undefined')WORLD_NEXUS.emit('power_cut',{district:ub.sty||'barrio',sourceId:id,playerInvolved:true,summary:`Corte de breaker en ${ub.b.n}`,data:{bId:id,witnesses:rx.witnesses,durationMin:120},cooldown:6});
       toast(`⚡ Cortaste el breaker de ${ub.b.n}${rx.witnesses?` (${rx.witnesses} testigo/s)`:''}.`);
       return `¡Chas! Abriste la caja con tu herramienta y bajaste el breaker de ${ub.b.n}. Sus luces, cámaras y máquinas quedan apagadas por 2 minutos.${sabMsg?'\n'+sabMsg:''}${trapMsg?'\n'+trapMsg:''}${rx.ownerAngry?'\n⚠️ El encargado salió protestando y reportó el sabotaje.':rx.witnesses?`\n⚠️ ${rx.witnesses} vecino(s) te vieron manipular el tablero.`:''}${neighborMsg}`},'dng']);
     if(typeof INFRA!=='undefined'){
