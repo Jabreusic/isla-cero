@@ -322,6 +322,7 @@ const CARIB = (() => {
         const loot = 35 + Math.floor(Math.random() * 55);
         c.registersRobbed[bId] = S.d;
         S.m += loot; H('c', 6); H('m', -8);
+        if (typeof WORLD_NEXUS !== 'undefined') WORLD_NEXUS.emit('security_drop', { district: dist || 'barrio', summary: `Robo a caja en ${bName}`, data: { bId, loot }, cooldown: 6 });
         if (pwr && !(S.camOff > tm)) { addCrime(2, `Robo a caja en ${bName}`, 65, true); return `¡Forzaste la gaveta y sacaste $${loot}, pero la cámara te grabó!` }
         return `Aprovechaste el descuido y sacaste $${loot} de la caja registradora de ${bName}.`;
       }, 'dng']
@@ -358,6 +359,7 @@ const CARIB = (() => {
         if (!ok) { addCrime(2, `Intento de robo en ${vName}`, 80, true); return '🚨 ¡Saltó la alarma silenciosa! No lograste abrir la bóveda.' }
         c.vaultsRobbed[vId] = S.d;
         S.m += baseLoot; H('c', 12);
+        if (typeof WORLD_NEXUS !== 'undefined') WORLD_NEXUS.emit('security_drop', { district: typeof curDist === 'function' ? curDist() : 'ciudad', summary: `Robo a bóveda ${vName}`, data: { vId, baseLoot }, cooldown: 6 });
         if (!(S.camOff > tm)) addCrime(3, `Robo mayor en ${vName}`, 120, true);
         news(`¡Golpe millonario! Abrieron ${vName}.`);
         return `💰 ¡Bóveda abierta! Te llevas $${baseLoot} en efectivo.`;
@@ -476,6 +478,7 @@ const CARIB = (() => {
         S.y = Math.max(0, S.y - 6);
         bin.fill = Math.max(0, bin.fill - 45);
         S.m += 15; H('g', 4); adv(20, 'work');
+        if (typeof WORLD_NEXUS !== 'undefined') WORLD_NEXUS.emit('relief_event', { district: bin.dist || 'barrio', summary: `Limpieza comunitaria en ${bin.n}`, cooldown: 6 });
         return `🧹 Limpiaste la basura desbordada en ${bin.n} (+$15, +4 Barrio).`;
       }],
       ['📞 Reportar retraso del camión', () => {
@@ -914,6 +917,7 @@ const CARIB = (() => {
     if (nv.t === 'car' && S.fuel2 < 25) S.fuel2 = 55;
     if (nv.t === 'moto' && S.fuel < 25) S.fuel = 55;
     H('c', 7);
+    if (typeof WORLD_NEXUS !== 'undefined') WORLD_NEXUS.emit('security_drop', { district: typeof distAt === 'function' ? distAt(v.x, v.z) : 'barrio', summary: `Robo de ${nv.n}`, data: { stolenVeh: 1 }, cooldown: 6 });
     if (ownerNear && v.out) {
       shout(v.out, '¡EY! ¡ESE ES MI CARRO! ¡POLICÍA!', 3.2);
       addCrime(2, 'Robo de vehículo', 95, true);
@@ -1043,6 +1047,7 @@ const CARIB = (() => {
             return rainT > 0 ? '🌧️ Lluvia activada.' : '☀️ Cielo despejado.';
           }],
           ['⏩ Avanzar +2 Horas', () => { if (typeof adv === 'function') adv(120); return `🕒 Hora actual: ${Math.floor(S.t / 60)}:00`; }],
+          ['🧬 Inspector WORLD_NEXUS (Emergencia)', () => { if (typeof WORLD_NEXUS !== 'undefined') WORLD_NEXUS.openInspectorDlg(); return ''; }, 'pri'],
           ['➕ Spawnear NPC / Vehículo / Basura', () => {
             show({
               n: '➕ Spawner Sandbox', modal: 1,
