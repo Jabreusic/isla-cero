@@ -19,45 +19,45 @@ const CARIB = (() => {
       zones:[{x:-7,z:-4.5,w:7,d:9,c:'#475569',lb:'Bóveda Blindada'},{x:0,z:-4.5,w:7,d:9,c:'#94a3b8',lb:'Oficina Gerencia'}],
       walls:[[0,-4.5,.25,1.2,3,'#334155']],
       st:[
-        {k:'vault',n:'🏦 Bóveda Central',x:-4.2,z:-2.2,w:2.2,d:1.4,h:2.1,c:'#334155',sol:1,pieChip:'🔒 Seguridad Máxima',o:()=>CARIB.vaultOpts('banco_boveda','Bóveda Central del Banco',220)},
-        {k:'desk',n:'Escritorio de Gerencia',x:4.0,z:-2.4,w:2.2,d:1.0,h:.9,c:'#1e293b',sol:1,o:()=>[['📋 Consultar estado de cuenta',()=>{return `Saldo bancario: $${S.bank||0} · Efectivo: $${S.m}.`}]]},
-        {k:'door',down:1,n:'Salir al Banco',x:0,z:3.5,w:1.5,d:.8,h:2,c:'#475569',sol:1,o:()=>[['🚪 Volver al Banco',()=>{exitFloor();return ''}]]}
+        {k:'vault',n:'🏦 Bóveda Central',x:-4.2,z:-3.65,w:2.2,d:1.4,h:2.1,c:'#334155',sol:1,pieChip:'🔒 Seguridad Máxima',o:()=>CARIB.vaultOpts('banco_boveda','Bóveda Central del Banco',220)},
+        {k:'desk',n:'Escritorio de Gerencia',x:4.2,z:-3.8,w:2.2,d:1.0,h:.9,c:'#1e293b',sol:1,o:()=>[['📋 Consultar estado de cuenta',()=>{return `Saldo bancario: $${S.bank||0} · Efectivo: $${S.m}.`}]]},
+        {k:'door',down:1,n:'Salir al Banco',x:0,z:4.0,w:1.5,d:.8,h:2,c:'#475569',sol:1,o:()=>[['🚪 Volver al Banco',()=>{exitFloor();return ''}]]}
       ], npcs:[]
     },
     pawn_trastienda: {
       id:'pawn_trastienda', n:'📦 Trastienda · Empeño El Gato', w:12, d:8, h:3.2, wc:'#e2e8f0', sp:[0,2.0], win:'#94a3b8',
       zones:[{x:-6,z:-4,w:12,d:8,c:'#64748b',lb:'Bodega y Caja Fuerte'}], walls:[],
       st:[
-        {k:'vault',n:'🔐 Caja Fuerte El Gato',x:-3.8,z:-2.2,w:1.6,d:1.2,h:1.6,c:'#1e293b',sol:1,pieChip:'🔐 Objetos de valor',o:()=>CARIB.vaultOpts('pawn_trastienda','Caja Fuerte de El Gato',120)},
-        {k:'vitrina',n:'🪟 Vitrina de Empeños Raros',x:3.2,z:-2.2,w:2.2,d:.9,h:1.3,c:'#a855f7',sol:1,o:()=>[['💎 Ver piezas empeñadas',()=>'Relojes antiguos, cadenas doradas y herramientas usadas a buen precio.']]},
-        {k:'door',down:1,n:'Salir a Empeño El Gato',x:0,z:3.2,w:1.5,d:.8,h:2,c:'#7f5539',sol:1,o:()=>[['🚪 Volver al local',()=>{exitFloor();return ''}]]}
+        {k:'vault',n:'🔐 Caja Fuerte El Gato',x:-4.4,z:-3.25,w:1.6,d:1.2,h:1.6,c:'#1e293b',sol:1,pieChip:'🔐 Objetos de valor',o:()=>CARIB.vaultOpts('pawn_trastienda','Caja Fuerte de El Gato',120)},
+        {k:'vitrina',n:'🪟 Vitrina de Empeños Raros',x:3.8,z:-3.4,w:2.2,d:.9,h:1.3,c:'#a855f7',sol:1,o:()=>[['💎 Ver piezas empeñadas',()=>'Relojes antiguos, cadenas doradas y herramientas usadas a buen precio.']]},
+        {k:'door',down:1,n:'Salir a Empeño El Gato',x:0,z:3.5,w:1.5,d:.8,h:2,c:'#7f5539',sol:1,o:()=>[['🚪 Volver al local',()=>{exitFloor();return ''}]]}
       ], npcs:[]
     },
     casino_oficina: {
       id:'casino_oficina', n:'🎰 Oficina VIP · Casino Sol Dorado', w:14, d:9, h:3.4, wc:'#312e81', sp:[0,2.2], win:'#818cf8',
       zones:[{x:-7,z:-4.5,w:14,d:9,c:'#1e1b4b',lb:'Contabilidad y Caja Fuerte VIP'}], walls:[],
       st:[
-        {k:'vault',n:'🔐 Caja Fuerte Sol Dorado',x:-4.4,z:-2.3,w:2.0,d:1.3,h:1.9,c:'#0f172a',sol:1,pieChip:'💰 Recaudación VIP',o:()=>CARIB.vaultOpts('casino_oficina','Caja Fuerte del Casino',260)},
-        {k:'desk',n:'Consola CCTV del Casino',x:3.8,z:-2.3,w:2.2,d:1.0,h:.95,c:'#334155',sol:1,o:()=>[['💻 Desactivar cámaras 3m (USB)',()=>{if(!S.inv.includes('usb'))return 'Necesitas un USB Cero-OS.';S.camOff=tm+180;return '💻 Cámaras del Casino cegadas por 3 minutos.'}]]},
-        {k:'door',down:1,n:'Salir al Casino',x:0,z:3.5,w:1.5,d:.8,h:2,c:'#be185d',sol:1,o:()=>[['🚪 Volver al salón VIP',()=>{exitFloor();return ''}]]}
+        {k:'vault',n:'🔐 Caja Fuerte Sol Dorado',x:-4.8,z:-3.7,w:2.0,d:1.3,h:1.9,c:'#0f172a',sol:1,pieChip:'💰 Recaudación VIP',o:()=>CARIB.vaultOpts('casino_oficina','Caja Fuerte del Casino',260)},
+        {k:'desk',n:'Consola CCTV del Casino',x:4.4,z:-3.85,w:2.2,d:1.0,h:.95,c:'#334155',sol:1,o:()=>[['💻 Desactivar cámaras 3m (USB)',()=>{if(!S.inv.includes('usb'))return 'Necesitas un USB Cero-OS.';S.camOff=tm+180;return '💻 Cámaras del Casino cegadas por 3 minutos.'}]]},
+        {k:'door',down:1,n:'Salir al Casino',x:0,z:4.0,w:1.5,d:.8,h:2,c:'#be185d',sol:1,o:()=>[['🚪 Volver al salón VIP',()=>{exitFloor();return ''}]]}
       ], npcs:[]
     },
     colmado_almacen: {
       id:'colmado_almacen', n:'🧊 Almacén · Colmado El Nuevo', w:12, d:8, h:3.2, wc:'#fef3c7', sp:[0,2.0], win:'#fde68a',
       zones:[{x:-6,z:-4,w:12,d:8,c:'#d6a77a',lb:'Almacén y Cuarto Frío'}], walls:[],
       st:[
-        {k:'fridge',n:'🧊 Cuarto Frío Comercial',x:-3.8,z:-2.3,w:1.8,d:1.1,h:2.0,c:'#38bdf8',sol:1,o:()=>[['🌡️ Revisar temperatura frío',()=>{const p=typeof hasPower==='function'?hasPower('nuevo','barrio'):!BLK;return p?'🧊 Cuarto frío operando a 3°C. Mercancía segura.':'⚠️ Sin electricidad: el cuarto frío se está calentando.'}]]},
-        {k:'vault',n:'🔐 Caja Chica del Colmado',x:3.6,z:-2.3,w:1.3,d:1.0,h:1.3,c:'#475569',sol:1,pieChip:'💵 Caja Chica',o:()=>CARIB.vaultOpts('colmado_almacen','Caja Chica de El Nuevo',75)},
-        {k:'door',down:1,n:'Salir al Colmado',x:0,z:3.2,w:1.5,d:.8,h:2,c:'#7f5539',sol:1,o:()=>[['🚪 Volver al mostrador',()=>{exitFloor();return ''}]]}
+        {k:'fridge',n:'🧊 Cuarto Frío Comercial',x:-4.2,z:-3.3,w:1.8,d:1.1,h:2.0,c:'#38bdf8',sol:1,o:()=>[['🌡️ Revisar temperatura frío',()=>{const p=typeof hasPower==='function'?hasPower('nuevo','barrio'):!BLK;return p?'🧊 Cuarto frío operando a 3°C. Mercancía segura.':'⚠️ Sin electricidad: el cuarto frío se está calentando.'}]]},
+        {k:'vault',n:'🔐 Caja Chica del Colmado',x:4.4,z:-3.35,w:1.3,d:1.0,h:1.3,c:'#475569',sol:1,pieChip:'💵 Caja Chica',o:()=>CARIB.vaultOpts('colmado_almacen','Caja Chica de El Nuevo',75)},
+        {k:'door',down:1,n:'Salir al Colmado',x:0,z:3.5,w:1.5,d:.8,h:2,c:'#7f5539',sol:1,o:()=>[['🚪 Volver al mostrador',()=>{exitFloor();return ''}]]}
       ], npcs:[]
     },
     cafe_cocina: {
       id:'cafe_cocina', n:'☕ Cocina · Café Cristal', w:12, d:8, h:3.3, wc:'#f8fafc', sp:[0,2.0], win:'#bae6fd',
       zones:[{x:-6,z:-4,w:12,d:8,c:'#e2e8f0',lb:'Cocina y Tostador'}], walls:[],
       st:[
-        {k:'stove',n:'☕ Tostador y Cocina Café Cristal',x:-3.5,z:-2.3,w:1.8,d:1.0,h:1.0,c:'#334155',sol:1,o:()=>[['☕ Preparar café artesanal (+$18 turno rápido)',()=>{if(S.e<12)return 'Estás cansado.';S.e=Math.max(0,S.e-10);S.m+=18;adv(25,'work');return 'Preparas espresso y panini en cocina (+$18).'}]]},
-        {k:'fridge',n:'🧊 Nevera de Postres',x:3.5,z:-2.3,w:1.4,d:1.0,h:1.9,c:'#e0f2fe',sol:1,o:()=>[['🧁 Revisar frescura',()=>'Postres y leche fría conservados a 4°C.']]},
-        {k:'door',down:1,n:'Salir a Café Cristal',x:0,z:3.2,w:1.5,d:.8,h:2,c:'#0284c7',sol:1,o:()=>[['🚪 Volver al salón',()=>{exitFloor();return ''}]]}
+        {k:'stove',n:'☕ Tostador y Cocina Café Cristal',x:-4.2,z:-3.35,w:1.8,d:1.0,h:1.0,c:'#334155',sol:1,o:()=>[['☕ Preparar café artesanal (+$18 turno rápido)',()=>{if(S.e<12)return 'Estás cansado.';S.e=Math.max(0,S.e-10);S.m+=18;adv(25,'work');return 'Preparas espresso y panini en cocina (+$18).'}]]},
+        {k:'fridge',n:'🧊 Nevera de Postres',x:4.3,z:-3.35,w:1.4,d:1.0,h:1.9,c:'#e0f2fe',sol:1,o:()=>[['🧁 Revisar frescura',()=>'Postres y leche fría conservados a 4°C.']]},
+        {k:'door',down:1,n:'Salir a Café Cristal',x:0,z:3.5,w:1.5,d:.8,h:2,c:'#0284c7',sol:1,o:()=>[['🚪 Volver al salón',()=>{exitFloor();return ''}]]}
       ], npcs:[]
     }
   };
@@ -209,7 +209,7 @@ const CARIB = (() => {
         const fl = FLOORS[fid];
         if (!fl || fl.st.some(s => s.k === 'fusebox')) return;
         fl.st.push({
-          k:'fusebox', n:'⚡ Caja de Fusibles Doméstica', x: -fl.w/2 + 1.1, z: fl.d/2 - 1.4, w:.65, d:.45, h:1.3, c:'#f59e0b', sol:0,
+          k:'fusebox', n:'⚡ Caja de Fusibles Doméstica', x: -fl.w/2 + 0.5, z: fl.d/2 - 0.65, w:.65, d:.45, h:1.3, c:'#f59e0b', sol:0,
           pieChip:'⚡ Tablero eléctrico',
           o:()=>[
             ['⚡ Revisar fusibles y breaker',()=>{const p=typeof homePower==='function'?homePower(fid):!BLK;return p?'✅ Breakers arriba: circuito doméstico estable.':'⚠️ Sin corriente en la acometida (apagón o corte del sector).'}],
@@ -217,14 +217,14 @@ const CARIB = (() => {
           ]
         });
       });
-      // Pecera de Betas + Caja Fuerte en Tu Casa Propia
+      // Pecera de Betas + Caja Fuerte en Tu Casa Propia (adosadas a muros)
       if (FLOORS.casa_barrio && !FLOORS.casa_barrio.st.some(s => s.k === 'betta_tank')) {
         FLOORS.casa_barrio.st.push({
-          k:'betta_tank', n:'🐟 Pecera de Betas', x: 6.4, z: 2.3, w:1.3, d:.75, h:1.15, c:'#0ea5e9', sol:1,
+          k:'betta_tank', n:'🐟 Pecera de Betas', x: 7.15, z: 3.3, w:1.3, d:.75, h:1.15, c:'#0ea5e9', sol:1,
           pieChip:'🐟 Crianza de Betas', o:()=>CARIB.bettaTankOpts('casa_barrio')
         });
         FLOORS.casa_barrio.st.push({
-          k:'vault', n:'🔐 Caja Fuerte Personal', x: -6.8, z: 0.4, w:.9, d:.75, h:1.05, c:'#334155', sol:1,
+          k:'vault', n:'🔐 Caja Fuerte Personal', x: -7.4, z: 0.75, w:.9, d:.75, h:1.05, c:'#334155', sol:1,
           pieChip:'💵 Ahorro seguro', o:()=>[
             ['💵 Guardar $50 en caja fuerte',()=>{if(S.m<50)return 'No tienes $50.';S.m-=50;S.stashCash=(S.stashCash||0)+50;return `Guardaste $50. Total en caja fuerte: $${S.stashCash}.`}],
             ['💵 Retirar todo ($'+(S.stashCash||0)+')',()=>{const g=S.stashCash||0;if(!g)return 'La caja fuerte está vacía.';S.m+=g;S.stashCash=0;return `Retiraste $${g} de tu caja fuerte.`}]
@@ -245,14 +245,25 @@ const CARIB = (() => {
     const registerIds = new Set(['rosa','nuevo','cafe','pawn','botica','cantina','bar','hotel','banco','super_lomas','mercado_valle','plaza_norte']);
     const vitrinaIds = new Set(['rosa','nuevo','cafe','pawn','botica','super_lomas','plaza_norte']);
 
-    const placeInBld = (b, item) => {
+    const placeInBld = (b, item, candidates) => {
       if (!b.int.st) b.int.st = [];
-      const blocked = b.int.st.some(e => Math.abs(e.x - item.x) < (e.w + item.w) * .48 && Math.abs(e.z - item.z) < (e.d + item.d) * .48);
-      if (blocked) return false;
-      item.b = b;
-      b.int.st.push(item);
-      ST.push(item);
-      return true;
+      const x0 = b.x - b.w / 2, x1 = b.x + b.w / 2, z0 = b.z - b.d / 2, z1 = b.z + b.d / 2;
+      const dw = (b.int && b.int.dw) || 1.8;
+      const list = Array.isArray(candidates) && candidates.length ? candidates : [[item.x, item.z]];
+      for (const [cx, cz] of list) {
+        if (cx - item.w / 2 < x0 + 0.08 || cx + item.w / 2 > x1 - 0.08 || cz - item.d / 2 < z0 + 0.08 || cz + item.d / 2 > z1 - 0.08) continue;
+        // Nunca bloquear la entrada frontal del edificio (z1)
+        if (cz + item.d / 2 > z1 - 0.9 && Math.abs(cx - b.x) < dw / 2 + 0.7) continue;
+        const blocked = b.int.st.some(e => Math.abs(e.x - cx) < (e.w + item.w) * .52 && Math.abs(e.z - cz) < (e.d + item.d) * .52);
+        if (blocked) continue;
+        item.x = Number(cx.toFixed(2));
+        item.z = Number(cz.toFixed(2));
+        item.b = b;
+        b.int.st.push(item);
+        ST.push(item);
+        return true;
+      }
+      return false;
     };
 
     B.forEach(b => {
@@ -275,17 +286,30 @@ const CARIB = (() => {
         }
       }
       if (vitrinaIds.has(id) && !(b.int.st || []).some(s => s.k === 'vitrina')) {
+        // Vitrina siempre adosada a pared lateral o trasera, nunca flotando en el centro
         placeInBld(b, {
-          k:'vitrina', n:`🪟 Vitrina · ${b.n}`, x: x0 + 1.25, z: z0 + 1.35, w:1.4, d:.7, h:1.25, c:'#38bdf8', sol:1,
+          k:'vitrina', n:`🪟 Vitrina · ${b.n}`, x: x0 + 0.85, z: z0 + 0.5, w:1.35, d:.65, h:1.25, c:'#38bdf8', sol:1,
           pieChip:'🛒 Productos en exhibición', o:()=>CARIB.vitrinaOpts(id, b.n)
-        });
+        }, [
+          [x0 + 0.85, z0 + 0.5],
+          [x1 - 0.85, z0 + 0.5],
+          [x0 + 0.85, b.z],
+          [x1 - 0.85, b.z]
+        ]);
       }
       if (roomBackMap[id] && !(b.int.st || []).some(s => s._backDoor)) {
         const [flId, lbl] = roomBackMap[id];
+        // Puerta a bóveda/trastienda/cocina siempre adosada a la pared trasera (z0) o lateral fondo
         placeInBld(b, {
-          _backDoor:1, k:'door', n:lbl, x: x0 + 1.15, z: z1 - 1.45, w:1.0, d:.6, h:1.95, c:'#475569', sol:0,
+          _backDoor:1, k:'door', n:lbl, x: x0 + 0.8, z: z0 + 0.42, w:1.0, d:.55, h:1.95, c:'#475569', sol:0,
           pieChip:'🚪 Habitación extra', o:()=>[[lbl, ()=>{ enterFloor(flId); return ''; }, 'pri']]
-        });
+        }, [
+          [x0 + 0.8, z0 + 0.42],
+          [x1 - 0.8, z0 + 0.42],
+          [b.x, z0 + 0.42],
+          [x0 + 0.65, z0 + 1.1],
+          [x1 - 0.65, z0 + 1.1]
+        ]);
       }
     });
 

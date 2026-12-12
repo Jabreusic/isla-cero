@@ -62,10 +62,11 @@ bld(13,-10,10,6,4,'#457b9d','Taller de Chino','Olor a aceite y radio a todo volu
 ]},
 {k:'stairs',n:'Altillo de repuestos',i:'Escalera al almacén de piezas y oficina de Chino.',x:9.1,z:-8.8,w:1.2,d:1.1,h:1.9,c:'#64748b',sol:1,o:()=>[['Subir al altillo y almacén',()=>{enterFloor('taller_back');return ''}]]}]});
 bld(-13,11,9,6,5,'#e9c46a','Casa de cuartos','Se alquilan cuartos. Pagar tarde no se perdona.',null,{id:'cuarto',fl:'wood',wc:'#f3e2c3',dw:2,st:[
-{k:'bed',n:'Tu cama',i:'Un colchón sencillo, pero bajo techo.',x:-15.2,z:9.8,w:2.2,d:1.5,h:.65,c:'#3a86ff',sol:1,o:()=>[['Dormir en tu cuarto',sleepHome]]},
-{k:'desk',n:'Casera (alquiler)',seller:'Doña Lourdes, casera',i:'Aquí se paga la semana del cuarto.',x:-10.3,z:10.4,w:1.8,d:1,h:.95,c:'#8d5524',sol:1,o:()=>[['Alquilar cuarto 7 días $45',rent]]},
-{k:'stairs',n:'Escalera 2.º Piso',i:'Sube a tu habitación privada, baño compartido y pasillo.',x:-12.8,z:9.1,w:1.3,d:1.1,h:2.1,c:'#8d5524',sol:1,o:()=>[['Subir al 2.º Piso (Tu cuarto y baño)',()=>{enterFloor('cuarto_p2');return ''}]]},
-{k:'nightstand',n:'Mesita',i:'Una mesita vieja con lámpara.',x:-16.3,z:11.6,w:.75,d:.7,h:.65,c:'#b07d4f',sol:1}]});
+{k:'desk',n:'Recepción y Alquiler (Casera)',seller:'Doña Lourdes, casera',i:'Aquí se paga la semana del cuarto y se entregan las llaves del 2.º piso.',x:-10.3,z:9.4,w:2.1,d:.9,h:.95,c:'#8d5524',sol:1,o:()=>[['Alquilar cuarto 7 días $45',rent]]},
+{k:'stairs',n:'Escalera 2.º Piso',i:'Sube a tu habitación privada, baño compartido y pasillo.',x:-16.1,z:9.2,w:1.5,d:1.3,h:2.1,c:'#8d5524',sol:1,o:()=>[['Subir al 2.º Piso (Tu cuarto y baño)',()=>{enterFloor('cuarto_p2');return ''}]]},
+{k:'sofa',n:'Sofá de espera',i:'Sala común de la entrada de Casa de cuartos.',x:-15.9,z:12.1,w:2.0,d:.9,h:.55,c:'#b07d4f',sol:1},
+{k:'nightstand',n:'Mesita de pasillo',i:'Una mesita vieja con avisos de la casera.',x:-14.1,z:12.2,w:.75,d:.65,h:.65,c:'#a47148',sol:1},
+{k:'plant',n:'Planta de entrada',i:'Maceta junto a la recepción.',x:-9.5,z:12.4,w:.7,d:.7,h:1.2,c:'#2a9d8f',sol:1}]});
 bld(13,-24,5.4,4,3.2,'#ffd166','Banca de Lotería','Doña Mireya, la banquera, anota números en su libreta. «Hoy sale, mi amor.»',null,{id:'banca',fl:'banca',wc:'#fff4cc',dw:1.8,st:[
 {k:'grille',n:'Ventanilla de Lotería',seller:'Doña Mireya',i:'Doña Mireya anota números y vende recargas de datos móviles.',x:13.4,z:-24.3,w:2.8,d:.85,h:1.05,c:'#d4a373',sol:1,o:()=>[[`Jugar quiniela $${p(10)} (sorteo mañana)`,bet],['Cobrar premio',cobrar],['📡 Comprar Paquete de Datos Móviles',()=>{dataPackDlg('Banca de Lotería');return ''}],['🔫 Asaltar la banca (alto riesgo)',()=>robShop('banca','Banca de Lotería',75)]]},
 {k:'slot',n:'Tragamonedas Banca',i:'Maquinita de apuestas junto a la ventanilla.',x:11.1,z:-24.5,w:.85,d:.8,h:1.55,c:'#d97706',sol:1,o:()=>[['🎰 Jugar Tragamonedas ($5 / $15 / $30)',()=>{slotDlg('banca','Banca de Lotería',0);return ''}]]}]});
@@ -340,10 +341,9 @@ const BANKS={
   coop:{n:'Cooperativa Popular del Sur',sub:'Comunitario · Barrio Sur',wdrPct:.01,wdrMin:1,xferPct:0,xferMin:0,cardCost:5,maint:0,cardN:'Coop-Card',minDeposit:20,tellerLimit:500,atmLimit:150}
 };
 function bankAccounts(){
-  if(!S.bankAccounts)S.bankAccounts={
-    cero:!!((S.banks&&S.banks.cero)||(S.cards&&S.cards.cero)),
-    coop:!!((S.banks&&S.banks.coop)||(S.cards&&S.cards.coop))
-  };
+  if(!S.bankAccounts||typeof S.bankAccounts!=='object')S.bankAccounts={};
+  S.bankAccounts.cero=Boolean(S.bankAccounts.cero||(S.banks&&S.banks.cero>0)||(S.cards&&S.cards.cero));
+  S.bankAccounts.coop=Boolean(S.bankAccounts.coop||(S.banks&&S.banks.coop>0)||(S.cards&&S.cards.coop));
   return S.bankAccounts;
 }
 function bankOpeningMinimum(bk){const base=BANKS[bk].minDeposit;return bk==='cero'&&!S.job&&!S.shifts&&!S.biz?.type?base*2:base}

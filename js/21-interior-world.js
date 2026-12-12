@@ -501,6 +501,78 @@ const INTERIOR={
     }
   },
 
+  // Reglas arquitectónicas y de coherencia 3D para todos los interiores del juego
+  RULES:{
+    BOUNDS:'Todo objeto 3D debe quedar dentro de los límites físicos de su planta sin sobresalir de los muros exteriores.',
+    NO_OVERLAP:'Ningún objeto 3D puede solaparse con otro objeto ni atravesar muros divisorios.',
+    CLEAR_ACCESS:'El punto de entrada (sp), puertas y escaleras deben mantenerse transitables.',
+    ZONE_COHERENCE:'Sanitarios solo en baños/suites con ducha; nunca inodoros en cocinas, salas o estudios; sin camas privadas en recepciones públicas.',
+    VISUAL_KIND:'Cada función usa su modelo 3D propio (sink, toilet, wardrobe, stove, fridge) en lugar de un baúl genérico (chest).',
+    WALL_ANCHORING:'Bóvedas, cajas fuertes, vitrinas, armarios y cajas de fusibles deben quedar adosados a un muro exterior o divisorio (≤ 0.95 m), nunca flotando en el centro.'
+  },
+
+  auditFloor(floor){
+    const violations=[];
+    if(!floor||!Array.isArray(floor.st))return {ok:true,id:floor&&floor.id||'',violations};
+    const hw=(floor.w||10)/2,hd=(floor.d||8)/2;
+    const overlap=(a,b,margin=0.02)=>{
+      const ax0=a.x-(a.w||1)/2,ax1=a.x+(a.w||1)/2,az0=a.z-(a.d||1)/2,az1=a.z+(a.d||1)/2;
+      const bx0=b.x-(b.w||1)/2,bx1=b.x+(b.w||1)/2,bz0=b.z-(b.d||1)/2,bz1=b.z+(b.d||1)/2;
+      return ax0<bx1-margin&&ax1>bx0+margin&&az0<bz1-margin&&az1>bz0+margin;
+    };
+    const distToNearestWall=it=>{
+      const iw=(it.w||1)/2,id=(it.d||1)/2;
+      let minDist=Math.min(
+        Math.abs((-hw)-(it.x-iw)),
+        Math.abs((hw)-(it.x+iw)),
+        Math.abs((-hd)-(it.z-id)),
+        Math.abs((hd)-(it.z+id))
+      );
+      for(const [wx0,wz0,wx1,wz1] of (floor.walls||[])){
+        const dx=Math.max(0,Math.max(wx0-(it.x+iw),(it.x-iw)-wx1));
+        const dz=Math.max(0,Math.max(wz0-(it.z+id),(it.z-id)-wz1));
+        minDist=Math.min(minDist,Math.hypot(dx,dz));
+      }
+      return minDist;
+    };
+    const wallAnchoredKinds=new Set(['vault','vitrina','fusebox','wardrobe']);
+    const zoneOf=it=>(floor.zones||[]).find(z=>it.x>=z.x&&it.x<=z.x+z.w&&it.z>=z.z&&it.z<=z.z+z.d)||null;
+    const items=floor.st;
+    for(const it of items){
+      if(it.x-(it.w||1)/2<-hw-0.02||it.x+(it.w||1)/2>hw+0.02||it.z-(it.d||1)/2<-hd-0.02||it.z+(it.d||1)/2>hd+0.02){
+        violations.push({rule:'BOUNDS',item:it.n,detail:`Fuera de límites (${it.x},${it.z})`});
+      }
+      for(const [wx0,wz0,wx1,wz1] of (floor.walls||[])){
+        const wb={x:(wx0+wx1)/2,z:(wz0+wz1)/2,w:wx1-wx0,d:wz1-wz0};
+        if(overlap(it,wb,0.02))violations.push({rule:'NO_OVERLAP',item:it.n,detail:'Atraviesa muro divisorio'});
+      }
+      if(wallAnchoredKinds.has(it.k)&&distToNearestWall(it)>0.95){
+        violations.push({rule:'WALL_ANCHORING',item:it.n,detail:`Flotando a ${distToNearestWall(it).toFixed(2)}m del muro más cercano`});
+      }
+      if(it.k==='toilet'){
+        const z=zoneOf(it);
+        const lb=String(z&&z.lb||'');
+        if(z&&/cocina|estudio|vestidor|sala|pasillo|galer|recibidor|oficina|recepci/i.test(lb)&&!/baño|bano|bath|spa|suite|apto/i.test(lb)){
+          violations.push({rule:'ZONE_COHERENCE',item:it.n,detail:`Inodoro ubicado en zona incoherente: ${lb}`});
+        }
+      }
+      if(it.k==='chest'&&/lavamanos|cocina|nevera|inodoro|ducha/i.test(String(it.n||''))){
+        violations.push({rule:'VISUAL_KIND',item:it.n,detail:'Usa modelo genérico chest para función con modelo 3D propio'});
+      }
+    }
+    for(let i=0;i<items.length;i++)for(let j=i+1;j<items.length;j++){
+      if(overlap(items[i],items[j],0.02)){
+        violations.push({rule:'NO_OVERLAP',item:`${items[i].n} <-> ${items[j].n}`,detail:'Solapamiento físico entre muebles'});
+      }
+    }
+    return {ok:!violations.length,id:floor.id,violations};
+  },
+
+  auditAllFloors(){
+    if(typeof FLOORS==='undefined')return [];
+    return Object.values(FLOORS).map(fl=>this.auditFloor(fl));
+  },
+
   // Sincroniza las variaciones reales con FLOORS para que se reflejen visualmente al entrar en 3D
   syncToFloors(){
     if(typeof FLOORS==='undefined')return;

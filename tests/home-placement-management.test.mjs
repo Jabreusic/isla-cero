@@ -159,4 +159,25 @@ test('business panel shows every owned local, home, and completed expansion', ()
   assert.match(views.at(-1).html, /Condominio Brisas del Sur/);
   assert.match(views.at(-1).html, /Ampliación del local/);
   assert.ok(views.at(-1).view.o().some(option => option[0].includes(list[1].name)));
+
+  // Proveedores tab renders active supplier, order packages, and island supplier directory
+  eco.openManagerDlg('proveedores', list[0].id);
+  assert.match(views.at(-1).html, /PROVEEDORES Y ABASTECIMIENTO/);
+  assert.match(views.at(-1).html, /data-biz-supply-qty="10"/);
+  assert.match(views.at(-1).html, /Red de proveedores de Isla Cero/);
+});
+
+test('home menu requires physical presence to operate installed equipment or place stored furniture', () => {
+  const { context, views, home } = homeContext();
+  context.upFloor = null; // Outside the home
+  home.buyHomeItem('abanico_pedestal', 'casa_barrio', false);
+  const uid = home.ensure().props.casa_barrio.placed[0].uid;
+  home.openItemDlg('casa_barrio', uid);
+  assert.match(views.at(-1).html, /REMOTO/);
+  assert.equal(views.at(-1).view.o().some(([label]) => /Mover a|Girar|Encender|Apagar/.test(label)), false);
+
+  context.upFloor = { id: 'casa_barrio' }; // Physically inside
+  home.openItemDlg('casa_barrio', uid);
+  assert.match(views.at(-1).html, /PRESENTE/);
+  assert.equal(views.at(-1).view.o().some(([label]) => /Girar 90°/.test(label)), true);
 });

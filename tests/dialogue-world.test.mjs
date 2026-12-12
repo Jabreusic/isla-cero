@@ -74,3 +74,19 @@ test('contextual topics are ranked and explain their availability',()=>{
   assert.equal(topics.every(topic=>typeof topic.reason==='string'&&topic.reason.length>0),true);
   assert.equal(dialogue.conversationDiagnostic(npc).npc,npc.n);
 });
+
+test('topic responses stay coherent and deepLine elaborates without unrelated inventory chatter',()=>{
+  const {S,minds,dialogue}=setup();
+  S.ev='alza';
+  const npc={n:'Rosa'};
+  minds.Rosa={name:'Rosa',occupation:'comerciante',district:'barrio',needs:{hambre:75},knownPlaces:['rosa'],knownFacts:[],memory:[],inventory:['agua','empanada'],dialogueHistory:{}};
+  const foodLine=dialogue.line(npc,'comida');
+  assert.doesNotMatch(foodLine,/Traigo \d+ cosa/);
+  assert.match(foodLine,/comida|alza|precios|arroz/i);
+  const deep=dialogue.deepLine(npc,'trabajo',1,{});
+  assert.match(deep,/oficio|precios|turno|trabajo/i);
+  S.life.newsPortal=[{id:'n42',cat:'economia',d:4,title:'Suben los víveres en el mercado',summary:'Los precios ajustan esta semana.'}];
+  const share=dialogue.shareableInfo(npc);
+  assert.equal(share.kind,'news');
+  assert.match(share.text,/Suben los víveres/);
+});

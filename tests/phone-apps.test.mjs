@@ -332,3 +332,94 @@ test('merchant storefront exposes bank transfer as an alternative payment method
 
   assert.match(html, /Transferir ·/);
 });
+
+test('bank app identifies opened vs unopened accounts and blocks draining Mikey without a loan', () => {
+  let view, notification = '';
+  const mikey = { n: 'Mikey', L: { m: 400 } };
+  const nora = { n: 'Nora', L: { m: 80 } };
+  const S = {
+    phone: { bat: 90 }, banks: { coop: 45, cero: 0 }, cards: {}, bankAccounts: { coop: true, cero: false },
+    txLog: [], npcTransfers: [], debt: 60, paidW: 0, d: 3, st: {},
+    npcSocial: { requests: [{ npc: 'Nora', status: 'accepted', loanRemaining: 15, dueDay: 3 }] }
+  };
+  const context = createContext({
+    S, NP: [mikey, nora], AM: [],
+    BANKS: { coop: { n: 'Cooperativa Popular del Sur', xferPct: 0, xferMin: 0 }, cero: { n: 'Banco de Cero', xferPct: .02, xferMin: 1 } },
+    bankAccounts: () => S.bankAccounts, bankFee: () => 0,
+    findNpc: name => [mikey, nora].find(p => p.n === name) || null,
+    syncBankTotal: () => { S.bank = S.banks.cero + S.banks.coop; },
+    useData: () => true, phoneDeadScreen: () => {}, dataPackDlg: () => {},
+    show: (o, message, html) => { view = { o, message, html }; },
+    toast: message => { notification = message; }, H: () => {}, addR: () => {}, checkCh: () => {},
+    esc: value => String(value)
+  });
+  runInContext(`${npcPaymentSource}\n${npcBankAppSource}`, context);
+
+  // Bank app clearly distinguishes opened Cooperativa Sur vs unopened Banco de Cero
+  runInContext('appBanco()', context);
+  assert.match(view.html, /Banco de Cero[\s\S]*Sin abrir/);
+  assert.match(view.html, /Cooperativa Sur[\s\S]*\$45[\s\S]*Abierta/);
+
+  // Mikey cannot be drained arbitrarily
+  view.o.o().find(([label]) => label.includes('Pagos a NPC'))[1]();
+  view.o.o().find(([label]) => label.includes('Mikey'))[1]();
+  assert.equal(view.o.o().some(([label]) => label.includes('Recibir') || label.includes('Cobrar')), false);
+
+  // Nora owes a real $15 loan, so ONLY collecting that $15 loan is offered and clears it
+  view.o.o().find(([label]) => label.includes('Lista de personas'))[1]();
+  view.o.o().find(([label]) => label.includes('Nora'))[1]();
+  const collectBtn = view.o.o().find(([label]) => label.includes('Cobrar préstamo pendiente ($15)'));
+  assert.ok(collectBtn, 'should allow collecting a legitimate pending loan');
+  collectBtn[1]();
+  assert.equal(S.banks.coop, 60);
+  assert.equal(S.npcSocial.requests[0].loanRemaining, 0);
+  assert.equal(S.npcSocial.requests[0].loanStatus, 'repaid');
+  assert.match(notification, /Recibiste \$15 de Nora/);
+  assert.equal(view.o.o().some(([label]) => label.includes('Cobrar')), false);
+});
+
+test('agenda interconnects bills, fiado, npc loans, and social promises', () => {
+  const physicalSource = readFileSync(new URL('../js/26-physical-life.js', import.meta.url), 'utf8');
+  const agendaSource = physicalSource.slice(
+    physicalSource.indexOf('  getAgenda(){'),
+    physicalSource.indexOf('  tickSmartNotifications(){')
+  );
+  const S = {
+    d: 4, t: 600, bill: 25, fiado: 12, medBill: 18,
+    fiscal: { taxDue: 15 },
+    npcSocial: { requests: [{ npc: 'Nora', status: 'accepted', loanRemaining: 10, dueDay: 4 }] },
+    life: { knowledge: { 'Vecina Carmen': { conversation: { commitments: [{ topic: 'comida', concern: 'el apagón', day: 3, status: 'pendiente' }] } } } }
+  };
+  const context = createContext({ S });
+  runInContext(`const PHYS={ensure:()=>({loans:[],onlineOrders:[]}),${agendaSource}\n};globalThis.items=PHYS.getAgenda();`, context);
+  const titles = context.items.map(item => item.title).join('\n');
+  assert.match(titles, /Recibo Consorcio Cero \(\$25\)/);
+  assert.match(titles, /Fiado con Doña Rosa \(\$12\)/);
+  assert.match(titles, /Factura Clínica Consorcio \(\$18\)/);
+  assert.match(titles, /Contribución municipal \(\$15\)/);
+  assert.match(titles, /Nora te debe \$10/);
+  assert.match(titles, /Promesa con Vecina Carmen/);
+});
+
+test('courier work reflects physical vehicle and pays into whichever bank account is open', () => {
+  const physicalSource = readFileSync(new URL('../js/26-physical-life.js', import.meta.url), 'utf8');
+  const courierSource = physicalSource.slice(
+    physicalSource.indexOf('  courierVehicleProfile(){'),
+    physicalSource.indexOf('  // =========================================================================\n  // FASE 4:')
+  );
+  const S = { m: 10, e: 80, moto: 1, banks: { coop: 20, cero: 0 }, bankAccounts: { coop: true, cero: false } };
+  let bankDeposit = null;
+  let minsAdvanced = 0;
+  const context = createContext({
+    S, Math: { round: Math.round, max: Math.max, min: Math.min, random: () => 0.5 }, clamp: (v, a, b) => Math.max(a, Math.min(b, v)),
+    bankAccounts: () => S.bankAccounts,
+    recordDeposit: p => { bankDeposit = p; },
+    adv: m => { minsAdvanced += m; }
+  });
+  runInContext(`const PHYS={ensure:()=>({deliveryJob:{role:'',completed:0,earnings:0,rep:10}}),payToBank(p){recordDeposit(p);},${courierSource}\n};globalThis.res=PHYS.workAsCourier('paquetes');`, context);
+  assert.equal(context.res.ok, true);
+  assert.equal(context.res.vehicle, 'moto');
+  assert.equal(bankDeposit.bank, 'coop');
+  assert.equal(minsAdvanced, 30);
+  assert.equal(S.e, 70);
+});

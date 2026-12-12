@@ -61,16 +61,42 @@ const PERSONAL_CARE={
         ||/cuarto|casa|apto|residencia|residential|suite|baño/i.test(`${floor.id} ${floor.n}`);
       if(!residential&&!floor.st.some(item=>item&&item.k==='shower'))return;
       if(floor.st.some(item=>item&&item.k==='toilet'))return;
-      const units=/^npc_home_/.test(floor.id)?[-5,1,7]:[floor.w>12?floor.w/2-2:1.2];
-      units.forEach((x,index)=>{
-        const unit=units.length>1?` · Apto ${101+index}`:'';
-        const toilet={
-          k:'toilet',n:`Inodoro${unit}`,i:'Baño funcional disponible para residentes.',
-          x,z:floor.id==='cuarto_p2'||floor.id==='apto_ciudad'?.35:floor.d/2-2.0,
-          w:.85,d:1.05,h:.82,c:'#f8fafc',sol:1,
-          o:()=>[this.toiletOption()]
-        };
-        floor.st.push(toilet);
+      const overlaps=(tx,tz)=>floor.st.some(item=>{
+        if(!item||!Number.isFinite(item.x)||!Number.isFinite(item.z))return false;
+        const iw=(item.w||1)/2,id=(item.d||1)/2;
+        return Math.abs(tx-item.x)<iw+.55&&Math.abs(tz-item.z)<id+.65;
+      });
+      if(/^npc_home_/.test(floor.id)){
+        [-5,1,7].forEach((x,index)=>{
+          const z=floor.d/2-2.0;
+          if(overlaps(x,z))return;
+          floor.st.push({
+            k:'toilet',n:`Inodoro · Apto ${101+index}`,i:'Baño funcional disponible para residentes.',
+            x,z,w:.85,d:1.05,h:.82,c:'#f8fafc',sol:1,o:()=>[this.toiletOption()]
+          });
+        });
+        return;
+      }
+      const bathZone=Array.isArray(floor.zones)?floor.zones.find(zone=>zone&&/baño|bano|bath|ducha/i.test(String(zone.lb||''))):null;
+      const shower=floor.st.find(item=>item&&item.k==='shower');
+      // Regla de coherencia: nunca inyectar un inodoro en cocinas, salas o estudios sin zona de baño ni ducha.
+      if(!bathZone&&!shower)return;
+      const candidates=[];
+      if(bathZone){
+        const bx0=bathZone.x+.7,bx1=bathZone.x+bathZone.w-.7,bz0=bathZone.z+.8,bz1=bathZone.z+bathZone.d-.8;
+        candidates.push([bx1,bz0],[bx0,bz0],[bx1,(bz0+bz1)/2],[bx0,(bz0+bz1)/2],[(bx0+bx1)/2,bz1]);
+      }
+      if(shower){
+        candidates.push([shower.x+(shower.w||1.6)/2+.9,shower.z],[shower.x-(shower.w||1.6)/2-.9,shower.z],[shower.x,shower.z+(shower.d||1.2)/2+1.0]);
+      }
+      const hw=(floor.w||10)/2-.6,hd=(floor.d||8)/2-.6;
+      const spot=candidates.find(([cx,cz])=>cx>=-hw&&cx<=hw&&cz>=-hd&&cz<=hd&&!overlaps(cx,cz));
+      if(!spot)return;
+      floor.st.push({
+        k:'toilet',n:'Inodoro',i:'Baño funcional disponible para residentes.',
+        x:Number(spot[0].toFixed(2)),z:Number(spot[1].toFixed(2)),
+        w:.85,d:1.05,h:.82,c:'#f8fafc',sol:1,
+        o:()=>[this.toiletOption()]
       });
     });
   },

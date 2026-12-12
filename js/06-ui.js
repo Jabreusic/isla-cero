@@ -171,7 +171,7 @@ window.DEEP_CONVERSATION_CAMERA={
   }
 };
 function showSub(who,txt,sec){const el=$('sub');if(!el)return;const clean=formatPCMoneyText(String(txt||'').replace(/\s+/g,' ').trim());if(!clean){el.hidden=true;return}el.textContent=clean.length>180?clean.slice(0,177).trim()+'…':clean;el.hidden=false;clearTimeout(subTmr);subTmr=setTimeout(()=>{if($('sub'))$('sub').hidden=true},(sec||4.2)*1000)}
-function closeDlg(){if(!cur&&!(!window.DEEP_CONVERSATION_CAMERA||!window.DEEP_CONVERSATION_CAMERA.state))return;const invPopup=$('invSelectedActions');if(invPopup)invPopup.remove();cur=null;phoneHistory=[];dlgCat=null;dlgObj=null;dlgLastMsg='';piePage=0;pieDialogueText='';if(window.DEEP_CONVERSATION_CAMERA)window.DEEP_CONVERSATION_CAMERA.end();const d=$('dlg'),p=$('pie'),pn=$('phone-nav');if(d){d.hidden=true;if(d.classList){d.classList.toggle('phone',false);d.classList.toggle('phone-launcher',false);d.classList.toggle('phone-recent',false);d.classList.toggle('live-dock',false)}}if(p)p.hidden=true;if(pn)pn.hidden=true;$('scrim').hidden=true;$('tabs').hidden=true;$('mm').hidden=true;$('dv').hidden=true;$('dm').hidden=false;if(document.body&&document.body.classList){document.body.classList.toggle('dlg-open',false);document.body.classList.toggle('dock-open',false);document.body.classList.toggle('deep-conversation',false)}save()}
+function closeDlg(){if(!cur&&!(!window.DEEP_CONVERSATION_CAMERA||!window.DEEP_CONVERSATION_CAMERA.state))return;const invPopup=$('invSelectedActions');if(invPopup)invPopup.remove();cur=null;phoneHistory=[];dlgCat=null;dlgObj=null;dlgLastMsg='';piePage=0;pieDialogueText='';lastPiePos=null;if(typeof projectTargetScreen==='function')projectTargetScreen._anchor=null;if(window.DEEP_CONVERSATION_CAMERA)window.DEEP_CONVERSATION_CAMERA.end();const d=$('dlg'),p=$('pie'),pn=$('phone-nav');if(d){d.hidden=true;if(d.classList){d.classList.toggle('phone',false);d.classList.toggle('phone-launcher',false);d.classList.toggle('phone-recent',false);d.classList.toggle('live-dock',false)}}if(p)p.hidden=true;if(pn)pn.hidden=true;$('scrim').hidden=true;$('tabs').hidden=true;$('mm').hidden=true;$('dv').hidden=true;$('dm').hidden=false;if(document.body&&document.body.classList){document.body.classList.toggle('dlg-open',false);document.body.classList.toggle('dock-open',false);document.body.classList.toggle('deep-conversation',false)}save()}
 $('dx').addEventListener('click',()=>{if(cur&&!(cur.lock&&cur.lock()))closeDlg()});
 $('scrim').addEventListener('click',()=>{if(cur&&!(cur.lock&&cur.lock()))closeDlg()});
 $('phone-back').addEventListener('click',phoneBack);
@@ -275,6 +275,7 @@ function actionNotificationText(result,bubbles){
 }
 function findDialogActor(o){
   if(!o)return null;
+  if(o.actor&&(o.actor.px!==undefined||o.actor.pts||o.actor.hx!==undefined||o.actor.L))return o.actor;
   if(o.px!==undefined||o.pts||o.hx!==undefined||o.L)return o;
   if(o.seller&&typeof findNpc==='function'){const sn=findNpc(o.seller);if(sn&&sn.vis)return sn}
   return null;
@@ -339,20 +340,24 @@ function projectUiPoint(x,y,z,W,H){
 }
 function projectTargetScreen(o){
   const W=typeof innerWidth==='number'?innerWidth:1280,H=typeof innerHeight==='number'?innerHeight:720;
+  const mx=Math.min(165,W*.34),my=Math.min(138,H*.28);
   let sx=lastPiePos?lastPiePos[0]:W/2,sy=lastPiePos?lastPiePos[1]:H*.46;
   const actor=findDialogActor(o);
+  const targetKey=actor&&actor.n?`npc:${actor.n}`:(o&&o.n?`obj:${o.n}`:'');
+  const prevAnchor=projectTargetScreen._anchor||null;
+  const sameTarget=!!(prevAnchor&&targetKey&&prevAnchor.key===targetKey&&prevAnchor.W===W&&prevAnchor.H===H);
   const tx=actor?(actor.px!==undefined?actor.px:actor.x):(o&&o.x!==undefined?o.x:null);
   const tz=actor?(actor.pz!==undefined?actor.pz:actor.z):(o&&o.z!==undefined?o.z:null);
   const target=projectUiPoint(tx,1.35,tz,W,H);
   if(target){sx=target[0];sy=target[1]}
-  const isNpc=!!(o&&(o.L||o.pts||o.hx!==undefined));
+  const isNpc=!!(o&&(o.L||o.pts||o.hx!==undefined||o.actor||o.deepConversation));
+  let chosenSlot=null;
   if(isNpc&&actor&&typeof pl!=='undefined'){
     const player=projectUiPoint(pl.x,1.35,pl.z,W,H);
     const playerFeet=projectUiPoint(pl.x,0,pl.z,W,H);
     const npcFeet=projectUiPoint(tx,0,tz,W,H);
     if(player&&target&&playerFeet&&npcFeet){
       const midX=(player[0]+target[0])/2,midY=(player[1]+target[1])/2;
-      const mx=Math.min(165,W*.34),my=Math.min(138,H*.28);
       const spread=Math.max(W>=700?245:195,Math.abs(player[0]-target[0])/2+(W>=700?215:175));
       const candidates=[
         [midX-spread,midY],[midX+spread,midY],
@@ -360,23 +365,43 @@ function projectTargetScreen(o){
         [midX,Math.max(playerFeet[1],npcFeet[1])+145]
       ];
       const people=[{x:player[0],top:player[1]-42,bottom:playerFeet[1]+8},{x:target[0],top:target[1]-42,bottom:npcFeet[1]+8}];
-      let best=null,bestScore=Infinity;
-      for(const [index,[cx,cy]] of candidates.entries()){
+      const evaluated=candidates.map(([cx,cy],index)=>{
         const x=clamp(cx,mx,W-mx),y=clamp(cy,my,H-my);
-        let score=Math.hypot(x-midX,y-midY)*.08;
-        if(W>=700&&index>=2)score+=15;
+        const clampPenalty=(Math.abs(cx-x)+Math.abs(cy-y))*1.8;
+        let score=clampPenalty+(W>=700&&index>=2?180:0);
+        if(index===0)score+=midX<W*.5?24:0;
+        if(index===1)score+=midX>=W*.5?24:0;
+        let overlap=0;
         for(const person of people){
           const overlapX=Math.max(0,Math.min(x+150,person.x+38)-Math.max(x-150,person.x-38));
           const overlapY=Math.max(0,Math.min(y+112,person.bottom)-Math.max(y-112,person.top));
-          score+=overlapX*overlapY;
+          overlap+=overlapX*overlapY;
         }
-        if(score<bestScore){bestScore=score;best=[x,y]}
+        score+=overlap;
+        return {index,x,y,score,overlap};
+      });
+      let chosen=evaluated.reduce((best,item)=>item.score<best.score?item:best,evaluated[0]);
+      if(sameTarget&&Number.isInteger(prevAnchor.slot)&&evaluated[prevAnchor.slot]){
+        const current=evaluated[prevAnchor.slot];
+        const severelyBlocked=current.overlap>2400&&chosen.overlap+1600<current.overlap;
+        const massivelyBetter=chosen.score+1800<current.score;
+        if(!severelyBlocked&&!massivelyBetter)chosen=current;
       }
-      if(best){sx=best[0];sy=best[1]}
+      chosenSlot=chosen.index;
+      sx=chosen.x;sy=chosen.y;
+      if(sameTarget&&prevAnchor.slot===chosenSlot){
+        const dist=Math.hypot(sx-prevAnchor.x,sy-prevAnchor.y);
+        if(dist<4){sx=prevAnchor.x;sy=prevAnchor.y}
+        else{sx=prevAnchor.x+(sx-prevAnchor.x)*.22;sy=prevAnchor.y+(sy-prevAnchor.y)*.22}
+      }
     }
+  }else if(sameTarget&&prevAnchor.slot===null){
+    const dist=Math.hypot(sx-prevAnchor.x,sy-prevAnchor.y);
+    if(dist<3){sx=prevAnchor.x;sy=prevAnchor.y}
+    else{sx=prevAnchor.x+(sx-prevAnchor.x)*.35;sy=prevAnchor.y+(sy-prevAnchor.y)*.35}
   }
-  const mx=Math.min(165,W*.34),my=Math.min(138,H*.28);
   const res=[clamp(Math.round(sx),mx,W-mx),clamp(Math.round(sy),my,H-my)];
+  projectTargetScreen._anchor={key:targetKey,slot:chosenSlot,x:res[0],y:res[1],W,H};
   lastPiePos=res;return res;
 }
 function positionPiePetals(px,py){
@@ -516,7 +541,7 @@ function phoneCheatTap(){
   phoneCheatTapCount++;
   if(phoneCheatTapCount>=6){phoneCheatTapCount=0;phoneCheatMenu()}
 }
-function show(o,m,html){const attendant=o.seller?servingSeller(o.seller,o.x,o.z):null;if(!m&&!html&&!o._storeView&&typeof isStorefrontTarget==='function'&&isStorefrontTarget(o)&&(!o.seller||(attendant&&!isEnemy(attendant))))return openStorefront(o);if(phoneFlowDepth&&o.phone===undefined)o={...o,phone:1};const invPopup=$('invSelectedActions');if(invPopup)invPopup.remove();const isNewObj=o!==dlgObj;if(isNewObj){dlgObj=o;dlgCat=null;piePage=0;pieDialogueText=''}
+function show(o,m,html){const attendant=o.seller?servingSeller(o.seller,o.x,o.z):null;if(!m&&!html&&!o._storeView&&typeof isStorefrontTarget==='function'&&isStorefrontTarget(o)&&(!o.seller||(attendant&&!isEnemy(attendant))))return openStorefront(o);if(phoneFlowDepth&&o.phone===undefined)o={...o,phone:1};const invPopup=$('invSelectedActions');if(invPopup)invPopup.remove();const sameDeepNpc=!!(o&&dlgObj&&o.deepConversation&&dlgObj.deepConversation&&o.n===dlgObj.n);const isNewObj=o!==dlgObj&&!sameDeepNpc;if(isNewObj){dlgObj=o;dlgCat=null;piePage=0;pieDialogueText=''}else if(sameDeepNpc){dlgObj=o;piePage=0}
 cur=o;const d=$('dlg'),lk=!!(o.lock&&o.lock());
 const isModal=!!(o.phone||o.invModal||lk||typeof o.lock==='function'||o.modal||(o.n&&/Menú Principal|Crear personaje|Gráficos|Controles|CERO-TEL/i.test(o.n)));
 const isLiveDock=!isModal;
@@ -678,12 +703,22 @@ function npcPaymentRoster(){
   })
 }
 function npcPaymentsApp(page,name){
+  const accounts=bankAccounts();
+  const openBanks=['coop','cero'].filter(key=>accounts[key]);
+  if(!openBanks.length){
+    show({n:'💸 Pagos a NPC y comercios',phone:1,o:()=>[['← Volver al banco',()=>{appBanco();return ''}]]},
+      'Aún no tienes ninguna cuenta bancaria abierta.\nVisita Banco de Cero o Cooperativa Popular del Sur para abrir una cuenta antes de enviar transferencias.');
+    return;
+  }
   const roster=npcPaymentRoster(),pageSize=8,maxPage=Math.max(0,Math.ceil(roster.length/pageSize)-1);
   page=Math.max(0,Math.min(maxPage,Math.floor(Number(page)||0)));
+  const activeAccountSummary=openBanks.map(k=>`${k==='coop'?'Cooperativa Sur':'Banco de Cero'}: $${(S.banks&&S.banks[k])||0}`).join(' · ');
   if(name){
     const npc=roster.find(person=>person.n===name);
     if(!npc){show({n:'💸 Pagos NPC',phone:1,o:()=>[['← Volver al banco',()=>{appBanco();return ''}]]},'No se encontró a esa persona en la isla.');return}
-    const funds=npcBankAvailable(npc),amounts=[10,20,50,100],options=[];
+    const pendingLoan=(S.npcSocial&&Array.isArray(S.npcSocial.requests))
+      ?S.npcSocial.requests.find(r=>r&&r.npc===name&&r.status==='accepted'&&r.loanRemaining>0):null;
+    const amounts=[10,20,50,100],options=[];
     if(name==='Mikey'&&S.debt>0){
       [20,50,S.debt].map(amount=>Math.min(amount,S.debt)).filter((amount,index,all)=>amount>0&&all.indexOf(amount)===index).forEach(amount=>{
         options.push([`🧾 Abonar $${amount} a tu deuda con Mikey`,()=>{
@@ -693,33 +728,50 @@ function npcPaymentsApp(page,name){
         }])
       });
     }
+    if(pendingLoan){
+      options.push([`↙️ Cobrar préstamo pendiente ($${pendingLoan.loanRemaining}) a ${name}`,()=>{
+        const bk=openBanks[0];
+        const due=pendingLoan.loanRemaining;
+        const result=npcBankTransfer(name,'receive',due,bk);
+        if(result.startsWith('Recibiste $')){
+          pendingLoan.loanRemaining=0;
+          pendingLoan.loanStatus='repaid';
+          pendingLoan.repaidDay=S.d||1;
+          if(typeof addR==='function')addR(name,2);
+          if(typeof save==='function')save();
+        }
+        toast(result);
+        npcPaymentsApp(page,name);return ''
+      }]);
+    }
     amounts.forEach(amount=>{
       options.push([`↗️ Enviar $${amount} a ${name}`,()=>{
         const bk=npcTransferBank(amount);
-        toast(bk?npcBankTransfer(name,'send',amount,bk):'No tienes saldo suficiente en una cuenta bancaria abierta.');
+        const result=bk?npcBankTransfer(name,'send',amount,bk):'No tienes saldo suficiente en una cuenta bancaria abierta.';
+        if(result.startsWith('Transferiste $')){
+          if(typeof addR==='function')addR(name,Math.min(8,Math.max(2,Math.round(amount/5))));
+          if(typeof LIFE!=='undefined'&&LIFE.onPlayerAction)LIFE.onPlayerAction('gift',name,`Le transferiste $${amount} por banca móvil.`);
+        }
+        toast(result);
         npcPaymentsApp(page,name);return ''
       }]);
-      if(funds>=amount){
-        options.push([`↙️ Recibir $${amount} de ${name}`,()=>{
-          const bk=['coop','cero'].find(key=>bankAccounts()[key]);
-          toast(bk?npcBankTransfer(name,'receive',amount,bk):'Abre una cuenta bancaria para recibir transferencias.');
-          npcPaymentsApp(page,name);return ''
-        }]);
-      }
     });
     options.push(['← Lista de personas',()=>{npcPaymentsApp(page);return ''}],['← Volver al banco',()=>{appBanco();return ''}]);
+    const extra=name==='Mikey'&&S.debt?` · Tu deuda pendiente: $${S.debt}`:(pendingLoan?` · Te debe un préstamo de $${pendingLoan.loanRemaining} (vence día ${pendingLoan.dueDay})`:'');
     show({n:`💸 Pagos · ${name}`,phone:1,o:()=>options},
-      `${name} · Saldo disponible para transferirte (reserva protegida): $${funds}${name==='Mikey'&&S.debt?` · Tu deuda pendiente: $${S.debt}`:''}`);
+      `${name}${extra}\nTus cuentas activas: ${activeAccountSummary}\nSolo puedes enviar transferencias desde tus cuentas abiertas o cobrar préstamos registrados.`);
     return
   }
-  const visible=roster.slice(page*pageSize,(page+1)*pageSize),options=visible.map(n=>[
-    `${n.clerk?'🏪':'👤'} ${n.n}`,()=>npcPaymentsApp(page,n.n)
-  ]);
+  const visible=roster.slice(page*pageSize,(page+1)*pageSize),options=visible.map(n=>{
+    const owes=(S.npcSocial&&Array.isArray(S.npcSocial.requests))&&S.npcSocial.requests.some(r=>r&&r.npc===n.n&&r.status==='accepted'&&r.loanRemaining>0);
+    const badge=n.n==='Mikey'&&S.debt>0?` · Debes $${S.debt}`:owes?' · Te debe':'';
+    return [`${n.clerk?'🏪':'👤'} ${n.n}${badge}`,()=>npcPaymentsApp(page,n.n)];
+  });
   if(page>0)options.push(['← Personas anteriores',()=>npcPaymentsApp(page-1)]);
   if(page<maxPage)options.push(['Más personas →',()=>npcPaymentsApp(page+1)]);
   options.push(['← Volver al banco',()=>{appBanco();return ''}]);
   show({n:'💸 Pagos a NPC y comercios',phone:1,o:()=>options},
-    `Elige un NPC o comerciante. Puedes enviar dinero desde tu cuenta o recibir hasta el saldo disponible de esa persona. · Página ${page+1}/${maxPage+1}`);
+    `Cuentas activas: ${activeAccountSummary}\nElige un NPC o comerciante para enviar pagos o abonar deudas. · Página ${page+1}/${maxPage+1}`);
 }
 function appBanco(){if(S.phone.bat<=0){phoneDeadScreen();return}
   const netOk=useData(3);
@@ -728,20 +780,29 @@ function appBanco(){if(S.phone.bat<=0){phoneDeadScreen();return}
       '📵 Sin Wi-Fi ni datos móviles suficientes.\nNecesitas Wi-Fi o al menos 3 MB de datos para consultar tu banca móvil (o acude presencialmente a Banco de Cero o Cooperativa Popular del Sur).');
     return}
   syncBankTotal();
+  const accounts=bankAccounts();
+  const openList=['cero','coop'].filter(k=>accounts[k]);
+  const ceroOpen=!!accounts.cero,coopOpen=!!accounts.coop;
+  const ceroStatus=ceroOpen?(S.cards&&S.cards.cero?'Cuenta abierta · Cero-Card ✅':'Cuenta abierta · Sin tarjeta'):'No abierta (apertura en sucursal)';
+  const coopStatus=coopOpen?(S.cards&&S.cards.coop?'Cuenta abierta · Coop-Card ✅':'Cuenta abierta · Sin tarjeta'):'No abierta (apertura en sucursal)';
   const recent=S.txLog.slice(0,5);
-  const body=`BANCA MÓVIL · Total en cuentas: $${S.bank}\n• Banco de Cero: $${S.banks.cero||0} (${S.cards.cero?'Cero-Card ✅':'Sin tarjeta'}) · Retiro 3%\n• Cooperativa Sur: $${S.banks.coop||0} (${S.cards.coop?'Coop-Card ✅':'Sin tarjeta'}) · Retiro 1%`;
+  const openNames=openList.length?openList.map(k=>k==='cero'?'Banco de Cero':'Cooperativa Sur').join(', '):'Ninguna cuenta abierta todavía';
+  const body=`BANCA MÓVIL · Cuentas activas: ${openNames} · Total: $${S.bank}\n• Banco de Cero: ${ceroOpen?`$${S.banks.cero||0} (${ceroStatus})`:ceroStatus}\n• Cooperativa Sur: ${coopOpen?`$${S.banks.coop||0} (${coopStatus})`:coopStatus}`;
   const html=`<div class="card"><h4><span>🏦 Tus Cuentas</span><span>Total $${S.bank}</span></h4><div class="kv">`
-    +`<div class="kvi"><small>Banco de Cero</small><strong>$${S.banks.cero||0}</strong><small>${S.cards.cero?'💳 Cero-Card':'Sin tarjeta'}</small></div>`
-    +`<div class="kvi"><small>Cooperativa Sur</small><strong>$${S.banks.coop||0}</strong><small>${S.cards.coop?'💳 Coop-Card':'Sin tarjeta'}</small></div>`
+    +`<div class="kvi"><small>Banco de Cero</small><strong>${ceroOpen?`$${S.banks.cero||0}`:'Sin abrir'}</strong><small>${ceroOpen?(S.cards&&S.cards.cero?'✅ Abierta · 💳 Cero-Card':'✅ Abierta · Sin tarjeta'):'🔒 Abrir en sucursal'}</small></div>`
+    +`<div class="kvi"><small>Cooperativa Sur</small><strong>${coopOpen?`$${S.banks.coop||0}`:'Sin abrir'}</strong><small>${coopOpen?(S.cards&&S.cards.coop?'✅ Abierta · 💳 Coop-Card':'✅ Abierta · Sin tarjeta'):'🔒 Abrir en sucursal'}</small></div>`
     +`</div></div>`
     +`<div class="card"><h4>Movimientos Recientes</h4>${recent.length?recent.map(x=>`<div style="display:flex;justify-content:space-between;padding:2px 0;border-bottom:1px solid var(--bd)"><span>D${x.d} · ${x.b==='coop'?'Coop':'Cero'} · ${esc(x.t)}</span><b style="color:${x.a>=0?'var(--ok)':'var(--bad)'}">${x.a>=0?'+':''}$${x.a}</b></div>`).join(''):'<span style="color:var(--mut)">Sin movimientos registrados.</span>'}</div>`;
-  show({n:'Banco',phone:1,o:()=>[
-    ['💸 Pagos a NPC y comercios',()=>{npcPaymentsApp(0);return ''}],
-    ['🏦 Banco de Cero',()=>{bankDlg('cero',true);return ''}],
-    ['🏛️ Cooperativa Sur',()=>{bankDlg('coop',true);return ''}],
-    ['📡 Recargar datos móviles',()=>{dataPackDlg('Banca Móvil',true);return ''}],
-    ['← Pantalla de Inicio',()=>{menu('home');return ''}]
-  ]},body,html)}
+  const ops=[];
+  if(openList.length)ops.push(['💸 Pagos a NPC y comercios',()=>{npcPaymentsApp(0);return ''}]);
+  ops.push([`🏦 Banco de Cero${ceroOpen?` ($${S.banks.cero||0})`:' (Sin abrir)'}`,()=>{bankDlg('cero',true);return ''}]);
+  ops.push([`🏛️ Cooperativa Sur${coopOpen?` ($${S.banks.coop||0})`:' (Sin abrir)'}`,()=>{bankDlg('coop',true);return ''}]);
+  if((S.bill||0)>0)ops.push([`🏢 Pagar Recibo Consorcio ($${S.bill})`,()=>{appConsorcio();return ''}]);
+  if(typeof PHYS!=='undefined'&&PHYS.totalDebt()>0)ops.push([`💳 Centro de Préstamos ($${PHYS.totalDebt()})`,()=>{PHYS.openLoansDlg();return ''}]);
+  if(typeof PHYS!=='undefined'&&PHYS.openAgendaApp)ops.push(['📅 Ver Agenda de Pagos',()=>{PHYS.openAgendaApp();return ''}]);
+  ops.push(['📡 Recargar datos móviles',()=>{dataPackDlg('Banca Móvil',true);return ''}]);
+  ops.push(['← Pantalla de Inicio',()=>{menu('home');return ''}]);
+  show({n:'Banco',phone:1,o:()=>ops},body,html)}
 function appConsorcio(){
   if(S.phone.bat<=0){phoneDeadScreen();return}
   if(!usePhoneContent('consorcio',3)){
@@ -1208,7 +1269,19 @@ if(phTab==='hoy'){
   const secNow=sectorAt(pl.x,pl.z),scNow=S.sectors[secNow]||{st:'normal'};
   const gridTxt=`⚡ Sector ${secNow}: ${scNow.st} · 💧 ${S.grid.watCut&&!S.grid.fairMode?'Escasez Sur':'Normal'} · 📡 ${Math.round(S.phone.data)}MB`;
   const homeTxt=S.home.ownApto?'Apto VIP Propio':S.home.aptoRent>=S.d?`Apto VIP (día ${S.home.aptoRent})`:S.home.ownBarrio?'Casa Propia Sur':S.rent>=S.d?`Cuarto (día ${S.rent})`:'Sin vivienda';
-  body=`${chT} · ${upFloor?upFloor.n:dn.n} · Día ${S.d} (${dayN()})\nClima/Evento: ${evName}${RAIN>.25?' · 🌧️ Lloviendo':''}${BLK?' · ⚡ Sin luz':''}\nRED CERO: ${gridTxt}\n\n${trackedMission?'🎯 MISIÓN SEGUIDA:\n'+trackedMission.title+' ('+trackedProgress+')\n'+trackedObjective+'\n\n':''}${S.task?'🎯 ENCARGO ACTIVO:\n'+S.task.t+' — '+S.task.d+'\n\n':''}OBJETIVOS:\n${goals.join('\n')}\n\nSALUD: ${medTxt}\nPOLICÍA: ${polTxt}\n\nCUENTAS:\nEfectivo: $${S.m} · Banco: $${S.bank||0}${S.sCash?` · Cuarto: $${S.sCash}`:''}${S.gCash?` · Guantera: $${S.gCash}`:''}\nDeuda Mikey: $${S.debt} · Fiado Rosa: $${S.fiado}\nVivienda: ${homeTxt} · Consorcio: $${S.bill}${vehSt}\n\nBOLSILLO (${S.inv.length}/${invCap()} · ${invW().toFixed(1)}/${maxW()}kg): ${bagTxt}`;
+  const accts=typeof bankAccounts==='function'?bankAccounts():{cero:false,coop:false};
+  const openBanksTxt=[accts.cero?`Banco de Cero $${S.banks?.cero||0}`:'',accts.coop?`Coop. Sur $${S.banks?.coop||0}`:''].filter(Boolean).join(' · ')||'Sin cuenta bancaria abierta';
+  const totalLoans=typeof PHYS!=='undefined'&&typeof PHYS.totalDebt==='function'?PHYS.totalDebt():(S.debt||0);
+  const npcLoansOwed=(S.npcSocial&&Array.isArray(S.npcSocial.requests)?S.npcSocial.requests.filter(r=>r&&r.status==='accepted'&&r.loanRemaining>0):[]);
+  const socialPromises=[];
+  if(S.life&&S.life.knowledge){
+    Object.entries(S.life.knowledge).forEach(([npcName,kn])=>{
+      const list=kn&&kn.conversation&&Array.isArray(kn.conversation.commitments)?kn.conversation.commitments:[];
+      list.filter(c=>c&&c.status==='pendiente').forEach(c=>socialPromises.push({npc:npcName,concern:c.concern||c.topic||'ayuda',day:c.day||S.d}));
+    });
+  }
+  const agendaCount=typeof PHYS!=='undefined'&&typeof PHYS.getAgenda==='function'?PHYS.getAgenda().length:0;
+  body=`${chT} · ${upFloor?upFloor.n:dn.n} · Día ${S.d} (${dayN()})\nClima/Evento: ${evName}${RAIN>.25?' · 🌧️ Lloviendo':''}${BLK?' · ⚡ Sin luz':''}\nRED CERO: ${gridTxt}\n\n${trackedMission?'🎯 MISIÓN SEGUIDA:\n'+trackedMission.title+' ('+trackedProgress+')\n'+trackedObjective+'\n\n':''}${S.task?'🎯 ENCARGO ACTIVO:\n'+S.task.t+' — '+S.task.d+'\n\n':''}OBJETIVOS:\n${goals.join('\n')}\n\nSALUD: ${medTxt}\nPOLICÍA: ${polTxt}\n\nCUENTAS:\nEfectivo: $${S.m} · Bancos (${openBanksTxt})${S.sCash?` · Cuarto: $${S.sCash}`:''}${S.gCash?` · Guantera: $${S.gCash}`:''}\nDeuda Mikey: $${S.debt} · Deuda total préstamos: $${totalLoans} · Fiado Rosa: $${S.fiado}\nVivienda: ${homeTxt} · Consorcio: $${S.bill}${vehSt}${socialPromises.length?`\n\nCOMPROMISOS SOCIALES:\n${socialPromises.map(p=>`• ${p.npc}: ${p.concern} (Día ${p.day})`).join('\n')}`:''}${npcLoansOwed.length?`\n\nPRÉSTAMOS POR COBRAR:\n${npcLoansOwed.map(r=>`• ${r.npc} te debe $${r.loanRemaining} (vence día ${r.dueDay})`).join('\n')}`:''}\n\nBOLSILLO (${S.inv.length}/${invCap()} · ${invW().toFixed(1)}/${maxW()}kg): ${bagTxt}`;
   const vCard=(nm,fl,st)=>`<div class="card"><h4><span>${nm}</span><span>⛽ ${Math.round(fl)}%</span></h4><div class="kv"><div class="kvi"><small>Motor</small><strong>${Math.round(st.eng)}%</strong><div class="mbar"><span style="width:${st.eng}%;background:${st.eng<25?'#f43f5e':'#34d399'}"></span></div></div><div class="kvi"><small>Emisores</small><strong>${Math.round(st.tir)}%</strong><div class="mbar"><span style="width:${st.tir}%;background:${st.tir<25?'#f43f5e':'#38bdf8'}"></span></div></div><div class="kvi"><small>Aceite</small><strong>${Math.round(st.oil)}%</strong><div class="mbar"><span style="width:${st.oil}%;background:${st.oil<20?'#f43f5e':'#facc15'}"></span></div></div><div class="kvi"><small>Maletero</small><strong>${st.trunk.length} obj.</strong></div></div></div>`;
   html=`<div class="card"><h4><span>${esc(chT)}</span><span>Día ${S.d} (${dayN()})</span></h4><div>📍 <b>${esc(upFloor?upFloor.n:dn.n)}</b> · ${esc(evName)}${RAIN>.25?' · 🌧️':''}${BLK?' · ⚡ Apagón':''}</div><div style="margin-top:4px;font-size:11.5px;color:var(--mut)">${esc(gridTxt)}</div></div>`
     +(trackedMission?`<div class="card" style="border-left:4px solid var(--ac)"><h4><span>🎯 Misión seguida</span><span>${esc(trackedProgress)}</span></h4><b>${esc(trackedMission.title)}</b><div style="color:var(--mut);font-size:11.5px;margin-top:3px"><b>Siguiente paso:</b> ${esc(trackedObjective)}</div></div>`:'')
@@ -1216,9 +1289,14 @@ if(phTab==='hoy'){
     +`<div class="card" style="${S.wanted?'border-left:4px solid var(--bad)':''}"><h4><span>🚔 Expediente Policial</span><span>${S.wanted?'🚨 Nv.'+S.wanted:S.fines?'⚠️ Multas':'✅ Limpio'}</span></h4><div>${esc(polTxt)}</div></div>`
     +`<div class="card" style="${S.inj||S.ill?'border-left:4px solid #f59e0b':''}"><h4><span>🏥 Estado Sanitario</span><span>${S.ins>=S.d?'🛡️ Seguro':'Sin seguro'}</span></h4><div>${esc(medTxt)}</div></div>`
     +`<div class="card"><h4>Objetivos</h4>${goals.map(g=>`<div style="margin:2px 0">${esc(g)}</div>`).join('')}</div>`
-    +`<div class="card"><h4>Cuentas</h4><div class="kv"><div class="kvi"><small>Efectivo</small><strong style="color:var(--ok)">$${S.m}</strong></div><div class="kvi"><small>Bancos / Guardado</small><strong>$${(S.bank||0)+(S.sCash||0)+(S.gCash||0)}</strong></div><div class="kvi"><small>Deuda Mikey</small><strong style="color:${S.debt?'var(--bad)':'var(--ok)'}">$${S.debt}</strong></div><div class="kvi"><small>Vivienda / Recibo</small><strong>${esc(homeTxt)}${S.bill?' · ⚡$'+S.bill:''}</strong></div></div></div>`
+    +`<div class="card"><h4>Cuentas y Finanzas</h4><div class="kv"><div class="kvi"><small>Efectivo</small><strong style="color:var(--ok)">$${S.m}</strong></div><div class="kvi"><small>Cuentas bancarias</small><strong>${esc(openBanksTxt)}</strong></div><div class="kvi"><small>Deudas / Préstamos</small><strong style="color:${totalLoans?'var(--bad)':'var(--ok)'}">$${totalLoans}${S.fiado?` · Fiado $${S.fiado}`:''}</strong></div><div class="kvi"><small>Vivienda / Recibo</small><strong>${esc(homeTxt)}${S.bill?' · ⚡$'+S.bill:''}</strong></div></div></div>`
+    +(socialPromises.length||npcLoansOwed.length?`<div class="card"><h4>🤝 Compromisos y Cobros</h4>${socialPromises.map(p=>`<div style="margin:2px 0">🤝 Promesa con <b>${esc(p.npc)}</b>: ${esc(p.concern)} (Día ${p.day})</div>`).join('')}${npcLoansOwed.map(r=>`<div style="margin:2px 0">💵 <b>${esc(r.npc)}</b> te debe $${r.loanRemaining} (vence día ${r.dueDay})</div>`).join('')}</div>`:'')
     +(S.moto?vCard('🛵 Tu Moto',S.fuel,S.vs.moto):'')+(S.car?vCard('🚘 Tu Carro',S.fuel2,S.vs.car):'')
     +`<div class="card"><h4><span>🎒 ${S.bag==='grande'?'Mochila XL':S.bag==='peq'?'Mochila':'Bolsillo'}</span><span>${S.inv.length}/${invCap()} · ${invW().toFixed(1)}/${maxW()}kg</span></h4><div>${S.inv.length?S.inv.map(id=>`<span class="pill">${esc((ITEMS[id]||{n:id}).n)}</span>`).join(''):'<span style="color:var(--mut)">Vacío</span>'}</div></div>`;
+  if(typeof PHYS!=='undefined'&&PHYS.openAgendaApp)opts.push([`📅 Abrir Agenda (${agendaCount} pendiente${agendaCount===1?'':'s'})`,()=>{PHYS.openAgendaApp();return ''}]);
+  opts.push(['🏦 Abrir Banco Móvil',()=>{appBanco();return ''}]);
+  if(S.bill>0)opts.push([`🏢 Abrir Recibo Consorcio ($${S.bill})`,()=>{appConsorcio();return ''}]);
+  if(typeof PHYS!=='undefined'&&totalLoans>0)opts.push([`💳 Centro de Préstamos ($${totalLoans})`,()=>{PHYS.openLoansDlg();return ''}]);
   opts.push(['📖 Diario de Campaña, Misiones y Decisiones',()=>{if(typeof journalDlg!=='undefined')journalDlg();return ''}]);
   opts.push(['🎒 Inventario, Comida, Ropa y Licencias',()=>{invDlg();return ''}]);
   opts.push(['🏪 Mis negocios y expansiones',()=>{if(typeof BIZ_ECO!=='undefined')BIZ_ECO.openManagerDlg('mis_negocios');else bizDlg();return ''}]);
@@ -1228,7 +1306,6 @@ if(phTab==='hoy'){
   if(typeof VEH_WORLD!=='undefined')opts.push(['🚘 Vehículos, Red Vial y Logística',()=>{VEH_WORLD.openVehWorldDlg();return ''}]);
   if(S.inv.includes('agua'))opts.push(['💧 Tomar Agua fría (+10 hambre, +8 energía)',()=>{toast(eatFood('agua',S.inv));menu('hoy');return ''}]);
   if(S.inv.includes('botiquin'))opts.push(['🩹 Usar Botiquín (+45 salud, lesiones menores)',()=>{const i=S.inv.indexOf('botiquin');if(i>=0){S.inv.splice(i,1);S.hp=Math.min(100,S.hp+45);ensureMedical();['rasguno','hematoma','golpe'].forEach(k=>removeMedicalAilment(k));syncLegacyMedical()}menu('hoy');return ''}]);
-  if(S.bill>0)opts.push([`Pagar recibo Consorcio Cero ($${S.bill})`,payBill]);
   if(S.bill>=80)opts.push([`Negociar recibo Consorcio Cero ($${S.bill})`,negotiateBill]);
   if(S.medBill>0)opts.push([`Pagar factura Clínica Consorcio ($${S.medBill})`,payMedBill]);
   if(S.task&&!S.task.forced)opts.push(['Cancelar encargo activo',()=>{S.task=null;menu('hoy');return ''}]);
@@ -1310,6 +1387,7 @@ function pollGamepad(){
     if(edge(1)&&riding)dismount2();
     if(edge(2)&&!riding)invDlg();
     if(edge(3)&&!riding)emoteDlg();
+    if(edge(3)&&riding&&typeof toggleDriveMode==='function')toggleDriveMode();
     if(edge(4)&&riding)shift(-1);
     if(edge(5)&&riding)shift(1);
     if(edge(8)&&riding)toggleEng();
@@ -1420,7 +1498,7 @@ function emoteDlg(){
     ...(smokeId?[[`🚬 Fumar/Vapear ${ITEMS[smokeId].n}`,()=>useVice(smokeId)]]:[]),
     ['🎒 Arsenal Táctico',()=>{if(typeof COMBAT!=='undefined')COMBAT.openArsenalDlg();return ''}]
   ]}},body)}
-$('bA').addEventListener('click',act);$('bM').addEventListener('click',()=>{if(!cur)menu()});if($('bI'))$('bI').addEventListener('click',()=>{if(!cur)invDlg();else if(cur.invModal)closeDlg()});if($('bP'))$('bP').addEventListener('click',()=>{if(!cur&&!riding)emoteDlg()});
+$('bA').addEventListener('click',act);$('bM').addEventListener('click',()=>{if(!cur)menu()});if($('bI'))$('bI').addEventListener('click',()=>{if(!cur)invDlg();else if(cur.invModal)closeDlg()});if($('bP'))$('bP').addEventListener('click',()=>{if(!cur&&!riding)emoteDlg()});if($('bDriveMode'))$('bDriveMode').addEventListener('click',()=>{if(riding&&typeof toggleDriveMode==='function')toggleDriveMode()});
 if($('cv'))$('cv').addEventListener('click',e=>{
   if(cur&&$('pie')&&!$('pie').hidden){closeDlg();return}
   if(cur||riding||typeof PJ!=='function'||!SW||!SH)return;
@@ -1449,7 +1527,7 @@ if($('cv'))$('cv').addEventListener('click',e=>{
 [['cqcJ','jab'],['cqcH','heavy'],['cqcB','block'],['cqcD','dodge']].forEach(([id,mv])=>{const el=$(id);if(el)el.addEventListener('click',()=>{toast(cqcAction(mv))})});
 if($('cqcAim'))$('cqcAim').addEventListener('click',()=>{if(typeof COMBAT!=='undefined')toast(COMBAT.toggleAim().msg||'')});
 if($('cqcFire'))$('cqcFire').addEventListener('click',()=>{if(typeof COMBAT!=='undefined')toast(COMBAT.fire().msg||'')});
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();K[k]=1;if(k==='f4'){e.preventDefault();if(typeof toggleWorld3D==='function'){const on=toggleWorld3D();toast(on?'🧱 Mundo 3D por coordenadas activado · Mode 7 desactivado':'🌍 Terreno Mode 7 restaurado')}return}if(k==='f3'){e.preventDefault();if(typeof WSD!=='undefined'&&WSD.GRID){const on=WSD.GRID.toggleDebug();toast(on?'📐 Celdas 4×4 activadas (16 subceldas)':'📐 Cuadrícula desactivada')}return}if(k==='f9'){e.preventDefault();if(typeof CARIB!=='undefined'&&CARIB.SANDBOX)CARIB.SANDBOX.active?CARIB.SANDBOX.openTools():CARIB.SANDBOX.openPrompt();return}if(k==='alt'){if(typeof PHYS!=='undefined')PHYS.wakeHud(5.5)}if(k==='escape'&&typeof PHYS!=='undefined'&&PHYS.decorMode&&PHYS.decorMode.active){PHYS.cancelDecorPlace();return}if(k==='r'&&typeof PHYS!=='undefined'&&PHYS.decorMode&&PHYS.decorMode.active){PHYS.rotateDecor();return}if(k==='escape'&&cur&&!(cur.lock&&cur.lock())){closeDlg();return}if(k==='i'&&(!cur||cur.invModal)){if(typeof PHYS!=='undefined')PHYS.wakeHud(5.5);cur?closeDlg():invDlg();return}if(k==='m'&&(!cur||cur.phone)){cur?closeDlg():menu();return}if(cur&&$('pie')&&!$('pie').hidden&&k>='1'&&k<='6'){const btns=$('pieRing')&&$('pieRing').querySelectorAll?$('pieRing').querySelectorAll('button'):[];const bt=btns[Number(k)-1];if(bt){e.preventDefault();bt.click();return}}if(cur&&$('dlg')&&$('dlg').classList&&$('dlg').classList.contains&&$('dlg').classList.contains('live-dock')&&k>='1'&&k<='6'){const btns=$('do')&&$('do').querySelectorAll?$('do').querySelectorAll('button'):[];const bt=btns[Number(k)-1];if(bt){e.preventDefault();bt.click();return}}if(k==='x'&&!cur&&!riding){emoteDlg();return}if(k==='e'||k==='enter'){if(typeof PHYS!=='undefined'&&PHYS.decorMode&&PHYS.decorMode.active){toast(PHYS.confirmDecorPlace().msg);return}act()}if(!cur&&!riding&&!upFloor&&typeof COMBAT!=='undefined'){if(k==='f'){toast(COMBAT.attack('light').msg)}else if(k==='g'){toast(COMBAT.attack('heavy').msg)}else if(k==='q'){toast(COMBAT.attack('shove').msg)}else if(k==='v'){toast(COMBAT.block().msg)}else if(k==='c'){toast(COMBAT.dodge().msg)}else if(k==='tab'){e.preventDefault();const t=COMBAT.lockTarget(true);toast(t?`🎯 Objetivo fijado: ${t.n}`:'Sin objetivos cercanos.')}else if(k==='t'){const r=COMBAT.toggleAim();if(r.msg)toast(r.msg)}else if(k===' '&&COMBAT.equippedWeapon()){e.preventDefault();toast(COMBAT.fire().msg)}else if(k==='r'&&COMBAT.equippedWeapon()){toast(COMBAT.reloadWeapon().msg)}else if(k==='h'&&COMBAT.equippedWeapon()){toast(COMBAT.toggleHolster().msg)}}if(riding){if(k==='k')toggleEng();if(k==='r')shift(1);if(k==='q')shift(-1);if(k==='h')honkHorn()}});addEventListener('keyup',e=>{K[e.key.toLowerCase()]=0});
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();K[k]=1;if(k==='f4'){e.preventDefault();if(typeof toggleWorld3D==='function'){const on=toggleWorld3D();toast(on?'🧱 Mundo 3D por coordenadas activado · Mode 7 desactivado':'🌍 Terreno Mode 7 restaurado')}return}if(k==='f3'){e.preventDefault();if(typeof WSD!=='undefined'&&WSD.GRID){const on=WSD.GRID.toggleDebug();toast(on?'📐 Celdas 4×4 activadas (16 subceldas)':'📐 Cuadrícula desactivada')}return}if(k==='f9'){e.preventDefault();if(typeof CARIB!=='undefined'&&CARIB.SANDBOX)CARIB.SANDBOX.active?CARIB.SANDBOX.openTools():CARIB.SANDBOX.openPrompt();return}if(k==='alt'){if(typeof PHYS!=='undefined')PHYS.wakeHud(5.5)}if(k==='escape'&&typeof PHYS!=='undefined'&&PHYS.decorMode&&PHYS.decorMode.active){PHYS.cancelDecorPlace();return}if(k==='r'&&typeof PHYS!=='undefined'&&PHYS.decorMode&&PHYS.decorMode.active){PHYS.rotateDecor();return}if(k==='escape'&&cur&&!(cur.lock&&cur.lock())){closeDlg();return}if(k==='i'&&(!cur||cur.invModal)){if(typeof PHYS!=='undefined')PHYS.wakeHud(5.5);cur?closeDlg():invDlg();return}if(k==='m'&&(!cur||cur.phone)){cur?closeDlg():menu();return}if(cur&&$('pie')&&!$('pie').hidden&&k>='1'&&k<='6'){const btns=$('pieRing')&&$('pieRing').querySelectorAll?$('pieRing').querySelectorAll('button'):[];const bt=btns[Number(k)-1];if(bt){e.preventDefault();bt.click();return}}if(cur&&$('dlg')&&$('dlg').classList&&$('dlg').classList.contains&&$('dlg').classList.contains('live-dock')&&k>='1'&&k<='6'){const btns=$('do')&&$('do').querySelectorAll?$('do').querySelectorAll('button'):[];const bt=btns[Number(k)-1];if(bt){e.preventDefault();bt.click();return}}if(k==='x'&&!cur&&!riding){emoteDlg();return}if(k==='e'||k==='enter'){if(typeof PHYS!=='undefined'&&PHYS.decorMode&&PHYS.decorMode.active){toast(PHYS.confirmDecorPlace().msg);return}act()}if(!cur&&!riding&&!upFloor&&typeof COMBAT!=='undefined'){if(k==='f'){toast(COMBAT.attack('light').msg)}else if(k==='g'){toast(COMBAT.attack('heavy').msg)}else if(k==='q'){toast(COMBAT.attack('shove').msg)}else if(k==='v'){toast(COMBAT.block().msg)}else if(k==='c'){toast(COMBAT.dodge().msg)}else if(k==='tab'){e.preventDefault();const t=COMBAT.lockTarget(true);toast(t?`🎯 Objetivo fijado: ${t.n}`:'Sin objetivos cercanos.')}else if(k==='t'){const r=COMBAT.toggleAim();if(r.msg)toast(r.msg)}else if(k===' '&&COMBAT.equippedWeapon()){e.preventDefault();toast(COMBAT.fire().msg)}else if(k==='r'&&COMBAT.equippedWeapon()){toast(COMBAT.reloadWeapon().msg)}else if(k==='h'&&COMBAT.equippedWeapon()){toast(COMBAT.toggleHolster().msg)}}if(riding){if(k===' ')e.preventDefault();if(k==='v'&&typeof toggleDriveMode==='function')toggleDriveMode();if(k==='k')toggleEng();if(k==='r')shift(1);if(k==='q')shift(-1);if(k==='h')honkHorn()}});addEventListener('keyup',e=>{K[e.key.toLowerCase()]=0});
 function near(){let best=null,bd=1e9;
 const canReach=(x,z)=>!buildingOccludesSegment(pl.x,pl.z,x,z);
 if(upFloor){

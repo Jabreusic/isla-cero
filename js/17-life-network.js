@@ -1349,11 +1349,21 @@ const LIFE={
       lines.unshift(concern[state.pressure]);
     }
 
+    const pendingCommitment=(conversation.commitments||[]).find(c=>c&&c.status==='pendiente'&&c.day<(S.d||1));
+    if(pendingCommitment){
+      contextual.push(`Me acordé de que quedamos pendientes con lo de ${pendingCommitment.concern||pendingCommitment.topic}. ¿Pudiste ver algo de eso?`);
+    }
+
     kn.lastReplies=kn.lastReplies||{};
     const history=Array.isArray(kn.lastReplies[selectedTopic])?kn.lastReplies[selectedTopic]:[];
     const freshLines=lines.filter(line=>!history.includes(line));
     const candidates=freshLines.length?freshLines:lines;
-    const response=state.pressure&&candidates.includes(lines[0])?lines[0]:typeof DIALOGUE_WORLD!=='undefined'&&contextual.length?contextual[0]:candidates[Math.floor(Math.random()*candidates.length)];
+    const freshContextual=freshLines.find(line=>contextual.includes(line));
+    const response=state.pressure&&candidates.includes(lines[0])
+      ?lines[0]
+      :(typeof DIALOGUE_WORLD!=='undefined'&&freshContextual)
+        ?freshContextual
+        :candidates[Math.floor(Math.random()*candidates.length)];
     kn.lastReplies[selectedTopic]=history.concat(response).slice(-2);
     save();
     const topicLabel=selectedTopic==='general'?'':` · ${selectedTopic==='musica'?'música':selectedTopic}`;
@@ -1386,27 +1396,65 @@ const LIFE={
   },
 
   deepOptions(npc,topic){
-    if(!DIALOGUE_WORLD||typeof DIALOGUE_WORLD.contextualTopics!=='function')return[];
+    if(typeof DIALOGUE_WORLD==='undefined'||typeof DIALOGUE_WORLD.contextualTopics!=='function')return[];
     const kn=this.getKnowledge(npc.n),conversation=kn.conversation;
-    const current=topic||conversation.lastTopic||'general';
+    const session=conversation.session||{turns:[],commitments:[]};
+    const current=topic||session.topic||conversation.lastTopic||'general';
     const rel=this.relSide(npc.n,'Jugador');
-    const profile=this.profile(npc.n);
     const state=this.socialState(npc);
     const options=[];
     const contextTopics=DIALOGUE_WORLD.contextualTopics(npc);
     const selected=contextTopics.find(item=>item.id===current)||contextTopics[0];
-    if(selected)options.push({label:`Informarse sobre ${selected.label.replace(/^Hablar de |^Preguntar por /,'')}`,intention:'informarse',topic:selected.id,reason:selected.reason});
-    if(state.pressure||npc.L&&npc.L.h<50)options.push({label:'Escuchar cómo se siente',intention:'escuchar',topic:'barrio',reason:'El estado actual del NPC puede justificar una escucha.'});
-    if(rel.trust>=15)options.push({label:'Dar un consejo',intention:'aconsejar',topic:'planes',reason:'Existe suficiente confianza para hablar de decisiones personales.'});
-    if(rel.aff>=20)options.push({label:'Bromear con naturalidad',intention:'bromear',topic:'general',reason:'La relación permite una conversación ligera.'});
-    if(rel.aff>=25||rel.trust>=20)options.push({label:'Agradecer algo real',intention:'agradecer',topic:'general',reason:'Existe una relación suficiente o una experiencia reciente a agradecer.'});
-    if(rel.resent>=15||rel.aff<=-10)options.push({label:'Disculparse por lo ocurrido',intention:'disculparse',topic:'general',reason:'Hay una tensión social real registrada.'});
-    if(rel.aff>=35)options.push({label:'Prometer una ayuda concreta',intention:'prometer',topic:selected&&selected.id||'general',reason:'La relación y el contexto permiten comprometerse.'});
-    if(/trabajo|comercio|negocio|contrato|empleo/.test(String((selected&&selected.category)||'')))options.push({label:'Negociar una solución posible',intention:'negociar',topic:selected.id,reason:'El tema activo tiene una base contractual o económica real.'});
-    options.push({label:'Compartir una información conocida',intention:'compartir',topic:current,reason:'El jugador puede aportar información solo si existe en la conversación.'});
-    options.push({label:'Expresar desacuerdo',intention:'desacuerdo',topic:current,reason:'La conversación mantiene un tema sobre el que puede haber una diferencia.'});
-    options.push({label:'Cambiar de tema',intention:'cambiar',topic:(contextTopics.find(item=>item.id!==current)||contextTopics[0]||{}).id||'general',reason:'El director encontró otro tema respaldado por el contexto.'});
-    options.push({label:'Despedirse',intention:'despedirse',topic:current,reason:'La conversación puede terminar sin inventar una consecuencia.'});
+    const turnsOnTopic=(session.turns||[]).filter(t=>t&&t.topic===current).length;
+    const topicClean=selected?selected.label.replace(/^Hablar de |^Preguntar por /,''):'el tema';
+    const pendingCommitment=(conversation.commitments||[]).find(c=>c&&c.status==='pendiente');
+
+    if(pendingCommitment){
+      options.push({label:`✅ Cumplir promesa (${pendingCommitment.concern||pendingCommitment.topic})`,intention:'cumplir_promesa',topic:pendingCommitment.topic||current,reason:'Hay un compromiso previo pendiente con este personaje.'});
+    }
+    if(selected){
+      options.push({
+        label:turnsOnTopic>=1?`Profundizar en ${topicClean}`:`Preguntar sobre ${topicClean}`,
+        intention:turnsOnTopic>=1?'profundizar':'informarse',
+        topic:selected.id,
+        reason:selected.reason
+      });
+    }
+    if(state.pressure||(npc.L&&npc.L.h<50)||session.mood==='preocupación'||session.mood==='frustración'||session.mood==='cansancio'){
+      options.push({label:'Escuchar cómo se siente',intention:'escuchar',topic:current,reason:'El estado emocional o necesidad del NPC justifica escucharlo.'});
+    }
+    const shareInfo=typeof DIALOGUE_WORLD.shareableInfo==='function'?DIALOGUE_WORLD.shareableInfo(npc):null;
+    if(shareInfo){
+      options.push({label:shareInfo.label,intention:'compartir',topic:current,reason:'El jugador tiene información real que el NPC aún no conoce.'});
+    }else{
+      options.push({label:'Compartir información',intention:'compartir',topic:current,reason:'El jugador puede contrastar lo que sabe del distrito.'});
+    }
+    if(rel.resent>=15||rel.aff<=-10||session.mood==='enojo'||session.mood==='tenso'){
+      options.push({label:'Disculparse por lo ocurrido',intention:'disculparse',topic:'general',reason:'Hay una tensión social real registrada.'});
+    }
+    if(/trabajo|comercio|negocio|contrato|empleo/.test(String((selected&&selected.category)||''))){
+      options.push({label:'Negociar una solución',intention:'negociar',topic:selected.id,reason:'El tema activo tiene una base laboral o comercial real.'});
+    }
+    if(rel.trust>=15){
+      options.push({label:'Dar un consejo',intention:'aconsejar',topic:current,reason:'Existe suficiente confianza para opinar sobre sus decisiones.'});
+    }
+    if(rel.aff>=20){
+      options.push({label:'Bromear con naturalidad',intention:'bromear',topic:current,reason:'La relación permite distender la charla.'});
+    }
+    if(rel.aff>=25||rel.trust>=20){
+      options.push({label:'Agradecer su trato',intention:'agradecer',topic:current,reason:'Existe una relación o experiencia real que agradecer.'});
+    }
+    if(rel.aff>=30&&!pendingCommitment){
+      options.push({label:'Prometer ayuda concreta',intention:'prometer',topic:selected&&selected.id||current,reason:'La relación y el contexto permiten asumir un compromiso real.'});
+    }
+    options.push({label:'Expresar desacuerdo',intention:'desacuerdo',topic:current,reason:'La conversación permite disentir con argumentos.'});
+    const nextTopic=contextTopics.find(item=>item.id!==current&&!(session.turns||[]).some(t=>t.topic===item.id))
+      ||contextTopics.find(item=>item.id!==current)
+      ||contextTopics[0];
+    if(nextTopic&&nextTopic.id!==current){
+      options.push({label:`Cambiar a: ${nextTopic.label.replace(/^Hablar de |^Preguntar por /,'')}`,intention:'cambiar',topic:nextTopic.id,reason:'El director encontró otro tema respaldado por el contexto.'});
+    }
+    options.push({label:'Despedirse',intention:'despedirse',topic:current,reason:'Cierra la conversación con coherencia.'});
     return options;
   },
 
@@ -1414,7 +1462,21 @@ const LIFE={
     const availability=this.conversationAvailability(npc);
     if(!availability.ok){if(typeof toast==='function')toast(availability.reason);return availability.reason;}
     const kn=this.getKnowledge(npc.n),conversation=kn.conversation;
-    conversation.session={startedDay:S.d||1,startedTime:S.t||0,topic:topic||conversation.lastTopic||'general',pending:[],commitments:[],turns:[]};
+    conversation.commitments=Array.isArray(conversation.commitments)?conversation.commitments:[];
+    const mind=typeof NPC_MIND!=='undefined'?NPC_MIND.getMind(npc.n,npc):null;
+    const initialMood=typeof DIALOGUE_WORLD!=='undefined'?DIALOGUE_WORLD.emotion(npc,mind):'calma';
+    const pendingReminder=conversation.commitments.find(c=>c&&c.status==='pendiente'&&c.day<(S.d||1))||null;
+    conversation.session={
+      startedDay:S.d||1,
+      startedTime:S.t||0,
+      topic:topic||conversation.lastTopic||'general',
+      mood:initialMood,
+      rapportDelta:0,
+      pendingReminder,
+      pending:[],
+      commitments:conversation.commitments.filter(c=>c&&c.status==='pendiente'),
+      turns:[]
+    };
     conversation.lastTopic=conversation.session.topic;
     if(typeof window!=='undefined'&&window.DEEP_CONVERSATION_CAMERA)window.DEEP_CONVERSATION_CAMERA.start(npc);
     if(typeof document!=='undefined'&&document.body&&document.body.classList)document.body.classList.add('deep-conversation');
@@ -1424,50 +1486,180 @@ const LIFE={
   respondDeep(npc,intention,topic,opening){
     if(!npc)return '';
     const availability=this.conversationAvailability(npc);
-    if(!opening&&(!availability.ok||availability.short&&opening))return `${npc.n}: «Tengo poco tiempo ahora; mejor seguimos después.»`;
+    if(!opening&&!availability.ok)return `${npc.n}: «Tengo poco tiempo ahora; mejor seguimos después.»`;
     const kn=this.getKnowledge(npc.n),conversation=kn.conversation;
+    conversation.commitments=Array.isArray(conversation.commitments)?conversation.commitments:[];
     const profile=this.profile(npc.n),mind=typeof NPC_MIND!=='undefined'?NPC_MIND.getMind(npc.n,npc):null;
-    const session=conversation.session||(conversation.session={startedDay:S.d||1,startedTime:S.t||0,topic:topic||'general',pending:[],commitments:[],turns:[]});
+    const ctx=typeof DIALOGUE_WORLD!=='undefined'?DIALOGUE_WORLD.situation(npc,mind||{needs:{},knownPlaces:[],knownFacts:[],memory:[],inventory:[],dialogueHistory:{}}):{label:'el barrio',concern:'el día a día',task:'mis asuntos',low:null};
+    const session=conversation.session||(conversation.session={startedDay:S.d||1,startedTime:S.t||0,topic:topic||'general',mood:'calma',rapportDelta:0,pending:[],commitments:[],turns:[]});
     session.topic=topic||session.topic||'general';
     const rel=this.relSide(npc.n,'Jugador');
-    const emotional=typeof DIALOGUE_WORLD!=='undefined'?DIALOGUE_WORLD.emotion(npc,mind):'calma';
+    const mems=this.memoriesFor(npc.n,'Jugador');
+    const emotional=session.mood||(typeof DIALOGUE_WORLD!=='undefined'?DIALOGUE_WORLD.emotion(npc,mind):'calma');
+    const turnsOnTopic=(session.turns||[]).filter(t=>t&&t.topic===session.topic).length;
     conversation.lastIntention=intention;
+    conversation.lastTopic=session.topic;
     let response='';
+
     if(intention==='despedirse'){
-      response=`${npc.n}: «De acuerdo. Seguimos hablando cuando tengas tiempo.»`;
+      const pending=conversation.commitments.find(c=>c&&c.status==='pendiente');
+      if(pending)response=`${npc.n}: «Quedamos así entonces. Recuerda lo que hablamos sobre ${pending.concern||pending.topic}; nos vemos pronto.»`;
+      else if(session.rapportDelta>=4)response=`${npc.n}: «Qué buena charla. Cuando quieras seguimos conversando con calma.»`;
+      else if(session.mood==='tenso'||session.mood==='enojo')response=`${npc.n}: «Mejor lo dejamos aquí por ahora. Hablamos otro día.»`;
+      else response=`${npc.n}: «De acuerdo. Seguimos hablando cuando tengas tiempo.»`;
       session.ended=true;
     }else if(intention==='escuchar'){
-      response=this.listen(npc);
-      this.addMemory('escucha',[npc.n,'Jugador'],'El jugador escuchó al NPC durante una conversación profunda.',3,40,[npc.n,'Jugador']);
+      const listened=this.listen(npc);
+      const alreadyListened=/Ya te conté/i.test(listened);
+      response=alreadyListened
+        ?`${npc.n}: «Gracias por seguir atento. Solo poder soltar lo de ${ctx.concern} ya me despeja un poco la cabeza.»`
+        :listened;
+      this.addMemory('escucha',[npc.n,'Jugador'],`Escuchaste con atención a ${npc.n} sobre ${ctx.concern}.`,3,40,[npc.n,'Jugador']);
+      session.mood='calma';
+      session.rapportDelta=(session.rapportDelta||0)+2;
     }else if(intention==='bromear'){
-      response=`${npc.n}: «Si se puede bromear sin tapar el problema, pa'lante. Hoy tampoco hace falta ponerse serio de más.»`;
-      this.adjustRel(npc.n,'Jugador',{aff:3,trust:1});
+      const badTiming=session.mood==='enojo'||session.mood==='tenso'||rel.resent>=20||(S.ev==='tormenta'||S.ev==='redada')&&profile.traits.humor<65;
+      if(badTiming){
+        response=`${npc.n}: «Con lo de ${ctx.concern} encima no estoy para chistes ahora mismo. Mejor hablemos en serio.»`;
+        this.adjustRel(npc.n,'Jugador',{aff:-1});
+        session.mood='tenso';
+        session.rapportDelta=(session.rapportDelta||0)-1;
+      }else if(profile.traits.humor>=55||rel.aff>=25){
+        response=`${npc.n}: «Jaja, hacía falta reírse un poco entre tanto lío con ${ctx.concern}. Contigo se pasa buen rato.»`;
+        this.adjustRel(npc.n,'Jugador',{aff:3,trust:1});
+        session.mood='entusiasmo';
+        session.rapportDelta=(session.rapportDelta||0)+3;
+      }else{
+        response=`${npc.n}: «Bueno, al menos intentas levantar el ánimo. Un poco de humor no hace daño si no tapamos lo importante.»`;
+        this.adjustRel(npc.n,'Jugador',{aff:2});
+        session.mood='calma';
+        session.rapportDelta=(session.rapportDelta||0)+1;
+      }
     }else if(intention==='agradecer'){
-      response=`${npc.n}: «Gracias por decirlo. Detalles así ayudan a que uno no vaya siempre a la carrera.»`;
+      const goodMem=mems.find(m=>m&&m.emotion>0);
+      response=goodMem
+        ?`${npc.n}: «No hay de qué; todavía me acuerdo de cuando pasó aquello (${goodMem.context}). Aquí nos apoyamos.»`
+        :`${npc.n}: «Gracias por decirlo. En ${ctx.label} uno suele ir a la carrera y rara vez alguien se detiene a reconocer el esfuerzo.»`;
       this.adjustRel(npc.n,'Jugador',{aff:4,trust:2,gratitude:3});
+      session.mood='entusiasmo';
+      session.rapportDelta=(session.rapportDelta||0)+4;
     }else if(intention==='disculparse'){
-      response=`${npc.n}: «Lo escucho. Yo también tengo que medir cómo respondo; si fue claro el daño, podemos arreglarlo sin hacer más lío.»`;
-      this.adjustRel(npc.n,'Jugador',{aff:2,trust:3,resent:-4});
+      const badMem=mems.find(m=>m&&m.emotion<0);
+      response=badMem
+        ?`${npc.n}: «Agradezco que des la cara por lo de "${badMem.context}". No se borra en un segundo, pero es un buen primer paso.»`
+        :`${npc.n}: «Lo escucho. Si hubo un malentendido entre nosotros, prefiero aclararlo de frente y seguir adelante.»`;
+      this.adjustRel(npc.n,'Jugador',{aff:2,trust:3,resent:-6});
+      session.mood=rel.resent>15?'cauteloso':'calma';
+      session.rapportDelta=(session.rapportDelta||0)+3;
     }else if(intention==='prometer'){
-      response=`${npc.n}: «Toma eso en serio, ¿sí? No voy a exigir nada imposible, pero sí voy a recordar lo que quedamos.»`;
-      session.commitments.push({id:`promise_${S.d}_${session.turns.length}`,text:`El jugador expresó una ayuda vinculada a ${session.topic}.`,day:S.d||1,status:'pendiente'});
-      this.addMemory('promesa',[npc.n,'Jugador'],`El jugador prometió ayuda relacionada con ${session.topic}.`,4,60,[npc.n,'Jugador']);
+      const commitment={id:`promise_${S.d}_${session.turns.length}`,topic:session.topic,concern:ctx.concern,text:`Ayudar a ${npc.n} con ${ctx.concern} (${session.topic}).`,day:S.d||1,status:'pendiente'};
+      conversation.commitments.push(commitment);
+      conversation.commitments=conversation.commitments.slice(-10);
+      session.commitments.push(commitment);
+      response=`${npc.n}: «Si de verdad me echas una mano con ${ctx.concern}, te lo voy a agradecer mucho. Voy a recordar tu palabra.»`;
+      this.addMemory('promesa',[npc.n,'Jugador'],`Prometiste ayudar a ${npc.n} con ${ctx.concern}.`,4,60,[npc.n,'Jugador']);
+      session.mood='calma';
+      session.rapportDelta=(session.rapportDelta||0)+2;
+    }else if(intention==='cumplir_promesa'){
+      const pending=conversation.commitments.find(c=>c&&c.status==='pendiente');
+      if(!pending){
+        response=`${npc.n}: «No tenías nada pendiente conmigo, pero aprecio la intención.»`;
+      }else{
+        let fulfilledNote='cumpliste con tu palabra';
+        if(npc.L&&npc.L.h<45&&Array.isArray(S.inv)){
+          const foodIdx=S.inv.findIndex(id=>typeof ITEMS!=='undefined'&&ITEMS[id]&&ITEMS[id].food);
+          if(foodIdx>=0){const id=S.inv.splice(foodIdx,1)[0];npc.L.h=Math.min(100,npc.L.h+38);fulfilledNote=`le trajiste ${ITEMS[id].n}`}
+        }else if(npc.L&&npc.L.thirst<45&&Array.isArray(S.inv)&&S.inv.includes('agua')){
+          S.inv.splice(S.inv.indexOf('agua'),1);npc.L.thirst=Math.min(100,npc.L.thirst+42);fulfilledNote='le trajiste agua';
+        }
+        pending.status='cumplida';
+        pending.fulfilledDay=S.d||1;
+        this.adjustRel(npc.n,'Jugador',{aff:6,trust:8,gratitude:5});
+        this.addMemory('compromiso_cumplido',[npc.n,'Jugador'],`Cumpliste tu promesa con ${npc.n} (${pending.concern||pending.topic}).`,5,75,[npc.n,'Jugador']);
+        response=`${npc.n}: «Cumpliste tu palabra con lo de ${pending.concern||pending.topic}. Hoy en día poca gente responde así; cuentas conmigo.»`;
+        session.mood='entusiasmo';
+        session.rapportDelta=(session.rapportDelta||0)+6;
+        if(typeof toast==='function'&&fulfilledNote!=='cumpliste con tu palabra')toast(`Promesa cumplida: ${fulfilledNote}.`);
+      }
     }else if(intention==='negociar'){
-      response=`${npc.n}: «Negociemos sobre hechos reales: primero hace falta que exista una oportunidad disponible y recursos para sostenerla. Si no, prefiero decirlo claro desde ahora.»`;
+      const job=profile&&profile.job?profile.job.toLowerCase():'mi oficio';
+      if(rel.trust>=25){
+        response=`${npc.n}: «Contigo sí puedo hablar de tratos. En ${job} ahora mismo pesa ${ctx.concern}; si nos coordinamos bien, salimos ganando los dos.»`;
+        this.adjustRel(npc.n,'Jugador',{trust:2,respect:2});
+        session.rapportDelta=(session.rapportDelta||0)+2;
+      }else{
+        response=`${npc.n}: «En ${job} no puedo prometer nada al aire, menos con ${ctx.concern}. Si demostramos seriedad y recursos reales, lo hablamos.»`;
+        this.adjustRel(npc.n,'Jugador',{know:2});
+      }
     }else if(intention==='aconsejar'){
-      response=`${npc.n}: «Voy a pensarlo. No voy a mover mi vida por una idea sola; primero tengo que ver recursos y consecuencias.»`;
-      session.pending.push({text:`Consejo sobre ${session.topic} pendiente de evaluación`,day:S.d||1,status:'considerando'});
+      if(rel.trust>=25){
+        response=`${npc.n}: «Tiene sentido lo que dices sobre ${ctx.concern}. Voy a tomarlo en cuenta antes de dar el próximo paso en ${profile.aspiration?profile.aspiration.toLowerCase():'mis planes'}.»`;
+        this.adjustRel(npc.n,'Jugador',{trust:2,aff:1});
+        session.pending.push({text:`Consejo sobre ${session.topic} (${ctx.concern}) valorado`,day:S.d||1,status:'considerando'});
+        session.rapportDelta=(session.rapportDelta||0)+2;
+      }else{
+        response=`${npc.n}: «Escucho tu punto, aunque todavía nos estamos conociendo. Antes de cambiar mis planes quiero medir bien mis recursos.»`;
+        session.pending.push({text:`Consejo sobre ${session.topic} pendiente de evaluación`,day:S.d||1,status:'considerando'});
+      }
     }else if(intention==='compartir'){
-      response=`${npc.n}: «Prefiero que lo aclares con precisión. Solo voy a tomar como hecho lo que pueda comprobar, no rumores ni supuestos ajenos.»`;
+      const info=typeof DIALOGUE_WORLD!=='undefined'&&typeof DIALOGUE_WORLD.shareableInfo==='function'?DIALOGUE_WORLD.shareableInfo(npc):null;
+      if(info){
+        if(mind){
+          mind.knownFacts=Array.isArray(mind.knownFacts)?mind.knownFacts:[];
+          if(!mind.knownFacts.some(f=>f&&f.topic===info.topic))mind.knownFacts.push({topic:info.topic,text:info.text,day:S.d||1,source:'Jugador'});
+        }
+        if(info.rumor&&Array.isArray(info.rumor.knownBy)&&!info.rumor.knownBy.includes(npc.n))info.rumor.knownBy.push(npc.n);
+        this.adjustRel(npc.n,'Jugador',{know:4,trust:2,aff:1});
+        response=info.kind==='rumor'
+          ?`${npc.n}: «¿En serio corre eso de "${info.text}"? Gracias por avisarme; voy a verificarlo antes de repetirlo.»`
+          :`${npc.n}: «No había visto eso: ${info.text} Gracias por ponerme al día; eso cambia cómo me organizo hoy en ${ctx.label}.»`;
+        session.rapportDelta=(session.rapportDelta||0)+3;
+      }else{
+        response=`${npc.n}: «Por lo que veo estamos manejando la misma información sobre ${ctx.label}. Si te enteras de algo nuevo y confirmado, me avisas.»`;
+      }
     }else if(intention==='desacuerdo'){
-      response=`${npc.n}: «Entiendo tu posición, pero no voy a aceptar todo como hecho. Esta es la parte en que no estoy de acuerdo.»`;
+      if(rel.trust>=25||profile.traits.warmth>=60){
+        response=`${npc.n}: «No coincidimos en cómo ves lo de ${ctx.concern}, pero respeto que me lo digas de frente en vez de darme la razón por compromiso.»`;
+        this.adjustRel(npc.n,'Jugador',{respect:2,know:2});
+        session.mood='cauteloso';
+      }else{
+        response=`${npc.n}: «Ahí sí no estoy de acuerdo contigo. Desde mi lado en ${ctx.label}, lo de ${ctx.concern} se vive muy distinto.»`;
+        this.adjustRel(npc.n,'Jugador',{aff:-2});
+        session.mood='tenso';
+        session.rapportDelta=(session.rapportDelta||0)-2;
+      }
     }else if(intention==='cambiar'){
-      response=this.converse(npc,topic);
+      const nextLine=typeof DIALOGUE_WORLD!=='undefined'&&typeof DIALOGUE_WORLD.deepLine==='function'
+        ?DIALOGUE_WORLD.deepLine(npc,session.topic,0,session)
+        :this.converse(npc,session.topic);
+      const inner=(String(nextLine).match(/«([\s\S]*?)»/)||[])[1]||nextLine;
+      response=`${npc.n}: «Cambiando de tema... ${inner}»`;
+      if(this.canProgressSocial(npc.n,'conversación',15))this.adjustRel(npc.n,'Jugador',{know:2,aff:1});
+    }else if(intention==='profundizar'){
+      response=typeof DIALOGUE_WORLD!=='undefined'&&typeof DIALOGUE_WORLD.deepLine==='function'
+        ?DIALOGUE_WORLD.deepLine(npc,session.topic,Math.max(1,turnsOnTopic),session)
+        :this.converse(npc,session.topic);
+      this.adjustRel(npc.n,'Jugador',{know:3,aff:1,trust:1});
+      this.revealClue(npc.n,5,'conversación profunda');
+      session.rapportDelta=(session.rapportDelta||0)+2;
     }else{
-      response=this.converse(npc,topic);
+      if(opening&&session.pendingReminder){
+        const rem=session.pendingReminder;
+        const base=typeof DIALOGUE_WORLD!=='undefined'&&typeof DIALOGUE_WORLD.deepLine==='function'
+          ?DIALOGUE_WORLD.deepLine(npc,session.topic,0,session)
+          :this.converse(npc,session.topic);
+        const inner=(String(base).match(/«([\s\S]*?)»/)||[])[1]||base;
+        response=`${npc.n}: «Antes de seguir: me acordé de lo que quedamos sobre ${rem.concern||rem.topic}. ${inner}»`;
+        session.pendingReminder=null;
+      }else{
+        response=typeof DIALOGUE_WORLD!=='undefined'&&typeof DIALOGUE_WORLD.deepLine==='function'
+          ?DIALOGUE_WORLD.deepLine(npc,session.topic,turnsOnTopic,session)
+          :this.converse(npc,session.topic);
+      }
     }
+
     const cleaned=typeof DIALOGUE_WORLD!=='undefined'?DIALOGUE_WORLD.personalitySpeech(npc,profile,response):response;
-    session.turns.push({intention,topic:session.topic,emotional,response:cleaned,day:S.d||1,time:S.t||0});
+    session.turns.push({intention,topic:session.topic,emotional:session.mood||emotional,response:cleaned,day:S.d||1,time:S.t||0});
     session.turns=session.turns.slice(-20);
     save();
     return cleaned;
@@ -1479,6 +1671,8 @@ const LIFE={
     this.startDeepConversation(npc,topic);
     const firstTopic=topic||this.getKnowledge(npc.n).conversation.lastTopic||'general';
     const first=this.respondDeep(npc,'informarse',firstTopic,true);
+    const session=this.getKnowledge(npc.n).conversation.session;
+    const mood=session&&session.mood||'calma';
     const options=()=>this.deepOptions(npc,firstTopic).map(option=>[
       option.label,
       ()=>{
@@ -1495,7 +1689,8 @@ const LIFE={
     ]);
     pieDialogueText=(String(first).match(/«([\s\S]*?)»/)||[])[1]||String(first);
     pieDialogueText=pieDialogueText.trim();
-    show({n:npc.n,pts:npc.pts,x:npc.px||npc.x,z:npc.pz||npc.z,L:npc.L,deepConversation:true,topic:firstTopic,o:options},first);
+    const chip=typeof relTag==='function'&&typeof R==='function'?`${relTag(R(npc.n))} · ${mood}`:mood;
+    show({n:npc.n,actor:npc,pts:npc.pts,x:npc.px??npc.x,z:npc.pz??npc.z,L:npc.L,deepConversation:true,topic:firstTopic,emotion:mood,pieChip:chip,o:options},first);
     return '';
   },
 
@@ -1503,7 +1698,7 @@ const LIFE={
     const kn=this.getKnowledge(npc.n),conversation=kn.conversation;
     const session=conversation.session;
     const last=session&&session.turns&&session.turns.at(-1);
-    const emotion=last&&last.emotional||'calma';
+    const emotion=session&&session.mood||last&&last.emotional||'calma';
     const options=()=>this.deepOptions(npc,topic).map(option=>[
       option.label,
       ()=>{
@@ -1521,7 +1716,8 @@ const LIFE={
     const response=session&&session.turns&&session.turns.at(-1)&&session.turns.at(-1).response||'';
     pieDialogueText=(String(response).match(/«([\s\S]*?)»/)||[])[1]||String(response);
     pieDialogueText=pieDialogueText.trim();
-    show({n:npc.n,pts:npc.pts,x:npc.px||npc.x,z:npc.pz||npc.z,L:npc.L,deepConversation:true,topic,emotion,o:options},response);
+    const chip=typeof relTag==='function'&&typeof R==='function'?`${relTag(R(npc.n))} · ${emotion}`:emotion;
+    show({n:npc.n,actor:npc,pts:npc.pts,x:npc.px??npc.x,z:npc.pz??npc.z,L:npc.L,deepConversation:true,topic,emotion,pieChip:chip,o:options},response);
   },
 
   conversationDiagnostic(npc){

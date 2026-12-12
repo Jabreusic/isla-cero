@@ -73,13 +73,17 @@ var DIALOGUE_WORLD={
     return'calma';
   },
   personalitySpeech(npc,profile,text){
+    if(!text)return '';
     const speech=profile&&profile.speech||'amable y pausado';
-    const emotion=typeof LIFE!=='undefined'&&LIFE.socialState(npc).pressure;
-    if(speech==='formal y medido')return text.replace(/qué lo qué|mano|tú sabes|jevi|pila/gi,'');
-    if(speech==='cortante y reservado')return text.replace(/¡|!|muchacho|amigo/gi,'');
-    if(speech==='expresivo y bromista'&&!/!/.test(text))return text.replace(/\.$/,'.');
-    if(emotion==='salud'||emotion==='cansancio')return text.replace(/./,m=>m);
-    return text;
+    let out=String(text);
+    if(speech==='formal y medido'){
+      out=out.replace(/\b(?:qué lo qué|mano|tú sabes|jevi|pila|un chin)\b/gi,'').replace(/\s{2,}/g,' ').replace(/\s+([,.;!?])/g,'$1');
+    }else if(speech==='cortante y reservado'){
+      out=out.replace(/[¡!]/g,'').replace(/\b(?:muchacho|amigo|vecino\/a)\b,?\s*/gi,'').replace(/\s{2,}/g,' ').trim();
+    }else if(speech==='expresivo y bromista'){
+      out=out.replace(/\.»$/,'!»');
+    }
+    return out;
   },
   district(npc,mind){const pos=typeof pp==='function'?pp(npc):[npc.x||npc.px||0,npc.z||npc.pz||0];return typeof distAt==='function'?distAt(pos[0],pos[1]):mind.district||'barrio'},
   pick(mind,key,lines){if(!lines||!lines.length)return '';const hist=mind.dialogueHistory||(mind.dialogueHistory={});const used=hist[key]||[];const candidates=lines.map((_,i)=>i).filter(i=>!used.includes(i));const pool=candidates.length?candidates:lines.map((_,i)=>i);const index=pool[Math.floor(Math.random()*pool.length)];hist[key]=used.concat(index).slice(-Math.min(2,lines.length-1)||undefined);return lines[index]},
@@ -96,45 +100,155 @@ var DIALOGUE_WORLD={
     if(cut)help='avisar a la cuadrilla';
     return {d,label,low,concern,help,task};
   },
+  relTrust(npc){
+    if(!npc||!npc.n||typeof LIFE==='undefined'||typeof LIFE.getRel!=='function')return 0;
+    const rel=LIFE.getRel(npc.n,'Jugador');
+    if(!rel)return 0;
+    if(typeof rel.trust==='number')return rel.trust;
+    const side=rel.a===npc.n?rel.aToB:rel.bToA;
+    return side&&typeof side.trust==='number'?side.trust:0;
+  },
+  fillTemplate(tpl,ctx,profile,role){
+    return String(tpl||'')
+      .replaceAll('{place}',ctx.label)
+      .replaceAll('{concern}',ctx.concern)
+      .replaceAll('{help}',ctx.help)
+      .replaceAll('{task}',ctx.task)
+      .replaceAll('{job}',profile&&profile.job?profile.job.toLowerCase():role)
+      .replaceAll('{food}',profile&&profile.tastes&&profile.tastes.food?profile.tastes.food.toLowerCase():'comida criolla')
+      .replaceAll('{music}',profile&&profile.tastes&&profile.tastes.music?profile.tastes.music:'música')
+      .replaceAll('{goal}',profile&&profile.aspiration?profile.aspiration.toLowerCase():'tener más estabilidad');
+  },
   line(npc,topic){
     if(!npc||!npc.n)return '';
     const mind=NPC_MIND.getMind(npc.n,npc),ctx=this.situation(npc,mind),profile=typeof LIFE!=='undefined'?LIFE.profile(npc.n):null;
-    const rel=typeof LIFE!=='undefined'?LIFE.getRel(npc.n,'Jugador'):null;
-    const role=mind.occupation||'residente';const entries=[];
-    const awareness=NPC_MIND.getPlayerAwareness(npc.n,npc);const action=(awareness.events||[]).find(e=>e.actor==='Jugador'&&S.d-e.d<=7);
-    if(action&&action.effect==='benefit')entries.push(`Todavía recuerdo que me ayudaste: ${action.detail} Me dio alivio.`);
-    if(action&&(action.effect==='harm'||action.effect==='damage'))entries.push(`Sigo molesto por lo que hiciste: ${action.detail}`);
-    if(ctx.low)entries.push(...this.NEEDS[ctx.low[0]]);
-    if(ctx.concern==='el apagón')entries.push(`La luz falta en ${ctx.label}; me preocupa la comida que necesita frío.`);
-    if(ctx.concern==='la presión del agua')entries.push(`El agua llega con poca presión a ${ctx.label}; estoy guardando lo que puedo.`);
-    const ev=this.EVENTS[S.ev];if(ev)entries.push(...ev.lines);
-    const recent=(S.life&&S.life.newsPortal||[]).find(a=>a.cat==='nacional'&&S.d-a.d<=2);
-    if(recent&&(!ev||!recent.title.includes(ev.title)))entries.push(`Leí en Diario Cero: ${recent.title}. Quiero saber cómo nos afecta aquí.`);
-    const object=(mind.memory||[]).find(m=>m&&m.meta&&m.meta.objId);if(object)entries.push(`Todavía pienso en ${object.detail}`);
-    if(mind.inventory&&mind.inventory.length)entries.push(`Traigo ${mind.inventory.length} cosa${mind.inventory.length===1?'':'s'} conmigo; tengo que organizar mis mandados.`);
-    const known=(mind.knownFacts||[]).find(f=>f&&f.text&&!String(f.topic).includes('privado'));if(known)entries.push(`Me contaron que ${known.text} Quiero comprobarlo.`);
-    if(topic==='noticias'){
-      const publicNews=(S.life&&S.life.newsPortal||[]).filter(a=>S.d-a.d<=3);
-      if(publicNews.length)entries.push(...publicNews.slice(0,3).map(a=>`Diario Cero publicó: ${a.title}. ${a.summary}`));
-      else entries.push('Todavía no hay un boletín reciente; prefiero esperar información confirmada.');
-    }
-    if(topic==='objetos'){
+    const trust=this.relTrust(npc);
+    const role=mind.occupation||'residente';
+    const activeTopic=topic&&typeof topic==='string'?topic:'general';
+    const entries=[];
+    const awareness=NPC_MIND.getPlayerAwareness(npc.n,npc);
+    const action=(awareness.events||[]).find(e=>e.actor==='Jugador'&&S.d-e.d<=7);
+    const ev=this.EVENTS[S.ev];
+    const recentNews=(S.life&&S.life.newsPortal||[]).filter(a=>a&&S.d-a.d<=3);
+    const knownFact=(mind.knownFacts||[]).find(f=>f&&f.text&&!String(f.topic).includes('privado'));
+
+    if(activeTopic==='general'){
+      if(action&&action.effect==='benefit')entries.push(`Todavía recuerdo que me ayudaste: ${action.detail} Me dio alivio.`);
+      if(action&&(action.effect==='harm'||action.effect==='damage'))entries.push(`Sigo molesto por lo que hiciste: ${action.detail}`);
+      if(ctx.low)entries.push(...this.NEEDS[ctx.low[0]]);
+      if(ctx.concern==='el apagón')entries.push(`La luz falta en ${ctx.label}; me preocupa la comida que necesita frío.`);
+      if(ctx.concern==='la presión del agua')entries.push(`El agua llega con poca presión a ${ctx.label}; estoy guardando lo que puedo.`);
+      if(ev)entries.push(...ev.lines);
+      const recentNat=recentNews.find(a=>a.cat==='nacional'&&S.d-a.d<=2);
+      if(recentNat&&(!ev||!recentNat.title.includes(ev.title)))entries.push(`Leí en Diario Cero: ${recentNat.title}. Quiero saber cómo nos afecta aquí.`);
+      if(knownFact)entries.push(`Me contaron que ${knownFact.text} Quiero comprobarlo.`);
+      entries.push(...(this.ROLE_LINES[role]||this.ROLE_LINES.residente));
+    }else if(activeTopic==='barrio'){
+      if(ctx.concern==='el apagón')entries.push(`En ${ctx.label} falta la luz y los vecinos están revisando sus neveras y plantas.`);
+      if(ctx.concern==='la presión del agua')entries.push(`En ${ctx.label} el agua llega sin fuerza; varios vecinos estamos guardando reserva.`);
+      if(ev)entries.push(`Con lo de ${ctx.concern}, en ${ctx.label} todo el mundo anda ajustando sus horarios.`);
+      if(action&&action.effect==='benefit')entries.push(`En ${ctx.label} se agradece la gente como tú; todavía recuerdo cuando me ayudaste (${action.detail}).`);
+    }else if(activeTopic==='trabajo'){
+      entries.push(...(this.ROLE_LINES[role]||this.ROLE_LINES.residente));
+      if(S.ev==='huelga')entries.push(`Con la huelga de transporte, llegar a mi trabajo de ${profile&&profile.job?profile.job.toLowerCase():role} se volvió cuesta arriba.`);
+      if(ctx.concern==='el apagón')entries.push(`Sin luz en ${ctx.label}, sacar adelante mi oficio de ${profile&&profile.job?profile.job.toLowerCase():role} cuesta el doble.`);
+      if(S.ev==='alza')entries.push(`Subió todo y el salario en ${profile&&profile.job?profile.job.toLowerCase():role} rinde cada vez menos.`);
+    }else if(activeTopic==='comida'){
+      if(ctx.low&&ctx.low[0]==='hambre')entries.push(...this.NEEDS.hambre);
+      if(ctx.concern==='el apagón')entries.push(`La luz falta en ${ctx.label}; me preocupa que se dañe la comida que necesita frío.`);
+      if(S.ev==='alza')entries.push(`Con esta alza de precios hay que comparar bien antes de comprar comida en ${ctx.label}.`);
+      const foodPlace=typeof NPC_MIND.recommendPlace==='function'?NPC_MIND.recommendPlace(npc.n,'comida'):null;
+      if(foodPlace&&foodPlace.ok)entries.push(`Cuando busco algo para comer cerca, suelo pasar por ${foodPlace.placeName}.`);
+    }else if(activeTopic==='musica'){
+      const music=profile&&profile.tastes&&profile.tastes.music?profile.tastes.music:'música';
+      if(ctx.low&&ctx.low[0]==='sueno')entries.push(`Hoy estoy demasiado cansado para coro, pero un poco de ${music} suave sí me ayudaría.`);
+      else entries.push(`En ${ctx.label} la música levanta el ánimo; yo siempre vuelvo a ${music}.`);
+    }else if(activeTopic==='familia'){
+      if(trust>=25)entries.push(`Te tengo confianza para decírtelo: en casa hacemos malabares cuando aprieta ${ctx.concern}.`);
+      else entries.push(`De la familia hablo poco con quien recién conozco, pero uno siempre busca proteger a los suyos.`);
+    }else if(activeTopic==='planes'){
+      if(trust>=25&&profile&&profile.aspiration)entries.push(`Te lo digo con confianza: quiero ${profile.aspiration.toLowerCase()}, aunque ${ctx.concern} nos frena a todos.`);
+      else entries.push(`Prefiero ir paso a paso con mis planes mientras ${ctx.concern} siga complicando la semana.`);
+    }else if(activeTopic==='noticias'){
+      if(recentNews.length)entries.push(...recentNews.slice(0,3).map(a=>`Diario Cero publicó: ${a.title}. ${a.summary}`));
+      if(ev)entries.push(...ev.lines);
+      if(knownFact)entries.push(`Lo último que supe fue esto: ${knownFact.text}`);
+      if(!entries.length)entries.push('Todavía no hay un boletín reciente; prefiero esperar información confirmada.');
+    }else if(activeTopic==='objetos'){
       const needs=ctx.low&&ctx.low[0];
-      const useful=needs?NPC_MIND.objectsForNeed(needs):[];
+      const useful=needs&&typeof NPC_MIND.objectsForNeed==='function'?NPC_MIND.objectsForNeed(needs):[];
       const ids=useful.map(o=>o.id).filter(id=>this.OBJECTS[id]);
       const selected=ids.length?ids:Object.keys(this.OBJECTS).filter(id=>mind.knownPlaces&&mind.knownPlaces.length||id==='nevera');
       selected.slice(0,4).forEach(id=>entries.push(...this.OBJECTS[id]));
-      const place=NPC_MIND.recommendPlace(npc.n,needs==='salud'?'salud':'comida');
-      if(place.ok)entries.push(`Si necesitas un lugar concreto, conozco ${place.placeName}.`);
+      const objectMem=(mind.memory||[]).find(m=>m&&m.meta&&m.meta.objId);
+      if(objectMem)entries.push(`Todavía pienso en ${objectMem.detail}`);
+      const place=typeof NPC_MIND.recommendPlace==='function'?NPC_MIND.recommendPlace(npc.n,needs==='salud'?'salud':'comida'):null;
+      if(place&&place.ok)entries.push(`Si necesitas un lugar concreto, conozco ${place.placeName}.`);
     }
-    if(topic==='trabajo'||topic==='general')entries.push(...(this.ROLE_LINES[role]||this.ROLE_LINES.residente));
-    if(rel&&rel.trust>=30&&profile&&topic==='planes')entries.push(`Te lo digo con confianza: quiero ${profile.aspiration.toLowerCase()}.`);
-    const templates=this.TOPICS[topic]||this.TOPICS.general;
-    entries.push(...templates.map(s=>s.replaceAll('{place}',ctx.label).replaceAll('{concern}',ctx.concern).replaceAll('{help}',ctx.help).replaceAll('{task}',ctx.task).replaceAll('{job}',profile?profile.job.toLowerCase():role).replaceAll('{food}',profile?profile.tastes.food.toLowerCase():'comida criolla').replaceAll('{music}',profile?profile.tastes.music:'música').replaceAll('{goal}',profile?profile.aspiration.toLowerCase():'tener más estabilidad')));
-    const chosen=this.pick(mind,`world:${topic||'general'}:${S.d}`,entries);
+
+    const templates=this.TOPICS[activeTopic]||this.TOPICS.general;
+    entries.push(...templates.map(s=>this.fillTemplate(s,ctx,profile,role)));
+    const chosen=this.pick(mind,`world:${activeTopic}:${S.d}`,entries);
     mind.lastFeeling=action&&action.effect==='harm'?'molestia':ctx.low?'cansancio':ev?ev.feel:'calma';
     mind.lastThought=ctx.concern;
     return `${npc.n}: «${chosen}»`;
+  },
+  deepLine(npc,topic,depth,session){
+    if(!npc||!npc.n)return '';
+    const mind=typeof NPC_MIND!=='undefined'?NPC_MIND.getMind(npc.n,npc):{needs:{},knownPlaces:[],knownFacts:[],memory:[],inventory:[],dialogueHistory:{}};
+    const ctx=this.situation(npc,mind);
+    const profile=typeof LIFE!=='undefined'?LIFE.profile(npc.n):null;
+    const trust=this.relTrust(npc);
+    const activeTopic=topic||'general';
+    if(!depth)return this.line(npc,activeTopic);
+    const followUps=[];
+    if(activeTopic==='trabajo'){
+      if(profile&&profile.econ)followUps.push(`Para serte franco, ${profile.econ}. Por eso cuido tanto cada turno.`);
+      followUps.push(`Lo que más pesa en mi oficio ahora mismo es ${ctx.concern}; si eso mejora, todos respiramos.`);
+    }else if(activeTopic==='barrio'){
+      const people=this.knownPeople(npc);
+      if(people.length)followUps.push(`Aquí en ${ctx.label} me suelo apoyar en gente como ${people[0].n} cuando toca resolver.`);
+      followUps.push(`Si algo falla en ${ctx.label}, prefiero organizarme con los vecinos antes que esperar sentado. ¿Tú cómo lo ves?`);
+    }else if(activeTopic==='comida'){
+      const place=typeof NPC_MIND!=='undefined'&&typeof NPC_MIND.recommendPlace==='function'?NPC_MIND.recommendPlace(npc.n,'comida'):null;
+      if(place&&place.ok)followUps.push(`Cuando ando corto de tiempo voy a ${place.placeName}; al menos ahí sabes qué esperar.`);
+      followUps.push(`Entre precios y servicios, comer bien sin pasarse del presupuesto es todo un reto. ¿Dónde sueles comprar tú?`);
+    }else if(activeTopic==='noticias'){
+      const known=(mind.knownFacts||[]).find(f=>f&&f.text);
+      if(known)followUps.push(`Lo que más me dejó pensando fue esto: ${known.text}`);
+      followUps.push(`En República de Cero hay que distinguir entre lo que confirma Diario Cero y lo que solo corre de boca en boca.`);
+    }else if(activeTopic==='planes'){
+      if(trust>=25&&profile&&profile.aspiration)followUps.push(`Si logro ${profile.aspiration.toLowerCase()}, sentiría que valió la pena tanto esfuerzo. ¿Tú qué meta tienes en mente?`);
+      else followUps.push(`Primero quiero estabilizar esta semana y ver cómo evoluciona ${ctx.concern}; después ya haré planes más grandes.`);
+    }else if(activeTopic==='familia'){
+      if(trust>=25)followUps.push(`Gracias por preguntar con respeto. Saber que alguien escucha sin juzgar ya alivia bastante.`);
+      else followUps.push(`Poco a poco uno va viendo en quién puede confiar para hablar de casa.`);
+    }else{
+      const places=this.knownPlaces(npc);
+      if(places.length)followUps.push(`Si andas buscando moverte por la zona, yo ubico bien ${places[0].n}.`);
+      followUps.push(`Al final, lo que más me tiene pendiente hoy es ${ctx.concern}. ¿Por tu lado está igual?`);
+    }
+    const chosen=this.pick(mind,`deep:${activeTopic}:${depth}:${S.d}`,followUps);
+    return `${npc.n}: «${chosen}»`;
+  },
+  shareableInfo(npc){
+    if(!npc||!npc.n)return null;
+    const mind=typeof NPC_MIND!=='undefined'?NPC_MIND.getMind(npc.n,npc):null;
+    const knownTopics=new Set((mind&&mind.knownFacts||[]).map(f=>f&&f.topic));
+    const articles=(S.life&&S.life.newsPortal||[]).filter(a=>a&&S.d-a.d<=4);
+    const freshArticle=articles.find(a=>!knownTopics.has(`noticia:${a.id}`));
+    if(freshArticle){
+      return {kind:'news',topic:`noticia:${freshArticle.id}`,label:`Contarle sobre "${freshArticle.title.slice(0,28)}"`,text:`Diario Cero publicó: ${freshArticle.title}.`,detail:freshArticle.summary||freshArticle.title};
+    }
+    const ev=this.EVENTS[S.ev];
+    if(ev&&!knownTopics.has(`evento:${S.ev}:${S.d}`)){
+      return {kind:'event',topic:`evento:${S.ev}:${S.d}`,label:`Avisarle sobre ${S.ev}`,text:ev.title,detail:ev.detail};
+    }
+    const rumor=(S.life&&S.life.rumors||[]).find(r=>r&&r.currentText&&(!Array.isArray(r.knownBy)||!r.knownBy.includes(npc.n)));
+    if(rumor){
+      return {kind:'rumor',topic:`rumor:${rumor.id||rumor.currentText.slice(0,18)}`,label:'Compartir lo que se comenta',text:rumor.currentText,detail:rumor.currentText,rumor};
+    }
+    return null;
   },
   knownPlaces(npc){
     if(!npc||!npc.n||typeof NPC_MIND==='undefined'||typeof NPC_MIND.getMind!=='function')return [];
@@ -176,7 +290,11 @@ var DIALOGUE_WORLD={
     if(!person)return `${npc.n}: «No conozco suficiente a esa persona para hablarte de ella.»`;
     const rel=this.relationshipKnowledge(npc.n,person.n),side=rel.a===npc.n?rel.aToB:rel.bToA;
     const closeness=side.aff>=35?'somos cercanos':side.aff>=12?'la conozco':'hemos tenido diferencias';
-    return `${npc.n}: «A ${person.n} ${closeness}. No sé más que eso.»`;
+    const extra=side.trust>=35?' Confío en su palabra cuando promete algo.'
+      :side.rival>=20||side.resent>=20?' Prefiero mantener distancia para evitar problemas.'
+      :side.aff>=12?' Nos tratamos con respeto por la zona.'
+      :' No sé más que eso.';
+    return `${npc.n}: «A ${person.n} ${closeness}.${extra}»`;
   },
   sharedFact(a,b){
     const articles=S.life&&S.life.newsPortal||[];

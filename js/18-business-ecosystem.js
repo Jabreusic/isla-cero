@@ -2074,6 +2074,49 @@ const BIZ_ECO={
       return;
     }
 
+    if(curTab==='proveedores'&&biz){
+      const cat=BIZ_CATALOG[biz.type];
+      const sup=e.suppliers[cat.supplier]||Object.values(e.suppliers)[0];
+      const cond=this.supplyConditions(biz);
+      const trans=biz.expansions.includes('area_carga')?Math.round(cond.transportFee*.85):cond.transportFee;
+      const packs=[10,20,35].map(qty=>({qty,goods:qty*cond.unitCost,trans,total:qty*cond.unitCost+trans}));
+      const pendingHtml=biz.pendingOrders.length
+        ?biz.pendingOrders.map(o=>`<div class="estate-row"><b>🚚 ${o.qty} uds · ${esc(o.sup)}</b><small>Llega día ${o.dueD} · Costo $${o.cost}${o.logisticsId?' · Camión asignado':''}</small></div>`).join('')
+        :'<div style="color:var(--mut)">No hay entregas en camino para este local.</div>';
+      const allSups=Object.values(e.suppliers).map(s=>`<div class="estate-row"><div class="estate-row-head"><b>${esc(s.n)}</b><small>${s.active?'🟢 Activo':'🔴 Con retrasos'}</small></div><small>Base $${s.unitCost}/ud · Transporte $${s.transportFee} · ${s.deliveryDays}d${sup&&s.id===sup.id?' · ★ Tu proveedor asignado':''}</small></div>`).join('');
+      const html=`<div class="storefront"><div class="store-hero"><small>PROVEEDORES Y ABASTECIMIENTO</small><strong>${esc(sup?sup.n:'Proveedor principal')}</strong><span>${esc(biz.name)} · Precio actual $${cond.unitCost}/ud · Transporte $${trans}${biz.expansions.includes('area_carga')?' (-15% área de carga)':''} · Entrega en ${cond.deliveryDays} día(s).</span><div class="store-balances"><b>💵 Efectivo: $${S.m}</b><b>📦 Almacén: ${biz.invStored}/${biz.storageCap}</b><b>🏪 Exhibición: ${biz.invDisplayed}/${biz.displayCap}</b><b>🚚 En camino: ${biz.pendingOrders.length}</b></div></div>`
+        +`<div class="store-list">${packs.map(pk=>`<div class="store-entry"><button type="button" class="store-product" data-biz-supply-qty="${pk.qty}"><span class="store-icon" aria-hidden="true">🚚</span><span class="store-copy"><strong>Pedir lote de ${pk.qty} unidades</strong><small>Mercancía $${pk.goods} + Transporte $${pk.trans} · Llega día ${S.d+cond.deliveryDays}</small></span><span class="store-price">$${pk.total}</span></button></div>`).join('')}</div>`
+        +`<div class="card"><h4>📦 Entregas en tránsito</h4>${pendingHtml}</div>`
+        +`<div class="card"><h4>🏭 Red de proveedores de Isla Cero</h4>${allSups}</div>`
+        +`<button type="button" class="store-back" data-biz-back>← Volver al negocio</button></div>`;
+      show({n:`🚚 Proveedores · ${biz.name}`,phone:1,o:()=>[]},'Gestiona lotes, tarifas de transporte y entregas físicas de proveedores.',html);
+      if(typeof document!=='undefined'){
+        document.querySelectorAll('#dv [data-biz-supply-qty]').forEach(button=>button.addEventListener('click',()=>{
+          toast(this.orderSupplies(biz.id,Number(button.dataset.bizSupplyQty)));
+          this.openManagerDlg('proveedores',biz.id);
+        }));
+        const back=document.querySelector('#dv [data-biz-back]');
+        if(back)back.addEventListener('click',()=>this.openManagerDlg('mis_negocios',biz.id));
+      }
+      return;
+    }
+
+    if(curTab==='precios'&&biz){
+      const baseP=BIZ_CATALOG[biz.type].basePrice;
+      const html=`<div class="card estate-hero"><small>PRECIOS Y NÓMINA · ${esc(biz.name)}</small><h3>Política comercial y salarios</h3><p>Precio base de referencia: $${baseP}. Empleados activos: ${biz.employees.length}.</p></div>`
+        +(biz.employees.length?`<div class="card"><h4>👥 Nómina actual</h4>${biz.employees.map(em=>`<div class="estate-row"><b>${esc(em.name)}</b> · ${esc(em.role||'personal')} · $${em.wage}/día</div>`).join('')}</div>`:'');
+      const ops=[];
+      for(const [label,mult] of [['precio popular (PC$1)',1/baseP],['precio base justo',1],['precio premium (x3)',3]])
+        ops.push([`🏷️ Fijar ${label}`,()=>{toast(this.setPlayerPrice(biz.id,mult));this.openManagerDlg('precios',biz.id);return ''}]);
+      biz.employees.forEach(em=>{
+        ops.push([`💰 Subir salario x3 a ${em.name} ($${em.wage}/día)`,()=>{toast(this.setPlayerWage(biz.id,em.name,3));this.openManagerDlg('precios',biz.id);return ''}]);
+        ops.push([`👤 Despedir a ${em.name}`,()=>{toast(this.fireEmployee(biz.id,em.name));this.openManagerDlg('precios',biz.id);return ''}]);
+      });
+      ops.push(['← Volver al negocio',()=>{this.openManagerDlg('mis_negocios',biz.id);return ''}]);
+      show({n:`🏷️ Precios y Nómina · ${biz.name}`,phone:1,o:()=>ops},'Ajusta precios de venta y salarios de tu personal.',html);
+      return;
+    }
+
     if(curTab==='mercado'){
       const all=Object.values(e.businesses);
       const shares=Array.from(new Set(all.map(b=>b.dist))).map(dist=>`${DINFO[dist]?.n||dist}: ${this.marketShare(dist).percent}%`).join(' · ');
@@ -2116,17 +2159,25 @@ const BIZ_ECO={
     homes.forEach(p=>ops.push([`🏠 Ver ${p.n}`,()=>{HOME.openMyHomeDlg(p.id);return ''}]));
     if(S.biz?.type)ops.push(['🏪 Gestionar negocio de barrio',()=>{bizDlg();return ''}]);
     if(biz){
+      const atBiz=typeof upFloor==='undefined'||(upFloor&&upFloor.id===biz.bId);
+      const openBanks=typeof bankAccounts==='function'?['coop','cero'].filter(k=>bankAccounts()[k]):[];
       if(biz.status!=='open')ops.push(['🔑 Recapitalizar y reabrir local',()=>{toast(this.reopenBusiness(biz.id));this.openManagerDlg('mis_negocios',biz.id);return ''}]);
-      if(biz.cash>0)ops.push([`💰 Retirar caja (+$${biz.cash})`,()=>{const g=biz.cash;S.m+=g;biz.cash=0;toast(`Retiraste $${g} de ${biz.name}.`);this.openManagerDlg('mis_negocios',biz.id);return ''}]);
-      ops.push(['🚚 Pedir mercancía a proveedor (+15 uds)',()=>{toast(this.orderSupplies(biz.id,15));this.openManagerDlg('mis_negocios',biz.id);return ''}]);
+      if(biz.cash>0){
+        if(atBiz){
+          ops.push([`💰 Retirar caja en efectivo (+$${biz.cash})`,()=>{const g=biz.cash;S.m+=g;biz.cash=0;toast(`Retiraste $${g} en efectivo de la caja de ${biz.name}.`);this.openManagerDlg('mis_negocios',biz.id);return ''}]);
+        }else if(openBanks.length){
+          const targetBk=openBanks[0],bkName=targetBk==='coop'?'Cooperativa Sur':'Banco de Cero';
+          ops.push([`🏦 Depositar caja a ${bkName} (+$${biz.cash})`,()=>{const g=biz.cash;S.banks=S.banks||{cero:0,coop:0};S.banks[targetBk]=(S.banks[targetBk]||0)+g;biz.cash=0;if(typeof syncBankTotal==='function')syncBankTotal();S.txLog=S.txLog||[];S.txLog.unshift({d:S.d||1,b:targetBk,t:`Cierre caja ${biz.name}`,a:g});S.txLog=S.txLog.slice(0,20);toast(`Depositaste $${g} de ${biz.name} en ${bkName}.`);this.openManagerDlg('mis_negocios',biz.id);return ''}]);
+        }else{
+          ops.push([`💵 Caja pendiente ($${biz.cash} · retira en el local)`,()=>{toast(`Acude físicamente a ${biz.name} para retirar el efectivo de la caja, o abre una cuenta bancaria.`);return ''}]);
+        }
+      }
+      ops.push([`🚚 Proveedores y Abastecimiento (${biz.pendingOrders.length} en camino)`,()=>{this.openManagerDlg('proveedores',biz.id);return ''}]);
       ops.push(['📣 Promocionar el local en CeroRed (3 MB · 3 días)',()=>{toast(this.promoteBusiness(biz.id));this.openManagerDlg('mis_negocios',biz.id);return ''}]);
       ops.push(['⚙️ Gestionar Equipamiento y Restricciones',()=>{this.openManagerDlg('equip',biz.id);return ''}]);
       ops.push(['🏗️ Expansión Física y Evolución de Formato',()=>{this.openManagerDlg('expand',biz.id);return ''}]);
       ops.push(['👥 Contratar personal del distrito',()=>{this.openHiringDlg(biz.id);return ''}]);
-      biz.employees.forEach(em=>ops.push([`👤 Despedir a ${em.name} ($${em.wage}/día)`,()=>{toast(this.fireEmployee(biz.id,em.name));this.openManagerDlg('mis_negocios',biz.id);return ''}]));
-      for(const [label,mult] of [['PC$1',1/BIZ_CATALOG[biz.type].basePrice],['precio base',1],['precio triple',3]])
-        ops.push([`🏷️ Vender a ${label}`,()=>{toast(this.setPlayerPrice(biz.id,mult));this.openManagerDlg('mis_negocios',biz.id);return ''}]);
-      biz.employees.forEach(em=>ops.push([`💰 Salario triple para ${em.name} (PC$${em.wage}/día)`,()=>{toast(this.setPlayerWage(biz.id,em.name,3));this.openManagerDlg('mis_negocios',biz.id);return ''}]));
+      ops.push([`🏷️ Precios y Nómina (${biz.employees.length} empleados)`,()=>{this.openManagerDlg('precios',biz.id);return ''}]);
     }
     ops.push(['🏗️ Fundar Nuevo Establecimiento / Sucursal (A–F)',()=>{this.openManagerDlg('fundar');return ''}]);
     ops.push(['📊 Ver Mercado, Competencia y Locales del Mundo',()=>{this.openManagerDlg('mercado');return ''}]);

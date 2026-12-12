@@ -66,7 +66,8 @@ const GAMEPAD_UI=(()=>{
   function updateHints(){
     if(!hints)return;
     hints.hidden=false;
-    const text=cur?cur._storeView?'✚ / stick Elegir  ·  A Abrir / comprar  ·  B Volver  ·  LB/RB Sección':cur.invModal?'✚ / stick Elegir  ·  A Abrir / usar  ·  B Volver  ·  LB/RB Categoría':cur.phone?'✚ / stick Elegir  ·  A Abrir  ·  B Atrás':!$('pie').hidden?'✚ / stick Elegir  ·  A Confirmar  ·  B Volver':'✚ / stick Elegir  ·  A Confirmar  ·  B Cerrar':riding?'Stick Girar  ·  RT Acelerar  ·  LT Frenar  ·  LB/RB Marcha  ·  A Bajar':`Stick Mover  ·  RT Correr  ·  A ${tgt?.n?String(tgt.n).slice(0,34):'Acción'}  ·  X Mochila  ·  Start Teléfono`;
+    const dMode=typeof getDriveMode==='function'?getDriveMode():'arcade';
+    const text=cur?cur._storeView?'✚ / stick Elegir  ·  A Abrir / comprar  ·  B Volver  ·  LB/RB Sección':cur.invModal?'✚ / stick Elegir  ·  A Abrir / usar  ·  B Volver  ·  LB/RB Categoría':cur.phone?'✚ / stick Elegir  ·  A Abrir  ·  B Atrás':!$('pie').hidden?'✚ / stick Elegir  ·  A Confirmar  ·  B Volver':'✚ / stick Elegir  ·  A Confirmar  ·  B Cerrar':riding?(dMode==='rotary'?'Stick Girar  ·  RT Acelerar  ·  LT Frenar  ·  Y Modo aéreo  ·  B Bajar':'Stick Mover  ·  LB Drift  ·  Y Modo aéreo  ·  B Bajar'):`Stick Mover  ·  RT Correr  ·  A ${tgt?.n?String(tgt.n).slice(0,34):'Acción'}  ·  X Mochila  ·  Start Teléfono`;
     if(hints.textContent!==text)hints.textContent=text;
   }
   function update(pad,edge){

@@ -665,55 +665,70 @@ const HOME={
     if(back)back.addEventListener('click',()=>this.openMyHomeDlg(pid));
   },
 
+  isAtProperty(propId){
+    if(typeof upFloor==='undefined')return true;
+    if(!upFloor||!upFloor.id)return false;
+    return upFloor.id===propId||(propId==='cuarto'&&upFloor.id==='cuarto_p2');
+  },
+
   openItemDlg(propId,uid){
     const pr=this.ensure().props[propId],obj=pr?.placed.find(p=>p.uid===uid),it=obj&&HOME_CATALOG[obj.itemId];
     if(!it)return this.openMyHomeDlg(propId);
     const room=pr.rooms.find(r=>r.id===obj.roomId);
-    const html=`<div class="card estate-hero"><small>EQUIPO INSTALADO · ${esc(room?.n||obj.roomId)}</small><h3>${esc(it.n)}</h3><p>${esc(it.desc||'')}</p><div class="estate-stats"><span>${obj.on?'🟢 Encendido':'⚪ Apagado'}</span><span>Estado ${obj.condition}%</span><span>${it.powerW}W</span></div></div>`;
+    const here=this.isAtProperty(propId);
+    const html=`<div class="card estate-hero"><small>EQUIPO INSTALADO · ${esc(room?.n||obj.roomId)} · ${here?'📍 PRESENTE':'📱 REMOTO'}</small><h3>${esc(it.n)}</h3><p>${esc(it.desc||'')}</p><div class="estate-stats"><span>${obj.on?'🟢 Encendido':'⚪ Apagado'}</span><span>Estado ${obj.condition}%</span><span>${it.powerW}W</span></div>${here?'':'<p style="margin-top:6px;color:var(--mut)">Acude físicamente a esta vivienda para encender, usar, mover o girar este equipo.</p>'}</div>`;
     const ops=[];
-    if(it.needsPower||it.cat==='clima')ops.push([obj.on?'⚪ Apagar':'🟢 Encender',()=>{toast(this.toggleAppliance(propId,uid).msg);this.openItemDlg(propId,uid);return ''}]);
-    ops.push(['▶ Usar',()=>{toast(this.useAppliance(propId,uid).msg);save();this.openItemDlg(propId,uid);return ''}]);
-    for(const r of pr.rooms)ops.push([`📍 Mover a ${r.n}`,()=>{toast(this.moveItem(propId,uid,r.id).msg);this.openItemDlg(propId,uid);return ''}]);
-    ops.push(['🔄 Girar 90°',()=>{toast(this.rotateItem(propId,uid).msg||'Objeto girado.');this.openItemDlg(propId,uid);return ''}]);
+    if(here){
+      if(it.needsPower||it.cat==='clima')ops.push([obj.on?'⚪ Apagar':'🟢 Encender',()=>{toast(this.toggleAppliance(propId,uid).msg);this.openItemDlg(propId,uid);return ''}]);
+      ops.push(['▶ Usar',()=>{toast(this.useAppliance(propId,uid).msg);save();this.openItemDlg(propId,uid);return ''}]);
+      for(const r of pr.rooms)ops.push([`📍 Mover a ${r.n}`,()=>{toast(this.moveItem(propId,uid,r.id).msg);this.openItemDlg(propId,uid);return ''}]);
+      ops.push(['🔄 Girar 90°',()=>{toast(this.rotateItem(propId,uid).msg||'Objeto girado.');this.openItemDlg(propId,uid);return ''}]);
+    }
     ops.push(['← Volver a Mi Vivienda',()=>{this.openMyHomeDlg(propId);return ''}]);
-    show({n:`🛠️ ${it.n}`,phone:1,o:()=>ops},'Elige cómo usar o ubicar este objeto.',html);
+    show({n:`🛠️ ${it.n}`,phone:1,o:()=>ops},here?'Elige cómo usar o ubicar este objeto.':'Solo consulta remota: debes estar físicamente en la vivienda para manipular este objeto.',html);
   },
 
   openStorageDlg(propId){
     const h=this.ensure(),pr=h.props[propId],entries=h.storage.map((entry,index)=>({entry,index})).filter(x=>!x.entry.propId||x.entry.propId===propId);
-    const html=`<div class="card"><h4>📦 Almacén · ${esc(pr.n)}</h4>${entries.length?entries.map(({entry})=>`<div>${esc(HOME_CATALOG[entry.itemId]?.n||entry.itemId)}</div>`).join(''):'<div style="color:var(--mut)">No hay objetos pendientes de colocar.</div>'}</div>`;
+    const here=this.isAtProperty(propId);
+    const html=`<div class="card"><h4>📦 Almacén · ${esc(pr.n)}</h4>${here?'':'<div style="color:var(--mut);margin-bottom:4px">📍 Debes estar físicamente en la vivienda para acomodar muebles u objetos guardados.</div>'}${entries.length?entries.map(({entry})=>`<div>${esc(HOME_CATALOG[entry.itemId]?.n||entry.itemId)}</div>`).join(''):'<div style="color:var(--mut)">No hay objetos pendientes de colocar.</div>'}</div>`;
     const ops=[];
-    for(const {entry,index} of entries)for(const room of pr.rooms)ops.push([`📍 ${HOME_CATALOG[entry.itemId]?.n||entry.itemId} → ${room.n}`,()=>{toast(this.placeStoredItem(index,propId,room.id).msg);this.openStorageDlg(propId);return ''}]);
+    if(here)for(const {entry,index} of entries)for(const room of pr.rooms)ops.push([`📍 ${HOME_CATALOG[entry.itemId]?.n||entry.itemId} → ${room.n}`,()=>{toast(this.placeStoredItem(index,propId,room.id).msg);this.openStorageDlg(propId);return ''}]);
     ops.push(['← Volver a Mi Vivienda',()=>{this.openMyHomeDlg(propId);return ''}]);
-    show({n:'📦 Objetos por colocar',phone:1,o:()=>ops},'Solo se retira del almacén cuando encuentra espacio libre.',html);
+    show({n:'📦 Objetos por colocar',phone:1,o:()=>ops},here?'Solo se retira del almacén cuando encuentra espacio libre.':'Acude a tu vivienda para instalar estos objetos.',html);
   },
 
   openMyHomeDlg(propId){
     const h=this.ensure(),pid=propId||this.activePropId(),pr=h.props[pid];
     const comf=this.comfortReport(pid),pwr=this.hasPower(pid),wat=this.hasWater(pid);
+    const here=this.isAtProperty(pid);
     const regional=S.worldExp?.homes||{};
     const regionalHomes=[['Residencial Colina Verde · Lomas del Oeste',regional.lomasOwn,regional.lomasRent],['Condominio Brisas del Sur · Ensanche Sur',regional.ensancheOwn,regional.ensancheRent]].filter(([,own,rent])=>own||rent>=S.d);
-    const html=`<div class="card estate-hero"><small>MI HOGAR · ${pr.role==='owner'?'🔑 PROPIETARIO':pr.role==='tenant'?'📝 INQUILINO':'SIN ACCESO'}</small><h3>${esc(pr.n)}</h3><p>Tu espacio para descansar, cocinar y mejorar tu vida en la isla.</p>`
+    const html=`<div class="card estate-hero"><small>MI HOGAR · ${pr.role==='owner'?'🔑 PROPIETARIO':pr.role==='tenant'?'📝 INQUILINO':'SIN ACCESO'} · ${here?'📍 ESTÁS AQUÍ':'📱 REMOTO'}</small><h3>${esc(pr.n)}</h3><p>${here?'Estás físicamente en la vivienda: puedes operar equipos, mover muebles y reparar averías.':'Consulta remota: puedes pedir entregas, enviar técnicos y contratar obras; ve al lugar para operar objetos.'}</p>`
       +`<div class="kv"><div class="kvi"><small>Comodidad</small><strong>${comf.overall}/100</strong></div><div class="kvi"><small>Consumo</small><strong>${comf.watts}/${pr.powerCap}W</strong></div><div class="kvi"><small>Habitaciones</small><strong>${pr.rooms.length}</strong></div><div class="kvi"><small>Valor Mercado</small><strong>$${pr.value}</strong></div></div>`
       +`<div style="margin-top:5px;font-size:11.5px">⚡ Luz: <b>${pwr?'OK':'CORTE'}</b> · 💧 Agua: <b>${wat?'OK':'CORTE'}</b> · 🧹 Limpieza: ${pr.cleanliness}% · ⚠️ Averías: ${pr.issues.length}</div>`
       +(pr.construction?`<div style="margin-top:4px;color:var(--ac);font-size:11.5px">🏗️ Obra en curso: ${esc(HOME_EXPANSIONS[pr.construction.expId]?.n)} (${pr.construction.daysDone}/${pr.construction.daysReq} días)</div>`:'')
       +`</div>`
       +`<div class="card"><h4>🔌 Equipos y beneficios (${pr.placed.length})</h4>`
       +(pr.placed.length?pr.placed.map(p=>`<div class="estate-row"><div class="estate-row-head"><b>${esc(HOME_CATALOG[p.itemId]?.n||p.itemId)}</b><small>${p.on?'🟢 ON':'⚪ OFF'}</small></div><p>${esc(HOME_CATALOG[p.itemId]?.desc||'')}</p><small>${esc(pr.rooms.find(r=>r.id===p.roomId)?.n||p.roomId)} · Estado ${p.condition}%</small></div>`).join(''):'<span style="color:var(--mut)">Sin equipamiento instalado.</span>')+`</div>`
-      +`<div class="card"><h4>📦 Pedidos para esta dirección</h4>${h.deliveries.filter(d=>d.propId===pid).slice(-5).map(d=>`<div>${esc(HOME_CATALOG[d.itemId]?.n||d.itemId)} · ${d.status==='en_camino'?`llega el día ${d.dueD}`:`entregado el día ${d.deliveredD}`}</div>`).join('')||'Sin pedidos recientes.'}</div>`
+      +`<div class="card"><h4>📦 Pedidos para esta dirección</h4>${h.deliveries.filter(d=>d.propId===pid).slice(-5).map(d=>`<div>${esc(HOME_CATALOG[d.itemId]?.n||d.itemId)} · ${d.status==='en_camino'?`🚚 en camino (llega día ${d.dueD})`:`✅ entregado el día ${d.deliveredD}`}</div>`).join('')||'Sin pedidos recientes.'}</div>`
       +`<div class="card"><h4>🏗️ Ampliaciones (${pr.expansions.length})</h4>${pr.expansions.length?pr.expansions.map(id=>`<div>✓ ${esc(HOME_EXPANSIONS[id]?.n||id)}</div>`).join(''):'<div style="color:var(--mut)">Ninguna terminada.</div>'}</div>`
       +(regionalHomes.length?`<div class="card"><h4>🏘️ Otras viviendas adquiridas</h4>${regionalHomes.map(([name,own,rent])=>`<div>${esc(name)} · ${own?'Propia':`Alquiler hasta día ${rent}`}</div>`).join('')}</div>`:'');
     const ops=[
-      ['🛒 Comprar Electrodomésticos y Muebles (8 categorías)',()=>{this.openShopDlg('clima',true,pid);return ''}],
+      ['🛒 Pedir Electrodomésticos y Muebles Online (+$12 envío)',()=>{this.openShopDlg('clima',true,pid);return ''}],
       [`📦 Colocar objetos guardados (${h.storage.filter(x=>!x.propId||x.propId===pid).length})`,()=>{this.openStorageDlg(pid);return ''}],
       ['🏗️ Expansiones Interiores y Exteriores (Obras)',()=>{this.openExpansionsDlg(pid);return ''}],
-      ['📍 Directorio Residencial (Dónde comprar todo)',()=>{this.openDirectoryDlg();return ''}]
+      ['📍 Directorio Residencial (Tiendas físicas)',()=>{this.openDirectoryDlg();return ''}]
     ];
+    if(typeof utilDlg==='function'&&['cuarto','casa_barrio','apto_ciudad'].includes(pid)){
+      ops.push(['🔌 Servicios UBOX (Luz, Agua, Tinaco y Red)',()=>{utilDlg(pid==='cuarto'?'cuarto_p2':pid);return ''}]);
+    }
     pr.placed.forEach(p=>ops.push([`🛠️ ${HOME_CATALOG[p.itemId]?.n||p.itemId} · ${pr.rooms.find(r=>r.id===p.roomId)?.n||p.roomId}`,()=>{this.openItemDlg(pid,p.uid);return ''}]));
     Object.values(h.props).filter(p=>p.id!==pid&&['owner','tenant'].includes(p.role)).forEach(p=>ops.push([`🏠 Ver ${p.n}`,()=>{this.openMyHomeDlg(p.id);return ''}]));
     if(pr.issues.length){
       const iss=pr.issues[0];
-      ops.push([`🔧 Reparar «${iss.desc}» ($12 tú / $45 técnico)`,()=>{toast(this.repairIssue(pid,iss.id,true).msg);this.openMyHomeDlg(pid);return ''}]);
+      if(here)ops.push([`🔧 Reparar tú mismo «${iss.desc}» ($12)`,()=>{toast(this.repairIssue(pid,iss.id,true).msg);this.openMyHomeDlg(pid);return ''}]);
+      ops.push([`👷 Enviar técnico para «${iss.desc}» ($45)`,()=>{toast(this.repairIssue(pid,iss.id,false).msg);this.openMyHomeDlg(pid);return ''}]);
     }
     if(pr.role==='owner'&&pr.expansions.includes('nueva_habitacion')){
       ops.push([pr.rentedOutIncome?'🔑 Habitación alquilada (+$35/día)':'🔑 Alquilar habitación adicional (+$35/día)',()=>{pr.rentedOutIncome=pr.rentedOutIncome?0:35;toast(pr.rentedOutIncome?'Habitación alquilada (+$35/día).':'Dejaste de alquilar la habitación.');this.openMyHomeDlg(pid);return ''}]);

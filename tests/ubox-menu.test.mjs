@@ -41,6 +41,8 @@ test('el panel UBOX residencial comparte el mismo diseño de tarjetas',()=>{
   assert.match(views.at(-1).html,/UBOX · SERVICIOS DEL HOGAR/);
   assert.match(views.at(-1).html,/data-home-utility-action="0"/);
   assert.match(views.at(-1).html,/class="storefront"/);
+  assert.doesNotMatch(views.at(-1).html,/Colchón Ortopédico/);
+  assert.match(views.at(-1).html,/\$20/);
 });
 
 test('el menú del negocio ejecuta y actualiza sus acciones en el mismo panel',()=>{

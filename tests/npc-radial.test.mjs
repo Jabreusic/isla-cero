@@ -69,3 +69,23 @@ test('conversation wheel moves above the pair on a narrow screen',()=>{
   assert.ok(x>=120&&x<=240);
   assert.ok(y<205,`wheel should leave bodies visible: ${y}`);
 });
+
+test('conversation wheel stays locked to one side across camera/NPC jitter around screen center',()=>{
+  const W=1000,H=700;
+  const npc={n:'Vecina Carmen',x:548,z:0,L:{}};
+  const pl={x:450,z:0};
+  const ctx=vm.createContext({innerWidth:W,innerHeight:H,SW:W,SH:H,
+    PJ:(x,y)=>[x,H*.52+(1.35-y)*60],pl,
+    findDialogActor:o=>o&&o.actor?o.actor:o,clamp:(v,a,b)=>Math.min(b,Math.max(a,v)),lastPiePos:null});
+  vm.runInContext(`${placement}\nglobalThis.place=projectTargetScreen;`,ctx);
+  const first=ctx.place(npc);
+  const initialSide=first[0]<W/2?'left':'right';
+  // Simulate camera/NPC jitter crossing W/2 back and forth every frame
+  for(const offset of [-18,-4,2,12,24,-10,8,16,-6]){
+    pl.x=450+offset;
+    npc.x=548+offset;
+    const pos=ctx.place({n:npc.n,actor:npc,deepConversation:true,L:npc.L});
+    const side=pos[0]<W/2?'left':'right';
+    assert.equal(side,initialSide,`wheel jumped sides at offset ${offset}: ${pos[0]}`);
+  }
+});

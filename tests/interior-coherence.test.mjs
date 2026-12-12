@@ -1,0 +1,175 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createContext, runInContext } from 'node:vm';
+import test from 'node:test';
+
+const worldSource = readFileSync(new URL('../js/02-world.js', import.meta.url), 'utf8');
+const floorsSource = readFileSync(new URL('../js/04-floors.js', import.meta.url), 'utf8');
+const personalCareSource = readFileSync(new URL('../js/43-personal-care.js', import.meta.url), 'utf8');
+
+function boxesOverlap(a, b, margin = 0.05) {
+  const ax0 = a.x - (a.w || 1) / 2, ax1 = a.x + (a.w || 1) / 2;
+  const az0 = a.z - (a.d || 1) / 2, az1 = a.z + (a.d || 1) / 2;
+  const bx0 = b.x - (b.w || 1) / 2, bx1 = b.x + (b.w || 1) / 2;
+  const bz0 = b.z - (b.d || 1) / 2, bz1 = b.z + (b.d || 1) / 2;
+  return ax0 < bx1 - margin && ax1 > bx0 + margin && az0 < bz1 - margin && az1 > bz0 + margin;
+}
+
+test('Casa de cuartos 1.er piso es una recepción sin cama privada y sin solapamientos', () => {
+  const start = worldSource.indexOf("bld(-13,11,9,6,5,'#e9c46a','Casa de cuartos'");
+  const end = worldSource.indexOf("bld(13,-24,", start);
+  const snippet = worldSource.slice(start, end);
+  let captured = null;
+  const ctx = createContext({
+    bld(x, z, w, d, h, c, n, info, ext, interior) { captured = { x, z, w, d, h, n, interior }; },
+    rent: () => {}, enterFloor: () => {}
+  });
+  runInContext(snippet, ctx);
+  assert.ok(captured && captured.interior);
+  const items = captured.interior.st;
+  assert.equal(items.some(it => it.k === 'bed'), false, 'reception lobby should not contain a private bed');
+  assert.ok(items.some(it => it.k === 'desk' && /Recepción|Casera/i.test(it.n)));
+  assert.ok(items.some(it => it.k === 'stairs'));
+
+  const xMin = captured.x - captured.w / 2, xMax = captured.x + captured.w / 2;
+  const zMin = captured.z - captured.d / 2, zMax = captured.z + captured.d / 2;
+  for (const it of items) {
+    assert.ok(it.x - it.w / 2 >= xMin && it.x + it.w / 2 <= xMax, `${it.n} out of X bounds`);
+    assert.ok(it.z - it.d / 2 >= zMin && it.z + it.d / 2 <= zMax, `${it.n} out of Z bounds`);
+  }
+  for (let i = 0; i < items.length; i++) {
+    for (let j = i + 1; j < items.length; j++) {
+      assert.equal(boxesOverlap(items[i], items[j]), false, `${items[i].n} overlaps ${items[j].n}`);
+    }
+  }
+});
+
+test('Casa de cuartos 2.º piso separa muebles 3D por zona sin solapamientos y coloca el baño en su zona', () => {
+  const floorsEnd = floorsSource.indexOf('\n//');
+  const floorsBlock = floorsSource.slice(0, floorsEnd > 0 ? floorsEnd : floorsSource.indexOf('function gen('));
+  const ctx = createContext({
+    S: { rent: 5, d: 1, inv: [], appliances: {} },
+    sleepHome: () => {}, washHome: () => {}, closetDlg: () => {}, stashDlg: () => {},
+    craftDlg: () => {}, fridgeDlg: () => {}, homeApplianceDlg: () => {}, utilDlg: () => {},
+    chargePhone: () => {}, remoteWork: () => {}, eduDlg: () => {}, exitFloor: () => {},
+    hasWater: () => true, adv: () => {}, H: () => {}, addR: () => {}
+  });
+  runInContext(`${floorsBlock}\nglobalThis.FLOORS_OUT = FLOORS;`, ctx);
+  const fl = ctx.FLOORS_OUT.cuarto_p2;
+  const items = fl.st;
+  const hw = fl.w / 2, hd = fl.d / 2;
+
+  // Every item stays strictly inside floor bounds and avoids walls and other items
+  for (const it of items) {
+    assert.ok(it.x - it.w / 2 >= -hw && it.x + it.w / 2 <= hw, `${it.n} out of X bounds`);
+    assert.ok(it.z - it.d / 2 >= -hd && it.z + it.d / 2 <= hd, `${it.n} out of Z bounds`);
+    for (const [wx0, wz0, wx1, wz1] of fl.walls) {
+      const wallBox = { x: (wx0 + wx1) / 2, z: (wz0 + wz1) / 2, w: wx1 - wx0, d: wz1 - wz0 };
+      assert.equal(boxesOverlap(it, wallBox, 0.02), false, `${it.n} clips into interior wall`);
+    }
+  }
+  for (let i = 0; i < items.length; i++) {
+    for (let j = i + 1; j < items.length; j++) {
+      assert.equal(boxesOverlap(items[i], items[j]), false, `${items[i].n} overlaps ${items[j].n}`);
+    }
+  }
+
+  // Bathroom fixtures (shower, toilet, sink) are all inside the Baño zone (x: -2.2 .. +2.4)
+  const bathZone = fl.zones.find(z => /Baño/i.test(z.lb));
+  for (const kind of ['shower', 'toilet', 'sink']) {
+    const fixture = items.find(it => it.k === kind);
+    assert.ok(fixture, `cuarto_p2 should have ${kind}`);
+    assert.ok(fixture.x >= bathZone.x && fixture.x <= bathZone.x + bathZone.w, `${kind} should be inside Baño zone`);
+    assert.ok(fixture.z >= bathZone.z && fixture.z <= bathZone.z + bathZone.d, `${kind} Z should be inside Baño zone`);
+  }
+
+  // Player's room has separate bed, wardrobe, fridge/stove, and desk
+  const myRoom = fl.zones.find(z => /Tu Cuarto/i.test(z.lb));
+  for (const kind of ['bed', 'wardrobe', 'fridge', 'desk']) {
+    const obj = items.find(it => it.k === kind && it.x >= myRoom.x && it.x <= myRoom.x + myRoom.w);
+    assert.ok(obj, `Tu Cuarto should contain ${kind}`);
+  }
+});
+
+test('installResidentialToilets places toilets inside bathroom zones without duplicating existing ones', () => {
+  const floorsEnd = floorsSource.indexOf('\n//');
+  const floorsBlock = floorsSource.slice(0, floorsEnd > 0 ? floorsEnd : floorsSource.indexOf('function gen('));
+  const ctx = createContext({
+    S: { rent: 5, d: 1, inv: [], appliances: {} },
+    B: [], NP: [], AM: [],
+    WSD: { requestBuild: () => ({ ok: false, reason: 'stub' }) },
+    console: { warn() {} },
+    sleepHome: () => {}, washHome: () => {}, closetDlg: () => {}, stashDlg: () => {},
+    craftDlg: () => {}, fridgeDlg: () => {}, homeApplianceDlg: () => {}, utilDlg: () => {},
+    chargePhone: () => {}, remoteWork: () => {}, eduDlg: () => {}, exitFloor: () => {},
+    hasWater: () => true, adv: () => {}, H: () => {}, addR: () => {}
+  });
+  runInContext(`${floorsBlock}\n${personalCareSource}\nPERSONAL_CARE.installHomeToilets();\nglobalThis.FLOORS_OUT = FLOORS;`, ctx);
+
+  // cuarto_p2 keeps exactly 1 toilet (no duplicate injected into Pablo's bedroom)
+  const p2Toilets = ctx.FLOORS_OUT.cuarto_p2.st.filter(it => it.k === 'toilet');
+  assert.equal(p2Toilets.length, 1);
+
+  // casa_barrio toilet is placed inside its Baño Privado zone (x: -1.8 .. +2.4), NOT in Sala y Oficina
+  const cb = ctx.FLOORS_OUT.casa_barrio;
+  const cbBath = cb.zones.find(z => /Baño/i.test(z.lb));
+  const cbToilet = cb.st.find(it => it.k === 'toilet');
+  assert.ok(cbToilet, 'casa_barrio should receive a toilet');
+  assert.ok(cbToilet.x >= cbBath.x && cbToilet.x <= cbBath.x + cbBath.w, `casa_barrio toilet (${cbToilet.x}) should be in Baño Privado`);
+  assert.ok(cbToilet.z >= cbBath.z && cbToilet.z <= cbBath.z + cbBath.d, `casa_barrio toilet Z (${cbToilet.z}) should be in Baño Privado`);
+});
+
+test('all game floors pass INTERIOR_WORLD spatial, zone, and 3D-kind rules after full seeding', () => {
+  const floorsEnd = floorsSource.indexOf('\n//');
+  const floorsBlock = floorsSource.slice(0, floorsEnd > 0 ? floorsEnd : floorsSource.indexOf('function gen('));
+  const interiorSource = readFileSync(new URL('../js/21-interior-world.js', import.meta.url), 'utf8');
+  const obj3dSource = readFileSync(new URL('../js/31-objects-3d.js', import.meta.url), 'utf8');
+  const caribSource = readFileSync(new URL('../js/34-caribbean-life.js', import.meta.url), 'utf8');
+  const ctx = createContext({
+    S: { rent: 5, d: 1, inv: [], appliances: {}, st: {}, home: {}, util: {}, water: { storage: {} }, biz: {}, camp: { flags: {} }, obj3d: {}, carib: {}, interiors: {} },
+    B: [], NP: [], AM: [], ST: [], CO: [], MOBJ: [], UBOX: [],
+    WSD: { requestBuild: () => ({ ok: false }) },
+    clamp: (v, a, b) => Math.max(a, Math.min(b, v)), BLK: false,
+    sleepHome: () => {}, washHome: () => {}, closetDlg: () => {}, stashDlg: () => {},
+    craftDlg: () => {}, fridgeDlg: () => {}, homeApplianceDlg: () => {}, utilDlg: () => {},
+    chargePhone: () => {}, remoteWork: () => {}, eduDlg: () => {}, exitFloor: () => {},
+    enterFloor: () => {}, hasWater: () => true, adv: () => {}, H: () => {}, addR: () => {},
+    buy: () => {}, p: x => x, ITEMS: {}, show: () => {}, toast: () => {}, msg: () => {},
+    news: () => {}, anm: () => {}, shout: () => {}, save: () => {},
+    console: { warn() {}, log() {} }, document: {}, window: {}, addEventListener: () => {}, setTimeout: () => {}
+  });
+  runInContext(`${floorsBlock}\n${interiorSource}\n${obj3dSource}\n${personalCareSource}\n${caribSource}\nOBJ3D.seedWorldObjects();\nPERSONAL_CARE.installHomeToilets();\nglobalThis.REPORTS = INTERIOR.auditAllFloors();\nglobalThis.FLOORS_OUT = FLOORS;`, ctx);
+
+  assert.ok(ctx.REPORTS.length >= 19, `expected at least 19 floors audited, got ${ctx.REPORTS.length}`);
+  const failed = ctx.REPORTS.filter(r => !r.ok);
+  assert.equal(failed.length, 0, `Interior rule violations found: ${JSON.stringify(failed)}`);
+
+  // Specifically verify no rogue toilets in Doña Carmen's kitchen or the Study
+  assert.equal(ctx.FLOORS_OUT.casa_carmen.st.some(it => it.k === 'toilet'), false);
+  assert.equal(ctx.FLOORS_OUT.casa_extra.st.some(it => it.k === 'toilet'), false);
+});
+
+test('commercial vitrinas and back-room doors anchor to walls and never float in the center', () => {
+  const caribSource = readFileSync(new URL('../js/34-caribbean-life.js', import.meta.url), 'utf8');
+  const bankBld = { x: 0, z: 0, w: 8, d: 6, n: 'Banco de Cero', sty: 'ciudad', int: { id: 'banco', dw: 2, st: [{ k: 'grille', n: 'Ventanilla', seller: 'Cajero', x: 0, z: -1.8, w: 2.6, d: 0.9, h: 1.1 }] } };
+  const pawnBld = { x: 20, z: 0, w: 7, d: 5, n: 'Empeño El Gato', sty: 'barrio', int: { id: 'pawn', dw: 1.8, st: [{ k: 'grille', n: 'Mostrador', seller: 'Gato', x: 20, z: -1.3, w: 2.4, d: 0.85, h: 1.0 }] } };
+  const ctx = createContext({
+    S: { d: 1, m: 100, carib: {} },
+    B: [bankBld, pawnBld], ST: [], FLOORS: {}, UBOX: [],
+    console: { warn() {}, log() {} }, document: {}, window: {}, addEventListener: () => {}, setTimeout: () => {}
+  });
+  runInContext(`${caribSource}`, ctx);
+
+  // Bank back door to Bóveda must be anchored near the back wall (z0 = -3.0), NOT front lobby (z1 = +3.0)
+  const bankDoor = bankBld.int.st.find(s => s._backDoor);
+  assert.ok(bankDoor, 'bank should have a back door to Bóveda');
+  assert.ok(bankDoor.z < -1.5, `bank vault door should be at back wall, got z=${bankDoor.z}`);
+
+  // Pawn vitrina and back door must be anchored near walls without overlapping each other or counter
+  const pawnVitrina = pawnBld.int.st.find(s => s.k === 'vitrina');
+  const pawnDoor = pawnBld.int.st.find(s => s._backDoor);
+  assert.ok(pawnVitrina, 'pawn should have a vitrina');
+  assert.ok(pawnDoor, 'pawn should have a back door');
+  assert.ok(pawnDoor.z < -0.8, `pawn back door should be at back wall, got z=${pawnDoor.z}`);
+  assert.equal(boxesOverlap(pawnVitrina, pawnDoor, 0.02), false);
+});

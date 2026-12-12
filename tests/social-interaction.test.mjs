@@ -178,3 +178,48 @@ test('chat shares only rumors the responding NPC knows',()=>{
   life.processPendingReplies();
   assert.match(thread.msgs.at(-1).text,/rumor reservado/);
 });
+
+test('deep conversation tracks promises across days, shares real news, and adapts humor to mood',()=>{
+  const dwSource=readFileSync(new URL('../js/55-dialogue-world.js',import.meta.url),'utf8');
+  const S={d:2,t:720,ev:'alza',sectors:{barrio:{st:'normal'}},inv:['empanada'],met:{},rel:{},social:{allies:[],enemies:[],partner:''},life:{inited:1,profiles:{},knowledge:{},rels:{},memories:[],posts:[],newsPortal:[{id:'art1',cat:'economia',d:2,title:'Suben los precios del colmado',summary:'Comerciantes ajustan tarifas.'}],chats:{},rumors:[],rep:{barrio:0,trabajo:0,comercio:0,amigos:0,digital:0},following:[],blocked:[]}};
+  const minds={};
+  const ctx=vm.createContext({
+    S,Math,console,NP:[],AM:[],DINFO:{barrio:{n:'Barrio Sur'}},
+    ITEMS:{empanada:{n:'Empanada',food:1}},
+    distAt:()=> 'barrio',pp:n=>[n.x||0,n.z||0],clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),save:()=>{},
+    NPC_MIND:{
+      PLACE_DIRECTORY:{comida:[{id:'rosa',n:'Colmado de Rosa',district:'barrio',cost:8}]},
+      getMind(name){return minds[name]??=({name,occupation:'residente',district:'barrio',needs:{hambre:40},knownPlaces:['rosa'],knownFacts:[],memory:[],inventory:[],dialogueHistory:{}})},
+      getPlayerAwareness:()=>({events:[]}),objectsForNeed:()=>[],recommendPlace:()=>({ok:true,placeName:'Colmado de Rosa'})
+    }
+  });
+  vm.runInContext(`${source}\n${dwSource}\nglobalThis.life=LIFE;`,ctx);
+  const npc={n:'Vecina Carmen',vis:1,L:{h:40,e:80,hp:90,social:70}};
+  ctx.life.adjustRel(npc.n,'Jugador',{aff:35,trust:25,know:30});
+  ctx.life.startDeepConversation(npc,'comida');
+
+  // Sharing real news transfers it into NPC_MIND.knownFacts
+  const shareReply=ctx.life.respondDeep(npc,'compartir','comida',false);
+  assert.match(shareReply,/Suben los precios del colmado/);
+  assert.ok(minds[npc.n].knownFacts.some(f=>f.topic==='noticia:art1'));
+
+  // Promising creates a persistent commitment remembered on a later day
+  const promiseReply=ctx.life.respondDeep(npc,'prometer','comida',false);
+  assert.match(promiseReply,/recordar tu palabra|echa.*mano/i);
+  S.d=3;
+  ctx.life.startDeepConversation(npc,'comida');
+  const nextDayOpening=ctx.life.respondDeep(npc,'informarse','comida',true);
+  assert.match(nextDayOpening,/quedamos/i);
+  const opts=ctx.life.deepOptions(npc,'comida');
+  assert.ok(opts.some(o=>o.intention==='cumplir_promesa'));
+  const trustBefore=ctx.life.relSide(npc.n,'Jugador').trust;
+  const fulfillReply=ctx.life.respondDeep(npc,'cumplir_promesa','comida',false);
+  assert.match(fulfillReply,/Cumpliste tu palabra/);
+  assert.ok(ctx.life.relSide(npc.n,'Jugador').trust>trustBefore);
+  assert.equal(ctx.life.getKnowledge(npc.n).conversation.commitments[0].status,'cumplida');
+
+  // Joking when the NPC is angry/resentful gets pushback
+  ctx.life.adjustRel(npc.n,'Jugador',{resent:30});
+  const jokeReply=ctx.life.respondDeep(npc,'bromear','comida',false);
+  assert.match(jokeReply,/no estoy para chistes/i);
+});
