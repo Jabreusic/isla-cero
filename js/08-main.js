@@ -1271,6 +1271,7 @@ for(const q of PR)if(vis(q.x,q.z)&&!blocked(q.x,q.z))L.push([q.z,()=>{const mode
 for(const it of ST)if(it.outdoor&&vis(it.x,it.z)&&!blocked(it.x,it.z))L.push([it.z+it.d/2,()=>furn(it)]);
 if(typeof CARIB!=='undefined')CARIB.drawWorldExtras(L,P,vis,blocked);
 if(typeof ANIMALIA!=='undefined')ANIMALIA.drawWorldExtras(L,P,vis,blocked);
+if(typeof FAMILY_WORLD!=='undefined')FAMILY_WORLD.drawWorldExtras(L,P,vis,blocked);
 if(typeof MP_LOCAL!=='undefined')MP_LOCAL.drawWorldPlayers(L,P,vis,blocked);
 for(const a of AM)if(a.vis&&vis(a.x,a.z)&&!hid(a))L.push([a.z,()=>{const b=P(a.x,a.z);if(b)dAM(a,b[0],b[1],b[2]*inS(a.x,a.z))}]);
 for(const v of VH)if(v!==riding&&!blocked(v.x,v.z))L.push([vehZ(v),()=>{const a=P(v.x,v.z);v.down?lying(v):v.t==='car'?(a&&dTR3(v,a[0],a[1],a[2])):drawM(v.t,v.c,v.x,v.z,v.ax||'x',v.dir,vehicleHoverLevel(v));if(a&&v.t!=='bici'&&S.vs[v.t]&&S.vs[v.t].eng<25)smokeFx(a[0],a[1]-a[2]*(v.t==='car'?1.1:.8),a[2])}]);

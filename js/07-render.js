@@ -7,6 +7,10 @@ const TS=2048,WX0=-160,WZ0=-220,WSIZE=384,PPU=TS/WSIZE,tc=document.createElement
 // Base geográfica expandida de Isla Cero (Núcleo + Regiones Oeste, Norte, Sur y Costa Este)
 tg.fillStyle='#5c7a49';tg.fillRect(0,0,TS,TS);
 tg.fillStyle='#4d7c3f';rr(-160,-112,122,74); // Valle Verde (rural, bosques y granjas)
+tg.fillStyle='#59a14f';rr(-160,-220,122,108); // Isla Mágica (Parque de Diversiones y Escuelita)
+tg.fillStyle='#fde68a';rr(-124,-186,68,52); // Plaza central festiva del Parque de Diversiones
+tg.fillStyle='#f472b6';rr(-105,-168,14,14); // Explanada Rueda de la Fortuna
+tg.fillStyle='#38bdf8';rr(-74,-150,18,16); // Patio Escuelita Infantil Estrellitas
 tg.fillStyle='#758f53';rr(-160,-38,122,76); // Lomas del Oeste (colinas residenciales)
 tg.fillStyle='#78828f';rr(-38,-220,76,108); // Parque Logístico Norte
 tg.fillStyle='#dfcfa3';rr(38,-220,50,108); // Bahía Esmeralda (malecón norte)

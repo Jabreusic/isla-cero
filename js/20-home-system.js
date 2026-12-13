@@ -66,6 +66,12 @@ const HOME_CATALOG={
   armario:{id:'armario',n:'Armario de Madera',cat:'mobiliario',price:130,w:2,d:1,powerW:0,store:'muebleria',desc:'Guarda ropa y mejora el orden'},
   escritorio:{id:'escritorio',n:'Escritorio de Trabajo',cat:'mobiliario',price:115,w:2,d:1,powerW:0,store:'muebleria',desc:'Ideal para estudio online y trabajo remoto'},
   estanteria:{id:'estanteria',n:'Estantería Doméstica',cat:'mobiliario',price:75,w:2,d:1,powerW:0,store:'muebleria',desc:'Organiza libros y objetos del hogar'},
+  cama_infantil:{id:'cama_infantil',n:'Camita de Estrellas y Nubes',cat:'mobiliario',price:110,w:2,d:2,powerW:0,store:'muebleria',restBonus:1.2,desc:'Cama infantil colorida para la habitación de tu hija'},
+  mesa_dibujo_kids:{id:'mesa_dibujo_kids',n:'Mesita de Dibujo y Colores',cat:'mobiliario',price:65,w:2,d:1,powerW:0,store:'muebleria',desc:'Mesa infantil con crayolas y pinturas'},
+  estante_peluches:{id:'estante_peluches',n:'Estante de Peluches y Juguetes',cat:'mobiliario',price:75,w:2,d:1,powerW:0,store:'muebleria',desc:'Exhibe peluches, muñecas y cuentos'},
+  alfombra_arcoiris:{id:'alfombra_arcoiris',n:'Alfombra Arcoíris de Juegos',cat:'mobiliario',price:55,w:2,d:2,powerW:0,store:'muebleria',desc:'Alfombra suave para jugar en el suelo'},
+  lampara_luna:{id:'lampara_luna',n:'Lámpara de Luna y Estrellas',cat:'iluminacion',price:45,w:1,d:1,powerW:12,store:'muebleria',needsPower:1,desc:'Luz nocturna mágica para dormir tranquila'},
+  casita_juegos:{id:'casita_juegos',n:'Carpa / Casita de Juegos Interior',cat:'entretenimiento',price:95,w:2,d:2,powerW:0,store:'muebleria',desc:'Rincón secreto de juegos dentro de su cuarto'},
 
   // Iluminación
   lampara_pie:{id:'lampara_pie',n:'Lámpara de Pie LED',cat:'iluminacion',price:42,w:1,d:1,powerW:18,store:'muebleria',needsPower:1,desc:'Iluminación cálida de bajo consumo · 18W'},
@@ -1057,6 +1063,7 @@ const HOME={
       {ic:'🏗️',lb:`Expansiones Interiores y Exteriores (${pr.expansions.length})`,sub:pr.construction?`En curso: ${HOME_EXPANSIONS[pr.construction.expId]?.n} (${pr.construction.daysDone}/${pr.construction.daysReq}d)`:'Amplía habitaciones, patio, garaje o segundo nivel',price:'Obras',fn:()=>{this.openExpansionsDlg(pid)}},
       {ic:'🧹',lb:`Limpiar vivienda (${pr.cleanliness}%)`,sub:'Restaura la higiene del hogar y mejora la comodidad diaria',price:'Limpiar',stay:1,fn:()=>this.cleanHome(pid).msg},
       ...(typeof HOME_LIFE!=='undefined'?[{ic:'🍽️',lb:`Oficios, Zafacón y Trastes (${HOME_LIFE.ensureHomeState(pid).dirtyDishes} trastes · ${HOME_LIFE.ensureHomeState(pid).trashFill}% zafacón)`,sub:'Fregar trastes, sacar zafacón, tender cama y Modo Niños',price:'Oficios',fn:()=>{HOME_LIFE.openApp('oficios',pid)}}]:[]),
+      ...(typeof FAMILY_WORLD!=='undefined'?[{ic:'🛏️',lb:'Decorar Habitación Infantil / Isla Mágica',sub:'Set de cuarto infantil, Parque Isla Mágica, Escuelita y Ropa',price:'Familia',fn:()=>{FAMILY_WORLD.openHub('cuarto')}}]:[]),
       ...(typeof PATRIMONIO!=='undefined'?[{ic:'🎉',lb:'Organizar Coro o Fiesta en esta vivienda',sub:'Invita vecinos y panas, sube afinidad y mueve la red social',price:'Eventos',fn:()=>{PATRIMONIO.openApp('fiestas',pr.dist)}}]:[]),
       {ic:'📍',lb:'Directorio Residencial',sub:'Tiendas físicas y pedidos en línea de Isla Cero',price:'Ver',fn:()=>{this.openDirectoryDlg()}}
     ];

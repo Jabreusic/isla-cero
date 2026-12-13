@@ -1185,12 +1185,14 @@ function appAjustes(allowDead){
     [isLight?'🌙 Tema del juego: oscuro':'☀️ Tema del juego: claro',()=>{setTheme(isLight?'dark':'light');appAjustes(allowDead);return ''}],
     ...(!isDead?[['📡 Comprar Paquete de Datos',()=>{dataPackDlg('CERO-TEL',true);return ''}]]:[]),
     ['❓ Ver controles y combate',()=>{show({n:'🎮 Controles · ISLA CERO',o:()=>[['← Volver a Ajustes',()=>{appAjustes(allowDead);return ''}]]},'A PIE:\n• WASD / Flechas / Joystick: Moverse\n• Shift / Correr: Correr más rápido\n• E / Enter / Botón Acción: Hablar, entrar, subir escaleras\n• F: Golpe rápido (combate) · G: Golpe fuerte · V: Bloqueo · C: Esquiva\n• M / 📱: Abrir o cerrar el Teléfono\n• Esc: Cerrar menú\n\nEN VEHÍCULO:\n• K / 🔑: Encender/apagar motor (en Neutro)\n• R / ▲ y Q / ▼: Subir/bajar marcha\n• W/S o Acelerar/Frenar · A/D o ◀ ▶ girar\n• E / Bajar: Bajarse (frena primero)');return ''}],
-    ['Borrar partida y reiniciar',()=>{S=JSON.parse(JSON.stringify(D0));save();location.reload();return ''}],
+    ...(!(typeof HOME_LIFE!=='undefined'&&HOME_LIFE.isKidsMode())?[['Borrar partida y reiniciar',()=>{S=JSON.parse(JSON.stringify(D0));save();location.reload();return ''}]]:[]),
     [isDead?'← Volver (Batería 0%)':'← Pantalla de Inicio',()=>{if(isDead)phoneDeadScreen();else menu('home');return ''}]
   ]},body,html)}
 function rememberPhoneApp(id){const tile=Array.from(document.querySelectorAll('.app-ic')).find(el=>el.dataset.app===id),old=phoneRecentApps.find(app=>app.id===id);let app=old;if(tile){const icon=tile.querySelector('i'),label=tile.querySelector('.app-label');app={id:id,icon:icon?icon.textContent:'◉',label:label?label.textContent:id,color:icon?icon.style.background:'#334155'}}if(app)phoneRecentApps=[app,...phoneRecentApps.filter(item=>item.id!==id)].slice(0,6)}
 function openApp(id){if(id==='cfg')return appAjustes(true);if(S.phone.bat<=0){phoneDeadScreen();return}if(drainBat(1)<=0){phoneDeadScreen();return}
-  if(id!=='inv'&&id!=='appstore'&&!isAppInstalled(id)){const meta=PHONE_APP_STORE_CATALOG.find(a=>a.id===id);toast(`🛍️ Descarga «${meta?meta.name:id}» primero en Cero App Store.`);return appStoreDlg()}
+  const kidsSafeIds=['mp','familia','animalia','map','radio','eats','inv'];
+  const inKids=typeof HOME_LIFE!=='undefined'&&HOME_LIFE.isKidsMode();
+  if(id!=='inv'&&id!=='appstore'&&!(inKids&&kidsSafeIds.includes(id))&&!isAppInstalled(id)){const meta=PHONE_APP_STORE_CATALOG.find(a=>a.id===id);toast(`🛍️ Descarga «${meta?meta.name:id}» primero en Cero App Store.`);return appStoreDlg()}
   const previous=capturePhoneView(),fromPhone=!!(cur&&cur.phone);if(id!=='net')phoneInternetCache.clear();if(previous)phoneHistory.push(previous);rememberPhoneApp(id);if(fromPhone)phoneFlowDepth++;
   try{
     if(id==='appstore')return appStoreDlg();
@@ -1573,10 +1575,16 @@ function menu(tab){if(S.phone&&S.phone.bat<=0&&tab!=='force'){phoneDeadScreen();
       ['miCamino','🌿','Mi Camino','#0d9488',''],
       ['animalia','🐾','Animalia','#d97706',typeof ANIMALIA!=='undefined'?ANIMALIA.badgeCount():''],
       ['gente','🤝','Facciones','#db2777',''],
+      ['patrimonio','👑','Legado','#d97706',''],
+      ['familia','🏡','Familia','#ec4899',''],
       ['radio','📻','Radio','#9333ea',''],
       ['cfg','⚙️','Ajustes','#334155',S.phone.bat<20?'!':'']
     ];
-    const apps=allApps.filter(([id])=>installed.includes(id));
+    const inKidsMode=typeof HOME_LIFE!=='undefined'&&HOME_LIFE.isKidsMode();
+    const kidsAllowed=new Set(['mp','familia','animalia','map','radio','eats']);
+    const apps=inKidsMode
+      ? allApps.filter(([id])=>kidsAllowed.has(id))
+      : allApps.filter(([id])=>installed.includes(id));
     const hour=Math.floor(S.t/60),minute=Math.floor(S.t%60);
     const html=`<div class="ph-home"><div class="ph-wallpaper"><div class="ph-greeting">ISLA CERO <span>· CERO-TEL</span></div><div class="ph-time">${String(hour).padStart(2,'0')}:${String(minute).padStart(2,'0')}</div><div class="ph-date">${dayN()} · Día ${S.d}</div><div class="ph-widget"><span>✦ Tu día en la isla</span><strong>${S.task?esc(S.task.t):unr?`${unr} mensaje${unr===1?'':'s'} sin leer`:'Explora la ciudad a tu ritmo'}</strong><small>${S.task?'Encargo activo':unr?'Abre Mensajes para leerlos':`${Math.round(S.phone.bat)}% batería · ${Math.round(S.phone.data)} MB disponibles`}</small></div></div><div class="ph-apps-title">Aplicaciones</div><div class="app-grid">`
       +apps.map(([id,ic,lb,col,bdg])=>`<button class="app-ic" type="button" data-app="${id}" onclick="openApp('${id}')" aria-label="${esc(lb)}"><span class="app-icon"><i style="background:${col}">${ic}</i>${bdg?`<span class="app-bdg">${esc(bdg)}</span>`:''}</span><span class="app-label">${esc(lb)}</span></button>`).join('')

@@ -182,6 +182,26 @@ test('sendCash supports bank and combined auto funding, and sendItem supports an
   const myId = ctx.MP_LOCAL.getState().myId;
   ctx.MP_LOCAL.handleMessage({ type: 'gift_item', fromId: 'p_alex', fromName: 'Alex', toId: myId, itemId: 'agua', qty: 3 });
   assert.equal(ctx.S.inv.filter(x => x === 'agua').length, 3);
+
+  // Receive host_summon -> teleports player next to Host freely
+  ctx.MP_LOCAL.handleMessage({ type: 'host_summon', fromId: 'p_alex', fromName: 'Papá', toId: myId, x: 40, z: -20, floorId: null });
+  assert.ok(Math.hypot(ctx.pl.x - 40, ctx.pl.z - (-20)) < 2.2);
+
+  // Physical care is rejected when remote player is far away
+  ctx.MP_LOCAL.applyRemoteSnapshot({ id: 'p_far', name: 'Camila', x: 80, z: 80, floorId: null });
+  const farRes = ctx.MP_LOCAL.careForPlayer('p_far', 'bath');
+  assert.match(farRes, /Acércate más/i);
+  assert.equal(ctx.MP_LOCAL.isHoldingHand('p_far'), false);
+
+  // Physical care + hold_hand works when near, and release_hand works anytime
+  ctx.MP_LOCAL.applyRemoteSnapshot({ id: 'p_near', name: 'Camila', x: ctx.pl.x + 1, z: ctx.pl.z + 1, floorId: null });
+  const holdRes = ctx.MP_LOCAL.careForPlayer('p_near', 'hold_hand');
+  assert.match(holdRes, /Agarraste de la mano/i);
+  assert.equal(ctx.MP_LOCAL.isHoldingHand('p_near'), true);
+
+  const relRes = ctx.MP_LOCAL.careForPlayer('p_near', 'release_hand');
+  assert.match(relRes, /Soltaste la mano/i);
+  assert.equal(ctx.MP_LOCAL.isHoldingHand('p_near'), false);
 });
 
 test('trash bin bottle recycling pays realistic amount ($1-$2) and enforces cooldown', () => {

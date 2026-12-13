@@ -249,10 +249,12 @@ var HOME_LIFE = (() => {
     }
   }
 
-  function releaseFollow() {
+  function releaseFollow(force) {
     const hl = ensure();
-    if (hl.followParentId) {
+    if (hl.handHeld && !force) return false;
+    if (hl.followParentId || hl.handHeld) {
       hl.followParentId = '';
+      hl.handHeld = false;
       return true;
     }
     return false;
@@ -588,6 +590,60 @@ var HOME_LIFE = (() => {
   }
 
   // Ayudas recibidas desde el papá/mamá en Multijugador (bañar, dar de comer, dormir, curar, abrazar, llevar de la mano)
+  // Diversión enviada por el Host adulto (fiesta de burbujas, helado, sorpresa, carrera)
+  function onHostFun(packet) {
+    const hl = ensure();
+    if (!packet || !packet.kind) return { ok: false };
+    const parent = packet.fromName || hl.parentName || 'Papá';
+    const kind = packet.kind;
+    let msg = '';
+    let voice = '';
+
+    if (kind === 'confetti_party') {
+      hl.stars += 2;
+      if (typeof S !== 'undefined' && Number.isFinite(S.e)) S.e = Math.min(100, S.e + 18);
+      if (typeof anm === 'function' && typeof pl !== 'undefined') anm(pl, 'dance', 2.8);
+      msg = `🎈✨ ¡Fiesta de burbujas y baile con ${parent}! (+2 ⭐)`;
+      voice = `¡Fiesta y baile con ${parent}!`;
+    } else if (kind === 'give_treat') {
+      if (typeof S !== 'undefined') {
+        S.h = Math.min(100, (Number(S.h) || 60) + 35);
+        S.thirst = Math.min(100, (Number(S.thirst) || 60) + 30);
+      }
+      if (typeof anm === 'function' && typeof pl !== 'undefined') anm(pl, 'eat', 1.8);
+      msg = `🍦 ¡${parent} te regaló un helado tropical delicioso!`;
+      voice = `¡Qué rico! ${parent} te regaló un helado`;
+    } else if (kind === 'give_surprise') {
+      hl.stars += 3;
+      const unowned = KIDS_TOYS.find(t => !hl.toysOwned.includes(t.id));
+      if (unowned) {
+        hl.toysOwned.push(unowned.id);
+        msg = `🎁✨ ¡Sorpresa de ${parent}! Te regaló: ${unowned.ic} ${unowned.n} (+3 ⭐)`;
+        voice = `¡Sorpresa! ${parent} te regaló un juguete nuevo`;
+      } else {
+        if (typeof S !== 'undefined') S.m = (Number(S.m) || 0) + 10;
+        if (typeof syncCashState === 'function') syncCashState();
+        msg = `🎁✨ ¡Sorpresa dorada de ${parent}! +${fmt(10)} y +3 ⭐`;
+        voice = `¡Sorpresa mágica de ${parent}!`;
+      }
+      if (typeof anm === 'function' && typeof pl !== 'undefined') anm(pl, 'cheer', 2.0);
+    } else if (kind === 'mini_race') {
+      if (typeof S !== 'undefined' && Number.isFinite(packet.x) && Number.isFinite(packet.z)) {
+        S.task = { k: 'guide', t: `🏁 ¡Corre hasta ${parent}!`, destN: parent, x: packet.x, z: packet.z, pay: 0 };
+      }
+      if (typeof anm === 'function' && typeof pl !== 'undefined') anm(pl, 'wave', 1.8);
+      msg = `🏁 ¡Carrera! ¡Corre siguiendo la flecha hasta ${parent}!`;
+      voice = `¡Carrera! Corre hasta ${parent}`;
+    } else {
+      return { ok: false };
+    }
+
+    if (typeof toast === 'function') toast(msg);
+    if (voice) speakKid(voice);
+    if (typeof save === 'function') save();
+    return { ok: true, kind, msg };
+  }
+
   function onParentCare(packet) {
     const hl = ensure();
     if (!packet || !packet.action) return { ok: false, msg: 'Acción inválida.' };
@@ -622,13 +678,25 @@ var HOME_LIFE = (() => {
       if (typeof anm === 'function' && typeof pl !== 'undefined') anm(pl, 'wave', 1.8);
       msg = `🤗 ¡${parent} te dio un abrazo gigante! (+1 ⭐)`;
       voice = `¡Un abrazo grande de ${parent}!`;
+    } else if (act === 'hold_hand') {
+      hl.followParentId = packet.fromId || '';
+      hl.handHeld = true;
+      msg = `🤝 ¡${parent} te agarró de la mano!`;
+      voice = `¡Vamos de la mano con ${parent}!`;
+    } else if (act === 'release_hand') {
+      hl.followParentId = '';
+      hl.handHeld = false;
+      msg = `👋 ${parent} te soltó la mano. ¡Ya puedes caminar solita!`;
+      voice = 'Ya puedes caminar libremente';
     } else if (act === 'follow_toggle') {
       if (hl.followParentId && hl.followParentId === packet.fromId) {
         hl.followParentId = '';
+        hl.handHeld = false;
         msg = `👋 Ya puedes caminar libremente.`;
         voice = 'Ahora puedes caminar solita';
       } else {
         hl.followParentId = packet.fromId || '';
+        hl.handHeld = true;
         msg = `🤝 ¡Vas de la mano con ${parent}!`;
         voice = `¡Vamos de la mano con ${parent}!`;
       }
@@ -828,6 +896,15 @@ var HOME_LIFE = (() => {
           fn: () => doKidsActivity(act.id).msg
         });
       });
+      if (typeof FAMILY_WORLD !== 'undefined') {
+        actions.unshift({
+          ic: '🎡',
+          lb: 'Parque Isla Mágica, Escuelita, Playa y Ropa',
+          sub: 'Rueda de la fortuna, carrusel, escuelita, playa y ropita',
+          price: 'Abrir',
+          fn: () => { FAMILY_WORLD.openHub('parque'); return ''; }
+        });
+      }
     } else if (tab === 'juguetes') {
       bodyHtml = `<div class="card"><h4><span>🧸 Tienda de Juguetes</span><span>${hl.toysOwned.length}/${KIDS_TOYS.length} tuyos</span></h4><div style="font-size:11px;color:var(--mut)">Usa la mesada que ganas ayudando en casa para comprar juguetes y coleccionarlos.</div></div>`;
       KIDS_TOYS.forEach(t => {
@@ -905,6 +982,7 @@ var HOME_LIFE = (() => {
     doChore,
     onRemoteChoreDone,
     onParentCare,
+    onHostFun,
     kidsQuickAction,
     payPendingReward,
     doKidsActivity,

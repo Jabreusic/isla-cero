@@ -330,6 +330,31 @@ var MP_LOCAL = (function () {
         if (typeof toast === 'function' && rKids && rKids.msg) toast(rKids.msg);
         broadcast({ type: 'state', player: buildLocalSnapshot() });
       }
+    } else if (packet.type === 'host_summon' && packet.toId === _myId) {
+      if (typeof HOME_LIFE !== 'undefined' && typeof HOME_LIFE.releaseFollow === 'function') HOME_LIFE.releaseFollow(true);
+      if (typeof riding !== 'undefined' && riding && typeof dismount2 === 'function') dismount2();
+      if (packet.floorId && typeof enterFloor === 'function') enterFloor(packet.floorId);
+      else if (!packet.floorId && typeof upFloor !== 'undefined' && upFloor && typeof exitFloor === 'function') exitFloor();
+      if (typeof pl !== 'undefined' && pl && Number.isFinite(packet.x) && Number.isFinite(packet.z)) {
+        pl.x = packet.x + 1.3;
+        pl.z = packet.z + 0.7;
+      }
+      if (typeof anm === 'function' && typeof pl !== 'undefined') anm(pl, 'wave', 1.6);
+      if (typeof toast === 'function') toast(`✨ ¡${packet.fromName || 'Papá'} te trajo a su lado!`);
+      if (typeof HOME_LIFE !== 'undefined' && typeof HOME_LIFE.speakKid === 'function') HOME_LIFE.speakKid(`¡Llegaste con ${packet.fromName || 'papá'}!`);
+    } else if (packet.type === 'host_board_vehicle' && packet.toId === _myId && packet.fromId) {
+      var bRes = boardPassenger(packet.fromId);
+      if (typeof toast === 'function') toast(`🚗 ${bRes}`);
+      if (typeof HOME_LIFE !== 'undefined' && typeof HOME_LIFE.speakKid === 'function') HOME_LIFE.speakKid('¡A pasear en carro con papá!');
+    } else if (packet.type === 'host_fun' && packet.toId === _myId) {
+      if (typeof HOME_LIFE !== 'undefined' && typeof HOME_LIFE.onHostFun === 'function') {
+        HOME_LIFE.onHostFun(packet);
+      }
+    } else if (packet.type === 'family_event' && packet.toId === _myId) {
+      if (typeof FAMILY_WORLD !== 'undefined' && typeof FAMILY_WORLD.onRemoteFamilyEvent === 'function') {
+        FAMILY_WORLD.onRemoteFamilyEvent(packet);
+        if (packet.eventKind === 'gift_outfit') broadcast({ type: 'state', player: buildLocalSnapshot() });
+      }
     }
   }
 
@@ -652,6 +677,119 @@ var MP_LOCAL = (function () {
     return '';
   }
 
+  function sendFamilyEvent(targetId, eventKind, payload) {
+    var r = _remotes[targetId];
+    if (!r) return false;
+    var myName = (typeof S !== 'undefined' && S.playerName) ? S.playerName : 'Papá';
+    broadcast(Object.assign({
+      type: 'family_event',
+      fromId: _myId,
+      fromName: myName,
+      toId: targetId,
+      eventKind: eventKind
+    }, payload || {}));
+    return true;
+  }
+
+  function isAdultHost() {
+    return _role === 'host' && !(typeof HOME_LIFE !== 'undefined' && typeof HOME_LIFE.isKidsMode === 'function' && HOME_LIFE.isKidsMode());
+  }
+
+  function summonPlayer(targetId) {
+    if (!isAdultHost()) return '🔒 Solo el anfitrión adulto (Host) puede traer jugadores hasta su ubicación.';
+    var r = _remotes[targetId];
+    if (!r) return 'Jugador no conectado.';
+    var pObj = typeof pl !== 'undefined' && pl ? pl : { x: 0, z: 0 };
+    var myName = (typeof S !== 'undefined' && S.playerName) ? S.playerName : 'Papá';
+    var floorId = (typeof upFloor !== 'undefined' && upFloor) ? upFloor.id : null;
+    broadcast({
+      type: 'host_summon',
+      fromId: _myId,
+      fromName: myName,
+      toId: targetId,
+      x: pObj.x,
+      z: pObj.z,
+      floorId: floorId
+    });
+    return `🧲 Trajiste a ${r.name} hasta aquí.`;
+  }
+
+  function bringIntoVehicle(targetId) {
+    if (!isAdultHost()) return '🔒 Solo el anfitrión adulto (Host) puede subir pasajeros directamente.';
+    var r = _remotes[targetId];
+    if (!r) return 'Jugador no conectado.';
+    if (typeof riding === 'undefined' || !riding || (riding.t !== 'car' && riding.t !== 'moto')) {
+      return 'Primero súbete a tu carro o moto para subirla contigo.';
+    }
+    var myName = (typeof S !== 'undefined' && S.playerName) ? S.playerName : 'Papá';
+    broadcast({ type: 'host_board_vehicle', fromId: _myId, fromName: myName, toId: targetId });
+    return `🚗 Subiste a ${r.name} a tu ${riding.t === 'car' ? 'carro' : 'moto'} contigo.`;
+  }
+
+  function hostFunAction(targetId, kind) {
+    if (!isAdultHost()) return '🔒 Solo el anfitrión adulto (Host) puede activar juegos de diversión.';
+    var r = _remotes[targetId];
+    if (!r) return 'Jugador no conectado.';
+    var labels = {
+      confetti_party: '🎈 ¡Fiesta de burbujas y baile iniciada',
+      give_treat: '🍦 Le regalaste un helado tropical',
+      give_surprise: '🎁 Le enviaste una sorpresa mágica',
+      mini_race: '🏁 ¡Lanzaste una carrera hacia ti'
+    };
+    if (!labels[kind]) return 'Acción no válida.';
+    var pObj = typeof pl !== 'undefined' && pl ? pl : { x: 0, z: 0 };
+    var myName = (typeof S !== 'undefined' && S.playerName) ? S.playerName : 'Papá';
+    if (kind === 'confetti_party' && typeof anm === 'function' && typeof pl !== 'undefined') anm(pl, 'dance', 2.8);
+    broadcast({
+      type: 'host_fun',
+      fromId: _myId,
+      fromName: myName,
+      toId: targetId,
+      kind: kind,
+      x: pObj.x,
+      z: pObj.z
+    });
+    return `${labels[kind]} con ${r.name}!`;
+  }
+
+  function openHostFunDlg(targetId, notice) {
+    var r = _remotes[targetId];
+    if (!r || typeof show !== 'function') return 'Jugador no conectado.';
+    var escFn = typeof esc === 'function' ? esc : function (s) { return String(s); };
+    var funOpts = [
+      ['summon', '🧲', `Traer a ${r.name} hasta aquí`, 'La teletransporta a tu lado al instante (libre para caminar)'],
+      ['vehicle', '🚗', `Subir a ${r.name} a mi vehículo`, 'Si estás en carro o moto, la sube de pasajera contigo'],
+      ['confetti_party', '🎈', 'Fiesta de Burbujas y Baile', 'Ambos bailan juntos y ella gana +2 ⭐ y energía'],
+      ['give_treat', '🍦', 'Regalarle un Helado Tropical', 'Helado al instante (+35 hambre y +30 sed)'],
+      ['give_surprise', '🎁', 'Darle una Sorpresa / Juguete', 'Le regala un juguete nuevo (o mesada) +3 ⭐'],
+      ['mini_race', '🏁', 'Jugar a la Carrera hasta Papá', 'Le marca una flecha divertida para correr hasta ti'],
+      ...(typeof FAMILY_WORLD !== 'undefined' ? [
+        ['fw_ropa', '👗', `Comprarle Ropa Infantil a ${r.name}`, 'Elige un vestidito o traje y se le pone al instante'],
+        ['fw_escuela', '🏫', `Apuntar a ${r.name} en la Escuelita`, 'Inscripción y clases en Isla Mágica'],
+        ['fw_playa', '🏖️', `Bañarse y jugar en la Playa con ${r.name}`, 'Chapotear en el mar y hacer castillos de arena']
+      ] : [])
+    ];
+    var html = `<div class="storefront"><div class="store-hero"><small>PANEL DE HOST ADULTO · DIVERSIÓN EN FAMILIA</small><strong>🎉 Jugar con ${escFn(r.name)}</strong><span>Tráela a tu lado, súbela a tu carro o armen una fiesta en Isla Cero.</span>${notice ? `<div class="store-notice" role="status">${escFn(notice)}</div>` : ''}</div>`
+      + `<div class="store-list">${funOpts.map(function (f) { return `<div class="store-entry"><button type="button" class="store-product" data-mp-fun="${f[0]}"><span class="store-icon">${f[1]}</span><span class="store-copy"><strong>${escFn(f[2])}</strong><small>${escFn(f[3])}</small></span><span class="store-price">¡Ya!</span></button></div>`; }).join('')}</div>`
+      + `<button type="button" class="store-back" data-mp-fun-back>← Volver</button></div>`;
+    show({ n: `🎉 Diversión · ${r.name}`, phone: 1, o: function () { return []; } }, `Opciones de diversión del Host para ${r.name}.`, html);
+    if (typeof document === 'undefined') return '';
+    document.querySelectorAll('#dv [data-mp-fun]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var k = btn.dataset.mpFun;
+        if (k === 'fw_ropa' && typeof FAMILY_WORLD !== 'undefined') { FAMILY_WORLD.openHub('ropa', targetId); return; }
+        if (k === 'fw_escuela' && typeof FAMILY_WORLD !== 'undefined') { FAMILY_WORLD.openHub('escuela', targetId); return; }
+        if (k === 'fw_playa' && typeof FAMILY_WORLD !== 'undefined') { FAMILY_WORLD.openHub('playa', targetId); return; }
+        var res = k === 'summon' ? summonPlayer(targetId) : k === 'vehicle' ? bringIntoVehicle(targetId) : hostFunAction(targetId, k);
+        if (typeof toast === 'function') toast(res);
+        openHostFunDlg(targetId, res);
+      });
+    });
+    var back = document.querySelector('#dv [data-mp-fun-back]');
+    if (back) back.addEventListener('click', function () { openApp(); });
+    return '';
+  }
+
   function hostSetKidsMode(targetId, enabled, kidGender) {
     if (_role !== 'host') return '🔒 Solo el anfitrión (Host) de la sala puede asignar el Modo Niños.';
     var r = _remotes[targetId];
@@ -671,6 +809,19 @@ var MP_LOCAL = (function () {
       : `👤 Desactivaste Modo Niños para ${r.name}.`;
   }
 
+  var _holdingHands = {};
+
+  function isPhysicallyNear(r, maxDist) {
+    if (!r || typeof pl === 'undefined' || !pl) return false;
+    var curFloorId = (typeof upFloor !== 'undefined' && upFloor) ? upFloor.id : null;
+    if ((r.floorId || null) !== curFloorId) return false;
+    return Math.hypot((r.rx || 0) - pl.x, (r.rz || 0) - pl.z) <= (maxDist || 4.5);
+  }
+
+  function isHoldingHand(targetId) {
+    return !!_holdingHands[targetId];
+  }
+
   function careForPlayer(targetId, action) {
     var r = _remotes[targetId];
     if (!r) return 'Jugador no conectado.';
@@ -680,11 +831,24 @@ var MP_LOCAL = (function () {
       sleep: '😴 Acostaste a descansar',
       heal: '🩹 Curaste y cuidaste',
       hug: '🤗 Le diste un abrazo gigante',
+      hold_hand: '🤝 Agarraste de la mano',
+      release_hand: '👋 Soltaste la mano',
       follow_toggle: '🤝 Cambiaste modo «ir de la mano»'
     };
     if (!labels[action]) return 'Acción de cuidado no válida.';
+    var needsPhysical = action !== 'release_hand';
+    if (needsPhysical && !isPhysicallyNear(r, 4.5)) {
+      var d = (typeof pl !== 'undefined' && pl) ? Math.round(Math.hypot((r.rx || 0) - pl.x, (r.rz || 0) - pl.z)) : 0;
+      return `📍 Acércate más a ${r.name} (${d}m) para poder hacer esta acción física.`;
+    }
+    if (action === 'hold_hand') _holdingHands[targetId] = true;
+    else if (action === 'release_hand') delete _holdingHands[targetId];
+    else if (action === 'follow_toggle') {
+      if (_holdingHands[targetId]) { delete _holdingHands[targetId]; action = 'release_hand'; }
+      else { _holdingHands[targetId] = true; action = 'hold_hand'; }
+    }
     var myName = (typeof S !== 'undefined' && S.playerName) ? S.playerName : 'Papá';
-    if (typeof anm === 'function' && typeof pl !== 'undefined') anm(pl, action === 'hug' ? 'wave' : 'give', 1.4);
+    if (typeof anm === 'function' && typeof pl !== 'undefined') anm(pl, action === 'hug' || action === 'release_hand' ? 'wave' : 'give', 1.4);
     broadcast({ type: 'parent_care', fromId: _myId, fromName: myName, toId: targetId, action: action });
     return `${labels[action]} a ${r.name}.`;
   }
@@ -693,16 +857,30 @@ var MP_LOCAL = (function () {
     var r = _remotes[targetId];
     if (!r || typeof show !== 'function') return 'Jugador no conectado.';
     var escFn = typeof esc === 'function' ? esc : function (s) { return String(s); };
-    var careOpts = [
-      ['feed', '🍽️', 'Darle de comer y beber', 'Llena su hambre y sed al 100%'],
-      ['bath', '🛁', 'Bañarla con burbujas', 'Restaura su higiene al 100%'],
-      ['sleep', '😴', 'Acostarla a descansar', 'Llena su energía al 100%'],
-      ['heal', '🩹', 'Curarla y cuidarla', 'Restaura su salud al 100%'],
-      ['hug', '🤗', 'Darle un abrazo gigante', 'Sube su energía y le regala +1 ⭐'],
-      ['follow_toggle', '🤝', 'Ir de la mano (que me siga)', 'Activa o desactiva seguir automáticamente a papá']
-    ];
-    var html = `<div class="storefront"><div class="store-hero"><small>MULTIJUGADOR · CUIDADO FAMILIAR</small><strong>❤️ Cuidar a ${escFn(r.name)}</strong><span>Ayúdala a comer, bañarse, descansar o caminar contigo de la mano.</span>${notice ? `<div class="store-notice" role="status">${escFn(notice)}</div>` : ''}</div>`
-      + `<div class="store-list">${careOpts.map(function (c) { return `<div class="store-entry"><button type="button" class="store-product" data-mp-care="${c[0]}"><span class="store-icon">${c[1]}</span><span class="store-copy"><strong>${escFn(c[2])}</strong><small>${escFn(c[3])}</small></span><span class="store-price">Ayudar</span></button></div>`; }).join('')}</div>`
+    var near = isPhysicallyNear(r, 4.5);
+    var holding = isHoldingHand(targetId);
+    var dist = (typeof pl !== 'undefined' && pl) ? Math.round(Math.hypot((r.rx || 0) - pl.x, (r.rz || 0) - pl.z)) : 0;
+    var careOpts = [];
+    if (holding) {
+      careOpts.push(['release_hand', '👋', `Soltar la mano de ${r.name}`, 'Deja que camine libremente por su cuenta']);
+    } else if (near) {
+      careOpts.push(['hold_hand', '🤝', `Agarrar la mano de ${r.name}`, 'Caminará a tu lado hasta que tú la sueltes']);
+    }
+    if (near) {
+      careOpts.push(
+        ['feed', '🍽️', 'Darle de comer y beber', 'Llena su hambre y sed al 100%'],
+        ['bath', '🛁', 'Bañarla con burbujas', 'Restaura su higiene al 100%'],
+        ['sleep', '😴', 'Acostarla a descansar', 'Llena su energía al 100%'],
+        ['heal', '🩹', 'Curarla y cuidarla', 'Restaura su salud al 100%'],
+        ['hug', '🤗', 'Darle un abrazo gigante', 'Sube su energía y le regala +1 ⭐']
+      );
+    }
+    var farHtml = !near
+      ? `<div class="card" style="font-size:12px">📍 <b>${escFn(r.name)} está lejos (${dist}m${(r.floorId || null) !== ((typeof upFloor !== 'undefined' && upFloor) ? upFloor.id : null) ? ' · otro piso' : ''}).</b><div style="font-size:11px;color:var(--mut);margin-top:4px">Las opciones de cuidado físico (dar de comer, bañar, dormir, abrazar, agarrar la mano) solo están disponibles cuando estás a su lado.</div></div>`
+      : '';
+    var html = `<div class="storefront"><div class="store-hero"><small>MULTIJUGADOR · CUIDADO FAMILIAR</small><strong>❤️ Cuidar a ${escFn(r.name)}</strong><span>${near ? 'Estás a su lado: puedes ayudarla o agarrarle la mano.' : 'Acércate o tráela aquí para las ayudas físicas.'}</span>${notice ? `<div class="store-notice" role="status">${escFn(notice)}</div>` : ''}</div>${farHtml}`
+      + (careOpts.length ? `<div class="store-list">${careOpts.map(function (c) { return `<div class="store-entry"><button type="button" class="store-product" data-mp-care="${c[0]}"><span class="store-icon">${c[1]}</span><span class="store-copy"><strong>${escFn(c[2])}</strong><small>${escFn(c[3])}</small></span><span class="store-price">${c[0] === 'release_hand' ? 'Soltar' : c[0] === 'hold_hand' ? 'Agarrar' : 'Ayudar'}</span></button></div>`; }).join('')}</div>` : '')
+      + (!near && isAdultHost() ? `<button type="button" class="store-back" style="background:#0284c7;border-color:#38bdf8" data-mp-care-summon>🧲 Traer a ${escFn(r.name)} aquí ahora</button>` : '')
       + `<button type="button" class="store-back" data-mp-care-back>← Volver</button></div>`;
     show({ n: `❤️ Cuidar a ${r.name}`, phone: 1, o: function () { return []; } }, `Ayudas de cuidado familiar para ${r.name}.`, html);
     if (typeof document === 'undefined') return '';
@@ -712,6 +890,12 @@ var MP_LOCAL = (function () {
         if (typeof toast === 'function') toast(res);
         openParentCareDlg(targetId, res);
       });
+    });
+    var sumBtn = document.querySelector('#dv [data-mp-care-summon]');
+    if (sumBtn) sumBtn.addEventListener('click', function () {
+      var res = summonPlayer(targetId);
+      if (typeof toast === 'function') toast(res);
+      openParentCareDlg(targetId, res);
     });
     var back = document.querySelector('#dv [data-mp-care-back]');
     if (back) back.addEventListener('click', function () { openApp(); });
@@ -735,7 +919,7 @@ var MP_LOCAL = (function () {
   function teleportToPlayer(targetId) {
     var r = _remotes[targetId];
     if (!r || typeof pl === 'undefined' || !pl) return 'Jugador no encontrado.';
-    if (typeof HOME_LIFE !== 'undefined' && typeof HOME_LIFE.releaseFollow === 'function') HOME_LIFE.releaseFollow();
+    if (typeof HOME_LIFE !== 'undefined' && typeof HOME_LIFE.releaseFollow === 'function') HOME_LIFE.releaseFollow(true);
     if (typeof riding !== 'undefined' && riding && typeof dismount2 === 'function') dismount2();
     if (r.floorId && typeof enterFloor === 'function') {
       enterFloor(r.floorId);
@@ -969,14 +1153,20 @@ var MP_LOCAL = (function () {
           ['💃 Bailar juntos', function () { return sendChat('¡A bailar! 💃', 'dance'); }],
           ['💵 Dar dinero (Efectivo / Banco)', function () { return openGiveCashDlg(r.id, 'auto'); }],
           ...(invLen ? [[`🎁 Dar objeto de mochila (${invLen})`, function () { return openGiveItemDlg(r.id); }]] : []),
-          [`❤️ Cuidar a ${r.name} (Comer/Bañar/Seguir)`, function () { return openParentCareDlg(r.id); }, 'pri'],
-          ...(_role === 'host'
-            ? (r.kidsMode
-              ? [[`👤 Quitar Modo Niños a ${r.name}`, function () { return hostSetKidsMode(r.id, false); }]]
-              : [
-                  [`👧 Poner Modo Niña a ${r.name}`, function () { return hostSetKidsMode(r.id, true, 'female'); }],
-                  [`👦 Poner Modo Niño a ${r.name}`, function () { return hostSetKidsMode(r.id, true, 'male'); }]
-                ])
+          ...(isHoldingHand(r.id)
+            ? [[`👋 Soltar la mano de ${r.name}`, function () { return careForPlayer(r.id, 'release_hand'); }, 'pri']]
+            : (isPhysicallyNear(r, 4.5) ? [[`🤝 Agarrar la mano de ${r.name}`, function () { return careForPlayer(r.id, 'hold_hand'); }, 'pri']] : [])),
+          ...(isPhysicallyNear(r, 4.5) ? [[`❤️ Cuidar a ${r.name} (Comer/Bañar/Dormir)`, function () { return openParentCareDlg(r.id); }]] : []),
+          ...(isAdultHost()
+            ? [
+                [`🎉 Jugar con ${r.name} (Traer/Helado/Fiesta)`, function () { return openHostFunDlg(r.id); }, 'pri'],
+                ...(r.kidsMode
+                  ? [[`👤 Quitar Modo Niños a ${r.name}`, function () { return hostSetKidsMode(r.id, false); }]]
+                  : [
+                      [`👧 Poner Modo Niña a ${r.name}`, function () { return hostSetKidsMode(r.id, true, 'female'); }],
+                      [`👦 Poner Modo Niño a ${r.name}`, function () { return hostSetKidsMode(r.id, true, 'male'); }]
+                    ])
+              ]
             : []),
           ['💬 Escribir mensaje', function () {
             var txt = typeof prompt === 'function' ? prompt(`Mensaje para ${r.name}:`, '') : '';
@@ -1141,11 +1331,38 @@ var MP_LOCAL = (function () {
           openGiveItemDlg(r.id);
           return '';
         }]);
-        ops.push([`❤️ Cuidar a ${r.name} (Comer, Bañar, Dormir, Seguir)`, function () {
-          openParentCareDlg(r.id);
-          return '';
-        }]);
-        if (_role === 'host') {
+        if (isHoldingHand(r.id)) {
+          ops.push([`👋 Soltar la mano de ${r.name}`, function () {
+            var msg = careForPlayer(r.id, 'release_hand');
+            if (typeof toast === 'function') toast(msg);
+            openApp();
+            return '';
+          }]);
+        } else if (isPhysicallyNear(r, 4.5)) {
+          ops.push([`🤝 Agarrar la mano de ${r.name}`, function () {
+            var msg = careForPlayer(r.id, 'hold_hand');
+            if (typeof toast === 'function') toast(msg);
+            openApp();
+            return '';
+          }]);
+        }
+        if (isPhysicallyNear(r, 4.5) || isHoldingHand(r.id)) {
+          ops.push([`❤️ Cuidar a ${r.name} (Comer, Bañar, Dormir)`, function () {
+            openParentCareDlg(r.id);
+            return '';
+          }]);
+        }
+        if (isAdultHost()) {
+          ops.push([`🧲 Traer a ${r.name} hasta aquí`, function () {
+            var msg = summonPlayer(r.id);
+            if (typeof toast === 'function') toast(msg);
+            if (typeof closeDlg === 'function') closeDlg();
+            return '';
+          }]);
+          ops.push([`🎉 Jugar y divertirse con ${r.name} (Helado, Fiesta, Carro, Carrera)`, function () {
+            openHostFunDlg(r.id);
+            return '';
+          }]);
           if (r.kidsMode) {
             ops.push([`👤 Quitar Modo Niños a ${r.name}`, function () {
               var msg = hostSetKidsMode(r.id, false);
@@ -1206,8 +1423,15 @@ var MP_LOCAL = (function () {
     sendChat: sendChat,
     sendCash: sendCash,
     sendItem: sendItem,
+    sendFamilyEvent: sendFamilyEvent,
     careForPlayer: careForPlayer,
+    isHoldingHand: isHoldingHand,
+    isPhysicallyNear: isPhysicallyNear,
     hostSetKidsMode: hostSetKidsMode,
+    summonPlayer: summonPlayer,
+    bringIntoVehicle: bringIntoVehicle,
+    hostFunAction: hostFunAction,
+    openHostFunDlg: openHostFunDlg,
     openParentCareDlg: openParentCareDlg,
     notifyChoreDone: notifyChoreDone,
     openGiveCashDlg: openGiveCashDlg,

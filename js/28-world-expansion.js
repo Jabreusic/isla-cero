@@ -59,8 +59,14 @@ var WORLD_EXP={
     valle_verde:{
       id:'valle_verde',regionId:'reg_oeste',name:'Valle Verde',subtitle:'Granjas, bosques y áreas naturales protegidas',
       bounds:{x0:-136,x1:-38,z0:-112,z1:-38},ref:{x:-88,z:-76},area:98*74,
-      connections:['ciudad','lomas_oeste'],zoningDefault:'rural',allowedMixed:['natural','residencial'],
+      connections:['ciudad','lomas_oeste','parque_magico'],zoningDefault:'rural',allowedMixed:['natural','residencial'],
       terrainType:'rural',growthStage:'rural'
+    },
+    parque_magico:{
+      id:'parque_magico',regionId:'reg_norte',name:'Isla Mágica',subtitle:'Parque de Diversiones, Feria Familiar y Escuelita',
+      bounds:{x0:-136,x1:-38,z0:-196,z1:-112},ref:{x:-96,z:-154},area:98*84,
+      connections:['valle_verde','centro_norte'],zoningDefault:'recreativa',allowedMixed:['comercial','institucional'],
+      terrainType:'recreativa',growthStage:'en_crecimiento'
     },
     centro_norte:{
       id:'centro_norte',regionId:'reg_norte',name:'Parque Logístico Norte',subtitle:'Autopista, grandes almacenes y terminal',
@@ -415,7 +421,7 @@ var WORLD_EXP={
     g.fillStyle='#4b6043';g.fillRect(mx(pb.x0),mz(pb.z0),mx(pb.x1)-mx(pb.x0),mz(pb.z1)-mz(pb.z0));
 
     // Dibujar TODOS los distritos registrados dinámicamente desde WSD.DISTRICTS
-    const colors={barrio:'#c9a66b',ciudad:'#9fb0c4',puerto:'#787d84',playa:'#e8d59a',lomas_oeste:'#6a994e',valle_verde:'#386641',centro_norte:'#64748b',bahia_norte:'#d4c392',ensanche_sur:'#b08968',parque_ind_sur:'#52525b'};
+    const colors={barrio:'#c9a66b',ciudad:'#9fb0c4',puerto:'#787d84',playa:'#e8d59a',lomas_oeste:'#6a994e',valle_verde:'#386641',parque_magico:'#f472b6',centro_norte:'#64748b',bahia_norte:'#d4c392',ensanche_sur:'#b08968',parque_ind_sur:'#52525b'};
     if(typeof WSD!=='undefined'){
       for(const d of Object.values(WSD.DISTRICTS)){
         const b=d.bounds;

@@ -199,12 +199,15 @@ test('Kids Mode shrinks spriteScale to 0.72, sets kid appearance, supports paren
   assert.equal(S.inj, '');
   assert.equal(S.ill, '');
 
-  HOME_LIFE.onParentCare({ fromId: 'p_papa', fromName: 'Papá', action: 'follow_toggle' });
+  HOME_LIFE.onParentCare({ fromId: 'p_papa', fromName: 'Papá', action: 'hold_hand' });
   assert.equal(HOME_LIFE.ensure().followParentId, 'p_papa');
+  assert.equal(HOME_LIFE.ensure().handHeld, true);
 
-  // Releasing follow frees movement immediately
-  assert.equal(HOME_LIFE.releaseFollow(), true);
+  // While hand is held by dad, passive releaseFollow() stays held until dad releases hand
+  assert.equal(HOME_LIFE.releaseFollow(), false);
+  HOME_LIFE.onParentCare({ fromId: 'p_papa', fromName: 'Papá', action: 'release_hand' });
   assert.equal(HOME_LIFE.ensure().followParentId, '');
+  assert.equal(HOME_LIFE.ensure().handHeld, false);
 
   // Host-assigned Kids Mode locks self-toggle for guest
   HOME_LIFE.setKidsMode(true, { fromHost: true, kidGender: 'female', parentName: 'Papá' });
@@ -225,4 +228,22 @@ test('Kids Mode shrinks spriteScale to 0.72, sets kid appearance, supports paren
   HOME_LIFE.tick(0.1);
   assert.equal(S.h, 35);
   assert.equal(S.e, 35);
+
+  // Host fun actions: confetti_party, give_treat, give_surprise, mini_race
+  const beforeStars = HOME_LIFE.ensure().stars;
+  assert.equal(HOME_LIFE.onHostFun({ fromName: 'Papá', kind: 'confetti_party' }).ok, true);
+  assert.equal(HOME_LIFE.ensure().stars, beforeStars + 2);
+
+  S.h = 50; S.thirst = 50;
+  assert.equal(HOME_LIFE.onHostFun({ fromName: 'Papá', kind: 'give_treat' }).ok, true);
+  assert.equal(S.h, 85);
+  assert.equal(S.thirst, 80);
+
+  assert.equal(HOME_LIFE.onHostFun({ fromName: 'Papá', kind: 'give_surprise' }).ok, true);
+  assert.ok(HOME_LIFE.ensure().toysOwned.length >= 1);
+
+  assert.equal(HOME_LIFE.onHostFun({ fromName: 'Papá', kind: 'mini_race', x: 42, z: -18 }).ok, true);
+  assert.equal(S.task.k, 'guide');
+  assert.equal(S.task.x, 42);
+  assert.equal(S.task.z, -18);
 });
