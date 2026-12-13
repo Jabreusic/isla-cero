@@ -215,3 +215,40 @@ test('la vista aérea fija al Norte mantiene rotación en 0 y renderiza sin erro
   assert.ok(drawCalls.includes('drawImage'));
   assert.equal(scope.AERIAL_CAM.rot, 0);
 });
+
+test('el modo Volante Norte acelera/reversa con W/S, gira suave con A/D y mantiene cámara fija al Norte', () => {
+  const { scope, bodyClasses, modeBtn } = createDrivingHarness();
+  scope.setDriveMode('steer_north', true);
+  assert.equal(scope.getDriveMode(), 'steer_north');
+  assert.ok(bodyClasses.has('drive-steer-north'));
+  assert.match(modeBtn.textContent, /Volante Norte/);
+
+  const car = { n: 'Carro', veh: 1, t: 'car', c: '#8ecae6', x: 0, z: 0, ax: 'z', dir: -1, g: 'N', on: false };
+  scope.mount2(car);
+  const startAng = scope.ang;
+
+  scope.K.w = 1;
+  scope.K.d = 1;
+  for (let i = 0; i < 20; i++) { scope.tm += 0.05; scope.ride2(0.05); }
+  scope.K.w = 0;
+  scope.K.d = 0;
+
+  assert.ok(scope.vel > 2.5, `Expected forward speed, got ${scope.vel}`);
+  const turned = Math.abs(scope.ang - startAng);
+  assert.ok(turned > 0.25 && turned < 2.2, `Expected smooth turn angle, got ${turned}`);
+
+  scope.tm += 0.05;
+  scope.drawAerialDrive(0.8, 0, 0);
+  assert.equal(scope.AERIAL_CAM.rot, 0, 'Volante Norte must keep camera fixed to North');
+
+  // Reversa con S
+  scope.K.s = 1;
+  for (let i = 0; i < 45; i++) { scope.tm += 0.05; scope.ride2(0.05); }
+  scope.K.s = 0;
+  assert.ok(scope.vel < -1, `Expected reverse speed, got ${scope.vel}`);
+
+  // Ciclo completo de modos
+  assert.equal(scope.cycleDriveMode(), 'arcade');
+  assert.equal(scope.cycleDriveMode(), 'rotary');
+  assert.equal(scope.cycleDriveMode(), 'steer_north');
+});

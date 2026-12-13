@@ -1310,37 +1310,67 @@ const PHYS={
     };
     ph.loans.push(loan);
     if(off.bank==='cash'){
-      S.m+=off.amount;
+      S.m=Math.round(((Number(S.m)||0)+off.amount)*100)/100;
+      if(typeof syncCashState==='function')syncCashState();
     }else{
       this.payToBank({txId:`loan_disb_${lid}`,bank:off.bank,amount:off.amount,employer:off.lender,concept:`Desembolso préstamo #${lid}`});
     }
+    if(typeof save==='function')save();
     if(typeof AUDIO!=='undefined')AUDIO.play('ui_cash');
     return {ok:true,loan,msg:`💳 Préstamo aprobado (${off.lender}): +$${off.amount} ${off.bank==='cash'?'en efectivo':`en ${off.bank}`}.\nTotal a pagar: $${totalDue} · Vence: Día ${dueDay}.`};
   },
 
+  findLoanPayBank(loan,payAmt){
+    const accts=typeof bankAccounts==='function'?bankAccounts():{cero:true,coop:true};
+    const order=loan&&loan.bank==='coop'?['coop','cero']:loan&&loan.bank==='cero'?['cero','coop']:['coop','cero'];
+    return order.find(bk=>accts[bk]&&S.banks&&((Number(S.banks[bk])||0)>=payAmt))||'';
+  },
+
   payLoan(loanId,amount,method){
     const ph=this.ensure();
+    if(typeof syncCashState==='function')syncCashState();
     const l=(ph.loans||[]).find(x=>x.id===loanId&&(x.status==='activo'||x.status==='mora'));
     if(!l)return {ok:false,msg:'Préstamo activo no encontrado.'};
-    const payAmt=Math.min(l.remaining,Math.max(1,Math.round(amount||l.remaining)));
-    const useBank=method==='bank'||(method!=='cash'&&l.bank!=='cash'&&(S.banks&&S.banks[l.bank]>=payAmt));
+    if(amount!==undefined&&(!Number.isFinite(Number(amount))||Number(amount)<=0))return {ok:false,msg:'Indica un monto válido para pagar.'};
+    const rem=Math.max(0,Math.round((Number(l.remaining)||0)*100)/100);
+    if(!(rem>0)){l.remaining=0;l.status='pagado';if(typeof save==='function')save();return {ok:false,msg:'Este préstamo ya está saldado.'};}
+    const payAmt=Math.min(rem,Math.max(1,Math.round((amount===undefined?rem:Number(amount))*100)/100));
+    const bankCandidate=this.findLoanPayBank(l,payAmt);
+    const useBank=method==='bank'||(method!=='cash'&&((l.bank!=='cash'&&!!bankCandidate)||((Number(S.m)||0)<payAmt&&!!bankCandidate)));
+    let paidFrom='efectivo';
     if(useBank){
-      const bk=l.bank==='coop'?'coop':'cero';
-      if(!S.banks||(S.banks[bk]||0)<payAmt)return {ok:false,msg:`Saldo insuficiente en ${bk} ($${(S.banks&&S.banks[bk])||0}).`};
-      S.banks[bk]-=payAmt;if(typeof syncBankTotal==='function')syncBankTotal();
+      const bk=bankCandidate||(l.bank==='coop'?'coop':'cero');
+      const accts=typeof bankAccounts==='function'?bankAccounts():{cero:true,coop:true};
+      if(!accts[bk])return {ok:false,msg:'Necesitas una cuenta bancaria abierta para pagar desde el banco.'};
+      if(!S.banks||(Number(S.banks[bk])||0)<payAmt)return {ok:false,msg:`Saldo insuficiente en ${bk} ($${(S.banks&&S.banks[bk])||0}).`};
+      S.banks[bk]=Math.max(0,Math.round(((Number(S.banks[bk])||0)-payAmt)*100)/100);
+      if(typeof syncBankTotal==='function')syncBankTotal();
+      S.txLog=S.txLog||[];
+      S.txLog.unshift({d:S.d||1,b:bk,t:`Pago préstamo ${l.lender}`,a:-payAmt});
+      S.txLog=S.txLog.slice(0,20);
+      paidFrom=bk==='coop'?'Cooperativa Sur':'Banco de Cero';
     }else{
-      if(S.m<payAmt)return {ok:false,msg:`Efectivo insuficiente ($${S.m}/${payAmt}).`};
-      S.m-=payAmt;
+      if((Number(S.m)||0)<payAmt)return {ok:false,msg:`Efectivo insuficiente ($${S.m}/${payAmt}).`};
+      S.m=Math.max(0,Math.round(((Number(S.m)||0)-payAmt)*100)/100);
+      if(typeof syncCashState==='function')syncCashState();
     }
-    l.remaining=Math.max(0,l.remaining-payAmt);
+    l.remaining=Math.max(0,Math.round((rem-payAmt)*100)/100);
+    const npcLender=l.offerId==='barrio_mikey'?'Mikey':l.offerId==='barrio_gato'?'El Gato, empeñero':'';
+    if(npcLender&&typeof findNpc==='function'){
+      const npc=findNpc(npcLender);
+      if(npc&&npc.L&&Number.isFinite(Number(npc.L.m)))npc.L.m=Math.round((Number(npc.L.m)+payAmt)*100)/100;
+      if(typeof addR==='function')addR(npcLender,2);
+    }
     if(l.remaining===0){
       const onTime=l.status!=='mora'&&(S.d||1)<=l.dueDay;
       l.status='pagado';
       if(l.kind==='legal')ph.creditScore=clamp((ph.creditScore||620)+(onTime?28:10),300,850);
+      if(typeof save==='function')save();
       if(typeof AUDIO!=='undefined')AUDIO.play('mission_done');
-      return {ok:true,paidOff:true,remaining:0,creditScore:ph.creditScore,msg:`✅ ¡Préstamo con ${l.lender} saldado por completo!${l.kind==='legal'?` Score crediticio: ${ph.creditScore}.`:''}`};
+      return {ok:true,paidOff:true,remaining:0,paidFrom,creditScore:ph.creditScore,msg:`✅ ¡Préstamo con ${l.lender} saldado por completo (${paidFrom})!${l.kind==='legal'?` Score crediticio: ${ph.creditScore}.`:''}`};
     }
-    return {ok:true,paidOff:false,remaining:l.remaining,msg:`💵 Abonaste $${payAmt} a ${l.lender}. Saldo pendiente: $${l.remaining}.`};
+    if(typeof save==='function')save();
+    return {ok:true,paidOff:false,remaining:l.remaining,paidFrom,msg:`💵 Abonaste $${payAmt} a ${l.lender} (${paidFrom}). Saldo pendiente: $${l.remaining}.`};
   },
 
   processLoansDaily(){
@@ -1357,7 +1387,8 @@ const PHYS={
           ph.creditScore=clamp((ph.creditScore||620)-25,300,850);
           if(typeof msg==='function')msg(l.lender,`⚠️ Préstamo #${l.id} en MORA (+$${fee} recargo · total $${l.remaining}).`);
         }else{
-          if(typeof addR==='function')addR('Mikey, el de la esquina',-8);
+          const npcName=l.offerId==='barrio_gato'?'El Gato, empeñero':'Mikey';
+          if(typeof addR==='function')addR(npcName,-8);
           if(typeof H==='function')H('g',-4);
           if(typeof msg==='function')msg(l.lender,`💢 Te pasaste de fecha con tu préstamo de barrio (+$${fee} mora · debes $${l.remaining}). Paga pronto.`);
         }
@@ -1469,6 +1500,7 @@ const PHYS={
   },
 
   openLoansDlg(){
+    const notice=arguments[0]||'';
     const ph=this.ensure();
     if(cur&&cur.phone&&!usePhoneContent('loans',3)){
       show({n:'💳 Centro de Préstamos · Sin Conexión',phone:1,o:()=>[['← Pantalla de Inicio',()=>{menu('home');return ''}]]},'📵 Consultar ofertas y saldos requiere 3 MB y conexión.');
@@ -1478,21 +1510,34 @@ const PHYS={
     const offers=this.loanOffers();
     const ops=[];
     const loanCards=[];
+    if((S.debt||0)>0){
+      const payCashIdx=ops.length;
+      ops.push([`💵 Pagar deuda inicial con Mikey ($${S.debt})`,()=>{if(cur&&cur.phone&&!useData(3))return '📵 Sin datos o conexión (se requieren 3 MB): no se realizó el pago.';const bk=typeof npcTransferBank==='function'?npcTransferBank(S.debt):'';const res=(S.m>=S.debt)?payDebt(S.debt):(bk?payMikeyDebtFromBank(bk,S.debt):payDebt(S.debt));toast(res);this.openLoansDlg(res);return ''}]);
+      let partIdx=-1;
+      if(S.debt>20){
+        const part=Math.min(50,S.debt);
+        partIdx=ops.length;
+        ops.push([`💵 Abonar $${part} a deuda inicial con Mikey`,()=>{if(cur&&cur.phone&&!useData(3))return '📵 Sin datos o conexión (se requieren 3 MB): no se realizó el abono.';const bk=typeof npcTransferBank==='function'?npcTransferBank(part):'';const res=(S.m>=part)?payDebt(part):(bk?payMikeyDebtFromBank(bk,part):payDebt(part));toast(res);this.openLoansDlg(res);return ''}]);
+      }
+      loanCards.push(`<div class="loan-card"><div><small>activo · Cuota semanal (viernes)</small><strong>Mikey (Deuda Inicial)</strong><b>$${S.debt} pendiente</b></div><div class="loan-actions"><button type="button" onclick="phoneRunAction(${payCashIdx})">Pagar todo</button>${partIdx>=0?`<button type="button" onclick="phoneRunAction(${partIdx})">Abonar $${Math.min(50,S.debt)}</button>`:''}</div></div>`);
+    }
     active.forEach(l=>{
       const payIndex=ops.length;
-      ops.push([`💵 Pagar total $${l.remaining} a ${l.lender}`,()=>{if(cur&&cur.phone&&!useData(3))return '📵 Sin datos o conexión (se requieren 3 MB): no se realizó el pago.';toast(this.payLoan(l.id,l.remaining).msg);this.openLoansDlg();return ''}]);
+      ops.push([`💵 Pagar total $${l.remaining} a ${l.lender}`,()=>{if(cur&&cur.phone&&!useData(3))return '📵 Sin datos o conexión (se requieren 3 MB): no se realizó el pago.';const res=this.payLoan(l.id,l.remaining).msg;toast(res);this.openLoansDlg(res);return ''}]);
       let partIndex=-1;
-      if(l.remaining>50){partIndex=ops.length;ops.push([`💵 Abonar $50 a ${l.lender}`,()=>{if(cur&&cur.phone&&!useData(3))return '📵 Sin datos o conexión (se requieren 3 MB): no se realizó el abono.';toast(this.payLoan(l.id,50).msg);this.openLoansDlg();return ''}])}
+      if(l.remaining>50){partIndex=ops.length;ops.push([`💵 Abonar $50 a ${l.lender}`,()=>{if(cur&&cur.phone&&!useData(3))return '📵 Sin datos o conexión (se requieren 3 MB): no se realizó el abono.';const res=this.payLoan(l.id,50).msg;toast(res);this.openLoansDlg(res);return ''}])}
       loanCards.push(`<div class="loan-card"><div><small>${esc(l.status)} · Vence día ${l.dueDay}</small><strong>${esc(l.lender)}</strong><b>$${l.remaining} pendiente</b></div><div class="loan-actions"><button type="button" onclick="phoneRunAction(${payIndex})">Pagar todo</button>${partIndex>=0?`<button type="button" onclick="phoneRunAction(${partIndex})">Abonar $50</button>`:''}</div></div>`);
     });
     const offerCards=[];
     offers.forEach(o=>{
       const idx=ops.length;
-      ops.push([`${o.kind==='legal'?'🏦':'🕶️'} Solicitar $${o.amount} · ${o.lender} (${Math.round(o.rate*100)}% · ${o.days}d)`,()=>{if(cur&&cur.phone&&!useData(3))return '📵 Sin datos o conexión (se requieren 3 MB): no se envió la solicitud.';toast(this.takeLoan(o.id).msg);this.openLoansDlg();return ''}]);
+      ops.push([`${o.kind==='legal'?'🏦':'🕶️'} Solicitar $${o.amount} · ${o.lender} (${Math.round(o.rate*100)}% · ${o.days}d)`,()=>{if(cur&&cur.phone&&!useData(3))return '📵 Sin datos o conexión (se requieren 3 MB): no se envió la solicitud.';const res=this.takeLoan(o.id).msg;toast(res);this.openLoansDlg(res);return ''}]);
       offerCards.push(`<div class="loan-card"><div><small>${o.kind==='legal'?'CRÉDITO FORMAL':'CRÉDITO DE BARRIO'}</small><strong>${esc(o.lender)}</strong><b>$${o.amount} · ${Math.round(o.rate*100)}% · ${o.days} días</b></div><button type="button" onclick="phoneRunAction(${idx})">Solicitar</button></div>`);
     });
-    const html=`<div class="loan-hero"><small>PUNTUACIÓN CREDITICIA · ${ph.creditScore||620}</small><strong>$${this.totalDebt()}</strong><span>Deuda pendiente</span></div>`
-      +`<div class="id-section-title">Mis préstamos <span>${active.length} activos</span></div>${loanCards.length?loanCards.join(''):'<div class="app-empty">No tienes préstamos activos.</div>'}`
+    const activeCount=active.length+((S.debt||0)>0?1:0);
+    const noticeHtml=notice?`<div class="card" role="status" style="border-color:var(--ac);padding:8px 10px;font-size:12px">${esc(notice)}</div>`:'';
+    const html=noticeHtml+`<div class="loan-hero"><small>PUNTUACIÓN CREDITICIA · ${ph.creditScore||620}</small><strong>$${this.totalDebt()}</strong><span>Deuda pendiente</span></div>`
+      +`<div class="id-section-title">Mis préstamos <span>${activeCount} activos</span></div>${loanCards.length?loanCards.join(''):'<div class="app-empty">No tienes préstamos activos.</div>'}`
       +`<div class="id-section-title">Ofertas disponibles</div>${offerCards.length?offerCards.join(''):'<div class="app-empty">No hay ofertas para tu perfil en este momento.</div>'}`;
     show({n:'Préstamos',phone:1,phoneInline:1,o:()=>ops},'Tus préstamos y ofertas.',html);
   },

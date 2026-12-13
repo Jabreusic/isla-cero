@@ -44,6 +44,7 @@ function settleCeroBill(amount,method){
   return paid;
 }
 function newDay(){const rows=[],dw=(S.d-1)%7;
+if(typeof pruneStateHistory==='function')pruneStateHistory();
 if(typeof bankFearDaily==='function')bankFearDaily();
 if(typeof ceroRevenueDaily==='function')ceroRevenueDaily();
 if(dw===0){S.paidW=0;S.friDone=0}
@@ -727,18 +728,22 @@ function buyDataPack(id,payMode){const pk=DATA_PACKS.find(x=>x.id===id);if(!pk)r
   S.phone.data=Math.round((S.phone.data||0)+pk.mb);S.phone.plan=pk.n;S.phone.planExp=Math.max(S.phone.planExp||0,S.d)+pk.days;
   return `📡 Recarga aplicada: ${pk.n} (+${pk.mb} MB · vigente hasta día ${S.phone.planExp}). Saldo datos: ${S.phone.data} MB.`}
 function useData(mb){if(!S.phone)return false;if(phoneOnWifi())return true;if((S.phone.data||0)<mb)return false;S.phone.data=Math.max(0,+(S.phone.data-mb).toFixed(1));return true}
-function dataPackDlg(place,fromPhone){
+function dataPackDlg(place,fromPhone,notice=''){
+  const buildOps=()=>{const ops=[];
+    DATA_PACKS.forEach(pk=>{
+      ops.push([`💵 Comprar ${pk.n} (+${pk.mb}MB · $${pk.price} efectivo)`,()=>{const r=buyDataPack(pk.id,'cash');toast(r);dataPackDlg(place,fromPhone,r);return ''}]);
+      if(S.cards.cero||S.cards.coop){const bk=S.cards.coop&&(S.banks.coop||0)>=pk.price?'coop':S.cards.cero?'cero':'coop';ops.push([`💳 Comprar ${pk.n} (+${pk.mb}MB · $${pk.price} tarjeta)`,()=>{const r=buyDataPack(pk.id,bk);toast(r);dataPackDlg(place,fromPhone,r);return ''}])}
+    });
+    if(fromPhone)ops.push(['← Volver al Inicio',()=>{menu('home');return ''}]);
+    return ops};
+  if(!fromPhone&&typeof showStorefront==='function'){
+    showStorefront(`Recargas CERO-NET · ${place||'Tienda'}`,`Datos actuales: ${Math.round(S.phone.data||0)} MB · Plan: ${S.phone.plan||'prepago'}`,buildOps,'compras',notice);
+    return;
+  }
   const body=`Recargas Móviles CERO-NET (${place||'Tienda'})\nDatos actuales: ${Math.round(S.phone.data||0)} MB · Plan: ${S.phone.plan||'prepago'}\nEfectivo: $${S.m} · Banco: $${S.bank||0}`;
   const html=`<div class="card"><h4><span>📡 Paquetes de Datos Móviles</span><span>${Math.round(S.phone.data||0)} MB</span></h4>`
     +DATA_PACKS.map(pk=>`<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--bd)"><span><b>${pk.n}</b> · ${pk.mb} MB (${pk.days}d)</span><strong>$${pk.price}</strong></div>`).join('')+`</div>`;
-  const o={n:`📡 Datos Móviles · ${place||'CERO-NET'}`,phone:fromPhone?1:0,o:()=>{const ops=[];
-    DATA_PACKS.forEach(pk=>{
-      ops.push([`💵 ${pk.n} (+${pk.mb}MB · $${pk.price} efectivo)`,()=>{toast(buyDataPack(pk.id,'cash'));dataPackDlg(place,fromPhone);return ''}]);
-      if(S.cards.cero||S.cards.coop){const bk=S.cards.coop&&(S.banks.coop||0)>=pk.price?'coop':S.cards.cero?'cero':'coop';ops.push([`💳 ${pk.n} (+${pk.mb}MB · $${pk.price} tarjeta)`,()=>{toast(buyDataPack(pk.id,bk));dataPackDlg(place,fromPhone);return ''}])}
-    });
-    if(fromPhone)ops.push(['← Volver al Inicio',()=>{menu('home');return ''}]);
-    return ops}};
-  show(o,body,html)}
+  show({n:`📡 Datos Móviles · ${place||'CERO-NET'}`,phone:fromPhone?1:0,o:buildOps},body,html)}
 function phoneDeadScreen(){
   const body='🪫 Batería del CERO-TEL agotada (0%).\nLas aplicaciones están bloqueadas hasta que recargues el dispositivo.\n\nPuedes:\n• Recargarlo gratis en tu vivienda (si hay luz)\n• Cargar por $2 en Colmado de Rosa, Café Cristal o Hotel Sol Dorado\n• Usar un Cargador Portátil (Powerbank) desde tu inventario';
   const html=`<div class="card" style="text-align:center;border-color:var(--bad)"><div style="font-size:36px">🪫</div><h4 style="justify-content:center;color:var(--bad)">Batería Agotada (0%)</h4><p style="margin:4px 0;color:var(--mut)">Recarga tu CERO-TEL en casa, un local ($2) o con un Powerbank. Puedes seguir caminando e interactuando normalmente.</p></div>`;
@@ -786,11 +791,30 @@ function npcPaymentsApp(page,name){
     const pendingLoan=(S.npcSocial&&Array.isArray(S.npcSocial.requests))
       ?S.npcSocial.requests.find(r=>r&&r.npc===name&&r.status==='accepted'&&r.loanRemaining>0):null;
     const amounts=[10,20,50,100],options=[];
-    if(name==='Mikey'&&S.debt>0){
-      [20,50,S.debt].map(amount=>Math.min(amount,S.debt)).filter((amount,index,all)=>amount>0&&all.indexOf(amount)===index).forEach(amount=>{
+    const mikeyDue=name==='Mikey'?(typeof mikeyTotalDebt==='function'?mikeyTotalDebt():(S.debt||0)):0;
+    const gatoDue=name==='El Gato, empeñero'&&typeof npcLoanTotalFor==='function'?npcLoanTotalFor('El Gato, empeñero'):0;
+    if(name==='Mikey'&&mikeyDue>0){
+      [20,50,mikeyDue].map(amount=>Math.min(amount,mikeyDue)).filter((amount,index,all)=>amount>0&&all.indexOf(amount)===index).forEach(amount=>{
         options.push([`🧾 Abonar $${amount} a tu deuda con Mikey`,()=>{
           const bk=npcTransferBank(amount);
           toast(bk?payMikeyDebtFromBank(bk,amount):'No tienes saldo suficiente en una cuenta bancaria abierta.');
+          npcPaymentsApp(page,name);return ''
+        }])
+      });
+    }
+    if(name==='El Gato, empeñero'&&gatoDue>0){
+      [50,gatoDue].map(amount=>Math.min(amount,gatoDue)).filter((amount,index,all)=>amount>0&&all.indexOf(amount)===index).forEach(amount=>{
+        options.push([`🧾 Abonar $${amount} a tu préstamo con El Gato`,()=>{
+          const bk=npcTransferBank(amount);
+          if(!bk){toast('No tienes saldo suficiente en una cuenta bancaria abierta.');npcPaymentsApp(page,name);return ''}
+          const res=npcBankTransfer('El Gato, empeñero','send',amount,bk);
+          if(res.startsWith('Transferiste $')){
+            const applied=typeof applyNpcLoanPayment==='function'?applyNpcLoanPayment('El Gato, empeñero',amount):0;
+            const left=typeof npcLoanTotalFor==='function'?npcLoanTotalFor('El Gato, empeñero'):0;
+            if(typeof addR==='function')addR('El Gato, empeñero',3);
+            if(typeof save==='function')save();
+            toast(left?`Abonaste $${applied} a tu préstamo con El Gato. Pendiente: $${left}.`:'¡Saldaste tu préstamo con El Gato desde el banco!');
+          }else toast(res);
           npcPaymentsApp(page,name);return ''
         }])
       });
@@ -814,24 +838,44 @@ function npcPaymentsApp(page,name){
     amounts.forEach(amount=>{
       options.push([`↗️ Enviar $${amount} a ${name}`,()=>{
         const bk=npcTransferBank(amount);
-        const result=bk?npcBankTransfer(name,'send',amount,bk):'No tienes saldo suficiente en una cuenta bancaria abierta.';
+        let result=bk?npcBankTransfer(name,'send',amount,bk):'No tienes saldo suficiente en una cuenta bancaria abierta.';
         if(result.startsWith('Transferiste $')){
-          if(typeof addR==='function')addR(name,Math.min(8,Math.max(2,Math.round(amount/5))));
-          if(typeof LIFE!=='undefined'&&LIFE.onPlayerAction)LIFE.onPlayerAction('gift',name,`Le transferiste $${amount} por banca móvil.`);
+          if(name==='Mikey'&&mikeyDue>0&&typeof recordMikeyDebtPayment==='function'){
+            const applied=recordMikeyDebtPayment(amount,false);
+            const left=typeof mikeyTotalDebt==='function'?mikeyTotalDebt():(S.debt||0);
+            if(applied>0){
+              H('c',2);addR('Mikey',4);checkCh();
+              if(typeof save==='function')save();
+              result=left?`${result} Aplicado $${applied} a tu deuda con Mikey (restante: $${left}).`:`${result} ¡Deuda y préstamos con Mikey saldados por completo!`;
+            }
+          }else if(name==='El Gato, empeñero'&&gatoDue>0&&typeof applyNpcLoanPayment==='function'){
+            const applied=applyNpcLoanPayment('El Gato, empeñero',amount);
+            const left=typeof npcLoanTotalFor==='function'?npcLoanTotalFor('El Gato, empeñero'):0;
+            if(applied>0){
+              if(typeof addR==='function')addR('El Gato, empeñero',3);
+              if(typeof save==='function')save();
+              result=left?`${result} Aplicado $${applied} a tu préstamo con El Gato (restante: $${left}).`:`${result} ¡Préstamo con El Gato saldado por completo!`;
+            }
+          }else{
+            if(typeof addR==='function')addR(name,Math.min(8,Math.max(2,Math.round(amount/5))));
+            if(typeof LIFE!=='undefined'&&LIFE.onPlayerAction)LIFE.onPlayerAction('gift',name,`Le transferiste $${amount} por banca móvil.`);
+          }
         }
         toast(result);
         npcPaymentsApp(page,name);return ''
       }]);
     });
     options.push(['← Lista de personas',()=>{npcPaymentsApp(page);return ''}],['← Volver al banco',()=>{appBanco();return ''}]);
-    const extra=name==='Mikey'&&S.debt?` · Tu deuda pendiente: $${S.debt}`:(pendingLoan?` · Te debe un préstamo de $${pendingLoan.loanRemaining} (vence día ${pendingLoan.dueDay})`:'');
+    const extra=name==='Mikey'&&mikeyDue?` · Tu deuda pendiente: $${mikeyDue}`:name==='El Gato, empeñero'&&gatoDue?` · Préstamo pendiente: $${gatoDue}`:(pendingLoan?` · Te debe un préstamo de $${pendingLoan.loanRemaining} (vence día ${pendingLoan.dueDay})`:'');
     show({n:`💸 Pagos · ${name}`,phone:1,o:()=>options},
       `${name}${extra}\nTus cuentas activas: ${activeAccountSummary}\nSolo puedes enviar transferencias desde tus cuentas abiertas o cobrar préstamos registrados.`);
     return
   }
   const visible=roster.slice(page*pageSize,(page+1)*pageSize),options=visible.map(n=>{
     const owes=(S.npcSocial&&Array.isArray(S.npcSocial.requests))&&S.npcSocial.requests.some(r=>r&&r.npc===n.n&&r.status==='accepted'&&r.loanRemaining>0);
-    const badge=n.n==='Mikey'&&S.debt>0?` · Debes $${S.debt}`:owes?' · Te debe':'';
+    const mDue=n.n==='Mikey'?(typeof mikeyTotalDebt==='function'?mikeyTotalDebt():(S.debt||0)):0;
+    const gDue=n.n==='El Gato, empeñero'&&typeof npcLoanTotalFor==='function'?npcLoanTotalFor('El Gato, empeñero'):0;
+    const badge=mDue>0?` · Debes $${mDue}`:gDue>0?` · Debes $${gDue}`:owes?' · Te debe':'';
     return [`${n.clerk?'🏪':'👤'} ${n.n}${badge}`,()=>npcPaymentsApp(page,n.n)];
   });
   if(page>0)options.push(['← Personas anteriores',()=>npcPaymentsApp(page-1)]);
@@ -1596,7 +1640,7 @@ if($('cv'))$('cv').addEventListener('click',e=>{
 [['cqcJ','jab'],['cqcH','heavy'],['cqcB','block'],['cqcD','dodge']].forEach(([id,mv])=>{const el=$(id);if(el)el.addEventListener('click',()=>{toast(cqcAction(mv))})});
 if($('cqcAim'))$('cqcAim').addEventListener('click',()=>{if(typeof COMBAT!=='undefined')toast(COMBAT.toggleAim().msg||'')});
 if($('cqcFire'))$('cqcFire').addEventListener('click',()=>{if(typeof COMBAT!=='undefined')toast(COMBAT.fire().msg||'')});
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();K[k]=1;if(k==='f4'){e.preventDefault();if(typeof toggleWorld3D==='function'){const on=toggleWorld3D();toast(on?'🧱 Mundo 3D por coordenadas activado · Mode 7 desactivado':'🌍 Terreno Mode 7 restaurado')}return}if(k==='f3'){e.preventDefault();if(typeof WSD!=='undefined'&&WSD.GRID){const on=WSD.GRID.toggleDebug();toast(on?'📐 Celdas 4×4 activadas (16 subceldas)':'📐 Cuadrícula desactivada')}return}if(k==='f9'){e.preventDefault();if(typeof CARIB!=='undefined'&&CARIB.SANDBOX)CARIB.SANDBOX.active?CARIB.SANDBOX.openTools():CARIB.SANDBOX.openPrompt();return}if(k==='alt'){if(typeof PHYS!=='undefined')PHYS.wakeHud(5.5)}if(k==='escape'&&typeof PHYS!=='undefined'&&PHYS.decorMode&&PHYS.decorMode.active){PHYS.cancelDecorPlace();return}if(k==='r'&&typeof PHYS!=='undefined'&&PHYS.decorMode&&PHYS.decorMode.active){PHYS.rotateDecor();return}if(k==='escape'&&cur&&!(cur.lock&&cur.lock())){closeDlg();return}if(k==='i'&&(!cur||cur.invModal)){if(typeof PHYS!=='undefined')PHYS.wakeHud(5.5);cur?closeDlg():invDlg();return}if(k==='m'&&(!cur||cur.phone)){cur?closeDlg():menu();return}if(cur&&$('pie')&&!$('pie').hidden&&k>='1'&&k<='6'){const btns=$('pieRing')&&$('pieRing').querySelectorAll?$('pieRing').querySelectorAll('button'):[];const bt=btns[Number(k)-1];if(bt){e.preventDefault();bt.click();return}}if(cur&&$('dlg')&&$('dlg').classList&&$('dlg').classList.contains&&$('dlg').classList.contains('live-dock')&&k>='1'&&k<='6'){const btns=$('do')&&$('do').querySelectorAll?$('do').querySelectorAll('button'):[];const bt=btns[Number(k)-1];if(bt){e.preventDefault();bt.click();return}}if(k==='x'&&!cur&&!riding){emoteDlg();return}if(k==='e'||k==='enter'){if(typeof PHYS!=='undefined'&&PHYS.decorMode&&PHYS.decorMode.active){toast(PHYS.confirmDecorPlace().msg);return}act()}if(!cur&&!riding&&!upFloor&&typeof COMBAT!=='undefined'){if(k==='f'){toast(COMBAT.attack('light').msg)}else if(k==='g'){toast(COMBAT.attack('heavy').msg)}else if(k==='q'){toast(COMBAT.attack('shove').msg)}else if(k==='v'){toast(COMBAT.block().msg)}else if(k==='c'){toast(COMBAT.dodge().msg)}else if(k==='tab'){e.preventDefault();const t=COMBAT.lockTarget(true);toast(t?`🎯 Objetivo fijado: ${t.n}`:'Sin objetivos cercanos.')}else if(k==='t'){const r=COMBAT.toggleAim();if(r.msg)toast(r.msg)}else if(k===' '&&COMBAT.equippedWeapon()){e.preventDefault();toast(COMBAT.fire().msg)}else if(k==='r'&&COMBAT.equippedWeapon()){toast(COMBAT.reloadWeapon().msg)}else if(k==='h'&&COMBAT.equippedWeapon()){toast(COMBAT.toggleHolster().msg)}}if(riding){if(k===' ')e.preventDefault();if(k==='v'&&typeof toggleDriveMode==='function')toggleDriveMode();if(k==='k')toggleEng();if(k==='r')shift(1);if(k==='q')shift(-1);if(k==='h')honkHorn()}});addEventListener('keyup',e=>{K[e.key.toLowerCase()]=0});
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();K[k]=1;if(k==='f4'){e.preventDefault();if(typeof toggleWorld3D==='function'){const on=toggleWorld3D();toast(on?'🧱 Mundo 3D por coordenadas activado · Mode 7 desactivado':'🌍 Terreno Mode 7 restaurado')}return}if(k==='f3'){e.preventDefault();if(typeof WSD!=='undefined'&&WSD.GRID){const on=WSD.GRID.toggleDebug();toast(on?'📐 Celdas 4×4 activadas (16 subceldas)':'📐 Cuadrícula desactivada')}return}if(k==='f9'){e.preventDefault();if(typeof CARIB!=='undefined'&&CARIB.SANDBOX)CARIB.SANDBOX.active?CARIB.SANDBOX.openTools():CARIB.SANDBOX.openPrompt();return}if(k==='alt'){if(typeof PHYS!=='undefined')PHYS.wakeHud(5.5)}if(k==='escape'&&typeof PHYS!=='undefined'&&PHYS.decorMode&&PHYS.decorMode.active){PHYS.cancelDecorPlace();return}if(k==='r'&&typeof PHYS!=='undefined'&&PHYS.decorMode&&PHYS.decorMode.active){PHYS.rotateDecor();return}if(k==='escape'&&cur&&!(cur.lock&&cur.lock())){closeDlg();return}if(k==='i'&&(!cur||cur.invModal)){if(typeof PHYS!=='undefined')PHYS.wakeHud(5.5);cur?closeDlg():invDlg();return}if(k==='m'&&(!cur||cur.phone)){cur?closeDlg():menu();return}if(cur&&$('pie')&&!$('pie').hidden&&k>='1'&&k<='6'){const btns=$('pieRing')&&$('pieRing').querySelectorAll?$('pieRing').querySelectorAll('button'):[];const bt=btns[Number(k)-1];if(bt){e.preventDefault();bt.click();return}}if(cur&&$('dlg')&&$('dlg').classList&&$('dlg').classList.contains&&$('dlg').classList.contains('live-dock')&&k>='1'&&k<='6'){const btns=$('do')&&$('do').querySelectorAll?$('do').querySelectorAll('button'):[];const bt=btns[Number(k)-1];if(bt){e.preventDefault();bt.click();return}}if(k==='x'&&!cur&&!riding){emoteDlg();return}if(k==='e'||k==='enter'){if(typeof PHYS!=='undefined'&&PHYS.decorMode&&PHYS.decorMode.active){toast(PHYS.confirmDecorPlace().msg);return}act()}if(!cur&&!riding&&!upFloor&&typeof COMBAT!=='undefined'){if(k==='f'){toast(COMBAT.attack('light').msg)}else if(k==='g'){toast(COMBAT.attack('heavy').msg)}else if(k==='q'){toast(COMBAT.attack('shove').msg)}else if(k==='v'){toast(COMBAT.block().msg)}else if(k==='c'){toast(COMBAT.dodge().msg)}else if(k==='tab'){e.preventDefault();const t=COMBAT.lockTarget(true);toast(t?`🎯 Objetivo fijado: ${t.n}`:'Sin objetivos cercanos.')}else if(k==='t'){const r=COMBAT.toggleAim();if(r.msg)toast(r.msg)}else if(k===' '&&COMBAT.equippedWeapon()){e.preventDefault();toast(COMBAT.fire().msg)}else if(k==='r'&&COMBAT.equippedWeapon()){toast(COMBAT.reloadWeapon().msg)}else if(k==='h'&&COMBAT.equippedWeapon()){toast(COMBAT.toggleHolster().msg)}}if(riding){if(k===' ')e.preventDefault();if(k==='v'&&typeof cycleDriveMode==='function')cycleDriveMode();else if(k==='v'&&typeof toggleDriveMode==='function')toggleDriveMode();if(k==='k')toggleEng();if(k==='r')shift(1);if(k==='q')shift(-1);if(k==='h')honkHorn()}});addEventListener('keyup',e=>{K[e.key.toLowerCase()]=0});
 function near(){let best=null,bd=1e9;
 const canReach=(x,z)=>!buildingOccludesSegment(pl.x,pl.z,x,z);
 if(upFloor){

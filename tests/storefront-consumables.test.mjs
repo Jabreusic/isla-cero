@@ -108,3 +108,15 @@ test('al elegir un artículo sus acciones aparecen debajo sin ocultar el catálo
   assert.match(html,/aria-expanded="true"/);
   assert.equal((html.match(/data-store-item=/g)||[]).length,1);
 });
+
+test('el catálogo categoriza sin mezclar compras, ventas, finanzas, servicios, trabajo y riesgo',()=>{
+  const {context}=makeContext();
+  assert.equal(runInContext("storeSection('🏦 Abrir cuenta · depósito inicial $20')",context),'finanzas');
+  assert.equal(runInContext("storeSection('💵 Depositar $50 (sin comisión)')",context),'finanzas');
+  assert.equal(runInContext("storeSection('💳 Solicitar Tarjeta Cero-Card ($15)')",context),'finanzas');
+  assert.equal(runInContext("storeSection('📊 Turno Analista Bancario 4h')",context),'trabajo');
+  assert.equal(runInContext("storeSection('♻️ Desarmar objetos en chatarra / piezas')",context),'servicios');
+  assert.equal(runInContext("storeSection('💰 Vender Chatarra metálica (+$5)')",context),'ventas');
+  assert.equal(runInContext("storeSection('🔩 Comprar Chatarra metálica $6')",context),'compras');
+  assert.equal(runInContext("storeSection('🔫 Asaltar Banco de Cero')",context),'otros');
+});

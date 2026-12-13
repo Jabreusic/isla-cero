@@ -276,29 +276,77 @@ function washHome(flId){const fid=flId||(upFloor&&upFloor.id)||'cuarto_p2';
   const before=S.y,result=buy(2,'y',65,'Te cuelas rápido en el baño compartido por $2.');if(S.y>before&&typeof pl!=='undefined'&&typeof tm==='number')pl.showeringUntil=tm+2.6;return result}
 function sleepStreet(){advanceToHour(7,'sleep');S.e=Math.min(100,S.e+45);S.hp=Math.max(1,S.hp-8);ensureMedical();const gotIll=!Object.keys(S.medical.ailments).length&&Math.random()<.28;if(gotIll)addMedicalAilment('gripe_tropical',48,'dormir a la intemperie');if(Math.random()<.4){const l=Math.round(S.m*.3);S.m-=l;news('Te robaron durmiendo en la calle.');return `Alguien te robó $${l} mientras dormías.`+(gotIll?' Además amaneces con gripe tropical.':'')}return gotIll?'Dormiste con frío a la intemperie y amaneces con gripe tropical. Pasa por la Botica de Doña Milagros.':'Dormiste mal, con frío y un ojo abierto.'}
 function recordMikeyDebtPayment(amount,creditMikey){
-  const paid=Math.min(Math.max(0,Number(amount)||0),Math.max(0,Number(S.debt)||0));
+  const activeLoans=(S.phys&&Array.isArray(S.phys.loans)?S.phys.loans:[]).filter(l=>l&&(l.status==='activo'||l.status==='mora')&&(l.remaining||0)>0&&(l.offerId==='barrio_mikey'||/mikey/i.test(l.lender||'')));
+  const loanDue=Math.max(0,Math.round(activeLoans.reduce((sum,l)=>sum+(Number(l.remaining)||0),0)*100)/100);
+  const baseDebt=Math.max(0,Math.round((Number(S.debt)||0)*100)/100);
+  const totalDue=Math.round((baseDebt+loanDue)*100)/100;
+  const requested=Math.min(Math.max(0,Math.round((Number(amount)||0)*100)/100),totalDue);
+  if(!requested)return 0;
+  const paidBase=Math.min(requested,baseDebt);
+  S.debt=Math.max(0,Math.round((baseDebt-paidBase)*100)/100);
+  let left=Math.max(0,Math.round((requested-paidBase)*100)/100),paidLoans=0;
+  for(const l of activeLoans){
+    if(left<=0)break;
+    const rem=Math.max(0,Math.round((Number(l.remaining)||0)*100)/100);
+    const take=Math.min(rem,left);
+    if(take<=0)continue;
+    l.remaining=Math.max(0,Math.round((rem-take)*100)/100);
+    if(l.remaining===0)l.status='pagado';
+    paidLoans=Math.round((paidLoans+take)*100)/100;
+    left=Math.max(0,Math.round((left-take)*100)/100);
+  }
+  const paid=Math.round((paidBase+paidLoans)*100)/100;
   if(!paid)return 0;
-  S.debt=Math.max(0,(Number(S.debt)||0)-paid);
-  S.paidW=(Number(S.paidW)||0)+paid;
+  S.paidW=Math.round(((Number(S.paidW)||0)+paid)*100)/100;
   S.st=S.st||{};
   S.st.paid=1;
   if(creditMikey&&typeof findNpc==='function'){
     const mikey=findNpc('Mikey');
-    if(mikey&&mikey.L)mikey.L.m=Math.max(0,Number(mikey.L.m)||0)+paid;
+    if(mikey&&mikey.L)mikey.L.m=Math.max(0,Math.round(((Number(mikey.L.m)||0)+paid)*100)/100);
   }
   return paid;
 }
+function activeNpcLoansFor(npcName){
+  const list=S.phys&&Array.isArray(S.phys.loans)?S.phys.loans:[];
+  if(npcName==='Mikey')return list.filter(l=>l&&(l.status==='activo'||l.status==='mora')&&(l.remaining||0)>0&&(l.offerId==='barrio_mikey'||/mikey/i.test(l.lender||'')));
+  if(npcName==='El Gato, empeñero')return list.filter(l=>l&&(l.status==='activo'||l.status==='mora')&&(l.remaining||0)>0&&(l.offerId==='barrio_gato'||/gato/i.test(l.lender||'')));
+  return [];
+}
+function npcLoanTotalFor(npcName){
+  return Math.max(0,Math.round(activeNpcLoansFor(npcName).reduce((sum,l)=>sum+(Number(l.remaining)||0),0)*100)/100);
+}
+function mikeyTotalDebt(){
+  return Math.max(0,Math.round(((Number(S.debt)||0)+npcLoanTotalFor('Mikey'))*100)/100);
+}
+function applyNpcLoanPayment(npcName,amount){
+  let left=Math.max(0,Math.round((Number(amount)||0)*100)/100),applied=0;
+  for(const l of activeNpcLoansFor(npcName)){
+    if(left<=0)break;
+    const rem=Math.max(0,Math.round((Number(l.remaining)||0)*100)/100);
+    const take=Math.min(rem,left);
+    if(take<=0)continue;
+    l.remaining=Math.max(0,Math.round((rem-take)*100)/100);
+    if(l.remaining===0)l.status='pagado';
+    applied=Math.round((applied+take)*100)/100;
+    left=Math.max(0,Math.round((left-take)*100)/100);
+  }
+  return applied;
+}
 function payDebt(amt){
-  if(!(Number(S.debt)>0))return 'Ya no debes nada.';
+  if(typeof cashSync==='function')cashSync();
+  const totalDue=mikeyTotalDebt();
+  if(!(totalDue>0))return 'Ya no debes nada.';
   const requested=amt===undefined?50:Number(amt);
   if(!Number.isFinite(requested)||requested<=0)return 'Indica un monto válido para pagar.';
-  const c=Math.min(requested,S.debt);
+  const c=Math.min(Math.round(requested*100)/100,totalDue);
   if(S.m<c)return `No tienes $${c} para pagar.`;
-  S.m-=c;
+  S.m=Math.max(0,Math.round((S.m-c)*100)/100);
   recordMikeyDebtPayment(c,true);
+  if(typeof cashSync==='function')cashSync();
   H('c',2);addR('Mikey',4);checkCh();
   if(typeof save==='function')save();
-  return S.debt?`Pagas $${c}. Deuda restante: $${S.debt}.`:'¡Saldaste toda la deuda con Mikey! El barrio comenta que cumples tu palabra.'
+  const left=mikeyTotalDebt();
+  return left?`Pagas $${c}. Deuda restante: $${left}.`:'¡Saldaste toda la deuda con Mikey! El barrio comenta que cumples tu palabra.'
 }
 function payBillByCash(amount){
   if(!S.bill)return 'No tienes recibos pendientes.';
@@ -444,17 +492,17 @@ function npcBankTransfer(name,direction,amount,bk){
   if(direction==='send'&&balance<value+fee)return `Saldo insuficiente: necesitas $${value+fee} en ${BANKS[bk].n}.`;
   if(direction==='receive'&&npcAvailable<value)return `${npc.n} solo tiene $${npcAvailable} disponible para transferirte.`;
   if(direction==='send'){
-    S.banks[bk]=balance-value-fee;
-    S.npcBankBalances[npc.n]=npcBalance+value;
+    S.banks[bk]=Math.max(0,cashRound(balance-value-fee));
+    S.npcBankBalances[npc.n]=cashRound(npcBalance+value);
     if(npc.L&&Number.isFinite(Number(npc.L.m))){
-      npc.L.m+=value;
+      npc.L.m=cashRound(npc.L.m+value);
       S.npcBankCashSnapshot[npc.n]=npc.L.m;
     }
   }else{
-    S.banks[bk]=balance+value;
-    S.npcBankBalances[npc.n]=npcBalance-value;
+    S.banks[bk]=cashRound(balance+value);
+    S.npcBankBalances[npc.n]=Math.max(0,cashRound(npcBalance-value));
     if(npc.L&&Number.isFinite(Number(npc.L.m))){
-      npc.L.m=Math.max(0,npc.L.m-value);
+      npc.L.m=Math.max(0,cashRound(npc.L.m-value));
       S.npcBankCashSnapshot[npc.n]=npc.L.m;
     }
   }
@@ -462,7 +510,7 @@ function npcBankTransfer(name,direction,amount,bk){
   const sent=direction==='send';
   const description=`Transferencia ${sent?'a':'de'} ${npc.n}`;
   S.txLog=S.txLog||[];
-  S.txLog.unshift({d:S.d||1,b:bk,t:`${description}${fee?` (com. $${fee})`:''}`,a:sent?-(value+fee):value});
+  S.txLog.unshift({d:S.d||1,b:bk,t:`${description}${fee?` (com. $${fee})`:''}`,a:sent?-cashRound(value+fee):value});
   S.txLog=S.txLog.slice(0,20);
   if(!Array.isArray(S.npcTransfers))S.npcTransfers=[];
   S.npcTransfers.unshift({d:S.d||1,npc:npc.n,direction,bank:bk,amount:value,fee});
@@ -471,16 +519,19 @@ function npcBankTransfer(name,direction,amount,bk){
   return sent?`Transferiste $${value} a ${npc.n} desde ${BANKS[bk].n}${fee?` (comisión $${fee})`:''}.`:`Recibiste $${value} de ${npc.n} en ${BANKS[bk].n}.`
 }
 function payMikeyDebtFromBank(bk,amount){
-  if(!S.debt)return 'Ya no debes nada a Mikey.';
-  const paid=Math.min(S.debt,Math.max(0,Math.round(Number(amount)||0)));
-  if(!paid)return 'Indica un monto válido.';
+  const totalDue=typeof mikeyTotalDebt==='function'?mikeyTotalDebt():Math.max(0,Number(S.debt)||0);
+  if(!(totalDue>0))return 'Ya no debes nada a Mikey.';
+  const numeric=Number(amount);
+  const paid=Math.min(totalDue,Math.max(0,Math.round((Number.isFinite(numeric)?numeric:0)*100)/100));
+  if(!(paid>0))return 'Indica un monto válido.';
   if(!BANKS[bk]||!bankAccounts()[bk])return 'Necesitas una cuenta bancaria abierta para pagar.';
   const result=npcBankTransfer('Mikey','send',paid,bk);
   if(!result.startsWith('Transferiste $'))return result;
   recordMikeyDebtPayment(paid,false);
   H('c',2);addR('Mikey',4);checkCh();
   if(typeof save==='function')save();
-  return S.debt?`Abonaste $${paid} a Mikey desde ${BANKS[bk].n}. Deuda restante: $${S.debt}.`:'¡Pagaste toda la deuda con Mikey desde el banco! El barrio comenta que cumples tu palabra.'
+  const left=typeof mikeyTotalDebt==='function'?mikeyTotalDebt():Math.max(0,Number(S.debt)||0);
+  return left?`Abonaste $${paid} a Mikey desde ${BANKS[bk].n}. Deuda restante: $${left}.`:'¡Pagaste toda la deuda con Mikey desde el banco! El barrio comenta que cumples tu palabra.'
 }
 function bankOp(bk,op,amt,toBk,source){const B0=BANKS[bk]||BANKS.cero;S.banks=S.banks||{cero:S.bank||0,coop:0};S.cards=S.cards||{cero:0,coop:0};const accounts=bankAccounts();cashSync();
   if(op==='open'){
@@ -511,7 +562,7 @@ function bankDlg(bk,fromPhone,notice=''){const totalCash=cashSync(),f=fiscalStat
   const html=noticeHtml+`<div class="card"><h4><span>🏦 ${esc(B0.n)}</span><span>${isOpen?`$${bal}`:'Sin abrir'}</span></h4>${splitHtml}<div class="kv"><div class="kvi"><small>Cuenta</small><strong>${isOpen?'✅ Abierta':'⬜ Pendiente'}</strong></div><div class="kvi"><small>Saldo ${esc(B0.n)}</small><strong style="color:var(--ac2)">$${bal}</strong></div><div class="kvi"><small>Tarjeta ${B0.cardN}</small><strong>${S.cards[bk]?'✅ Activa':'⬜ $'+B0.cardCost}</strong></div><div class="kvi"><small>Com. Retiro / Transf.</small><strong>${Math.round(B0.wdrPct*100)}% · ${B0.xferPct?Math.round(B0.xferPct*100)+'%':'$0'}</strong></div></div>${reqNote}${illicitNote}</div>`
     +`<div class="card"><h4>Últimos Movimientos</h4>${recent.length?recent.map(x=>`<div style="display:flex;justify-content:space-between;padding:2px 0;border-bottom:1px solid var(--bd)"><span>Día ${x.d} · ${esc(x.t)}</span><b style="color:${x.a>=0?'var(--ok)':'var(--bad)'}">${x.a>=0?'+':'-'}$${Math.abs(x.a)}</b></div>`).join(''):'<span style="color:var(--mut)">Sin movimientos todavía.</span>'}</div>`;
   const runBankAction=(...args)=>{const res=bankOp(...args);toast(res);bankDlg(bk,fromPhone,res);return ''};
-  const o={n:`🏦 ${B0.n}`,o:()=>{const ops=[];
+  const buildOps=()=>{const ops=[];
     if(!isOpen){
       if(!fromPhone)ops.push([`🏦 Abrir cuenta · depósito inicial $${minOpen}`,()=>runBankAction(bk,'open',0)]);
       else ops.push(['📍 Abrir cuenta presencialmente',()=>`Visita ${B0.n} con ${bk==='cero'?'cédula':'cédula o licencia'} y $${minOpen}.`]);
@@ -526,7 +577,14 @@ function bankDlg(bk,fromPhone,notice=''){const totalCash=cashSync(),f=fiscalStat
     if(isOpen&&!S.cards[bk])ops.push([`💳 Solicitar Tarjeta ${B0.cardN} ($${B0.cardCost})`,()=>{if(fromPhone&&!useData(3))return '📵 Sin datos o conexión (se requieren 3 MB): no se solicitó la tarjeta ni se descontaron MB.';return runBankAction(bk,'card',0)}]);
     if(isOpen&&bankAccounts()[other]&&bal>=25)ops.push([`🔁 Transferir $25 a ${BANKS[other].n} (comisión $${bankFee(bk,'xfer',25)})`,()=>{if(fromPhone&&!useData(3))return '📵 Sin datos o conexión (se requieren 3 MB): no se realizó la transferencia ni se descontaron MB.';return runBankAction(bk,'xfer',25,other)}]);
     if(fromPhone)ops.push(['← Volver a App Banco',()=>{appBanco();return ''}]);
-    return ops}};
+    return ops};
+  if(!fromPhone&&typeof showStorefront==='function'){
+    const extra=`<div class="card"><h4><span>${isOpen?'✅ Cuenta Abierta':'⬜ Pendiente de apertura'}</span><span style="color:var(--ac2)">$${bal}</span></h4><div class="kv"><div class="kvi"><small>Tarjeta ${B0.cardN}</small><strong>${S.cards[bk]?'✅ Activa':'⬜ $'+B0.cardCost}</strong></div><div class="kvi"><small>Com. Retiro / Transf.</small><strong>${Math.round(B0.wdrPct*100)}% · ${B0.xferPct?Math.round(B0.xferPct*100)+'%':'$0'}</strong></div><div class="kvi"><small>Límites</small><strong>Vent. $${B0.tellerLimit} · ATM $${B0.atmLimit}</strong></div></div>${reqNote}${illicitNote}</div>`
+      +(recent.length?`<div class="card"><h4>Últimos Movimientos</h4>${recent.map(x=>`<div style="display:flex;justify-content:space-between;padding:2px 0;border-bottom:1px solid var(--bd)"><span>Día ${x.d} · ${esc(x.t)}</span><b style="color:${x.a>=0?'var(--ok)':'var(--bad)'}">${x.a>=0?'+':'-'}$${Math.abs(x.a)}</b></div>`).join('')}</div>`:'');
+    showStorefront(B0.n,`${B0.sub} · ${isOpen?'Operaciones de cuenta, depósitos, retiros y tarjetas':'Abre tu cuenta presencialmente con tu documento'}`,buildOps(),'finanzas',notice,null,'',extra);
+    return;
+  }
+  const o={n:`🏦 ${B0.n}`,o:buildOps};
   show(o,body,html)}
 function bankDep(n){return bankOp('cero','dep',n)}
 function bankWdr(n){return bankOp('cero','wdr',n)}

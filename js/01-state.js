@@ -36,7 +36,7 @@ function defaultEco(){return{events:[],npcMem:{},bizSec:{},heat:{barrio:0,ciudad
 function defaultCity(){return{lots:{},distVal:{barrio:1,ciudad:1,puerto:1,playa:1},paper:[]}}
 function defaultWater(){return{containers:{cubeta:{owned:0,level:0,capacity:10,potable:0},galon:{owned:0,level:0,capacity:18.9,potable:1},botellon:{owned:0,level:0,capacity:18.9,potable:1}},storage:{tinaco:0,tinacoCapacity:450,tinacoLevel:0,cisterna:0,cisternaCapacity:1000,cisternaLevel:0,potable:0,nonPotable:0}}}
 function defaultMedical(){return{inited:1,ailments:{},history:[],lastTickD:1,lastTickT:420}}
-const D0={m:30,bank:0,banks:{cero:0,coop:0},cards:{cero:0,coop:0},txLog:[],economicConfig:defaultEconomicConfig(),ceroTax:0,debt:200,h:75,thirst:100,e:80,y:80,hp:100,t:420,d:1,rent:0,job:0,shifts:0,hon:{g:0,p:0,c:0,m:0,k:0},rel:{},news:[],msgs:[],met:{},intro:0,playerName:'Alex',moto:0,fuel:0,car:0,fuel2:0,bet:0,prize:0,fiado:0,fiadoD:0,paidW:0,friDone:0,bill:0,task:null,gigs:0,ch:1,st:{},ev:'',docs:0,inv:['agua'],fridge:[],foodFresh:{},water:defaultWater(),medical:defaultMedical(),appliances:{},vices:{drunk:0,nic:0,alc:0,craving:0},env:{temp:29,comfort:'normal'},weapon:'',gCash:0,stash:[],sCash:0,wanted:0,fines:0,charges:[],jail:0,impound:{},inj:'',ill:'',medBill:0,ins:0,bag:'',mask:0,outfit:0,ownedOutfits:[0],closet:[],look:{hs:'short',hc:'#1a1410',bd:'none',ac:'none',cc:'#e63946',sk:'#c68642'},biz:{type:'',stock:0,emp:0,cash:0,taxDue:0,protPaid:0,protRefused:0},social:{partner:'',allies:[],enemies:[],favor:null,lastCallD:0},camp:{active:{},done:{},flags:{},decisions:[],clues:[],docs:[],pending:[]},huella:defaultHuella(),eco:defaultEco(),city:defaultCity(),life:defaultLife(),bizEco:defaultBizEco(),crim:defaultCrim(),homeSys:defaultHomeSys(),interiors:defaultInteriors(),vehWorld:defaultVehWorld(),audioCfg:defaultAudioCfg(),combatSys:defaultCombatSys(),phys:defaultPhys(),spatial:defaultSpatial(),worldExp:defaultWorldExp(),infra:defaultInfra(),obj3d:defaultObj3d(),npcMind:defaultNpcMind(),infoGov:defaultInfoGov(),groom:defaultGroom(),wardrobe:defaultWardrobe(),driveMode:'arcade',carib:null,nexus:null,saveVersion:2,playerPos:null,npcProfiles:{},npcStates:{},idDoc:0,lic:0,perm:0,edu:defaultEdu(),home:{ownBarrio:0,ownApto:0,aptoRent:0},util:{luz:'legal',agua:'legal',net:'none',inv:0,tinaco:0,cama:0,fibra:0},grid:{eliteCut:0,watCut:0,netCut:0,fairMode:0},sectors:defaultSectors(),phone:{bat:88,data:120,plan:'prepago',planExp:0,sound:1},vs:{moto:{eng:85,tir:85,oil:80,col:'#2b2d42',turbo:0,alarm:0,trunk:['parche'],glove:[]},car:{eng:90,tir:88,oil:85,col:'#8ecae6',turbo:0,alarm:0,trunk:['bidon','parche'],glove:['papeles','botiquin']}}};
+const D0={m:30,bank:0,banks:{cero:0,coop:0},cards:{cero:0,coop:0},txLog:[],economicConfig:defaultEconomicConfig(),ceroTax:0,debt:200,h:75,thirst:100,e:80,y:80,hp:100,t:420,d:1,rent:0,job:0,shifts:0,hon:{g:0,p:0,c:0,m:0,k:0},rel:{},news:[],msgs:[],met:{},intro:0,playerName:'Alex',moto:0,fuel:0,car:0,fuel2:0,bet:0,prize:0,fiado:0,fiadoD:0,paidW:0,friDone:0,bill:0,task:null,gigs:0,ch:1,st:{},ev:'',docs:0,inv:['agua'],fridge:[],foodFresh:{},water:defaultWater(),medical:defaultMedical(),appliances:{},vices:{drunk:0,nic:0,alc:0,craving:0},env:{temp:29,comfort:'normal'},weapon:'',gCash:0,stash:[],sCash:0,wanted:0,fines:0,charges:[],jail:0,impound:{},inj:'',ill:'',medBill:0,ins:0,bag:'',mask:0,outfit:0,ownedOutfits:[0],closet:[],look:{hs:'short',hc:'#1a1410',bd:'none',ac:'none',cc:'#e63946',sk:'#c68642'},biz:{type:'',stock:0,emp:0,cash:0,taxDue:0,protPaid:0,protRefused:0},social:{partner:'',allies:[],enemies:[],favor:null,lastCallD:0},camp:{active:{},done:{},flags:{},decisions:[],clues:[],docs:[],pending:[]},huella:defaultHuella(),eco:defaultEco(),city:defaultCity(),life:defaultLife(),bizEco:defaultBizEco(),crim:defaultCrim(),homeSys:defaultHomeSys(),interiors:defaultInteriors(),vehWorld:defaultVehWorld(),audioCfg:defaultAudioCfg(),combatSys:defaultCombatSys(),phys:defaultPhys(),spatial:defaultSpatial(),worldExp:defaultWorldExp(),infra:defaultInfra(),obj3d:defaultObj3d(),npcMind:defaultNpcMind(),infoGov:defaultInfoGov(),groom:defaultGroom(),wardrobe:defaultWardrobe(),driveMode:'steer_north',carib:null,nexus:null,saveVersion:2,playerPos:null,npcProfiles:{},npcStates:{},idDoc:0,lic:0,perm:0,edu:defaultEdu(),home:{ownBarrio:0,ownApto:0,aptoRent:0},util:{luz:'legal',agua:'legal',net:'none',inv:0,tinaco:0,cama:0,fibra:0},grid:{eliteCut:0,watCut:0,netCut:0,fairMode:0},sectors:defaultSectors(),phone:{bat:88,data:120,plan:'prepago',planExp:0,sound:1},vs:{moto:{eng:85,tir:85,oil:80,col:'#2b2d42',turbo:0,alarm:0,trunk:['parche'],glove:[]},car:{eng:90,tir:88,oil:85,col:'#8ecae6',turbo:0,alarm:0,trunk:['bidon','parche'],glove:['papeles','botiquin']}}};
 D0.worldGen={version:0,seed:0,generated:false,buildingIds:[],report:null};
 let S=JSON.parse(JSON.stringify(D0));
 function roundCash(v){const n=Number(v);return Number.isFinite(n)?Math.round(n*100)/100:0}
@@ -208,9 +208,14 @@ function homeApplianceDlg(place){if(typeof HOME!=='undefined'){HOME.openMyHomeDl
     ...owned.map(k=>[`Usar ${APPLIANCES[k].n}`,()=>useAppliance(k,place)]),
     ...(!owned.length?[['📍 Dónde comprar electrodomésticos',()=>'Compra Estufa, Cafetera, Ventilador, Lavadora y TV Smart en Galería Comercial Norte (Distrito Central) o Ferretería del Muelle (Puerto).']]:[])
   ]},body)}
-function applianceShopDlg(){S.appliances=S.appliances||{};
+function applianceShopDlg(notice=''){S.appliances=S.appliances||{};
+  const buildOps=()=>Object.entries(APPLIANCES).map(([k,v])=>[S.appliances[k]?`✅ Ya tienes ${v.n}`:`🛒 Comprar ${v.n} ($${v.price})`,()=>{const r=buyAppliance(k);toast(r);applianceShopDlg(r);return ''}]);
+  if(typeof showStorefront==='function'){
+    showStorefront('Electrodomésticos Funcionales','Se instalan automáticamente en tu vivienda activa.',buildOps,'compras',notice);
+    return;
+  }
   const body=`🏠 TIENDA DE ELECTRODOMÉSTICOS (se instalan en tu vivienda)\nEfectivo: $${S.m}\n`+Object.entries(APPLIANCES).map(([k,v])=>`${S.appliances[k]?'✅ [TUYO] ':''}${v.n} — $${v.price}\n  ${v.d}`).join('\n');
-  show({n:'🏠 Electrodomésticos Funcionales',o:()=>Object.entries(APPLIANCES).map(([k,v])=>[S.appliances[k]?`✅ Ya tienes ${v.n}`:`🛒 Comprar ${v.n} ($${v.price})`,()=>{const r=buyAppliance(k);toast(r);applianceShopDlg();return ''}])},body)}
+  show({n:'🏠 Electrodomésticos Funcionales',o:buildOps},body)}
 const OUTFITS=[
   {n:'Urbano Azul',c:'#3a86ff',ot:'hoodie',pt:'#2b3a55',price:0,cat:'Básico'},
   {n:'Barrio Rojo',c:'#e63946',ot:'chain',pt:'#18181b',price:45,cat:'Calle'},
@@ -766,7 +771,80 @@ function invDlg(cat){
     +recommendationHtml+tabHtml+cardsHtml+selectedActionsHtml+(curCat==='docs'||curCat==='all'?docsHtml:'');
   const body=`${bgN}: $${S.m} · ${Math.round(S.phone.bat||0)}% batería · ${Math.round(S.phone.data||0)} MB · ${S.inv.length}/${cap} espacios`;
   show({n:'🎒 Inventario',invModal:1,o:()=>[]},body,html);positionInvItemActions()}
-const save=()=>{if(new URLSearchParams(location.search).get('sandbox')==='1')return;try{syncCashState();if(typeof PHYS!=='undefined'&&PHYS.capturePlayerPosition)PHYS.capturePlayerPosition();S.saveVersion=2;const raw=JSON.stringify(S);localStorage.setItem('islacero2',raw);try{localStorage.setItem('islacero2_bak',raw)}catch(e2){}}catch(e){}};
+function pruneStateHistory(){
+  const cap=(arr,max)=>Array.isArray(arr)&&arr.length>max?arr.slice(0,max):arr;
+  const capTail=(arr,max)=>Array.isArray(arr)&&arr.length>max?arr.slice(-max):arr;
+  if(S.life){
+    S.life.memories=cap(S.life.memories,80);
+    S.life.posts=cap(S.life.posts,60);
+    S.life.newsPortal=cap(S.life.newsPortal,40);
+    S.life.rumors=cap(S.life.rumors,30);
+    if(S.life.chats&&typeof S.life.chats==='object'){
+      for(const k of Object.keys(S.life.chats))if(Array.isArray(S.life.chats[k])&&S.life.chats[k].length>30)S.life.chats[k]=S.life.chats[k].slice(-30);
+    }
+  }
+  if(S.bizEco){
+    S.bizEco.history=cap(S.bizEco.history,80);
+    S.bizEco.circulationLedger=capTail(S.bizEco.circulationLedger,120);
+    S.bizEco.economicEvents=cap(S.bizEco.economicEvents,60);
+    if(Array.isArray(S.bizEco.contracts)&&S.bizEco.contracts.length>50){
+      const active=S.bizEco.contracts.filter(c=>c&&c.status==='activo');
+      const rest=S.bizEco.contracts.filter(c=>!c||c.status!=='activo').slice(-30);
+      S.bizEco.contracts=active.concat(rest);
+    }
+  }
+  if(S.crim){
+    S.crim.victimLog=cap(S.crim.victimLog,40);
+    if(Array.isArray(S.crim.cases)&&S.crim.cases.length>50){
+      const open=S.crim.cases.filter(c=>c&&c.status!=='cerrado'&&c.status!=='resuelto');
+      const closed=S.crim.cases.filter(c=>!c||c.status==='cerrado'||c.status==='resuelto').slice(0,30);
+      S.crim.cases=open.concat(closed);
+    }
+  }
+  if(S.eco){S.eco.events=cap(S.eco.events,40);S.eco.rumors=cap(S.eco.rumors,30);S.eco.autoLog=cap(S.eco.autoLog,40)}
+  if(S.phys){
+    S.phys.deliveriesDone=cap(S.phys.deliveriesDone,40);
+    if(Array.isArray(S.phys.foodOrders)&&S.phys.foodOrders.length>40){
+      const active=S.phys.foodOrders.filter(o=>o&&!o.collected&&o.status!=='cancelado');
+      const done=S.phys.foodOrders.filter(o=>!o||o.collected||o.status==='cancelado').slice(0,25);
+      S.phys.foodOrders=active.concat(done);
+    }
+    if(Array.isArray(S.phys.onlineOrders)&&S.phys.onlineOrders.length>40){
+      const active=S.phys.onlineOrders.filter(o=>o&&!o.collected&&o.status!=='cancelado');
+      const done=S.phys.onlineOrders.filter(o=>!o||o.collected||o.status==='cancelado').slice(0,25);
+      S.phys.onlineOrders=active.concat(done);
+    }
+    if(Array.isArray(S.phys.loans)&&S.phys.loans.length>30){
+      const active=S.phys.loans.filter(l=>l&&(l.status==='activo'||l.status==='mora'));
+      const paid=S.phys.loans.filter(l=>!l||(l.status!=='activo'&&l.status!=='mora')).slice(-20);
+      S.phys.loans=active.concat(paid);
+    }
+    if(S.phys.txIds&&typeof S.phys.txIds==='object'){
+      const keys=Object.keys(S.phys.txIds);
+      if(keys.length>140)keys.slice(0,keys.length-100).forEach(k=>{delete S.phys.txIds[k]});
+    }
+  }
+  if(S.npcMind){
+    S.npcMind.gossipLog=cap(S.npcMind.gossipLog,40);
+    if(S.npcMind.agents&&typeof S.npcMind.agents==='object'){
+      for(const ag of Object.values(S.npcMind.agents)){
+        if(ag&&Array.isArray(ag.memories)&&ag.memories.length>25)ag.memories=ag.memories.slice(0,25);
+      }
+    }
+  }
+  if(S.infoGov){S.infoGov.feed=cap(S.infoGov.feed,50);S.infoGov.reports=cap(S.infoGov.reports,40);S.infoGov.workOrders=cap(S.infoGov.workOrders,40)}
+  if(S.huella)S.huella.log=cap(S.huella.log,40);
+  if(S.spatial)S.spatial.history=cap(S.spatial.history,40);
+  if(S.worldExp)S.worldExp.autoEvents=cap(S.worldExp.autoEvents,30);
+  if(S.medical)S.medical.history=cap(S.medical.history,30);
+  if(S.npcSocial&&Array.isArray(S.npcSocial.requests)&&S.npcSocial.requests.length>50){
+    const open=S.npcSocial.requests.filter(r=>r&&(r.status==='pending'||(r.status==='accepted'&&r.loanRemaining>0)));
+    const past=S.npcSocial.requests.filter(r=>!r||!(r.status==='pending'||(r.status==='accepted'&&r.loanRemaining>0))).slice(0,30);
+    S.npcSocial.requests=open.concat(past);
+  }
+}
+let _lastSavedRaw='';
+const save=()=>{if(new URLSearchParams(location.search).get('sandbox')==='1')return;try{syncCashState();if(typeof PHYS!=='undefined'&&PHYS.capturePlayerPosition)PHYS.capturePlayerPosition();S.saveVersion=2;const raw=JSON.stringify(S);if(raw===_lastSavedRaw)return;_lastSavedRaw=raw;localStorage.setItem('islacero2',raw);try{localStorage.setItem('islacero2_bak',raw)}catch(e2){}}catch(e){}};
 const DAYS=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'],dayN=()=>DAYS[(S.d-1)%7];
 const DINFO={
   barrio:{n:'Barrio Sur',sub:'Núcleo Urbano · Redes vecinales, comercio barrial y servicios intermitentes'},

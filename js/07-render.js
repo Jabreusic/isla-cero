@@ -322,29 +322,46 @@ function playerMustYieldAtCrossing(){
 }
 function wrapAng(a){while(a>Math.PI)a-=Math.PI*2;while(a<-Math.PI)a+=Math.PI*2;return a}
 const DRIVE_TRAIL=[];
-function getDriveMode(){return S.driveMode==='rotary'?'rotary':'arcade'}
+function getDriveMode(){return S.driveMode==='rotary'?'rotary':S.driveMode==='steer_north'?'steer_north':'arcade'}
+function driveModeLabel(mode){
+  const m=mode||getDriveMode();
+  return m==='steer_north'?'🚗 Volante Norte (V)':m==='rotary'?'🏎️ Rotatorio (V)':'🧭 Direccional (V)';
+}
 function setDriveMode(mode,silent){
-  S.driveMode=mode==='rotary'?'rotary':'arcade';
+  S.driveMode=mode==='rotary'?'rotary':mode==='steer_north'?'steer_north':'arcade';
   try{localStorage.setItem('islacero_drive_mode',S.driveMode)}catch(e){}
   if(typeof document!=='undefined'&&document.body&&document.body.classList){
     document.body.classList.toggle('drive-rotary',S.driveMode==='rotary');
-    document.body.classList.toggle('drive-arcade',S.driveMode!=='rotary');
+    document.body.classList.toggle('drive-steer-north',S.driveMode==='steer_north');
+    document.body.classList.toggle('drive-arcade',S.driveMode==='arcade');
   }
   const btn=typeof $==='function'?$('bDriveMode'):null;
-  if(btn)btn.textContent=S.driveMode==='rotary'?'🏎️ Rotatorio (V)':'🧭 Direccional (V)';
+  if(btn)btn.textContent=driveModeLabel(S.driveMode);
+  const hudBtn=typeof $==='function'?$('dhMode'):null;
+  if(hudBtn)hudBtn.textContent=driveModeLabel(S.driveMode);
   if(!silent&&typeof toast==='function'){
-    toast(S.driveMode==='rotary'
+    toast(S.driveMode==='steer_north'
+      ?'🚗 Volante Norte · W/S acelera y reversa · A/D gira suave · Cámara fija al Norte'
+      :S.driveMode==='rotary'
       ?'🏎️ Vista aérea rotatoria · W/S acelera y frena · A/D gira · Espacio drift'
       :'🧭 Vista aérea direccional · WASD apunta directo · Espacio freno/drift');
   }
   return S.driveMode;
 }
-function toggleDriveMode(){return setDriveMode(getDriveMode()==='arcade'?'rotary':'arcade')}
-try{const savedDm=localStorage.getItem('islacero_drive_mode');if(savedDm==='arcade'||savedDm==='rotary')S.driveMode=savedDm;else if(S.driveMode==='simple'||!S.driveMode)S.driveMode='arcade'}catch(e){}
-function gpText(){const v=riding,st=v.t!=='bici'?S.vs[v.t]:null,warn=st&&(st.eng<25||st.tir<25||st.oil<20)?' ⚠️':'',nl=nextLight(),tlI=nl?({g:' · 🟢',y:' · 🟡',r:' · 🔴',off:' · ⚫'}[nl.ph]||''):'',md=getDriveMode()==='rotary'?'🏎️':'🧭';return `${md} ${v.n} · ${Math.round(Math.abs(vel)*3.6)} km/h${v.t==='bici'?'':' · ⛽'+Math.round(S[FK(v)])+'% · 🔧'+Math.round(st.eng)+'%'+warn}${tlI}`}
+function toggleDriveMode(){
+  const curM=getDriveMode();
+  return setDriveMode(curM==='arcade'?'rotary':curM==='rotary'?'arcade':'rotary');
+}
+function cycleDriveMode(){
+  const order=['steer_north','arcade','rotary'];
+  const idx=order.indexOf(getDriveMode());
+  return setDriveMode(order[(idx+1)%order.length]);
+}
+try{const savedDm=localStorage.getItem('islacero_drive_mode');if(savedDm==='arcade'||savedDm==='rotary'||savedDm==='steer_north')S.driveMode=savedDm;else if(S.driveMode==='simple'||!S.driveMode)S.driveMode='steer_north'}catch(e){}
+function gpText(){const v=riding,st=v.t!=='bici'?S.vs[v.t]:null,warn=st&&(st.eng<25||st.tir<25||st.oil<20)?' ⚠️':'',nl=nextLight(),tlI=nl?({g:' · 🟢',y:' · 🟡',r:' · 🔴',off:' · ⚫'}[nl.ph]||''):'',md=getDriveMode()==='steer_north'?'🚗':getDriveMode()==='rotary'?'🏎️':'🧭';return `${md} ${v.n} · ${Math.round(Math.abs(vel)*3.6)} km/h${v.t==='bici'?'':' · ⛽'+Math.round(S[FK(v)])+'% · 🔧'+Math.round(st.eng)+'%'+warn}${tlI}`}
 function toggleEng(){const v=riding;if(!v)return;if(v.t==='bici'){toast('La bici no tiene motor.');return}if(v.on){v.on=false;if(typeof AUDIO!=='undefined')AUDIO.play('veh_stop');toast('Motor apagado.');return}if(S[FK(v)]<=0){toast('Sin gasolina: no arranca.');return}const st=S.vs[v.t];if(st.eng<=5){toast('¡Motor fundido! Repáralo en el taller o revisa el aceite.');return}if(st.tir<=5){toast('⚡ Emisores dañados: calibra la levitación antes de encender.');return}v.on=true;if(v.g==='N')v.g=1;if(typeof AUDIO!=='undefined')AUDIO.play('veh_start');toast(st.oil<15?'Arrancó, pero suena seco: ¡falta aceite!':'Brum brum. Motor encendido.')}
 function shift(d){const v=riding;if(!v)return;const l=GR[v.t],n=l[clamp(l.indexOf(v.g)+d,0,l.length-1)];if(n===v.g)return;if(n==='R'&&Math.abs(vel)>1){toast('Frena antes de meter reversa.');return}if(v.g==='R'&&n!=='N'&&vel<-.5){toast('Frena primero.');return}v.g=n;toast(n==='N'?'Neutro':n==='R'?'Reversa':'Marcha '+n)}
-function mount2(v){if(pl.stun>tm)return;if(v.down){v.down=false;toast('Levantas el vehículo del suelo.');return}riding=v;vel=0;ang=(v.ax==='z'?(v.dir>0?0:Math.PI):(v.dir>0?Math.PI/2:-Math.PI/2));v.lean=0;v.steer=0;v.braking=false;v.drifting=false;pl.x=v.x;pl.z=v.z;DRIVE_TRAIL.length=0;if(typeof resetAerialCam==='function')resetAerialCam(pl.x,pl.z,ang);if(v.t!=='bici'&&S[FK(v)]>0&&S.vs[v.t].eng>5&&S.vs[v.t].tir>5){v.on=true;v.g=1;if(typeof AUDIO!=='undefined')AUDIO.play('veh_start')}setDriveMode(getDriveMode(),true);const m=getDriveMode();toast(m==='rotary'?'🏎️ Aéreo rotatorio · W/S Acelera/Frena · A/D Girar · V Cambiar modo · E Bajar':'🧭 Aéreo direccional · WASD Mover · Espacio Drift · V Cambiar modo · E Bajar')}
+function mount2(v){if(pl.stun>tm)return;if(v.down){v.down=false;toast('Levantas el vehículo del suelo.');return}riding=v;vel=0;ang=(v.ax==='z'?(v.dir>0?0:Math.PI):(v.dir>0?Math.PI/2:-Math.PI/2));v.lean=0;v.steer=0;v.braking=false;v.drifting=false;pl.x=v.x;pl.z=v.z;DRIVE_TRAIL.length=0;if(typeof resetAerialCam==='function')resetAerialCam(pl.x,pl.z,ang);if(v.t!=='bici'&&S[FK(v)]>0&&S.vs[v.t].eng>5&&S.vs[v.t].tir>5){v.on=true;v.g=1;if(typeof AUDIO!=='undefined')AUDIO.play('veh_start')}setDriveMode(getDriveMode(),true);const m=getDriveMode();toast(m==='steer_north'?'🚗 Volante Norte · W/S Acelera/Reversa · A/D Girar suave · V Cambiar modo · E Bajar':m==='rotary'?'🏎️ Aéreo rotatorio · W/S Acelera/Frena · A/D Girar · V Cambiar modo · E Bajar':'🧭 Aéreo direccional · WASD Mover · Espacio Drift · V Cambiar modo · E Bajar')}
 function dismount2(){const v=riding;if(Math.abs(vel)>3.5){toast('Frena antes de bajarte.');return}v.ax=Math.abs(Math.sin(ang))>=Math.abs(Math.cos(ang))?'x':'z';v.dir=(v.ax==='x'?Math.sign(Math.sin(ang)):Math.sign(Math.cos(ang)))||1;v.x=pl.x+Math.cos(ang)*(v.t==='car'?2.2:1.2);v.z=pl.z-Math.sin(ang)*(v.t==='car'?2.2:1.2);col(v,v.t==='car'?1:.6);if(v.t!=='bici'){v.on=false;v.g='N'}v.braking=false;v.drifting=false;DRIVE_TRAIL.length=0;riding=null;vel=0}
 function lawTick(dt){const v=riding;if(!v||v.t==='bici'||cur)return;
   const spA=Math.abs(vel),road=roadAt(pl.x,pl.z),copNear=TR.some(q=>q.cop&&Math.hypot(q.x-pl.x,q.z-pl.z)<24);
@@ -404,7 +421,8 @@ if(mode==='arcade'){
   }
   v.lean+=((vel>1?v.steer*clamp(vel/7,0,1):0)-v.lean)*Math.min(1,dt*9);
 }else{
-  // Modo Aéreo Rotatorio: W/S acelera y frena/reversa, A/D gira respecto al vehículo
+  // Modo Volante Norte (cámara fija al Norte, giro suave) y Modo Aéreo Rotatorio
+  const isNorthSteer=mode==='steer_north';
   const rawSt=(IN.r?1:0)-(IN.l?1:0)+((K.d||K.arrowright)?1:0)-((K.a||K.arrowleft)?1:0)+(gpDrive.steer||0);
   const th=IN.a||K.w||K.arrowup||(gpDrive.gas>.08?gpDrive.gas:0);
   const br=IN.b||K.s||K.arrowdown||(gpDrive.brake>.08?gpDrive.brake:0);
@@ -421,16 +439,17 @@ if(mode==='arcade'){
   const revActive=br&&eng&&(t==='bici'||v.g==='R')&&vel<=0.22;
   const ok=th&&eng;
   let a=0;
-  if(hb&&vel>0.5){a=-Math.min(vel/Math.max(dt,.016),t==='car'?14:16);braking=true;drifting=Math.abs(rawSt)>.2&&vel>4.5}
-  else if(ok){a=clamp(maxSpd-vel,-5,t==='moto'?14:t==='car'?12.5:9)}
-  else if(revActive){const rMx=-4.2*capK;a=clamp(rMx-vel,-8,5)}
-  else if(br&&vel>0.22){a=-Math.min(vel/Math.max(dt,.016),t==='car'?18:20);braking=true}
-  else{a=-Math.sign(vel)*Math.min(Math.abs(vel)/Math.max(dt,.016),5.2)}
+  if(hb&&vel>0.5){a=-Math.min(vel/Math.max(dt,.016),t==='car'?13:15);braking=true;drifting=Math.abs(rawSt)>.2&&vel>4.5}
+  else if(ok){a=clamp(maxSpd-vel,-5,isNorthSteer?(t==='moto'?11.5:t==='car'?9.8:8):(t==='moto'?14:t==='car'?12.5:9))}
+  else if(revActive){const rMx=(isNorthSteer?-3.8:-4.2)*capK;a=clamp(rMx-vel,-7,4.5)}
+  else if(br&&vel>0.22){a=-Math.min(vel/Math.max(dt,.016),isNorthSteer?(t==='car'?14:16):(t==='car'?18:20));braking=true}
+  else{a=-Math.sign(vel)*Math.min(Math.abs(vel)/Math.max(dt,.016),isNorthSteer?4.4:5.2)}
   const v0=vel;vel+=a*dt;if(!ok&&!revActive&&v0*vel<0)vel=0;
-  v.steer=(v.steer||0)+(rawSt-(v.steer||0))*Math.min(1,dt*12);
-  v.lean+=((vel>0?v.steer*clamp(vel/7,0,1):0)-v.lean)*Math.min(1,dt*9);
-  const spK=Math.abs(vel)<.12?0:(Math.sign(vel)*clamp(0.55+Math.abs(vel)/6.2,0.55,1.25));
-  const turnMult=(t==='car'?2.85:t==='moto'?3.45:3.7)*(hb?1.45:1);
+  const steerLerp=isNorthSteer?7.2:10;
+  v.steer=(v.steer||0)+(rawSt-(v.steer||0))*Math.min(1,dt*steerLerp);
+  v.lean+=((vel>0?v.steer*clamp(vel/7,0,1):0)-v.lean)*Math.min(1,dt*7.5);
+  const spK=Math.abs(vel)<.12?0:(Math.sign(vel)*clamp(0.45+Math.abs(vel)/7.5,0.45,1.1));
+  const turnMult=(isNorthSteer?(t==='car'?2.05:t==='moto'?2.45:2.7):(t==='car'?2.55:t==='moto'?3.1:3.4))*(hb?1.35:1);
   ang=wrapAng(ang-(v.steer+wob)*turnMult*dt*spK);
 }
 
@@ -1201,7 +1220,7 @@ if(!riding&&!upFloor&&!(pl.stun>tm)&&Math.abs(pl.x-a.x)<ax+.15&&Math.abs(pl.z-a.
 const ACC=[],PD=[];LO[200]={hs:'cap',hc:'#1a1410',bd:'mustache',sk:'#c68642',pe:2,cc:'#1d3557'};
 function mkPed(v){const zx=v.ax==='z',sd=(v.wd||1)/2+.8,p={x:v.x+(zx?sd:-.3),z:v.z+(zx?-.3:sd),k:100+PD.length+(v.k||0),c:v.c,v,mv:0,fx:1,tg:null,sp:2.2,n:'el conductor'};PD.push(p);return p}
 function mkAgent(x,z){const p={x,z,k:200,c:'#1d3557',mv:0,fx:1,tg:null,sp:3,n:'el agente'};PD.push(p);return p}
-function pedTick(dt){for(const q of PD){if(q.waitUntil){q.mv=0;q.fm='f';if(tm>=q.waitUntil){q.waitUntil=0;if(q.cb){const f=q.cb;q.cb=null;f()}}continue}
+function pedTick(dt){for(let i=PD.length-1;i>=0;i--)if(!PD[i]||PD[i].gone)PD.splice(i,1);for(const q of PD){if(q.waitUntil){q.mv=0;q.fm='f';if(tm>=q.waitUntil){q.waitUntil=0;if(q.cb){const f=q.cb;q.cb=null;f()}}continue}
 if(q.tg){const dx=q.tg.x-q.x,dz=q.tg.z-q.z,d=Math.hypot(dx,dz);if(d>.55)navStep(q,q.tg.x,q.tg.z,q.sp,dt);else{q.mv=0;q.bk=false;q.fm='f';q.tg=null;if(q.cb){const f=q.cb;q.cb=null;f()}}}}
 for(let i=PD.length-1;i>=0;i--)if(PD[i].gone)PD.splice(i,1);for(const a of ACC.slice())if(!a.res&&!cur&&tm>a.end)finishAcc(a)}
 function openAcc(vs,sev,opt){opt=opt||{};const acc={vs,sev,x:vs[0].x,z:vs[0].z,peds:[],end:tm+35,res:0,pl:opt.pl,vic:opt.vic};ACC.push(acc);

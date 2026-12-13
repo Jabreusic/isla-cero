@@ -170,7 +170,19 @@ function dismantleItemToScrap(invIndex){
   if(typeof save==='function')save();
   return `♻️ Desarmaste ${ITEMS[removed].n} y obtuviste: ${gained.join(' + ')}.`;
 }
-function dismantleDlg(backFn){
+function dismantleDlg(backFn,notice=''){
+  const buildOps=()=>{
+    const items=S.inv.map((id,idx)=>({id,idx,it:ITEMS[id],yields:scrapYieldForItem(id)})).filter(x=>x.it&&x.yields.length);
+    const ops=items.map(x=>[`♻️ Desarmar ${x.it.n} → ${x.yields.map(y=>(ITEMS[y]||{n:y}).n).join(' + ')}`,()=>{const res=dismantleItemToScrap(x.idx);toast(res);dismantleDlg(backFn,res);return ''}]);
+    if(typeof backFn==='function')ops.push(['← Volver',()=>{backFn();return ''},'cls']);
+    return ops;
+  };
+  if(typeof showStorefront==='function'){
+    const ops=buildOps();
+    const emptyNote=ops.length<=1?'<div class="card" style="color:var(--mut);font-size:12px">No tienes herramientas, electrónica ni piezas metálicas desarmables en tu mochila.</div>':'';
+    showStorefront('Desarmar en Chatarra y Piezas','Convierte herramientas, electrónica o piezas metálicas en chatarra, cobre o celdas.',buildOps,'servicios',notice,null,'',emptyNote);
+    return;
+  }
   const items=S.inv.map((id,idx)=>({id,idx,it:ITEMS[id],yields:scrapYieldForItem(id)})).filter(x=>x.it&&x.yields.length);
   const body=items.length
     ?`DESARME Y CHATARRA\nElige un objeto de tu mochila para convertirlo en chatarra y piezas de crafteo.`
@@ -180,9 +192,7 @@ function dismantleDlg(backFn){
       ?items.map(x=>`<div style="padding:4px 0;border-bottom:1px solid var(--bd)"><b>${esc(x.it.n)}</b> → <span style="color:var(--ok)">${esc(x.yields.map(y=>(ITEMS[y]||{n:y}).n).join(' + '))}</span></div>`).join('')
       :'<span style="color:var(--mut)">Lleva herramientas, electrónica o piezas metálicas para recuperar chatarra, cobre o celdas.</span>')
     +`</div>`;
-  const ops=items.map(x=>[`♻️ Desarmar ${x.it.n} → ${x.yields.map(y=>(ITEMS[y]||{n:y}).n).join(' + ')}`,()=>{toast(dismantleItemToScrap(x.idx));dismantleDlg(backFn);return ''}]);
-  if(typeof backFn==='function')ops.push(['← Volver',()=>{backFn();return ''},'cls']);
-  show({n:'♻️ Desarmar en Chatarra',o:()=>ops},body,html);
+  show({n:'♻️ Desarmar en Chatarra',o:buildOps},body,html);
 }
 function scavengeScrap(placeKey,placeName){
   const key='scrap_'+placeKey;

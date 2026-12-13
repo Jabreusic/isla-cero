@@ -96,3 +96,34 @@ test('el tiempo detenido se conserva mientras espera a un líder y se borra al v
   assert.equal(scope.trafficRecovery(follower,1,false,leader),false);
   assert.equal(follower.stallTime,0);
 });
+
+test('un carro detenido detrás de un vehículo averiado se aparta para rebasar y evitar tapones',()=>{
+  const stalled={...car(8),hold:10,v:0};
+  const follower={...car(1),wait:2,v:0};
+  const before=follower.off;
+  scope.trafficShoulderStep(follower,[follower,stalled],[],.5);
+  assert.equal(follower.shoulderPeer,stalled);
+  assert.ok(follower.off>before);
+});
+
+test('pruneStateHistory compacta historiales multi-día sin perder préstamos ni casos activos',()=>{
+  const stateSrc=fs.readFileSync(path.join(root,'js/01-state.js'),'utf8');
+  const fnSrc=stateSrc.slice(stateSrc.indexOf('function pruneStateHistory('),stateSrc.indexOf('let _lastSavedRaw='));
+  const S={
+    life:{memories:Array.from({length:200},(_,i)=>i),posts:Array.from({length:120},(_,i)=>i),newsPortal:[],rumors:[],chats:{Mikey:Array.from({length:60},(_,i)=>i)}},
+    bizEco:{history:Array.from({length:150},(_,i)=>i),circulationLedger:Array.from({length:300},(_,i)=>i),economicEvents:[],contracts:[]},
+    crim:{victimLog:[],cases:[{id:'open1',status:'abierto'},...Array.from({length:60},(_,i)=>({id:`c${i}`,status:'cerrado'}))]},
+    phys:{deliveriesDone:[],foodOrders:[],onlineOrders:[],loans:[{id:'act1',status:'activo',remaining:100},...Array.from({length:40},(_,i)=>({id:`p${i}`,status:'pagado',remaining:0}))],txIds:Object.fromEntries(Array.from({length:200},(_,i)=>[`tx${i}`,1]))}
+  };
+  const ctx=vm.createContext({S});
+  vm.runInContext(fnSrc,ctx);
+  ctx.pruneStateHistory();
+  assert.equal(S.life.memories.length,80);
+  assert.equal(S.life.chats.Mikey.length,30);
+  assert.equal(S.bizEco.circulationLedger.length,120);
+  assert.ok(S.crim.cases.some(c=>c.id==='open1'));
+  assert.equal(S.crim.cases.length,31);
+  assert.ok(S.phys.loans.some(l=>l.id==='act1'));
+  assert.equal(S.phys.loans.length,21);
+  assert.equal(Object.keys(S.phys.txIds).length,100);
+});
