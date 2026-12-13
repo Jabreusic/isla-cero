@@ -504,31 +504,38 @@ const CARIB = (() => {
 
   function trashBinOpts(bin) {
     const c = ensure();
+    const nowMin = ((S.d || 1) * 1440) + (S.t || 0);
     return [
       ['🗑️ Botar basura', () => {
-        bin.fill = Math.min(100, bin.fill + 6);
+        if ((bin.lastDumpMin || 0) > nowMin - 60) return `Ya botaste basura en ${bin.n} hace poco.`;
+        bin.lastDumpMin = nowMin;
+        bin.fill = Math.min(100, bin.fill + 3);
         H('g', 1);
         return `Botaste tus desperdicios en ${bin.n} (llenado: ${Math.round(bin.fill)}%).`;
       }],
-      ['♻️ Reciclar botellas (+$8–$14)', () => {
-        if (bin.fill < 15) return 'Este zafacón está casi vacío, no hay botellas útiles.';
+      ['♻️ Reciclar botellas (+$1–$2)', () => {
+        if ((bin.nextRecycleMin || 0) > nowMin) return `Ya revisaste ${bin.n} hace poco. Espera unas horas a que se acumulen más botellas.`;
+        if (bin.fill < 20) return 'Este zafacón está casi vacío, no hay botellas útiles.';
         if (S.e < 6) return 'Estás muy cansado.';
         S.e = Math.max(0, S.e - 5);
-        S.y = Math.max(0, S.y - 4);
-        const pay = 8 + Math.floor(Math.random() * 7);
-        bin.fill = Math.max(0, bin.fill - 14);
+        S.y = Math.max(0, S.y - 5);
+        const pay = 1 + Math.floor(Math.random() * 2);
+        bin.fill = Math.max(0, bin.fill - 20);
+        bin.nextRecycleMin = nowMin + 240;
         S.m += pay; adv(12, 'work');
         return `♻️ Recolectaste botellas y latas reciclables (+$${pay}).`;
       }, 'pri'],
-      ['🧹 Limpiar acumulación (+$15 · +4 Barrio)', () => {
-        if (bin.fill < 35) return 'No hay suficiente basura acumulada aquí.';
+      ['🧹 Limpiar acumulación (+$4 · +4 Barrio)', () => {
+        if (bin.lastCleanDay === S.d) return `Ya limpiaste ${bin.n} hoy. El barrio te lo agradece.`;
+        if (bin.fill < 50) return 'No hay suficiente basura acumulada aquí (requiere ≥50%).';
         if (S.e < 12) return 'Estás cansado.';
         S.e = Math.max(0, S.e - 10);
-        S.y = Math.max(0, S.y - 6);
+        S.y = Math.max(0, S.y - 7);
         bin.fill = Math.max(0, bin.fill - 45);
-        S.m += 15; H('g', 4); adv(20, 'work');
+        bin.lastCleanDay = S.d;
+        S.m += 4; H('g', 4); adv(20, 'work');
         if (typeof WORLD_NEXUS !== 'undefined') WORLD_NEXUS.emit('relief_event', { district: bin.dist || 'barrio', sourceId: bin.id || 'trash', playerInvolved: true, summary: `Limpieza comunitaria en ${bin.n}`, data: { kind: 'sanitation' }, cooldown: 6 });
-        return `🧹 Limpiaste la basura desbordada en ${bin.n} (+$15, +4 Barrio).`;
+        return `🧹 Limpiaste la basura desbordada en ${bin.n} (+$4, +4 Barrio).`;
       }],
       ['📞 Reportar retraso del camión', () => {
         c.trash.complaints++;

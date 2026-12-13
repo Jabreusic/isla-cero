@@ -17,6 +17,7 @@ var MP_LOCAL = (function () {
   var _manualPc = null;
   var _manualDc = null;
   var _pendingInviteCode = '';
+  var _passengerOf = '';
 
   var ROOM_PREFIX = 'islacero-wifi-';
   var PEERJS_URLS = [
@@ -88,8 +89,32 @@ var MP_LOCAL = (function () {
     var pObj = typeof pl !== 'undefined' && pl ? pl : { x: 0, z: 0, fx: 1, bk: false, fm: 'f', mv: 0 };
     var floorId = (typeof upFloor !== 'undefined' && upFloor) ? upFloor.id : null;
     var rd = (typeof riding !== 'undefined' && riding) ? riding : null;
+    var curAng = typeof ang === 'number' ? ang : 0;
+    var rAx = rd ? (Math.abs(Math.sin(curAng)) >= Math.abs(Math.cos(curAng)) ? 'x' : 'z') : 'x';
+    var rDir = rd ? ((rAx === 'x' ? Math.sign(Math.sin(curAng)) : Math.sign(Math.cos(curAng))) || 1) : 1;
+    var parked = [];
+    if (typeof VH !== 'undefined' && Array.isArray(VH)) {
+      VH.forEach(function (v) {
+        if (!v || v === rd || v.down) return;
+        parked.push({
+          t: v.t || 'moto',
+          c: v.c || '#3a86ff',
+          x: Number.isFinite(v.x) ? +v.x.toFixed(2) : 0,
+          z: Number.isFinite(v.z) ? +v.z.toFixed(2) : 0,
+          ax: v.ax || 'x',
+          dir: v.dir || 1,
+          len: v.len || (v.t === 'car' ? 3.8 : 1.9),
+          wd: v.wd || (v.t === 'car' ? 1.7 : 0.7)
+        });
+      });
+    }
+    var homes = (typeof S !== 'undefined' && S) ? {
+      casa_barrio: !!(S.home && S.home.ownBarrio),
+      apto_ciudad: !!(S.home && (S.home.ownApto || (S.home.aptoRent || 0) >= (S.d || 1))),
+      cuarto_p2: (S.rent || 0) >= (S.d || 1)
+    } : { casa_barrio: false, apto_ciudad: false, cuarto_p2: false };
     var now = typeof tm === 'number' ? tm : 0;
-    var activeAnim = pObj.at > now && pObj.aa ? pObj.aa : (pObj.pose || (pObj.mv ? 'walk' : 'idle'));
+    var activeAnim = _passengerOf ? 'ride' : (pObj.at > now && pObj.aa ? pObj.aa : (pObj.pose || (pObj.mv ? 'walk' : 'idle')));
     return {
       id: _myId,
       name: (typeof S !== 'undefined' && S.playerName) ? S.playerName : 'Jugador',
@@ -103,8 +128,12 @@ var MP_LOCAL = (function () {
       floorId: floorId,
       ridingType: rd ? rd.t : '',
       ridingCol: rd ? (rd.c || '#3a86ff') : '',
-      ridingAx: rd ? (rd.ax || 'x') : 'x',
-      ridingDir: rd ? (rd.dir || 1) : 1,
+      ridingAx: rAx,
+      ridingDir: rDir,
+      ridingAng: rd ? +curAng.toFixed(2) : 0,
+      passengerOf: _passengerOf || '',
+      parkedVehicles: parked,
+      homes: homes,
       shirt: outfit.c || '#3a86ff',
       look: {
         hs: lk.hs || 'short',
@@ -158,6 +187,58 @@ var MP_LOCAL = (function () {
       }
       cur.lastSeen = now;
     }
+    if (typeof PHYS !== 'undefined' && typeof PHYS.syncHomeBuilding === 'function') {
+      PHYS.syncHomeBuilding();
+    }
+  }
+
+  function remoteHomeOwner(propId) {
+    if (!propId) return null;
+    var list = Object.values(_remotes);
+    for (var i = 0; i < list.length; i++) {
+      var r = list[i];
+      if (r && r.homes && r.homes[propId]) return r;
+    }
+    return null;
+  }
+
+  function isPassenger() {
+    return !!_passengerOf;
+  }
+
+  function boardPassenger(driverId) {
+    var d = _remotes[driverId];
+    if (!d) return 'Jugador no encontrado.';
+    if (!d.ridingType || (d.ridingType !== 'moto' && d.ridingType !== 'car')) {
+      return `${d.name} no está conduciendo una moto o carro en este momento.`;
+    }
+    if (typeof riding !== 'undefined' && riding && typeof dismount2 === 'function') dismount2();
+    if (typeof upFloor !== 'undefined' && upFloor && typeof exitFloor === 'function') exitFloor();
+    _passengerOf = driverId;
+    if (typeof pl !== 'undefined' && pl) {
+      pl.pose = 'ride';
+      pl.x = d.rx;
+      pl.z = d.rz;
+    }
+    var vehLabel = d.ridingType === 'car' ? 'al carro' : 'a la moto';
+    sendChat(`¡Me subí ${vehLabel} de ${d.name}! 🚗`, 'cheer');
+    return `🏍️ Subiste de pasajero ${vehLabel} de ${d.name}. Pulsa E / Acción o abre Multijugador para bajar.`;
+  }
+
+  function leavePassenger(silent) {
+    if (!_passengerOf) return '';
+    var d = _remotes[_passengerOf];
+    _passengerOf = '';
+    if (typeof pl !== 'undefined' && pl) {
+      pl.pose = '';
+      if (d) {
+        pl.x = d.rx + 1.3;
+        pl.z = d.rz + 0.8;
+      }
+    }
+    var msg = '🚪 Te bajaste del vehículo.';
+    if (!silent && typeof toast === 'function') toast(msg);
+    return msg;
   }
 
   function _recordChat(fromName, text) {
@@ -280,9 +361,11 @@ var MP_LOCAL = (function () {
     if (_manualDc) { try { _manualDc.close(); } catch (e) {} _manualDc = null; }
     if (_manualPc) { try { _manualPc.close(); } catch (e) {} _manualPc = null; }
     _remotes = {};
+    _passengerOf = '';
     _role = 'off';
     _roomCode = '';
     _status = 'Desconectado';
+    if (typeof PHYS !== 'undefined' && typeof PHYS.syncHomeBuilding === 'function') PHYS.syncHomeBuilding();
     return '📡 Desconectado del multijugador.';
   }
 
@@ -426,6 +509,24 @@ var MP_LOCAL = (function () {
       if (now - (r.lastSeen || 0) > 20) delete _remotes[id];
     });
 
+    // Sincronizar posición si vamos de pasajero en la moto/carro de otro jugador
+    if (_passengerOf && typeof pl !== 'undefined' && pl) {
+      var drv = _remotes[_passengerOf];
+      if (!drv || !drv.ridingType || drv.floorId) {
+        leavePassenger(false);
+      } else {
+        var rAng = Number.isFinite(drv.ridingAng) ? drv.ridingAng : 0;
+        var offBack = drv.ridingType === 'car' ? 0.25 : 0.62;
+        pl.x = drv.rx - Math.sin(rAng) * offBack;
+        pl.z = drv.rz - Math.cos(rAng) * offBack;
+        pl.fx = drv.fx >= 0 ? 1 : -1;
+        pl.fm = drv.fm || 's';
+        pl.bk = !!drv.bk;
+        pl.mv = 0;
+        pl.pose = 'ride';
+      }
+    }
+
     if (_role === 'off' && !(_manualDc && _manualDc.readyState === 'open')) return;
 
     _sendAccum += dt;
@@ -464,12 +565,16 @@ var MP_LOCAL = (function () {
     if (typeof LK !== 'undefined') LK[slotKey] = r.look || {};
 
     try {
-      if (r.ridingType && typeof drawM === 'function' && r.ridingType !== 'car') {
-        drawM(r.ridingType, r.ridingCol || '#3a86ff', r.rx, r.rz, r.ridingAx || 'x', r.ridingDir || 1, 0);
-      } else if (r.ridingType === 'car' && typeof dTR3 === 'function') {
-        dTR3({ t: 'car', c: r.ridingCol || '#8ecae6', x: r.rx, z: r.rz, ax: r.ridingAx || 'x', dir: r.ridingDir || 1, len: 3.8, wd: 1.7 }, a[0], a[1], sc);
+      if (r.ridingType) {
+        if (r.ridingType === 'car' && typeof dTR3 === 'function') {
+          dTR3({ t: 'car', c: r.ridingCol || '#8ecae6', x: r.rx, z: r.rz, ax: r.ridingAx || 'x', dir: r.ridingDir || 1, len: 3.8, wd: 1.7 }, a[0], a[1], sc);
+        } else if (typeof drawM === 'function') {
+          drawM(r.ridingType, r.ridingCol || '#3a86ff', r.rx, r.rz, r.ridingAx || 'x', r.ridingDir || 1, 0);
+        }
+        sprite(r.shirt || '#3a86ff', a[0], a[1] - (r.ridingType === 'car' ? sc * 0.22 : sc * 0.14), sc * 0.9, slotKey, 0, r.ridingDir || r.fx || 1, 0, false, 'ride', false, 's', false);
+      } else {
+        sprite(r.shirt || '#3a86ff', a[0], a[1], sc, slotKey, r.mv ? 1 : 0, r.fx || 1, r.mv ? Math.abs(Math.sin((typeof tm === 'number' ? tm : 0) * 10)) * 0.1 : 0, false, r.an || 'idle', !!r.bk, r.fm || 'f', false);
       }
-      sprite(r.shirt || '#3a86ff', a[0], a[1], sc, slotKey, r.mv ? 1 : 0, r.fx || 1, r.mv ? Math.abs(Math.sin((typeof tm === 'number' ? tm : 0) * 10)) * 0.1 : 0, false, r.an || 'idle', !!r.bk, r.fm || 'f', false);
     } finally {
       if (typeof LO !== 'undefined') { if (prevLo === undefined) delete LO[slotKey]; else LO[slotKey] = prevLo; }
       if (typeof LK !== 'undefined') { if (prevLk === undefined) delete LK[slotKey]; else LK[slotKey] = prevLk; }
@@ -498,7 +603,35 @@ var MP_LOCAL = (function () {
     var list = Object.values(_remotes);
     for (var i = 0; i < list.length; i++) {
       var r = list[i];
-      if (!r || r.floorId) continue;
+      if (!r) continue;
+      // Dibujar vehículos estacionados del jugador remoto para que todos los vean
+      if (Array.isArray(r.parkedVehicles)) {
+        r.parkedVehicles.forEach(function (pv) {
+          if (!pv || (visFn && !visFn(pv.x, pv.z)) || (blockedFn && blockedFn(pv.x, pv.z))) return;
+          L.push([pv.z + (pv.ax === 'z' ? (pv.len || 2) : (pv.wd || 1)) / 2, function () {
+            var pa = P(pv.x, pv.z);
+            if (!pa || pa[2] < 2) return;
+            if (pv.t === 'car' && typeof dTR3 === 'function') {
+              dTR3({ t: 'car', c: pv.c || '#8ecae6', x: pv.x, z: pv.z, ax: pv.ax || 'x', dir: pv.dir || 1, len: pv.len || 3.8, wd: pv.wd || 1.7 }, pa[0], pa[1], pa[2]);
+            } else if (typeof drawM === 'function') {
+              drawM(pv.t || 'moto', pv.c || '#3a86ff', pv.x, pv.z, pv.ax || 'x', pv.dir || 1, 0);
+            }
+            if (typeof ctx !== 'undefined' && ctx && pa[2] > 6) {
+              ctx.save();
+              ctx.font = `700 ${Math.max(8, pa[2] * 0.34)}px system-ui`;
+              ctx.textAlign = 'center';
+              ctx.strokeStyle = typeof OL !== 'undefined' ? OL : '#1e293b';
+              ctx.lineWidth = 2.5;
+              var vlbl = `${pv.t === 'car' ? '🚗' : pv.t === 'bici' ? '🚲' : '🏍️'} de ${r.name || 'Jugador'}`;
+              ctx.strokeText(vlbl, pa[0], pa[1] - pa[2] * (pv.t === 'car' ? 1.85 : 1.45));
+              ctx.fillStyle = '#bae6fd';
+              ctx.fillText(vlbl, pa[0], pa[1] - pa[2] * (pv.t === 'car' ? 1.85 : 1.45));
+              ctx.restore();
+            }
+          }]);
+        });
+      }
+      if (r.floorId) continue;
       if (visFn && !visFn(r.rx, r.rz)) continue;
       if (blockedFn && blockedFn(r.rx, r.rz)) continue;
       (function (rem, idx) {
@@ -541,6 +674,10 @@ var MP_LOCAL = (function () {
       o: function () {
         var giftItem = (typeof S !== 'undefined' && Array.isArray(S.inv)) ? S.inv.find(function (id) { return typeof ITEMS !== 'undefined' && ITEMS[id] && (ITEMS[id].food || ITEMS[id].drink || id === 'botiquin'); }) : null;
         return [
+          ...((r.ridingType === 'moto' || r.ridingType === 'car') && _passengerOf !== r.id
+            ? [[`${r.ridingType === 'car' ? '🚗 Subir al carro' : '🏍️ Subir de pasajero a la moto'} de ${r.name}`, function () { return boardPassenger(r.id); }, 'pri']]
+            : []),
+          ...(_passengerOf === r.id ? [['🚪 Bajar del vehículo', function () { return leavePassenger(false); }, 'pri']] : []),
           ['👋 Saludar', function () { return sendChat(`¡Hola ${r.name}! 👋`, 'wave'); }],
           ['💃 Bailar juntos', function () { return sendChat('¡A bailar! 💃', 'dance'); }],
           ['💵 Dar PC$2,000 ($20)', function () { return sendCash(r.id, 20); }],
@@ -686,6 +823,14 @@ var MP_LOCAL = (function () {
         }]);
       });
       remoteList.forEach(function (r) {
+        if ((r.ridingType === 'moto' || r.ridingType === 'car') && _passengerOf !== r.id) {
+          ops.push([`${r.ridingType === 'car' ? '🚗 Subir de pasajero al carro' : '🏍️ Subir de pasajero a la moto'} de ${r.name}`, function () {
+            var msg = boardPassenger(r.id);
+            if (typeof toast === 'function') toast(msg);
+            if (typeof closeDlg === 'function') closeDlg();
+            return '';
+          }]);
+        }
         ops.push([`🧭 Ir donde está ${r.name}`, function () {
           var msg = teleportToPlayer(r.id);
           if (typeof toast === 'function') toast(msg);
@@ -699,6 +844,13 @@ var MP_LOCAL = (function () {
           return '';
         }]);
       });
+      if (_passengerOf) {
+        ops.push(['🚪 Bajar del vehículo (dejar de ser pasajero)', function () {
+          leavePassenger(false);
+          openApp();
+          return '';
+        }]);
+      }
       ops.push(['🔴 Salir de la sala', function () {
         var msg = disconnect();
         if (typeof toast === 'function') toast(msg);
@@ -724,6 +876,10 @@ var MP_LOCAL = (function () {
     sendCash: sendCash,
     sendItem: sendItem,
     teleportToPlayer: teleportToPlayer,
+    remoteHomeOwner: remoteHomeOwner,
+    boardPassenger: boardPassenger,
+    leavePassenger: leavePassenger,
+    isPassenger: isPassenger,
     inviteUrl: inviteUrl,
     tick: tick,
     drawWorldPlayers: drawWorldPlayers,

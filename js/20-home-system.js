@@ -201,6 +201,7 @@ const HOME={
 
   canEnter(propId){
     const h=this.ensure(),pr=h.props[propId];
+    if(typeof MP_LOCAL!=='undefined'&&MP_LOCAL.remoteHomeOwner(propId))return{ok:true,role:'visitor',keys:1};
     if(!pr)return{ok:false,role:'none'};
     const ok=pr.role==='owner'||pr.role==='tenant'||pr.role==='visitor'||pr.unlocked;
     return{ok,role:pr.role,keys:pr.keys};

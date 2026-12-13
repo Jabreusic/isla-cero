@@ -1062,8 +1062,9 @@ const PHYS={
     if(typeof B==='undefined')return;
     const hb=B.find(b=>b.int&&b.int.id==='casa_barrio');
     if(!hb)return;
-    // Actualizar nombre dinámico del edificio: nunca "Casa en Venta" si ya es tuya
-    hb.n=(S.home&&S.home.ownBarrio)?`🏡 Casa de ${S.playerName||'Alex'}`:'Casa en Venta · Barrio Sur';
+    // Actualizar nombre dinámico del edificio: nunca "Casa en Venta" si ya es tuya o de un jugador en tu sala multijugador
+    const mpHomeOwner=typeof MP_LOCAL!=='undefined'?MP_LOCAL.remoteHomeOwner('casa_barrio'):null;
+    hb.n=(S.home&&S.home.ownBarrio)?`🏡 Casa de ${S.playerName||'Alex'}`:mpHomeOwner?`🏡 Casa de ${mpHomeOwner.name} (Visita)`:'Casa en Venta · Barrio Sur';
     // Aplicar personalización de paredes y piso guardada
     ph.homeDecor=ph.homeDecor||{casa_barrio:{wc:'#fef3c7',fl:'wood',placed:[]}};
     if(!ph.homeDecor.casa_barrio)ph.homeDecor.casa_barrio={wc:'#fef3c7',fl:'wood',placed:[]};

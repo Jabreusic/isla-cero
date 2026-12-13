@@ -98,3 +98,81 @@ test('chat messages, cash gifts, item gifts, and teleportToPlayer work properly'
   assert.match(tpMsg, /reuniste con Papá/i);
   assert.ok(Math.hypot(ctx.pl.x - 20, ctx.pl.z - (-10)) < 2.0);
 });
+
+test('syncs owned homes, parked vehicles, and supports passenger riding on motos and cars', () => {
+  const { ctx } = makeMpContext('Camila');
+  ctx.VH = [{ t: 'moto', c: '#e63946', x: 12, z: -4, ax: 'x', dir: 1, len: 2.0, wd: 0.7 }];
+  ctx.S.home = { ownBarrio: 1, ownApto: 0, aptoRent: 0 };
+
+  // Local snapshot includes parked vehicles and owned homes
+  const snap = ctx.MP_LOCAL.buildLocalSnapshot();
+  assert.equal(snap.homes.casa_barrio, true);
+  assert.equal(snap.parkedVehicles.length, 1);
+  assert.equal(snap.parkedVehicles[0].t, 'moto');
+
+  // Remote Papá owns casa_barrio and is riding a moto
+  ctx.MP_LOCAL.applyRemoteSnapshot({
+    id: 'p_papa',
+    name: 'Papá',
+    x: 15,
+    z: 5,
+    fx: 1,
+    floorId: null,
+    ridingType: 'moto',
+    ridingCol: '#2b2d42',
+    ridingAx: 'x',
+    ridingDir: 1,
+    ridingAng: 0,
+    homes: { casa_barrio: true, apto_ciudad: false, cuarto_p2: false },
+    parkedVehicles: [{ t: 'car', c: '#8ecae6', x: 18, z: 6, ax: 'x', dir: 1 }]
+  });
+  const homeOwner = ctx.MP_LOCAL.remoteHomeOwner('casa_barrio');
+  assert.ok(homeOwner && homeOwner.name === 'Papá');
+
+  // Board as passenger on Papá's moto
+  assert.equal(ctx.MP_LOCAL.isPassenger(), false);
+  const bMsg = ctx.MP_LOCAL.boardPassenger('p_papa');
+  assert.match(bMsg, /Subiste de pasajero/i);
+  assert.equal(ctx.MP_LOCAL.isPassenger(), true);
+
+  // Driver moves and passenger follows automatically during tick
+  ctx.MP_LOCAL.applyRemoteSnapshot({
+    id: 'p_papa', name: 'Papá', x: 25, z: 5, floorId: null,
+    ridingType: 'moto', ridingAng: 0, homes: { casa_barrio: true }
+  });
+  ctx.MP_LOCAL.tick(0.2);
+  assert.ok(ctx.pl.x > 16, 'Passenger should move with driver');
+  assert.equal(ctx.pl.pose, 'ride');
+
+  // Leave passenger
+  ctx.MP_LOCAL.leavePassenger(true);
+  assert.equal(ctx.MP_LOCAL.isPassenger(), false);
+  assert.equal(ctx.pl.pose, '');
+});
+
+test('trash bin bottle recycling pays realistic amount ($1-$2) and enforces cooldown', () => {
+  const caribSrc = readFileSync(new URL('../js/34-caribbean-life.js', import.meta.url), 'utf8');
+  const start = caribSrc.indexOf('function trashBinOpts(bin) {');
+  const end = caribSrc.indexOf('// 4. Crianza y Jugadas de Peces Beta', start);
+  const slice = caribSrc.slice(start, end);
+
+  const ctx = createContext({
+    S: { d: 1, t: 600, m: 10, e: 80, y: 80 },
+    ensure: () => ({ trash: { complaints: 0, delayUntilDay: 1 } }),
+    H: () => {},
+    adv: (mins) => { ctx.S.t += mins; }
+  });
+  runInContext(slice, ctx);
+
+  const bin = { id: 'bin_1', n: 'Zafacón Test', fill: 80, dist: 'barrio' };
+  const ops = ctx.trashBinOpts(bin);
+  const recycleBtn = ops.find(o => /Reciclar botellas/.test(o[0]));
+  const res1 = recycleBtn[1]();
+  assert.match(res1, /\+\$[12]\)/);
+  assert.ok(ctx.S.m >= 11 && ctx.S.m <= 12, `Expected realistic pay $1-$2, got total $${ctx.S.m}`);
+
+  // Immediate second attempt is blocked by cooldown
+  const ops2 = ctx.trashBinOpts(bin);
+  const res2 = ops2.find(o => /Reciclar botellas/.test(o[0]))[1]();
+  assert.match(res2, /hace poco/i);
+});
