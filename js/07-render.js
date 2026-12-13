@@ -2,7 +2,7 @@
 // ---------- Render: suelo Mode 7 (4 distritos + ciudad perimetral + costa este) ----------
 const cv=$('cv'),ctx=cv.getContext('2d',{alpha:false});let SW=320,SH=560,hy=150,F=288,CH=8,D=9,gc=document.createElement('canvas'),gx=gc.getContext('2d',{alpha:false,willReadFrequently:true}),img,u32;
 function getGfxCfg(){try{const r=localStorage.getItem('islacero_gfx');if(r)return Object.assign({quality:'media',display:'auto'},JSON.parse(r))}catch(e){}return{quality:'media',display:'auto'}}
-function rs(){const g=getGfxCfg(),sc={baja:.85,media:1,alta:1.45,ultra:1.85}[g.quality]||1;const vw=(typeof visualViewport!=='undefined'&&visualViewport&&visualViewport.width)||innerWidth,vh=(typeof visualViewport!=='undefined'&&visualViewport&&visualViewport.height)||innerHeight,ar=vw/Math.max(1,vh);const pc=(g.display==='pc')||(g.display==='auto'&&vw>=960&&ar>=1.25&&(!window.matchMedia||window.matchMedia('(pointer:fine)').matches));if(document.body&&document.body.classList)document.body.classList.toggle('pc-mode',pc);if(ar>=1||pc){SH=Math.round((pc?360:300)*sc);SW=clamp(Math.round(SH*ar),Math.round(320*sc),Math.round(1200*sc));hy=Math.round(SH*.23);F=Math.round(SH*.95)}else{SW=Math.round(320*sc);SH=clamp(Math.round(SW/ar),Math.round(240*sc),Math.round(720*sc));hy=Math.round(SH*.27);F=Math.min(SW,SH)*.9}const pixelCaps={baja:180000,media:320000,alta:620000,ultra:950000},pixelCap=pixelCaps[g.quality]||320000,pixels=SW*SH;if(pixels>pixelCap){const k=Math.sqrt(pixelCap/pixels);SW=Math.max(320,Math.round(SW*k));SH=Math.max(240,Math.round(SH*k));if(ar>=1||pc){hy=Math.round(SH*.23);F=Math.round(SH*.95)}else{hy=Math.round(SH*.27);F=Math.min(SW,SH)*.9}}cv.width=SW;cv.height=SH;gc.width=SW;gc.height=SH-hy;img=gx.createImageData(SW,SH-hy);u32=new Uint32Array(img.data.buffer)}addEventListener('resize',rs);addEventListener('orientationchange',()=>{rs();setTimeout(rs,180)});if(typeof visualViewport!=='undefined'&&visualViewport)visualViewport.addEventListener('resize',rs);rs();
+function rs(){const g=getGfxCfg(),sc={baja:.85,media:1,alta:1.45,ultra:1.85}[g.quality]||1;const vw=(typeof visualViewport!=='undefined'&&visualViewport&&visualViewport.width)||innerWidth,vh=(typeof visualViewport!=='undefined'&&visualViewport&&visualViewport.height)||innerHeight,ar=vw/Math.max(1,vh);const pc=(g.display==='pc')||(g.display==='auto'&&vw>=960&&ar>=1.25&&(!window.matchMedia||window.matchMedia('(pointer:fine)').matches));if(document.body&&document.body.classList)document.body.classList.toggle('pc-mode',pc);if(ar>=1||pc){SH=Math.round((pc?360:300)*sc);SW=clamp(Math.round(SH*ar),Math.round(320*sc),Math.round(1200*sc));hy=Math.round(SH*.23);F=Math.round(SH*.95)}else{SW=Math.round(320*sc);SH=clamp(Math.round(SW/ar),Math.round(240*sc),Math.round(720*sc));hy=Math.round(SH*.27);F=Math.min(SW,SH)*.9}const isCoarseMobile=!pc&&typeof window!=='undefined'&&window.matchMedia&&window.matchMedia('(pointer:coarse)').matches;const pixelCaps=isCoarseMobile?{baja:110000,media:185000,alta:340000,ultra:560000}:{baja:160000,media:280000,alta:560000,ultra:880000},pixelCap=pixelCaps[g.quality]||(isCoarseMobile?185000:280000),pixels=SW*SH;if(pixels>pixelCap){const k=Math.sqrt(pixelCap/pixels);SW=Math.max(320,Math.round(SW*k));SH=Math.max(240,Math.round(SH*k));if(ar>=1||pc){hy=Math.round(SH*.23);F=Math.round(SH*.95)}else{hy=Math.round(SH*.27);F=Math.min(SW,SH)*.9}}cv.width=SW;cv.height=SH;gc.width=SW;gc.height=SH-hy;img=gx.createImageData(SW,SH-hy);u32=new Uint32Array(img.data.buffer)}addEventListener('resize',rs);addEventListener('orientationchange',()=>{rs();setTimeout(rs,180)});if(typeof visualViewport!=='undefined'&&visualViewport)visualViewport.addEventListener('resize',rs);rs();
 const TS=2048,WX0=-160,WZ0=-220,WSIZE=384,PPU=TS/WSIZE,tc=document.createElement('canvas');tc.width=tc.height=TS;const tg=tc.getContext('2d',{alpha:false,willReadFrequently:true}),X=v=>(v-WX0)*PPU,Z=v=>(v-WZ0)*PPU,rr=(x,z,w,h)=>tg.fillRect(X(x),Z(z),w*PPU,h*PPU);
 // Base geográfica expandida de Isla Cero (Núcleo + Regiones Oeste, Norte, Sur y Costa Este)
 tg.fillStyle='#5c7a49';tg.fillRect(0,0,TS,TS);
@@ -186,19 +186,24 @@ function restoreWorldGround(){tg.putImageData(TG_BASE_IMAGE,0,0);for(const b of 
 const nc=document.createElement('canvas');nc.width=nc.height=64;{const g=nc.getContext('2d');for(let i=0;i<500;i++){g.fillStyle=Math.random()<.5?'#000':'#fff';g.fillRect(Math.random()*64,Math.random()*64,1,1)}}const grain=ctx.createPattern(nc,'repeat');
 function ground(cx,cz0){
   const rows=SH-hy;
-  if(!_groundDirty&&_gW===SW&&_gH===rows&&Math.abs(cx-_gCx)<.002&&Math.abs(cz0-_gCz)<.002&&Math.abs(CH-_gCh)<.002)return;
+  if(!_groundDirty&&_gW===SW&&_gH===rows&&Math.abs(cx-_gCx)<.006&&Math.abs(cz0-_gCz)<.006&&Math.abs(CH-_gCh)<.006)return;
   _groundDirty=false;_gCx=cx;_gCz=cz0;_gCh=CH;_gW=SW;_gH=rows;
   const halfW=SW*.5,chF=CH*F,invF=1/F,ts=TS,ppu=PPU,wx0=WX0,wz0=WZ0,sea=SEA,city=CITY,td=TD,buf=u32;
-  for(let j=0;j<rows;j++){
+  const fastStep=(typeof _perfLow!=='undefined'&&_perfLow)||(typeof getGfxCfg==='function'&&getGfxCfg().quality==='baja')?2:1;
+  for(let j=0;j<rows;j+=fastStep){
     const zd=chF/(j+1),o=j*SW;
-    if(zd>80){buf.fill(0,o,o+SW);continue}
+    if(zd>80){
+      buf.fill(0,o,Math.min(buf.length,o+SW*fastStep));
+      continue;
+    }
     const tz=(cz0-zd-wz0)*ppu,st=zd*invF*ppu,t0=(cx-halfW*zd*invF-wx0)*ppu;
     if(tz<0||tz>=ts){
       for(let i=0;i<SW;i++)buf[o+i]=(t0+i*st)>=ts?sea:city;
-      continue;
+    }else{
+      const ro=(tz|0)*ts;
+      for(let i=0;i<SW;i++){const tx=t0+i*st;buf[o+i]=(tx>=0&&tx<ts)?td[ro+(tx|0)]:(tx>=ts?sea:city)}
     }
-    const ro=(tz|0)*ts;
-    for(let i=0;i<SW;i++){const tx=t0+i*st;buf[o+i]=(tx>=0&&tx<ts)?td[ro+(tx|0)]:(tx>=ts?sea:city)}
+    if(fastStep===2&&j+1<rows)buf.copyWithin(o+SW,o,o+SW);
   }
   gx.putImageData(img,0,0);
 }

@@ -320,6 +320,16 @@ var MP_LOCAL = (function () {
       if (typeof HOME_LIFE !== 'undefined' && typeof HOME_LIFE.onParentCare === 'function') {
         HOME_LIFE.onParentCare(packet);
       }
+    } else if (packet.type === 'host_set_kids' && packet.toId === _myId) {
+      if (typeof HOME_LIFE !== 'undefined' && typeof HOME_LIFE.setKidsMode === 'function') {
+        var rKids = HOME_LIFE.setKidsMode(!!packet.enabled, {
+          kidGender: packet.kidGender || 'female',
+          parentName: packet.fromName || 'Papá',
+          fromHost: true
+        });
+        if (typeof toast === 'function' && rKids && rKids.msg) toast(rKids.msg);
+        broadcast({ type: 'state', player: buildLocalSnapshot() });
+      }
     }
   }
 
@@ -642,6 +652,25 @@ var MP_LOCAL = (function () {
     return '';
   }
 
+  function hostSetKidsMode(targetId, enabled, kidGender) {
+    if (_role !== 'host') return '🔒 Solo el anfitrión (Host) de la sala puede asignar el Modo Niños.';
+    var r = _remotes[targetId];
+    if (!r) return 'Jugador no conectado.';
+    var myName = (typeof S !== 'undefined' && S.playerName) ? S.playerName : 'Papá';
+    r.kidsMode = !!enabled;
+    broadcast({
+      type: 'host_set_kids',
+      fromId: _myId,
+      fromName: myName,
+      toId: targetId,
+      enabled: !!enabled,
+      kidGender: kidGender === 'male' ? 'male' : 'female'
+    });
+    return enabled
+      ? `🌟 Activaste Modo Niños (${kidGender === 'male' ? '👦 Niño' : '👧 Niña'}) para ${r.name}.`
+      : `👤 Desactivaste Modo Niños para ${r.name}.`;
+  }
+
   function careForPlayer(targetId, action) {
     var r = _remotes[targetId];
     if (!r) return 'Jugador no conectado.';
@@ -706,15 +735,16 @@ var MP_LOCAL = (function () {
   function teleportToPlayer(targetId) {
     var r = _remotes[targetId];
     if (!r || typeof pl === 'undefined' || !pl) return 'Jugador no encontrado.';
+    if (typeof HOME_LIFE !== 'undefined' && typeof HOME_LIFE.releaseFollow === 'function') HOME_LIFE.releaseFollow();
     if (typeof riding !== 'undefined' && riding && typeof dismount2 === 'function') dismount2();
     if (r.floorId && typeof enterFloor === 'function') {
       enterFloor(r.floorId);
     } else if (!r.floorId && typeof upFloor !== 'undefined' && upFloor && typeof exitFloor === 'function') {
       exitFloor();
     }
-    pl.x = r.rx + 1.1;
-    pl.z = r.rz + 0.6;
-    return `🧭 Te reuniste con ${r.name}.`;
+    pl.x = r.rx + 1.4;
+    pl.z = r.rz + 0.8;
+    return `🧭 Te reuniste con ${r.name} (puedes caminar libremente).`;
   }
 
   function inviteUrl() {
@@ -940,6 +970,14 @@ var MP_LOCAL = (function () {
           ['💵 Dar dinero (Efectivo / Banco)', function () { return openGiveCashDlg(r.id, 'auto'); }],
           ...(invLen ? [[`🎁 Dar objeto de mochila (${invLen})`, function () { return openGiveItemDlg(r.id); }]] : []),
           [`❤️ Cuidar a ${r.name} (Comer/Bañar/Seguir)`, function () { return openParentCareDlg(r.id); }, 'pri'],
+          ...(_role === 'host'
+            ? (r.kidsMode
+              ? [[`👤 Quitar Modo Niños a ${r.name}`, function () { return hostSetKidsMode(r.id, false); }]]
+              : [
+                  [`👧 Poner Modo Niña a ${r.name}`, function () { return hostSetKidsMode(r.id, true, 'female'); }],
+                  [`👦 Poner Modo Niño a ${r.name}`, function () { return hostSetKidsMode(r.id, true, 'male'); }]
+                ])
+            : []),
           ['💬 Escribir mensaje', function () {
             var txt = typeof prompt === 'function' ? prompt(`Mensaje para ${r.name}:`, '') : '';
             return txt ? sendChat(txt, 'talk') : '';
@@ -1107,6 +1145,29 @@ var MP_LOCAL = (function () {
           openParentCareDlg(r.id);
           return '';
         }]);
+        if (_role === 'host') {
+          if (r.kidsMode) {
+            ops.push([`👤 Quitar Modo Niños a ${r.name}`, function () {
+              var msg = hostSetKidsMode(r.id, false);
+              if (typeof toast === 'function') toast(msg);
+              openApp();
+              return '';
+            }]);
+          } else {
+            ops.push([`👧 Activar Modo Niña para ${r.name}`, function () {
+              var msg = hostSetKidsMode(r.id, true, 'female');
+              if (typeof toast === 'function') toast(msg);
+              openApp();
+              return '';
+            }]);
+            ops.push([`👦 Activar Modo Niño para ${r.name}`, function () {
+              var msg = hostSetKidsMode(r.id, true, 'male');
+              if (typeof toast === 'function') toast(msg);
+              openApp();
+              return '';
+            }]);
+          }
+        }
       });
       if (_passengerOf) {
         ops.push(['🚪 Bajar del vehículo (dejar de ser pasajero)', function () {
@@ -1146,6 +1207,7 @@ var MP_LOCAL = (function () {
     sendCash: sendCash,
     sendItem: sendItem,
     careForPlayer: careForPlayer,
+    hostSetKidsMode: hostSetKidsMode,
     openParentCareDlg: openParentCareDlg,
     notifyChoreDone: notifyChoreDone,
     openGiveCashDlg: openGiveCashDlg,

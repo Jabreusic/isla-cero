@@ -202,15 +202,22 @@ test('Kids Mode shrinks spriteScale to 0.72, sets kid appearance, supports paren
   HOME_LIFE.onParentCare({ fromId: 'p_papa', fromName: 'Papá', action: 'follow_toggle' });
   assert.equal(HOME_LIFE.ensure().followParentId, 'p_papa');
 
-  // Visual zero-reading quick actions
-  S.h = 40;
-  S.y = 40;
-  assert.equal(HOME_LIFE.kidsQuickAction('eat').ok, true);
-  assert.equal(S.h, 80);
-  assert.equal(HOME_LIFE.kidsQuickAction('bath').ok, true);
-  assert.equal(S.y, 100);
-  assert.equal(HOME_LIFE.kidsQuickAction('play').ok, true);
-  assert.ok(HOME_LIFE.ensure().stars >= 1);
+  // Releasing follow frees movement immediately
+  assert.equal(HOME_LIFE.releaseFollow(), true);
+  assert.equal(HOME_LIFE.ensure().followParentId, '');
+
+  // Host-assigned Kids Mode locks self-toggle for guest
+  HOME_LIFE.setKidsMode(true, { fromHost: true, kidGender: 'female', parentName: 'Papá' });
+  assert.equal(HOME_LIFE.canSelfToggleKidsMode(), false);
+  const blockedToggle = HOME_LIFE.setKidsMode(false);
+  assert.equal(blockedToggle.ok, false);
+  assert.equal(HOME_LIFE.isKidsMode(), true);
+  // Host can still disable it
+  const hostOff = HOME_LIFE.setKidsMode(false, { fromHost: true });
+  assert.equal(hostOff.ok, true);
+  assert.equal(HOME_LIFE.isKidsMode(), false);
+  // Re-enable for safety floor check
+  HOME_LIFE.setKidsMode(true, { fromHost: true });
 
   // Safety floor in Kids Mode prevents distress
   S.h = 10;

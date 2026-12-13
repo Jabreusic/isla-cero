@@ -627,21 +627,21 @@ body.dlg-open #gpsHud,body.dlg-open #mpHud,body.deep-conversation #gpsHud,body.d
   #mpHud{top:calc(env(safe-area-inset-top,0px) + 74px);right:8px;max-width:54vw;font-size:10px}
 }
 
-/* Modo Niños: barra visual gigante de solo dibujos (sin necesidad de leer) */
-body.dlg-open #kidsDock,body.deep-conversation #kidsDock{opacity:0!important;pointer-events:none!important}
+/* Modo Niños: simplificación visual de compras, negocios y menús (iconos grandes, menos texto) */
 body.kids-mode #debt,body.kids-mode #illicitHud,body.kids-mode #kh{display:none!important}
-#kidsDock{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);transform:translateX(-50%);z-index:8;display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;background:rgba(15,23,42,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:2.5px solid rgba(251,191,36,.72);box-shadow:0 8px 26px rgba(0,0,0,.48);pointer-events:auto;max-width:calc(100vw - 16px);overflow-x:auto;scrollbar-width:none}
-#kidsDock::-webkit-scrollbar{display:none}
-.kd-btn{width:50px;height:50px;flex:0 0 50px;border-radius:50%;border:2.5px solid #fff;font-size:25px;line-height:1;display:grid;place-items:center;cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.35),inset 0 2px 0 rgba(255,255,255,.45);transition:transform .1s ease,box-shadow .1s ease;touch-action:manipulation}
-.kd-btn:active{transform:translateY(2px) scale(.92);box-shadow:0 1px 0 rgba(0,0,0,.35)}
-.kd-eat{background:linear-gradient(155deg,#fb923c,#ea580c)}
-.kd-drink{background:linear-gradient(155deg,#38bdf8,#0284c7)}
-.kd-bath{background:linear-gradient(155deg,#2dd4bf,#0d9488)}
-.kd-sleep{background:linear-gradient(155deg,#a78bfa,#7c3aed)}
-.kd-play{background:linear-gradient(155deg,#fde047,#eab308)}
-.kd-dance{background:linear-gradient(155deg,#f472b6,#db2777)}
-.kd-dad{background:linear-gradient(155deg,#4ade80,#16a34a)}
+body.kids-mode .store-hero>span,body.kids-mode .store-copy small,body.kids-mode .store-hint,body.kids-mode .store-danger{display:none!important}
+body.kids-mode .store-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+body.kids-mode .store-product{flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:98px;padding:12px 8px;border-radius:18px;border:2.5px solid rgba(251,191,36,.62);background:linear-gradient(160deg,#1e3a5f,#172554)}
+body.kids-mode .store-icon{width:54px;height:54px;flex:0 0 54px;font-size:32px;border-radius:16px;background:rgba(255,255,255,.14)}
+body.kids-mode .store-copy{align-items:center}
+body.kids-mode .store-copy strong{font-size:13px;line-height:1.2}
+body.kids-mode .store-price{align-self:center;padding:3px 10px;border-radius:999px;background:rgba(251,191,36,.2);font-size:12px}
+body.kids-mode .petal{padding:10px 14px;border-radius:20px;font-size:13.5px;border-width:2px}
+body.kids-mode .petal.dng{display:none!important}
+body.kids-mode #do button{padding:11px 14px;font-size:14px;border-radius:14px}
 @media (pointer: coarse), (max-width: 760px){
-  #kidsDock{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 114px);gap:6px;padding:6px 10px}
-  .kd-btn{width:46px;height:46px;flex:0 0 46px;font-size:23px}
+  /* En móvil, desactivar backdrop-filter sobre canvas animado para evitar caídas severas de FPS */
+  #mo,#bankHud,#illicitHud,#ti,#de,#debt,#bars,#ob,#gpsHud,#mpHud,#npcPerception,.btn,#scrim,#dlg,#npcRelCard,#sub{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  #mo,#bankHud,#illicitHud,#ti,#de,#debt,#ob,#gpsHud,#mpHud{background:rgba(11,18,30,.92)}
+  #scrim{background:rgba(6,10,18,.82)}
 }

@@ -3,10 +3,11 @@
 // y ofrece un Modo Niños seguro y divertido para vivir en casa de la familia, ayudar con los oficios,
 // recibir mesadas (también sincronizadas por Multijugador) y disfrutar actividades y juguetes.
 
-function defaultHomeLife() {
+  function defaultHomeLife() {
   return {
     inited: 1,
     kidsMode: false,
+    lockedByHost: false,
     kidGender: 'female', // 'female' (niña) | 'male' (niño)
     voiceEnabled: true,
     followParentId: '',
@@ -246,8 +247,25 @@ var HOME_LIFE = (() => {
     if (document.body && document.body.classList) {
       document.body.classList.toggle('kids-mode', on);
     }
-    const dock = document.getElementById('kidsDock');
-    if (dock) dock.hidden = !on;
+  }
+
+  function releaseFollow() {
+    const hl = ensure();
+    if (hl.followParentId) {
+      hl.followParentId = '';
+      return true;
+    }
+    return false;
+  }
+
+  function canSelfToggleKidsMode() {
+    const hl = ensure();
+    if (hl.lockedByHost) return false;
+    if (typeof MP_LOCAL !== 'undefined' && typeof MP_LOCAL.getState === 'function') {
+      const st = MP_LOCAL.getState();
+      if (st && st.role === 'guest') return false;
+    }
+    return true;
   }
 
   function applyKidAppearance(gender) {
@@ -271,7 +289,11 @@ var HOME_LIFE = (() => {
 
   function setKidsMode(enabled, opts = {}) {
     const hl = ensure();
+    if (!opts.fromHost && !canSelfToggleKidsMode()) {
+      return { ok: false, kidsMode: hl.kidsMode, msg: '🔒 Solo el anfitrión (Papá) puede cambiar el Modo Niños desde su panel de Host.' };
+    }
     hl.kidsMode = !!enabled;
+    if (opts.fromHost) hl.lockedByHost = true;
     if (opts.parentName) hl.parentName = String(opts.parentName).trim().slice(0, 20) || 'Papá';
     if (opts.familyHomeId) hl.familyHomeId = opts.familyHomeId;
     if (opts.kidGender) hl.kidGender = opts.kidGender === 'male' ? 'male' : 'female';
@@ -675,14 +697,14 @@ var HOME_LIFE = (() => {
       return { ok: true, action: 'dance' };
     }
     if (actionId === 'dad') {
+      releaseFollow();
       if (typeof MP_LOCAL !== 'undefined' && typeof MP_LOCAL.getRemotes === 'function') {
         const remotes = Object.values(MP_LOCAL.getRemotes() || {}).filter(Boolean);
         if (remotes.length && typeof MP_LOCAL.teleportToPlayer === 'function') {
           const target = remotes[0];
           const res = MP_LOCAL.teleportToPlayer(target.id);
-          hl.followParentId = target.id;
-          speakKid(`¡Vamos con ${target.name || 'papá'}!`);
-          if (typeof toast === 'function') toast(`👨🤝 ${res}`);
+          speakKid(`¡Llegaste con ${target.name || 'papá'}!`);
+          if (typeof toast === 'function') toast(`👨 ${res}`);
           if (typeof save === 'function') save();
           return { ok: true, action: 'dad', targetId: target.id };
         }
@@ -768,14 +790,18 @@ var HOME_LIFE = (() => {
       });
     } else if (tab === 'ninos') {
       bodyHtml = `<div class="card"><h4><span>${hl.kidsMode ? '🌟 Modo Niños ACTIVO' : '👤 Modo Normal'}</span><span>⭐ ${hl.stars} · 🎨 ${hl.drawingsCount} dibujos</span></h4><div style="font-size:11px;color:var(--mut)">${hl.kidsMode ? `Vives en casa de ${escFn(hl.parentName)} sin alquiler ni deudas. ¡Haz oficios para ganar mesada y diviértete!` : 'Activa el Modo Niños para que tus hijas vivan en tu casa, hagan oficios, reciban mesada y jueguen seguras.'}</div></div>`;
-      actions.push({
-        ic: hl.kidsMode ? '👤' : '🌟',
-        lb: hl.kidsMode ? 'Desactivar Modo Niños' : 'Activar Modo Niños (Sin deudas ni alquiler)',
-        sub: hl.kidsMode ? 'Vuelve al modo adulto estándar' : 'Personaje niño/niña, botones grandes con dibujos y voz',
-        price: hl.kidsMode ? 'Cambiar' : 'Activar',
-        stay: 1,
-        fn: () => setKidsMode(!hl.kidsMode).msg
-      });
+      if (canSelfToggleKidsMode()) {
+        actions.push({
+          ic: hl.kidsMode ? '👤' : '🌟',
+          lb: hl.kidsMode ? 'Desactivar Modo Niños' : 'Activar Modo Niños (Solo / Local)',
+          sub: hl.kidsMode ? 'Vuelve al modo adulto estándar' : 'En Multijugador, solo el Host decide quién es niño',
+          price: hl.kidsMode ? 'Cambiar' : 'Activar',
+          stay: 1,
+          fn: () => setKidsMode(!hl.kidsMode).msg
+        });
+      } else {
+        bodyHtml += `<div class="card" style="font-size:11px;color:var(--mut)">🔒 El anfitrión (${escFn(hl.parentName)}) controla el Modo Niños desde su panel de Host.</div>`;
+      }
       actions.push({
         ic: hl.kidGender === 'female' ? '👧' : '👦',
         lb: hl.kidGender === 'female' ? 'Apariencia actual: 👧 Niña (cambiar a Niño)' : 'Apariencia actual: 👦 Niño (cambiar a Niña)',
@@ -868,6 +894,8 @@ var HOME_LIFE = (() => {
     spriteScale,
     speakKid,
     syncKidsBodyClass,
+    releaseFollow,
+    canSelfToggleKidsMode,
     applyKidAppearance,
     setKidsMode,
     setAllowanceConfig,

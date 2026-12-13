@@ -22,12 +22,23 @@ b._wallCollisionRects=wallRects;b._wallEntrySide=side;
 if(int.st)int.st.forEach(s=>{s.b=b;if(s.sol){const r=[s.x-s.w/2,s.z-s.d/2,s.x+s.w/2,s.z+s.d/2];r.modelOwner=s;s._collisionRect=r;CO.push(r);MOBJ.push(s)}if(s.o)ST.push(s)});return b}
 function bldAt(x,z,pad=0){for(const b of B){if(!b.int)continue;if(x>b.x-b.w/2-pad&&x<b.x+b.w/2+pad&&z>b.z-b.d/2-pad&&z<b.z+b.d/2+pad)return b}return null}
 let _intBldsCache=null,_intBldsLen=-1;
+let _activeOccBlds=null;
+function setActiveOcclusionWindow(cx,cz){
+  if(_intBldsLen!==B.length){_intBldsCache=B.filter(b=>b&&b.int&&!b.openAir);_intBldsLen=B.length}
+  const out=[];
+  for(let i=0;i<_intBldsCache.length;i++){
+    const b=_intBldsCache[i];
+    if(Math.abs(b.x-cx)<74&&Math.abs(b.z-cz)<86)out.push(b);
+  }
+  _activeOccBlds=out;
+}
 function buildingOccludesSegment(x1,z1,x2,z2){
-if(_intBldsLen!==B.length){_intBldsCache=B.filter(b=>b&&b.int&&!b.openAir);_intBldsLen=B.length}
+if(_intBldsLen!==B.length){_intBldsCache=B.filter(b=>b&&b.int&&!b.openAir);_intBldsLen=B.length;_activeOccBlds=null}
+const list=_activeOccBlds||_intBldsCache;
 const dx=x2-x1,dz=z2-z1,eps=1e-6,minX=x1<x2?x1:x2,maxX=x1>x2?x1:x2,minZ=z1<z2?z1:z2,maxZ=z1>z2?z1:z2;
 const absDx=dx<0?-dx:dx,absDz=dz<0?-dz:dz;
-for(let i=0;i<_intBldsCache.length;i++){
-  const b=_intBldsCache[i],hw=b.w*.5,hd=b.d*.5,x0=b.x-hw,x3=b.x+hw,z0=b.z-hd,z3=b.z+hd;
+for(let i=0;i<list.length;i++){
+  const b=list[i],hw=b.w*.5,hd=b.d*.5,x0=b.x-hw,x3=b.x+hw,z0=b.z-hd,z3=b.z+hd;
   if(maxX<x0||minX>x3||maxZ<z0||minZ>z3)continue;
   if(x1>x0+eps&&x1<x3-eps&&z1>z0+eps&&z1<z3-eps&&x2>x0+eps&&x2<x3-eps&&z2>z0+eps&&z2<z3-eps)continue;
   const open=b.open>.15,doorSide=b.int.entrySide||'north',halfDw=(b.int.dw||1.8)*.5;
