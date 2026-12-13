@@ -652,7 +652,49 @@ function initLife(){NP.concat(AM).forEach(o=>{if(o.t==='dog')return;const stand=
   else{const pool=['cartera','licor','perfume'];o.pkt={cash:Math.round(12+Math.random()*30),items:[pool[Math.random()*pool.length|0]]}}
   o.hx=p[0];o.hz=p[1];o.sp=o.sp||(o.clerk?1.55:1.4);
   o.L={h:(o.clerk?68:55)+Math.random()*28,e:(o.clerk?68:50)+Math.random()*28,m:Math.round((o.clerk?45:10)+Math.random()*85),d:o.clerk?0:(Math.random()<.6?Math.round(Math.random()*160):0),hp:100,thirst:65+Math.random()*30,y:65+Math.random()*30,social:65+Math.random()*30,fun:65+Math.random()*30,communication:70+Math.random()*25,comfort:70+Math.random()*25,ill:'',inj:'',illnessRest:0,injuryRest:0,nx:o.clerk?12+Math.random()*18:0,errCd:o.clerk?65+Math.random()*95:9999,gl:null,inc:({'Doña Rosa':.15,'Chino, mecánico':.2,Mikey:.1,'Yeyo, ambulante':.1})[o.n]||(o.clerk?.12:.03)}})}
-function clerkErrand(o){const L=o.L,di=distAt(o.hx,o.hz);
+function clerkHasCounterCover(o){
+  if(!o||!o.clerk)return true;
+  const workers=typeof NP!=='undefined'&&typeof AM!=='undefined'?NP.concat(AM):[];
+  return workers.some(w=>{
+    if(w===o||!w.vis||!w.L||!w.L.gl)return false;
+    const g=w.L.gl,tx=g.tx;
+    return g.act==='work'&&g.workUntil&&tm<g.workUntil&&tx&&tx.coverSeller===o.n;
+  });
+}
+function clerkHandleInPlaceNeed(o,need){
+  const L=o.L;
+  if(need==='sed'){L.thirst=Math.min(100,(L.thirst||0)+42);anm(o,'drink',1.8);L.nx=tm+14;return true}
+  if(need==='toilet'){L.toiletDueAt=(S.d||1)*1440+(S.t||0)+4320;if(typeof NPC_MIND!=='undefined')NPC_MIND.getMind(o.n,o).toiletDueAt=L.toiletDueAt;L.nx=tm+16;return true}
+  if(need==='higiene'){L.y=Math.min(100,(L.y||0)+28);L.nx=tm+16;return true}
+  if(need==='ropa'){L.clothesDirty=Math.max(0,(L.clothesDirty||0)-35);L.nx=tm+18;return true}
+  if(need==='eat'){L.h=Math.min(100,(L.h||0)+36);L.thirst=Math.min(100,(L.thirst||0)+12);anm(o,'drink',1.8);L.nx=tm+16;return true}
+  if(need==='rest'||need==='sueno'){L.e=Math.min(100,(L.e||0)+26);L.nx=tm+16;return true}
+  if(need==='social'||need==='comunicacion'||need==='entretenimiento'){L.social=Math.min(100,(L.social||0)+18);L.fun=Math.min(100,(L.fun||0)+18);L.communication=Math.min(100,(L.communication||0)+18);L.nx=tm+18;return true}
+  return false;
+}
+function spotCrowdCount(hs,x,z,radius,excludeNpc,acts){
+  let count=0;
+  for(const q of hs){
+    if(q===excludeNpc||!q||!q.L||q.sleepTask)continue;
+    const g=q.L.gl;
+    if(g&&(!acts||acts.includes(g.act))&&Math.hypot(g.x-x,g.z-z)<=radius){count++;continue}
+    if(!acts&&q.vis){const qp=pp(q);if(Math.hypot(qp[0]-x,qp[1]-z)<=radius)count++}
+  }
+  return count;
+}
+function venueCrowdCount(hs,placeId,excludeNpc){
+  if(!placeId)return 0;
+  let count=0;
+  for(const q of hs){
+    if(q===excludeNpc||!q||!q.L||!q.L.gl)continue;
+    const g=q.L.gl,pid=g.tx&&(g.tx.placeId||(g.tx.building&&g.tx.building.int&&g.tx.building.int.id));
+    if(pid===placeId)count++;
+  }
+  return count;
+}
+function clerkErrand(o){const L=o.L;
+  if(!clerkHasCounterCover(o)){L.errCd=tm+75;return}
+  const di=distAt(o.hx,o.hz);
   const dests=di==='barrio'?[[-13,-9,'eat','Vuelvo en 5 min, voy a comer algo.'],[-25,12.5,'med','Voy rápido a la botica, ya regreso.'],[15,-85,'bank','Cerrado un momento, voy al banco.']]:di==='ciudad'?[[-15,-62,'eat','Voy por un café rápido, ya vuelvo.'],[15,-85,'bank','Salgo un momento al banco.']]:di==='puerto'?[[61,-10,'eat','Voy a comer a la cantina, ya regreso.']]:[[84,-62,'eat','Voy rápido por un coco frío, ya vuelvo.']];
   const pick=dests[Math.random()*dests.length|0];L.errCd=tm+110+Math.random()*110;
   const service=pick[2]==='eat'?needDestination(o,'comida'):pick[2]==='med'?needDestination(o,'salud'):null;
@@ -816,39 +858,55 @@ if(noPwr){
     goal(o,o.hx,o.hz,'rest');anm(o,'tired',4);shout(o,'Esta calle está muy oscura sin luz, me recojo.',2.4);return;
   }
 }
+const clerkOnDuty=!!(o.clerk&&o.vis&&!clerkHasCounterCover(o));
 if(noWat&&!o.clerk&&Math.random()<.32){
   const wp=dNow==='barrio'?[-12.5,14.5]:[46,16];
-  goal(o,wp[0],wp[1],'fetch_water');shout(o,['Voy a buscar agua al tanque...','Sin agua no se puede ni cocinar.','¡Otra vez la llave seca!'][o.k%3],2.5);return;
+  if(spotCrowdCount(hs,wp[0],wp[1],2.8,o,['fetch_water'])<2){
+    const spread=((o.k||0)%3-1)*.75;
+    goal(o,wp[0]+spread,wp[1],'fetch_water');shout(o,['Voy a buscar agua al tanque...','Sin agua no se puede ni cocinar.','¡Otra vez la llave seca!'][o.k%3],2.5);return;
+  }
 }
 if(need==='sed'){
+  if(clerkOnDuty&&clerkHandleInPlaceNeed(o,'sed'))return;
   const water=needDestination(o,'comida');
-  if(water)goal(o,water.x,water.z,'drink',water);
-  else goal(o,dNow==='barrio'?-12.5:46,dNow==='barrio'?14.5:16,'fetch_water');
+  if(water&&venueCrowdCount(hs,water.placeId,o)<3)goal(o,water.x,water.z,'drink',water);
+  else if(spotCrowdCount(hs,dNow==='barrio'?-12.5:46,dNow==='barrio'?14.5:16,2.8,o,['fetch_water'])<2)goal(o,dNow==='barrio'?-12.5:46,dNow==='barrio'?14.5:16,'fetch_water');
+  else{L.nx=tm+10;return}
   shout(o,'Necesito agua.',2.2);return;
 }
 if(need==='sueno'){
+  if(clerkOnDuty&&L.e>=12&&clerkHandleInPlaceNeed(o,'sueno'))return;
   const home=homeNeedDestination(o);
   if(home){goal(o,home.x,home.z,'sleep',home);shout(o,'Me está venciendo el sueño; voy a casa a acostarme.',2.5)}
   else{goal(o,o.hx,o.hz,'rest');shout(o,'No encuentro mi casa ahora; voy a descansar.',2.5)}
   return;
 }
 if(need==='toilet'){
+  if(clerkOnDuty&&clerkHandleInPlaceNeed(o,'toilet'))return;
   const home=NPC_MIND.homeFixtureDestination(o,'toilet');
   const restroom=home||needDestination(o,'sanitario');
-  if(restroom){goal(o,restroom.x,restroom.z,'toilet',restroom);shout(o,'Necesito ir al baño; voy a buscar un inodoro.',2.2);return}
+  if(restroom){
+    if(spotCrowdCount(hs,restroom.x,restroom.z,2.8,o,['toilet','hygiene'])>=1){L.nx=tm+12;return}
+    goal(o,restroom.x,restroom.z,'toilet',restroom);shout(o,'Necesito ir al baño; voy a buscar un inodoro.',2.2);return;
+  }
 }
 if(need==='higiene'){
+  if(clerkOnDuty&&clerkHandleInPlaceNeed(o,'higiene'))return;
   const home=NPC_MIND.homeFixtureDestination(o,'shower');
   const shower=home||needDestination(o,'higiene');
-  if(shower){goal(o,shower.x,shower.z,'hygiene',shower);shout(o,'Voy a buscar una ducha.',2.2);return}
+  if(shower&&spotCrowdCount(hs,shower.x,shower.z,2.8,o,['toilet','hygiene'])<1){goal(o,shower.x,shower.z,'hygiene',shower);shout(o,'Voy a buscar una ducha.',2.2);return}
   const bottle=needDestination(o,'comida');
-  if(bottle){goal(o,bottle.x,bottle.z,'hygiene_bottle',bottle);return}
+  if(bottle&&venueCrowdCount(hs,bottle.placeId,o)<3){goal(o,bottle.x,bottle.z,'hygiene_bottle',bottle);return}
+  L.nx=tm+12;return;
 }
 if(need==='ropa'){
+  if(clerkOnDuty&&clerkHandleInPlaceNeed(o,'ropa'))return;
   const laundry=needDestination(o,'lavanderia');
-  if(laundry){goal(o,laundry.x,laundry.z,'laundry',laundry);shout(o,'Tengo la ropa sucia; voy a lavarla.',2.2);return}
+  if(laundry&&spotCrowdCount(hs,laundry.x,laundry.z,2.8,o,['laundry'])<2){goal(o,laundry.x,laundry.z,'laundry',laundry);shout(o,'Tengo la ropa sucia; voy a lavarla.',2.2);return}
+  L.nx=tm+12;return;
 }
 if(need==='temperatura'){
+  if(clerkOnDuty){L.comfort=Math.min(100,(L.comfort||0)+15);L.nx=tm+14;return}
   const cool=findShelter(p[0],p[1]);
   if(cool){goal(o,cool[0],cool[1],'cool_off');shout(o,'Voy a coger fresco.',2.2);return}
 }
@@ -862,33 +920,35 @@ if(!o.clerk&&typeof LIFE!=='undefined'&&LIFE.economicStatus&&LIFE.economicWorkAl
   }
 }
 if(need==='social'||need==='comunicacion'){
+  if(clerkOnDuty&&clerkHandleInPlaceNeed(o,need))return;
   const peer=socialPartner(o,hs);
   if(peer){const q=pp(peer),dx=p[0]-q[0],dz=p[1]-q[1],d=Math.hypot(dx,dz)||1;goal(o,q[0]+dx/d*1.6,q[1]+dz/d*1.6,'socialize',peer);return}
   if(need==='social'){
     const place=needDestination(o,'ocio');
-    if(place){goal(o,place.x,place.z,'leisure',place);return}
+    if(place&&venueCrowdCount(hs,place.placeId,o)<3){goal(o,place.x,place.z,'leisure',place);return}
   }else{
     const place=needDestination(o,'internet');
-    if(place){goal(o,place.x,place.z,'communicate',place);return}
+    if(place&&venueCrowdCount(hs,place.placeId,o)<3){goal(o,place.x,place.z,'communicate',place);return}
   }
 }
 if(need==='entretenimiento'){
+  if(clerkOnDuty&&clerkHandleInPlaceNeed(o,'entretenimiento'))return;
   const place=needDestination(o,'ocio');
-  if(place){goal(o,place.x,place.z,'leisure',place);return}
+  if(place&&venueCrowdCount(hs,place.placeId,o)<3){goal(o,place.x,place.z,'leisure',place);return}
 }
 if(L.hp<35){const home=homeNeedDestination(o);goal(o,home?home.x:o.hx,home?home.z:o.hz,'rest',home||undefined);shout(o,'Me siento mal; voy a descansar en casa.',2.5);return}
-if(L.h<25){if(L.m>=8||L.d<200){const meal=needDestination(o,'comida');if(meal){goal(o,meal.x,meal.z,'eat',meal);shout(o,o.clerk?'¡Vuelvo ahora, voy a comer algo!':'¡Tengo hambre!',2.4)}else{L.nx=tm+15;shout(o,'No encuentro un comercio abierto con comida disponible.',2.5)}}else{const r=hs.filter(q=>q!==o&&q.L.m>40).sort((a,b)=>b.L.m-a.L.m)[0];if(r){const q=pp(r);goal(o,q[0],q[1],'beg',r);shout(o,'¿Me prestas pa comer?',2)}}return}
-if(L.e<18){const home=homeNeedDestination(o);goal(o,home?home.x:o.hx,home?home.z:o.hz,home?'sleep':'rest',home||undefined);shout(o,o.clerk?'Cierro un ratico, estoy agotado.':'Estoy muerto de sueño; me voy a acostar.',2.4);return}
+if(L.h<25){if(clerkOnDuty&&clerkHandleInPlaceNeed(o,'eat'))return;if(L.m>=8||L.d<200){const meal=needDestination(o,'comida');if(meal&&venueCrowdCount(hs,meal.placeId,o)<3){goal(o,meal.x,meal.z,'eat',meal);shout(o,o.clerk?'¡Vuelvo ahora, voy a comer algo!':'¡Tengo hambre!',2.4)}else{L.nx=tm+15;shout(o,'No encuentro un comercio abierto con comida disponible.',2.5)}}else{const r=hs.filter(q=>q!==o&&q.L.m>40).sort((a,b)=>b.L.m-a.L.m)[0];if(r){const q=pp(r);goal(o,q[0],q[1],'beg',r);shout(o,'¿Me prestas pa comer?',2)}}return}
+if(L.e<18){if(clerkOnDuty&&clerkHandleInPlaceNeed(o,'rest'))return;const home=homeNeedDestination(o);goal(o,home?home.x:o.hx,home?home.z:o.hz,home?'sleep':'rest',home||undefined);shout(o,o.clerk?'Cierro un ratico, estoy agotado.':'Estoy muerto de sueño; me voy a acostar.',2.4);return}
 if(o.clerk&&tm>L.errCd&&Math.random()<.35){clerkErrand(o);return}
-if(L.d>40&&L.m>35&&Math.random()<.5&&o!==M){const q=pp(M);goal(o,q[0],q[1],'pay');return}
+if(L.d>40&&L.m>35&&Math.random()<.5&&o!==M&&!clerkOnDuty){const q=pp(M);goal(o,q[0],q[1],'pay');return}
 if(!o.clerk&&Math.random()<.42){
-  const localVenues=B.filter(b=>b&&b.int&&!bldClosed(b)&&b.sty===dNow&&
+  const localVenues=B.filter(b=>b&&b.int&&!bldClosed(b)&&b.sty===dNow&&venueCrowdCount(hs,b.int.id,o)<3&&
     (['comercial','recreativa','institucional'].includes(b.int.category)||['cafe','comedor','cantina','oasis','super_lomas','finca_valle','chiringuito_bahia','colmado_ensanche','comedor_sur','centro_ensanche','resort_bahia','clinica_lomas','cafe_lomas','coop_valle','terminal_norte','parador_norte','chiringuito_bahia','mercado_bahia','panaderia_ensanche','taller_sur','fabrica_sur'].includes(b.int.id)));
   if(localVenues.length){
     const pick=localVenues[(Math.floor(Math.random()*localVenues.length))];
-    const side=pick.int.entrySide||'north';
-    const tx=side==='east'?pick.x+pick.w/2+.8:side==='west'?pick.x-pick.w/2-.8:pick.x+((o.k%3)-1)*.6;
-    const tz=side==='south'?pick.z-pick.d/2-.8:side==='north'?pick.z+pick.d/2+.8:pick.z+((o.k%3)-1)*.6;
+    const side=pick.int.entrySide||'north',slot=((o.k||0)%5-2)*.55;
+    const tx=side==='east'?pick.x+pick.w/2+.9:side==='west'?pick.x-pick.w/2-.9:pick.x+slot;
+    const tz=side==='south'?pick.z-pick.d/2-.9:side==='north'?pick.z+pick.d/2+.9:pick.z+slot;
     goal(o,tx,tz,'leisure',{placeId:pick.int.id,n:pick.n,district:dNow,x:tx,z:tz});
     return;
   }
@@ -1124,7 +1184,7 @@ if(['eat','drink','bank','med','hygiene','hygiene_bottle','toilet','laundry','le
   if(g.act==='eat'&&L.m<8&&L.d>=200){shout(o,'No me alcanza ni pa comer...',2.2);abandonGoal(o,'no_money');continue}
 }
 const p=pp(o);if(Math.hypot(p[0]-g.x,p[1]-g.z)<1.35)arrive(o,g,stepDt)}else if(tm>L.nx){L.nx=tm+(sl?12:3);decide(o,hs)}}
-const hv=hs.filter(o=>o.vis&&(typeof WORLD_ACTIVITY==='undefined'||WORLD_ACTIVITY.collisionRelevant(o)));for(let i=0;i<hv.length;i++)for(let j=i+1;j<hv.length;j++){const a=hv[i],b=hv[j],pa=pp(a),pb=pp(b),dx=pb[0]-pa[0],dz=pb[1]-pa[1],d=Math.hypot(dx,dz);if(d<.7&&d>.01){const ov=.7-d,ux=dx/d,uz=dz/d;if(a.mv&&!b.mv)movo(a,-ux*ov,-uz*ov);else if(b.mv&&!a.mv)movo(b,ux*ov,uz*ov);else{movo(a,-ux*ov/2,-uz*ov/2);movo(b,ux*ov/2,uz*ov/2)}if((a.mv||b.mv)&&!(a.bc>tm)&&!(b.bc>tm))bump(a,b)}}
+const hv=hs.filter(o=>o.vis&&(typeof WORLD_ACTIVITY==='undefined'||WORLD_ACTIVITY.collisionRelevant(o)));for(let i=0;i<hv.length;i++)for(let j=i+1;j<hv.length;j++){const a=hv[i],b=hv[j],pa=pp(a),pb=pp(b),dx=pb[0]-pa[0],dz=pb[1]-pa[1];if(Math.abs(dx)>.9||Math.abs(dz)>.9)continue;const d=Math.hypot(dx,dz);if(d<.85){const ov=.85-d,ang=d<=.01?(((a.k||i)-(b.k||j))*1.7+.4):0,ux=d>.01?dx/d:Math.cos(ang),uz=d>.01?dz/d:Math.sin(ang);const aPin=!!(a.clerk&&!a.mv),bPin=!!(b.clerk&&!b.mv);if(aPin&&bPin)continue;if(aPin||(b.mv&&!a.mv))movo(b,ux*ov,uz*ov);else if(bPin||(a.mv&&!b.mv))movo(a,-ux*ov,-uz*ov);else{movo(a,-ux*ov/2,-uz*ov/2);movo(b,ux*ov/2,uz*ov/2)}if((a.mv||b.mv)&&!(a.bc>tm)&&!(b.bc>tm))bump(a,b)}}
 const activeTraffic=typeof WORLD_ACTIVITY==='undefined'?TR:TR.filter(v=>{const tier=WORLD_ACTIVITY.tierFor(v);return tier==='full'||tier==='medium'});
 for(const v of activeTraffic){if(v.t==='moto'&&!(v.dis>tm)&&Math.random()<dt*.004)v.dis=tm+3}
 for(let i=0;i<activeTraffic.length;i++){const a=activeTraffic[i];if(a.st==='parked')continue;const zx=a.ax==='z',ax=(zx?a.wd:a.len)/2,az=(zx?a.len:a.wd)/2;

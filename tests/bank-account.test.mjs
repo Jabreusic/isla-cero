@@ -102,3 +102,74 @@ test('a bank heist marks its actual cash loot before a teller can receive it',()
   assert.equal(S.fiscal.illicitCash,S.m);
   assert.match(op('cero','dep',50),/robo/);
 });
+
+test('floating-point cash drift and clean decimal cash do not break account opening or deposits',()=>{
+  const {S,op}=fixture();
+  S.lic=1;
+  S.m=30-1.35-1.35-1.35-5.95; // 19.999999999999996 in IEEE-754
+  assert.match(op('coop','open',0),/Abriste cuenta/);
+  assert.equal(S.banks.coop,20);
+  assert.equal(S.m,0);
+  S.m=28.5;
+  assert.match(op('coop','dep',S.m),/Depositaste \$28\.5/);
+  assert.equal(S.banks.coop,48.5);
+  assert.equal(S.m,0);
+});
+
+test('spending stolen cash clears stale illicitCash so later clean earnings can open a bank account',()=>{
+  const {S,context,op}=fixture();
+  S.idDoc=1;
+  S.m=150;
+  runInContext("markIllicitCash(150,'Asalto menor')",context);
+  assert.match(op('cero','open',0),/robo/);
+  S.m=0;
+  runInContext('cashSync()',context);
+  assert.equal(S.fiscal.illicitCash,0);
+  S.m=100;
+  assert.match(op('cero','open',0),/Abriste cuenta/);
+  assert.equal(S.banks.cero,100);
+});
+
+test('same-day deposits at one bank do not block opening an account at the other bank',()=>{
+  const {S,op}=fixture();
+  S.idDoc=1;
+  S.m=400;
+  assert.match(op('coop','open',0),/Abriste cuenta/);
+  assert.match(op('coop','dep',150),/Depositaste/);
+  assert.match(op('cero','open',0),/Abriste cuenta/);
+  assert.equal(S.banks.cero,100);
+});
+
+test('bankDlg shows inline opening status and feedback notice on action',()=>{
+  const {S,context}=fixture();
+  let lastHtml='',lastObj=null;
+  context.show=(o,_body,html)=>{lastObj=o;lastHtml=html};
+  S.m=30;
+  runInContext("bankDlg('coop')",context);
+  assert.match(lastHtml,/Sin abrir/);
+  assert.match(lastHtml,/depósito inicial \$20/);
+  const openBtn=lastObj.o().find(([label])=>label.includes('Abrir cuenta'));
+  assert.ok(openBtn);
+  openBtn[1]();
+  assert.match(lastHtml,/cédula o licencia/);
+});
+
+test('bankDlg visually separates clean cash, bank accounts, and illicit cash to launder',()=>{
+  const {S,context,op}=fixture();
+  let lastHtml='',lastObj=null;
+  context.show=(o,_body,html)=>{lastObj=o;lastHtml=html};
+  S.idDoc=1;
+  S.m=220;
+  assert.match(op('coop','open',0),/Abriste cuenta/);
+  runInContext("markIllicitCash(120,'Robo callejero')",context);
+  runInContext("bankDlg('coop')",context);
+  assert.match(lastHtml,/Efectivo limpio: \$80/);
+  assert.match(lastHtml,/En cuentas: \$20/);
+  assert.match(lastHtml,/Ilícito por blanquear: \$120/);
+  const cleanDepBtn=lastObj.o().find(([label])=>label.includes('Depositar efectivo limpio ($80)'));
+  assert.ok(cleanDepBtn);
+  cleanDepBtn[1]();
+  assert.equal(S.banks.coop,100);
+  assert.equal(S.m,120);
+  assert.equal(S.fiscal.illicitCash,120);
+});

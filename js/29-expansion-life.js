@@ -756,7 +756,10 @@ var EXP_LIFE={
         {k:'bench',n:'Prensa de Reciclaje y Metales',seller:'Don Chucho, reciclador',i:'Materiales de crafteo a precio industrial y trabajo de clasificación.',x:48,z:92.6,w:3.8,d:1.0,h:1.05,c:'#115e59',sol:1,o:()=>[
           ['♻️ Turno Clasificación y Desmantelamiento 3h (+$52 + Chatarra)',()=>{const r=EXP_LIFE.shiftWork('Planta de Reciclaje Sur',52,18,180,'const','m',3);if(r.startsWith('✅')&&typeof addItem==='function'&&ITEMS.chatarra)addItem('chatarra');return r}],
           ['🔩 Comprar Cobre, Chatarra, Tubos y Celdas',()=>{marketSuppliesDlg('parts');return ''}],
+          ...(typeof scavengeScrap==='function'?[['🔩 Buscar chatarra entre los lotes reciclados (1/día)',()=>scavengeScrap('reciclaje_sur','Planta de Reciclaje Sur')]]:[]),
+          ...(typeof dismantleDlg==='function'?[['♻️ Desarmar objetos en chatarra / piezas',()=>{dismantleDlg();return ''}]]:[]),
           ['🛠️ Banco de Fabricación Industrial',()=>{craftDlg('tool','taller_mecanico');return ''}],
+          ...(typeof shopSellOptions==='function'?shopSellOptions('reciclaje','Planta de Reciclaje Sur','Don Chucho, reciclador'):[]),
           ...(!S.task?[['🚛 Llevar lote reciclado al Almacén del Puerto (+$68)',()=>{S.task={k:'taxi',t:'Lote reciclado al Puerto',to:null,destN:'Almacén del Puerto',x:89,z:-8,pay:68,d:'Lleva metales recuperados desde Complejo Sur al Almacén del Puerto ($68).'};toast('🚛 Flete de reciclaje aceptado → Almacén del Puerto');return 'Cargas cobre y chatarra prensada hacia Almacén del Puerto (+$68).'}]]:[])
         ]}
       ]}

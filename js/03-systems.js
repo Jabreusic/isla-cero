@@ -58,19 +58,66 @@ function drivingTestDlg(step,score){
   }
   const it=DRV_Q[step];
   show({n:'🚗 Examen de Licencia · Tránsito',o:()=>it.opts.map(([lb,ok])=>[lb,()=>{drivingTestDlg(step+1,score+ok);return ''}])},`Costo de emisión al aprobar: $40 (tienes $${S.m}).\n\n${it.q}`)}
-function sellLegal(id,price,place){const i=S.inv.indexOf(id);if(i<0)return 'No llevas esa mercancía.';S.inv.splice(i,1);S.m+=price;H('m',3);H('g',2);return `Vendiste ${ITEMS[id].n} legalmente en ${place} por +$${price}.`}
+function sellLegal(id,price,place){const i=S.inv.indexOf(id);if(i<0)return 'No llevas esa mercancía.';S.inv.splice(i,1);S.m=Math.round(((Number(S.m)||0)+price)*100)/100;if(typeof syncCashState==='function')syncCashState();H('m',3);H('g',2);if(typeof save==='function')save();return `Vendiste ${ITEMS[id].n} legalmente en ${place} por +$${price}.`}
+function sellInventoryItem(id,price,place,buyerNpc,isIllicit){
+  const i=S.inv.indexOf(id);
+  if(i<0)return 'Ya no llevas ese objeto en tu inventario.';
+  const it=ITEMS[id]||{n:id};
+  S.inv.splice(i,1);
+  if(S.weapon===id&&!S.inv.includes(id))S.weapon='';
+  S.m=Math.round(((Number(S.m)||0)+price)*100)/100;
+  if(typeof syncCashState==='function')syncCashState();
+  if(buyerNpc&&typeof addR==='function')addR(buyerNpc,isIllicit?3:1);
+  if(isIllicit)H('c',2);else H('m',1);
+  if(typeof save==='function')save();
+  return `💰 Vendiste ${it.n} en ${place} por +$${price}.`;
+}
+function shopAcceptsItem(shopKind,id,it){
+  if(!it||it.ill||it.food||it.medicine||it.ing||it.vice||it.container)return false;
+  if(shopKind==='reciclaje')return !!(it.part||it.tool||it.weap||id==='pilas'||id==='paraguas'||id==='ganzua'||id==='powerbank');
+  if(shopKind==='ferreteria')return !!(it.part||it.tool||id==='candado'||id==='linterna'||id==='paraguas'||id==='cinta_aislante');
+  if(shopKind==='tech')return ['laptop','powerbank','multimetro','soldador','usb','cable_cobre','bateria_celda','pilas','linterna'].includes(id);
+  if(shopKind==='taller')return ['chatarra','tubo_metal','cable_cobre','bateria_celda','bidon','aceite','parche','llave_inglesa','destornillador','alicate'].includes(id);
+  return false;
+}
+function shopSellOptions(shopKind,place,buyerNpc){
+  const counts=new Map();
+  (S.inv||[]).forEach(id=>{
+    const it=ITEMS[id];
+    if(shopAcceptsItem(shopKind,id,it))counts.set(id,(counts.get(id)||0)+1);
+  });
+  const basePct=shopKind==='reciclaje'?.8:.65;
+  const permBonus=S.perm?.1:0;
+  return Array.from(counts.entries()).map(([id,qty])=>{
+    const it=ITEMS[id];
+    const mult=shopKind==='reciclaje'&&!it.part?.55:basePct;
+    const pr=Math.max(1,Math.round((it.val||it.c)*(mult+permBonus)));
+    return [`💰 Vender ${it.n}${qty>1?` (x${qty})`:''} (+$${pr})`,()=>sellInventoryItem(id,pr,place,buyerNpc,false)];
+  });
+}
 function turnInLoot(){const idx=S.inv.findIndex(id=>ITEMS[id]&&ITEMS[id].ill);if(idx<0)return 'No llevas objetos robados para entregar.';const id=S.inv.splice(idx,1)[0];S.m+=20;H('p',5);H('g',4);news('Un ciudadano devolvió un objeto robado en Comisaría.');return `Entregas ${ITEMS[id].n} a objetos perdidos. Recompensa cívica +$20 (+5 Policía, +4 Barrio).`}
 function pawnTier(){return (S.hon.c>=25||R('El Gato, empeñero')>=22)?3:(S.hon.c>=10||R('El Gato, empeñero')>=10)?2:1}
 function pawnDlg(){const t=pawnTier(),pct=[0,.55,.75,.95][t],tName=['','Novato (55%)','Conocido (75%)','Socio VIP (95%)'][t];
   const illItems=S.inv.map((id,i)=>({id,i,it:ITEMS[id]})).filter(x=>x.it&&x.it.ill);
-  const body=`Empeño El Gato — Tu nivel: ${tName} (Reputación Calle: ${Math.round(S.hon.c)})\n• Nv.1: carteras, licor, perfume\n• Nv.2 (Calle ≥10): celulares, relojes, cadenas\n• Nv.3 VIP (Calle ≥25): tabletas, joyas y USB hackeador`;
-  const html=`<div class="card"><h4><span>🐈 Casa de Empeño El Gato</span><span>Nivel ${t} · ${Math.round(pct*100)}%</span></h4><div>Tu estatus: <b>${tName}</b> (Calle: ${Math.round(S.hon.c)})</div><div style="margin-top:4px;color:var(--mut)">Sube tu reputación en la calle o vende objetos a El Gato para desbloquear botín de alto valor y equipo avanzado.</div></div>`;
+  const legalCounts=new Map();
+  S.inv.forEach(id=>{
+    const it=ITEMS[id];
+    if(it&&!it.ill&&!it.food&&!it.medicine&&!it.ing&&!it.vice&&!it.container)legalCounts.set(id,(legalCounts.get(id)||0)+1);
+  });
   const o={n:'🐈 Empeño El Gato',o:()=>{const ops=[];
-    illItems.forEach(({id,i,it})=>{const req=it.tier||1,pr=Math.round((it.val||it.c)*pct);
-      if(t>=req)ops.push([`💰 Vender ${it.n} (+$${pr})`,()=>{S.inv.splice(i,1);S.m+=pr;addR('El Gato, empeñero',3);H('c',2);toast(`Vendiste ${it.n} por $${pr}.`);pawnDlg();return ''}]);
+    illItems.forEach(({id,it})=>{const req=it.tier||1,pr=Math.round((it.val||it.c)*pct);
+      if(t>=req)ops.push([`💰 Vender ${it.n} (+$${pr})`,()=>{const res=sellInventoryItem(id,pr,'Empeño El Gato','El Gato, empeñero',true);toast(res);pawnDlg();return ''}]);
       else ops.push([`🔒 ${it.n} (requiere Nivel ${req} en Empeño)`,()=>`El Gato niega: «Esa pieza es muy caliente (${it.n}). Sube tu reputación Calle a ${req===2?10:25} primero.»`])});
+    legalCounts.forEach((qty,id)=>{
+      const it=ITEMS[id],pr=Math.max(1,Math.round((it.val||it.c)*Math.min(.8,pct)));
+      ops.push([`💰 Vender ${it.n}${qty>1?` (x${qty})`:''} (+$${pr})`,()=>{const res=sellInventoryItem(id,pr,'Empeño El Gato','El Gato, empeñero',false);toast(res);pawnDlg();return ''}]);
+    });
     if(S.bag!=='peq'&&S.bag!=='grande')ops.push(['🎒 Comprar Mochila urbana $45 (8 esp / 14kg)',()=>{if(S.m<45)return 'No tienes $45.';S.m-=45;S.bag='peq';return 'Equipas la Mochila urbana (8 espacios / 14 kg).'}]);
     if(S.bag!=='grande')ops.push(['🎒 Comprar Mochila XL $110 (12 esp / 24kg)',()=>{if(S.m<110)return 'No tienes $110.';S.m-=110;S.bag='grande';return 'Equipas la Mochila de carga XL (12 espacios / 24 kg).'}]);
+    if(ITEMS.chatarra)ops.push([`🔩 Comprar Chatarra metálica $${p(ITEMS.chatarra.c)}`,()=>buyItem('chatarra')]);
+    if(ITEMS.cable_cobre)ops.push([`🔌 Comprar Cable de cobre $${p(ITEMS.cable_cobre.c)}`,()=>buyItem('cable_cobre')]);
+    if(typeof marketSuppliesDlg==='function')ops.push(['🔩 Catálogo de Piezas de Crafteo y Chatarra',()=>{marketSuppliesDlg('parts');return ''}]);
+    if(typeof dismantleDlg==='function')ops.push(['♻️ Desarmar objetos en chatarra / piezas',()=>{dismantleDlg(pawnDlg);return ''}]);
     ops.push([`🎭 Comprar Pañuelo / Pasamontañas $${p(20)}`,()=>buyItem('pasamontanas')]);
     ops.push([`🔧 Comprar Destornillador aislado $${p(18)}`,()=>buyItem('destornillador')]);
     ops.push([`⚡ Comprar Alicate electricista $${p(28)}`,()=>buyItem('alicate')]);
@@ -78,7 +125,7 @@ function pawnDlg(){const t=pawnTier(),pct=[0,.55,.75,.95][t],tName=['','Novato (
     if(t>=2)ops.push([`🔓 Comprar Ganzúa $${p(35)}`,()=>buyItem('ganzua')]);
     if(t>=3)ops.push([`💻 Comprar USB Hackeador Cero-OS $${p(65)}`,()=>buyItem('usb')]);
     return ops}};
-  showStorefront('Casa de Empeño El Gato',`Nivel ${t} · ${Math.round(pct*100)}% del valor · Calle ${Math.round(S.hon.c)}. Compra equipo y vende artículos según tu reputación.`,o.o())}
+  showStorefront('Casa de Empeño El Gato',`Nivel ${t} · ${Math.round(pct*100)}% del valor · Calle ${Math.round(S.hon.c)}. Compra equipo/chatarra y vende artículos legales o de calle.`,o.o())}
 const CAM_IDS=['banco','consorcio','cafe','hotel','clinica','comisaria','gas2','casino','ayuntamiento'];
 function camActive(bId){const ub=UBOX.find(u=>u.bId===bId),dynCam=!!(S.eco&&S.eco.bizSec&&S.eco.bizSec[bId]&&S.eco.bizSec[bId].cam);return (CAM_IDS.includes(bId)||dynCam)&&!BLK&&tm>=camOff&&!(ub&&ub.cutUntil>tm)}
 function robberyWitnesses(incident){

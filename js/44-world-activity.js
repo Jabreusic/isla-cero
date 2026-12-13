@@ -3,7 +3,7 @@ const WORLD_ACTIVITY={
   nearRadius:30,
   mediumRadius:70,
   farRadius:160,
-  collisionRadius:52,
+  collisionRadius:36,
   mediumInterval:.12,
   backgroundInterval:.24,
   farInterval:1.2,

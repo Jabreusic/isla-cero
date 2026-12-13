@@ -117,9 +117,86 @@ function craftDlg(cat,stationType){
     +`</div>`;
   show({n:readOnly?'Recetas':'🛠️ Estación Física de Fabricación',phone:readOnly?1:0,o:()=>[
     ...(!readOnly?recs.map(r=>[`${hasReqs(r.req)?'🛠️ Fabricar aquí: ':'🔒 Faltan piezas: '}${r.n}`,()=>{toast(craftItem(r.id,st));craftDlg(c,st);return ''}]):[]),
+    ...(!readOnly&&st!=='cocina'?[['♻️ Desarmar objetos en chatarra / piezas',()=>{dismantleDlg(()=>craftDlg(c,st));return ''}]]:[]),
     ...(!readOnly?availableTabs.filter(t=>t[0]!==c).map(t=>[`Cambiar a ${t[1]}`,()=>{craftDlg(t[0],st);return ''},'cat']):[]),
     ...(!readOnly?[['← Salir de la estación',()=>{closeDlg();return ''},'cls']]:[])
   ]},body,html);
+}
+
+const SCRAP_YIELDS={
+  destornillador:['chatarra'],
+  alicate:['chatarra'],
+  llave_inglesa:['chatarra','chatarra'],
+  sierra:['chatarra','chatarra'],
+  candado:['chatarra'],
+  ganzua:['chatarra'],
+  parche:['chatarra','cable_cobre'],
+  linterna:['chatarra','bateria_celda'],
+  powerbank:['bateria_celda','cable_cobre'],
+  multimetro:['cable_cobre','bateria_celda'],
+  soldador:['chatarra','cable_cobre'],
+  taladro:['chatarra','bateria_celda'],
+  laptop:['bateria_celda','cable_cobre','chatarra'],
+  celular:['bateria_celda','cable_cobre'],
+  tablet:['bateria_celda','cable_cobre','chatarra'],
+  reloj:['chatarra'],
+  tubo_arma:['tubo_metal'],
+  palo_clavos:['tubo_metal','chatarra'],
+  navaja:['chatarra'],
+  pilas:['bateria_celda'],
+  paraguas:['chatarra']
+};
+function scrapYieldForItem(id){
+  if(SCRAP_YIELDS[id])return [...SCRAP_YIELDS[id]];
+  const it=ITEMS[id];
+  if(!it||it.part||it.food||it.medicine||it.container||it.vice||it.ing)return [];
+  if(it.tool||it.weap)return ['chatarra'];
+  return [];
+}
+function dismantleItemToScrap(invIndex){
+  const id=S.inv[invIndex];
+  if(!id||!ITEMS[id])return 'No se encontró ese objeto en tu inventario.';
+  const yields=scrapYieldForItem(id);
+  if(!yields.length)return `${ITEMS[id].n} no se puede desarmar en piezas útiles.`;
+  const extraSlots=Math.max(0,yields.length-1);
+  if(typeof invCap==='function'&&S.inv.length+extraSlots>invCap())return `Necesitas ${extraSlots} espacio(s) libre(s) en la mochila para desarmar ${ITEMS[id].n}.`;
+  const removed=S.inv.splice(invIndex,1)[0];
+  if(S.weapon===removed&&!S.inv.includes(removed))S.weapon='';
+  const gained=[];
+  yields.forEach(partId=>{
+    if(ITEMS[partId]){S.inv.push(partId);gained.push(ITEMS[partId].n)}
+  });
+  if(typeof HUELLA!=='undefined')HUELLA.practice('mec','desarmar_chatarra',{diff:1});
+  if(typeof save==='function')save();
+  return `♻️ Desarmaste ${ITEMS[removed].n} y obtuviste: ${gained.join(' + ')}.`;
+}
+function dismantleDlg(backFn){
+  const items=S.inv.map((id,idx)=>({id,idx,it:ITEMS[id],yields:scrapYieldForItem(id)})).filter(x=>x.it&&x.yields.length);
+  const body=items.length
+    ?`DESARME Y CHATARRA\nElige un objeto de tu mochila para convertirlo en chatarra y piezas de crafteo.`
+    :'No tienes herramientas, electrónica ni piezas metálicas desarmables en tu mochila.';
+  const html=`<div class="card"><h4><span>♻️ Desarmar en Chatarra y Piezas</span><span>${S.inv.length}/${invCap()} esp</span></h4>`
+    +(items.length
+      ?items.map(x=>`<div style="padding:4px 0;border-bottom:1px solid var(--bd)"><b>${esc(x.it.n)}</b> → <span style="color:var(--ok)">${esc(x.yields.map(y=>(ITEMS[y]||{n:y}).n).join(' + '))}</span></div>`).join('')
+      :'<span style="color:var(--mut)">Lleva herramientas, electrónica o piezas metálicas para recuperar chatarra, cobre o celdas.</span>')
+    +`</div>`;
+  const ops=items.map(x=>[`♻️ Desarmar ${x.it.n} → ${x.yields.map(y=>(ITEMS[y]||{n:y}).n).join(' + ')}`,()=>{toast(dismantleItemToScrap(x.idx));dismantleDlg(backFn);return ''}]);
+  if(typeof backFn==='function')ops.push(['← Volver',()=>{backFn();return ''},'cls']);
+  show({n:'♻️ Desarmar en Chatarra',o:()=>ops},body,html);
+}
+function scavengeScrap(placeKey,placeName){
+  const key='scrap_'+placeKey;
+  if(S.st[key]===S.d)return `Ya revisaste los restos metálicos de ${placeName} hoy. Vuelve mañana.`;
+  if((S.e||0)<10)return 'Estás demasiado cansado para buscar chatarra.';
+  const partId=(S.huella&&S.huella.trades&&(S.huella.trades.elec||0)>=15&&Math.random()<.35)?'cable_cobre':'chatarra';
+  const err=typeof addItem==='function'?addItem(partId):'';
+  if(err)return err;
+  S.st[key]=S.d;
+  S.e=Math.max(0,(S.e||0)-8);
+  if(typeof adv==='function')adv(20,'work');
+  if(typeof HUELLA!=='undefined')HUELLA.practice('mec','buscar_chatarra',{diff:1});
+  if(typeof save==='function')save();
+  return `🔩 Recuperaste ${ITEMS[partId].n} entre los restos de ${placeName}.`;
 }
 
 // ---------- Transporte Público (Guagua, Concho y Motoconcho) ----------

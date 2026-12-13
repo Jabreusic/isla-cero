@@ -110,7 +110,8 @@ function showStorefront(title,description,opts,section='compras',notice='',sourc
   const counts=Object.fromEntries(sections.map(([key])=>[key,storeEntries(opts,key).length]));
   if(!counts[section])section=sections.find(([key])=>counts[key])?.[0]||'compras';
   const entries=storeEntries(opts,section),selected=entries.find(entry=>entry.key===selectedKey),current=section;
-  const base=`<div class="storefront"><div class="store-hero"><small>COMERCIO · ISLA CERO</small><strong>${esc(title)}</strong><span>${esc(description)}</span><div class="store-balances"><b>💵 Efectivo: $${S.m}</b><b>🎒 Mochila: ${S.inv.length}/${invCap()}</b></div></div>${notice?`<div class="store-notice" role="status">${esc(notice)}</div>`:''}`;
+  const mb=typeof moneyBreakdown==='function'?moneyBreakdown():{cleanCash:S.m||0,bankTotal:S.bank||0,illicit:0};
+  const base=`<div class="storefront"><div class="store-hero"><small>COMERCIO · ISLA CERO</small><strong>${esc(title)}</strong><span>${esc(description)}</span><div class="store-balances"><b style="color:var(--ok)">💵 Efectivo: $${mb.cleanCash}</b><b style="color:var(--ac2)">🏦 Banco: $${mb.bankTotal}</b>${mb.illicit>0?`<b style="color:#fbbf24">🕵️ Ilícito: $${mb.illicit}</b>`:''}<b>🎒 Mochila: ${S.inv.length}/${invCap()}</b></div></div>${notice?`<div class="store-notice" role="status">${esc(notice)}</div>`:''}`;
   const selectedActions=selected?(()=>{
     const first=selected.options[0].opt[0],it=selected.productId&&ITEMS[selected.productId];
     const name=it?it.n:String(first).replace(/\$\s*[\d.,]+/,'').replace(/\s*\([^)]*\)/g,'').trim();
