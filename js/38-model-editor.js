@@ -300,10 +300,10 @@
     const base = fallback || defaultCharacter(modelKey());
     const input = value && typeof value === 'object' ? value : {};
     const inputLook = input.look && typeof input.look === 'object' ? input.look : {};
-    const hairStyles = ['bald', 'short', 'afro', 'mohawk', 'bun', 'long', 'braids', 'cap', 'ponytail', 'fade', 'med', 'curly', 'dreads', 'waves', 'pixie', 'sideswept'];
+    const hairStyles = ['bald', 'short', 'afro', 'afro_short', 'afro_big', 'afro_puff', 'buzz_coily', 'mohawk', 'bun', 'long', 'long_wavy', 'braids', 'cornrows', 'twists', 'cap', 'ponytail', 'twintails', 'fade', 'undercut', 'med', 'bob', 'curly', 'curly_med', 'curly_long', 'dreads', 'waves', 'pixie', 'sideswept', 'mullet'];
     const beards = ['none', 'stubble', 'full', 'goatee', 'mustache', 'long'];
     const accessories = ['none', 'glasses', 'shades', 'hoops', 'roundglasses', 'visor', 'studs', 'bandana', 'headband'];
-    const outfits = ['casual', 'hoodie', 'guayabera', 'denim', 'sport', 'tank', 'apron', 'overalls', 'chain', 'vest', 'suit', 'press', 'hivis', 'hawaii', 'police', 'captain', 'doctor', 'dress', 'linen', 'polo', 'leather', 'windbreaker', 'blouse', 'striped', 'travelvest', 'floral', 'coat', 'workshirt'];
+    const outfits = ['casual', 'hoodie', 'guayabera', 'denim', 'sport', 'tank', 'apron', 'overalls', 'chain', 'vest', 'suit', 'press', 'hivis', 'hawaii', 'police', 'captain', 'doctor', 'dress', 'linen', 'polo', 'leather', 'windbreaker', 'blouse', 'striped', 'travelvest', 'floral', 'coat', 'workshirt', 'crop_top', 'sundress', 'blazer_fem', 'offshoulder', 'cardigan', 'corset_top', 'kimono', 'tracksuit', 'jersey', 'bomber', 'turtleneck', 'biker_vest'];
     const body = input.body && typeof input.body === 'object' ? input.body : {};
     const bounded = (number, defaultValue) => {
       const parsed = typeof number === 'string' && !number.trim() ? NaN : Number(number);
@@ -326,6 +326,8 @@
         eye: ['normal', 'wide', 'narrow', 'sleepy', 'sparkle'].includes(inputLook.eye) ? inputLook.eye : base.look.eye,
         nose: ['normal', 'small', 'round', 'broad', 'sharp'].includes(inputLook.nose) ? inputLook.nose : base.look.nose,
         mouth: ['normal', 'smile', 'soft', 'wide', 'freckles'].includes(inputLook.mouth) ? inputLook.mouth : base.look.mouth,
+        gender: inputLook.gender === 'female' ? 'female' : 'male',
+        hairType: ['liso', 'rizo', 'crespo'].includes(inputLook.hairType) ? inputLook.hairType : (base.look.hairType || 'liso'),
         cc: colorValue(inputLook.cc, base.look.cc)
       },
       body: {

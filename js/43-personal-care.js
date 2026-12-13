@@ -133,9 +133,9 @@ const PERSONAL_CARE={
     S.m-=price;
     advanceGameMinutes(25,'work');
     if(kind==='hair'){
-      trimGroom('hair',2);
+      const trimMsg=trimGroom('hair',2);
       S.y=Math.min(100,S.y+12);
-      return'✂️ Lavado, corte y peinado listos. Cabello corto clásico y aspecto fresco.';
+      return`✂️ Lavado, corte y peinado listos. ${trimMsg}`;
     }
     S.y=Math.min(100,S.y+20);
     return'💆 Tratamiento facial completado: recuperas 20 puntos de higiene.';

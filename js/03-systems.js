@@ -744,30 +744,43 @@ function bizDlg(notice=''){const b=S.biz,bt=b.type?BIZ_TYPES[b.type]:null,pwr=ha
     bizDlg(result===undefined||result===null?'':String(result));
   }));
 }
-const HAIR_STYLES=[['short','Corto clásico'],['afro','Afro caribeño'],['bun','Moño'],['long','Pelo largo'],['braids','Trenzas'],['mohawk','Mohawk'],['cap','Gorra urbana'],['bald','Rapado / Calvo'],['fade','Degradado'],['med','Media melena'],['curly','Rizos'],['dreads','Rastas'],['ponytail','Cola de caballo'],['waves','Ondas cortas'],['pixie','Pixie'],['sideswept','Flequillo lateral']];
-const HAIR_COLS=[['#1a1410','Negro azabache'],['#4a2c17','Castaño'],['#c9a227','Rubio dorado'],['#9b2c1a','Cobrizo'],['#bdbdbd','Platinado'],['#e11d48','Rojo urbano']];
+const HAIR_STYLES=[
+  ['short','Corto clásico'],['fade','Degradado / Fade'],['undercut','Undercut moderno'],['sideswept','Flequillo lateral'],
+  ['pixie','Pixie'],['bob','Bob clásico'],['med','Media melena'],['long','Pelo largo liso'],
+  ['waves','Ondas cortas'],['curly','Rizos cortos'],['curly_med','Melena rizada'],['curly_long','Rizos largos'],['long_wavy','Largo ondulado'],
+  ['buzz_coily','Crespo bajo'],['afro_short','Afro corto'],['afro','Afro caribeño'],['afro_big','Afro voluminoso'],['afro_puff','Doble moño afro'],
+  ['twists','Twists definidos'],['cornrows','Trenzas pegadas'],['braids','Trenzas largas'],['dreads','Rastas / Dreads'],
+  ['bun','Moño alto'],['ponytail','Cola de caballo'],['twintails','Coletas dobles'],['mullet','Mullet urbano'],
+  ['mohawk','Mohawk'],['cap','Gorra urbana'],['bald','Rapado / Calvo']
+];
+const HAIR_COLS=[['#1a1410','Negro azabache'],['#4a2c17','Castaño'],['#c9a227','Rubio dorado'],['#9b2c1a','Cobrizo'],['#bdbdbd','Platinado'],['#e11d48','Rojo urbano'],['#8338ec','Morado neón'],['#2ec4b6','Turquesa']];
 const BEARDS=[['none','Sin barba'],['stubble','Sombra 3 días'],['full','Barba completa'],['long','Barba larga'],['goatee','Candado'],['mustache','Bigote']];
 const ACCS=[['none','Sin accesorios'],['glasses','Lentes clásicos'],['shades','Lentes de sol VIP'],['hoops','Aros dorados'],['roundglasses','Lentes redondos'],['visor','Visor deportivo'],['studs','Aretes pequeños'],['bandana','Pañuelo'],['headband','Diadema']];
 const EYE_STYLES=[['normal','Ojos clásicos'],['wide','Ojos grandes'],['narrow','Ojos finos'],['sleepy','Mirada relajada'],['sparkle','Ojos brillantes']];
 const NOSE_STYLES=[['normal','Nariz clásica'],['small','Nariz pequeña'],['round','Nariz redonda'],['broad','Nariz ancha'],['sharp','Nariz fina']];
 const MOUTH_STYLES=[['normal','Boca clásica'],['smile','Sonrisa'],['soft','Labios suaves'],['wide','Boca ancha'],['freckles','Sonrisa con hoyuelos']];
-function applyPlayerLook(){if(typeof LO==='undefined'||!LO[9])return;const lk=S.look||{hs:'short',hc:'#1a1410',bd:'none',ac:'none',cc:'#e63946',sk:'#c68642'};
-  LO[9].hs=lk.hs||'short';LO[9].hc=lk.hc||'#1a1410';LO[9].bd=lk.bd||'none';LO[9].ac=lk.ac==='none'?undefined:lk.ac;LO[9].cc=lk.cc||'#e63946';LO[9].eye=lk.eye||'normal';LO[9].nose=lk.nose||'normal';LO[9].mouth=lk.mouth||'normal';if(lk.sk)LO[9].sk=lk.sk;
+function applyPlayerLook(){if(typeof LO==='undefined'||!LO[9])return;const lk=S.look||{hs:'short',hc:'#1a1410',bd:'none',ac:'none',cc:'#e63946',sk:'#c68642',gender:'male',hairType:'liso'};
+  LO[9].hs=lk.hs||'short';LO[9].hc=lk.hc||'#1a1410';LO[9].bd=lk.bd||'none';LO[9].ac=lk.ac==='none'?undefined:lk.ac;LO[9].cc=lk.cc||'#e63946';LO[9].eye=lk.eye||'normal';LO[9].nose=lk.nose||'normal';LO[9].mouth=lk.mouth||'normal';LO[9].gender=lk.gender==='female'?'female':'male';LO[9].hairType=typeof resolveHairType==='function'?resolveHairType(lk):(lk.hairType||'liso');if(lk.sk)LO[9].sk=lk.sk;
   const of=OUTFITS[S.outfit||0]||OUTFITS[0];LO[9].ot=of.ot;LO[9].pt=of.pt;LO[9].sh=of.sh||'#f8fafc';LO[9].pants=of.pants||'regular';LO[9].shoes=of.shoes||'sneakers';if(typeof LK!=='undefined')delete LK[9]}
-function setLook(field,val,cost){if(S.m<cost)return `Necesitas $${cost}.`;S.m-=cost;S.look=S.look||{hs:'short',hc:'#1a1410',bd:'none',ac:'none',cc:'#e63946'};S.look[field]=val;applyPlayerLook();H('m',1);return `💈 Estilo actualizado (-$${cost}). ¡Te ves nítido!`}
-function barberDlg(sub){const lk=S.look||{hs:'short',hc:'#1a1410',bd:'none',ac:'none'},tab=sub||'menu';
-  const body=`Barbería «Corte Cero» · Barbero Eddy\nPeinado: ${lk.hs} · Barba: ${lk.bd} · Accesorios: ${lk.ac||'none'} · Efectivo: $${S.m}`;
+function setLook(field,val,cost){if(S.m<cost)return `Necesitas $${cost}.`;S.m-=cost;S.look=S.look||{hs:'short',hc:'#1a1410',bd:'none',ac:'none',cc:'#e63946',gender:'male',hairType:'liso'};S.look[field]=val;if(field==='hs'){if(typeof HAIR_STYLE_META!=='undefined'&&HAIR_STYLE_META[val]&&HAIR_STYLE_META[val].type)S.look.hairType=HAIR_STYLE_META[val].type;if(typeof syncHairGroomFromLook==='function')syncHairGroomFromLook(S.look)}else if(field==='hairType'){if(typeof S.groom==='object'&&S.groom)S.groom.hairDays=0}applyPlayerLook();H('m',1);return `💈 Estilo actualizado (-$${cost}). ¡Te ves nítido!`}
+function barberDlg(sub){const lk=S.look||{hs:'short',hc:'#1a1410',bd:'none',ac:'none',gender:'male',hairType:'liso'},tab=sub||'menu';
+  const hsLabel=(HAIR_STYLES.find(x=>x[0]===lk.hs)||['',lk.hs])[1];
+  const htVal=typeof resolveHairType==='function'?resolveHairType(lk):(lk.hairType||'liso');
+  const htLabel=(typeof HAIR_TYPES!=='undefined'?(HAIR_TYPES.find(x=>x[0]===htVal)||['',htVal])[1]:htVal);
+  const body=`Barbería «Corte Cero» · Barbero Eddy\nPeinado: ${hsLabel} · Textura: ${htLabel} · Barba: ${lk.bd} · Accesorios: ${lk.ac||'none'} · Efectivo: $${S.m}`;
   const html=`<div class="card"><h4><span>💈 Corte Cero · Tu Estilo</span><span>💵 $${S.m}</span></h4><div class="kv">`
-    +`<div class="kvi"><small>Peinado</small><strong>${esc(lk.hs)}</strong></div>`
+    +`<div class="kvi"><small>Peinado</small><strong>${esc(hsLabel)}</strong></div>`
+    +`<div class="kvi"><small>Textura</small><strong>${esc(htLabel)}</strong></div>`
     +`<div class="kvi"><small>Color pelo</small><strong><span style="color:${lk.hc}">●</span> ${esc(lk.hc)}</strong></div>`
     +`<div class="kvi"><small>Barba</small><strong>${esc(lk.bd)}</strong></div>`
     +`<div class="kvi"><small>Accesorios</small><strong>${esc(lk.ac||'ninguno')}</strong></div></div></div>`;
   const o={n:'💈 Barbería Corte Cero',o:()=>{
     if(tab==='hs')return HAIR_STYLES.map(([id,lb])=>[`✂️ ${lb} ($12)`,()=>{toast(setLook('hs',id,12));barberDlg('hs');return ''}]).concat([['← Volver a Barbería',()=>{barberDlg('menu');return ''}]]);
+    if(tab==='ht')return (typeof HAIR_TYPES!=='undefined'?HAIR_TYPES:[['liso','Liso'],['rizo','Rizo / Ondulado'],['crespo','Crespo / Afro']]).map(([id,lb])=>[`🌀 Textura ${lb} ($6)`,()=>{toast(setLook('hairType',id,6));barberDlg('ht');return ''}]).concat([['← Volver a Barbería',()=>{barberDlg('menu');return ''}]]);
     if(tab==='hc')return HAIR_COLS.map(([col,lb])=>[`🎨 Tinte ${lb} ($10)`,()=>{toast(setLook('hc',col,10));barberDlg('hc');return ''}]).concat([['← Volver a Barbería',()=>{barberDlg('menu');return ''}]]);
     if(tab==='bd')return BEARDS.map(([id,lb])=>[`🧔 ${lb} ($8)`,()=>{toast(setLook('bd',id,8));barberDlg('bd');return ''}]).concat([['← Volver a Barbería',()=>{barberDlg('menu');return ''}]]);
     if(tab==='ac')return ACCS.map(([id,lb])=>[`🕶️ ${lb} ($15)`,()=>{toast(setLook('ac',id,15));barberDlg('ac');return ''}]).concat([['← Volver a Barbería',()=>{barberDlg('menu');return ''}]]);
-    return [['✂️ Cambiar Peinado ($12)',()=>{barberDlg('hs');return ''}],['🎨 Cambiar Color de Pelo ($10)',()=>{barberDlg('hc');return ''}],['🧔 Perfilar Barba / Bigote ($8)',()=>{barberDlg('bd');return ''}],['🕶️ Lentes y Accesorios ($15)',()=>{barberDlg('ac');return ''}]]}};
+    return [['✂️ Cambiar Peinado ($12)',()=>{barberDlg('hs');return ''}],['🌀 Tipo de Cabello: '+htLabel+' ($6)',()=>{barberDlg('ht');return ''}],['🎨 Cambiar Color de Pelo ($10)',()=>{barberDlg('hc');return ''}],['🧔 Perfilar Barba / Bigote ($8)',()=>{barberDlg('bd');return ''}],['🕶️ Lentes y Accesorios ($15)',()=>{barberDlg('ac');return ''}]]}};
   show(o,body,html)}
 const VEH_PAINTS=[['#e63946','Rojo Fuego'],['#3a86ff','Azul Eléctrico'],['#facc15','Amarillo Taxi'],['#10b981','Verde Esmeralda'],['#1e293b','Negro Mate'],['#f8fafc','Blanco Perla'],['#f97316','Naranja Caribe'],['#9333ea','Morado Neón']];
 function modVeh(k,kind,val,cost){if(!S[k])return `No tienes ${k==='car'?'carro':'moto'} propio.`;

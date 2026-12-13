@@ -31,12 +31,14 @@ function defaultObj3d(){return{inited:0,version:1,instances:{},roomTemp:{},nextS
 function defaultNpcMind(){return{inited:0,version:1,agents:{},gossipLog:[],lastTickD:1}}
 function defaultInfoGov(){return{inited:0,version:1,playerRoles:{},npcRoles:{},workOrders:[],reports:[],feed:[],npcHeard:{},nextSeq:1}}
 function defaultGroom(){return{hairLen:2,beardLen:0,hairDays:0,beardDays:0}}
-function defaultWardrobe(){return{topOn:1,pantsOn:1,shoesOn:1,underwearCol:'#f8fafc',dirty:0,daysSame:0,lastOutfit:0}}
+function defaultWardrobe(){return{topOn:1,pantsOn:1,shoesOn:1,underwearCol:'#f8fafc',braCol:'#f472b6',dirty:0,daysSame:0,lastOutfit:0}}
 function defaultEco(){return{events:[],npcMem:{},bizSec:{},heat:{barrio:0,ciudad:0,puerto:0,playa:0},rumors:[],delayed:[],investigations:[],autoLog:[]}}
 function defaultCity(){return{lots:{},distVal:{barrio:1,ciudad:1,puerto:1,playa:1},paper:[]}}
-function defaultWater(){return{containers:{cubeta:{owned:0,level:0,capacity:10,potable:0},galon:{owned:0,level:0,capacity:18.9,potable:1},botellon:{owned:0,level:0,capacity:18.9,potable:1}},storage:{tinaco:0,tinacoCapacity:450,tinacoLevel:0,cisterna:0,cisternaCapacity:1000,cisternaLevel:0,potable:0,nonPotable:0}}}
+function defaultWater(){return{containers:{cubeta:{owned:0,level:0,capacity:10,potable:0},galon:{owned:0,level:0,capacity:18.9,potable:1},botellon:{owned:0,level:0,capacity:18.9,potable:1,placedAt:''}},storage:{tinaco:0,tinacoCapacity:450,tinacoLevel:0,cisterna:0,cisternaCapacity:1000,cisternaLevel:0,potable:0,nonPotable:0}}}
+function defaultGas(){return{tank:{owned:0,level:0,capacity:100,placedAt:''}}}
+const DEFAULT_PHONE_APPS=['id','msg','map','hoy','perfil','appstore','cfg'];
 function defaultMedical(){return{inited:1,ailments:{},history:[],lastTickD:1,lastTickT:420}}
-const D0={m:30,bank:0,banks:{cero:0,coop:0},cards:{cero:0,coop:0},txLog:[],economicConfig:defaultEconomicConfig(),ceroTax:0,debt:200,h:75,thirst:100,e:80,y:80,hp:100,t:420,d:1,rent:0,job:0,shifts:0,jobTrack:{lastWorkDay:0,hiredDay:0,missedDays:0,lateDays:0,warnings:0,firedCount:0,firedDay:0},hon:{g:0,p:0,c:0,m:0,k:0},rel:{},news:[],msgs:[],met:{},intro:0,playerName:'Alex',moto:0,fuel:0,car:0,fuel2:0,bet:0,prize:0,fiado:0,fiadoD:0,paidW:0,friDone:0,bill:0,task:null,gigs:0,ch:1,st:{},ev:'',docs:0,inv:['agua'],fridge:[],foodFresh:{},water:defaultWater(),medical:defaultMedical(),appliances:{},vices:{drunk:0,nic:0,alc:0,craving:0},env:{temp:29,comfort:'normal'},weapon:'',gCash:0,stash:[],sCash:0,wanted:0,fines:0,charges:[],jail:0,impound:{},inj:'',ill:'',medBill:0,ins:0,bag:'',mask:0,outfit:0,ownedOutfits:[0],closet:[],look:{hs:'short',hc:'#1a1410',bd:'none',ac:'none',cc:'#e63946',sk:'#c68642'},biz:{type:'',stock:0,emp:0,cash:0,taxDue:0,protPaid:0,protRefused:0},social:{partner:'',allies:[],enemies:[],favor:null,lastCallD:0},camp:{active:{},done:{},flags:{},decisions:[],clues:[],docs:[],pending:[]},huella:defaultHuella(),eco:defaultEco(),city:defaultCity(),life:defaultLife(),bizEco:defaultBizEco(),crim:defaultCrim(),homeSys:defaultHomeSys(),interiors:defaultInteriors(),vehWorld:defaultVehWorld(),audioCfg:defaultAudioCfg(),combatSys:defaultCombatSys(),phys:defaultPhys(),spatial:defaultSpatial(),worldExp:defaultWorldExp(),infra:defaultInfra(),obj3d:defaultObj3d(),npcMind:defaultNpcMind(),infoGov:defaultInfoGov(),groom:defaultGroom(),wardrobe:defaultWardrobe(),driveMode:'steer_north',carib:null,nexus:null,saveVersion:2,playerPos:null,npcProfiles:{},npcStates:{},idDoc:0,lic:0,perm:0,edu:defaultEdu(),home:{ownBarrio:0,ownApto:0,aptoRent:0},util:{luz:'legal',agua:'legal',net:'none',inv:0,tinaco:0,cama:0,fibra:0},grid:{eliteCut:0,watCut:0,netCut:0,fairMode:0},sectors:defaultSectors(),phone:{bat:88,data:120,plan:'prepago',planExp:0,sound:1},vs:{moto:{eng:85,tir:85,oil:80,col:'#2b2d42',turbo:0,alarm:0,trunk:['parche'],glove:[]},car:{eng:90,tir:88,oil:85,col:'#8ecae6',turbo:0,alarm:0,trunk:['bidon','parche'],glove:['papeles','botiquin']}}};
+const D0={m:30,bank:0,banks:{cero:0,coop:0},cards:{cero:0,coop:0},txLog:[],economicConfig:defaultEconomicConfig(),ceroTax:0,debt:200,h:75,thirst:100,e:80,y:80,hp:100,t:420,d:1,rent:0,job:0,shifts:0,jobTrack:{lastWorkDay:0,hiredDay:0,missedDays:0,lateDays:0,warnings:0,firedCount:0,firedDay:0},hon:{g:0,p:0,c:0,m:0,k:0},rel:{},news:[],msgs:[],met:{},intro:0,playerName:'Alex',moto:0,fuel:0,car:0,fuel2:0,bet:0,prize:0,fiado:0,fiadoD:0,paidW:0,friDone:0,bill:0,task:null,gigs:0,ch:1,st:{},ev:'',docs:0,inv:['agua'],fridge:[],foodFresh:{},water:defaultWater(),gas:defaultGas(),medical:defaultMedical(),appliances:{},vices:{drunk:0,nic:0,alc:0,craving:0},env:{temp:29,comfort:'normal'},weapon:'',gCash:0,stash:[],sCash:0,wanted:0,fines:0,charges:[],jail:0,impound:{},inj:'',ill:'',medBill:0,ins:0,bag:'',mask:0,outfit:0,ownedOutfits:[0],closet:[],look:{hs:'short',hc:'#1a1410',bd:'none',ac:'none',cc:'#e63946',sk:'#c68642',gender:'male',hairType:'liso'},biz:{type:'',stock:0,emp:0,cash:0,taxDue:0,protPaid:0,protRefused:0},social:{partner:'',allies:[],enemies:[],favor:null,lastCallD:0},camp:{active:{},done:{},flags:{},decisions:[],clues:[],docs:[],pending:[]},huella:defaultHuella(),eco:defaultEco(),city:defaultCity(),life:defaultLife(),bizEco:defaultBizEco(),crim:defaultCrim(),homeSys:defaultHomeSys(),interiors:defaultInteriors(),vehWorld:defaultVehWorld(),audioCfg:defaultAudioCfg(),combatSys:defaultCombatSys(),phys:defaultPhys(),spatial:defaultSpatial(),worldExp:defaultWorldExp(),infra:defaultInfra(),obj3d:defaultObj3d(),npcMind:defaultNpcMind(),infoGov:defaultInfoGov(),groom:defaultGroom(),wardrobe:defaultWardrobe(),driveMode:'steer_north',carib:null,nexus:null,saveVersion:2,playerPos:null,npcProfiles:{},npcStates:{},idDoc:0,lic:0,perm:0,edu:defaultEdu(),home:{ownBarrio:0,ownApto:0,aptoRent:0},util:{luz:'legal',agua:'legal',net:'none',inv:0,tinaco:0,cama:0,fibra:0},grid:{eliteCut:0,watCut:0,netCut:0,fairMode:0},sectors:defaultSectors(),phone:{bat:88,data:120,plan:'prepago',planExp:0,sound:1,installedApps:[...DEFAULT_PHONE_APPS]},vs:{moto:{eng:85,tir:85,oil:80,col:'#2b2d42',turbo:0,alarm:0,glp:0,trunk:['parche'],glove:[]},car:{eng:90,tir:88,oil:85,col:'#8ecae6',turbo:0,alarm:0,glp:0,trunk:['bidon','parche'],glove:['papeles','botiquin']}}};
 D0.worldGen={version:0,seed:0,generated:false,buildingIds:[],report:null};
 let S=JSON.parse(JSON.stringify(D0));
 function roundCash(v){const n=Number(v);return Number.isFinite(n)?Math.round(n*100)/100:0}
@@ -59,7 +61,7 @@ function moneyBreakdown(){
   return {totalCash,cleanCash,illicit,bankCero,bankCoop,bankTotal};
 }
 function syncBankTotal(){S.banks=S.banks||{cero:S.bank||0,coop:0};S.banks.cero=Math.max(0,roundCash(S.banks.cero));S.banks.coop=Math.max(0,roundCash(S.banks.coop));S.bank=roundCash(S.banks.cero+S.banks.coop)}
-try{const s=localStorage.getItem('islacero2');if(s){const p0=JSON.parse(s);S=Object.assign(S,p0);S.economicConfig=p0.economicConfig?Object.assign(defaultEconomicConfig(),p0.economicConfig||{}):{profile:'legacy',scales:{wages:1,rent:1,maintenance:1,electricity:1,inventoryPurchase:1,transport:1,consumptionDemand:1},calibratedD:0};S.hon=Object.assign({g:0,p:0,c:0,m:0,k:0},p0.hon||{});S.rel=Object.assign({},p0.rel||{});S.st=Object.assign({},p0.st||{});if(!Array.isArray(S.msgs))S.msgs=[];if(!Array.isArray(S.inv))S.inv=['agua'];if(!Array.isArray(S.stash))S.stash=[];if(!Array.isArray(S.fridge))S.fridge=[];S.foodFresh=Object.assign({},p0.foodFresh||{});S.appliances=Object.assign({},p0.appliances||{});S.vices=Object.assign({drunk:0,nic:0,alc:0,craving:0},p0.vices||{});S.env=Object.assign({temp:29,comfort:'normal'},p0.env||{});S.weapon=p0.weapon||'';if(!Array.isArray(S.charges))S.charges=[];S.impound=Object.assign({},p0.impound||{});const deEdu=defaultEdu(),peEdu=p0.edu||{};S.edu=Object.assign(deEdu,peEdu);S.edu.courses=Object.assign({},peEdu.courses||{});S.edu.enrollments=Object.assign({},peEdu.enrollments||{});S.edu.certs=Object.assign(defaultEdu().certs,peEdu.certs||{});S.edu.theory=Object.assign({},peEdu.theory||{});S.edu.workExp=Object.assign({},peEdu.workExp||{});S.edu.instRep=Object.assign(defaultEdu().instRep,peEdu.instRep||{});if(!Array.isArray(S.edu.transcript))S.edu.transcript=[];if(!Array.isArray(S.edu.dropped))S.edu.dropped=[];if(!Array.isArray(S.edu.classmates))S.edu.classmates=[];if(!Array.isArray(S.edu.events))S.edu.events=[];if(S.edu.lvl>=1)S.edu.basic=1;S.home=Object.assign({ownBarrio:0,ownApto:0,aptoRent:0},p0.home||{});S.util=Object.assign({luz:'legal',agua:'legal',net:'none',inv:0,tinaco:0,cama:0,fibra:0},p0.util||{});S.grid=Object.assign({eliteCut:0,watCut:0,netCut:0,fairMode:0},p0.grid||{});S.sectors=Object.assign(defaultSectors(),p0.sectors||{});S.phone=Object.assign({bat:88,data:120,plan:'prepago',planExp:0,sound:1},p0.phone||{});S.look=Object.assign({hs:'short',hc:'#1a1410',bd:'none',ac:'none',cc:'#e63946'},p0.look||{});S.biz=Object.assign({type:'',stock:0,emp:0,cash:0,taxDue:0,protPaid:0,protRefused:0},p0.biz||{});S.social=Object.assign({partner:'',allies:[],enemies:[],favor:null,lastCallD:0},p0.social||{});if(!Array.isArray(S.social.allies))S.social.allies=[];if(!Array.isArray(S.social.enemies))S.social.enemies=[];S.camp=Object.assign({active:{},done:{},flags:{},decisions:[],clues:[],docs:[],pending:[]},p0.camp||{});S.camp.active=Object.assign({},S.camp.active||{});S.camp.done=Object.assign({},S.camp.done||{});S.camp.flags=Object.assign({},S.camp.flags||{});if(!Array.isArray(S.camp.decisions))S.camp.decisions=[];if(!Array.isArray(S.camp.clues))S.camp.clues=[];if(!Array.isArray(S.camp.docs))S.camp.docs=[];if(!Array.isArray(S.camp.pending))S.camp.pending=[];const dh=defaultHuella(),ph=p0.huella||{};S.huella={trades:Object.assign(dh.trades,ph.trades||{}),apt:Object.assign(dh.apt,ph.apt||{}),upgrades:Object.assign(dh.upgrades,ph.upgrades||{}),boosts:Object.assign(dh.boosts,ph.boosts||{}),know:Object.assign({},ph.know||{}),specs:Object.assign({},ph.specs||{}),repLog:Object.assign({},ph.repLog||{}),dailyCap:Object.assign({},ph.dailyCap||{}),trainDay:ph.trainDay||0,mentors:Object.assign({},ph.mentors||{}),log:Array.isArray(ph.log)?ph.log:[],km:ph.km||0};const de=defaultEco(),pe=p0.eco||{};S.eco={events:Array.isArray(pe.events)?pe.events:[],npcMem:Object.assign({},pe.npcMem||{}),bizSec:Object.assign({},pe.bizSec||{}),heat:Object.assign(de.heat,pe.heat||{}),rumors:Array.isArray(pe.rumors)?pe.rumors:[],delayed:Array.isArray(pe.delayed)?pe.delayed:[],investigations:Array.isArray(pe.investigations)?pe.investigations:[],autoLog:Array.isArray(pe.autoLog)?pe.autoLog:[]};const dc=defaultCity(),pc=p0.city||{};S.city={lots:Object.assign({},pc.lots||{}),distVal:Object.assign(dc.distVal,pc.distVal||{}),paper:Array.isArray(pc.paper)?pc.paper:[]};const dl=defaultLife(),pl0=p0.life||{};S.life={inited:pl0.inited||0,profiles:Object.assign({},pl0.profiles||{}),knowledge:Object.assign({},pl0.knowledge||{}),rels:Object.assign({},pl0.rels||{}),memories:Array.isArray(pl0.memories)?pl0.memories:[],posts:Array.isArray(pl0.posts)?pl0.posts:[],newsPortal:Array.isArray(pl0.newsPortal)?pl0.newsPortal:[],chats:Object.assign({},pl0.chats||{}),rumors:Array.isArray(pl0.rumors)?pl0.rumors:[],rep:Object.assign(dl.rep,pl0.rep||{}),following:Array.isArray(pl0.following)?pl0.following:[],blocked:Array.isArray(pl0.blocked)?pl0.blocked:[],lastDailyD:pl0.lastDailyD||0,lastHourKey:pl0.lastHourKey||''};const db=defaultBizEco(),pb=p0.bizEco||{};S.bizEco={inited:pb.inited||0,businesses:Object.assign({},pb.businesses||{}),npcNeeds:Object.assign({},pb.npcNeeds||{}),suppliers:Object.assign({},pb.suppliers||{}),brands:Object.assign({},pb.brands||{}),labor:Object.assign({},pb.labor||{}),deceased:Object.assign({},pb.deceased||{}),playerCareer:Object.assign({offer:null,lastOfferD:0},pb.playerCareer||{}),lastNpcFoundD:pb.lastNpcFoundD||0,npcStudies:Object.assign({},pb.npcStudies||{}),vacantLots:Array.isArray(pb.vacantLots)?pb.vacantLots:db.vacantLots,lastDailyD:pb.lastDailyD||0,history:Array.isArray(pb.history)?pb.history:[],circulationLedger:Array.isArray(pb.circulationLedger)?pb.circulationLedger:[],contracts:Array.isArray(pb.contracts)?pb.contracts:[],economicEvents:Array.isArray(pb.economicEvents)?pb.economicEvents:[],sequence:Object.assign({economic:1,contract:1},pb.sequence||{})};const dcr=defaultCrim(),pcr=p0.crim||{};S.crim={inited:pcr.inited||0,cases:Array.isArray(pcr.cases)?pcr.cases:[],stolenItems:Array.isArray(pcr.stolenItems)?pcr.stolenItems:[],heists:Array.isArray(pcr.heists)?pcr.heists:[],npcRecords:Object.assign({},pcr.npcRecords||{}),playerRecord:Object.assign(dcr.playerRecord,pcr.playerRecord||{}),victimLog:Array.isArray(pcr.victimLog)?pcr.victimLog:[],pendingBusinessThefts:Array.isArray(pcr.pendingBusinessThefts)?pcr.pendingBusinessThefts:[],lastDailyD:pcr.lastDailyD||0};const dhs=defaultHomeSys(),phs=p0.homeSys||{};S.homeSys={inited:phs.inited||0,props:Object.assign({},phs.props||{}),storage:Array.isArray(phs.storage)?phs.storage:[],deliveries:Array.isArray(phs.deliveries)?phs.deliveries:[],lastDailyD:phs.lastDailyD||0,elecBill:phs.elecBill||0,watBill:phs.watBill||0,powerCutOverride:phs.powerCutOverride||0};const din=defaultInteriors(),pin=p0.interiors||{};S.interiors={inited:pin.inited||0,blueprints:Object.assign({},pin.blueprints||{}),customMods:Object.assign({},pin.customMods||{}),lastDailyD:pin.lastDailyD||0};const dvw=defaultVehWorld(),pvw=p0.vehWorld||{};S.vehWorld={inited:pvw.inited||0,units:Object.assign({},pvw.units||{}),activeUnitId:pvw.activeUnitId||'',logistics:Array.isArray(pvw.logistics)?pvw.logistics:[],accidents:Array.isArray(pvw.accidents)?pvw.accidents:[],fuelPrice:pvw.fuelPrice||1.0,lastDailyD:pvw.lastDailyD||0,simMode:pvw.simMode||'near'};S.audioCfg=Object.assign(defaultAudioCfg(),p0.audioCfg||{});const dcs=defaultCombatSys(),pcs=p0.combatSys||{};S.combatSys={inited:pcs.inited||0,weapons:Object.assign({},pcs.weapons||{}),equippedUid:pcs.equippedUid||'',holstered:pcs.holstered!==undefined?pcs.holstered:1,ammoStock:Object.assign(dcs.ammoStock,pcs.ammoStock||{}),license:Object.assign(dcs.license,pcs.license||{}),armory:{stock:Object.assign(dcs.armory.stock,(pcs.armory&&pcs.armory.stock)||{}),lastRestockDay:(pcs.armory&&pcs.armory.lastRestockDay)||1,salesLog:Array.isArray(pcs.armory&&pcs.armory.salesLog)?pcs.armory.salesLog:[]},clandestine:{unlocked:(pcs.clandestine&&pcs.clandestine.unlocked)||0,offers:Array.isArray(pcs.clandestine&&pcs.clandestine.offers)?pcs.clandestine.offers:[],lastOfferDay:(pcs.clandestine&&pcs.clandestine.lastOfferDay)||0,heat:(pcs.clandestine&&pcs.clandestine.heat)||0},npcArmed:Object.assign({},pcs.npcArmed||{}),stats:Object.assign(dcs.stats,pcs.stats||{}),incidents:Array.isArray(pcs.incidents)?pcs.incidents:[],nextSeq:pcs.nextSeq||1};if(!Array.isArray(S.combatSys.license.history))S.combatSys.license.history=[];const dph=defaultPhys(),pph=p0.phys||{};S.phys={inited:pph.inited||0,saveVersion:Math.max(2,pph.saveVersion||p0.saveVersion||1),storages:Object.assign(dph.storages,pph.storages||{}),foodOrders:Array.isArray(pph.foodOrders)?pph.foodOrders:[],onlineOrders:Array.isArray(pph.onlineOrders)?pph.onlineOrders:[],deliveriesDone:Array.isArray(pph.deliveriesDone)?pph.deliveriesDone:[],deliveryJob:Object.assign(dph.deliveryJob,pph.deliveryJob||{}),npcCouriers:Object.assign({},pph.npcCouriers||{}),atms:Object.assign({},pph.atms||{}),inkStain:Object.assign(dph.inkStain,pph.inkStain||{}),txIds:Object.assign({},pph.txIds||{}),parkingOcc:Object.assign({},pph.parkingOcc||{}),homeDecor:Object.assign({},pph.homeDecor||{}),hudMode:pph.hudMode||'smart',loans:Array.isArray(pph.loans)?pph.loans:[],creditScore:typeof pph.creditScore==='number'?pph.creditScore:620,agendaNotified:Object.assign({},pph.agendaNotified||{}),nextSeq:pph.nextSeq||1,lastDailyD:pph.lastDailyD||0};const dsp=defaultSpatial(),psp=p0.spatial||{};S.spatial={inited:psp.inited||0,version:Math.max(3,psp.version||1),gridCellSize:psp.gridCellSize||2,blocks:Object.assign({},psp.blocks||{}),customParcels:Object.assign({},psp.customParcels||{}),customBuildings:Object.assign({},psp.customBuildings||{}),reservations:Object.assign({},psp.reservations||{}),demolished:Array.isArray(psp.demolished)?psp.demolished:[],expansions:Object.assign({},psp.expansions||{}),interiors:Object.assign({},psp.interiors||{}),history:Array.isArray(psp.history)?psp.history:[],nextSeq:psp.nextSeq||1};const dwe=defaultWorldExp(),pwe=p0.worldExp||{};S.worldExp={inited:pwe.inited||0,version:Math.max(2,pwe.version||1),mapZoom:typeof pwe.mapZoom==='number'?pwe.mapZoom:2,explored:Object.assign({barrio:1},pwe.explored||{}),regions:Object.assign({},pwe.regions||{}),sectors:Object.assign({},pwe.sectors||{}),growthDay:pwe.growthDay||0,customRegions:Object.assign({},pwe.customRegions||{}),customDistricts:Object.assign({},pwe.customDistricts||{}),npcRegions:Object.assign({},pwe.npcRegions||{}),homes:Object.assign(dwe.homes,pwe.homes||{}),problems:Object.assign(dwe.problems,pwe.problems||{}),autoEvents:Array.isArray(pwe.autoEvents)?pwe.autoEvents:[]};const dinf=defaultInfra(),pinf=p0.infra||{};S.infra={inited:pinf.inited||0,version:pinf.version||1,resources:Object.assign({},pinf.resources||{}),power:pinf.power||null,water:pinf.water||null,net:pinf.net||null,fuel:pinf.fuel||null,shops:Object.assign({},pinf.shops||{}),port:pinf.port||null,companies:Object.assign({},pinf.companies||{}),playerOps:Object.assign(dinf.playerOps,pinf.playerOps||{}),populationBaseline:Object.assign({},pinf.populationBaseline||{}),ceroDirector:Object.assign(dinf.ceroDirector,pinf.ceroDirector||{}),crises:Array.isArray(pinf.crises)?pinf.crises:[],lastTickD:pinf.lastTickD||1,nextSeq:pinf.nextSeq||1};const do3=defaultObj3d(),po3=p0.obj3d||{};S.obj3d={inited:po3.inited||0,version:po3.version||1,instances:Object.assign({},po3.instances||{}),roomTemp:Object.assign({},po3.roomTemp||{}),nextSeq:po3.nextSeq||1};const dnm=defaultNpcMind(),pnm=p0.npcMind||{};S.npcMind={inited:pnm.inited||0,version:pnm.version||1,agents:Object.assign({},pnm.agents||{}),gossipLog:Array.isArray(pnm.gossipLog)?pnm.gossipLog:[],lastTickD:pnm.lastTickD||1};const dig=defaultInfoGov(),pig=p0.infoGov||{};S.infoGov={inited:pig.inited||0,version:pig.version||1,playerRoles:Object.assign({},pig.playerRoles||{}),npcRoles:Object.assign({},pig.npcRoles||{}),workOrders:Array.isArray(pig.workOrders)?pig.workOrders:[],reports:Array.isArray(pig.reports)?pig.reports:[],feed:Array.isArray(pig.feed)?pig.feed:[],npcHeard:Object.assign({},pig.npcHeard||{}),nextSeq:pig.nextSeq||1};S.groom=Object.assign(defaultGroom(),p0.groom||{});S.wardrobe=Object.assign(defaultWardrobe(),p0.wardrobe||{});S.ceroTax=Number.isFinite(p0.ceroTax)?p0.ceroTax:0;S.saveVersion=2;S.playerPos=p0.playerPos&&typeof p0.playerPos.x==='number'?Object.assign({},p0.playerPos):null;S.vehPos=p0.vehPos&&typeof p0.vehPos==='object'?Object.assign({},p0.vehPos):{};S.npcProfiles=Object.assign({},p0.npcProfiles||{});S.npcStates=Object.assign({},p0.npcStates||{});S.banks=p0.banks?Object.assign({cero:0,coop:0},p0.banks):{cero:p0.bank||0,coop:0};S.cards=Object.assign({cero:0,coop:0},p0.cards||{});if(!Array.isArray(S.txLog))S.txLog=[];if(!Array.isArray(S.ownedOutfits)||!S.ownedOutfits.length)S.ownedOutfits=[0];if(!S.ownedOutfits.includes(S.outfit||0))S.ownedOutfits.push(S.outfit||0);if(!Array.isArray(S.closet))S.closet=[];syncBankTotal();S.vs={moto:Object.assign({eng:85,tir:85,oil:80,col:'#2b2d42',turbo:0,alarm:0,trunk:['parche'],glove:[]},(p0.vs&&p0.vs.moto)||{}),car:Object.assign({eng:90,tir:88,oil:85,col:'#8ecae6',turbo:0,alarm:0,trunk:['bidon','parche'],glove:['papeles','botiquin']},(p0.vs&&p0.vs.car)||{})}}}catch(e){}
+try{const s=localStorage.getItem('islacero2');if(s){const p0=JSON.parse(s);S=Object.assign(S,p0);S.economicConfig=p0.economicConfig?Object.assign(defaultEconomicConfig(),p0.economicConfig||{}):{profile:'legacy',scales:{wages:1,rent:1,maintenance:1,electricity:1,inventoryPurchase:1,transport:1,consumptionDemand:1},calibratedD:0};S.hon=Object.assign({g:0,p:0,c:0,m:0,k:0},p0.hon||{});S.rel=Object.assign({},p0.rel||{});S.st=Object.assign({},p0.st||{});if(!Array.isArray(S.msgs))S.msgs=[];if(!Array.isArray(S.inv))S.inv=['agua'];if(!Array.isArray(S.stash))S.stash=[];if(!Array.isArray(S.fridge))S.fridge=[];S.foodFresh=Object.assign({},p0.foodFresh||{});S.appliances=Object.assign({},p0.appliances||{});S.vices=Object.assign({drunk:0,nic:0,alc:0,craving:0},p0.vices||{});S.env=Object.assign({temp:29,comfort:'normal'},p0.env||{});S.weapon=p0.weapon||'';if(!Array.isArray(S.charges))S.charges=[];S.impound=Object.assign({},p0.impound||{});const deEdu=defaultEdu(),peEdu=p0.edu||{};S.edu=Object.assign(deEdu,peEdu);S.edu.courses=Object.assign({},peEdu.courses||{});S.edu.enrollments=Object.assign({},peEdu.enrollments||{});S.edu.certs=Object.assign(defaultEdu().certs,peEdu.certs||{});S.edu.theory=Object.assign({},peEdu.theory||{});S.edu.workExp=Object.assign({},peEdu.workExp||{});S.edu.instRep=Object.assign(defaultEdu().instRep,peEdu.instRep||{});if(!Array.isArray(S.edu.transcript))S.edu.transcript=[];if(!Array.isArray(S.edu.dropped))S.edu.dropped=[];if(!Array.isArray(S.edu.classmates))S.edu.classmates=[];if(!Array.isArray(S.edu.events))S.edu.events=[];if(S.edu.lvl>=1)S.edu.basic=1;S.home=Object.assign({ownBarrio:0,ownApto:0,aptoRent:0},p0.home||{});S.util=Object.assign({luz:'legal',agua:'legal',net:'none',inv:0,tinaco:0,cama:0,fibra:0},p0.util||{});S.grid=Object.assign({eliteCut:0,watCut:0,netCut:0,fairMode:0},p0.grid||{});S.sectors=Object.assign(defaultSectors(),p0.sectors||{});S.phone=Object.assign({bat:88,data:120,plan:'prepago',planExp:0,sound:1,installedApps:[...DEFAULT_PHONE_APPS]},p0.phone||{});if(!Array.isArray(S.phone.installedApps)||!S.phone.installedApps.length)S.phone.installedApps=[...DEFAULT_PHONE_APPS];DEFAULT_PHONE_APPS.forEach(a=>{if(!S.phone.installedApps.includes(a))S.phone.installedApps.push(a)});S.look=Object.assign({hs:'short',hc:'#1a1410',bd:'none',ac:'none',cc:'#e63946',sk:'#c68642',gender:'male',hairType:'liso'},p0.look||{});S.biz=Object.assign({type:'',stock:0,emp:0,cash:0,taxDue:0,protPaid:0,protRefused:0},p0.biz||{});S.social=Object.assign({partner:'',allies:[],enemies:[],favor:null,lastCallD:0},p0.social||{});if(!Array.isArray(S.social.allies))S.social.allies=[];if(!Array.isArray(S.social.enemies))S.social.enemies=[];S.camp=Object.assign({active:{},done:{},flags:{},decisions:[],clues:[],docs:[],pending:[]},p0.camp||{});S.camp.active=Object.assign({},S.camp.active||{});S.camp.done=Object.assign({},S.camp.done||{});S.camp.flags=Object.assign({},S.camp.flags||{});if(!Array.isArray(S.camp.decisions))S.camp.decisions=[];if(!Array.isArray(S.camp.clues))S.camp.clues=[];if(!Array.isArray(S.camp.docs))S.camp.docs=[];if(!Array.isArray(S.camp.pending))S.camp.pending=[];const dh=defaultHuella(),ph=p0.huella||{};S.huella={trades:Object.assign(dh.trades,ph.trades||{}),apt:Object.assign(dh.apt,ph.apt||{}),upgrades:Object.assign(dh.upgrades,ph.upgrades||{}),boosts:Object.assign(dh.boosts,ph.boosts||{}),know:Object.assign({},ph.know||{}),specs:Object.assign({},ph.specs||{}),repLog:Object.assign({},ph.repLog||{}),dailyCap:Object.assign({},ph.dailyCap||{}),trainDay:ph.trainDay||0,mentors:Object.assign({},ph.mentors||{}),log:Array.isArray(ph.log)?ph.log:[],km:ph.km||0};const de=defaultEco(),pe=p0.eco||{};S.eco={events:Array.isArray(pe.events)?pe.events:[],npcMem:Object.assign({},pe.npcMem||{}),bizSec:Object.assign({},pe.bizSec||{}),heat:Object.assign(de.heat,pe.heat||{}),rumors:Array.isArray(pe.rumors)?pe.rumors:[],delayed:Array.isArray(pe.delayed)?pe.delayed:[],investigations:Array.isArray(pe.investigations)?pe.investigations:[],autoLog:Array.isArray(pe.autoLog)?pe.autoLog:[]};const dc=defaultCity(),pc=p0.city||{};S.city={lots:Object.assign({},pc.lots||{}),distVal:Object.assign(dc.distVal,pc.distVal||{}),paper:Array.isArray(pc.paper)?pc.paper:[]};const dl=defaultLife(),pl0=p0.life||{};S.life={inited:pl0.inited||0,profiles:Object.assign({},pl0.profiles||{}),knowledge:Object.assign({},pl0.knowledge||{}),rels:Object.assign({},pl0.rels||{}),memories:Array.isArray(pl0.memories)?pl0.memories:[],posts:Array.isArray(pl0.posts)?pl0.posts:[],newsPortal:Array.isArray(pl0.newsPortal)?pl0.newsPortal:[],chats:Object.assign({},pl0.chats||{}),rumors:Array.isArray(pl0.rumors)?pl0.rumors:[],rep:Object.assign(dl.rep,pl0.rep||{}),following:Array.isArray(pl0.following)?pl0.following:[],blocked:Array.isArray(pl0.blocked)?pl0.blocked:[],lastDailyD:pl0.lastDailyD||0,lastHourKey:pl0.lastHourKey||''};const db=defaultBizEco(),pb=p0.bizEco||{};S.bizEco={inited:pb.inited||0,businesses:Object.assign({},pb.businesses||{}),npcNeeds:Object.assign({},pb.npcNeeds||{}),suppliers:Object.assign({},pb.suppliers||{}),brands:Object.assign({},pb.brands||{}),labor:Object.assign({},pb.labor||{}),deceased:Object.assign({},pb.deceased||{}),playerCareer:Object.assign({offer:null,lastOfferD:0},pb.playerCareer||{}),lastNpcFoundD:pb.lastNpcFoundD||0,npcStudies:Object.assign({},pb.npcStudies||{}),vacantLots:Array.isArray(pb.vacantLots)?pb.vacantLots:db.vacantLots,lastDailyD:pb.lastDailyD||0,history:Array.isArray(pb.history)?pb.history:[],circulationLedger:Array.isArray(pb.circulationLedger)?pb.circulationLedger:[],contracts:Array.isArray(pb.contracts)?pb.contracts:[],economicEvents:Array.isArray(pb.economicEvents)?pb.economicEvents:[],sequence:Object.assign({economic:1,contract:1},pb.sequence||{})};const dcr=defaultCrim(),pcr=p0.crim||{};S.crim={inited:pcr.inited||0,cases:Array.isArray(pcr.cases)?pcr.cases:[],stolenItems:Array.isArray(pcr.stolenItems)?pcr.stolenItems:[],heists:Array.isArray(pcr.heists)?pcr.heists:[],npcRecords:Object.assign({},pcr.npcRecords||{}),playerRecord:Object.assign(dcr.playerRecord,pcr.playerRecord||{}),victimLog:Array.isArray(pcr.victimLog)?pcr.victimLog:[],pendingBusinessThefts:Array.isArray(pcr.pendingBusinessThefts)?pcr.pendingBusinessThefts:[],lastDailyD:pcr.lastDailyD||0};const dhs=defaultHomeSys(),phs=p0.homeSys||{};S.homeSys={inited:phs.inited||0,props:Object.assign({},phs.props||{}),storage:Array.isArray(phs.storage)?phs.storage:[],deliveries:Array.isArray(phs.deliveries)?phs.deliveries:[],lastDailyD:phs.lastDailyD||0,elecBill:phs.elecBill||0,watBill:phs.watBill||0,powerCutOverride:phs.powerCutOverride||0};const din=defaultInteriors(),pin=p0.interiors||{};S.interiors={inited:pin.inited||0,blueprints:Object.assign({},pin.blueprints||{}),customMods:Object.assign({},pin.customMods||{}),lastDailyD:pin.lastDailyD||0};const dvw=defaultVehWorld(),pvw=p0.vehWorld||{};S.vehWorld={inited:pvw.inited||0,units:Object.assign({},pvw.units||{}),activeUnitId:pvw.activeUnitId||'',logistics:Array.isArray(pvw.logistics)?pvw.logistics:[],accidents:Array.isArray(pvw.accidents)?pvw.accidents:[],fuelPrice:pvw.fuelPrice||1.0,lastDailyD:pvw.lastDailyD||0,simMode:pvw.simMode||'near'};S.audioCfg=Object.assign(defaultAudioCfg(),p0.audioCfg||{});const dcs=defaultCombatSys(),pcs=p0.combatSys||{};S.combatSys={inited:pcs.inited||0,weapons:Object.assign({},pcs.weapons||{}),equippedUid:pcs.equippedUid||'',holstered:pcs.holstered!==undefined?pcs.holstered:1,ammoStock:Object.assign(dcs.ammoStock,pcs.ammoStock||{}),license:Object.assign(dcs.license,pcs.license||{}),armory:{stock:Object.assign(dcs.armory.stock,(pcs.armory&&pcs.armory.stock)||{}),lastRestockDay:(pcs.armory&&pcs.armory.lastRestockDay)||1,salesLog:Array.isArray(pcs.armory&&pcs.armory.salesLog)?pcs.armory.salesLog:[]},clandestine:{unlocked:(pcs.clandestine&&pcs.clandestine.unlocked)||0,offers:Array.isArray(pcs.clandestine&&pcs.clandestine.offers)?pcs.clandestine.offers:[],lastOfferDay:(pcs.clandestine&&pcs.clandestine.lastOfferDay)||0,heat:(pcs.clandestine&&pcs.clandestine.heat)||0},npcArmed:Object.assign({},pcs.npcArmed||{}),stats:Object.assign(dcs.stats,pcs.stats||{}),incidents:Array.isArray(pcs.incidents)?pcs.incidents:[],nextSeq:pcs.nextSeq||1};if(!Array.isArray(S.combatSys.license.history))S.combatSys.license.history=[];const dph=defaultPhys(),pph=p0.phys||{};S.phys={inited:pph.inited||0,saveVersion:Math.max(2,pph.saveVersion||p0.saveVersion||1),storages:Object.assign(dph.storages,pph.storages||{}),foodOrders:Array.isArray(pph.foodOrders)?pph.foodOrders:[],onlineOrders:Array.isArray(pph.onlineOrders)?pph.onlineOrders:[],deliveriesDone:Array.isArray(pph.deliveriesDone)?pph.deliveriesDone:[],deliveryJob:Object.assign(dph.deliveryJob,pph.deliveryJob||{}),npcCouriers:Object.assign({},pph.npcCouriers||{}),atms:Object.assign({},pph.atms||{}),inkStain:Object.assign(dph.inkStain,pph.inkStain||{}),txIds:Object.assign({},pph.txIds||{}),parkingOcc:Object.assign({},pph.parkingOcc||{}),homeDecor:Object.assign({},pph.homeDecor||{}),hudMode:pph.hudMode||'smart',loans:Array.isArray(pph.loans)?pph.loans:[],creditScore:typeof pph.creditScore==='number'?pph.creditScore:620,agendaNotified:Object.assign({},pph.agendaNotified||{}),nextSeq:pph.nextSeq||1,lastDailyD:pph.lastDailyD||0};const dsp=defaultSpatial(),psp=p0.spatial||{};S.spatial={inited:psp.inited||0,version:Math.max(3,psp.version||1),gridCellSize:psp.gridCellSize||2,blocks:Object.assign({},psp.blocks||{}),customParcels:Object.assign({},psp.customParcels||{}),customBuildings:Object.assign({},psp.customBuildings||{}),reservations:Object.assign({},psp.reservations||{}),demolished:Array.isArray(psp.demolished)?psp.demolished:[],expansions:Object.assign({},psp.expansions||{}),interiors:Object.assign({},psp.interiors||{}),history:Array.isArray(psp.history)?psp.history:[],nextSeq:psp.nextSeq||1};const dwe=defaultWorldExp(),pwe=p0.worldExp||{};S.worldExp={inited:pwe.inited||0,version:Math.max(2,pwe.version||1),mapZoom:typeof pwe.mapZoom==='number'?pwe.mapZoom:2,explored:Object.assign({barrio:1},pwe.explored||{}),regions:Object.assign({},pwe.regions||{}),sectors:Object.assign({},pwe.sectors||{}),growthDay:pwe.growthDay||0,customRegions:Object.assign({},pwe.customRegions||{}),customDistricts:Object.assign({},pwe.customDistricts||{}),npcRegions:Object.assign({},pwe.npcRegions||{}),homes:Object.assign(dwe.homes,pwe.homes||{}),problems:Object.assign(dwe.problems,pwe.problems||{}),autoEvents:Array.isArray(pwe.autoEvents)?pwe.autoEvents:[]};const dinf=defaultInfra(),pinf=p0.infra||{};S.infra={inited:pinf.inited||0,version:pinf.version||1,resources:Object.assign({},pinf.resources||{}),power:pinf.power||null,water:pinf.water||null,net:pinf.net||null,fuel:pinf.fuel||null,shops:Object.assign({},pinf.shops||{}),port:pinf.port||null,companies:Object.assign({},pinf.companies||{}),playerOps:Object.assign(dinf.playerOps,pinf.playerOps||{}),populationBaseline:Object.assign({},pinf.populationBaseline||{}),ceroDirector:Object.assign(dinf.ceroDirector,pinf.ceroDirector||{}),crises:Array.isArray(pinf.crises)?pinf.crises:[],lastTickD:pinf.lastTickD||1,nextSeq:pinf.nextSeq||1};const do3=defaultObj3d(),po3=p0.obj3d||{};S.obj3d={inited:po3.inited||0,version:po3.version||1,instances:Object.assign({},po3.instances||{}),roomTemp:Object.assign({},po3.roomTemp||{}),nextSeq:po3.nextSeq||1};const dnm=defaultNpcMind(),pnm=p0.npcMind||{};S.npcMind={inited:pnm.inited||0,version:pnm.version||1,agents:Object.assign({},pnm.agents||{}),gossipLog:Array.isArray(pnm.gossipLog)?pnm.gossipLog:[],lastTickD:pnm.lastTickD||1};const dig=defaultInfoGov(),pig=p0.infoGov||{};S.infoGov={inited:pig.inited||0,version:pig.version||1,playerRoles:Object.assign({},pig.playerRoles||{}),npcRoles:Object.assign({},pig.npcRoles||{}),workOrders:Array.isArray(pig.workOrders)?pig.workOrders:[],reports:Array.isArray(pig.reports)?pig.reports:[],feed:Array.isArray(pig.feed)?pig.feed:[],npcHeard:Object.assign({},pig.npcHeard||{}),nextSeq:pig.nextSeq||1};S.groom=Object.assign(defaultGroom(),p0.groom||{});S.wardrobe=Object.assign(defaultWardrobe(),p0.wardrobe||{});S.ceroTax=Number.isFinite(p0.ceroTax)?p0.ceroTax:0;S.saveVersion=2;S.playerPos=p0.playerPos&&typeof p0.playerPos.x==='number'?Object.assign({},p0.playerPos):null;S.vehPos=p0.vehPos&&typeof p0.vehPos==='object'?Object.assign({},p0.vehPos):{};S.npcProfiles=Object.assign({},p0.npcProfiles||{});S.npcStates=Object.assign({},p0.npcStates||{});S.banks=p0.banks?Object.assign({cero:0,coop:0},p0.banks):{cero:p0.bank||0,coop:0};S.cards=Object.assign({cero:0,coop:0},p0.cards||{});if(!Array.isArray(S.txLog))S.txLog=[];if(!Array.isArray(S.ownedOutfits)||!S.ownedOutfits.length)S.ownedOutfits=[0];if(!S.ownedOutfits.includes(S.outfit||0))S.ownedOutfits.push(S.outfit||0);if(!Array.isArray(S.closet))S.closet=[];syncBankTotal();S.vs={moto:Object.assign({eng:85,tir:85,oil:80,col:'#2b2d42',turbo:0,alarm:0,glp:0,trunk:['parche'],glove:[]},(p0.vs&&p0.vs.moto)||{}),car:Object.assign({eng:90,tir:88,oil:85,col:'#8ecae6',turbo:0,alarm:0,glp:0,trunk:['bidon','parche'],glove:['papeles','botiquin']},(p0.vs&&p0.vs.car)||{})}}}catch(e){}
 S.bankAccounts=S.bankAccounts&&typeof S.bankAccounts==='object'?Object.assign({cero:0,coop:0},S.bankAccounts):{cero:!!(S.banks&&S.banks.cero||S.cards&&S.cards.cero),coop:!!(S.banks&&S.banks.coop||S.cards&&S.cards.coop)};
 S.jobTrack=Object.assign({lastWorkDay:0,hiredDay:0,missedDays:0,lateDays:0,warnings:0,firedCount:0,firedDay:0},S.jobTrack||{});
 syncCashState();
@@ -82,8 +84,11 @@ if(S.infra&&S.infra.shops){
 }
 if(!S.water||typeof S.water!=='object')S.water=defaultWater();
 S.water.containers=Object.assign(defaultWater().containers,S.water.containers||{});
+if(S.water.containers.botellon&&S.water.containers.botellon.placedAt===undefined)S.water.containers.botellon.placedAt='';
 S.water.storage=Object.assign(defaultWater().storage,S.water.storage||{});
 if(S.util&&S.util.tinaco)S.water.storage.tinaco=1;
+if(!S.gas||typeof S.gas!=='object')S.gas=defaultGas();
+S.gas.tank=Object.assign(defaultGas().tank,S.gas.tank||{});
 if(!S.medical||typeof S.medical!=='object')S.medical=defaultMedical();
 S.medical=Object.assign(defaultMedical(),S.medical);
 S.medical.ailments=Object.assign({},S.medical.ailments||{});
@@ -106,7 +111,8 @@ const ITEMS={
   botella_agua:{n:'Botella de agua potable',c:2,w:.6,food:1,drink:1,potable:1,h:8,e:5,perish:0,d:'Botella potable reutilizable de 600 ml'},
   cubeta_agua:{n:'Cubeta de agua no potable',c:3,w:10.5,container:1,potable:0,d:'10 L para limpieza y lavado. Beberla puede causar ameba.'},
   galon_agua:{n:'Galón de agua potable',c:12,w:4.5,container:1,potable:1,d:'18.9 L potable recargable; ideal para llevar a casa.'},
-  botellon_agua:{n:'Botellón de agua potable',c:18,w:10.5,container:1,potable:1,d:'18.9 L potable recargable en cualquier colmado.'},
+  botellon_agua:{n:'Botellón de agua potable',c:18,w:10.5,container:1,potable:1,d:'18.9 L potable recargable en colmados; puedes colocarlo en 3D en tu vivienda.'},
+  tanque_gas:{n:'Tanque de gas GLP (25 lb)',c:22,w:11.0,gasTank:1,d:'Cilindro GLP para estufa doméstica; colócalo en 3D en tu vivienda o recárgalo en una Planta de Gas.'},
   empanada:{n:'Empanada tibia',c:1.5,w:.25,food:1,h:18,e:4,perish:1,d:'+18 hambre (perecedero)'},
   hotdog:{n:'Hot dog callejero',c:2,w:.35,food:1,h:28,e:5,perish:1,d:'+28 hambre (perecedero)'},
   fritura:{n:'Fritura del barrio',c:1.5,w:.3,food:1,h:25,e:4,perish:1,d:'+25 hambre (perecedero)'},
@@ -197,7 +203,7 @@ function buyAppliance(id){const ap=APPLIANCES[id];if(!ap)return 'Electrodomésti
 }if(S.m<ap.price)return `Necesitas $${ap.price}.`;S.m-=ap.price;S.appliances[id]=1;H('m',2);return `🏠 ¡Compraste ${ap.n} (-$${ap.price})! Ya está instalado en tu vivienda.`}
 function useAppliance(id,place){S.appliances=S.appliances||{};if(!S.appliances[id])return 'No tienes ese electrodoméstico instalado.';
   const pwr=typeof homePower==='function'?homePower(place||'cuarto_p2'):true,wat=typeof homeWater==='function'?homeWater(place||'cuarto_p2'):true;
-  if(id==='estufa'){if(S.m<4)return 'Necesitas $4 para ingredientes.';S.m-=4;S.h=Math.min(100,S.h+55);S.e=Math.max(0,S.e-4);if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,'eat',2.2);if(typeof AUDIO!=='undefined')AUDIO.play('eat_bite');if(typeof HUELLA!=='undefined')HUELLA.practice('coc','cocinar_casa',{diff:1,tool:1});adv(25);return '🍳 Cocinas un plato casero caliente (-$4, +55 hambre).'}
+  if(id==='estufa'){const usedGas=typeof consumeHomeGas==='function'&&consumeHomeGas(place||'cuarto_p2',8);if(!usedGas&&!pwr)return '🔥 Sin luz ni Tanque de Gas GLP conectado. Coloca un Tanque de Gas GLP en tu vivienda o espera que regrese la luz.';if(S.m<4)return 'Necesitas $4 para ingredientes.';S.m-=4;S.h=Math.min(100,S.h+(usedGas?62:55));S.e=Math.max(0,S.e-4);if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,'eat',2.2);if(typeof AUDIO!=='undefined')AUDIO.play('eat_bite');if(typeof HUELLA!=='undefined')HUELLA.practice('coc','cocinar_casa',{diff:1,tool:1});adv(25);return usedGas?`🔥 Cocinas un plato casero a fuego de Gas GLP (-$4, +62 hambre · Gas restante: ${Math.round(S.gas.tank.level)}%).`:'🍳 Cocinas un plato casero caliente (-$4, +55 hambre).'}
   if(id==='cafetera'){if(!pwr)return '⚡ Necesitas luz eléctrica en tu vivienda para usar la cafetera.';S.e=Math.min(100,S.e+28);S.thirst=Math.min(100,S.thirst+20);if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,'drink',2.0);if(typeof AUDIO!=='undefined')AUDIO.play('drink_sip');adv(10);return '☕ Café recién colado en casa (+28 energía, +20 sed, gratis).'}
   if(id==='ventilador'){if(!pwr)return '⚡ Sin luz no enciende el abanico (instala un Inversor).';S.e=Math.min(100,S.e+12);S.hp=Math.min(100,S.hp+6);if(typeof AUDIO!=='undefined')AUDIO.play('app_fan');adv(15);return '🌀 Te refrescas frente al abanico (-4°C, +12 energía, +6 salud).'}
   if(id==='ac'){if(!pwr)return '⚡ El Aire Acondicionado necesita luz eléctrica activa.';S.e=Math.min(100,S.e+24);S.hp=Math.min(100,S.hp+12);S.y=Math.min(100,S.y+10);if(typeof AUDIO!=='undefined')AUDIO.play('app_ac');adv(20);return '❄️ Aire Acondicionado a 21°C: cero calor y cero ruido callejero (+24 energía, +12 salud).'}
@@ -244,7 +250,21 @@ const OUTFITS=[
   {n:'Abrigo nocturno',c:'#4338ca',ot:'coat',pt:'#1e1b4b',sh:'#111827',price:145,cat:'Formal / VIP'},
   {n:'Sudadera crema',c:'#e7e5e4',ot:'hoodie',pt:'#78716c',sh:'#fafaf9',price:62,cat:'Básico'},
   {n:'Uniforme de taller',c:'#f97316',ot:'workshirt',pt:'#334155',sh:'#78350f',pants:'cargo',shoes:'boots',price:76,cat:'Trabajo'},
-  {n:'Conjunto de verano',c:'#22d3ee',ot:'tank',pt:'#0e7490',sh:'#f59e0b',pants:'shorts',shoes:'sandals',price:49,cat:'Resort'}
+  {n:'Conjunto de verano',c:'#22d3ee',ot:'tank',pt:'#0e7490',sh:'#f59e0b',pants:'shorts',shoes:'sandals',price:49,cat:'Resort'},
+  {n:'Top Urbano Rosa',c:'#f43f5e',ot:'crop_top',pt:'#1e293b',sh:'#f8fafc',pants:'jeans',shoes:'sneakers',price:58,cat:'Urbano',gender:'female'},
+  {n:'Vestido Sol Caribeño',c:'#fbbf24',ot:'sundress',pt:'#f59e0b',sh:'#f8fafc',pants:'skirt',shoes:'sandals',price:92,cat:'Resort',gender:'female'},
+  {n:'Sastre Ejecutiva',c:'#1e293b',ot:'blazer_fem',pt:'#0f172a',sh:'#111827',pants:'chinos',shoes:'loafers',price:125,cat:'Formal / VIP',gender:'female'},
+  {n:'Blusa Hombros Libres',c:'#c084fc',ot:'offshoulder',pt:'#581c87',sh:'#f8fafc',pants:'skirt',shoes:'sandals',price:64,cat:'Casual',gender:'female'},
+  {n:'Cárdigan Otoñal',c:'#b45309',ot:'cardigan',pt:'#1e3a8a',sh:'#78350f',pants:'jeans',shoes:'boots',price:84,cat:'Casual',gender:'female'},
+  {n:'Top Noche Dorada',c:'#0f172a',ot:'corset_top',pt:'#1e1b4b',sh:'#fbbf24',pants:'skirt',shoes:'loafers',price:115,cat:'Formal / VIP',gender:'female'},
+  {n:'Kimono Brisa Marina',c:'#14b8a6',ot:'kimono',pt:'#0f766e',sh:'#f59e0b',pants:'shorts',shoes:'sandals',price:78,cat:'Resort',gender:'female'},
+  {n:'Chándal Neón',c:'#8b5cf6',ot:'tracksuit',pt:'#1e1b4b',sh:'#f8fafc',pants:'joggers',shoes:'sneakers',price:82,cat:'Deportivo',gender:'unisex'},
+  {n:'Jersey Basket 09',c:'#dc2626',ot:'jersey',pt:'#111827',sh:'#ef4444',pants:'shorts',shoes:'sneakers',price:66,cat:'Deportivo',gender:'male'},
+  {n:'Chaqueta Bomber Oliva',c:'#4d7c0f',ot:'bomber',pt:'#1f2937',sh:'#78350f',pants:'cargo',shoes:'boots',price:112,cat:'Urbano',gender:'male'},
+  {n:'Cuello Alto Nocturno',c:'#334155',ot:'turtleneck',pt:'#0f172a',sh:'#111827',pants:'chinos',shoes:'loafers',price:98,cat:'Elegante',gender:'unisex'},
+  {n:'Chaleco Motero',c:'#18181b',ot:'biker_vest',pt:'#0f172a',sh:'#111827',pants:'jeans',shoes:'boots',price:118,cat:'Calle',gender:'male'},
+  {n:'Conjunto Fitness',c:'#06b6d4',ot:'crop_top',pt:'#0f172a',sh:'#22d3ee',pants:'joggers',shoes:'sneakers',price:74,cat:'Deportivo',gender:'female'},
+  {n:'Guayabera Azul Rey',c:'#1d4ed8',ot:'guayabera',pt:'#e2e8f0',sh:'#92400e',pants:'chinos',shoes:'loafers',price:96,cat:'Elegante',gender:'male'}
 ];
 const invCap=()=>S.bag==='grande'?12:S.bag==='peq'?8:4;
 const maxW=()=>+( (S.bag==='grande'?24:S.bag==='peq'?14:6) + (S.huella&&S.huella.apt?Math.max(0,Math.floor(((S.huella.apt.str||10)-10)/8)):0) + (S.huella&&S.huella.upgrades?((S.huella.upgrades.cardio||0)+(S.huella.upgrades.resistencia||0))*0.7:0) ).toFixed(1);
@@ -305,6 +325,130 @@ function drinkWaterContainer(itemId){
     return `Bebiste agua no potable de la cubeta. Riesgo cumplido: te dio ameba (bajas condiciones sanitarias). Usa suero casero o ve a la clínica.`;
   }
   return `Bebiste ${take} L de ${container.potable?'agua potable':'agua no potable'}: +sed. Quedan ${container.level} L.`;
+}
+function ensureGasState(){
+  if(!S.gas||typeof S.gas!=='object')S.gas=defaultGas();
+  S.gas.tank=Object.assign(defaultGas().tank,S.gas.tank||{});
+  return S.gas;
+}
+function activeHomeLocationId(){
+  if(typeof upFloor!=='undefined'&&upFloor&&['cuarto_p2','casa_barrio','apto_ciudad','lomas_home','ensanche_apto'].includes(upFloor.id))return upFloor.id;
+  if(typeof inBld!=='undefined'&&inBld&&inBld.int&&['casa_barrio','apto_ciudad','lomas_home','ensanche_apto'].includes(inBld.int.id))return inBld.int.id;
+  return '';
+}
+function placeBotellonAtHome(homeId){
+  ensureWaterState();
+  const hid=homeId||activeHomeLocationId();
+  if(!hid)return 'Entra a tu vivienda (cuarto, casa o apartamento) para colocar el botellón de agua.';
+  const b=S.water.containers.botellon;
+  const idx=S.inv.indexOf('botellon_agua');
+  if(idx<0&&!b.owned)return 'No llevas un botellón de agua potable en tu inventario.';
+  if(b.placedAt===hid)return 'Ya tienes el botellón 3D instalado en esta vivienda.';
+  if(idx>=0)S.inv.splice(idx,1);
+  b.owned=1;b.placedAt=hid;
+  return `💧 Colocaste el Botellón de Agua 3D en tu vivienda (${b.level.toFixed(1)}/${b.capacity} L disponibles).`;
+}
+function pickUpBotellonFromHome(homeId){
+  ensureWaterState();
+  const hid=homeId||activeHomeLocationId();
+  const b=S.water.containers.botellon;
+  if(!b.placedAt||(hid&&b.placedAt!==hid))return 'No hay un botellón colocado aquí.';
+  if(!S.inv.includes('botellon_agua')){
+    const err=addItem('botellon_agua');
+    if(err)return err;
+  }
+  b.placedAt='';
+  return `📦 Recogiste el Botellón de Agua (${b.level.toFixed(1)}/${b.capacity} L). Puedes llevarlo a un colmado para recargarlo.`;
+}
+function drinkHomeBotellon(homeId){
+  ensureWaterState();
+  const hid=homeId||activeHomeLocationId();
+  const b=S.water.containers.botellon;
+  if(!b.placedAt||(hid&&b.placedAt!==hid))return 'No tienes un botellón instalado en esta vivienda.';
+  if(b.level<1)return '💧 El botellón 3D está vacío (0 L). Recógelo para recargarlo en un colmado ($5).';
+  const take=Math.min(1.5,b.level);
+  b.level=Math.max(0,+(b.level-take).toFixed(1));
+  S.thirst=Math.min(100,(S.thirst||0)+36);
+  S.h=Math.min(100,(S.h||0)+6);
+  S.e=Math.min(100,(S.e||0)+6);
+  if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,'drink',2.0);
+  return `💧 Bebiste agua fresca del Botellón 3D (+36 sed, +6 energía). Quedan ${b.level.toFixed(1)}/${b.capacity} L.`;
+}
+function buyGasTank(){
+  ensureGasState();
+  const t=S.gas.tank,cost=typeof p==='function'?p(ITEMS.tanque_gas.c):ITEMS.tanque_gas.c;
+  if(t.owned&&S.inv.includes('tanque_gas')&&t.level>=t.capacity)return 'Ya llevas un Tanque de Gas GLP lleno (100%).';
+  if(S.m<cost)return `Necesitas $${cost} para comprar un Tanque de Gas GLP (25 lb).`;
+  if(!S.inv.includes('tanque_gas')){
+    const err=addItem('tanque_gas');
+    if(err)return err;
+  }
+  S.m-=cost;t.owned=1;t.level=t.capacity;t.placedAt='';
+  return `🔥 Compraste un Tanque de Gas GLP (25 lb) lleno al 100% (-$${cost}). Colócalo en tu vivienda para tu estufa.`;
+}
+function refillGasTank(){
+  ensureGasState();
+  const t=S.gas.tank,cost=typeof p==='function'?p(12):12;
+  if(!t.owned&&!S.inv.includes('tanque_gas'))return 'Primero compra un Tanque de Gas GLP (25 lb) en la Planta de Gas.';
+  if(t.placedAt&&!S.inv.includes('tanque_gas'))return 'Tu tanque de gas está instalado en casa. Recógelo de tu vivienda para traerlo a recargar.';
+  if(t.level>=t.capacity)return 'Tu Tanque de Gas GLP ya está lleno al 100%.';
+  if(S.m<cost)return `Necesitas $${cost} para recargar el tanque de gas.`;
+  S.m-=cost;t.level=t.capacity;
+  return `🔥 Tanque de Gas GLP recargado al 100% (-$${cost}). Listo para instalar en tu estufa.`;
+}
+function placeGasTankAtHome(homeId){
+  ensureGasState();
+  const hid=homeId||activeHomeLocationId();
+  if(!hid)return 'Entra a tu vivienda para conectar el Tanque de Gas GLP a tu estufa.';
+  const t=S.gas.tank,idx=S.inv.indexOf('tanque_gas');
+  if(idx<0&&!t.owned)return 'No llevas un Tanque de Gas GLP en tu inventario.';
+  if(t.placedAt===hid)return 'Ya tienes el Tanque de Gas GLP conectado en esta vivienda.';
+  if(idx>=0)S.inv.splice(idx,1);
+  t.owned=1;t.placedAt=hid;
+  return `🔥 Conectaste el Tanque de Gas GLP 3D en tu vivienda (${Math.round(t.level)}% de gas). Tu estufa funciona incluso en apagones.`;
+}
+function pickUpGasTankFromHome(homeId){
+  ensureGasState();
+  const hid=homeId||activeHomeLocationId();
+  const t=S.gas.tank;
+  if(!t.placedAt||(hid&&t.placedAt!==hid))return 'No hay un tanque de gas instalado aquí.';
+  if(!S.inv.includes('tanque_gas')){
+    const err=addItem('tanque_gas');
+    if(err)return err;
+  }
+  t.placedAt='';
+  return `📦 Desconectaste y recogiste tu Tanque de Gas GLP (${Math.round(t.level)}%). Llévalo a una Planta de Gas para recargarlo.`;
+}
+function consumeHomeGas(homeId,amount){
+  ensureGasState();
+  const hid=homeId||activeHomeLocationId();
+  const t=S.gas.tank,use=Number.isFinite(amount)?amount:8;
+  if(t.placedAt&&(!hid||t.placedAt===hid)&&t.level>=use){
+    t.level=Math.max(0,+(t.level-use).toFixed(1));
+    return true;
+  }
+  return false;
+}
+function installGlpKit(vehKey){
+  const k=vehKey==='moto'?'moto':'car';
+  if(!S[k])return k==='moto'?'No tienes moto propia.':'No tienes carro propio.';
+  const st=S.vs&&S.vs[k];if(!st)return 'Vehículo no disponible.';
+  if(st.glp)return `Tu ${k==='car'?'carro':'moto'} ya tiene instalado el sistema de Gas GLP.`;
+  const cost=typeof p==='function'?p(k==='car'?160:95):(k==='car'?160:95);
+  if(S.m<cost)return `Necesitas $${cost} para instalar el Kit de Gas GLP en tu ${k==='car'?'carro':'moto'}.`;
+  S.m-=cost;st.glp=1;
+  return `🔧 ¡Kit de Gas GLP instalado en tu ${k==='car'?'carro':'moto'} (-$${cost})! Ahora puedes repostar GLP económico en cualquier Planta de Gas.`;
+}
+function fuelGlpVeh(vehKey){
+  const k=vehKey==='moto'?'moto':'car',fk=k==='moto'?'fuel':'fuel2';
+  if(!S[k])return k==='moto'?'No tienes moto propia.':'No tienes carro propio.';
+  const st=S.vs&&S.vs[k];
+  if(!st||!st.glp)return `Tu ${k==='car'?'carro':'moto'} usa gasolina. Instala un Kit GLP aquí mismo para repostar gas económico.`;
+  const cost=typeof p==='function'?p(k==='car'?9:6):(k==='car'?9:6);
+  if(S[fk]>=100)return 'El tanque de tu vehículo ya está al 100%.';
+  if(S.m<cost)return `Necesitas $${cost} para cargar GLP.`;
+  S.m-=cost;S[fk]=Math.min(100,S[fk]+65);
+  return `🔥 Despachador cargó Gas GLP en tu ${k==='car'?'carro':'moto'} (-$${cost}). Tanque: ${Math.round(S[fk])}%.`;
 }
 function disposableWaterBottle(itemId){
   if(!S.inv.includes(itemId))return 'No tienes ese envase.';
@@ -472,8 +616,9 @@ function changeOutfit(idx){const of=OUTFITS[idx%OUTFITS.length],realIdx=idx%OUTF
   return `👕 Te pones «${of.n}» (limpia y fresca).`}
 function toggleGarment(part){
   if(!S.wardrobe)S.wardrobe=defaultWardrobe();
-  if(part==='top'){S.wardrobe.topOn=S.wardrobe.topOn?0:1;return S.wardrobe.topOn?'👕 Te pusiste la parte de arriba.':'🏖️ Te quitaste la camisa (torso desnudo).'}
-  if(part==='pants'){S.wardrobe.pantsOn=S.wardrobe.pantsOn?0:1;return S.wardrobe.pantsOn?'👖 Te pusiste el pantalón.':'🩲 Te quitaste el pantalón (estás en calzones · cuidado con la policía en la calle).'}
+  const isFem=!!(S.look&&S.look.gender==='female');
+  if(part==='top'){S.wardrobe.topOn=S.wardrobe.topOn?0:1;return S.wardrobe.topOn?'👕 Te pusiste la parte de arriba.':(isFem?'👙 Te quitaste la blusa (en brasier).':'🏖️ Te quitaste la camisa (torso desnudo).')}
+  if(part==='pants'){S.wardrobe.pantsOn=S.wardrobe.pantsOn?0:1;return S.wardrobe.pantsOn?'👖 Te pusiste el pantalón.':'🩲 Te quitaste el pantalón (estás en ropa interior · cuidado con la policía en la calle).'}
   if(part==='shoes'){S.wardrobe.shoesOn=S.wardrobe.shoesOn?0:1;return S.wardrobe.shoesOn?'👟 Te pusiste los zapatos.':'🦶 Te quitaste los zapatos (descalzo).'}
   return '';
 }
@@ -492,14 +637,82 @@ function useToilet(){
   S.toiletDueDay=S.d+3;
   return '🚻 Fuiste al baño. La necesidad volverá dentro de 3 días.';
 }
-const HAIR_GROWTH_STAGES=['bald','fade','short','med','dreads'];
+const HAIR_TYPES=[['liso','Liso'],['rizo','Rizo / Ondulado'],['crespo','Crespo / Afro']];
+const HAIR_GROWTH_PATHS={
+  liso:['bald','fade','short','med','long'],
+  rizo:['bald','waves','curly','curly_med','curly_long'],
+  crespo:['bald','buzz_coily','afro_short','afro','afro_big']
+};
+const HAIR_GROWTH_LABELS={
+  liso:['Rapado','Fade corto','Corto liso','Media melena','Pelo largo liso'],
+  rizo:['Rapado','Ondas cortas','Rizos cortos','Melena rizada','Rizos largos'],
+  crespo:['Rapado','Crespo bajo','Afro corto','Afro caribeño','Afro voluminoso']
+};
+const HAIR_GROWTH_STAGES=HAIR_GROWTH_PATHS.liso;
+const HAIR_STYLE_META={
+  bald:{type:null,len:0,growsTo:null},
+  fade:{type:'liso',len:1,growsTo:'short'},
+  undercut:{type:'liso',len:1,growsTo:'short'},
+  pixie:{type:'liso',len:1,growsTo:'bob'},
+  short:{type:'liso',len:2,growsTo:'med'},
+  sideswept:{type:'liso',len:2,growsTo:'med'},
+  bob:{type:'liso',len:2,growsTo:'med'},
+  med:{type:'liso',len:3,growsTo:'long'},
+  long:{type:'liso',len:4,growsTo:null},
+  waves:{type:'rizo',len:1,growsTo:'curly'},
+  curly:{type:'rizo',len:2,growsTo:'curly_med'},
+  curly_med:{type:'rizo',len:3,growsTo:'curly_long'},
+  curly_long:{type:'rizo',len:4,growsTo:null},
+  long_wavy:{type:'rizo',len:4,growsTo:null},
+  buzz_coily:{type:'crespo',len:1,growsTo:'afro_short'},
+  afro_short:{type:'crespo',len:2,growsTo:'afro'},
+  afro:{type:'crespo',len:3,growsTo:'afro_big'},
+  afro_big:{type:'crespo',len:4,growsTo:null},
+  bun:{type:'liso',len:3,styled:1,growsTo:null},
+  ponytail:{type:'liso',len:3,styled:1,growsTo:null},
+  twintails:{type:'liso',len:3,styled:1,growsTo:null},
+  mullet:{type:'liso',len:3,styled:1,growsTo:null},
+  mohawk:{type:'liso',len:2,styled:1,growsTo:null},
+  cap:{type:'liso',len:2,styled:1,growsTo:null},
+  braids:{type:'crespo',len:3,styled:1,growsTo:null},
+  cornrows:{type:'crespo',len:2,styled:1,growsTo:null},
+  dreads:{type:'crespo',len:4,styled:1,growsTo:null},
+  twists:{type:'crespo',len:3,styled:1,growsTo:null},
+  afro_puff:{type:'crespo',len:3,styled:1,growsTo:null}
+};
+function resolveHairType(look){
+  const lk=look||S.look||{};
+  if(lk.hairType&&HAIR_GROWTH_PATHS[lk.hairType])return lk.hairType;
+  const meta=HAIR_STYLE_META[lk.hs];
+  if(meta&&meta.type&&HAIR_GROWTH_PATHS[meta.type])return meta.type;
+  return 'liso';
+}
+function syncHairGroomFromLook(look){
+  if(!S.groom)S.groom=defaultGroom();
+  const lk=look||S.look||{};
+  const meta=HAIR_STYLE_META[lk.hs];
+  if(meta&&Number.isFinite(meta.len))S.groom.hairLen=clamp(meta.len,0,4);
+  S.groom.hairDays=0;
+  if(!lk.hairType&&meta&&meta.type)lk.hairType=meta.type;
+}
+function nextHairGrowthStyle(hs,hairType){
+  const type=HAIR_GROWTH_PATHS[hairType]?hairType:resolveHairType({hs,hairType});
+  if(hs==='bald')return HAIR_GROWTH_PATHS[type][1];
+  const meta=HAIR_STYLE_META[hs];
+  if(!meta||meta.styled)return hs;
+  return meta.growsTo||hs;
+}
 const BEARD_GROWTH_STAGES=['none','stubble','goatee','mid','full_long'];
 function trimGroom(which,lvl){
   if(!S.groom)S.groom=defaultGroom();
   if(which==='hair'){
-    const lv=clamp(lvl,0,4);S.groom.hairLen=lv;S.groom.hairDays=0;
-    S.look.hs=HAIR_GROWTH_STAGES[lv];if(typeof applyPlayerLook==='function')applyPlayerLook();
-    return `✂️ Cabello ajustado a nivel ${lv}/4 (${['Rapado','Fade corto','Corto clásico','Melena media','Top Pelo largo'][lv]}).`;
+    const lv=clamp(lvl,0,4),hType=resolveHairType(S.look);
+    const path=HAIR_GROWTH_PATHS[hType]||HAIR_GROWTH_PATHS.liso;
+    const labels=HAIR_GROWTH_LABELS[hType]||HAIR_GROWTH_LABELS.liso;
+    S.groom.hairLen=lv;S.groom.hairDays=0;
+    S.look.hairType=hType;
+    S.look.hs=path[lv];if(typeof applyPlayerLook==='function')applyPlayerLook();
+    return `✂️ Cabello (${hType}) ajustado a nivel ${lv}/4 (${labels[lv]}).`;
   }
   const lv=clamp(lvl,0,4);S.groom.beardLen=lv;S.groom.beardDays=0;
   S.look.bd=BEARD_GROWTH_STAGES[lv];if(typeof applyPlayerLook==='function')applyPlayerLook();
@@ -508,13 +721,19 @@ function trimGroom(which,lvl){
 function groomDailyTick(){
   if(!S.groom)S.groom=defaultGroom();
   if(!S.wardrobe)S.wardrobe=defaultWardrobe();
-  S.groom.hairDays++;S.groom.beardDays++;
-  if(S.groom.hairDays>=2&&S.groom.hairLen<4){
+  S.groom.hairDays++;
+  const isFem=!!(S.look&&S.look.gender==='female');
+  if(!isFem)S.groom.beardDays++;
+  if(S.groom.hairDays>=3&&S.groom.hairLen<4){
     S.groom.hairDays=0;S.groom.hairLen++;
-    S.look.hs=HAIR_GROWTH_STAGES[S.groom.hairLen];
-    if(typeof applyPlayerLook==='function')applyPlayerLook();
+    const hType=resolveHairType(S.look);
+    const nextHs=nextHairGrowthStyle(S.look.hs,hType);
+    if(nextHs&&nextHs!==S.look.hs){
+      S.look.hs=nextHs;
+      if(typeof applyPlayerLook==='function')applyPlayerLook();
+    }
   }
-  if(S.groom.beardDays>=2&&S.groom.beardLen<4){
+  if(!isFem&&S.groom.beardDays>=2&&S.groom.beardLen<4){
     S.groom.beardDays=0;S.groom.beardLen++;
     S.look.bd=BEARD_GROWTH_STAGES[S.groom.beardLen];
     if(typeof applyPlayerLook==='function')applyPlayerLook();
@@ -656,6 +875,8 @@ function invAction(act,arg,cat){
   if(act==='use'){
     const id=arg,it=ITEMS[id];if(!it)return;
     if(it.medicine){toast(useMedicalItem(id))}
+    else if(id==='botellon_agua'){const hid=activeHomeLocationId();toast(hid?placeBotellonAtHome(hid):drinkWaterContainer(id))}
+    else if(id==='tanque_gas'){const hid=activeHomeLocationId();toast(hid?placeGasTankAtHome(hid):'🔥 Lleva el Tanque de Gas GLP a tu vivienda para conectarlo a la estufa, o recárgalo en una Planta de Gas.')}
     else if(it.container){toast(drinkWaterContainer(id))}
     else if(id==='funda_agua'||id==='botella_agua'||id==='agua'){if(id==='agua')toast(eatFood(id,S.inv));else toast(disposableWaterBottle(id))}
     else if(id==='powerbank'){const i=S.inv.indexOf(id);if(i>=0){S.inv.splice(i,1);S.phone.bat=Math.min(100,(S.phone.bat||0)+65);toast(`🔋 Batería recargada al ${Math.round(S.phone.bat)}%.`)}}

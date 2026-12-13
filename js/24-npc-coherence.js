@@ -4,13 +4,13 @@
 // (3) validación general de animaciones y persistencia de perfiles/estados
 
 const NPC_HAIR_BY_GENDER={
-  female:['long','bun','braids','afro','short','cap','curly','ponytail','pixie','sideswept','dreads','waves'],
-  male:['short','bald','afro','cap','mohawk','bun','fade','med','curly','dreads','waves','sideswept']
+  female:['long','long_wavy','bun','braids','afro','afro_puff','afro_big','short','cap','curly','curly_med','curly_long','ponytail','twintails','pixie','bob','sideswept','dreads','twists','cornrows','waves'],
+  male:['short','bald','afro','afro_short','afro_big','buzz_coily','cap','mohawk','bun','fade','undercut','med','curly','curly_med','dreads','twists','cornrows','waves','sideswept','mullet']
 };
 const NPC_BEARD_MALE=['none','none','none','stubble','mustache','goatee','full','long'];
 const NPC_OUTFIT_BY_GENDER={
-  female:['dress','hoodie','suit','apron','hawaii','vest','linen','polo','windbreaker','blouse','striped','travelvest','floral','coat'],
-  male:['hoodie','vest','suit','overalls','hawaii','chain','apron','linen','polo','leather','windbreaker','striped','travelvest','coat','workshirt']
+  female:['dress','sundress','crop_top','blazer_fem','offshoulder','cardigan','corset_top','kimono','tracksuit','turtleneck','hoodie','suit','apron','hawaii','vest','linen','polo','windbreaker','blouse','striped','travelvest','floral','coat'],
+  male:['hoodie','vest','suit','overalls','hawaii','chain','apron','linen','polo','leather','windbreaker','striped','travelvest','coat','workshirt','jersey','bomber','tracksuit','turtleneck','biker_vest']
 };
 const NPC_EYES=['normal','wide','narrow','sleepy','sparkle'];
 const NPC_NOSES=['normal','small','round','broad','sharp'];

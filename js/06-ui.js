@@ -1163,8 +1163,44 @@ function phoneMapClear(){delete S.phone.route;menu('map')}
 function phoneMapZoom(delta){if(typeof WORLD_EXP==='undefined')return;WORLD_EXP.setMapZoom(delta);menu('map')}
 function phoneTuneRadio(index){if(typeof AUDIO==='undefined'||typeof RADIO_STATIONS==='undefined')return;toast(AUDIO.tuneRadio(index));menu('radio')}
 function drawPhoneMapRoute(){const place=phoneMapPlace(S.phone.route);if(!place)return;const mc=$('mm'),g=mc.getContext('2d');let span=330,cx=-10,cz=-36;if(typeof WORLD_EXP!=='undefined'){const idx=clamp(S.worldExp.mapZoom||0,0,WORLD_EXP.ZOOM_LEVELS.length-1);span=WORLD_EXP.ZOOM_LEVELS[idx].span;if(idx){cx=pl.x;cz=pl.z}}const x=(place.x-(cx-span/2))/span*mc.width,z=(place.z-(cz-span/2))/span*mc.height;if(x<0||x>mc.width||z<0||z>mc.height)return;g.fillStyle='#ffcc66';g.strokeStyle='#172234';g.lineWidth=2;g.beginPath();g.arc(x,z,7,0,Math.PI*2);g.fill();g.stroke();g.fillStyle='#172234';g.font='bold 10px system-ui';g.textAlign='center';g.fillText('✓',x,z+3)}
-const CREATOR_NAMES=['Alex','Dani','Santi','Cris','Leo','Camila','Valeria','Mateo'];
-const CREATOR_SKINS=[['#f1c27d','Claro'],['#e0ac69','Trigueño'],['#c68642','Canela'],['#8d5524','Moreno']];
+const CREATOR_NAMES_BY_GENDER={
+  male:['Alex','Santi','Leo','Mateo','Cris','Dani','Marcos','Diego','Yandel','Carlos'],
+  female:['Camila','Valeria','Sofía','Maya','Luna','Carla','Elena','Marisol','Nati','Kenia']
+};
+const CREATOR_NAMES=[...CREATOR_NAMES_BY_GENDER.male,...CREATOR_NAMES_BY_GENDER.female];
+const CREATOR_GENDERS=[['male','♂️ Masculino'],['female','♀️ Femenino']];
+const CREATOR_SKINS=[['#ffdbac','Muy claro'],['#f1c27d','Claro'],['#e0ac69','Trigueño'],['#c68642','Canela'],['#8d5524','Moreno'],['#5c3a1e','Oscuro']];
+const CREATOR_PRESETS={
+  male:[
+    {id:'m_urbano',icon:'🎧',name:'Urbano Caribeño',desc:'Degradado limpio, estilo callejero y vibra relajada.',playerName:'Alex',outfit:0,look:{gender:'male',hairType:'liso',hs:'fade',hc:'#1a1410',bd:'stubble',sk:'#c68642',ac:'none',eye:'normal',nose:'normal',mouth:'smile'}},
+    {id:'m_rizo',icon:'🌊',name:'Rizo Natural',desc:'Rizos marcados, camisa a rayas y actitud abierta.',playerName:'Santi',outfit:14,look:{gender:'male',hairType:'rizo',hs:'curly',hc:'#4a2c17',bd:'goatee',sk:'#e0ac69',ac:'none',eye:'wide',nose:'round',mouth:'smile'}},
+    {id:'m_afro',icon:'🔥',name:'Afro Clásico',desc:'Afro caribeño definido con presencia de barrio.',playerName:'Yandel',outfit:1,look:{gender:'male',hairType:'crespo',hs:'afro',hc:'#1a1410',bd:'stubble',sk:'#5c3a1e',ac:'shades',eye:'normal',nose:'broad',mouth:'normal'}},
+    {id:'m_ejecutivo',icon:'💼',name:'Ejecutivo Joven',desc:'Peinado lateral cuidado y look de lino elegante.',playerName:'Mateo',outfit:9,look:{gender:'male',hairType:'liso',hs:'sideswept',hc:'#1a1410',bd:'none',sk:'#f1c27d',ac:'glasses',eye:'narrow',nose:'sharp',mouth:'normal'}},
+    {id:'m_costero',icon:'🌴',name:'Costero Relajado',desc:'Rastas largas y estilo playero del Caribe.',playerName:'Leo',outfit:3,look:{gender:'male',hairType:'crespo',hs:'dreads',hc:'#1a1410',bd:'full',sk:'#8d5524',ac:'shades',eye:'sleepy',nose:'broad',mouth:'smile'}}
+  ],
+  female:[
+    {id:'f_urbana',icon:'✨',name:'Urbana Caribeña',desc:'Pelo largo ondulado, aros dorados y top urbano.',playerName:'Camila',outfit:21,look:{gender:'female',hairType:'rizo',hs:'long_wavy',hc:'#1a1410',bd:'none',sk:'#c68642',ac:'hoops',eye:'sparkle',nose:'small',mouth:'smile'}},
+    {id:'f_rizos',icon:'🌺',name:'Rizos Tropicales',desc:'Rizos largos definidos y vestido lleno de color.',playerName:'Valeria',outfit:16,look:{gender:'female',hairType:'rizo',hs:'curly_long',hc:'#4a2c17',bd:'none',sk:'#e0ac69',ac:'studs',eye:'wide',nose:'small',mouth:'freckles'}},
+    {id:'f_afro',icon:'👑',name:'Afro Corona',desc:'Doble moño afro con estilo caribeño moderno.',playerName:'Kenia',outfit:22,look:{gender:'female',hairType:'crespo',hs:'afro_puff',hc:'#1a1410',bd:'none',sk:'#5c3a1e',ac:'hoops',eye:'sparkle',nose:'round',mouth:'soft'}},
+    {id:'f_ejecutiva',icon:'💼',name:'Ejecutiva Moderna',desc:'Corte bob impecable y conjunto sastre profesional.',playerName:'Elena',outfit:23,look:{gender:'female',hairType:'liso',hs:'bob',hc:'#9b2c1a',bd:'none',sk:'#f1c27d',ac:'glasses',eye:'normal',nose:'sharp',mouth:'soft'}},
+    {id:'f_trenzas',icon:'💫',name:'Trenzas del Barrio',desc:'Trenzas largas, estilo denim y energía segura.',playerName:'Maya',outfit:6,look:{gender:'female',hairType:'crespo',hs:'braids',hc:'#1a1410',bd:'none',sk:'#8d5524',ac:'hoops',eye:'wide',nose:'normal',mouth:'smile'}}
+  ]
+};
+let _creatorPreviewView='f';
+function applyCreatorPreset(preset){
+  if(!preset)return;
+  S.look=Object.assign({hs:'short',hc:'#1a1410',bd:'none',ac:'none',cc:'#e63946',sk:'#c68642',gender:'male',hairType:'liso',eye:'normal',nose:'normal',mouth:'normal'},preset.look||{});
+  if(preset.playerName)S.playerName=preset.playerName;
+  if(Number.isInteger(preset.outfit)&&OUTFITS[preset.outfit])S.outfit=preset.outfit;
+  if(typeof syncHairGroomFromLook==='function')syncHairGroomFromLook(S.look);
+  if(S.groom&&S.look.gender==='female'){S.groom.beardLen=0;S.groom.beardDays=0}
+  if(typeof applyPlayerLook==='function')applyPlayerLook();
+}
+function setCreatorGender(gender){
+  const g=gender==='female'?'female':'male';
+  const presets=CREATOR_PRESETS[g]||CREATOR_PRESETS.male;
+  applyCreatorPreset(presets[0]);
+}
 const CREATOR_BGS=[
   {id:'nuevo',icon:'🌴',name:'Recién llegado',desc:'Empiezas sin un oficio definido, pero sabes moverte y tratar con la gente.',skills:{com:10,seg:10},apt:{soc:11},cash:30,apply:()=>{}},
   {id:'tec',icon:'🔧',name:'Ayudante de taller',desc:'Aprendiste mantenimiento básico entre motores, herramientas y cables.',skills:{mec:20,elec:12},apt:{coo:12},cash:25,history:{experience:{mec:4,elec:2},knowledge:['mecanica_veh']},apply:()=>{S.m=25}},
@@ -1283,6 +1319,8 @@ function drawCreatorAvatar(look){
   const characterLook={
     hs:look.hs||'short',hc:look.hc||'#1a1410',bd:look.bd||'none',
     sk:look.sk||'#c68642',ac:look.ac||'none',cc:look.cc||'#e63946',
+    gender:look.gender==='female'?'female':'male',
+    hairType:typeof resolveHairType==='function'?resolveHairType(look):(look.hairType||'liso'),
     eye:look.eye||'normal',nose:look.nose||'normal',mouth:look.mouth||'normal',
     pe:0,ot:outfit.ot,pt:outfit.pt,sh:outfit.sh||'#f8fafc',pants:outfit.pants||'regular',shoes:outfit.shoes||'sneakers'
   };
@@ -1296,8 +1334,9 @@ function drawCreatorAvatar(look){
   sourceContext.fillRect(0,0,source.width,source.height);
   const unit=Math.max(20,Math.min(62,source.height*.16));
   const baseline=source.height*.77;
+  const pv=_creatorPreviewView||'f';
   try{
-    win.sprite(outfit.c,source.width/2,baseline,unit,9,0,1,0,false,'idle',false,'f',false);
+    win.sprite(outfit.c,source.width/2,baseline,unit,9,0,1,0,false,'idle',pv==='b',pv,false);
   }finally{
     if(hadAppearance)gameData.characters['9']=previousAppearance;
     else delete gameData.characters['9'];
@@ -1324,37 +1363,61 @@ function creatorSkillSummary(bg){
 }
 function charCreatorDlg(view){
   const page=view||'home';
-  S.look=S.look||{hs:'short',hc:'#1a1410',bd:'none',ac:'none',cc:'#e63946',sk:'#c68642'};
-  const lk=S.look,nm=S.playerName||'Alex',bg=CREATOR_BGS[_crBg]||CREATOR_BGS[0];
+  S.look=S.look||{hs:'short',hc:'#1a1410',bd:'none',ac:'none',cc:'#e63946',sk:'#c68642',gender:'male',hairType:'liso'};
+  if(S.look.gender!=='female'&&S.look.gender!=='male')S.look.gender='male';
+  if(!S.look.hairType&&typeof resolveHairType==='function')S.look.hairType=resolveHairType(S.look);
+  const lk=S.look,g=lk.gender,nm=S.playerName||(g==='female'?'Camila':'Alex'),bg=CREATOR_BGS[_crBg]||CREATOR_BGS[0];
+  const gN=g==='female'?'Femenino':'Masculino';
+  const htVal=typeof resolveHairType==='function'?resolveHairType(lk):(lk.hairType||'liso');
+  const htN=(typeof HAIR_TYPES!=='undefined'?(HAIR_TYPES.find(x=>x[0]===htVal)||HAIR_TYPES[0])[1]:htVal);
   const hsN=(HAIR_STYLES.find(x=>x[0]===lk.hs)||['','Corto'])[1],hcN=(HAIR_COLS.find(x=>x[0]===lk.hc)||['','Negro'])[1],bdN=(BEARDS.find(x=>x[0]===lk.bd)||['','Sin barba'])[1],acN=(ACCS.find(x=>x[0]===lk.ac)||['','Ninguno'])[1],skN=(CREATOR_SKINS.find(x=>x[0]===lk.sk)||['','Canela'])[1];
   const eyeN=(EYE_STYLES.find(x=>x[0]===lk.eye)||EYE_STYLES[0])[1],noseN=(NOSE_STYLES.find(x=>x[0]===lk.nose)||NOSE_STYLES[0])[1],mouthN=(MOUTH_STYLES.find(x=>x[0]===lk.mouth)||MOUTH_STYLES[0])[1],outfitN=(OUTFITS[S.outfit||0]||OUTFITS[0]).n;
+  const pvLabel=_creatorPreviewView==='b'?'Espalda':_creatorPreviewView==='s'?'Perfil':'Frente';
   const cyc=(arr,curVal)=>arr[(arr.findIndex(x=>x[0]===curVal)+1)%arr.length][0];
-  const preview=`<div class="creator-preview-card"><canvas id="creatorAvatar" class="creator-avatar" aria-label="Vista previa fiel del personaje">Vista previa fiel del personaje.</canvas><strong>${esc(nm)}</strong><small>${bg.icon} ${esc(bg.name)}</small><div class="creator-skills">${creatorSkillSummary(bg)}</div></div>`;
-  const body=`CREADOR DE PERSONAJE · ISLA CERO\n${page==='origin'?'Elige tu origen: cada trayectoria concede habilidades y aptitudes iniciales.':page==='appearance'?'Personaliza los rasgos de tu personaje.':'Diseña tu personaje y elige con qué experiencia llega a Barrio Sur.'}`;
+  const namePool=CREATOR_NAMES_BY_GENDER[g]||CREATOR_NAMES;
+  const presets=CREATOR_PRESETS[g]||CREATOR_PRESETS.male;
+  const preview=`<div class="creator-preview-card"><canvas id="creatorAvatar" class="creator-avatar" aria-label="Vista previa fiel del personaje">Vista previa fiel del personaje.</canvas><strong>${esc(nm)}</strong><small>${g==='female'?'♀️':'♂️'} ${esc(gN)} · Vista: ${pvLabel}</small><small>${bg.icon} ${esc(bg.name)}</small><div class="creator-skills">${creatorSkillSummary(bg)}</div></div>`;
+  const body=`CREADOR DE PERSONAJE · ISLA CERO\n${page==='origin'?'Elige tu origen: cada trayectoria concede habilidades y aptitudes iniciales.':page==='presets'?`Elige un preset ${gN} o cambia de género para explorar estilos listos.`:page==='appearance'?'Personaliza género, textura de cabello, peinado, rasgos y ropa inicial.':'Diseña tu personaje y elige con qué experiencia llega a Barrio Sur.'}`;
   const details=page==='origin'
     ?`<div class="creator-detail"><h4>${bg.icon} ${esc(bg.name)}</h4><p>${esc(bg.desc)}</p><b>Al empezar:</b><div class="creator-skills">${creatorSkillSummary(bg)}</div><small>Dinero inicial: $${bg.cash}</small>${creatorBackgroundHistory(bg)}</div>`
-    :`<div class="creator-detail"><h4>${page==='appearance'?'🧍 Apariencia':'🧑‍🎨 Tu personaje'}</h4><p>Nombre: <b>${esc(nm)}</b></p><p>Piel: ${esc(skN)} · Cabello: ${esc(hsN)} (${esc(hcN)})</p><p>Ojos: ${esc(eyeN)} · Nariz: ${esc(noseN)} · Boca: ${esc(mouthN)}</p><p>Barba: ${esc(bdN)} · Accesorios: ${esc(acN)}</p><p>Ropa: ${esc(outfitN)}</p>${page==='home'?`<p>${esc(bg.desc)}</p>`:''}</div>`;
+    :page==='presets'
+      ?`<div class="creator-detail"><h4>🎭 Presets · ${esc(gN)}</h4><p>Género activo: <b>${esc(gN)}</b> · Nombre: <b>${esc(nm)}</b></p><p>Cabello: ${esc(hsN)} · Textura: ${esc(htN)}</p><p>Ropa: ${esc(outfitN)}</p><p style="color:var(--mut);font-size:11px">Selecciona un preset para aplicarlo al instante y gira la vista para inspeccionar frente, perfil y espalda.</p></div>`
+      :`<div class="creator-detail"><h4>${page==='appearance'?'🧍 Apariencia':'🧑‍🎨 Tu personaje'}</h4><p>Nombre: <b>${esc(nm)}</b> · Género: <b>${esc(gN)}</b></p><p>Piel: ${esc(skN)} · Cabello: ${esc(hsN)} (${esc(hcN)})</p><p>Textura de pelo: <b>${esc(htN)}</b></p><p>Ojos: ${esc(eyeN)} · Nariz: ${esc(noseN)} · Boca: ${esc(mouthN)}</p><p>Barba: ${esc(bdN)} · Accesorios: ${esc(acN)}</p><p>Ropa: ${esc(outfitN)}</p>${page==='home'?`<p>${esc(bg.desc)}</p>`:''}</div>`;
   const html=`<div class="creator-layout">${preview}${details}</div>`;
-  const start=()=>{const generated=startGeneratedWorld();if(!generated)return '';applyCreatorOrigin(bg);if(!S.ownedOutfits.includes(S.outfit||0))S.ownedOutfits.push(S.outfit||0);S.intro=1;applyPlayerLook();if(!S.msgs.length)msg('Vecina Carmen',`Bienvenido a Barrio Sur, ${S.playerName}. Entra al taller de Chino a pedir trabajo; si no tienes cuarto te tocará la banca de la parada. Y cuidado los viernes con Mikey.`);save();closeDlg();toast(`🌴 ¡Bienvenido a Isla Cero, ${S.playerName}! ${generated.message}`);return ''};
+  const cyclePreviewView=(pg)=>{_creatorPreviewView=_creatorPreviewView==='f'?'s':_creatorPreviewView==='s'?'b':'f';charCreatorDlg(pg);return ''};
+  const start=()=>{const generated=startGeneratedWorld();if(!generated)return '';applyCreatorOrigin(bg);if(!S.ownedOutfits.includes(S.outfit||0))S.ownedOutfits.push(S.outfit||0);if(typeof syncHairGroomFromLook==='function')syncHairGroomFromLook(S.look);S.intro=1;applyPlayerLook();const welcome=S.look&&S.look.gender==='female'?'Bienvenida':'Bienvenido';if(!S.msgs.length)msg('Vecina Carmen',`${welcome} a Barrio Sur, ${S.playerName}. Entra al taller de Chino a pedir trabajo; si no tienes cuarto te tocará la banca de la parada. Y cuidado los viernes con Mikey.`);save();closeDlg();toast(`🌴 ¡${welcome} a Isla Cero, ${S.playerName}! ${generated.message}`);return ''};
   const options=page==='origin'
     ?CREATOR_BGS.map((origin,index)=>[`${index===_crBg?'✅ ':''}${origin.icon} ${origin.name}`,()=>{_crBg=index;charCreatorDlg('origin');return ''}])
+    :page==='presets'
+      ?[
+        [`${g==='male'?'✅ ':''}♂️ Género Masculino`,()=>{setCreatorGender('male');charCreatorDlg('presets');return ''}],
+        [`${g==='female'?'✅ ':''}♀️ Género Femenino`,()=>{setCreatorGender('female');charCreatorDlg('presets');return ''}],
+        ...presets.map(pr=>[`${pr.icon} ${pr.name} — ${pr.desc}`,()=>{applyCreatorPreset(pr);charCreatorDlg('presets');return ''}]),
+        [`🔄 Girar vista (${pvLabel})`,()=>cyclePreviewView('presets')],
+        ['← Volver al creador',()=>{charCreatorDlg();return ''}]
+      ]
     :page==='appearance'
       ?[
-        [`🏷️ Nombre: ${nm} · Cambiar`,()=>{S.playerName=CREATOR_NAMES[(CREATOR_NAMES.indexOf(nm)+1)%CREATOR_NAMES.length];charCreatorDlg('appearance');return ''}],
+        [`${g==='female'?'♀️':'♂️'} Género: ${gN} · Cambiar`,()=>{setCreatorGender(g==='male'?'female':'male');charCreatorDlg('appearance');return ''}],
+        [`🔄 Girar vista (${pvLabel})`,()=>cyclePreviewView('appearance')],
+        [`🏷️ Nombre: ${nm} · Cambiar`,()=>{const idx=namePool.indexOf(nm);S.playerName=namePool[(idx+1)%namePool.length];charCreatorDlg('appearance');return ''}],
         [`🎨 Piel: ${skN} · Cambiar`,()=>{lk.sk=cyc(CREATOR_SKINS,lk.sk||'#c68642');applyPlayerLook();charCreatorDlg('appearance');return ''}],
-        [`💇 Peinado: ${hsN} · Cambiar`,()=>{lk.hs=cyc(HAIR_STYLES,lk.hs||'short');applyPlayerLook();charCreatorDlg('appearance');return ''}],
+        [`🌀 Textura pelo: ${htN} · Cambiar`,()=>{lk.hairType=cyc(typeof HAIR_TYPES!=='undefined'?HAIR_TYPES:[['liso','Liso'],['rizo','Rizo / Ondulado'],['crespo','Crespo / Afro']],htVal);applyPlayerLook();charCreatorDlg('appearance');return ''}],
+        [`💇 Peinado: ${hsN} · Cambiar`,()=>{lk.hs=cyc(HAIR_STYLES,lk.hs||'short');if(typeof HAIR_STYLE_META!=='undefined'&&HAIR_STYLE_META[lk.hs]&&HAIR_STYLE_META[lk.hs].type)lk.hairType=HAIR_STYLE_META[lk.hs].type;if(typeof syncHairGroomFromLook==='function')syncHairGroomFromLook(lk);applyPlayerLook();charCreatorDlg('appearance');return ''}],
         [`👁️ Ojos: ${eyeN} · Cambiar`,()=>{lk.eye=cyc(EYE_STYLES,lk.eye||'normal');applyPlayerLook();charCreatorDlg('appearance');return ''}],
         [`👃 Nariz: ${noseN} · Cambiar`,()=>{lk.nose=cyc(NOSE_STYLES,lk.nose||'normal');applyPlayerLook();charCreatorDlg('appearance');return ''}],
         [`👄 Boca: ${mouthN} · Cambiar`,()=>{lk.mouth=cyc(MOUTH_STYLES,lk.mouth||'normal');applyPlayerLook();charCreatorDlg('appearance');return ''}],
         [`🖌️ Color de pelo: ${hcN} · Cambiar`,()=>{lk.hc=cyc(HAIR_COLS,lk.hc||'#1a1410');applyPlayerLook();charCreatorDlg('appearance');return ''}],
-        [`🧔 Barba: ${bdN} · Cambiar`,()=>{lk.bd=cyc(BEARDS,lk.bd||'none');applyPlayerLook();charCreatorDlg('appearance');return ''}],
+        ...(g==='male'?[[`🧔 Barba: ${bdN} · Cambiar`,()=>{lk.bd=cyc(BEARDS,lk.bd||'none');applyPlayerLook();charCreatorDlg('appearance');return ''}]]:[]),
         [`🕶️ Accesorio: ${acN} · Cambiar`,()=>{lk.ac=cyc(ACCS,lk.ac||'none');applyPlayerLook();charCreatorDlg('appearance');return ''}],
         [`👕 Ropa inicial: ${outfitN} · Cambiar`,()=>{S.outfit=((S.outfit||0)+1)%OUTFITS.length;applyPlayerLook();charCreatorDlg('appearance');return ''}],
         ['← Volver al creador',()=>{charCreatorDlg();return ''}]
       ]
       :[
-        ['🧍 Apariencia',()=>{charCreatorDlg('appearance');return ''}],
+        [`🎭 Género y Presets (${gN})`,()=>{charCreatorDlg('presets');return ''}],
+        ['🧍 Personalizar Apariencia',()=>{charCreatorDlg('appearance');return ''}],
         [`🌴 Origen y habilidades (${bg.name})`,()=>{charCreatorDlg('origin');return ''}],
+        [`🔄 Girar vista (${pvLabel})`,()=>cyclePreviewView('home')],
         ['🌴 Comenzar en Barrio Sur',start],
         ['← Volver al Menú Principal',()=>{startScreen();return ''}]
       ];
@@ -1701,10 +1764,11 @@ function emoteDlg(){
   };
   const openGarments=()=>{
     const wd=S.wardrobe||{topOn:1,pantsOn:1,shoesOn:1,dirty:0,daysSame:0},gr=S.groom||{hairLen:2,beardLen:0};
+    const isFem=!!(S.look&&S.look.gender==='female');
     const hasWasher=!!(inBld&&inBld.int&&inBld.int.st&&inBld.int.st.some(item=>item&&item.k==='washer'));
     const canToilet=!!(homeId||(inBld&&inBld.int&&inBld.int.id==='ducha'));
-    show({n:'👕 Prendas y Aseo',x:pl.x,z:pl.z,selfActionMenu:1,pieChip:`Suciedad ${Math.round(wd.dirty||0)}% · Pelo ${gr.hairLen||0}/4 · Barba ${gr.beardLen||0}/4`,o:()=>[
-      [wd.topOn?'🏖️ Quitar camisa':'👕 Poner camisa',()=>{const msg=toggleGarment('top');anm(pl,'use',1.1);toast(msg);openGarments();return ''},'cat'],
+    show({n:'👕 Prendas y Aseo',x:pl.x,z:pl.z,selfActionMenu:1,pieChip:`Suciedad ${Math.round(wd.dirty||0)}% · Pelo ${gr.hairLen||0}/4${isFem?'':' · Barba '+(gr.beardLen||0)+'/4'}`,o:()=>[
+      [wd.topOn?(isFem?'👙 Quitar blusa':'🏖️ Quitar camisa'):(isFem?'👚 Poner blusa':'👕 Poner camisa'),()=>{const msg=toggleGarment('top');anm(pl,'use',1.1);toast(msg);openGarments();return ''},'cat'],
       [wd.pantsOn?'🩲 Quitar pantalón':'👖 Poner pantalón',()=>{const msg=toggleGarment('pants');anm(pl,'use',1.1);toast(msg);openGarments();return ''},'cat'],
       [wd.shoesOn?'🦶 Quitar zapatos':'👟 Poner zapatos',()=>{const msg=toggleGarment('shoes');anm(pl,'use',1.1);toast(msg);openGarments();return ''},'cat'],
       ...(homeId||hasWasher?[['🧼 Lavar ropa',()=>{anm(pl,'wash',2.2);return hasWasher?PERSONAL_CARE.openLaundry(5):washClothes()},'pri']]:[]),
