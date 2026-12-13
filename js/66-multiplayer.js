@@ -132,6 +132,7 @@ var MP_LOCAL = (function () {
       ridingDir: rDir,
       ridingAng: rd ? +curAng.toFixed(2) : 0,
       passengerOf: _passengerOf || '',
+      kidsMode: (typeof HOME_LIFE !== 'undefined' && typeof HOME_LIFE.isKidsMode === 'function') ? HOME_LIFE.isKidsMode() : false,
       parkedVehicles: parked,
       homes: homes,
       shirt: outfit.c || '#3a86ff',
@@ -314,6 +315,10 @@ var MP_LOCAL = (function () {
     } else if (packet.type === 'chore_done' && packet.fromId !== _myId) {
       if (typeof HOME_LIFE !== 'undefined' && typeof HOME_LIFE.onRemoteChoreDone === 'function') {
         HOME_LIFE.onRemoteChoreDone(packet);
+      }
+    } else if (packet.type === 'parent_care' && packet.toId === _myId) {
+      if (typeof HOME_LIFE !== 'undefined' && typeof HOME_LIFE.onParentCare === 'function') {
+        HOME_LIFE.onParentCare(packet);
       }
     }
   }
@@ -637,6 +642,53 @@ var MP_LOCAL = (function () {
     return '';
   }
 
+  function careForPlayer(targetId, action) {
+    var r = _remotes[targetId];
+    if (!r) return 'Jugador no conectado.';
+    var labels = {
+      feed: '🍽️ Le diste de comer y beber',
+      bath: '🛁 Bañaste con burbujas',
+      sleep: '😴 Acostaste a descansar',
+      heal: '🩹 Curaste y cuidaste',
+      hug: '🤗 Le diste un abrazo gigante',
+      follow_toggle: '🤝 Cambiaste modo «ir de la mano»'
+    };
+    if (!labels[action]) return 'Acción de cuidado no válida.';
+    var myName = (typeof S !== 'undefined' && S.playerName) ? S.playerName : 'Papá';
+    if (typeof anm === 'function' && typeof pl !== 'undefined') anm(pl, action === 'hug' ? 'wave' : 'give', 1.4);
+    broadcast({ type: 'parent_care', fromId: _myId, fromName: myName, toId: targetId, action: action });
+    return `${labels[action]} a ${r.name}.`;
+  }
+
+  function openParentCareDlg(targetId, notice) {
+    var r = _remotes[targetId];
+    if (!r || typeof show !== 'function') return 'Jugador no conectado.';
+    var escFn = typeof esc === 'function' ? esc : function (s) { return String(s); };
+    var careOpts = [
+      ['feed', '🍽️', 'Darle de comer y beber', 'Llena su hambre y sed al 100%'],
+      ['bath', '🛁', 'Bañarla con burbujas', 'Restaura su higiene al 100%'],
+      ['sleep', '😴', 'Acostarla a descansar', 'Llena su energía al 100%'],
+      ['heal', '🩹', 'Curarla y cuidarla', 'Restaura su salud al 100%'],
+      ['hug', '🤗', 'Darle un abrazo gigante', 'Sube su energía y le regala +1 ⭐'],
+      ['follow_toggle', '🤝', 'Ir de la mano (que me siga)', 'Activa o desactiva seguir automáticamente a papá']
+    ];
+    var html = `<div class="storefront"><div class="store-hero"><small>MULTIJUGADOR · CUIDADO FAMILIAR</small><strong>❤️ Cuidar a ${escFn(r.name)}</strong><span>Ayúdala a comer, bañarse, descansar o caminar contigo de la mano.</span>${notice ? `<div class="store-notice" role="status">${escFn(notice)}</div>` : ''}</div>`
+      + `<div class="store-list">${careOpts.map(function (c) { return `<div class="store-entry"><button type="button" class="store-product" data-mp-care="${c[0]}"><span class="store-icon">${c[1]}</span><span class="store-copy"><strong>${escFn(c[2])}</strong><small>${escFn(c[3])}</small></span><span class="store-price">Ayudar</span></button></div>`; }).join('')}</div>`
+      + `<button type="button" class="store-back" data-mp-care-back>← Volver</button></div>`;
+    show({ n: `❤️ Cuidar a ${r.name}`, phone: 1, o: function () { return []; } }, `Ayudas de cuidado familiar para ${r.name}.`, html);
+    if (typeof document === 'undefined') return '';
+    document.querySelectorAll('#dv [data-mp-care]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var res = careForPlayer(targetId, btn.dataset.mpCare);
+        if (typeof toast === 'function') toast(res);
+        openParentCareDlg(targetId, res);
+      });
+    });
+    var back = document.querySelector('#dv [data-mp-care-back]');
+    if (back) back.addEventListener('click', function () { openApp(); });
+    return '';
+  }
+
   function notifyChoreDone(propId, choreId, choreName, reward) {
     var myName = (typeof S !== 'undefined' && S.playerName) ? S.playerName : 'Jugador';
     broadcast({
@@ -748,7 +800,8 @@ var MP_LOCAL = (function () {
         }
         sprite(r.shirt || '#3a86ff', a[0], a[1] - (r.ridingType === 'car' ? sc * 0.22 : sc * 0.14), sc * 0.9, slotKey, 0, r.ridingDir || r.fx || 1, 0, false, 'ride', false, 's', false);
       } else {
-        sprite(r.shirt || '#3a86ff', a[0], a[1], sc, slotKey, r.mv ? 1 : 0, r.fx || 1, r.mv ? Math.abs(Math.sin((typeof tm === 'number' ? tm : 0) * 10)) * 0.1 : 0, false, r.an || 'idle', !!r.bk, r.fm || 'f', false);
+        var kidSc = r.kidsMode ? sc * 0.72 : sc;
+        sprite(r.shirt || '#3a86ff', a[0], a[1], kidSc, slotKey, r.mv ? 1 : 0, r.fx || 1, r.mv ? Math.abs(Math.sin((typeof tm === 'number' ? tm : 0) * 10)) * 0.1 : 0, false, r.an || 'idle', !!r.bk, r.fm || 'f', false);
       }
     } finally {
       if (typeof LO !== 'undefined') { if (prevLo === undefined) delete LO[slotKey]; else LO[slotKey] = prevLo; }
@@ -886,6 +939,7 @@ var MP_LOCAL = (function () {
           ['💃 Bailar juntos', function () { return sendChat('¡A bailar! 💃', 'dance'); }],
           ['💵 Dar dinero (Efectivo / Banco)', function () { return openGiveCashDlg(r.id, 'auto'); }],
           ...(invLen ? [[`🎁 Dar objeto de mochila (${invLen})`, function () { return openGiveItemDlg(r.id); }]] : []),
+          [`❤️ Cuidar a ${r.name} (Comer/Bañar/Seguir)`, function () { return openParentCareDlg(r.id); }, 'pri'],
           ['💬 Escribir mensaje', function () {
             var txt = typeof prompt === 'function' ? prompt(`Mensaje para ${r.name}:`, '') : '';
             return txt ? sendChat(txt, 'talk') : '';
@@ -1049,6 +1103,10 @@ var MP_LOCAL = (function () {
           openGiveItemDlg(r.id);
           return '';
         }]);
+        ops.push([`❤️ Cuidar a ${r.name} (Comer, Bañar, Dormir, Seguir)`, function () {
+          openParentCareDlg(r.id);
+          return '';
+        }]);
       });
       if (_passengerOf) {
         ops.push(['🚪 Bajar del vehículo (dejar de ser pasajero)', function () {
@@ -1087,6 +1145,8 @@ var MP_LOCAL = (function () {
     sendChat: sendChat,
     sendCash: sendCash,
     sendItem: sendItem,
+    careForPlayer: careForPlayer,
+    openParentCareDlg: openParentCareDlg,
     notifyChoreDone: notifyChoreDone,
     openGiveCashDlg: openGiveCashDlg,
     openGiveItemDlg: openGiveItemDlg,

@@ -7,6 +7,9 @@ function defaultHomeLife() {
   return {
     inited: 1,
     kidsMode: false,
+    kidGender: 'female', // 'female' (niña) | 'male' (niño)
+    voiceEnabled: true,
+    followParentId: '',
     parentName: 'Papá',
     familyHomeId: 'casa_barrio',
     allowanceMult: 1, // 1x, 2x, 5x
@@ -215,10 +218,55 @@ var HOME_LIFE = (() => {
     return !!ensure().kidsMode;
   }
 
+  function spriteScale(forKids) {
+    const kid = forKids !== undefined ? !!forKids : isKidsMode();
+    return kid ? 0.72 : 1.0;
+  }
+
+  function speakKid(phrase) {
+    const hl = ensure();
+    if (!hl.voiceEnabled || !phrase) return false;
+    try {
+      if (typeof window !== 'undefined' && window.speechSynthesis && typeof SpeechSynthesisUtterance === 'function') {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(String(phrase));
+        u.lang = 'es-ES';
+        u.rate = 0.96;
+        u.pitch = 1.25;
+        window.speechSynthesis.speak(u);
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
   function syncKidsBodyClass() {
-    if (typeof document !== 'undefined' && document.body && document.body.classList) {
-      document.body.classList.toggle('kids-mode', isKidsMode());
+    if (typeof document === 'undefined') return;
+    const on = isKidsMode();
+    if (document.body && document.body.classList) {
+      document.body.classList.toggle('kids-mode', on);
     }
+    const dock = document.getElementById('kidsDock');
+    if (dock) dock.hidden = !on;
+  }
+
+  function applyKidAppearance(gender) {
+    const hl = ensure();
+    hl.kidGender = gender === 'male' ? 'male' : 'female';
+    if (typeof S !== 'undefined' && S) {
+      if (!S.look || typeof S.look !== 'object') S.look = {};
+      S.look.gender = hl.kidGender;
+      S.look.bd = 'none';
+      if (hl.kidGender === 'female') {
+        if (!S.look.hs || S.look.hs === 'bald' || S.look.hs === 'short') S.look.hs = 'ponytail';
+        S.look.cc = '#f472b6';
+      } else {
+        if (!S.look.hs || S.look.hs === 'bald') S.look.hs = 'short';
+        S.look.cc = '#38bdf8';
+      }
+    }
+    if (typeof save === 'function') save();
+    return hl.kidGender;
   }
 
   function setKidsMode(enabled, opts = {}) {
@@ -226,6 +274,7 @@ var HOME_LIFE = (() => {
     hl.kidsMode = !!enabled;
     if (opts.parentName) hl.parentName = String(opts.parentName).trim().slice(0, 20) || 'Papá';
     if (opts.familyHomeId) hl.familyHomeId = opts.familyHomeId;
+    if (opts.kidGender) hl.kidGender = opts.kidGender === 'male' ? 'male' : 'female';
 
     if (hl.kidsMode && typeof S !== 'undefined') {
       // Experiencia segura y libre de deudas/alquiler para jugar en familia
@@ -235,6 +284,7 @@ var HOME_LIFE = (() => {
       S.charges = [];
       S.rent = Math.max(Number(S.rent) || 0, (S.d || 1) + 999);
       if (S.home) S.home.ownBarrio = Math.max(Number(S.home.ownBarrio) || 0, 1);
+      applyKidAppearance(hl.kidGender);
       if (typeof HOME !== 'undefined' && typeof HOME.ensure === 'function') {
         const h = HOME.ensure();
         const famProp = h.props[hl.familyHomeId] || h.props.casa_barrio;
@@ -244,6 +294,9 @@ var HOME_LIFE = (() => {
           famProp.unlocked = true;
         }
       }
+      speakKid('¡Modo niños activado! Toca los dibujos grandes para jugar');
+    } else {
+      hl.followParentId = '';
     }
     syncKidsBodyClass();
     if (typeof save === 'function') save();
@@ -251,7 +304,7 @@ var HOME_LIFE = (() => {
       ok: true,
       kidsMode: hl.kidsMode,
       msg: hl.kidsMode
-        ? `🌟 ¡Modo Niños activado! Vives en casa de ${hl.parentName}, sin deudas ni alquiler. Ayuda con los oficios para ganar estrellitas y mesada.`
+        ? `🌟 ¡Modo Niños (${hl.kidGender === 'female' ? 'Niña' : 'Niño'}) activado! Ahora eres pequeñit${hl.kidGender === 'female' ? 'a' : 'o'}, tienes botones grandes con dibujos y vives en casa de ${hl.parentName}.`
         : '👤 Modo Normal restaurado.'
     };
   }
@@ -512,10 +565,171 @@ var HOME_LIFE = (() => {
     syncKidsBodyClass();
   }
 
-  function tick() {
+  // Ayudas recibidas desde el papá/mamá en Multijugador (bañar, dar de comer, dormir, curar, abrazar, llevar de la mano)
+  function onParentCare(packet) {
+    const hl = ensure();
+    if (!packet || !packet.action) return { ok: false, msg: 'Acción inválida.' };
+    const parent = packet.fromName || hl.parentName || 'Papá';
+    const act = packet.action;
+    let msg = '';
+    let voice = '';
+
+    if (act === 'feed') {
+      if (typeof S !== 'undefined') { S.h = 100; S.thirst = 100; }
+      if (typeof anm === 'function' && typeof pl !== 'undefined') anm(pl, 'eat', 1.8);
+      msg = `🍽️ ¡${parent} te dio de comer y beber! Pancita llena ❤️`;
+      voice = `¡Qué rico! ${parent} te dio de comer`;
+    } else if (act === 'bath') {
+      if (typeof S !== 'undefined') { S.y = 100; }
+      if (typeof anm === 'function' && typeof pl !== 'undefined') anm(pl, 'cheer', 1.8);
+      msg = `🛁 ¡${parent} te bañó con burbujas! Quedaste limpiecita ✨`;
+      voice = `¡Qué fresquita! ${parent} te bañó con burbujas`;
+    } else if (act === 'sleep') {
+      if (typeof S !== 'undefined') { S.e = 100; }
+      if (typeof anm === 'function' && typeof pl !== 'undefined') anm(pl, 'sleep', 2.0);
+      msg = `😴 ¡${parent} te acostó a descansar! Energía al 100% 🌟`;
+      voice = `¡Dulces sueños! ${parent} te acostó a descansar`;
+    } else if (act === 'heal') {
+      if (typeof S !== 'undefined') { S.hp = 100; S.inj = ''; S.ill = ''; }
+      if (typeof anm === 'function' && typeof pl !== 'undefined') anm(pl, 'cheer', 1.6);
+      msg = `🩹 ¡${parent} te curó y ya estás sanita! ❤️`;
+      voice = `¡Listo! ${parent} te curó`;
+    } else if (act === 'hug') {
+      if (typeof S !== 'undefined' && Number.isFinite(S.e)) S.e = Math.min(100, S.e + 15);
+      hl.stars += 1;
+      if (typeof anm === 'function' && typeof pl !== 'undefined') anm(pl, 'wave', 1.8);
+      msg = `🤗 ¡${parent} te dio un abrazo gigante! (+1 ⭐)`;
+      voice = `¡Un abrazo grande de ${parent}!`;
+    } else if (act === 'follow_toggle') {
+      if (hl.followParentId && hl.followParentId === packet.fromId) {
+        hl.followParentId = '';
+        msg = `👋 Ya puedes caminar libremente.`;
+        voice = 'Ahora puedes caminar solita';
+      } else {
+        hl.followParentId = packet.fromId || '';
+        msg = `🤝 ¡Vas de la mano con ${parent}!`;
+        voice = `¡Vamos de la mano con ${parent}!`;
+      }
+    } else {
+      return { ok: false, msg: 'Cuidado no reconocido.' };
+    }
+
+    if (typeof toast === 'function') toast(msg);
+    if (voice) speakKid(voice);
+    if (typeof save === 'function') save();
+    return { ok: true, action: act, msg };
+  }
+
+  // Botones visuales gigantes (sin lectura) para niños de 3 años
+  let _playCycle = 0;
+  function kidsQuickAction(actionId) {
+    const hl = ensure();
+    if (actionId === 'eat') {
+      if (typeof S !== 'undefined') S.h = Math.min(100, (Number(S.h) || 60) + 40);
+      if (typeof anm === 'function' && typeof pl !== 'undefined') anm(pl, 'eat', 1.6);
+      speakKid('¡Hora de comer! Qué rico');
+      if (typeof toast === 'function') toast('🍔 ¡Ñam ñam! Qué rico');
+      if (typeof save === 'function') save();
+      return { ok: true, action: 'eat' };
+    }
+    if (actionId === 'drink') {
+      if (typeof S !== 'undefined') S.thirst = Math.min(100, (Number(S.thirst) || 60) + 45);
+      if (typeof anm === 'function' && typeof pl !== 'undefined') anm(pl, 'eat', 1.4);
+      speakKid('¡Agüita y juguito fresco!');
+      if (typeof toast === 'function') toast('💧 ¡Juguito fresco!');
+      if (typeof save === 'function') save();
+      return { ok: true, action: 'drink' };
+    }
+    if (actionId === 'bath') {
+      if (typeof S !== 'undefined') S.y = 100;
+      if (typeof anm === 'function' && typeof pl !== 'undefined') anm(pl, 'cheer', 1.6);
+      speakKid('¡A bañarse con burbujas!');
+      if (typeof toast === 'function') toast('🛁 ¡Burbujas! Limpiecita ✨');
+      if (typeof save === 'function') save();
+      return { ok: true, action: 'bath' };
+    }
+    if (actionId === 'sleep') {
+      if (typeof S !== 'undefined') S.e = 100;
+      if (typeof anm === 'function' && typeof pl !== 'undefined') anm(pl, 'sleep', 1.8);
+      speakKid('¡A dormir y descansar!');
+      if (typeof toast === 'function') toast('😴 ¡Descansaste súper bien! 🌟');
+      if (typeof save === 'function') save();
+      return { ok: true, action: 'sleep' };
+    }
+    if (actionId === 'play') {
+      const cycle = ['draw_paint', 'play_console', 'play_park'];
+      const pick = cycle[_playCycle % cycle.length];
+      _playCycle += 1;
+      const r = doKidsActivity(pick);
+      speakKid('¡A jugar! Ganaste una estrellita');
+      if (typeof toast === 'function') toast(r.msg);
+      return { ok: true, action: 'play', picked: pick };
+    }
+    if (actionId === 'dance') {
+      if (typeof anm === 'function' && typeof pl !== 'undefined') anm(pl, 'dance', 2.4);
+      if (typeof MP_LOCAL !== 'undefined' && typeof MP_LOCAL.sendChat === 'function' && MP_LOCAL.getState && MP_LOCAL.getState().count > 0) {
+        MP_LOCAL.sendChat('💃 ¡A bailar!', 'dance');
+      }
+      speakKid('¡A bailar!');
+      if (typeof toast === 'function') toast('💃 ¡A bailar! 🎶');
+      return { ok: true, action: 'dance' };
+    }
+    if (actionId === 'dad') {
+      if (typeof MP_LOCAL !== 'undefined' && typeof MP_LOCAL.getRemotes === 'function') {
+        const remotes = Object.values(MP_LOCAL.getRemotes() || {}).filter(Boolean);
+        if (remotes.length && typeof MP_LOCAL.teleportToPlayer === 'function') {
+          const target = remotes[0];
+          const res = MP_LOCAL.teleportToPlayer(target.id);
+          hl.followParentId = target.id;
+          speakKid(`¡Vamos con ${target.name || 'papá'}!`);
+          if (typeof toast === 'function') toast(`👨🤝 ${res}`);
+          if (typeof save === 'function') save();
+          return { ok: true, action: 'dad', targetId: target.id };
+        }
+      }
+      speakKid('¡Vamos a casa!');
+      if (typeof toast === 'function') toast('🏠 ¡A jugar en casa!');
+      return { ok: true, action: 'dad' };
+    }
+    return { ok: false };
+  }
+
+  function tick(dt) {
     if (typeof S === 'undefined') return;
     const hl = ensure();
     if ((S.d || 1) > hl.lastDailyD) dailyTick();
+
+    // En Modo Niños, nunca baja a niveles angustiantes para que pueda jugar sin estrés
+    if (hl.kidsMode) {
+      if (Number.isFinite(S.h) && S.h < 35) S.h = 35;
+      if (Number.isFinite(S.thirst) && S.thirst < 35) S.thirst = 35;
+      if (Number.isFinite(S.e) && S.e < 35) S.e = 35;
+      if (Number.isFinite(S.hp) && S.hp < 80) S.hp = 80;
+    }
+
+    // Ir de la mano / seguir automáticamente a papá en multijugador
+    if (hl.followParentId && dt > 0 && typeof pl !== 'undefined' && pl && typeof MP_LOCAL !== 'undefined' && typeof MP_LOCAL.getRemotes === 'function') {
+      const parent = MP_LOCAL.getRemotes()[hl.followParentId];
+      if (!parent) {
+        hl.followParentId = '';
+      } else {
+        const curFloor = (typeof upFloor !== 'undefined' && upFloor) ? upFloor.id : null;
+        if ((parent.floorId || null) !== curFloor) {
+          if (parent.floorId && typeof enterFloor === 'function') enterFloor(parent.floorId);
+          else if (!parent.floorId && typeof exitFloor === 'function') exitFloor();
+        }
+        const dx = (parent.rx || 0) - pl.x;
+        const dz = (parent.rz || 0) - pl.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 2.0) {
+          const step = Math.min(dist - 1.4, Math.max(0.05, 5.2 * dt));
+          pl.x += (dx / dist) * step;
+          pl.z += (dz / dist) * step;
+          pl.fx = dx >= 0 ? 1 : -1;
+          pl.mv = 1;
+        }
+      }
+    }
   }
 
   // =========================================================================
@@ -557,10 +771,26 @@ var HOME_LIFE = (() => {
       actions.push({
         ic: hl.kidsMode ? '👤' : '🌟',
         lb: hl.kidsMode ? 'Desactivar Modo Niños' : 'Activar Modo Niños (Sin deudas ni alquiler)',
-        sub: hl.kidsMode ? 'Vuelve al modo adulto estándar' : 'Perfecto para que tus hijas vivan en tu casa y te ayuden',
+        sub: hl.kidsMode ? 'Vuelve al modo adulto estándar' : 'Personaje niño/niña, botones grandes con dibujos y voz',
         price: hl.kidsMode ? 'Cambiar' : 'Activar',
         stay: 1,
         fn: () => setKidsMode(!hl.kidsMode).msg
+      });
+      actions.push({
+        ic: hl.kidGender === 'female' ? '👧' : '👦',
+        lb: hl.kidGender === 'female' ? 'Apariencia actual: 👧 Niña (cambiar a Niño)' : 'Apariencia actual: 👦 Niño (cambiar a Niña)',
+        sub: 'Cambia estatura infantil, cabello y ropa colorida',
+        price: hl.kidGender === 'female' ? 'Niña' : 'Niño',
+        stay: 1,
+        fn: () => { applyKidAppearance(hl.kidGender === 'female' ? 'male' : 'female'); return `✨ Apariencia cambiada a ${hl.kidGender === 'female' ? '👧 Niña' : '👦 Niño'}.`; }
+      });
+      actions.push({
+        ic: hl.voiceEnabled ? '🔊' : '🔇',
+        lb: `Voz hablada en botones de niños: ${hl.voiceEnabled ? 'Activada' : 'Silencio'}`,
+        sub: 'Dice en voz alta qué hace cada dibujo para niños que aún no leen',
+        price: hl.voiceEnabled ? 'ON' : 'OFF',
+        stay: 1,
+        fn: () => { hl.voiceEnabled = !hl.voiceEnabled; if (typeof save === 'function') save(); return hl.voiceEnabled ? '🔊 Voz infantil activada.' : '🔇 Voz infantil silenciada.'; }
       });
       Object.values(KIDS_ACTIVITIES).forEach(act => {
         actions.push({
@@ -635,6 +865,10 @@ var HOME_LIFE = (() => {
     ensureHomeState,
     activeFamilyHomeId,
     isKidsMode,
+    spriteScale,
+    speakKid,
+    syncKidsBodyClass,
+    applyKidAppearance,
     setKidsMode,
     setAllowanceConfig,
     addMess,
@@ -642,6 +876,8 @@ var HOME_LIFE = (() => {
     isChorePending,
     doChore,
     onRemoteChoreDone,
+    onParentCare,
+    kidsQuickAction,
     payPendingReward,
     doKidsActivity,
     buyToy,

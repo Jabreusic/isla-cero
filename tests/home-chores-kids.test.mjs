@@ -169,3 +169,53 @@ test('multiplayer chore sync auto-pays allowance when enabled or queues pending 
   assert.equal(mpChoreNotices.length, 1);
   assert.equal(mpChoreNotices[0].choreId, 'make_bed');
 });
+
+test('Kids Mode shrinks spriteScale to 0.72, sets kid appearance, supports parent care, follow-parent, and visual quick actions', () => {
+  const { S, HOME_LIFE } = createHarness({
+    h: 20, thirst: 20, y: 15, e: 20, hp: 50, inj: 'raspon', ill: 'gripe',
+    look: { hs: 'bald', bd: 'full', gender: 'male', cc: '#000' }
+  });
+
+  assert.equal(HOME_LIFE.spriteScale(), 1.0);
+  HOME_LIFE.setKidsMode(true, { kidGender: 'female', parentName: 'Papá' });
+  assert.equal(HOME_LIFE.spriteScale(), 0.72);
+  assert.equal(S.look.gender, 'female');
+  assert.equal(S.look.bd, 'none');
+  assert.equal(S.look.hs, 'ponytail');
+
+  // Parent care actions: feed, bath, sleep, heal, hug, follow_toggle
+  HOME_LIFE.onParentCare({ fromId: 'p_papa', fromName: 'Papá', action: 'feed' });
+  assert.equal(S.h, 100);
+  assert.equal(S.thirst, 100);
+
+  HOME_LIFE.onParentCare({ fromId: 'p_papa', fromName: 'Papá', action: 'bath' });
+  assert.equal(S.y, 100);
+
+  HOME_LIFE.onParentCare({ fromId: 'p_papa', fromName: 'Papá', action: 'sleep' });
+  assert.equal(S.e, 100);
+
+  HOME_LIFE.onParentCare({ fromId: 'p_papa', fromName: 'Papá', action: 'heal' });
+  assert.equal(S.hp, 100);
+  assert.equal(S.inj, '');
+  assert.equal(S.ill, '');
+
+  HOME_LIFE.onParentCare({ fromId: 'p_papa', fromName: 'Papá', action: 'follow_toggle' });
+  assert.equal(HOME_LIFE.ensure().followParentId, 'p_papa');
+
+  // Visual zero-reading quick actions
+  S.h = 40;
+  S.y = 40;
+  assert.equal(HOME_LIFE.kidsQuickAction('eat').ok, true);
+  assert.equal(S.h, 80);
+  assert.equal(HOME_LIFE.kidsQuickAction('bath').ok, true);
+  assert.equal(S.y, 100);
+  assert.equal(HOME_LIFE.kidsQuickAction('play').ok, true);
+  assert.ok(HOME_LIFE.ensure().stars >= 1);
+
+  // Safety floor in Kids Mode prevents distress
+  S.h = 10;
+  S.e = 10;
+  HOME_LIFE.tick(0.1);
+  assert.equal(S.h, 35);
+  assert.equal(S.e, 35);
+});

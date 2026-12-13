@@ -626,3 +626,22 @@ body.dlg-open #gpsHud,body.dlg-open #mpHud,body.deep-conversation #gpsHud,body.d
   #gpsHud{top:calc(env(safe-area-inset-top,0px) + 106px);max-width:calc(100vw - 20px);font-size:10.5px;padding:4px 9px}
   #mpHud{top:calc(env(safe-area-inset-top,0px) + 74px);right:8px;max-width:54vw;font-size:10px}
 }
+
+/* Modo Niños: barra visual gigante de solo dibujos (sin necesidad de leer) */
+body.dlg-open #kidsDock,body.deep-conversation #kidsDock{opacity:0!important;pointer-events:none!important}
+body.kids-mode #debt,body.kids-mode #illicitHud,body.kids-mode #kh{display:none!important}
+#kidsDock{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);transform:translateX(-50%);z-index:8;display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;background:rgba(15,23,42,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:2.5px solid rgba(251,191,36,.72);box-shadow:0 8px 26px rgba(0,0,0,.48);pointer-events:auto;max-width:calc(100vw - 16px);overflow-x:auto;scrollbar-width:none}
+#kidsDock::-webkit-scrollbar{display:none}
+.kd-btn{width:50px;height:50px;flex:0 0 50px;border-radius:50%;border:2.5px solid #fff;font-size:25px;line-height:1;display:grid;place-items:center;cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.35),inset 0 2px 0 rgba(255,255,255,.45);transition:transform .1s ease,box-shadow .1s ease;touch-action:manipulation}
+.kd-btn:active{transform:translateY(2px) scale(.92);box-shadow:0 1px 0 rgba(0,0,0,.35)}
+.kd-eat{background:linear-gradient(155deg,#fb923c,#ea580c)}
+.kd-drink{background:linear-gradient(155deg,#38bdf8,#0284c7)}
+.kd-bath{background:linear-gradient(155deg,#2dd4bf,#0d9488)}
+.kd-sleep{background:linear-gradient(155deg,#a78bfa,#7c3aed)}
+.kd-play{background:linear-gradient(155deg,#fde047,#eab308)}
+.kd-dance{background:linear-gradient(155deg,#f472b6,#db2777)}
+.kd-dad{background:linear-gradient(155deg,#4ade80,#16a34a)}
+@media (pointer: coarse), (max-width: 760px){
+  #kidsDock{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 114px);gap:6px;padding:6px 10px}
+  .kd-btn{width:46px;height:46px;flex:0 0 46px;font-size:23px}
+}
