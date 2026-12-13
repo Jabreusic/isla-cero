@@ -494,32 +494,22 @@ function applyDeepConversationCamera(cx,cz0){
   const camera=window.DEEP_CONVERSATION_CAMERA&&window.DEEP_CONVERSATION_CAMERA.state;
   if(!camera)return[cx,cz0];
   const elapsed=Math.max(0,tm-camera.startedAt);
-  const t=clamp(elapsed/1.2,0,1);
+  const t=clamp(elapsed/.65,0,1);
   const ease=t*t*(3-2*t);
-  const centerX=(camera.player.x+camera.target.x)/2;
-  const centerZ=(camera.player.z+camera.target.z)/2;
-  const dx=camera.target.x-camera.player.x,dz=camera.target.z-camera.player.z;
-  const length=Math.max(.1,Math.hypot(dx,dz));
-  const sideX=-dz/length,sideZ=dx/length;
-  let cameraX=centerX+sideX*4.2,cameraZ=centerZ+sideZ*4.2;
-  if(typeof bldAt==='function'&&bldAt(cameraX,cameraZ,.18)){
-    const candidates=[
-      [centerX-sideX*4.2,centerZ-sideZ*4.2],
-      [centerX-sideX*2.6,centerZ-sideZ*2.6],
-      [centerX+sideX*2.6,centerZ+sideZ*2.6],
-      [camera.restore?.cx||centerX,camera.restore?.cz||centerZ]
-    ];
-    const clear=candidates.find(point=>!bldAt(point[0],point[1],.18));
-    if(clear){cameraX=clear[0];cameraZ=clear[1]}
-  }
-  pl.fx=camera.target.x>=pl.x?1:-1;
-  camera.npc.fx=-pl.fx;
+  const np=camera.npc&&typeof pp==='function'?pp(camera.npc):[camera.target.x,camera.target.z];
+  const nx=Number.isFinite(np[0])?np[0]:camera.target.x;
+  const nz=Number.isFinite(np[1])?np[1]:camera.target.z;
+  const px=pl.x,pz=pl.z;
+  // Centrar el zoom directamente sobre el personaje hablado y el jugador (favoreciendo al NPC)
+  const focusX=px*.38+nx*.62;
+  const focusZ=Math.max(pz,nz)+3.5;
+  pl.fx=nx>=px?1:-1;
+  if(camera.npc)camera.npc.fx=-pl.fx;
   if(typeof anm==='function'){
     anm(pl,'talk',.8);
-    anm(camera.npc,'talk',1.0);
+    if(camera.npc)anm(camera.npc,'talk',1.0);
   }
-  const finalCX=cameraX,finalCZ=cameraZ;
-  return[cx+(finalCX-cx)*ease,cz0+(finalCZ+4.2-cz0)*ease];
+  return[cx+(focusX-cx)*ease,cz0+(focusZ-cz0)*ease];
 }
 function drawFloor(f,night){const fl=upFloor,hw=fl.w/2,hd=fl.d/2,h=fl.h;
 if(draw.cx===undefined){draw.cx=pl.x;draw.cz=pl.z}draw.cx+=(pl.x-draw.cx)*.14;draw.cz+=(pl.z-draw.cz)*.14;

@@ -829,3 +829,180 @@ function stashDlg(capIn){const cap=capIn||(upFloor&&upFloor.id==='apto_ciudad'?2
   if((S.sCash||0)>0)ops.push([`Sacar todo el dinero escondido ($${S.sCash})`,()=>{const g=S.sCash;S.m+=g;S.sCash=0;return `Sacaste $${g} de debajo del colchón.`}]);
   return ops}};
   show(o,`Espacio usado: ${S.stash.length}/${cap}\n${S.stash.length?'Guardado: '+S.stash.map(id=>(ITEMS[id]||{n:id}).n).join(', '):'Baúl vacío.'}\nDinero escondido bajo el colchón: $${S.sCash||0} (riesgo de hurto si te atrasas con deudas en cuartos sin seguridad).`)}
+
+// ---------- Sistema de Beneficios por Relación con Personajes Claves ----------
+const KEY_NPC_BENEFITS={
+  'Mikey':[
+    {id:'fake_id',minRel:15,cost:20,n:'🪪 Cédula Insular Falsa',d:'Emite cédula alternativa sin pasar por el Ayuntamiento ($20).',run:()=>{
+      if(S.idDoc)return 'Ya cuentas con una cédula activa.';
+      if((S.m||0)<20)return 'Mikey pide $20 en efectivo por los papeles.';
+      S.m=Math.max(0,Math.round((S.m-20)*100)/100);
+      S.idDoc=1;S.fakeDocs=S.fakeDocs||{};S.fakeDocs.idDoc=1;
+      H('c',3);if(typeof save==='function')save();
+      return '🪪 Mikey te consigue una Cédula Insular falsa (-$20). Ya puedes abrir cuentas y trámites.';
+    }},
+    {id:'fake_lic',minRel:20,cost:25,n:'🚗 Licencia de Conducir Falsa',d:'Licencia lista sin examen de tránsito ($25 · evita multas al volante).',run:()=>{
+      if(S.lic)return 'Ya tienes licencia de conducir activa.';
+      if((S.m||0)<25)return 'Mikey pide $25 en efectivo por la licencia falsa.';
+      S.m=Math.max(0,Math.round((S.m-25)*100)/100);
+      S.lic=1;S.fakeDocs=S.fakeDocs||{};S.fakeDocs.lic=1;
+      H('c',4);if(typeof save==='function')save();
+      return '🚗 Mikey te entrega una Licencia de Conducir falsa (-$25). Evita multas por conducir sin licencia.';
+    }},
+    {id:'debt_grace',minRel:35,cost:0,cooldown:'week',n:'🤝 Prórroga semanal de deuda',d:'Cubre tu cuota semanal sin cobrarte intereses esta semana (1/sem).',run:()=>{
+      const cd=S.st.benefitCd||(S.st.benefitCd={});
+      const wk=Math.floor(((S.d||1)-1)/7);
+      if(cd.mikey_grace===wk)return 'Ya usaste la prórroga con Mikey esta semana.';
+      cd.mikey_grace=wk;S.paidW=Math.max(Number(S.paidW)||0,20);
+      if(typeof save==='function')save();
+      return '🤝 Mikey asiente: «Por esta semana quedas tranquilo, pana.» Cuota semanal cubierta.';
+    }}
+  ],
+  'El Gato, empeñero':[
+    {id:'gato_scrap',minRel:15,cost:0,cooldown:'day',n:'🔩 Chatarra de cortesía',d:'El Gato te regala 1× Chatarra metálica para crafteo (1/día).',run:()=>{
+      const cd=S.st.benefitCd||(S.st.benefitCd={});
+      if(cd.gato_scrap===S.d)return 'El Gato ya te regaló chatarra hoy.';
+      if(!ITEMS.chatarra)return 'No hay chatarra disponible.';
+      const err=addItem('chatarra');if(err)return err;
+      cd.gato_scrap=S.d;if(typeof save==='function')save();
+      return '🔩 El Gato saca una bolsa de debajo del mostrador: +1 Chatarra metálica.';
+    }},
+    {id:'gato_launder',minRel:30,cost:0,n:'🧼 Blanquear efectivo ilícito (15% com.)',d:'Limpia tu dinero ilícito para poder depositarlo o abrir cuenta bancaria.',run:()=>{
+      const f=typeof fiscalState==='function'?fiscalState():(S.fiscal||{illicitCash:0});
+      const dirty=Math.min(Math.max(0,Number(S.m)||0),Math.max(0,Math.round((Number(f.illicitCash)||0)*100)/100));
+      if(!(dirty>0))return 'No tienes dinero ilícito pendiente de blanquear.';
+      const fee=Math.max(1,Math.round(dirty*.15*100)/100);
+      const cleanOut=Math.max(0,Math.round((dirty-fee)*100)/100);
+      S.m=Math.max(0,Math.round(((Number(S.m)||0)-fee)*100)/100);
+      f.illicitCash=0;
+      if(typeof syncCashState==='function')syncCashState();
+      H('c',2);if(typeof save==='function')save();
+      return `🧼 El Gato blanqueó $${dirty} (comisión $${fee}). Ahora tienes $${cleanOut} en efectivo limpio listo para el banco.`;
+    }}
+  ],
+  'Doña Rosa':[
+    {id:'rosa_meal',minRel:15,cost:0,cooldown:'day',n:'🍲 Plato criollo de cortesía',d:'Comida caliente gratis (+55 hambre, +15 energía · 1/día).',run:()=>{
+      const cd=S.st.benefitCd||(S.st.benefitCd={});
+      if(cd.rosa_meal===S.d)return 'Ya comiste el plato de cortesía de Doña Rosa hoy.';
+      cd.rosa_meal=S.d;S.h=Math.min(100,(S.h||0)+55);S.e=Math.min(100,(S.e||0)+15);
+      if(typeof save==='function')save();
+      return '🍲 Doña Rosa te sirve un plato caliente: «Come bien, muchacho.» (+55 hambre, +15 energía).';
+    }},
+    {id:'rosa_fiado_bonus',minRel:28,cost:0,cooldown:'day',n:'💧 Agua potable de cortesía',d:'Te regala una Botella de agua potable para tu mochila (1/día).',run:()=>{
+      const cd=S.st.benefitCd||(S.st.benefitCd={});
+      if(cd.rosa_water===S.d)return 'Ya recibiste agua de cortesía hoy.';
+      const err=addItem('botella_agua');if(err)return err;
+      cd.rosa_water=S.d;if(typeof save==='function')save();
+      return '💧 Doña Rosa te guarda una Botella de agua potable gratis.';
+    }}
+  ],
+  'Chino, mecánico':[
+    {id:'chino_tune',minRel:15,cost:0,cooldown:'day',n:'🔧 Ajuste rápido gratis',d:'Recupera +35% motor, aceite y emisores de tu vehículo (1/día).',run:()=>{
+      const k=typeof ownKey==='function'?ownKey():(S.car?'car':S.moto?'moto':null);
+      if(!k)return 'Primero consigue una moto o carro para que Chino lo ajuste.';
+      const cd=S.st.benefitCd||(S.st.benefitCd={});
+      if(cd.chino_tune===S.d)return 'Chino ya ajustó tu vehículo hoy.';
+      const st=S.vs[k];st.eng=Math.min(100,st.eng+35);st.tir=Math.min(100,st.tir+35);st.oil=Math.min(100,st.oil+35);
+      cd.chino_tune=S.d;if(typeof save==='function')save();
+      return '🔧 Chino calibra tu vehículo de cortesía (+35% motor, aceite y emisores).';
+    }},
+    {id:'chino_scrap',minRel:28,cost:0,cooldown:'day',n:'🔩 Repuestos sobrantes del taller',d:'Te regala 1× Chatarra metálica o Cable de cobre (1/día).',run:()=>{
+      const cd=S.st.benefitCd||(S.st.benefitCd={});
+      if(cd.chino_scrap===S.d)return 'Ya recogiste repuestos sobrantes hoy.';
+      const id=ITEMS.cable_cobre&&Math.random()<.45?'cable_cobre':'chatarra';
+      const err=addItem(id);if(err)return err;
+      cd.chino_scrap=S.d;if(typeof save==='function')save();
+      return `🔩 Chino te pasa piezas del taller: +1 ${ITEMS[id].n}.`;
+    }}
+  ],
+  'Lic. Vargas':[
+    {id:'vargas_perm',minRel:20,cost:45,n:'📜 Permiso de Comercio exprés ($45)',d:'Trámite preferencial casi a mitad de precio (normal $85).',run:()=>{
+      if(S.perm)return 'Ya tienes Permiso de Comercio Legal activo.';
+      if((S.m||0)<45)return 'Necesitas $45 para la gestión preferencial.';
+      S.m=Math.max(0,Math.round((S.m-45)*100)/100);S.perm=1;
+      if(typeof save==='function')save();
+      return '📜 Lic. Vargas mueve sus contactos: Permiso de Comercio Legal emitido (-$45).';
+    }},
+    {id:'vargas_clear',minRel:35,cost:0,cooldown:'day',n:'⚖️ Gestión legal en multas (-50%)',d:'Reduce a la mitad tus multas pendientes y baja 1 nivel de búsqueda (1/día).',run:()=>{
+      if(!(S.fines>0)&&!(S.wanted>0))return 'Tu expediente policial ya está limpio.';
+      const cd=S.st.benefitCd||(S.st.benefitCd={});
+      if(cd.vargas_clear===S.d)return 'Lic. Vargas ya intervino en tu expediente hoy.';
+      S.fines=Math.floor((S.fines||0)*.5);
+      S.wanted=Math.max(0,(S.wanted||0)-1);
+      cd.vargas_clear=S.d;if(typeof save==='function')save();
+      return `⚖️ Lic. Vargas redujo tus multas a $${S.fines} y bajó tu alerta policial.`;
+    }}
+  ],
+  'Sofía, periodista':[
+    {id:'sofia_boost',minRel:15,cost:0,cooldown:'day',n:'📰 Mención positiva en prensa',d:'Sube +5 Barrio y +4 Comerciantes con una nota favorable (1/día).',run:()=>{
+      const cd=S.st.benefitCd||(S.st.benefitCd={});
+      if(cd.sofia_boost===S.d)return 'Sofía ya publicó una nota sobre ti hoy.';
+      H('g',5);H('m',4);cd.sofia_boost=S.d;
+      if(typeof news==='function')news('Sofía destacó tu aporte comunitario en Radio y Portal Cero.');
+      if(typeof save==='function')save();
+      return '📰 Sofía publica una nota positiva sobre ti (+5 Barrio, +4 Comerciantes).';
+    }}
+  ],
+  'Vecina Carmen':[
+    {id:'carmen_coffee',minRel:12,cost:0,cooldown:'day',n:'☕ Café colado y ánimo vecinal',d:'Recupera +30 energía y acceso a su casa (1/día).',run:()=>{
+      const cd=S.st.benefitCd||(S.st.benefitCd={});
+      if(cd.carmen_coffee===S.d)return 'Ya tomaste café con Doña Carmen hoy.';
+      cd.carmen_coffee=S.d;S.e=Math.min(100,(S.e||0)+30);
+      if(typeof save==='function')save();
+      return '☕ Doña Carmen te brinda café recién colado (+30 energía).';
+    }}
+  ],
+  'Camila, hotel':[
+    {id:'camila_rest',minRel:18,cost:0,cooldown:'day',n:'✨ Descanso cortesía de staff',d:'Recupera +45 energía gratis en el área de descanso del hotel (1/día).',run:()=>{
+      const cd=S.st.benefitCd||(S.st.benefitCd={});
+      if(cd.camila_rest===S.d)return 'Ya usaste el descanso de cortesía hoy.';
+      cd.camila_rest=S.d;S.e=Math.min(100,(S.e||0)+45);
+      if(typeof save==='function')save();
+      return '✨ Camila te deja descansar un rato en el lounge de personal (+45 energía).';
+    }}
+  ],
+  'Mateo, sindicalista':[
+    {id:'mateo_bonus',minRel:18,cost:0,cooldown:'day',n:'📦 Bono sindical del puerto',d:'Te consigue una asignación rápida en el muelle (+$20 · 1/día).',run:()=>{
+      const cd=S.st.benefitCd||(S.st.benefitCd={});
+      if(cd.mateo_bonus===S.d)return 'Ya cobraste el bono sindical del muelle hoy.';
+      cd.mateo_bonus=S.d;S.m=Math.round(((Number(S.m)||0)+20)*100)/100;
+      if(typeof syncCashState==='function')syncCashState();
+      if(typeof save==='function')save();
+      return '📦 Mateo te apunta en la descarga prioritaria (+$20).';
+    }}
+  ]
+};
+function keyNpcBenefitsFor(name){return KEY_NPC_BENEFITS[name]||[]}
+function nextKeyNpcBenefitHint(name,relVal){
+  const list=keyNpcBenefitsFor(name);
+  if(!list.length)return '';
+  const rv=Number.isFinite(relVal)?relVal:(typeof R==='function'?R(name):0);
+  const nextLocked=list.find(b=>rv<b.minRel);
+  if(nextLocked)return `🔒 A ${nextLocked.minRel}: ${nextLocked.n}`;
+  const unlocked=list.length;
+  return `✅ ${unlocked} beneficio${unlocked===1?'':'s'} clave disponible${unlocked===1?'':'s'}`;
+}
+function claimNpcBenefit(name,benefitId){
+  const list=keyNpcBenefitsFor(name);
+  const b=list.find(x=>x.id===benefitId);
+  if(!b)return 'Beneficio no disponible.';
+  const rv=typeof R==='function'?R(name):0;
+  if(rv<b.minRel)return `Requiere confianza ≥ ${b.minRel} con ${name} (actual: ${Math.round(rv)}).`;
+  return b.run();
+}
+function npcBenefitsDlg(npc,notice=''){
+  const name=typeof npc==='string'?npc:(npc&&npc.n)||'';
+  const list=keyNpcBenefitsFor(name);
+  const rv=Math.round(typeof R==='function'?R(name):0);
+  const buildOps=()=>list.map(b=>{
+    const unlocked=rv>=b.minRel;
+    const label=unlocked?`${b.n}${b.cost?` ($${b.cost})`:' (Gratis)'}`:`🔒 ${b.n} (req. confianza ${b.minRel})`;
+    return [label,()=>{const r=claimNpcBenefit(name,b.id);toast(r);npcBenefitsDlg(npc,r);return ''}];
+  });
+  const extra=`<div class="card"><h4><span>🤝 Vínculo con ${esc(name)}</span><span>${esc(typeof relTag==='function'?relTag(rv):'')} (${rv>=0?'+':''}${rv})</span></h4><div style="font-size:11.5px;color:var(--mut)">Sube tu confianza conversando, ayudando o cumpliendo favores para desbloquear todos sus beneficios.</div></div>`;
+  if(typeof showStorefront==='function'){
+    showStorefront(`Beneficios · ${name}`,`Ventajas exclusivas de confianza con ${name}.`,buildOps,'servicios',notice,null,'',extra);
+    return;
+  }
+  show({n:`🎁 Beneficios · ${name}`,o:buildOps},`Confianza actual: ${rv}`,extra);
+}

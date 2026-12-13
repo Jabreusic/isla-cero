@@ -240,6 +240,7 @@ function rumor(n){const p0=pp(n),di=distAt(p0[0],p0[1]),a=RUM.concat((RUM_DIST[d
 function gen(n){return taskOpts(n.n).concat([
   ...(typeof MD!=='undefined'?MD.npcOpts(n):[]),
   ...(typeof HUELLA!=='undefined'?HUELLA.mentorOpts(n):[]),
+  ...(typeof keyNpcBenefitsFor==='function'&&keyNpcBenefitsFor(n.n).length?[[`🎁 Beneficios de confianza (${keyNpcBenefitsFor(n.n).filter(b=>R(n.n)>=b.minRel).length}/${keyNpcBenefitsFor(n.n).length})`,()=>{npcBenefitsDlg(n);return ''}]] : []),
   ...(S.social&&S.social.favor&&S.social.favor.who===n.n?[[`📞 Completar favor personal (+$${S.social.favor.pay}, +12 confianza)`,()=>completeFavor(n)]]:[]),
   ...(isEnemy(n.n)?[['🕊️ Disculparte y hacer las paces ($25 · quita enemistad)',()=>{if(S.m<25)return 'Necesitas $25 para compensar el daño.';S.m-=25;addR(n.n,22);return `${n.n} acepta tus disculpas a regañadientes. Ya no son enemigos.`}]]:[]),
   ...(R(n.n)>=35&&!isAlly(n.n)&&!isEnemy(n.n)?[['🤝 Hacerse Pana / Aliado (descuentos, avisos redada, apoyo CQC)',()=>makeAlly(n)]]:[]),

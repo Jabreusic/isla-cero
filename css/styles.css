@@ -153,6 +153,19 @@ body.riding #bP{display:none}
 @media(max-width:360px){.store-actions{grid-template-columns:1fr}}
 #dlg.live-dock #do button::after{content:''}
 #pie{position:fixed;inset:0;pointer-events:none;z-index:26}
+#npcRelCard{position:fixed;top:calc(env(safe-area-inset-top,0px) + 52px);left:50%;transform:translateX(-50%);z-index:28;width:min(340px,calc(100vw - 24px));display:flex;align-items:center;gap:10px;padding:8px 11px;border-radius:14px;background:rgba(12,19,32,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1.5px solid rgba(56,189,248,.48);box-shadow:0 8px 24px rgba(0,0,0,.46);color:#f8fafc;pointer-events:none}
+.npc-rel-av{position:relative;width:44px;height:44px;flex:0 0 44px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid rgba(255,255,255,.38);overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.4);background:var(--npc-skin,#c68642)}
+.npc-rel-av #npcRelHair{position:absolute;top:0;left:0;right:0;height:15px;background:var(--npc-hair,#1a1410);border-bottom:1px solid rgba(0,0,0,.25)}
+.npc-rel-av::after{content:'';position:absolute;bottom:0;left:0;right:0;height:13px;background:var(--npc-col,#3b82f6);border-top:1px solid rgba(0,0,0,.25)}
+.npc-rel-av b{position:relative;z-index:1;font:900 14px/1 system-ui;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.75)}
+.npc-rel-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.npc-rel-row{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.npc-rel-row strong{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#npcRelBadge{flex:0 0 auto;padding:2px 7px;border-radius:99px;font:800 10px/1.2 system-ui;background:rgba(56,189,248,.2);border:1px solid rgba(56,189,248,.45);color:#e0f2fe}
+.npc-rel-bar{height:6px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden}
+#npcRelFill{display:block;height:100%;width:20%;border-radius:99px;transition:width .25s ease,background .25s ease}
+#npcRelNext{font-size:10px;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.deep-conversation #npcRelCard{top:calc(env(safe-area-inset-top,0px) + 14px);border-color:rgba(16,185,129,.65)}
 #pieChip{position:fixed;left:var(--px,50%);top:calc(var(--py,46%) - 48px);transform:translate(-50%,-100%);max-width:300px;padding:4px 11px;border-radius:999px;background:rgba(15,23,42,.9);border:1px solid rgba(56,189,248,.48);color:#e2e8f0;font:800 10.5px/1.25 system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 4px 12px rgba(0,0,0,.42);pointer-events:none}
 #pie[data-mode="deep"] #pieHub{border-color:#10b981;box-shadow:0 6px 24px rgba(16,185,129,.35),0 0 0 4px rgba(16,185,129,.18)}
 #pie[data-tone="warm"] #pieHub{border-color:#34d399}

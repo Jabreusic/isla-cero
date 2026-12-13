@@ -199,7 +199,7 @@ function groupNpcOpts(raw){
     else if(/\[Cap\.|\[Secundaria\]|\[Personaje clave\]|\[Llegada|\[La cuenta|\[Un favor|\[El precio|\[Gente de|\[Final|Exponer los archivos|pruebas de corrupción|🔎 \[/i.test(l))g.story.push(opt);
     else if(/bolsillear|estafa|amenazar|^pelear$/i.test(l))g.street.push(opt);
     else if(/^saludar$|^hablar\b|^preguntar\b|^vender\b|^escuchar cómo se siente|^💬 Conversación profunda|^✨ /i.test(l))g.talk.push(opt);
-    else if(/^ayudar|dar \$10|🎁 Regalar|👤 Ver perfil|💬 Escribir por Cero-Chat|🎤 Tirar freestyle|pana|pareja|cita romántica|salir a pasar|disculparte/i.test(l))g.social.push(opt);
+    else if(/^ayudar|dar \$10|🎁 Regalar|🎁 Beneficios|👤 Ver perfil|💬 Escribir por Cero-Chat|🎤 Tirar freestyle|pana|pareja|cita romántica|salir a pasar|disculparte/i.test(l))g.social.push(opt);
     else g.work.push(opt);
   });
   const talkRank=label=>/^hablar$/i.test(label)?0:/^💬 Conversación profunda/i.test(label)?1:/^✨ /i.test(label)?2:/^escuchar/i.test(label)?3:/^saludar$/i.test(label)?4:5;
@@ -506,6 +506,36 @@ function showPie(o,opts,chipTxt){
   const category=dlgCat&&NPC_CATS.find(c=>c[0]===dlgCat);
   const displayChip=category?`${category[1]} · ${chipTxt||o.n||''}`:chipTxt;
   const chip=$('pieChip');if(chip){chip.textContent=displayChip||'';chip.hidden=!displayChip}
+  const relCard=$('npcRelCard');
+  if(relCard){
+    const npcActor=o&&(o.actor||(o.L||o.pts||o.hx!==undefined?o:null));
+    if(npcActor&&npcActor.n&&typeof R==='function'){
+      const rv=Math.round(R(npcActor.n));
+      const pct=Math.max(4,Math.min(100,Math.round(((rv+20)/75)*100)));
+      const col=rv<=-20?'#f43f5e':rv<6?'#94a3b8':rv<20?'#38bdf8':rv<35?'#2dd4bf':rv<50?'#34d399':'#fbbf24';
+      const look=(typeof LO!=='undefined'&&npcActor.k!==undefined&&LO[npcActor.k])||{};
+      const av=$('npcRelAv');
+      if(av&&av.style){
+        av.style.setProperty('--npc-skin',look.sk||'#c68642');
+        av.style.setProperty('--npc-hair',look.hc||'#1a1410');
+        av.style.setProperty('--npc-col',npcActor.c||look.cc||'#3b82f6');
+      }
+      const initials=String(npcActor.n).split(/[\s,]+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase();
+      if($('npcRelInit'))$('npcRelInit').textContent=initials||'👤';
+      if($('npcRelName'))$('npcRelName').textContent=npcActor.n;
+      const badge=$('npcRelBadge');
+      if(badge){badge.textContent=`${typeof relTag==='function'?relTag(rv):''} (${rv>=0?'+':''}${rv})`;badge.style.borderColor=col;badge.style.color=col}
+      const fill=$('npcRelFill');
+      if(fill&&fill.style){fill.style.width=`${pct}%`;fill.style.background=col}
+      const nextEl=$('npcRelNext');
+      if(nextEl){
+        const perkHint=typeof nextKeyNpcBenefitHint==='function'?nextKeyNpcBenefitHint(npcActor.n,rv):'';
+        const nextTier=rv<6?'Próximo: Conocido (6)':rv<20?'Próximo: Confianza (20)':rv<35?'Próximo: Pana (35)':rv<50?'Próximo: Muy Cercano (50)':'Vínculo máximo alcanzado';
+        nextEl.textContent=perkHint||nextTier;
+      }
+      relCard.hidden=false;
+    }else relCard.hidden=true;
+  }
   const dialogue=$('pieDialogue');
   if(dialogue){
     const deep=o&&o.deepConversation&&pieDialogueText;
