@@ -1,6 +1,6 @@
 // ISLA CERO — 39: HOGARES, EMPLEOS Y ACCESO A INTERIORES DE NPCs
 const NPC_SETTLEMENT_HOME_RULES={
-  barrio:{id:'torres_sur'},
+  barrio:{ids:['torres_sur','pension_palma','cuarto']},
   ciudad:{name:/Residencial Mirador/i},
   puerto:{name:/LOT_06.*Vivienda obrera/i},
   playa:{id:'hotel'},
@@ -67,6 +67,7 @@ const NPC_SETTLEMENTS={
     }
     const known={
       cuarto:'cuarto_p2',
+      pension_palma:'pension_palma_p2',
       torres_sur:'torres_sur',
       casa_lomas:'lomas_home',
       condo_ensanche:'ensanche_apto',
@@ -135,19 +136,22 @@ const NPC_SETTLEMENTS={
     if(typeof B==='undefined'||!Array.isArray(B)||typeof FLOORS==='undefined')return;
     const rules=Object.entries(NPC_SETTLEMENT_HOME_RULES);
     rules.forEach(([district,rule])=>{
-      let building=rule.id?this.buildingById(rule.id):this.buildingByName(rule.name);
-      if(!building)return;
-      let floorId=this.floorForBuilding(building);
-      if(!floorId){
-        const key=(building.int&&building.int.id)||`npc_home_${district}`;
-        floorId=`npc_home_${district}`;
-        this.addResidentialFloor(floorId,building.n||district);
-        this.installResidentialAccess(building,floorId,building.n||district,key);
-      }
-      if(floorId&&FLOORS[floorId]){
-        building.int=building.int||{id:`npc_home_${district}`,st:[]};
-        building.int.homeFloorId=floorId;
-      }
+      const candidates=Array.isArray(rule.ids)
+        ?rule.ids.map(id=>this.buildingById(id)).filter(Boolean)
+        :[rule.id?this.buildingById(rule.id):this.buildingByName(rule.name)].filter(Boolean);
+      candidates.forEach(building=>{
+        let floorId=this.floorForBuilding(building);
+        if(!floorId){
+          const key=(building.int&&building.int.id)||`npc_home_${district}`;
+          floorId=`npc_home_${district}`;
+          this.addResidentialFloor(floorId,building.n||district);
+          this.installResidentialAccess(building,floorId,building.n||district,key);
+        }
+        if(floorId&&FLOORS[floorId]){
+          building.int=building.int||{id:`npc_home_${district}`,st:[]};
+          building.int.homeFloorId=floorId;
+        }
+      });
     });
 
     const carmen=this.buildingByName(/^Casa de Doña Carmen$/i);
@@ -217,7 +221,15 @@ const NPC_SETTLEMENTS={
     else if(district==='barrio'&&/Doña Rosa|Doña Milagros/.test(fullNames))building=this.buildingById('torres_sur');
     else{
       const rule=NPC_SETTLEMENT_HOME_RULES[district];
-      building=rule.id?this.buildingById(rule.id):this.buildingByName(rule.name);
+      if(rule&&Array.isArray(rule.ids)){
+        const options=rule.ids.map(id=>this.buildingById(id)).filter(Boolean);
+        if(options.length){
+          const pickIdx=lifeHash(`npc-home-bld:${anchorName||npc.n}`)%options.length;
+          building=options[pickIdx];
+        }
+      }else if(rule){
+        building=rule.id?this.buildingById(rule.id):this.buildingByName(rule.name);
+      }
     }
     if(!building){
       const fallback=this.buildingById('torres_sur')||this.buildingById('cuarto')||this.buildingById('hotel');

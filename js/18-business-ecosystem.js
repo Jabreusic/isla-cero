@@ -331,13 +331,17 @@ const BIZ_ECO={
     const worldBiz=[
       {id:'wb_rosa',type:'colmado',name:'Colmado de Rosa',owner:'Doña Rosa',dist:'barrio',bId:'rosa',priceMult:1.0,rep:72,stock:34},
       {id:'wb_nuevo',type:'colmado',name:'Colmado El Nuevo',owner:'Tito, colmadero',dist:'barrio',bId:'nuevo',priceMult:1.08,rep:62,stock:28},
+      {id:'wb_esquina',type:'colmado',name:'Colmado La Esquina',owner:'Don Ramiro, bodeguero',dist:'barrio',bId:'colmado_esquina',priceMult:0.96,rep:70,stock:32},
+      {id:'wb_panaderia',type:'cafeteria',name:'Panadería La Espiga',owner:'Panadero Don Luis',dist:'barrio',bId:'panaderia',priceMult:0.95,rep:74,stock:28},
       {id:'wb_picapollo',type:'picapollo',name:'Pica Pollo El Sabor Sur',owner:'Chef Marcos',dist:'barrio',bId:'comedor',priceMult:1.0,rep:70,stock:26},
+      {id:'wb_colmado_puerto',type:'colmado',name:'Colmado del Muelle',owner:'Don Cheo, colmadero',dist:'puerto',bId:'colmado_puerto',priceMult:0.98,rep:68,stock:30},
+      {id:'wb_mercado_playa',type:'minimarket',name:'Mercado Costa Fresca',owner:'Doña Teresa, mercadera',dist:'playa',bId:'mercado_playa',priceMult:1.02,rep:72,stock:34},
       {id:'wb_ferreteria',type:'ferreteria',name:'Ferretería del Muelle',owner:'Don Ernesto',dist:'puerto',bId:'ferreteria',priceMult:1.0,rep:74,stock:30},
       {id:'wb_tech',type:'centro_tech',name:'Centro Tecnológico Cero',owner:'Ing. Valdés',dist:'ciudad',bId:'galeria',priceMult:1.05,rep:76,stock:22},
       {id:'wb_taller',type:'taller_mec',name:'Taller de Chino',owner:'Chino, mecánico',dist:'barrio',bId:'taller',priceMult:0.98,rep:75,stock:24},
       {id:'wb_taller_sur',type:'taller_mec',name:'Taller Pesado del Sur',owner:'Maestro Tito',dist:'parque_ind_sur',bId:'taller_sur',priceMult:1.04,rep:71,stock:20},
       {id:'wb_farmacia',type:'farmacia',name:'Botica y Farmacia Milagros',owner:'Doña Milagros',dist:'barrio',bId:'botica',priceMult:0.96,rep:78,stock:26},
-      {id:'wb_super',type:'minimarket',name:'Mini Market Central',owner:'Doña Elsa, cajera',dist:'ciudad',bId:'cafe',priceMult:0.94,rep:73,stock:45}
+      {id:'wb_super',type:'minimarket',name:'Mini Market Central',owner:'Doña Elsa, cajera',dist:'ciudad',bId:'minimarket_centro',priceMult:0.94,rep:73,stock:45}
     ];
     worldBiz.forEach(w=>{
       const bz=this.createBusinessRecord(w.id,w.type,w.name,w.owner,w.dist,true);

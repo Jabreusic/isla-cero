@@ -1,5 +1,18 @@
 // ISLA CERO — 04: 10 plantas expandidas, misiones, diálogos y 11 NPCs principales
 const FLOORS={
+  pension_palma_p2:{id:'pension_palma_p2',n:'🏡 Pensión La Palma · 2.º Piso',w:16,d:10,h:3.4,wc:'#ccfbf1',sp:[0,2.3],win:'#99f6e4',
+    zones:[{x:-8,z:-5,w:5.8,d:6.6,c:'#99f6e4',lb:'Cuarto Palma 1'},{x:-2.2,z:-5,w:4.6,d:6.6,c:'#bae6fd',lb:'Baño Limpio'},{x:2.4,z:-5,w:5.6,d:6.6,c:'#fef3c7',lb:'Cuarto Palma 2'},{x:-8,z:1.6,w:16,d:3.4,c:'#cbd5e1',lb:'Pasillo'}],
+    walls:[[-2.35,-5,-2.05,1.5,2.7,'#94a3b8'],[2.25,-5,2.55,1.5,2.7,'#94a3b8']],
+    st:[
+      {k:'bed',n:'Cama Pensión Palma 1',i:'Cama ventilada y económica para inquilinos.',x:-6.2,z:-3.5,w:2.2,d:1.5,h:.65,c:'#0d9488',sol:1,o:()=>[['Dormir en Pensión La Palma',()=>sleepHome('cuarto_p2')]]},
+      {k:'wardrobe',n:'Armario Pensión',i:'Guarda ropa y pertenencias.',x:-3.5,z:-4.1,w:1.3,d:.85,h:1.85,c:'#0f766e',sol:1,o:()=>[['👕 Armario de Ropa',()=>{closetDlg();return ''}],['🧰 Abrir baúl (8 esp)',()=>{stashDlg(8);return ''}]]},
+      {k:'shower',n:'Ducha Pensión Palma',i:'Agua fresca para inquilinos.',x:-.9,z:-3.7,w:1.6,d:1.2,h:2.2,c:'#38bdf8',sol:1,o:()=>[['Ducharte en Pensión La Palma',()=>washHome('cuarto_p2')]]},
+      {k:'toilet',n:'Inodoro Pensión Palma',i:'Baño funcional compartido.',x:1.2,z:-3.7,w:.85,d:1.0,h:.82,c:'#f8fafc',sol:1,o:()=>[typeof PERSONAL_CARE!=='undefined'&&PERSONAL_CARE.toiletOption?PERSONAL_CARE.toiletOption():['🚽 Usar inodoro',()=>{adv(5);return 'Usaste el baño de Pensión La Palma.'}]]},
+      {k:'bed',n:'Cama Pensión Palma 2',x:6.2,z:-3.5,w:2.2,d:1.5,h:.65,c:'#14b8a6',sol:1},
+      {k:'table',n:'Mesa comunitaria',x:4.2,z:-3.8,w:1.2,d:.85,h:.72,c:'#a47148',sol:1},
+      {k:'stairs',down:1,n:'Bajar a Recepción',i:'Regresa a la planta baja de Pensión La Palma.',x:0,z:3.8,w:1.5,d:1.2,h:1.9,c:'#0f766e',sol:1,o:()=>[['🚪 Bajar a Pensión La Palma',()=>{exitFloor();return ''}]]}
+    ],
+    npcs:[]},
   cuarto_p2:{id:'cuarto_p2',n:'🏠 Casa de cuartos · 2.º Piso',w:16,d:10,h:3.4,wc:'#f3e2c3',sp:[0,2.3],win:'#8fd3ff',
     zones:[{x:-8,z:-5,w:5.8,d:6.6,c:'#b38052',lb:'Tu Cuarto'},{x:-2.2,z:-5,w:4.6,d:6.6,c:'#bfeaf5',lb:'Baño'},{x:2.4,z:-5,w:5.6,d:6.6,c:'#e8d5b7',lb:'Cuarto de Pablo'},{x:-8,z:1.6,w:16,d:3.4,c:'#9c6b43',lb:'Pasillo'}],
     walls:[[-2.35,-5,-2.05,1.5,2.7,'#d9c5a0'],[2.25,-5,2.55,1.5,2.7,'#d9c5a0']],

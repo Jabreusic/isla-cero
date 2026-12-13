@@ -168,7 +168,13 @@ const ITEMS={
   detergente:{n:'Detergente líquido',c:11,w:1.0,d:'Insumo para ciclos de lavado en tu lavadora'},
   jabon:{n:'Jabón de baño',c:5,w:.2,d:'Requerido para lavar ropa; aseo rápido (+28 higiene)'},
   pilas:{n:'Paquete de pilas AA',c:8,w:.15,d:'Repuesto para linternas, radios y controles'},
-  termo_cafe:{n:'Termo de café caliente',c:9,w:.6,food:1,h:6,e:35,perish:0,d:'+35 energía portátil'}
+  termo_cafe:{n:'Termo de café caliente',c:9,w:.6,food:1,h:6,e:35,perish:0,d:'+35 energía portátil'},
+  comida_mascota:{n:'Comida para mascota',c:6,w:.8,pet:1,d:'Croquetas nutritivas (+45 hambre para perros, gatos o callejeros)'},
+  golosina_mascota:{n:'Premio / Galleta animal',c:4,w:.2,pet:1,d:'+18 hambre, +22 ánimo y +16 confianza animal'},
+  juguete_mascota:{n:'Juguete de mascota',c:12,w:.3,pet:1,d:'Reutilizable: +28 ánimo y +12 vínculo al jugar con mascotas'},
+  champu_mascota:{n:'Champú antipulgas',c:10,w:.4,pet:1,d:'+55 higiene animal y elimina pulgas/garrapatas'},
+  botiquin_vet:{n:'Kit veterinario básico',c:18,w:.5,pet:1,d:'+45 salud animal, desparasita y cura heridas leves'},
+  collar_mascota:{n:'Collar identificador',c:14,w:.15,pet:1,d:'Collar de seguridad para adoptar y distinguir tu mascota'}
 };
 const APPLIANCES={
   estufa:{n:'🍳 Estufa de Gas/Eléctrica',price:95,d:'Cocina comida caliente en casa ($4 ingredientes → +55 hambre)'},

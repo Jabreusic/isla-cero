@@ -405,7 +405,7 @@ let DR=1,fev=50,sev=5;const DA={0:'sweep',1:'hammer',4:'laundry'};
 const FK=v=>v.t==='car'?'fuel2':'fuel',IN={l:0,r:0,a:0,b:0},GS={moto:{R:-3,N:0,1:5,2:9,3:14},car:{R:-3,N:0,1:4,2:7,3:10,4:13},bici:{1:5,2:7,3:9}},GR={moto:['R','N',1,2,3],car:['R','N',1,2,3,4],bici:[1,2,3]};
 [['cL','l'],['cR','r'],['cA','a'],['cB','b']].forEach(([id,k])=>{const e=$(id);e.addEventListener('pointerdown',ev=>{IN[k]=1;e.setPointerCapture(ev.pointerId)});['pointerup','pointercancel'].forEach(t=>e.addEventListener(t,()=>{IN[k]=0}))});
 $('cK').addEventListener('click',()=>toggleEng());$('cU').addEventListener('click',()=>shift(1));$('cD').addEventListener('click',()=>shift(-1));if($('cH'))$('cH').addEventListener('click',()=>honkHorn());
-function honkHorn(){if(!riding)return;shout(pl,riding.t==='bici'?'¡Riiing! ¡Paso!':'¡PIIIIII!',1.6);NP.concat(AM).forEach(o=>{if(!o.vis||o.t==='dog')return;const q=pp(o),d=Math.hypot(q[0]-pl.x,q[1]-pl.z);if(d<8.5&&!(o.dg>tm)){o.dg=tm+2.5;anm(o,'dodge',.8);const sg=(q[0]-pl.x)>=0?1:-1;movo(o,sg*1.5,0)}})}
+function honkHorn(){if(!riding)return;shout(pl,riding.t==='bici'?'¡Riiing! ¡Paso!':'¡PIIIIII!',1.6);if(typeof ANIMALIA!=='undefined')ANIMALIA.onLoudNoise(pl.x,pl.z,9.5);NP.concat(AM).forEach(o=>{if(!o.vis||o.t==='dog')return;const q=pp(o),d=Math.hypot(q[0]-pl.x,q[1]-pl.z);if(d<8.5&&!(o.dg>tm)){o.dg=tm+2.5;anm(o,'dodge',.8);const sg=(q[0]-pl.x)>=0?1:-1;movo(o,sg*1.5,0)}})}
 function spawnCar(){if(S.impound&&S.impound.car)return;S.fuel2=S.fuel2||0;if(VH.some(v=>v.t==='car'))return;const v=mkV('car',(S.vs&&S.vs.car&&S.vs.car.col)||'#8ecae6',-6.5,-4.8);Object.assign(v,{len:3.8,wd:1.7,ax:'x',wait:0,hold:0,k:90})}
 function buyCar(){if(S.car)return 'Ya tienes carro.';if(S.m<2400)return 'El sedán usado cuesta $2400.';S.m-=2400;S.car=1;S.fuel2=30;spawnCar();H('g',2);news('Compraste un sedán usado.');return '«Es tuyo.» El sedán está estacionado cerca del colmado de Rosa.'}
 function refuelC(){const c=p(18);if(S.fuel2>=100)return 'El tanque está lleno.';if(S.m<c)return 'No te alcanza para gasolina.';S.m-=c;S.fuel2=Math.min(100,S.fuel2+50);return 'Llenas medio tanque del sedán.'}
@@ -1057,7 +1057,7 @@ if(o.clerk&&tm>L.errCd&&Math.random()<.35){clerkErrand(o);return}
 if(L.d>40&&L.m>35&&Math.random()<.5&&o!==M&&!clerkOnDuty){const q=pp(M);goal(o,q[0],q[1],'pay');return}
 if(!o.clerk&&Math.random()<.42){
   const localVenues=B.filter(b=>b&&b.int&&!bldClosed(b)&&b.sty===dNow&&venueCrowdCount(hs,b.int.id,o)<3&&
-    (['comercial','recreativa','institucional'].includes(b.int.category)||['cafe','comedor','cantina','oasis','super_lomas','finca_valle','chiringuito_bahia','colmado_ensanche','comedor_sur','centro_ensanche','resort_bahia','clinica_lomas','cafe_lomas','coop_valle','terminal_norte','parador_norte','chiringuito_bahia','mercado_bahia','panaderia_ensanche','taller_sur','fabrica_sur'].includes(b.int.id)));
+    (['comercial','recreativa','institucional'].includes(b.int.category)||['cafe','comedor','cantina','oasis','colmado_esquina','panaderia','minimarket_centro','colmado_puerto','mercado_playa','heladeria','super_lomas','finca_valle','chiringuito_bahia','colmado_ensanche','comedor_sur','centro_ensanche','resort_bahia','clinica_lomas','cafe_lomas','coop_valle','terminal_norte','parador_norte','chiringuito_bahia','mercado_bahia','panaderia_ensanche','taller_sur','fabrica_sur'].includes(b.int.id)));
   if(localVenues.length){
     const pick=localVenues[(Math.floor(Math.random()*localVenues.length))];
     const side=pick.int.entrySide||'north',slot=((o.k||0)%5-2)*.55;

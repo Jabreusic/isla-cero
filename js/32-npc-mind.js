@@ -44,9 +44,16 @@ var NPC_MIND={
     comida:[
       {id:'rosa',n:'Colmado de Rosa',district:'barrio',cost:8,shopId:'rosa',cat:'alimentos'},
       {id:'nuevo',n:'Colmado El Nuevo',district:'barrio',cost:8,shopId:'nuevo',cat:'alimentos'},
+      {id:'colmado_esquina',n:'Colmado La Esquina',district:'barrio',cost:7,shopId:'colmado_esquina',cat:'alimentos'},
+      {id:'panaderia',n:'Panadería La Espiga',district:'barrio',cost:6,shopId:'panaderia',cat:'alimentos'},
+      {id:'minimarket_centro',n:'Mini Market Central',district:'ciudad',cost:10,shopId:'minimarket_centro',cat:'alimentos'},
       {id:'comedor',n:'Comedor Ejecutivo',district:'ciudad',cost:16,shopId:'comedor',cat:'alimentos'},
+      {id:'cafe',n:'Café Cristal',district:'ciudad',cost:14,shopId:'cafe',cat:'alimentos'},
       {id:'cantina',n:'Cantina del Muelle',district:'puerto',cost:9,shopId:'cantina',cat:'alimentos'},
+      {id:'colmado_puerto',n:'Colmado del Muelle',district:'puerto',cost:8,shopId:'colmado_puerto',cat:'alimentos'},
       {id:'oasis',n:'Bar Playa Oasis',district:'playa',cost:18,shopId:'oasis',cat:'alimentos'},
+      {id:'mercado_playa',n:'Mercado Costa Fresca',district:'playa',cost:9,shopId:'mercado_playa',cat:'alimentos'},
+      {id:'heladeria',n:'Heladería del Malecón',district:'playa',cost:7,shopId:'heladeria',cat:'alimentos'},
       {id:'super_lomas',n:'Supermercado Lomas Express',district:'lomas_oeste',cost:10,shopId:'super_lomas',cat:'alimentos'},
       {id:'finca_valle',n:'Finca Don Tobías',district:'valle_verde',cost:7,shopId:'finca_valle',cat:'alimentos'},
       {id:'chiringuito_bahia',n:'Chiringuito El Pescador',district:'bahia_norte',cost:14,shopId:'chiringuito_bahia',cat:'alimentos'},
@@ -92,11 +99,17 @@ var NPC_MIND={
     ocio:[
       {id:'rosa',n:'Colmado de Rosa',district:'barrio',cost:0},
       {id:'nuevo',n:'Colmado El Nuevo',district:'barrio',cost:0},
+      {id:'colmado_esquina',n:'Colmado La Esquina',district:'barrio',cost:0},
+      {id:'panaderia',n:'Panadería La Espiga',district:'barrio',cost:0},
+      {id:'minimarket_centro',n:'Mini Market Central',district:'ciudad',cost:0},
       {id:'cafe',n:'Café Cristal',district:'ciudad',cost:0,requiresPower:true},
       {id:'cantina',n:'Cantina del Muelle',district:'puerto',cost:0},
+      {id:'colmado_puerto',n:'Colmado del Muelle',district:'puerto',cost:0},
       {id:'cine_centro',n:'Cine-Teatro Cero',district:'ciudad',cost:14,requiresPower:true},
       {id:'casino',n:'Casino Sol Dorado',district:'playa',cost:0,requiresPower:true},
       {id:'oasis',n:'Bar Playa Oasis',district:'playa',cost:0},
+      {id:'mercado_playa',n:'Mercado Costa Fresca',district:'playa',cost:0},
+      {id:'heladeria',n:'Heladería del Malecón',district:'playa',cost:0},
       {id:'club_vip',n:'Club Nocturno Neón Cero',district:'ciudad',cost:0,requiresPower:true},
       {id:'centro_ensanche',n:'Centro Comunitario Ensanche Sur',district:'ensanche_sur',cost:0},
       {id:'plaza_norte',n:'Plaza Norte',district:'centro_norte',cost:0}
@@ -248,7 +261,18 @@ var NPC_MIND={
     if(typeof B==='undefined'||!Array.isArray(B))return null;
     const mind=this.getMind(npc.n,npc),pos=typeof pp==='function'?pp(npc):[npc.px||npc.x||0,npc.pz||npc.z||0];
     const district=typeof distAt==='function'?distAt(pos[0],pos[1]):mind.district;
-    const list=this.PLACE_DIRECTORY[category]||[];
+    const list=(this.PLACE_DIRECTORY[category]||[]).slice();
+    // Incluir dinámicamente negocios activos creados en BIZ_ECO (jugador o NPCs) para evitar monopolios
+    if(category==='comida'&&typeof S!=='undefined'&&S&&S.bizEco&&S.bizEco.businesses){
+      const existingIds=new Set(list.map(p=>p.id));
+      Object.values(S.bizEco.businesses).forEach(bz=>{
+        if(!bz||!bz.bId||existingIds.has(bz.bId)||bz.closed)return;
+        if(['colmado','minimarket','supermercado','picapollo','comedor','cafeteria','panaderia','heladeria','restaurante'].includes(bz.type)){
+          list.push({id:bz.bId,n:bz.name,district:bz.dist||district,cost:Math.max(4,Math.round(8*(bz.priceMult||1))),shopId:bz.bId,cat:'alimentos',bizId:bz.id});
+          existingIds.add(bz.bId);
+        }
+      });
+    }
     const known=new Set(mind.knownPlaces||[]);
     let candidates=list.filter(place=>(known.has(place.id)||place.district===district)
       &&(category!=='higiene'||place.id==='ducha'&&!this.hasBadMemoryOf(mind,place.id))
@@ -287,8 +311,23 @@ var NPC_MIND={
         if(distance<45)resolved.push({x:s.x,z:s.z+s.d/2+1,placeId:'parque',placeName:s.n,cost:0,building:null});
       });
     }
+    const activeCrowd=typeof NP!=='undefined'&&typeof AM!=='undefined'?NP.concat(AM).filter(n=>n&&n.vis&&n.L&&n.L.gl):[];
+    const crowdAt=placeId=>activeCrowd.filter(n=>n!==npc&&n.L&&n.L.gl&&n.L.gl.tx&&n.L.gl.tx.placeId===placeId).length;
+    const bizList=(typeof S!=='undefined'&&S&&S.bizEco&&S.bizEco.businesses)?Object.values(S.bizEco.businesses):[];
+    const prefHash=str=>Array.from(String(str||'')).reduce((a,c)=>((a*31)+c.charCodeAt(0))>>>0,7)%17;
     const destinationScore=place=>{
       let score=Math.hypot(place.x-pos[0],place.z-pos[1]);
+      // Anti-monopolio: penalizar locales saturados, diversificar por preferencia personal y variedad reciente
+      if(category==='comida'||category==='ocio'){
+        score+=crowdAt(place.placeId)*10;
+        score+=prefHash(`${npc.n||''}:${place.placeId}`)*1.15;
+        if(mind.lastPlaceId&&mind.lastPlaceId===place.placeId)score+=14;
+        const bz=bizList.find(b=>b&&b.bId===place.placeId);
+        if(bz){
+          score+=((bz.priceMult||1)-1)*22;
+          score-=((bz.rep||65)-65)*0.18;
+        }
+      }
       if(category==='ocio'&&mind.tastes&&mind.tastes.place===place.placeName)score-=14;
       if(category==='ocio'&&mind.personality==='sociable'&&['parque','plaza_norte','centro_ensanche'].includes(place.placeId))score-=8;
       if(mind.personality==='ahorrador')score+=(place.cost||0)*.8;
@@ -296,6 +335,7 @@ var NPC_MIND={
     };
     resolved.sort((a,b)=>destinationScore(a)-destinationScore(b));
     const best=resolved[0]||null;
+    if(best&&(category==='comida'||category==='ocio'))mind.lastPlaceId=best.placeId;
     if(category==='higiene'&&best&&Math.hypot(best.x-pos[0],best.z-pos[1])>45)return null;
     return best;
   },
@@ -725,9 +765,14 @@ var NPC_MIND={
         mind.lastDecision='trabajar_para_comer';
         return {ok:true,action:'trabajar_para_comer',money:mind.money,msg:`${mind.name} sin dinero aceptó un turno rápido (+$24) antes de comprar comida.`};
       }
-      // 3. Elegir establecimiento conocido sin mala experiencia reciente
-      const knownFood=this.PLACE_DIRECTORY.comida.filter(p=>mind.knownPlaces.includes(p.id)&&!this.hasBadMemoryOf(mind,p.id));
-      const pool=knownFood.length?knownFood:this.PLACE_DIRECTORY.comida.filter(p=>p.district===d||mind.knownPlaces.includes(p.id));
+      // 3. Elegir establecimiento conocido sin mala experiencia reciente (repartiendo demanda anti-monopolio)
+      const knownFood=this.PLACE_DIRECTORY.comida.filter(p=>(mind.knownPlaces.includes(p.id)||p.district===d)&&!this.hasBadMemoryOf(mind,p.id));
+      const pool=(knownFood.length?knownFood:this.PLACE_DIRECTORY.comida.slice()).sort((a,b)=>{
+        const h=s=>Array.from(String(s)).reduce((x,c)=>((x*31)+c.charCodeAt(0))>>>0,7)%19;
+        const sa=(a.district===d?0:18)+(a.cost||8)+h(`${mind.name}:${a.id}:${S.d||1}`)+(mind.lastPlaceId===a.id?16:0);
+        const sb=(b.district===d?0:18)+(b.cost||8)+h(`${mind.name}:${b.id}:${S.d||1}`)+(mind.lastPlaceId===b.id?16:0);
+        return sa-sb;
+      });
       for(const shop of pool){
         if(mind.money<shop.cost)continue;
         if(typeof INFRA!=='undefined'&&shop.shopId){
@@ -740,6 +785,7 @@ var NPC_MIND={
         }
         mind.money-=shop.cost;
         n.hambre=Math.min(100,n.hambre+45);n.sed=Math.min(100,n.sed+35);
+        mind.lastPlaceId=shop.id;
         this.remember(mind,'compra',`Compré comida en ${shop.n} (-$${shop.cost}).`,1,{placeId:shop.id});
         mind.lastDecision=`comprar_${shop.id}`;
         return {ok:true,action:'comprar_comida',shopId:shop.id,shopName:shop.n,cost:shop.cost,msg:`${mind.name} compró y comió en ${shop.n} (-$${shop.cost}).`};
