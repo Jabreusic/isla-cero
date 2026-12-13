@@ -499,6 +499,12 @@ const AUDIO={
     return decodeURIComponent(player.url.split('/').pop()).replace(/_/g,' ').replace(/\.mp3$/i,'');
   },
 
+  _stationSeedSec(stationId){
+    let h=0;const s=String(stationId||'isla985');
+    for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))%997;
+    return h*17;
+  },
+
   syncMusicPlayer(kind,stationId,gain,immediate){
     const player=this.musicPlayers[kind],station=this.stationById(stationId);
     const tracks=station&&Array.isArray(station.tracks)?station.tracks:[];
@@ -507,12 +513,15 @@ const AUDIO={
       player.el.volume=Math.max(0,player.el.volume*0.55-0.004);
       if(player.el.volume>0.01)return;
     }
+    let joinLive=false;
     if(player.stationId!==stationId){
       if(player.el){player.el.pause();player.el=null}
       player.stationId=stationId||'';
-      player.index=0;
+      const liveNow=Date.now()/1000+this._stationSeedSec(stationId);
+      player.index=tracks.length?Math.floor(liveNow/180)%tracks.length:0;
       player.url='';
       player.error='';
+      joinLive=true;
     }
     if(!station||!tracks.length||!Number.isFinite(gain)||gain<=0.005||typeof Audio==='undefined'){
       if(player.el){player.el.volume=0;player.el.pause()}
@@ -522,6 +531,7 @@ const AUDIO={
     const path=tracks[player.index],url=encodeURI(path);
     if(!player.el||player.url!==path){
       if(player.el)player.el.pause();
+      if(!player.url)joinLive=true;
       try{
         player.el=new Audio(url);
         player.el.preload='auto';
@@ -529,11 +539,24 @@ const AUDIO={
         player.url=path;
         player.error='';
         const current=player.el;
+        const seekLive=()=>{
+          if(player.el!==current||!joinLive||current._liveSeeked)return;
+          const dur=current.duration;
+          if(Number.isFinite(dur)&&dur>12){
+            current._liveSeeked=true;
+            const liveSec=(Date.now()/1000+this._stationSeedSec(stationId))%dur;
+            try{current.currentTime=Math.max(4,Math.min(dur-8,liveSec))}catch(e){}
+          }
+        };
+        if(joinLive){
+          current.addEventListener('loadedmetadata',seekLive,{once:true});
+          if(current.readyState>=1)seekLive();
+        }
         current.onended=()=>{
           if(player.el!==current)return;
           player.index=(player.index+1)%tracks.length;
           player.el=null;
-          player.url='';
+          player.url='__next__';
           this.syncMusic();
         };
         current.onerror=()=>{

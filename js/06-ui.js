@@ -829,6 +829,7 @@ function appIdentidad(){if(S.phone.bat<=0){phoneDeadScreen();return}
     +docs.map(([icon,title,issued,where])=>`<div class="id-document"><span class="id-document-icon">${icon}</span><div><strong>${title}</strong><small>${issued?'Disponible en tu expediente':where}</small></div><span class="id-document-status ${issued?'issued':''}">${issued?'Vigente':'Pendiente'}</span></div>`).join('')
     +`<div class="id-section-title">Formación</div><div class="id-document"><span class="id-document-icon">🎓</span><div><strong>${esc(lvN)}</strong><small>Consulta tu CV y cursos en Educación.</small></div></div>`;
   show({n:'Identidad',phone:1,o:()=>[
+    ['✏️ Cambiar mi nombre',()=>{const raw=typeof prompt==='function'?prompt('Escribe tu nombre personalizado:',S.playerName||'Alex'):'';const clean=String(raw||'').trim().slice(0,24);if(clean){S.playerName=clean;save();toast(`🏷️ Nombre actualizado a «${clean}».`);appIdentidad()}return ''}],
     ['🗺️ Ver oficinas en el mapa',()=>{menu('map');return ''}],
     ['🎓 Abrir CV y cursos',()=>{eduDlg(false);return ''}]
   ]},'Documentos del personaje',html)}
@@ -1117,7 +1118,7 @@ const PHONE_APP_STORE_CATALOG=[
 ];
 function ensureInstalledApps(){
   if(!S.phone)S.phone={bat:88,data:120,plan:'prepago',planExp:0,sound:1};
-  const base=typeof DEFAULT_PHONE_APPS!=='undefined'?DEFAULT_PHONE_APPS:['id','msg','map','hoy','perfil','appstore','cfg'];
+  const base=typeof DEFAULT_PHONE_APPS!=='undefined'?DEFAULT_PHONE_APPS:['id','msg','map','hoy','perfil','mp','appstore','cfg'];
   if(!Array.isArray(S.phone.installedApps)||!S.phone.installedApps.length)S.phone.installedApps=[...base];
   base.forEach(a=>{if(!S.phone.installedApps.includes(a))S.phone.installedApps.push(a)});
   return S.phone.installedApps;
@@ -1141,7 +1142,7 @@ function installPhoneApp(id){
   return `✅ ${app.icon} ${app.name} descargada e instalada (${wifi?'WiFi gratis':app.mb+' MB'}).`;
 }
 function uninstallPhoneApp(id){
-  const base=typeof DEFAULT_PHONE_APPS!=='undefined'?DEFAULT_PHONE_APPS:['id','msg','map','hoy','perfil','appstore','cfg'];
+  const base=typeof DEFAULT_PHONE_APPS!=='undefined'?DEFAULT_PHONE_APPS:['id','msg','map','hoy','perfil','mp','appstore','cfg'];
   if(base.includes(id))return '🔒 Las aplicaciones básicas del sistema no se pueden desinstalar.';
   const installed=ensureInstalledApps(),idx=installed.indexOf(id);
   if(idx<0)return 'Esa aplicación no está instalada.';
@@ -1483,9 +1484,10 @@ function charCreatorDlg(view){
       ]
     :page==='appearance'
       ?[
+        [`✏️ Escribir nombre: ${nm}`,()=>{const raw=typeof prompt==='function'?prompt('Escribe el nombre de tu personaje:',nm):'';const clean=String(raw||'').trim().slice(0,24);if(clean)S.playerName=clean;charCreatorDlg('appearance');return ''}],
+        [`🏷️ Nombre sugerido: ${nm} · Otro`,()=>{const idx=namePool.indexOf(nm);S.playerName=namePool[(idx+1)%namePool.length];charCreatorDlg('appearance');return ''}],
         [`${g==='female'?'♀️':'♂️'} Género: ${gN} · Cambiar`,()=>{setCreatorGender(g==='male'?'female':'male');charCreatorDlg('appearance');return ''}],
         [`🔄 Girar vista (${pvLabel})`,()=>cyclePreviewView('appearance')],
-        [`🏷️ Nombre: ${nm} · Cambiar`,()=>{const idx=namePool.indexOf(nm);S.playerName=namePool[(idx+1)%namePool.length];charCreatorDlg('appearance');return ''}],
         [`🎨 Piel: ${skN} · Cambiar`,()=>{lk.sk=cyc(CREATOR_SKINS,lk.sk||'#c68642');applyPlayerLook();charCreatorDlg('appearance');return ''}],
         [`🌀 Textura pelo: ${htN} · Cambiar`,()=>{lk.hairType=cyc(typeof HAIR_TYPES!=='undefined'?HAIR_TYPES:[['liso','Liso'],['rizo','Rizo / Ondulado'],['crespo','Crespo / Afro']],htVal);applyPlayerLook();charCreatorDlg('appearance');return ''}],
         [`💇 Peinado: ${hsN} · Cambiar`,()=>{lk.hs=cyc(HAIR_STYLES,lk.hs||'short');if(typeof HAIR_STYLE_META!=='undefined'&&HAIR_STYLE_META[lk.hs]&&HAIR_STYLE_META[lk.hs].type)lk.hairType=HAIR_STYLE_META[lk.hs].type;if(typeof syncHairGroomFromLook==='function')syncHairGroomFromLook(lk);applyPlayerLook();charCreatorDlg('appearance');return ''}],
@@ -1499,6 +1501,7 @@ function charCreatorDlg(view){
         ['← Volver al creador',()=>{charCreatorDlg();return ''}]
       ]
       :[
+        [`✏️ Nombre: ${nm} · Escribir`,()=>{const raw=typeof prompt==='function'?prompt('Escribe el nombre de tu personaje:',nm):'';const clean=String(raw||'').trim().slice(0,24);if(clean)S.playerName=clean;charCreatorDlg('home');return ''}],
         [`🎭 Género y Presets (${gN})`,()=>{charCreatorDlg('presets');return ''}],
         ['🧍 Personalizar Apariencia',()=>{charCreatorDlg('appearance');return ''}],
         [`🌴 Origen y habilidades (${bg.name})`,()=>{charCreatorDlg('origin');return ''}],
@@ -1531,9 +1534,10 @@ function startSettings(){
 function startScreen(){
   const hasSave=!!S.intro;
   const body=hasSave?`ISLA CERO · República de Cero, 2041\nPartida guardada: ${S.playerName||'Alex'} · Día ${S.d} (${dayN()}) · Cap. ${S.ch} · ${formatPCAmount(S.m)} (unidad ficticia)`:'ISLA CERO · República de Cero, 2041\nLlegas a Barrio Sur sin trabajo, sin cuarto y con PC$20,000 de deuda ficticia. Crea tu personaje o configura el juego antes de empezar.';
-  const html=`<div class="ph-home" style="text-align:center"><div style="font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:#fde68a;font-weight:900">República de Cero · Año 2041 · v3.9</div><div style="font-size:26px;font-weight:900;color:#fff;margin:2px 0 4px">🌴 ISLA CERO</div><div style="font-size:12px;color:#cbd5e1">${hasSave?`Partida de <b>${esc(S.playerName||'Alex')}</b> · Día ${S.d} (${dayN()}) · Cap. ${S.ch} · 💵 ${formatPCAmount(S.m)}`:'Sátira caribeña inspirada en RD · gentilicio ceroño/a · moneda ficticia PC$ · 10 distritos'}</div></div>`;
+  const html=`<div class="ph-home" style="text-align:center"><div style="font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:#fde68a;font-weight:900">República de Cero · Año 2041 · v4.0</div><div style="font-size:26px;font-weight:900;color:#fff;margin:2px 0 4px">🌴 ISLA CERO</div><div style="font-size:12px;color:#cbd5e1">${hasSave?`Partida de <b>${esc(S.playerName||'Alex')}</b> · Día ${S.d} (${dayN()}) · Cap. ${S.ch} · 💵 ${formatPCAmount(S.m)}`:'Sátira caribeña inspirada en RD · gentilicio ceroño/a · moneda ficticia PC$ · 10 distritos'}</div></div>`;
   show({n:'🌴 ISLA CERO — Menú Principal',o:()=>[
     ...(hasSave?[['▶️ Continuar partida',()=>{closeDlg();return ''}]]:[]),
+    ...(hasSave&&typeof MP_LOCAL!=='undefined'?[['👥 Multijugador Wi-Fi / P2P',()=>{MP_LOCAL.openApp();return ''}]]:[]),
     ['⚡ Nueva partida rápida',()=>{startQuickGame();return ''}],
     ['🧑‍🎨 Nueva partida · Crear personaje',()=>{resetForNewGame();charCreatorDlg();return ''}],
     ['⚙️ Ajustes',()=>{startSettings();return ''}],
