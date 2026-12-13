@@ -809,9 +809,12 @@ function dataPackDlg(place,fromPhone,notice=''){
     +DATA_PACKS.map(pk=>`<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--bd)"><span><b>${pk.n}</b> · ${pk.mb} MB (${pk.days}d)</span><strong>$${pk.price}</strong></div>`).join('')+`</div>`;
   show({n:`📡 Datos Móviles · ${place||'CERO-NET'}`,phone:fromPhone?1:0,o:buildOps},body,html)}
 function phoneDeadScreen(){
-  const body='🪫 Batería del CERO-TEL agotada (0%).\nLas aplicaciones están bloqueadas hasta que recargues el dispositivo.\n\nPuedes:\n• Recargarlo gratis en tu vivienda (si hay luz)\n• Cargar por $2 en Colmado de Rosa, Café Cristal o Hotel Sol Dorado\n• Usar un Cargador Portátil (Powerbank) desde tu inventario';
-  const html=`<div class="card" style="text-align:center;border-color:var(--bad)"><div style="font-size:36px">🪫</div><h4 style="justify-content:center;color:var(--bad)">Batería Agotada (0%)</h4><p style="margin:4px 0;color:var(--mut)">Recarga tu CERO-TEL en casa, un local ($2) o con un Powerbank. Puedes seguir caminando e interactuando normalmente.</p></div>`;
-  const o={n:'🪫 CERO-TEL Descargado',phone:1,o:()=>S.inv.includes('powerbank')?[['🔋 Usar Cargador Portátil (Powerbank +65%)',()=>{const i=S.inv.indexOf('powerbank');if(i>=0){S.inv.splice(i,1);S.phone.bat=65;toast('🔋 CERO-TEL encendido (65%).');menu('home')}return ''}]]:[]};
+  const body='🪫 Batería del CERO-TEL agotada (0%).\nLas aplicaciones del móvil están bloqueadas hasta que recargues el dispositivo (puedes seguir accediendo a los Ajustes del juego).\n\nPuedes:\n• Recargarlo gratis en tu vivienda (si hay luz)\n• Cargar por $2 en Colmado de Rosa, Café Cristal o Hotel Sol Dorado\n• Usar un Cargador Portátil (Powerbank) desde tu inventario';
+  const html=`<div class="card" style="text-align:center;border-color:var(--bad)"><div style="font-size:36px">🪫</div><h4 style="justify-content:center;color:var(--bad)">Batería Agotada (0%)</h4><p style="margin:4px 0;color:var(--mut)">Recarga tu CERO-TEL en casa, un local ($2) o con un Powerbank. Los ajustes generales del juego siguen disponibles.</p></div>`;
+  const o={n:'🪫 CERO-TEL Descargado',phone:1,o:()=>[
+    ...(S.inv.includes('powerbank')?[['🔋 Usar Cargador Portátil (Powerbank +65%)',()=>{const i=S.inv.indexOf('powerbank');if(i>=0){S.inv.splice(i,1);S.phone.bat=65;toast('🔋 CERO-TEL encendido (65%).');menu('home')}return ''}]]:[]),
+    ['⚙️ Ajustes del juego (Gráficos, Audio, Controles)',()=>{appAjustes(true);return ''}]
+  ]};
   show(o,body,html)}
 function appIdentidad(){if(S.phone.bat<=0){phoneDeadScreen();return}
   const name=esc(S.playerName||'Alex'),lvN=typeof EDU!=='undefined'?EDU.lvlName():(['Sin título','Bachillerato','Técnico Universitario'][S.edu.lvl||0]);
@@ -1097,25 +1100,97 @@ function gfxDlg(fromStart,returnToSettings){
     ['🔊 Activar y Probar Sonido (Audio 3D)',()=>{S.phone.sound=1;if(typeof AUDIO!=='undefined'){AUDIO.unlock();AUDIO.setVolume('master',Math.max(0.75,AUDIO.cfg().master||0.8));AUDIO.play('mission_done');AUDIO.playNpcVoice('Doña Rosa','greet')}toast('🔊 Sonido activado y probado.');gfxDlg(fromStart,returnToSettings);return ''}],
     ['← Volver a Ajustes',()=>{if(fromStart){if(returnToSettings)startSettings();else startScreen()}else appAjustes();return ''}]
   ]},'Configura calidad gráfica, resolución HD, pantalla completa, modo PC/Móvil y sonido.',html)}
-function appAjustes(){if(S.phone.bat<=0){phoneDeadScreen();return}
+const PHONE_APP_STORE_CATALOG=[
+  {id:'bank',icon:'🏦',name:'Banco Cero / Coop',color:'#059669',cat:'Finanzas',mb:8,desc:'Consulta saldos, tarjetas y transferencias bancarias.'},
+  {id:'consorcio',icon:'🏢',name:'Consorcio Cero',color:'#0f766e',cat:'Servicios',mb:6,desc:'Facturas de luz, agua e internet y estado de red.'},
+  {id:'net',icon:'🌐',name:'Cero-Net',color:'#0284c7',cat:'Internet',mb:12,desc:'Noticias, catálogo de ropa online y portal de la isla.'},
+  {id:'eats',icon:'🛵',name:'CeroEats',color:'#e11d48',cat:'Comida',mb:14,desc:'Pide comida a domicilio desde restaurantes y colmados.'},
+  {id:'shop',icon:'📦',name:'CeroShop',color:'#0284c7',cat:'Compras',mb:15,desc:'Compra electrodomésticos, herramientas y artículos online.'},
+  {id:'recipes',icon:'📖',name:'Recetas',color:'#f59e0b',cat:'Hogar',mb:7,desc:'Planos de cocina criolla y fabricación doméstica.'},
+  {id:'agenda',icon:'📅',name:'Agenda',color:'#0d9488',cat:'Productividad',mb:5,desc:'Turnos, vencimientos de alquiler y recordatorios.'},
+  {id:'infra',icon:'🏛️',name:'Servicios',color:'#0284c7',cat:'Servicios',mb:9,desc:'Reportes ciudadanos, crisis de agua/luz y servicios.'},
+  {id:'loans',icon:'💳',name:'Préstamos',color:'#b45309',cat:'Finanzas',mb:8,desc:'Créditos bancarios, historial y cuotas activas.'},
+  {id:'miCamino',icon:'🌿',name:'Mi Camino',color:'#0d9488',cat:'Progreso',mb:10,desc:'Seguimiento de metas personales y estilo de vida.'},
+  {id:'animalia',icon:'🐾',name:'Animalia',color:'#d97706',cat:'Mascotas',mb:11,desc:'Adopción, cuidado y seguimiento de mascotas.'},
+  {id:'gente',icon:'🤝',name:'Facciones',color:'#db2777',cat:'Social',mb:9,desc:'Relaciones con vecinos, aliados y reputación en la isla.'},
+  {id:'radio',icon:'📻',name:'Radio FM',color:'#9333ea',cat:'Entretenimiento',mb:10,desc:'Emisoras caribeñas y música en streaming.'}
+];
+function ensureInstalledApps(){
+  if(!S.phone)S.phone={bat:88,data:120,plan:'prepago',planExp:0,sound:1};
+  const base=typeof DEFAULT_PHONE_APPS!=='undefined'?DEFAULT_PHONE_APPS:['id','msg','map','hoy','perfil','appstore','cfg'];
+  if(!Array.isArray(S.phone.installedApps)||!S.phone.installedApps.length)S.phone.installedApps=[...base];
+  base.forEach(a=>{if(!S.phone.installedApps.includes(a))S.phone.installedApps.push(a)});
+  return S.phone.installedApps;
+}
+function isAppInstalled(id){return ensureInstalledApps().includes(id)}
+function hasFreeHomeWifi(){
+  const hid=typeof activeHomeLocationId==='function'?activeHomeLocationId():'';
+  if(!hid)return false;
+  if(hid==='apto_ciudad')return true;
+  return !!(S.util&&(S.util.fibra||S.util.net==='legal'));
+}
+function installPhoneApp(id){
+  if(S.phone.bat<=0)return '🪫 Batería agotada: recarga tu CERO-TEL para descargar aplicaciones.';
+  const app=PHONE_APP_STORE_CATALOG.find(a=>a.id===id);
+  if(!app)return 'Aplicación no encontrada en Cero App Store.';
+  const installed=ensureInstalledApps();
+  if(installed.includes(id))return `✅ ${app.name} ya está instalada.`;
+  const wifi=hasFreeHomeWifi();
+  if(!wifi&&typeof useData==='function'&&!useData(app.mb))return `📵 Necesitas ${app.mb} MB de datos móviles (tienes ${Math.round(S.phone.data||0)} MB) o WiFi en casa para descargar ${app.name}.`;
+  installed.push(id);
+  return `✅ ${app.icon} ${app.name} descargada e instalada (${wifi?'WiFi gratis':app.mb+' MB'}).`;
+}
+function uninstallPhoneApp(id){
+  const base=typeof DEFAULT_PHONE_APPS!=='undefined'?DEFAULT_PHONE_APPS:['id','msg','map','hoy','perfil','appstore','cfg'];
+  if(base.includes(id))return '🔒 Las aplicaciones básicas del sistema no se pueden desinstalar.';
+  const installed=ensureInstalledApps(),idx=installed.indexOf(id);
+  if(idx<0)return 'Esa aplicación no está instalada.';
+  installed.splice(idx,1);
+  const app=PHONE_APP_STORE_CATALOG.find(a=>a.id===id);
+  return `🗑️ Desinstalaste ${app?app.name:id}. Puedes volver a descargarla gratis desde Cero App Store.`;
+}
+function appStoreDlg(catFilter){
+  if(S.phone.bat<=0){phoneDeadScreen();return}
+  const cat=catFilter||'Todas',installed=ensureInstalledApps(),wifi=hasFreeHomeWifi();
+  const cats=['Todas',...new Set(PHONE_APP_STORE_CATALOG.map(a=>a.cat))];
+  const visible=PHONE_APP_STORE_CATALOG.filter(a=>cat==='Todas'||a.cat===cat);
+  const body=`🛍️ CERO APP STORE\nApps instaladas: ${installed.length}/${PHONE_APP_STORE_CATALOG.length+(typeof DEFAULT_PHONE_APPS!=='undefined'?DEFAULT_PHONE_APPS.length:7)} · Conexión: ${wifi?'WiFi Hogar (0 MB)':Math.round(S.phone.data||0)+' MB disponibles'}`;
+  const html=`<div class="card"><h4><span>🛍️ Cero App Store</span><span>${wifi?'📶 WiFi':`📡 ${Math.round(S.phone.data||0)} MB`}</span></h4><p style="font-size:11px;color:var(--mut);margin:4px 0 8px">Descarga las apps que necesites para tu vida en Isla Cero. Las básicas vienen preinstaladas.</p>`
+    +visible.map(a=>{const has=installed.includes(a.id);return `<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--bd);gap:8px"><div><strong>${a.icon} ${esc(a.name)}</strong> <small style="color:var(--mut)">(${esc(a.cat)} · ${a.mb} MB)</small><div style="font-size:11px;color:var(--mut)">${esc(a.desc)}</div></div><span style="font-size:11px;font-weight:700;color:${has?'#34d399':'#38bdf8'}">${has?'✅ Instalada':'⬇️ '+a.mb+' MB'}</span></div>`}).join('')
+    +`</div>`;
+  show({n:'🛍️ Cero App Store',phone:1,o:()=>[
+    ...visible.map(a=>installed.includes(a.id)
+      ?[`▶ Abrir ${a.icon} ${a.name}`,()=>{openApp(a.id);return ''}]
+      :[`⬇️ Descargar ${a.icon} ${a.name} (${wifi?'WiFi':a.mb+' MB'})`,()=>{toast(installPhoneApp(a.id));appStoreDlg(cat);return ''}]),
+    ...visible.filter(a=>installed.includes(a.id)).slice(0,4).map(a=>[`🗑️ Desinstalar ${a.name}`,()=>{toast(uninstallPhoneApp(a.id));appStoreDlg(cat);return ''}]),
+    ...cats.filter(c=>c!==cat).map(c=>[`📂 Categoría: ${c}`,()=>{appStoreDlg(c);return ''}]),
+    ['← Pantalla de Inicio',()=>{menu('home');return ''}]
+  ]},body,html);
+}
+function appAjustes(allowDead){
+  const isDead=S.phone.bat<=0;
   const isLight=document.documentElement&&document.documentElement.getAttribute('data-theme')==='light';
   const bSt=phoneBatState();
-  const body=`CONFIGURACIÓN CERO-TEL\n• Batería: ${Math.round(S.phone.bat||0)}% (estado: ${bSt})\n• Datos móviles: ${Math.round(S.phone.data||0)} MB · Plan: ${S.phone.plan||'prepago'}\n• Sonidos: ${S.phone.sound?'Activados':'Silencio'}\n• Tema del juego: ${isLight?'Claro':'Oscuro'}`;
-  const html=`<div class="card"><h4><span>⚙️ Dispositivo CERO-TEL</span><span>🔋 ${Math.round(S.phone.bat||0)}% (${bSt})</span></h4><div class="mbar"><span style="width:${clamp(S.phone.bat||0,2,100)}%;background:${S.phone.bat<15?'#f43f5e':S.phone.bat<30?'#f59e0b':'#34d399'}"></span></div><div style="margin-top:6px">📡 Datos: <b>${Math.round(S.phone.data||0)} MB</b> (${esc(S.phone.plan||'prepago')}) · 🔊 Sonido: <b>${S.phone.sound?'ON':'OFF'}</b></div></div>`;
-  show({n:'⚙️ Configuración · CERO-TEL',phone:1,o:()=>[
+  const body=isDead
+    ?`AJUSTES DEL JUEGO (Móvil descargado 0%)\n• Gráficos, audio, controles y tema siguen disponibles siempre.\n• Las opciones de red/datos del móvil se desbloquean al recargar el CERO-TEL.`
+    :`CONFIGURACIÓN CERO-TEL\n• Batería: ${Math.round(S.phone.bat||0)}% (estado: ${bSt})\n• Datos móviles: ${Math.round(S.phone.data||0)} MB · Plan: ${S.phone.plan||'prepago'}\n• Sonidos: ${S.phone.sound?'Activados':'Silencio'}\n• Tema del juego: ${isLight?'Claro':'Oscuro'}`;
+  const html=`<div class="card"><h4><span>⚙️ ${isDead?'Ajustes del Juego':'Dispositivo CERO-TEL'}</span><span>🔋 ${Math.round(S.phone.bat||0)}% (${bSt})</span></h4><div class="mbar"><span style="width:${clamp(S.phone.bat||0,2,100)}%;background:${S.phone.bat<15?'#f43f5e':S.phone.bat<30?'#f59e0b':'#34d399'}"></span></div><div style="margin-top:6px">${isDead?'🪫 Teléfono apagado · Ajustes generales activos':`📡 Datos: <b>${Math.round(S.phone.data||0)} MB</b> (${esc(S.phone.plan||'prepago')})`} · 🔊 Sonido: <b>${S.phone.sound?'ON':'OFF'}</b></div></div>`;
+  show({n:isDead?'⚙️ Ajustes del Juego':'⚙️ Configuración · CERO-TEL',phone:1,o:()=>[
     ...(typeof AUDIO!=='undefined'?[['🎚️ Mezclador de Audio, Ambiente y Radio',()=>{AUDIO.openAudioCfgDlg();return ''}]]:[]),
     ['🖥️ Calidad Gráfica, Pantalla Completa y Modo PC/Móvil',()=>{gfxDlg(false);return ''}],
-    [S.phone.sound?'🔇 Silenciar notificaciones':'🔊 Activar notificaciones',()=>{S.phone.sound=S.phone.sound?0:1;appAjustes();return ''}],
-    [isLight?'🌙 Tema del juego: oscuro':'☀️ Tema del juego: claro',()=>{setTheme(isLight?'dark':'light');appAjustes();return ''}],
-    ['📡 Comprar Paquete de Datos',()=>{dataPackDlg('CERO-TEL',true);return ''}],
-    ['❓ Ver controles y combate',()=>{show({n:'🎮 Controles · ISLA CERO',o:()=>[['← Volver a Ajustes',()=>{appAjustes();return ''}]]},'A PIE:\n• WASD / Flechas / Joystick: Moverse\n• Shift / Correr: Correr más rápido\n• E / Enter / Botón Acción: Hablar, entrar, subir escaleras\n• F: Golpe rápido (combate) · G: Golpe fuerte · V: Bloqueo · C: Esquiva\n• M / 📱: Abrir o cerrar el Teléfono\n• Esc: Cerrar menú\n\nEN VEHÍCULO:\n• K / 🔑: Encender/apagar motor (en Neutro)\n• R / ▲ y Q / ▼: Subir/bajar marcha\n• W/S o Acelerar/Frenar · A/D o ◀ ▶ girar\n• E / Bajar: Bajarse (frena primero)');return ''}],
+    [S.phone.sound?'🔇 Silenciar notificaciones':'🔊 Activar notificaciones',()=>{S.phone.sound=S.phone.sound?0:1;appAjustes(allowDead);return ''}],
+    [isLight?'🌙 Tema del juego: oscuro':'☀️ Tema del juego: claro',()=>{setTheme(isLight?'dark':'light');appAjustes(allowDead);return ''}],
+    ...(!isDead?[['📡 Comprar Paquete de Datos',()=>{dataPackDlg('CERO-TEL',true);return ''}]]:[]),
+    ['❓ Ver controles y combate',()=>{show({n:'🎮 Controles · ISLA CERO',o:()=>[['← Volver a Ajustes',()=>{appAjustes(allowDead);return ''}]]},'A PIE:\n• WASD / Flechas / Joystick: Moverse\n• Shift / Correr: Correr más rápido\n• E / Enter / Botón Acción: Hablar, entrar, subir escaleras\n• F: Golpe rápido (combate) · G: Golpe fuerte · V: Bloqueo · C: Esquiva\n• M / 📱: Abrir o cerrar el Teléfono\n• Esc: Cerrar menú\n\nEN VEHÍCULO:\n• K / 🔑: Encender/apagar motor (en Neutro)\n• R / ▲ y Q / ▼: Subir/bajar marcha\n• W/S o Acelerar/Frenar · A/D o ◀ ▶ girar\n• E / Bajar: Bajarse (frena primero)');return ''}],
     ['Borrar partida y reiniciar',()=>{S=JSON.parse(JSON.stringify(D0));save();location.reload();return ''}],
-    ['← Pantalla de Inicio',()=>{menu('home');return ''}]
+    [isDead?'← Volver (Batería 0%)':'← Pantalla de Inicio',()=>{if(isDead)phoneDeadScreen();else menu('home');return ''}]
   ]},body,html)}
 function rememberPhoneApp(id){const tile=Array.from(document.querySelectorAll('.app-ic')).find(el=>el.dataset.app===id),old=phoneRecentApps.find(app=>app.id===id);let app=old;if(tile){const icon=tile.querySelector('i'),label=tile.querySelector('.app-label');app={id:id,icon:icon?icon.textContent:'◉',label:label?label.textContent:id,color:icon?icon.style.background:'#334155'}}if(app)phoneRecentApps=[app,...phoneRecentApps.filter(item=>item.id!==id)].slice(0,6)}
-function openApp(id){if(S.phone.bat<=0){phoneDeadScreen();return}if(drainBat(1)<=0){phoneDeadScreen();return}
+function openApp(id){if(id==='cfg')return appAjustes(true);if(S.phone.bat<=0){phoneDeadScreen();return}if(drainBat(1)<=0){phoneDeadScreen();return}
+  if(id!=='inv'&&id!=='appstore'&&!isAppInstalled(id)){const meta=PHONE_APP_STORE_CATALOG.find(a=>a.id===id);toast(`🛍️ Descarga «${meta?meta.name:id}» primero en Cero App Store.`);return appStoreDlg()}
   const previous=capturePhoneView(),fromPhone=!!(cur&&cur.phone);if(id!=='net')phoneInternetCache.clear();if(previous)phoneHistory.push(previous);rememberPhoneApp(id);if(fromPhone)phoneFlowDepth++;
   try{
+    if(id==='appstore')return appStoreDlg();
     if(id==='id')return appIdentidad();
     if(id==='bank')return appBanco();
     if(id==='consorcio')return appConsorcio();
@@ -1135,7 +1210,6 @@ function openApp(id){if(S.phone.bat<=0){phoneDeadScreen();return}if(drainBat(1)<
     if(id==='animalia')return typeof ANIMALIA!=='undefined'?ANIMALIA.openApp('pets'):menu('home');
     if(id==='loans')return typeof PHYS!=='undefined'?PHYS.openLoansDlg():menu('home');
     if(id==='infra')return typeof INFO_GOV!=='undefined'?INFO_GOV.openCitizenServicesApp():typeof INFRA!=='undefined'?INFRA.openInfraApp('resumen'):menu('home');
-    if(id==='cfg')return appAjustes();
     return menu('home')
   }finally{if(fromPhone)phoneFlowDepth--}}
 const PHONE_MAP_PLACES=[
@@ -1151,8 +1225,10 @@ const PHONE_MAP_PLACES=[
   {id:'taller',icon:'🔧',cat:'trabajo',desc:'Taller mecánico'},
   {id:'puerto',icon:'⚓',cat:'trabajo',desc:'Almacén y zona portuaria'},
   {id:'planta',icon:'⚡',cat:'trabajo',desc:'Agua y electricidad'},
-  {id:'gas1',icon:'⛽',cat:'transporte',desc:'Combustible en el Puerto'},
-  {id:'gas2',icon:'⛽',cat:'transporte',desc:'Combustible en Distrito Central'}
+  {id:'gas1',icon:'⛽',cat:'transporte',desc:'Gasolinera exterior en el Puerto'},
+  {id:'gas2',icon:'⛽',cat:'transporte',desc:'Gasolinera exterior en Distrito Central'},
+  {id:'glp1',icon:'🔥',cat:'transporte',desc:'Planta de Gas GLP (tanques de estufa y autos GLP · Puerto)'},
+  {id:'glp2',icon:'🔥',cat:'transporte',desc:'Envasadora Caribe-Gas GLP (Distrito Central)'}
 ];
 let phoneMapCategory='cerca';
 function phoneMapPlace(id){const info=PHONE_MAP_PLACES.find(p=>p.id===id)||{id,icon:'📍',cat:'otros',desc:'Lugar de Isla Cero'},b=typeof B!=='undefined'&&B.find(x=>x.int&&x.int.id===id);return b?{...info,n:b.n,x:b.x,z:b.z,d:Math.round(Math.hypot(pl.x-b.x,pl.z-b.z))}:null}
@@ -1458,13 +1534,18 @@ function menu(tab){if(S.phone&&S.phone.bat<=0&&tab!=='force'){phoneDeadScreen();
     phTab='home';phoneHistory=[];phoneInternetCache.clear();if(!cur||!cur.phone){if(drainBat(.5)<=0){phoneDeadScreen();return}}
     const unr=S.msgs.filter(m=>m.u).length;
     const badSec=Object.values(S.sectors||{}).filter(s=>s.st!=='normal').length;
-    const apps=[
+    const installed=ensureInstalledApps();
+    const availStore=PHONE_APP_STORE_CATALOG.filter(a=>!installed.includes(a.id)).length;
+    const allApps=[
       ['id','🪪','Identidad','#2563eb',(!S.idDoc||!S.lic)?'!':''],
+      ['msg','💬','Mensajes','#7c3aed',unr?String(unr):''],
+      ['map','🗺️','Mapa','#d97706',''],
+      ['hoy','📋','Diario','#475569',''],
+      ['perfil','🧬','Mi Perfil','#0d9488',''],
+      ['appstore','🛍️','App Store','#0ea5e9',availStore?String(availStore):''],
       ['bank','🏦','Banco','#059669',''],
       ['consorcio','🏢','Consorcio','#0f766e',S.bill>0?'!':''],
       ['net','🌐','Internet','#0284c7',badSec?String(badSec):''],
-      ['msg','💬','Mensajes','#7c3aed',unr?String(unr):''],
-      ['map','🗺️','Mapa','#d97706',''],
       ['eats','🛵','CeroEats','#e11d48',''],
       ['shop','📦','CeroShop','#0284c7',''],
       ['recipes','📖','Recetas','#f59e0b',typeof knownCraftRecipes==='function'&&knownCraftRecipes().length?String(knownCraftRecipes().length):''],
@@ -1473,12 +1554,11 @@ function menu(tab){if(S.phone&&S.phone.bat<=0&&tab!=='force'){phoneDeadScreen();
       ['loans','💳','Préstamos','#b45309',typeof PHYS!=='undefined'&&PHYS.totalDebt()>0?'!':''],
       ['miCamino','🌿','Mi Camino','#0d9488',''],
       ['animalia','🐾','Animalia','#d97706',typeof ANIMALIA!=='undefined'?ANIMALIA.badgeCount():''],
-      ['hoy','📋','Diario','#475569',''],
-      ['perfil','🧬','Mi Perfil','#0d9488',''],
       ['gente','🤝','Facciones','#db2777',''],
       ['radio','📻','Radio','#9333ea',''],
       ['cfg','⚙️','Ajustes','#334155',S.phone.bat<20?'!':'']
     ];
+    const apps=allApps.filter(([id])=>installed.includes(id));
     const hour=Math.floor(S.t/60),minute=Math.floor(S.t%60);
     const html=`<div class="ph-home"><div class="ph-wallpaper"><div class="ph-greeting">ISLA CERO <span>· CERO-TEL</span></div><div class="ph-time">${String(hour).padStart(2,'0')}:${String(minute).padStart(2,'0')}</div><div class="ph-date">${dayN()} · Día ${S.d}</div><div class="ph-widget"><span>✦ Tu día en la isla</span><strong>${S.task?esc(S.task.t):unr?`${unr} mensaje${unr===1?'':'s'} sin leer`:'Explora la ciudad a tu ritmo'}</strong><small>${S.task?'Encargo activo':unr?'Abre Mensajes para leerlos':`${Math.round(S.phone.bat)}% batería · ${Math.round(S.phone.data)} MB disponibles`}</small></div></div><div class="ph-apps-title">Aplicaciones</div><div class="app-grid">`
       +apps.map(([id,ic,lb,col,bdg])=>`<button class="app-ic" type="button" data-app="${id}" onclick="openApp('${id}')" aria-label="${esc(lb)}"><span class="app-icon"><i style="background:${col}">${ic}</i>${bdg?`<span class="app-bdg">${esc(bdg)}</span>`:''}</span><span class="app-label">${esc(lb)}</span></button>`).join('')

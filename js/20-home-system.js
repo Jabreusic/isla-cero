@@ -44,6 +44,8 @@ const HOME_CATALOG={
   cafetera:{id:'cafetera',n:'Cafetera Espresso',cat:'cocina',price:65,w:1,d:1,powerW:650,store:'electro',needsPower:1,desc:'Prepara café cargado en casa (+28 energía) · 650W'},
   congelador:{id:'congelador',n:'Congelador Doméstico',cat:'cocina',price:260,w:2,d:2,powerW:340,store:'electro',needsPower:1,cap:12,desc:'Amplía conservación de alimentos (+12 cap) · 340W'},
   purificador:{id:'purificador',n:'Purificador de Agua',cat:'cocina',price:125,w:1,d:1,powerW:0,store:'electro',desc:'Agua limpia en casa: +40 sed, +12 salud y +15 energía'},
+  botellon_3d:{id:'botellon_3d',n:'Dispensador y Botellón 3D (18.9 L)',cat:'cocina',price:24,w:1,d:1,powerW:0,store:'electro',desc:'Botellón de agua potable 3D para beber en casa'},
+  tanque_gas_3d:{id:'tanque_gas_3d',n:'Tanque de Gas GLP 3D (25 lb)',cat:'cocina',price:28,w:1,d:1,powerW:0,store:'ferreteria',desc:'Cilindro GLP 3D para cocinar incluso durante apagones'},
   tostadora:{id:'tostadora',n:'Tostadora Eléctrica',cat:'cocina',price:42,w:1,d:1,powerW:700,store:'electro',needsPower:1,desc:'Desayuno rápido: $2 por +26 hambre'},
 
   // Limpieza
@@ -257,7 +259,7 @@ const HOME={
     const objects=[];
     for(const placed of pr.placed){
       const it=HOME_CATALOG[placed.itemId];if(!it)continue;
-      const kind=it.cat==='clima'?'fan':it.cat==='entretenimiento'?'tv':it.cat==='cocina'?'fridge':it.cat==='mobiliario'?'table':'chest';
+      const kind=placed.itemId==='botellon_3d'?'water_jug':placed.itemId==='tanque_gas_3d'?'gas_cylinder':it.cat==='clima'?'fan':it.cat==='entretenimiento'?'tv':it.cat==='cocina'?'fridge':it.cat==='mobiliario'?'table':'chest';
       const w=Math.min(it.w*.7,1.25),d=Math.min(it.d*.7,1.05);
       const order=it.cat==='cocina'?[zones[0],zones[2],zones[1]]:it.cat==='bano'||it.cat==='limpieza'?[zones[1],zones[0],zones[2]]:[zones[2],zones[0],zones[1]];
       let pos=null;
@@ -271,6 +273,33 @@ const HOME={
       if(!pos)continue;
       const model={k:kind,n:it.n,i:it.desc,x:pos.x,z:pos.z,w,d,h:kind==='fridge'?1.5:kind==='tv'?1:.85,c:it.cat==='clima'?'#8fd3e6':it.cat==='entretenimiento'?'#334155':it.cat==='cocina'?'#d9e8ed':'#a47b64',sol:1,o:()=>[[`▶ Usar ${it.n}`,()=>{const result=this.useAppliance(propId,placed.uid);save();return result.msg}],[`⚙️ Gestionar ${it.n}`,()=>{this.openItemDlg(propId,placed.uid);return ''}]]};
       occupied.push(model);objects.push(model);
+    }
+    const findFreeSpot=(w,d,order)=>{
+      for(const zone of order.filter(Boolean)){
+        for(let z=zone.z+.65;z<zone.z+zone.d-.5;z+=1.0)for(let x=zone.x+.7;x<zone.x+zone.w-.5;x+=1.05){
+          if(occupied.some(o=>Math.abs(o.x-x)<(o.w+w)/2+.12&&Math.abs(o.z-z)<(o.d+d)/2+.12))continue;
+          return{x,z};
+        }
+      }
+      return{x:-2.4,z:-.8};
+    };
+    const bot=S.water&&S.water.containers&&S.water.containers.botellon;
+    if(bot&&bot.placedAt===propId){
+      const bp=findFreeSpot(.55,.55,[zones[0],zones[2],zones[1]]);
+      const bm={k:'water_jug',n:'💧 Botellón de Agua 3D',i:`Botellón de agua potable colocado en casa (${(bot.level||0).toFixed(1)}/${bot.capacity||18.9} L).`,x:bp.x,z:bp.z,w:.55,d:.55,h:1.34,c:'#38bdf8',sol:1,o:()=>[
+        [`💧 Beber agua potable (${(bot.level||0).toFixed(1)}/${bot.capacity||18.9} L)`,()=>drinkHomeBotellon(propId)],
+        ['📦 Recoger Botellón al inventario (para recargar en colmado)',()=>pickUpBotellonFromHome(propId)]
+      ]};
+      occupied.push(bm);objects.push(bm);
+    }
+    const gt=S.gas&&S.gas.tank;
+    if(gt&&gt.placedAt===propId){
+      const gp=findFreeSpot(.52,.52,[zones[2],zones[0],zones[1]]);
+      const gm={k:'gas_cylinder',n:'🔥 Tanque de Gas GLP 3D',i:`Cilindro de gas GLP (25 lb) conectado a tu estufa (${Math.round(gt.level||0)}% gas).`,x:gp.x,z:gp.z,w:.52,d:.52,h:1.06,c:'#ea580c',sol:1,o:()=>[
+        [`🍳 Cocinar con estufa a Gas GLP (${Math.round(gt.level||0)}% gas)`,()=>{craftDlg('cook','cocina');return ''}],
+        ['📦 Desconectar y recoger Tanque de Gas (para recargar en Planta de Gas)',()=>pickUpGasTankFromHome(propId)]
+      ]};
+      occupied.push(gm);objects.push(gm);
     }
     return objects;
   },

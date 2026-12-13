@@ -33,6 +33,8 @@ var OBJ3D={
     tv:{id:'tv',cat:'hogar',n:'Televisor LED 42"',k:'tv',w:1.2,d:0.35,h:0.95,c:'#0f172a',powerW:120,waterL:0,needsNet:0,storageCap:0,price:175,repairCost:35,wearRate:0.4,npcUsable:1},
     radio:{id:'radio',cat:'hogar',n:'Radio Caribeño',k:'speaker',w:0.45,d:0.3,h:0.35,c:'#dc2626',powerW:25,waterL:0,needsNet:0,storageCap:0,price:28,repairCost:8,wearRate:0.3,npcUsable:1},
     cafetera:{id:'cafetera',cat:'hogar',n:'Cafetera Eléctrica',k:'stove',w:0.35,d:0.35,h:0.4,c:'#1e293b',powerW:600,waterL:1,needsNet:0,storageCap:0,price:40,repairCost:12,wearRate:0.5,npcUsable:1},
+    botellon_3d:{id:'botellon_3d',cat:'hogar',n:'Botellón de Agua 3D (18.9L)',k:'water_jug',w:0.55,d:0.55,h:1.34,c:'#38bdf8',powerW:0,waterL:0,needsNet:0,storageCap:19,price:24,repairCost:6,wearRate:0.1,npcUsable:1},
+    tanque_gas_3d:{id:'tanque_gas_3d',cat:'hogar',n:'Tanque de Gas GLP 3D (25 lb)',k:'gas_cylinder',w:0.52,d:0.52,h:1.06,c:'#ea580c',powerW:0,waterL:0,needsNet:0,storageCap:100,price:28,repairCost:8,wearRate:0.1,npcUsable:0},
 
     // --- BAÑO ---
     inodoro:{id:'inodoro',cat:'bano',n:'Inodoro Sanitario',k:'toilet',w:0.6,d:0.75,h:0.85,c:'#f8fafc',powerW:0,waterL:6,needsNet:0,storageCap:0,price:75,repairCost:18,wearRate:0.3,npcUsable:1},

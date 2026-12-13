@@ -3,6 +3,11 @@
 const CO=[],FP=[],ST=[],MOBJ=[],B=[],pl={x:0,z:6,fx:1,mv:0};let sd=7,inBld=null,upFloor=null,retPos=null,fadeA=0;const RN=()=>(sd=sd*16807%2147483647)/2147483647;
 function bld(x,z,w,d,h,col,name,info,o,int,sty,bg){const x0=x-w/2,x1=x+w/2,z0=z-d/2,z1=z+d/2,b={x,z,w,d,h,col,n:name,i:info,o,r:RN(),int:int||null,open:0,sty:sty||'barrio',bg:!!bg};B.push(b);if(bg)return b;const footprint=[x0,z0,x1,z1];footprint.modelOwner=b;b._footprintRect=footprint;FP.push(footprint);
 if(!int){const r=[x0,z0,x1,z1];r.modelOwner=b;b._collisionRect=r;CO.push(r);return b}
+if(int.openAir){
+  b.openAir=true;b.open=1;b._wallCollisionRects=[];b._wallEntrySide='open';
+  if(int.st)int.st.forEach(s=>{s.b=b;s.outdoor=1;if(s.sol){const r=[s.x-s.w/2,s.z-s.d/2,s.x+s.w/2,s.z+s.d/2];r.modelOwner=s;s._collisionRect=r;CO.push(r);MOBJ.push(s)}if(s.o)ST.push(s)});
+  return b;
+}
 const t=.28,side=['north','south','east','west'].includes(int.entrySide)?int.entrySide:'north',
 dw=Math.max(.5,Math.min(int.dw||1.9,(side==='north'||side==='south'?w:d)-2*t));
 int.entrySide=side;
@@ -18,7 +23,7 @@ if(int.st)int.st.forEach(s=>{s.b=b;if(s.sol){const r=[s.x-s.w/2,s.z-s.d/2,s.x+s.
 function bldAt(x,z,pad=0){for(const b of B){if(!b.int)continue;if(x>b.x-b.w/2-pad&&x<b.x+b.w/2+pad&&z>b.z-b.d/2-pad&&z<b.z+b.d/2+pad)return b}return null}
 let _intBldsCache=null,_intBldsLen=-1;
 function buildingOccludesSegment(x1,z1,x2,z2){
-if(_intBldsLen!==B.length){_intBldsCache=B.filter(b=>b&&b.int);_intBldsLen=B.length}
+if(_intBldsLen!==B.length){_intBldsCache=B.filter(b=>b&&b.int&&!b.openAir);_intBldsLen=B.length}
 const dx=x2-x1,dz=z2-z1,eps=1e-6,minX=x1<x2?x1:x2,maxX=x1>x2?x1:x2,minZ=z1<z2?z1:z2,maxZ=z1>z2?z1:z2;
 const absDx=dx<0?-dx:dx,absDz=dz<0?-dz:dz;
 for(let i=0;i<_intBldsCache.length;i++){
@@ -223,14 +228,28 @@ bld(26,30,8,5.2,4.2,'#9333ea','Drink La Esquina Caliente','Vida nocturna de Barr
 bld(-15,-102,9,5.5,6.5,'#0f172a','Club Nocturno Neón Cero','Lounge VIP abierto de 19:00 a 04:00 en Distrito Central.',null,{id:'club_vip',fl:'marble',wc:'#1e1b4b',dw:2.4,st:[
 {k:'counter',n:'Barra Neón VIP',seller:'Hostess Luna',i:'Abierto 19:00–04:00. Cócteles VIP, ambiente con aire acondicionado y turno nocturno.',x:-15,z:-103.4,w:4,d:.9,h:1.05,c:'#be185d',sol:1,o:()=>[[`🍸 Cóctel Neón VIP $${p(24)} (+30 energía)`,()=>{const r=buy(24,'e',30,'Cóctel helado bajo luces neón y aire a 19°C.');if(r.startsWith('Cóctel'))S.vices.drunk=Math.min(100,(S.vices.drunk||0)+26);return r}],['💼 Turno Bartender VIP 4h (+$26)',()=>{if(S.e<22)return 'Estás agotado.';S.m+=26;S.e=Math.max(0,S.e-20);S.y=Math.max(0,S.y-8);S.shifts++;H('m',3);adv(240,'work');return 'Turno nocturno en Club Neón Cero completado (+$26).'}]]},
 {k:'speaker',n:'Cabina DJ Neón',i:'Música electrónica y caribeña hasta las 4 AM.',x:-18.4,z:-103,w:1.1,d:.9,h:1.5,c:'#38bdf8',sol:1}]},'ciudad');
-// --- 2 Bombas de Gasolina reales ---
-const gasOpts=()=>[[S.moto?`Llenar gasolina moto $${p(10)} (+60)`:'Necesitas moto para echar gasolina',()=>S.moto?fuelBulk('fuel',10,60):'No tienes moto aún.'],[S.car?`Llenar gasolina carro $${p(16)} (+60)`:'Necesitas carro para echar gasolina',()=>S.car?fuelBulk('fuel2',16,60):'No tienes carro aún.'],...['moto','car'].filter(k=>S[k]).map(k=>[`Diagnóstico rápido de emisores${S.moto&&S.car?` ${k==='car'?'carro':'moto'}`:''} $${p(6)} (+40%)`,()=>fixVeh('tir',6,'Reajustas los emisores y compruebas el campo de levitación.',40,k)]),[`Comprar bidón de gasolina $${p(16)}`,()=>buyItem('bidon')],[`Comprar cuarto de aceite $${p(14)}`,()=>buyItem('aceite')],[`Comprar kit de calibración $${p(18)}`,()=>buyItem('parche')],[`Comprar botiquín $${p(22)}`,()=>buyItem('botiquin')]];
-bld(50,-14,9,5.5,3.8,'#dc2626','Bomba Cero-Oil','Estación de combustible, aceite y calibración de emisores en la entrada del puerto.',null,{id:'gas1',fl:'cement',wc:'#fee2e2',dw:4.2,st:[
-{k:'pump',n:'Surtidor 1 (Cero-Oil)',seller:'Don Nico, bombero',i:'Gasolina, lubricantes y calibración de emisores.',x:47.5,z:-13.2,w:1.1,d:1,h:1.85,c:'#dc2626',sol:1,o:gasOpts},
-{k:'pump',n:'Surtidor 2 (Cero-Oil)',seller:'Don Nico, bombero',i:'Gasolina, aceite y bidones de emergencia.',x:52.5,z:-13.2,w:1.1,d:1,h:1.85,c:'#f59e0b',sol:1,o:gasOpts}]},'puerto');
-bld(32,-88,9,5.5,4,'#0284c7','Estación Sol-Gas','Bomba moderna entre Distrito Central y Costa Dorada.',null,{id:'gas2',fl:'marble',wc:'#e0f2fe',dw:4.2,st:[
-{k:'pump',n:'Surtidor Sol-Gas',seller:'Jairo, bombero',theft:()=>[['🤏 Hurtar botella/tienda rápida (sin vendedor)',()=>stealShop('gas2','licor','Estación Sol-Gas')]],i:'Combustible, calibración de emisores, aceite y tienda rápida.',x:30,z:-87.2,w:1.1,d:1,h:1.85,c:'#0284c7',sol:1,o:()=>gasOpts().concat([['🤏 Hurtar botella/tienda rápida (sigilo)',()=>stealShop('gas2','licor','Estación Sol-Gas')],['🔫 Asaltar caja de Sol-Gas',()=>robShop('gas2','Estación Sol-Gas',80)]])},
-{k:'pump',n:'Emisores y Lubricantes',seller:'Jairo, bombero',i:'Diagnóstico del campo de levitación y aceites sintéticos.',x:34.5,z:-87.2,w:1.1,d:1,h:1.85,c:'#eab308',sol:1,o:gasOpts}]},'ciudad');
+// --- 2 Bombas de Gasolina Exteriores (islas abiertas con bombero despachador) ---
+const gasOpts=(attendant)=>[[S.moto?`⛽ ${attendant||'Bombero'} llena moto $${p(10)} (+60)`:'Necesitas moto para echar gasolina',()=>S.moto?fuelBulk('fuel',10,60):'No tienes moto aún.'],[S.car?`⛽ ${attendant||'Bombero'} llena carro $${p(16)} (+60)`:'Necesitas carro para echar gasolina',()=>S.car?fuelBulk('fuel2',16,60):'No tienes carro aún.'],...['moto','car'].filter(k=>S[k]).map(k=>[`⚡ Diagnóstico rápido de emisores${S.moto&&S.car?` ${k==='car'?'carro':'moto'}`:''} $${p(6)} (+40%)`,()=>fixVeh('tir',6,'Reajustas los emisores y compruebas el campo de levitación.',40,k)]),[`🛢️ Comprar bidón de gasolina $${p(16)}`,()=>buyItem('bidon')],[`🧴 Comprar cuarto de aceite $${p(14)}`,()=>buyItem('aceite')],[`🔧 Comprar kit de calibración $${p(18)}`,()=>buyItem('parche')],[`🩹 Comprar botiquín $${p(22)}`,()=>buyItem('botiquin')]];
+bld(50,-14,9.4,5.8,3.9,'#dc2626','Bomba Cero-Oil','Estación de gasolina exterior al aire libre con islas de surtidores y bombero despachador.',null,{id:'gas1',openAir:1,fl:'cement',wc:'#fee2e2',dw:9,st:[
+{k:'pump',outdoor:1,n:'Surtidor 1 · Bomba Cero-Oil',seller:'Don Nico, bombero',i:'Estación exterior: Don Nico te reposta gasolina, aceite o bidones.',x:47.6,z:-13.6,w:1.05,d:.95,h:1.85,c:'#dc2626',sol:1,o:()=>gasOpts('Don Nico')},
+{k:'pump',outdoor:1,n:'Surtidor 2 · Bomba Cero-Oil',seller:'Don Nico, bombero',i:'Isla exterior de combustible y lubricantes.',x:52.4,z:-13.6,w:1.05,d:.95,h:1.85,c:'#f59e0b',sol:1,o:()=>gasOpts('Don Nico')}]},'puerto');
+bld(32,-88,9.4,5.8,4.0,'#0284c7','Estación Sol-Gas','Bomba de gasolina exterior moderna entre Distrito Central y Costa Dorada.',null,{id:'gas2',openAir:1,fl:'cement',wc:'#e0f2fe',dw:9,st:[
+{k:'pump',outdoor:1,n:'Surtidor 1 · Sol-Gas',seller:'Jairo, bombero',i:'Estación exterior: Jairo te reposta gasolina y revisa emisores.',x:29.8,z:-87.6,w:1.05,d:.95,h:1.85,c:'#0284c7',sol:1,o:()=>gasOpts('Jairo')},
+{k:'pump',outdoor:1,n:'Surtidor 2 · Sol-Gas',seller:'Jairo, bombero',i:'Gasolina, aceites sintéticos y calibración de emisores.',x:34.2,z:-87.6,w:1.05,d:.95,h:1.85,c:'#eab308',sol:1,o:()=>gasOpts('Jairo')}]},'ciudad');
+
+// --- 2 Plantas de Gas GLP Exteriores (cilindros de cocina + vehículos a gas GLP) ---
+const glpOpts=(attendant)=>[
+  [`🔥 Comprar Tanque de Gas GLP 25 lb lleno ($${p(22)})`,()=>buyGasTank()],
+  [`🔄 Recargar tu Tanque de Gas GLP al 100% ($${p(12)})`,()=>refillGasTank()],
+  ...(S.moto?[[S.vs&&S.vs.moto&&S.vs.moto.glp?`⛽ ${attendant||'Despachador'} reposta Moto con GLP ($${p(6)} · +65%)`:`🔧 Instalar Kit Gas GLP en Moto ($${p(95)} · ahorra 45%)`,()=>S.vs&&S.vs.moto&&S.vs.moto.glp?fuelGlpVeh('moto'):installGlpKit('moto')]]:[]),
+  ...(S.car?[[S.vs&&S.vs.car&&S.vs.car.glp?`⛽ ${attendant||'Despachador'} reposta Carro con GLP ($${p(9)} · +65%)`:`🔧 Instalar Kit Gas GLP en Carro ($${p(160)} · ahorra 45%)`,()=>S.vs&&S.vs.car&&S.vs.car.glp?fuelGlpVeh('car'):installGlpKit('car')]]:[])
+];
+bld(38,-14,9.2,5.6,3.9,'#ea580c','Planta de Gas Cero-GLP','Envasadora exterior de Gas GLP: recarga tanques de estufa y reposta vehículos a gas.',null,{id:'glp1',openAir:1,isGasPlant:1,fl:'cement',wc:'#ffedd5',dw:9,st:[
+{k:'glp_tank',outdoor:1,n:'Tanque Industrial Cero-GLP',i:'Depósito presurizado de Gas Licuado de Petróleo (GLP).',x:35.8,z:-15.0,w:2.8,d:1.4,h:1.75,c:'#f8fafc',sol:1},
+{k:'glp_pump',outdoor:1,n:'Despacho GLP · Cero-GLP',seller:'Don Cheo, despachador GLP',i:'Recarga tanques de gas para tu estufa o reposta vehículos con Kit GLP.',x:40.2,z:-13.6,w:1.1,d:.95,h:1.85,c:'#ea580c',sol:1,o:()=>glpOpts('Don Cheo')}]},'puerto');
+bld(-30,-102,9.2,5.6,3.9,'#d97706','Envasadora Caribe-Gas GLP','Planta de gas exterior en Distrito Central para cilindros domésticos y vehículos a GLP.',null,{id:'glp2',openAir:1,isGasPlant:1,fl:'cement',wc:'#fef3c7',dw:9,st:[
+{k:'glp_tank',outdoor:1,n:'Tanque Industrial Caribe-Gas',i:'Reserva presurizada de Gas GLP para Distrito Central.',x:-32.2,z:-103.0,w:2.8,d:1.4,h:1.75,c:'#f8fafc',sol:1},
+{k:'glp_pump',outdoor:1,n:'Despacho GLP · Caribe-Gas',seller:'Ramón, despachador GLP',i:'Compra/recarga cilindros de 25 lb o reposta vehículos con GLP.',x:-27.8,z:-101.6,w:1.1,d:.95,h:1.85,c:'#d97706',sol:1,o:()=>glpOpts('Ramón')}]},'ciudad');
 const PALM=[[-6,-14],[7,-15],[-6,17],[6,19],[-21,5.5],[21,-5.5],[-31,-18],[31,5.5],[92,-105],[92,-94],[92,-83],[92,-69],[92,-58],[92,-46],[68,-70],[82,-84],[48,-62],[48,-96],[-8,-52],[8,-52],[-8,-98],[8,-98],[52,-54],[70,-54],[88,-54],[94,-83],[94,-62],[94,-90],[-22,-54],[22,-54],[-22,-96],[22,-96]];
 
 // ---------- Vehículos ----------
