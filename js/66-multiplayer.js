@@ -580,16 +580,45 @@ var MP_LOCAL = (function () {
       if (typeof LK !== 'undefined') { if (prevLk === undefined) delete LK[slotKey]; else LK[slotKey] = prevLk; }
     }
 
-    if (typeof ctx !== 'undefined' && ctx && sc > 4) {
+    if (typeof ctx !== 'undefined' && ctx && sc > 3.5) {
       ctx.save();
-      ctx.font = `800 ${Math.max(9, sc * 0.44)}px system-ui`;
-      ctx.textAlign = 'center';
-      var tag = `★ ${r.name || 'Jugador'}`;
-      ctx.strokeStyle = typeof OL !== 'undefined' ? OL : '#1e293b';
-      ctx.lineWidth = 3;
-      ctx.strokeText(tag, a[0], a[1] - sc * 2.55);
-      ctx.fillStyle = '#38bdf8';
-      ctx.fillText(tag, a[0], a[1] - sc * 2.55);
+      var pCol = (typeof NAV_HUD !== 'undefined' && NAV_HUD.playerColor) ? NAV_HUD.playerColor(r.id || r.name || idx) : '#38bdf8';
+      var distTxt = (typeof pl !== 'undefined' && pl) ? ` · ${Math.round(Math.hypot((r.rx || 0) - pl.x, (r.rz || 0) - pl.z))}m` : '';
+      var tag = `${String(r.name || 'Jugador').slice(0, 12)}${distTxt}`;
+      ctx.font = `800 ${Math.max(9.5, Math.min(12.5, sc * 0.42))}px system-ui`;
+      var tw = ctx.measureText(tag).width + 20;
+      var th = 19;
+      var ty = a[1] - sc * 2.55 - th;
+      var tx = a[0] - tw / 2;
+      // Flecha hacia abajo apuntando al jugador
+      ctx.fillStyle = pCol;
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(a[0], ty + th + 6);
+      ctx.lineTo(a[0] - 5, ty + th - 1);
+      ctx.lineTo(a[0] + 5, ty + th - 1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Etiqueta tipo pill de alto contraste
+      ctx.fillStyle = 'rgba(11, 18, 30, 0.88)';
+      ctx.strokeStyle = pCol;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(tx, ty, tw, th, 9.5);
+      else ctx.rect(tx, ty, tw, th);
+      ctx.fill();
+      ctx.stroke();
+      // Punto de color del jugador
+      ctx.fillStyle = pCol;
+      ctx.beginPath();
+      ctx.arc(tx + 8, ty + th / 2, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f8fafc';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(tag, tx + 15, ty + th / 2 + 0.5);
       ctx.restore();
     }
 
@@ -733,7 +762,8 @@ var MP_LOCAL = (function () {
       var x = (r.rx - (cx - span / 2)) / span * mc.width;
       var z = (r.rz - (cz - span / 2)) / span * mc.height;
       if (x < 0 || x > mc.width || z < 0 || z > mc.height) continue;
-      g.fillStyle = '#38bdf8';
+      var pCol = (typeof NAV_HUD !== 'undefined' && NAV_HUD.playerColor) ? NAV_HUD.playerColor(r.id || r.name || i) : '#38bdf8';
+      g.fillStyle = pCol;
       g.strokeStyle = '#0f172a';
       g.lineWidth = 2;
       g.beginPath(); g.arc(x, z, 5.5, 0, Math.PI * 2); g.fill(); g.stroke();

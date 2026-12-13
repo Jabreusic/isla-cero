@@ -272,18 +272,25 @@ var INFRA={
     let remKw=totalGen;
     ordered.forEach(d=>{
       const sub=pw.substations[d];
+      const civic=typeof PATRIMONIO!=='undefined'?PATRIMONIO.districtBoosts(d):null;
+      const localSolar=civic?civic.powerKw:0;
       if(sub.status==='averia'){
-        sub.suppliedKw=0;
+        sub.suppliedKw=localSolar;
+        if(localSolar>=sub.demandKw*0.5){sub.status='sobrecarga';sub.outageReason='Respaldo solar comunitario activo'}
         return;
       }
-      if(remKw>=sub.demandKw){
+      const needFromGrid=Math.max(0,sub.demandKw-localSolar);
+      if(remKw>=needFromGrid){
         sub.suppliedKw=sub.demandKw;
-        remKw-=sub.demandKw;
+        remKw-=needFromGrid;
         sub.status='ok';sub.outageReason='';
-      }else if(remKw>=sub.demandKw*0.55){
-        sub.suppliedKw=remKw;
+      }else if(remKw+localSolar>=sub.demandKw*0.55){
+        sub.suppliedKw=remKw+localSolar;
         remKw=0;
-        sub.status='sobrecarga';sub.outageReason='Déficit de generación CEROENERGÍA';
+        sub.status='sobrecarga';sub.outageReason=localSolar?'Respaldo solar comunitario (déficit red)':'Déficit de generación CEROENERGÍA';
+      }else if(civic&&civic.preventsRollingCut){
+        sub.suppliedKw=Math.max(localSolar,Math.round(sub.demandKw*0.6));
+        sub.status='ok';sub.outageReason='Blindaje solar comunitario activo';
       }else{
         sub.suppliedKw=0;
         sub.status='corte_rotativo';sub.outageReason='Apagón por déficit de generación';
@@ -347,14 +354,17 @@ var INFRA={
     const share=totalProd/this.DIST_IDS.length;
     this.DIST_IDS.forEach(d=>{
       const r=wa.reservoirs[d];
+      const civic=typeof PATRIMONIO!=='undefined'?PATRIMONIO.districtBoosts(d):null;
       const base=this.DIST_PROFILE[d].baseWater;
       r.demandLpm=Math.round(Math.max(base*.6,base+((population[d]||0)-(inf.populationBaseline[d]||0))*1.5));
       const dem=r.demandLpm*(r.leak?1.45:1.0);
       totalDem+=dem;
-      const netFlow=(share-dem)*hoursDt*0.45;
+      const netFlow=(share+(civic?civic.waterLpm:0)-dem)*hoursDt*0.45;
       r.level=clamp(+(r.level+netFlow).toFixed(1),0,r.cap);
-      r.pressure=Math.round(clamp((r.level/r.cap)*100*(wa.plant.powered?1:0.55)*(r.leak?0.6:1),0,100));
-      r.quality=r.contaminated?Math.max(20,r.quality-5):Math.min(96,wa.plant.quality);
+      const rawPressure=Math.round(clamp((r.level/r.cap)*100*(wa.plant.powered?1:0.55)*(r.leak?0.6:1),0,100));
+      r.pressure=civic&&civic.minPressure?Math.max(rawPressure,civic.minPressure):rawPressure;
+      const baseQ=r.contaminated?Math.max(20,r.quality-5):Math.min(96,wa.plant.quality);
+      r.quality=civic&&civic.qualityBoost?Math.min(100,baseQ+civic.qualityBoost):baseQ;
       totalLevel+=r.level;totalCap+=r.cap;
     });
 

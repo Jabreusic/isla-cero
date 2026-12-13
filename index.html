@@ -6,6 +6,8 @@
 <div id="hud"><div id="r1"><div id="moneyHud" role="group" aria-label="Saldos"><span id="mo" title="Efectivo limpio en mano"></span><span id="bankHud" title="Dinero en cuentas bancarias"></span><span id="illicitHud" title="Dinero ilícito pendiente de blanquear" hidden></span></div><span id="ti"></span><span id="de"></span><span id="debt" hidden></span></div>
 <div id="bars"><div id="needsGauge" role="group" aria-label="Hambre 75%, sed 100%"><div id="needHunger" class="need-half hunger" title="Hambre"><span aria-hidden="true">🍗</span><div class="need-reading"><small class="vital-trend" id="trendHunger" aria-hidden="true">·</small></div></div><div id="needThirst" class="need-half thirst" title="Sed"><span aria-hidden="true">💧</span><div class="need-reading"><small class="vital-trend" id="trendThirst" aria-hidden="true">·</small></div></div></div><div id="s2"><span>⚡ Energía</span><i><b id="b2" style="background:linear-gradient(90deg,#d97706,#facc15)"></b></i></div><div id="s3"><span>🧼 Higiene</span><i><b id="b3" style="background:linear-gradient(90deg,#0284c7,#38bdf8)"></b></i></div><div id="s4"><span>❤️ Salud</span><i><b id="b4" style="background:linear-gradient(90deg,#059669,#34d399)"></b></i></div><div id="illnessStatus" hidden role="status" aria-live="polite"><span>🤒 Enfermedad</span><b id="illSeverity"></b></div></div><button id="hudTopPeek" class="hud-peek" type="button" aria-label="Mostrar HUD superior durante unos segundos" title="Mostrar información superior">⌄</button><button id="hudNeedsPeek" class="hud-peek" type="button" aria-label="Mostrar necesidades durante unos segundos" title="Mostrar necesidades">›</button></div>
 <div id="ob" hidden></div>
+<div id="gpsHud" hidden role="status" aria-live="polite"><span id="gpsArrow" aria-hidden="true">▲</span><span id="gpsLabel"></span><b id="gpsDist"></b><button id="gpsClear" type="button" title="Cancelar ruta GPS" aria-label="Cancelar ruta GPS" hidden>✕</button></div>
+<button id="mpHud" type="button" hidden title="Ver jugadores conectados" aria-label="Jugadores conectados"></button>
 <div id="npcPerception" hidden aria-live="polite"><span id="npcPerceptionEye">🙈</span><span id="npcPerceptionCam">📷</span></div>
 <div id="tk"></div>
 <div id="kh">WASD Mover · E Acción · I Mochila · M Teléfono · Shift Correr</div>
@@ -71,6 +73,8 @@
 <script src="js/64-surface-tables.js?v=1"></script>
 <script src="js/65-animalia.js?v=4"></script>
 <script src="js/66-multiplayer.js?v=3"></script>
+<script src="js/67-patrimonio-vivo.js?v=1"></script>
+<script src="js/68-nav-hud.js?v=1"></script>
 <script>
 (() => {
   const params=new URLSearchParams(location.search);

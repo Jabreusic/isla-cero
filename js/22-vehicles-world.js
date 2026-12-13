@@ -59,10 +59,16 @@ function roadAt(x,z){
       nearest={offset,road:Object.assign({},type,segment)};
     }
   }
-  if(nearest)return nearest.road;
+  const applyCivicAsphalt=(road,dist)=>{
+    if(road&&(road.surface==='deteriorada'||road.surface==='tierra')&&typeof PATRIMONIO!=='undefined'&&PATRIMONIO.hasAsphaltUpgrade(dist)){
+      return Object.assign({},road,{surface:'asfalto',civicAsphalt:true});
+    }
+    return road;
+  };
+  if(nearest)return applyCivicAsphalt(nearest.road,typeof distAt==='function'?distAt(x,z):(nearest.road.from||'barrio'));
 
   const district=distAt(x,z),fallbackType={barrio:'barrio',ciudad:'comercial',puerto:'industrial',playa:'residencial'}[district]||'comercial';
-  return Object.assign({},ROAD_TYPES[fallbackType],{district,isFallback:true});
+  return applyCivicAsphalt(Object.assign({},ROAD_TYPES[fallbackType],{district,isFallback:true}),district);
 }
 
 const SURFACE_MODS={

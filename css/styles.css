@@ -590,3 +590,39 @@ body.gamepad-mode #dlg:has(.storefront):not(.phone):not(.live-dock){max-width:mi
 .bill-row small{color:var(--mut);font-size:9px}
 .bill-row>b{flex:none;color:var(--tx);font-size:11px}
 .bill-payment-note{padding:10px;border:1px solid var(--bd);border-radius:10px;color:var(--mut);font-size:10px;line-height:1.5}
+
+/* Navegación GPS clara, indicadores multijugador y pulido de HUD y menús */
+body.dlg-open #gpsHud,body.dlg-open #mpHud,body.deep-conversation #gpsHud,body.deep-conversation #mpHud{opacity:0!important;pointer-events:none!important}
+#gpsHud{position:fixed;top:calc(env(safe-area-inset-top,0px) + 46px);left:50%;transform:translateX(-50%);z-index:6;display:inline-flex;align-items:center;gap:8px;max-width:min(360px,calc(100vw - 24px));padding:5px 11px 5px 9px;border-radius:999px;background:rgba(11,18,30,.88);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1.5px solid rgba(56,189,248,.65);box-shadow:0 6px 20px rgba(0,0,0,.44),inset 0 1px 0 rgba(255,255,255,.12);color:#f8fafc;font:800 11.5px/1.2 system-ui;font-variant-numeric:tabular-nums;pointer-events:auto;transition:opacity .25s ease,transform .25s ease}
+#gpsHud[data-kind="task"]{border-color:rgba(255,183,3,.72)}
+#gpsArrow{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;flex:0 0 22px;border-radius:50%;background:rgba(56,189,248,.22);color:#38bdf8;font-size:12px;line-height:1;transition:transform .14s ease}
+#gpsHud[data-kind="task"] #gpsArrow{background:rgba(255,183,3,.22);color:#ffb703}
+#gpsLabel{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#f8fafc}
+#gpsDist{flex:0 0 auto;padding:2px 7px;border-radius:999px;background:rgba(255,255,255,.1);color:#bae6fd;font-size:10.5px;font-weight:900}
+#gpsHud[data-kind="task"] #gpsDist{color:#fde68a}
+#gpsClear{width:20px;height:20px;flex:0 0 20px;border:1px solid rgba(255,255,255,.22);border-radius:50%;background:rgba(244,63,94,.2);color:#fda4af;font:900 10px/1 system-ui;cursor:pointer;display:grid;place-items:center;padding:0;transition:background .12s ease,color .12s ease}
+#gpsClear:hover,#gpsClear:focus-visible{background:#f43f5e;color:#fff;border-color:#f43f5e;outline:none}
+
+#mpHud{position:fixed;top:calc(env(safe-area-inset-top,0px) + 46px);right:12px;z-index:6;display:inline-flex;align-items:center;gap:6px;max-width:min(320px,calc(100vw - 24px));padding:4px 9px;border-radius:999px;background:rgba(11,18,30,.84);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1.5px solid rgba(56,189,248,.48);box-shadow:0 5px 16px rgba(0,0,0,.38);color:#f8fafc;font:750 11px/1.2 system-ui;cursor:pointer;pointer-events:auto;overflow:hidden;white-space:nowrap;transition:border-color .15s ease,transform .12s ease,opacity .25s ease}
+#mpHud:hover,#mpHud:focus-visible{border-color:#38bdf8;transform:translateY(-1px);outline:none}
+.mp-badge{padding:2px 6px;border-radius:999px;background:rgba(56,189,248,.22);color:#7dd3fc;font-weight:900;font-size:10.5px}
+.mp-chip{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;color:#e2e8f0}
+.mp-chip i{display:inline-block;width:7px;height:7px;border-radius:50%;flex:0 0 7px}
+.mp-chip small{color:#94a3b8;font-weight:700;font-variant-numeric:tabular-nums}
+
+/* Pulido visual de HUD y menús para mayor legibilidad y jerarquía */
+#r1>span,#moneyHud>span{box-shadow:0 4px 14px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.1)}
+#ob{box-shadow:0 5px 16px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.08)}
+#dlg{box-shadow:0 18px 44px rgba(0,0,0,.62),inset 0 1px 0 rgba(255,255,255,.12)}
+#dlg #dh{padding-bottom:6px;border-bottom:1px solid var(--bd);margin-bottom:8px}
+#do button{transition:transform .08s ease,border-color .14s ease,background .14s ease,box-shadow .14s ease}
+#do button:hover,#do button:focus-visible{border-color:var(--ac);box-shadow:0 3px 10px rgba(0,0,0,.28);outline:none}
+#do button:active{transform:scale(.985)}
+.card{box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+.store-product{transition:transform .1s ease,background .15s ease,border-color .15s ease,box-shadow .15s ease}
+.store-product:hover,.store-product:focus-visible{transform:translateY(-1px);box-shadow:0 6px 16px rgba(0,0,0,.3)}
+
+@media (pointer: coarse), (max-width: 760px){
+  #gpsHud{top:calc(env(safe-area-inset-top,0px) + 106px);max-width:calc(100vw - 20px);font-size:10.5px;padding:4px 9px}
+  #mpHud{top:calc(env(safe-area-inset-top,0px) + 74px);right:8px;max-width:54vw;font-size:10px}
+}

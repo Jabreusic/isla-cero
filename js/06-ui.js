@@ -1114,6 +1114,7 @@ const PHONE_APP_STORE_CATALOG=[
   {id:'miCamino',icon:'🌿',name:'Mi Camino',color:'#0d9488',cat:'Progreso',mb:10,desc:'Seguimiento de metas personales y estilo de vida.'},
   {id:'animalia',icon:'🐾',name:'Animalia',color:'#d97706',cat:'Mascotas',mb:11,desc:'Adopción, cuidado y seguimiento de mascotas.'},
   {id:'gente',icon:'🤝',name:'Facciones',color:'#db2777',cat:'Social',mb:9,desc:'Relaciones con vecinos, aliados y reputación en la isla.'},
+  {id:'patrimonio',icon:'👑',name:'Legado',color:'#d97706',cat:'Comunidad',mb:8,desc:'Fiestas privadas, torneos patrocinados y obras comunitarias.'},
   {id:'radio',icon:'📻',name:'Radio FM',color:'#9333ea',cat:'Entretenimiento',mb:10,desc:'Emisoras caribeñas y música en streaming.'}
 ];
 function ensureInstalledApps(){
@@ -1210,6 +1211,7 @@ function openApp(id){if(id==='cfg')return appAjustes(true);if(S.phone.bat<=0){ph
     if(id==='agenda')return typeof PHYS!=='undefined'?PHYS.openAgendaApp():menu('home');
     if(id==='miCamino')return typeof MI_CAMINO!=='undefined'?miCaminoApp():menu('home');
     if(id==='animalia')return typeof ANIMALIA!=='undefined'?ANIMALIA.openApp('pets'):menu('home');
+    if(id==='patrimonio')return typeof PATRIMONIO!=='undefined'?PATRIMONIO.openApp('resumen'):menu('home');
     if(id==='loans')return typeof PHYS!=='undefined'?PHYS.openLoansDlg():menu('home');
     if(id==='infra')return typeof INFO_GOV!=='undefined'?INFO_GOV.openCitizenServicesApp():typeof INFRA!=='undefined'?INFRA.openInfraApp('resumen'):menu('home');
     return menu('home')
