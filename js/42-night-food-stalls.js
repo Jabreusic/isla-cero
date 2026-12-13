@@ -1,8 +1,14 @@
 // ISLA CERO — 42: PUESTOS DE COMIDA NOCTURNOS Y TURNOS ROTATIVOS
 const NPC_STREET_FOOD_STALLS=[
-  {id:'puesto_empanadas',n:'Puesto Las Empanadas',productId:'empanada',cost:1.5,x:7.5,z:28,color:'#f97316',counterName:'Mostrador de Empanadas'},
-  {id:'puesto_hotdogs',n:'Puesto Hot Dogs',productId:'hotdog',cost:2,x:7.5,z:33,color:'#eab308',counterName:'Mostrador de Hot Dogs'},
-  {id:'puesto_chimi',n:'Puesto El Chimi',productId:'chimi',cost:3,x:7.5,z:38,color:'#dc2626',counterName:'Mostrador de Chimi'}
+  {id:'puesto_empanadas',n:'Puesto Las Empanadas',district:'barrio',productId:'empanada',cost:1.5,x:7.5,z:28,color:'#f97316',counterName:'Mostrador de Empanadas'},
+  {id:'puesto_hotdogs',n:'Puesto Hot Dogs',district:'barrio',productId:'hotdog',cost:2,x:7.5,z:33,color:'#eab308',counterName:'Mostrador de Hot Dogs'},
+  {id:'puesto_chimi',n:'Puesto El Chimi',district:'barrio',productId:'chimi',cost:3,x:7.5,z:38,color:'#dc2626',counterName:'Mostrador de Chimi'},
+  {id:'puesto_cafe_centro',n:'Puesto Café Nocturno Central',district:'ciudad',productId:'empanada',cost:2.5,x:6.5,z:-56,color:'#0284c7',counterName:'Mostrador Nocturno Central'},
+  {id:'puesto_frituras_puerto',n:'Puesto Frituras del Muelle',district:'puerto',productId:'chimi',cost:2.5,x:56,z:-20,color:'#b45309',counterName:'Mostrador de Frituras'},
+  {id:'puesto_yaniqueques_playa',n:'Puesto Yaniqueques del Malecón',district:'playa',productId:'empanada',cost:3,x:68,z:-56,color:'#06b6d4',counterName:'Mostrador del Malecón'},
+  {id:'puesto_empanadas_lomas',n:'Puesto Empanadas de Lomas',district:'lomas_oeste',productId:'empanada',cost:2,x:-64,z:6,color:'#16a34a',counterName:'Mostrador Lomas'},
+  {id:'puesto_chimi_ensanche',n:'Puesto Chimi El Ensanche',district:'ensanche_sur',productId:'chimi',cost:2.5,x:-6,z:76,color:'#e11d48',counterName:'Mostrador El Ensanche'},
+  {id:'puesto_pescado_bahia',n:'Puesto Fritura Bahía Esmeralda',district:'bahia_norte',productId:'hotdog',cost:3,x:56,z:-146,color:'#0891b2',counterName:'Mostrador Bahía'}
 ];
 
 const NPC_STREET_FOOD={
@@ -16,7 +22,7 @@ const NPC_STREET_FOOD={
         if(typeof bld!=='function')throw new Error(`NPC_STREET_FOOD: no se pudo construir ${stall.n}.`);
         building=bld(stall.x,stall.z,3.8,2.4,2.8,stall.color,stall.n,
           `${stall.n}: ${ITEMS[stall.productId].n}. Abierto de 18:00 a 02:00 únicamente con vendedor de turno.`,
-          null,{id:stall.id,fl:'tile',wc:'#fef3c7',dw:1.8,entrySide:'west',st:[]});
+          null,{id:stall.id,fl:'tile',wc:'#fef3c7',category:'comercial',dw:1.8,entrySide:'west',st:[]},stall.district||'barrio');
       }
       if(!building.int||building.int.id!==stall.id)throw new Error(`NPC_STREET_FOOD: edificio inválido para ${stall.id}.`);
       building.int.st=building.int.st||[];
@@ -38,16 +44,17 @@ const NPC_STREET_FOOD={
       stall.counter=counter;
 
       const shops=INFRA.ensure().shops;
+      const dist=stall.district||'barrio';
       let shop=shops[stall.id];
       if(!shop){
         shop=shops[stall.id]={
-          id:stall.id,n:stall.n,district:'barrio',hasColdChain:0,
+          id:stall.id,n:stall.n,district:dist,hasColdChain:0,
           stock:{alimentos:24,bebidas:0,perecederos:16,limpieza:0},
           cap:40,fridgeTemp:20,spoiledTotal:0,priceMult:1,lastRestockDay:S.d||1
         };
       }else{
         shop.n=stall.n;
-        shop.district='barrio';
+        shop.district=dist;
         shop.hasColdChain=0;
         shop.stock=shop.stock||{};
         if(!Number.isFinite(shop.stock.alimentos))shop.stock.alimentos=24;
@@ -55,6 +62,11 @@ const NPC_STREET_FOOD={
         if(!Number.isFinite(shop.stock.perecederos))shop.stock.perecederos=16;
         if(!Number.isFinite(shop.stock.limpieza))shop.stock.limpieza=0;
         shop.cap=Math.max(shop.cap||0,40);
+      }
+      if(typeof NPC_MIND!=='undefined'&&NPC_MIND.PLACE_DIRECTORY&&Array.isArray(NPC_MIND.PLACE_DIRECTORY.comida)){
+        if(!NPC_MIND.PLACE_DIRECTORY.comida.some(p=>p.id===stall.id)){
+          NPC_MIND.PLACE_DIRECTORY.comida.push({id:stall.id,n:stall.n,district:dist,cost:stall.cost,shopId:stall.id,cat:'alimentos',productId:stall.productId});
+        }
       }
     });
     this._ready=true;

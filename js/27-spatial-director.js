@@ -172,25 +172,32 @@ const WSD={
   parcelFrontage(parcel){
     if(!parcel)return null;
     const b=parcel.bounds,maxGap=8,minSpan=2;
+    const rankSide=s=>s==='north'?0:s==='east'||s==='west'?1:2;
+    let best=null;
     for(const side of this.sidewalks()){
       const zOverlap=Math.min(b.z1,side.z1)-Math.max(b.z0,side.z0);
       const xOverlap=Math.min(b.x1,side.x1)-Math.max(b.x0,side.x0);
       const gap=side.frontSide==='north'?side.z0-b.z1
         :side.frontSide==='south'?b.z0-side.z1
-        :side.frontSide==='east'?b.x0-side.x1
-        :side.x0-b.x1;
+        :side.frontSide==='east'?side.x0-b.x1
+        :b.x0-side.x1;
       const span=side.frontSide==='north'||side.frontSide==='south'?xOverlap:zOverlap;
-      if(gap>=-0.01&&gap<=maxGap&&span>=minSpan)return Object.assign({gap},side);
+      if(gap>=-0.01&&gap<=maxGap&&span>=minSpan){
+        const cand=Object.assign({gap},side);
+        if(!best||cand.gap<best.gap-0.5||(Math.abs(cand.gap-best.gap)<=0.5&&rankSide(cand.frontSide)<rankSide(best.frontSide))){
+          best=cand;
+        }
+      }
     }
-    return null;
+    return best;
   },
 
   siteAccessBounds(building,frontage){
     const b=building,side=frontage.frontSide;
     if(side==='north')return{x0:b.x-1,x1:b.x+1,z0:b.z1,z1:frontage.z0};
     if(side==='south')return{x0:b.x-1,x1:b.x+1,z0:frontage.z1,z1:b.z0};
-    if(side==='east')return{x0:frontage.x1,x1:b.x,z0:b.z-1,z1:b.z+1};
-    return{x0:b.x1,x1:frontage.x0,z0:b.z-1,z1:b.z+1};
+    if(side==='east')return{x0:b.x1,x1:frontage.x0,z0:b.z-1,z1:b.z+1};
+    return{x0:frontage.x1,x1:b.x0,z0:b.z-1,z1:b.z+1};
   },
 
   planSite(req,parcel,building){
@@ -696,8 +703,10 @@ const WSD={
       .map(([id,parcel])=>[id,{status:parcel.status,buildingId:parcel.buildingId,owner:parcel.owner}]));
     const entrySide=val.sitePlan.entrySide;
     const doorSpan=entrySide==='north'||entrySide==='south'?r.w:r.d;
+    const defaultFl=r.category==='residencial'?'wood':r.category==='institucional'?'marble':r.category==='industrial'?'cement':'tile';
+    const defaultWc=r.category==='industrial'?'#cbd5e1':r.category==='institucional'?'#dbeafe':r.category==='recreativa'?'#fef3c7':'#f5ebd6';
     const intCfg=Object.assign({
-      id:bid,fl:'cement',wc:r.color,dw:Math.max(.5,Math.min(1.9,doorSpan-.56)),entrySide,st:[]
+      id:bid,fl:defaultFl,wc:defaultWc,category:r.category||'comercial',dw:Math.max(.5,Math.min(1.9,doorSpan-.56)),entrySide,st:[]
     },r.int||{});
     intCfg.id=intCfg.id||bid;
     intCfg.entrySide=entrySide;
@@ -827,7 +836,9 @@ const WSD={
       // Los distritos de expansión se registran después del arranque de WSD.
       // Restaurarlos antes deja edificios permanentes sin parcela ni acceso.
       if(!this.DISTRICTS[cb.district])continue;
-      const int=cb.entrySide?{id:cb.id,fl:'cement',dw:Math.min(2,cb.w),entrySide:cb.entrySide,st:[]}:null;
+      const cbFl=cb.category==='residencial'?'wood':cb.category==='institucional'?'marble':cb.category==='industrial'?'cement':'tile';
+      const cbWc=cb.category==='industrial'?'#cbd5e1':cb.category==='institucional'?'#dbeafe':cb.category==='recreativa'?'#fef3c7':'#f5ebd6';
+      const int=cb.entrySide?{id:cb.id,fl:cbFl,wc:cbWc,category:cb.category||'comercial',dw:Math.min(2,cb.w),entrySide:cb.entrySide,st:[]}:null;
       const val=int?this.validatePlacement({
         id:cb.id,name:cb.name,x:cb.x,z:cb.z,w:cb.w,d:cb.d,h:cb.h,district:cb.district,
         category:cb.category,subcategory:cb.subcategory,owner:cb.owner,parcelId:cb.parcelId,int

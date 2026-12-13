@@ -1405,57 +1405,125 @@ const LIFE={
     const options=[];
     const contextTopics=DIALOGUE_WORLD.contextualTopics(npc);
     const selected=contextTopics.find(item=>item.id===current)||contextTopics[0];
-    const turnsOnTopic=(session.turns||[]).filter(t=>t&&t.topic===current).length;
+    const turns=Array.isArray(session.turns)?session.turns:[];
+    const turnsOnTopic=turns.filter(t=>t&&t.topic===current).length;
+    const lastTurn=turns.length?turns[turns.length-1]:null;
+    const lastIntention=lastTurn&&lastTurn.intention||'';
+    const usedIntentions=new Set(turns.map(t=>t&&t.intention).filter(Boolean));
     const topicClean=selected?selected.label.replace(/^Hablar de |^Preguntar por /,''):'el tema';
     const pendingCommitment=(conversation.commitments||[]).find(c=>c&&c.status==='pendiente');
+    const signals=typeof DIALOGUE_WORLD.dialogueSignals==='function'
+      ?DIALOGUE_WORLD.dialogueSignals(npc,lastTurn&&lastTurn.response||'',current,session)
+      :{askedQuestion:false,questionKind:null,mentionedNeed:null,mentionedPlace:null,mentionedPerson:null,canIntroduce:null};
+    const inv=Array.isArray(S&&S.inv)?S.inv:[];
+    const hasWater=inv.includes('agua');
+    const hasFood=inv.some(id=>typeof ITEMS!=='undefined'&&ITEMS[id]&&ITEMS[id].food);
+    const hasMed=inv.includes('botiquin');
+    const isEnemyNpc=typeof isEnemy==='function'?isEnemy(npc.n):(rel.resent>=35||rel.aff<=-25);
+    const isAllyNpc=typeof isAlly==='function'?isAlly(npc.n):false;
+    const relScore=typeof R==='function'?R(npc.n):Math.round((rel.aff||0)+(rel.trust||0)/2);
 
     if(pendingCommitment){
-      options.push({label:`✅ Cumplir promesa (${pendingCommitment.concern||pendingCommitment.topic})`,intention:'cumplir_promesa',topic:pendingCommitment.topic||current,reason:'Hay un compromiso previo pendiente con este personaje.'});
+      options.push({label:`✅ Cumplir promesa (${pendingCommitment.concern||pendingCommitment.topic})`,intention:'cumplir_promesa',topic:pendingCommitment.topic||current,reason:'Hay un compromiso previo pendiente con este personaje.',priority:100,kind:'action',cls:'pri'});
+    }
+    if(signals.mentionedNeed==='agua'&&hasWater&&!usedIntentions.has('ayudar_agua')){
+      options.push({label:'💧 Compartir agua ahora',intention:'ayudar_agua',topic:current,reason:'El NPC expresó necesidad de agua y llevas una en tu inventario.',priority:95,kind:'action',cls:'pri'});
+    }else if(signals.mentionedNeed==='comida'&&hasFood&&!usedIntentions.has('ayudar_comida')){
+      options.push({label:'🍽️ Compartir comida ahora',intention:'ayudar_comida',topic:current,reason:'El NPC expresó hambre y llevas comida en tu inventario.',priority:95,kind:'action',cls:'pri'});
+    }else if(signals.mentionedNeed==='salud'&&hasMed&&!usedIntentions.has('ayudar_salud')){
+      options.push({label:'🩹 Ofrecer botiquín ahora',intention:'ayudar_salud',topic:current,reason:'El NPC necesita atención de salud y llevas un botiquín.',priority:96,kind:'action',cls:'pri'});
+    }
+    if(signals.askedQuestion&&lastIntention!=='responder_pregunta'&&lastIntention!=='coincidir'){
+      const qMap={
+        how_are_you:{label:'🗣️ Contar cómo va mi día',intention:'responder_pregunta',reason:'El NPC acaba de preguntarte cómo estás o cómo va tu jornada.'},
+        opinion:{label:'👍 Coincidir y respaldar',intention:'coincidir',reason:'El NPC pidió tu opinión sobre lo que ocurre.'},
+        goal:{label:'🧭 Compartir mi meta',intention:'responder_pregunta',reason:'El NPC te preguntó por tus planes o metas.'},
+        place:{label:'📍 Contar dónde resuelvo',intention:'responder_pregunta',reason:'El NPC te preguntó por tus lugares habituales.'},
+        leisure:{label:'🎵 Contar cómo desconecto',intention:'responder_pregunta',reason:'El NPC te preguntó cómo te despejas.'},
+        general:{label:'🗣️ Responder a su pregunta',intention:'responder_pregunta',reason:'El NPC dejó una pregunta abierta en la conversación.'}
+      };
+      const replyOpt=qMap[signals.questionKind]||qMap.general;
+      options.push({label:replyOpt.label,intention:replyOpt.intention,topic:current,reason:replyOpt.reason,priority:89,kind:'spoken',cls:'pri',meta:{questionKind:signals.questionKind||'general'}});
     }
     if(selected){
       options.push({
-        label:turnsOnTopic>=1?`Profundizar en ${topicClean}`:`Preguntar sobre ${topicClean}`,
+        label:turnsOnTopic>=1?`💬 Profundizar en ${topicClean}`:`💬 Preguntar sobre ${topicClean}`,
         intention:turnsOnTopic>=1?'profundizar':'informarse',
         topic:selected.id,
-        reason:selected.reason
+        reason:selected.reason,
+        priority:turnsOnTopic>=3?52:turnsOnTopic>=1?80:84,
+        kind:'spoken',
+        cls:'pri'
       });
     }
     if(state.pressure||(npc.L&&npc.L.h<50)||session.mood==='preocupación'||session.mood==='frustración'||session.mood==='cansancio'){
-      options.push({label:'Escuchar cómo se siente',intention:'escuchar',topic:current,reason:'El estado emocional o necesidad del NPC justifica escucharlo.'});
+      options.push({label:'👂 Escuchar cómo se siente',intention:'escuchar',topic:current,reason:'El estado emocional o necesidad del NPC justifica escucharlo.',priority:86,kind:'spoken'});
+    }
+    if(rel.resent>=15||rel.aff<=-10||session.mood==='enojo'||session.mood==='tenso'){
+      options.push({label:'🕊️ Disculparse por lo ocurrido',intention:'disculparse',topic:'general',reason:'Hay una tensión social real registrada.',priority:90,kind:'social',cls:'pri'});
     }
     const shareInfo=typeof DIALOGUE_WORLD.shareableInfo==='function'?DIALOGUE_WORLD.shareableInfo(npc):null;
     if(shareInfo){
-      options.push({label:shareInfo.label,intention:'compartir',topic:current,reason:'El jugador tiene información real que el NPC aún no conoce.'});
+      options.push({label:`📢 ${shareInfo.label}`,intention:'compartir',topic:current,reason:'El jugador tiene información real que el NPC aún no conoce.',priority:82,kind:'spoken'});
     }else{
-      options.push({label:'Compartir información',intention:'compartir',topic:current,reason:'El jugador puede contrastar lo que sabe del distrito.'});
+      options.push({label:'📢 Compartir información',intention:'compartir',topic:current,reason:'El jugador puede contrastar lo que sabe del distrito.',priority:40,kind:'spoken'});
     }
-    if(rel.resent>=15||rel.aff<=-10||session.mood==='enojo'||session.mood==='tenso'){
-      options.push({label:'Disculparse por lo ocurrido',intention:'disculparse',topic:'general',reason:'Hay una tensión social real registrada.'});
+    if(signals.mentionedPlace&&!usedIntentions.has('preguntar_lugar')){
+      options.push({label:`📍 Preguntar por ${signals.mentionedPlace.n}`,intention:'preguntar_lugar',topic:current,reason:`El NPC conoce ${signals.mentionedPlace.n} y puede darte referencias reales.`,priority:78,kind:'spoken',meta:{placeId:signals.mentionedPlace.id,placeName:signals.mentionedPlace.n}});
+    }
+    if(signals.mentionedPerson&&!usedIntentions.has('preguntar_persona')){
+      options.push({label:`👤 Preguntar por ${signals.mentionedPerson.n}`,intention:'preguntar_persona',topic:current,reason:`El NPC tiene relación registrada con ${signals.mentionedPerson.n}.`,priority:76,kind:'spoken',meta:{personName:signals.mentionedPerson.n}});
+    }
+    if((rel.trust>=10||rel.aff>=12)&&!usedIntentions.has('pedir_dato')){
+      options.push({label:'💡 Pedir un dato del barrio',intention:'pedir_dato',topic:current,reason:'Existe confianza inicial para pedir un consejo práctico sobre la zona.',priority:72,kind:'spoken'});
+    }
+    if(relScore>=35&&!isAllyNpc&&!isEnemyNpc&&!usedIntentions.has('proponer_aliado')){
+      options.push({label:'🤝 Proponer ser Pana / Aliado',intention:'proponer_aliado',topic:current,reason:'La relación alcanzó el nivel necesario para formar una alianza real.',priority:88,kind:'social',cls:'pri'});
+    }
+    const refDays=S&&S.st&&S.st.npcRefDays||{};
+    if(rel.trust>=25&&signals.canIntroduce&&refDays[npc.n]!==(S&&S.d)&&!usedIntentions.has('pedir_referencia')){
+      options.push({label:`🌟 Pedir referencia con ${signals.canIntroduce.n}`,intention:'pedir_referencia',topic:current,reason:`${npc.n} confía en ti y puede recomendarte con ${signals.canIntroduce.n}.`,priority:75,kind:'social',meta:{personName:signals.canIntroduce.n}});
     }
     if(/trabajo|comercio|negocio|contrato|empleo/.test(String((selected&&selected.category)||''))){
-      options.push({label:'Negociar una solución',intention:'negociar',topic:selected.id,reason:'El tema activo tiene una base laboral o comercial real.'});
+      options.push({label:'💼 Negociar una solución',intention:'negociar',topic:selected.id,reason:'El tema activo tiene una base laboral o comercial real.',priority:73,kind:'spoken'});
     }
     if(rel.trust>=15){
-      options.push({label:'Dar un consejo',intention:'aconsejar',topic:current,reason:'Existe suficiente confianza para opinar sobre sus decisiones.'});
+      options.push({label:'🧭 Dar un consejo',intention:'aconsejar',topic:current,reason:'Existe suficiente confianza para opinar sobre sus decisiones.',priority:56,kind:'spoken'});
     }
     if(rel.aff>=20){
-      options.push({label:'Bromear con naturalidad',intention:'bromear',topic:current,reason:'La relación permite distender la charla.'});
+      const tenseMood=session.mood==='enojo'||session.mood==='tenso'||rel.resent>=20;
+      options.push({label:'😄 Bromear con naturalidad',intention:'bromear',topic:current,reason:'La relación permite distender la charla.',priority:tenseMood?22:58,kind:'spoken'});
     }
     if(rel.aff>=25||rel.trust>=20){
-      options.push({label:'Agradecer su trato',intention:'agradecer',topic:current,reason:'Existe una relación o experiencia real que agradecer.'});
+      options.push({label:'🙏 Agradecer su trato',intention:'agradecer',topic:current,reason:'Existe una relación o experiencia real que agradecer.',priority:54,kind:'social'});
     }
     if(rel.aff>=30&&!pendingCommitment){
-      options.push({label:'Prometer ayuda concreta',intention:'prometer',topic:selected&&selected.id||current,reason:'La relación y el contexto permiten asumir un compromiso real.'});
+      options.push({label:'🤝 Prometer ayuda concreta',intention:'prometer',topic:selected&&selected.id||current,reason:'La relación y el contexto permiten asumir un compromiso real.',priority:63,kind:'social'});
     }
-    options.push({label:'Expresar desacuerdo',intention:'desacuerdo',topic:current,reason:'La conversación permite disentir con argumentos.'});
-    const nextTopic=contextTopics.find(item=>item.id!==current&&!(session.turns||[]).some(t=>t.topic===item.id))
+    if(relScore>=22&&!isEnemyNpc&&!usedIntentions.has('invitar_salir')){
+      options.push({label:'🍻 Invitar a pasar el rato',intention:'invitar_salir',topic:current,reason:'La cercanía actual permite proponer una salida social.',priority:60,kind:'social'});
+    }
+    options.push({label:'🤨 Expresar desacuerdo',intention:'desacuerdo',topic:current,reason:'La conversación permite disentir con argumentos.',priority:34,kind:'spoken',cls:'dng'});
+    const nextTopic=contextTopics.find(item=>item.id!==current&&!turns.some(t=>t&&t.topic===item.id))
       ||contextTopics.find(item=>item.id!==current)
       ||contextTopics[0];
     if(nextTopic&&nextTopic.id!==current){
-      options.push({label:`Cambiar a: ${nextTopic.label.replace(/^Hablar de |^Preguntar por /,'')}`,intention:'cambiar',topic:nextTopic.id,reason:'El director encontró otro tema respaldado por el contexto.'});
+      options.push({label:`🔁 Cambiar a: ${nextTopic.label.replace(/^Hablar de |^Preguntar por /,'')}`,intention:'cambiar',topic:nextTopic.id,reason:'El director encontró otro tema respaldado por el contexto.',priority:turnsOnTopic>=2?74:50,kind:'topic'});
     }
-    options.push({label:'Despedirse',intention:'despedirse',topic:current,reason:'Cierra la conversación con coherencia.'});
-    return options;
+
+    const scored=options.map(opt=>{
+      let p=opt.priority||50;
+      if(lastIntention&&opt.intention===lastIntention&&opt.intention!=='cumplir_promesa')p-=26;
+      return Object.assign({},opt,{priority:p});
+    }).sort((a,b)=>b.priority-a.priority);
+
+    const exitOption={label:'👋 Despedirse',intention:'despedirse',topic:current,reason:'Cierra la conversación con coherencia.',priority:10,kind:'exit',cls:'cls'};
+    if(scored.length>4){
+      scored.splice(4,0,exitOption);
+    }else{
+      scored.push(exitOption);
+    }
+    return scored;
   },
 
   startDeepConversation(npc,topic){
@@ -1483,7 +1551,7 @@ const LIFE={
     return conversation.session;
   },
 
-  respondDeep(npc,intention,topic,opening){
+  respondDeep(npc,intention,topic,opening,meta){
     if(!npc)return '';
     const availability=this.conversationAvailability(npc);
     if(!opening&&!availability.ok)return `${npc.n}: «Tengo poco tiempo ahora; mejor seguimos después.»`;
@@ -1508,6 +1576,133 @@ const LIFE={
       else if(session.mood==='tenso'||session.mood==='enojo')response=`${npc.n}: «Mejor lo dejamos aquí por ahora. Hablamos otro día.»`;
       else response=`${npc.n}: «De acuerdo. Seguimos hablando cuando tengas tiempo.»`;
       session.ended=true;
+    }else if(intention==='ayudar_agua'||intention==='ayudar_comida'||intention==='ayudar_salud'){
+      const inv=Array.isArray(S.inv)?S.inv:[];
+      let usedLabel='',ok=false;
+      if(intention==='ayudar_agua'){
+        const idx=inv.indexOf('agua');
+        if(idx>=0){inv.splice(idx,1);if(npc.L)npc.L.thirst=Math.min(100,(npc.L.thirst||40)+45);usedLabel='agua';ok=true;}
+      }else if(intention==='ayudar_comida'){
+        const idx=inv.findIndex(id=>typeof ITEMS!=='undefined'&&ITEMS[id]&&ITEMS[id].food);
+        if(idx>=0){const id=inv.splice(idx,1)[0];if(npc.L)npc.L.h=Math.min(100,(npc.L.h||40)+40);usedLabel=ITEMS[id].n.toLowerCase();ok=true;}
+      }else if(intention==='ayudar_salud'){
+        const idx=inv.indexOf('botiquin');
+        if(idx>=0){inv.splice(idx,1);if(npc.L)npc.L.hp=Math.min(100,(npc.L.hp||40)+38);usedLabel='un botiquín';ok=true;}
+      }
+      if(ok){
+        this.adjustRel(npc.n,'Jugador',{aff:6,trust:5,gratitude:6});
+        if(typeof addR==='function')addR(npc.n,5);
+        if(typeof H==='function')H('g',2);
+        this.addMemory('ayuda',[npc.n,'Jugador'],`Compartiste ${usedLabel} con ${npc.n} en plena conversación.`,5,70,[npc.n,'Jugador']);
+        session.mood='alivio';
+        session.rapportDelta=(session.rapportDelta||0)+6;
+        response=`${npc.n}: «¿En serio me pasas ${usedLabel}? Justo lo necesitaba ahora mismo. Te pasaste; esto no se me olvida.»`;
+      }else{
+        response=`${npc.n}: «Gracias por la intención, aunque veo que ya no traes eso encima. Igual se agradece el gesto.»`;
+      }
+    }else if(intention==='responder_pregunta'){
+      const qKind=meta&&meta.questionKind||'general';
+      if(qKind==='how_are_you'){
+        if(typeof S!=='undefined'&&S.hp<45){
+          response=`${npc.n}: «Oye, si andas golpeado/a no te descuides. En ${ctx.label} hay que cuidarse el cuerpo primero; descansa o pasa por la clínica.»`;
+          this.adjustRel(npc.n,'Jugador',{aff:3,know:3,trust:1});
+          session.mood='calma';
+        }else if(typeof S!=='undefined'&&S.e<25){
+          response=`${npc.n}: «Se te nota que el día te ha dado duro. Cuando termines tus vueltas, date un respiro; mañana sigue la lucha.»`;
+          this.adjustRel(npc.n,'Jugador',{aff:3,know:2});
+          session.mood='calma';
+        }else if(typeof S!=='undefined'&&S.m<15){
+          response=`${npc.n}: «Entiendo esa presión de andar corto de dinero. Aquí todos hemos pasado por ahí; si sale un buen turno o encargo, te aviso.»`;
+          this.adjustRel(npc.n,'Jugador',{aff:2,trust:2,know:3});
+          session.mood='calma';
+        }else{
+          response=`${npc.n}: «Me alegra escuchar que te estás moviendo firme. Con esa actitud uno resuelve incluso cuando aprieta ${ctx.concern}.»`;
+          this.adjustRel(npc.n,'Jugador',{aff:3,know:2});
+          session.mood='entusiasmo';
+        }
+      }else if(qKind==='goal'){
+        response=`${npc.n}: «Me gusta oír a alguien con dirección clara. Aquí en ${ctx.label} hace falta gente que piense más allá del día de hoy.»`;
+        this.adjustRel(npc.n,'Jugador',{trust:3,respect:2,know:3});
+        session.mood='entusiasmo';
+      }else if(qKind==='place'){
+        response=`${npc.n}: «Buen dato ese. Siempre conviene saber dónde rinde más el dinero y dónde te tratan bien.»`;
+        this.adjustRel(npc.n,'Jugador',{know:3,aff:2});
+        session.mood='calma';
+      }else{
+        response=`${npc.n}: «Gracias por contármelo con franqueza. Así da gusto conversar, de ida y vuelta.»`;
+        this.adjustRel(npc.n,'Jugador',{aff:2,know:3});
+      }
+      session.rapportDelta=(session.rapportDelta||0)+3;
+    }else if(intention==='coincidir'){
+      response=`${npc.n}: «Exacto, eso mismo digo yo. Cuando alguien en ${ctx.label} entiende lo de ${ctx.concern}, uno siente que no está hablando con la pared.»`;
+      this.adjustRel(npc.n,'Jugador',{aff:3,respect:2,trust:1});
+      session.mood=session.mood==='tenso'?'calma':'entusiasmo';
+      session.rapportDelta=(session.rapportDelta||0)+3;
+    }else if(intention==='preguntar_lugar'){
+      const placeId=meta&&meta.placeId;
+      response=typeof DIALOGUE_WORLD!=='undefined'&&placeId
+        ?DIALOGUE_WORLD.askAboutPlace(npc,placeId)
+        :`${npc.n}: «Por ${ctx.label} siempre hay sitios clave para resolver; si ubico algo mejor te cuento.»`;
+      this.adjustRel(npc.n,'Jugador',{know:2,aff:1});
+      this.revealClue(npc.n,4,'referencia local');
+      session.rapportDelta=(session.rapportDelta||0)+2;
+    }else if(intention==='preguntar_persona'){
+      const personName=meta&&meta.personName;
+      response=typeof DIALOGUE_WORLD!=='undefined'&&personName
+        ?DIALOGUE_WORLD.askAboutPerson(npc,personName)
+        :`${npc.n}: «Prefiero hablar solo de la gente que conozco bien.»`;
+      this.adjustRel(npc.n,'Jugador',{know:2,aff:1});
+      if(personName){
+        this.adjustRel(personName,'Jugador',{know:3});
+        this.revealClue(personName,4,`referencia de ${npc.n}`);
+      }
+      session.rapportDelta=(session.rapportDelta||0)+2;
+    }else if(intention==='pedir_dato'){
+      const tip=typeof DIALOGUE_WORLD!=='undefined'&&typeof DIALOGUE_WORLD.actionableTip==='function'
+        ?DIALOGUE_WORLD.actionableTip(npc):null;
+      response=tip
+        ?`${npc.n}: «Te paso un dato útil: ${tip.text}»`
+        :`${npc.n}: «Ahora mismo lo más importante en ${ctx.label} es estar pendiente de ${ctx.concern}.»`;
+      this.adjustRel(npc.n,'Jugador',{know:3,trust:1});
+      session.rapportDelta=(session.rapportDelta||0)+2;
+    }else if(intention==='pedir_referencia'){
+      const targetName=meta&&meta.personName;
+      const refDays=(S.st||(S.st={})).npcRefDays||(S.st.npcRefDays={});
+      if(targetName&&refDays[npc.n]!==(S.d||1)){
+        refDays[npc.n]=S.d||1;
+        this.adjustRel(targetName,'Jugador',{know:10,trust:6,aff:5});
+        this.adjustRel('Jugador',targetName,{know:8});
+        this.addMemory('referencia',[npc.n,targetName,'Jugador'],`${npc.n} habló bien de ti con ${targetName}.`,4,55,[npc.n,targetName,'Jugador']);
+        response=`${npc.n}: «Cuenta con eso. Cuando vea a ${targetName} le voy a decir que eres de confianza y que respondes bien. Te va a recibir con otra cara.»`;
+        session.mood='entusiasmo';
+        session.rapportDelta=(session.rapportDelta||0)+4;
+        if(typeof toast==='function')toast(`🌟 ${npc.n} te recomendó con ${targetName} (+confianza).`);
+      }else{
+        response=`${npc.n}: «Ya te recomendé hoy; dame tiempo para mover ese contacto sin forzar las cosas.»`;
+      }
+    }else if(intention==='proponer_aliado'){
+      if(typeof makeAlly==='function'){
+        const res=makeAlly(npc);
+        response=`${npc.n}: «Me convenciste. Desde hoy somos panas de verdad: nos avisamos de cualquier vuelta y nos cubrimos la espalda.»${res?` (${res})`:''}`;
+      }else{
+        this.adjustRel(npc.n,'Jugador',{aff:8,trust:8,respect:6});
+        response=`${npc.n}: «Trato hecho. Desde hoy cuentas conmigo como aliado en ${ctx.label}.»`;
+      }
+      session.mood='entusiasmo';
+      session.rapportDelta=(session.rapportDelta||0)+6;
+    }else if(intention==='invitar_salir'){
+      if(typeof dateNpc==='function'){
+        const res=dateNpc(npc);
+        response=String(res||'').includes('Necesitas')
+          ?`${npc.n}: «Con calma, cuando tengas $15 encima salimos a despejarnos un rato por la zona.»`
+          :`${npc.n}: «¡De una! Hacía falta desconectar un rato de ${ctx.concern} y pasarla bien.»`;
+        if(!String(res||'').includes('Necesitas')){session.mood='entusiasmo';session.rapportDelta=(session.rapportDelta||0)+5;}
+      }else{
+        this.adjustRel(npc.n,'Jugador',{aff:5,trust:2});
+        session.mood='entusiasmo';
+        session.rapportDelta=(session.rapportDelta||0)+4;
+        response=`${npc.n}: «Me apunto; un rato de buena conversación siempre levanta el ánimo.»`;
+      }
     }else if(intention==='escuchar'){
       const listened=this.listen(npc);
       const alreadyListened=/Ya te conté/i.test(listened);
@@ -1665,19 +1860,20 @@ const LIFE={
     return cleaned;
   },
 
-  openDeepConversation(npc,topic){
-    const available=this.conversationAvailability(npc);
-    if(!available.ok){toast(available.reason);return '';}
-    this.startDeepConversation(npc,topic);
-    const firstTopic=topic||this.getKnowledge(npc.n).conversation.lastTopic||'general';
-    const first=this.respondDeep(npc,'informarse',firstTopic,true);
-    const session=this.getKnowledge(npc.n).conversation.session;
-    const mood=session&&session.mood||'calma';
-    const options=()=>this.deepOptions(npc,firstTopic).map(option=>[
+  _showDeepTurn(npc,topic,response){
+    const kn=this.getKnowledge(npc.n),conversation=kn.conversation;
+    const session=conversation.session||{};
+    const last=session.turns&&session.turns.at(-1);
+    const emotion=session.mood||last&&last.emotional||'calma';
+    const moodInfo=typeof DIALOGUE_WORLD!=='undefined'&&typeof DIALOGUE_WORLD.moodMeta==='function'
+      ?DIALOGUE_WORLD.moodMeta(emotion):{icon:'💬',label:emotion,tone:'neutral'};
+    const topicNames={general:'Día a día',barrio:'Barrio',trabajo:'Trabajo',comida:'Comida',musica:'Música',familia:'Familia',planes:'Planes',noticias:'Noticias',objetos:'Servicios'};
+    const topicLabel=topicNames[topic]||'Charla';
+    const options=()=>this.deepOptions(npc,topic).map(option=>[
       option.label,
       ()=>{
         this.recordConversationIntention(npc,option.intention,option.topic);
-        const reply=this.respondDeep(npc,option.intention,option.topic,false);
+        const reply=this.respondDeep(npc,option.intention,option.topic,false,option.meta);
         if(option.intention==='despedirse'){
           if(typeof window!=='undefined'&&window.DEEP_CONVERSATION_CAMERA)window.DEEP_CONVERSATION_CAMERA.end();
           closeDlg();
@@ -1685,39 +1881,33 @@ const LIFE={
         }
         this.openDeepConversationTurn(npc,option.topic);
         return '';
-      }
+      },
+      option.cls||(option.kind==='social'?'soc':option.kind==='topic'?'cat':option.kind==='exit'?'cls':undefined)
     ]);
-    pieDialogueText=(String(first).match(/«([\s\S]*?)»/)||[])[1]||String(first);
+    pieDialogueText=(String(response).match(/«([\s\S]*?)»/)||[])[1]||String(response);
     pieDialogueText=pieDialogueText.trim();
-    const chip=typeof relTag==='function'&&typeof R==='function'?`${relTag(R(npc.n))} · ${mood}`:mood;
-    show({n:npc.n,actor:npc,pts:npc.pts,x:npc.px??npc.x,z:npc.pz??npc.z,L:npc.L,deepConversation:true,topic:firstTopic,emotion:mood,pieChip:chip,o:options},first);
+    const relTxt=typeof relTag==='function'&&typeof R==='function'?relTag(R(npc.n)):'';
+    const rapportTxt=session.rapportDelta>0?` · +${session.rapportDelta} sintonía`:session.rapportDelta<0?` · ${session.rapportDelta} tensión`:'';
+    const chip=[relTxt,`${moodInfo.icon} ${moodInfo.label}`,topicLabel].filter(Boolean).join(' · ')+rapportTxt;
+    show({n:npc.n,actor:npc,pts:npc.pts,x:npc.px??npc.x,z:npc.pz??npc.z,L:npc.L,deepConversation:true,topic,topicLabel,emotion,moodTone:moodInfo.tone,moodIcon:moodInfo.icon,turnsCount:(session.turns||[]).length,rapportDelta:session.rapportDelta||0,pieChip:chip,o:options},response);
+  },
+
+  openDeepConversation(npc,topic){
+    const available=this.conversationAvailability(npc);
+    if(!available.ok){if(typeof toast==='function')toast(available.reason);return '';}
+    this.startDeepConversation(npc,topic);
+    const ranked=this.deepTopics(npc);
+    const firstTopic=topic||(ranked[0]&&ranked[0].id)||this.getKnowledge(npc.n).conversation.lastTopic||'general';
+    const first=this.respondDeep(npc,'informarse',firstTopic,true);
+    this._showDeepTurn(npc,firstTopic,first);
     return '';
   },
 
   openDeepConversationTurn(npc,topic){
     const kn=this.getKnowledge(npc.n),conversation=kn.conversation;
     const session=conversation.session;
-    const last=session&&session.turns&&session.turns.at(-1);
-    const emotion=session&&session.mood||last&&last.emotional||'calma';
-    const options=()=>this.deepOptions(npc,topic).map(option=>[
-      option.label,
-      ()=>{
-        this.recordConversationIntention(npc,option.intention,option.topic);
-        const reply=this.respondDeep(npc,option.intention,option.topic,false);
-        if(option.intention==='despedirse'){
-          if(typeof window!=='undefined'&&window.DEEP_CONVERSATION_CAMERA)window.DEEP_CONVERSATION_CAMERA.end();
-          closeDlg();
-          return reply;
-        }
-        this.openDeepConversationTurn(npc,option.topic);
-        return '';
-      }
-    ]);
     const response=session&&session.turns&&session.turns.at(-1)&&session.turns.at(-1).response||'';
-    pieDialogueText=(String(response).match(/«([\s\S]*?)»/)||[])[1]||String(response);
-    pieDialogueText=pieDialogueText.trim();
-    const chip=typeof relTag==='function'&&typeof R==='function'?`${relTag(R(npc.n))} · ${emotion}`:emotion;
-    show({n:npc.n,actor:npc,pts:npc.pts,x:npc.px??npc.x,z:npc.pz??npc.z,L:npc.L,deepConversation:true,topic,emotion,pieChip:chip,o:options},response);
+    this._showDeepTurn(npc,topic,response);
   },
 
   conversationDiagnostic(npc){

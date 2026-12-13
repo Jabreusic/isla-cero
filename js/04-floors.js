@@ -304,9 +304,17 @@ gen=function(n){
       LIFE.onPlayerAction('greet',n.n,`Saludaste a ${n.n}.`);
       return first?`Te presentas. ${n.n} te mira con curiosidad.`:`${n.n} (${relTag(R(n.n))}) te saluda con una sonrisa.`;
     };
+    const kn=LIFE.getKnowledge(n.n);
+    const pendingPromise=(kn&&kn.conversation&&kn.conversation.commitments||[]).find(c=>c&&c.status==='pendiente');
+    if(pendingPromise){
+      options.unshift([`✅ Cumplir promesa (${pendingPromise.concern||pendingPromise.topic})`,()=>LIFE.respondDeep(n,'cumplir_promesa',pendingPromise.topic||'general',false)]);
+    }
+    const topContext=typeof DIALOGUE_WORLD!=='undefined'&&typeof DIALOGUE_WORLD.contextualTopics==='function'
+      ?(DIALOGUE_WORLD.contextualTopics(n)||[]).find(t=>t&&t.priority>=70):null;
     options.push(
       ['Escuchar cómo se siente',()=>LIFE.listen(n)],
       ['💬 Conversación profunda',()=>LIFE.openDeepConversation(n)],
+      ...(topContext?[[`✨ ${topContext.label}`,()=>LIFE.converse(n,topContext.id)]]:[]),
       ['Hablar del barrio',()=>LIFE.converse(n,'barrio')],
       ['Hablar de trabajo y dinero',()=>LIFE.converse(n,'trabajo')],
       ['Hablar de música y el coro',()=>LIFE.converse(n,'musica')],

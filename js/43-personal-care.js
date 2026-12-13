@@ -149,7 +149,7 @@ const PERSONAL_CARE={
 
     this.installLaundryFixture(B.find(building=>building&&building.int&&building.int.id==='ducha'),15,11.8);
     this.installLaundryFixture(B.find(building=>building&&building.int&&building.int.id==='clinica'),27.5,-63.5);
-    this.installLaundryFixture(B.find(building=>building&&building.int&&building.int.id==='dispensario'),85,13);
+    this.installLaundryFixture(B.find(building=>building&&building.int&&building.int.id==='dispensario'),85,14.3);
     this.installLaundryFixture(B.find(building=>building&&building.int&&building.int.id==='hotel'),57.5,-87.5);
     const laundry=this.laundryFixture(43,-184);
     this.createLocalBusiness('lavanderia_bahia_norte','Lavandería Bahía Esmeralda','bahia_norte',43,-184,'#38bdf8',laundry,

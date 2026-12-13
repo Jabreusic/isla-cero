@@ -89,3 +89,44 @@ test('conversation wheel stays locked to one side across camera/NPC jitter aroun
     assert.equal(side,initialSide,`wheel jumped sides at offset ${offset}: ${pos[0]}`);
   }
 });
+
+test('smart radial routes deep conversation, gifts, promises, and mood styling cleanly',()=>{
+  const ctx=vm.createContext({});
+  vm.runInContext(`${grouping}\nglobalThis.group=groupNpcOpts;`,ctx);
+  const options=[
+    ['✅ Cumplir promesa (el apagón)',()=>{}],
+    ['Ayudar: compartir agua',()=>{}],
+    ['💬 Conversación profunda',()=>{}],
+    ['✨ Hablar del apagón en Barrio Sur',()=>{}],
+    ['Hablar',()=>{}],
+    ['🎁 Regalar Empanada',()=>{}],
+    ['👤 Ver perfil digital (CeroRed)',()=>{}],
+    ['Comprar repuesto',()=>{}]
+  ];
+  const groups=ctx.group(options);
+  assert.deepEqual(Array.from(groups.urgent,o=>o[0]),['✅ Cumplir promesa (el apagón)','Ayudar: compartir agua']);
+  assert.deepEqual(Array.from(groups.talk,o=>o[0]),['Hablar','💬 Conversación profunda','✨ Hablar del apagón en Barrio Sur']);
+  assert.deepEqual(Array.from(groups.social,o=>o[0]),['🎁 Regalar Empanada','👤 Ver perfil digital (CeroRed)']);
+  assert.deepEqual(Array.from(groups.work,o=>o[0]),['Comprar repuesto']);
+
+  const radial=source.slice(source.indexOf('function showPie('),source.indexOf('let phoneCheatTapCount='));
+  const element=()=>({hidden:false,style:{setProperty(){}},dataset:{},classList:{toggle(){}},setAttribute(){},appendChild(child){this.children.push(child)},children:[],set innerHTML(value){this.children=[]},get innerHTML(){return ''}});
+  const elements=Object.fromEntries(['pie','pieHub','pieRing','dlg','scrim','pieChip','pieIc','pieNm','pieDialogue'].map(id=>[id,element()]));
+  const deepNpc={n:'Vecina Carmen',deepConversation:true,emotion:'entusiasmo',moodIcon:'😊',moodTone:'warm'};
+  const pCtx=vm.createContext({
+    $:id=>elements[id],document:{body:element(),createElement:element},
+    NPC_CATS:[['talk','💬 Conversar']],dlgCat:null,piePage:0,dlgLastMsg:'',pieDialogueText:'Qué buena charla.',cur:deepNpc,
+    projectTargetScreen:()=>[250,250],pieIconFor:()=> '💬',shortPieLabel:s=>s,
+    formatPCMoneyText:s=>s,clamp:(v,a,b)=>Math.min(b,Math.max(a,v)),
+    innerWidth:800,innerHeight:600,triggerActionVisuals:()=>[],
+    actionNotificationText:s=>s,showSub:()=>{},show:()=>{},closeDlg:()=>{}
+  });
+  vm.runInContext(`${radial}\nglobalThis.radial=showPie;`,pCtx);
+  pCtx.radial(deepNpc,[['🌟 Pedir referencia',()=>{},'soc'],['👋 Despedirse',()=>{},'cls']],'Pana · 😊 entusiasmo');
+  assert.equal(elements.pie.dataset.mode,'deep');
+  assert.equal(elements.pie.dataset.tone,'warm');
+  assert.equal(elements.pieDialogue.dataset.tone,'warm');
+  assert.match(elements.pieDialogue.textContent,/\[😊 entusiasmo\]: Qué buena charla\./);
+  assert.match(elements.pieRing.children[0].className,/\bsoc\b/);
+  assert.match(elements.pieRing.children[1].className,/\bback\b/);
+});

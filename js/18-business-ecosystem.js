@@ -14,6 +14,7 @@ const BIZ_CATS={
 const BIZ_EQUIPMENT={
   // Equipamiento general
   mostrador:{id:'mostrador',n:'Mostrador comercial',cat:'general',price:60,space:2,powerW:0,maintDay:1,durability:100,capacity:10},
+  mesa_negocio:{id:'mesa_negocio',n:'Mesa / Mostrador Montable (3 ranuras)',cat:'general',price:180,space:2,powerW:0,maintDay:1,durability:100,capacity:15,surfaceVariant:'negocio',surfaceSlots:3},
   caja_reg:{id:'caja_reg',n:'Caja registradora',cat:'general',price:85,space:1,powerW:80,maintDay:1,durability:100,capacity:15},
   terminal_pago:{id:'terminal_pago',n:'Terminal de pago (Tarjeta/Transf.)',cat:'general',price:110,space:1,powerW:50,maintDay:2,durability:100,capacity:20},
   estanterias:{id:'estanterias',n:'Estanterías estándar',cat:'general',price:70,space:3,powerW:0,maintDay:1,durability:100,capacity:25},
@@ -1794,10 +1795,31 @@ const BIZ_ECO={
           ];
       return actions;
     };
+    const tabletopBizMap={terminal_pago:'pos_terminal',computadora:'pos_terminal',impresora:'impresora_mesa',cafetera:'cafetera_pro'};
+    if(typeof SURFACE_SYS!=='undefined'){
+      counter._surfaceBound=0;
+      const defaults=[];
+      if(biz.equipment&&biz.equipment.caja_reg)defaults.push('caja_registradora');
+      Object.keys(biz.equipment||{}).forEach(eqId=>{
+        const mapped=tabletopBizMap[eqId];
+        if(mapped&&!defaults.includes(mapped))defaults.push(mapped);
+      });
+      if(!defaults.length)defaults.push('caja_registradora','libreta_cuentas');
+      SURFACE_SYS.bindSurface(counter,'negocio',defaults);
+    }
     building.int.st=building.int.st.filter(s=>s.businessFixture!==biz.id||s.businessSystem);
-    const extra=Object.keys(biz.equipment).filter(id=>!['mostrador','caja_reg'].includes(id)).slice(0,4);
+    // Equipos de sobremesa (terminal_pago, computadora, impresora, caja_reg) se montan en el mostrador/mesa en vez de ocupar suelo
+    const extra=Object.keys(biz.equipment).filter(id=>!['mostrador','caja_reg','terminal_pago','computadora','impresora'].includes(id)).slice(0,4);
     extra.forEach((id,index)=>{
       const eq=BIZ_EQUIPMENT[id];if(!eq)return;
+      if(id==='mesa_negocio'){
+        const tbl={businessFixture:biz.id,b:building,k:'mesa_negocio',n:eq.n,
+          x:building.x+(index%2?2.15:-2.15),z:building.z+(index<2?-.6:.65),
+          w:1.5,d:.75,h:1.0,c:'#78350f',sol:1,surfaceVariant:'negocio',surfaceSlots:3};
+        if(typeof SURFACE_SYS!=='undefined')SURFACE_SYS.bindSurface(tbl,'negocio',['vitrina_mesa','balanza']);
+        building.int.st.push(tbl);
+        return;
+      }
       const isCold=/nevera|congelador|frio/.test(id),isTech=/computadora|terminal|impresora|servidores/.test(id);
       building.int.st.push({businessFixture:biz.id,k:isCold?'fridge':isTech?'desk':'shelf',n:eq.n,
         x:building.x+(index%2?2.15:-2.15),z:building.z+(index<2?-.95:.65),
@@ -1853,6 +1875,35 @@ const BIZ_ECO={
       if(biz.equipment.cocina||biz.equipment.freidora_ind){
         names.push(['kitchen','stove','Cocina comercial',-1.15,-1.0,.8,.6]);
       }
+      const mainCounter=building.int.st.find(s=>s&&(s.seller||s.k==='counter'||s.k==='grille'||s.k==='mesa_negocio')&&!s.businessFixture);
+      const placeInRoom=(targetList,w,d,candidates)=>{
+        const xMin=building.x-building.w/2+w/2+.3,xMax=building.x+building.w/2-w/2-.3;
+        const zMin=building.z-building.d/2+d/2+.3,zMax=building.z+building.d/2-d/2-.9;
+        const clampP=(px,pz)=>[Math.max(xMin,Math.min(xMax,px)),Math.max(zMin,Math.min(zMax,pz))];
+        const valid=(px,pz)=>{
+          for(const other of targetList){
+            if(!other)continue;
+            const ow=other.w||.8,od=other.d||.8;
+            if(Math.abs(px-other.x)<(w+ow)/2+.06&&Math.abs(pz-other.z)<(d+od)/2+.06)return false;
+          }
+          if(mainCounter){
+            const cTop=mainCounter.z-(mainCounter.d||.9)/2;
+            const cHalf=(mainCounter.w||2.4)/2+.15;
+            if(pz+d/2<=cTop+.05&&Math.abs(px-mainCounter.x)<cHalf+w/2)return false;
+          }
+          return true;
+        };
+        for(const [cx,cz] of candidates){
+          const [px,pz]=clampP(cx,cz);
+          if(valid(px,pz))return[px,pz];
+        }
+        for(let gz=zMin;gz<=zMax+.01;gz+=.55){
+          for(let gx=xMin;gx<=xMax+.01;gx+=.6){
+            if(valid(gx,gz))return[gx,gz];
+          }
+        }
+        return clampP(candidates[0][0],candidates[0][1]);
+      };
       for(const [id,k,n,dx,dz,w,d] of names){
         const privateBusinessFixture=['storage','inventory','safe','kitchen'].includes(id);
         const room=privateBusinessFixture&&storageFloor?storageFloor:null;
@@ -1867,10 +1918,28 @@ const BIZ_ECO={
         const ox=side==='south'?-dx:side==='east'?dz:side==='west'?-dz:dx;
         const oz=side==='south'?-dz:side==='east'?-dx:side==='west'?dx:dz;
         if(!obj){
-          const zone=room?.zones?.find(z=>/almac|repuesto|bodega|stock/i.test(z.lb||''));
+          let fx,fz;
+          if(room){
+            const zone=room.zones&&room.zones.find(z=>/almac|repuesto|bodega|stock/i.test(z.lb||''));
+            fx=zone?zone.x+Math.min(zone.w-1,1.2):-room.w/2+1.2;
+            fz=zone?zone.z+Math.min(zone.d-1,1.2):-room.d/2+1.2;
+          }else{
+            const lx=building.x-building.w/2+w/2+.35,rx=building.x+building.w/2-w/2-.35;
+            const bz=building.z-building.d/2+d/2+.35,fzWall=building.z+building.d/2-d/2-.95;
+            const midZ=mainCounter?Math.min(fzWall,mainCounter.z+(mainCounter.d||.9)/2+d/2+.35):building.z+.4;
+            const prefs=id==='display'
+              ?[[lx,midZ],[rx,midZ],[building.x+ox,midZ],[lx,fzWall],[rx,fzWall]]
+              :id==='safe'
+                ?[[rx,bz],[lx,bz],[rx,midZ],[lx,midZ]]
+                :id==='storage'
+                  ?[[rx,bz+.85],[lx,bz+.85],[rx,fzWall],[lx,fzWall]]
+                  :id==='kitchen'
+                    ?[[lx,bz],[rx,bz],[lx,bz+.9]]
+                    :[[rx,midZ],[lx,midZ],[building.x+ox,building.z+oz]];
+            [fx,fz]=placeInRoom(target,w,d,prefs);
+          }
           obj={businessFixture:biz.id,businessSystem:id,k,n,
-            x:room?(zone?zone.x+Math.min(zone.w-1,1.2):-room.w/2+1.2):building.x+Math.max(-building.w/2+.65,Math.min(building.w/2-.65,ox)),
-            z:room?(zone?zone.z+Math.min(zone.d-1,1.2):-room.d/2+1.2):building.z+Math.max(-building.d/2+.65,Math.min(building.d/2-.65,oz)),
+            x:+fx.toFixed(2),z:+fz.toFixed(2),
             w,d,h:id==='safe'?.8:1.05,
             c:id==='safe'?'#64748b':id==='inventory'?'#334155':id==='display'?'#93c5d5':'#8b6b4a',sol:0,b:building};
           target.push(obj);if(!room&&typeof ST!=='undefined')ST.push(obj);

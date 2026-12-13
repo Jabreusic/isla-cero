@@ -677,6 +677,22 @@ const WORLD_NEXUS = (() => {
       depth: evt.depth + 1,
       summary: `Retraso logístico reduce inventario comercial en ${d}`
     });
+    // Propagación interdistrital desde nodos de suministro (Puerto, Parque Norte, Valle Verde)
+    const SUPPLY_LINKS = {
+      puerto: ['barrio', 'ciudad', 'ensanche_sur'],
+      centro_norte: ['ciudad', 'bahia_norte', 'lomas_oeste'],
+      valle_verde: ['lomas_oeste', 'barrio', 'playa']
+    };
+    const dependents = SUPPLY_LINKS[d];
+    if (dependents && (!evt.data || !evt.data.propagated)) {
+      for (const dep of dependents) {
+        const df = nx.field[dep];
+        if (!df) continue;
+        df.scarcityStress = clampN((df.scarcityStress || 0) + 10, 0, 100);
+        df.priceFactor = +(clampN((df.priceFactor || 1) + 0.05, 0.85, 1.45)).toFixed(2);
+      }
+      broadcastRumor(d, 'Onda logística', `La disrupción en ${d} encarece suministros en ${dependents.join(', ')}.`, true);
+    }
   });
 
   // Ley 5: Escasez comercial -> impulso de trueque entre NPCs + rumor de precios

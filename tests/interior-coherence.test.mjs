@@ -172,4 +172,34 @@ test('commercial vitrinas and back-room doors anchor to walls and never float in
   assert.ok(pawnDoor, 'pawn should have a back door');
   assert.ok(pawnDoor.z < -0.8, `pawn back door should be at back wall, got z=${pawnDoor.z}`);
   assert.equal(boxesOverlap(pawnVitrina, pawnDoor, 0.02), false);
+
+  // Vitrina must be flanking/near the counter and outside the seller's pocket
+  const pawnCounter = pawnBld.int.st.find(s => s.seller);
+  assert.ok(Math.hypot(pawnVitrina.x - pawnCounter.x, pawnVitrina.z - pawnCounter.z) <= 3.2);
+});
+
+test('INTERIOR.auditBuilding enforces SELLER_SPACE and COUNTER_PROXIMITY rules', () => {
+  const interiorSource = readFileSync(new URL('../js/21-interior-world.js', import.meta.url), 'utf8');
+  const caribSource = readFileSync(new URL('../js/34-caribbean-life.js', import.meta.url), 'utf8');
+  const rosaBld = { x: 0, z: 0, w: 7, d: 5, n: 'Colmado de Rosa', sty: 'barrio', int: { id: 'rosa', dw: 1.8, st: [{ k: 'counter', n: 'Mostrador de Rosa', seller: 'Doña Rosa', x: 0, z: -1.0, w: 2.4, d: 0.85, h: 1.0 }] } };
+  const ctx = createContext({
+    S: { d: 1, m: 100, carib: {}, interiors: {} },
+    B: [rosaBld], ST: [], FLOORS: {}, UBOX: [],
+    console: { warn() {}, log() {} }, document: {}, window: {}, addEventListener: () => {}, setTimeout: () => {}
+  });
+  runInContext(`${interiorSource}\n${caribSource}\nglobalThis.CLEAN_REPORT = INTERIOR.auditBuilding(B[0]);`, ctx);
+  assert.equal(ctx.CLEAN_REPORT.ok, true, `Expected clean report, got: ${JSON.stringify(ctx.CLEAN_REPORT.violations)}`);
+
+  // Injecting a POS far from the counter, an object inside the seller's pocket,
+  // and a customer fridge locked behind the counter line must trigger all three rules
+  rosaBld.int.st.push({ k: 'pos', n: 'PC lejana', x: 3.0, z: 2.0, w: 0.6, d: 0.5, h: 0.9 });
+  rosaBld.int.st.push({ k: 'shelf', n: 'Caja bloqueando vendedora', x: 0, z: -2.0, w: 0.8, d: 0.5, h: 1.2 });
+  rosaBld.int.st.push({ k: 'fridge', n: 'Nevera encerrada atrás', x: 2.5, z: -2.0, w: 0.9, d: 0.7, h: 1.8 });
+  rosaBld.int.st.push({ k: 'slot', n: 'Tragamonedas tapando puerta', x: 0, z: 2.0, w: 0.8, d: 0.8, h: 1.5 });
+  const bad = runInContext('INTERIOR.auditBuilding(B[0])', ctx);
+  assert.equal(bad.ok, false);
+  assert.ok(bad.violations.some(v => v.rule === 'COUNTER_PROXIMITY'));
+  assert.ok(bad.violations.some(v => v.rule === 'SELLER_SPACE'));
+  assert.ok(bad.violations.some(v => v.rule === 'CUSTOMER_AREA_PROXIMITY' && /detrás de la línea/.test(v.detail)));
+  assert.ok(bad.violations.some(v => v.rule === 'CUSTOMER_AREA_PROXIMITY' && /acceso principal/.test(v.detail)));
 });

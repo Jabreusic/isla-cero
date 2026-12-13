@@ -194,14 +194,14 @@ function servingSeller(name,sx,sz){
 function groupNpcOpts(raw){
   const g={urgent:[],story:[],work:[],talk:[],social:[],street:[]};
   raw.forEach(opt=>{const l=String(opt[0]||'');
-    if(/^(📦|🔧 Recoger|🔧 Entregar|🌿 Entregar|💼 Entregar|📞 Completar favor)/i.test(l))g.urgent.push(opt);
+    if(/^(📦|🔧 Recoger|🔧 Entregar|🌿 Entregar|💼 Entregar|📞 Completar favor|✅ Cumplir promesa|🚨 Hablar del asalto|Ayudar: compartir|Ayudar: usar)/i.test(l))g.urgent.push(opt);
     else if(/\[Cap\.|\[Secundaria\]|\[Personaje clave\]|\[Llegada|\[La cuenta|\[Un favor|\[El precio|\[Gente de|\[Final|Exponer los archivos|pruebas de corrupción|🔎 \[/i.test(l))g.story.push(opt);
     else if(/bolsillear|estafa|amenazar|^pelear$/i.test(l))g.street.push(opt);
-    else if(/^saludar$|^hablar\b|^preguntar\b|^vender\b|^escuchar cómo se siente/i.test(l))g.talk.push(opt);
-    else if(/^saludar$|^hablar|^ayudar|dar \$10|pana|pareja|cita romántica|salir a pasar|disculparte/i.test(l))g.social.push(opt);
+    else if(/^saludar$|^hablar\b|^preguntar\b|^vender\b|^escuchar cómo se siente|^💬 Conversación profunda|^✨ /i.test(l))g.talk.push(opt);
+    else if(/^ayudar|dar \$10|🎁 Regalar|👤 Ver perfil|💬 Escribir por Cero-Chat|🎤 Tirar freestyle|pana|pareja|cita romántica|salir a pasar|disculparte/i.test(l))g.social.push(opt);
     else g.work.push(opt);
   });
-  const talkRank=label=>/^hablar$/i.test(label)?0:/^escuchar/i.test(label)?1:/^saludar$/i.test(label)?2:3;
+  const talkRank=label=>/^hablar$/i.test(label)?0:/^💬 Conversación profunda/i.test(label)?1:/^✨ /i.test(label)?2:/^escuchar/i.test(label)?3:/^saludar$/i.test(label)?4:5;
   g.talk.sort((a,b)=>talkRank(String(a[0]))-talkRank(String(b[0])));
   return g}
 const NPC_CATS=[['talk','💬 Conversar'],['social','🤝 Vínculos'],['story','📖 Historia y Misiones'],['work','💼 Trabajo y Servicios'],['street','🕶️ Calle y Conflicto']];
@@ -238,14 +238,36 @@ function groupShopOpts(raw){
     else g.serv.push(opt);
   });
   return g}
-function extractBubbleLine(txt,label){
+function npcGreetingBubble(actor){
+  if(!actor||!actor.n)return '¡Buenas! ¿Qué tal?';
+  if(typeof isEnemy==='function'&&isEnemy(actor.n))return '¿Qué quieres ahora?';
+  const rv=typeof R==='function'?R(actor.n):0;
+  if(rv>=35)return '¡Ey! Qué bueno verte.';
+  if(actor.L){
+    if(actor.L.hp<45)return 'No me siento muy bien hoy...';
+    if(actor.L.h<30)return 'Ando con un hambre...';
+    if(actor.L.thirst<30)return 'Hace calor, me falta agua.';
+    if(actor.L.gl&&actor.L.gl.act==='work')return 'Dime rápido, ando en turno.';
+  }
+  if(actor.clerk)return '¡A la orden! ¿Qué necesitas?';
+  const t=typeof S!=='undefined'&&typeof S.t==='number'?S.t:720;
+  if(t<720)return '¡Buen día! ¿Qué tal?';
+  if(t<1140)return '¡Buenas tardes! Dime.';
+  return '¡Buenas noches! ¿Cómo va?';
+}
+function extractBubbleLine(txt,label,actor){
   const lb=String(label||'');
   const s=String(txt||'').trim();
   const qm=s.match(/«([^»]{2,})»/)||s.match(/"([^"]{2,})"/);
   if(qm)return qm[1].trim();
-  const isNarrator=/^(Te |Hablas|Ayudas|Saludas|Pagas|Compras|Entregas|Trabajas|Reparas|Comiste|Bebiste|Tocas|Ajustas|Subes|Le das|Intentas|Pides|Recibes|Ganas|Pierdes|No tienes|Necesitas|El |La |Los |Las |Un |Una )/i.test(s)||/\+(Confianza|Pana|Barrio|Policía|Comercio|\$)/i.test(s);
+  const isFailure=/^(No tienes|Necesitas|Estás agotado|Estás muy cansado|Ya te saludó|Ya trabajas|Ya ayudaste|No llevas|No lo aceptan|Sin \$|Este personaje no está|El NPC no está)/i.test(s);
+  if(isFailure)return '';
+  const actorTokens=actor&&actor.n?String(actor.n).split(/[,\s]+/).map(t=>t.trim()).filter(t=>t.length>=3):[];
+  const startsWithActor=actorTokens.some(tok=>s.toLowerCase().startsWith(tok.toLowerCase()+' '))||(actor&&actor.n&&s.toLowerCase().startsWith(String(actor.n).toLowerCase()+' '));
+  const isNarrator=startsWithActor||/^(Te |Hablas|Ayudas|Saludas|Pagas|Compras|Entregas|Trabajas|Reparas|Comiste|Bebiste|Tocas|Ajustas|Subes|Le das|Intentas|Pides|Recibes|Ganas|Pierdes|El |La |Los |Las |Un |Una |Promesa cumplida|Publican )/i.test(s)||/\+(Confianza|Pana|Barrio|Policía|Comercio|\$)/i.test(s);
   if(isNarrator||!s){
-    if(/saludar/i.test(lb))return '¡Buenas! Mucho gusto.';
+    if(!lb&&actor)return npcGreetingBubble(actor);
+    if(/saludar/i.test(lb))return actor?npcGreetingBubble(actor):'¡Buenas! Mucho gusto.';
     if(/ayudar/i.test(lb))return '¡Gracias por la mano!';
     if(/dar \$|pagar|abonar|comprar/i.test(lb))return '¡A la orden, gracias!';
     if(/disculp/i.test(lb))return 'Está bien, sin rencores.';
@@ -254,8 +276,8 @@ function extractBubbleLine(txt,label){
     if(/hablar|conversar|preguntar|chisme/i.test(lb))return 'Aquí vamos, luchando.';
     return '';
   }
-  let line=s.split(/\n+/).map(x=>x.trim()).filter(x=>x&&!/^(📍|⚡|💧|📡|💵|🔒|💀|Relación:|Estado:)/.test(x))[0]||'';
-  line=line.replace(/^[A-Za-zÁÉÍÓÚÑáéíóúñ.\s]{2,22}:\s*/,'').trim();
+  let line=s.split(/\n+/).map(x=>x.trim()).filter(x=>x&&!/^(📍|⚡|💧|📡|💵|🔒|💀|🔍|Relación:|Estado:)/.test(x))[0]||'';
+  line=line.replace(/^[A-Za-zÁÉÍÓÚÑáéíóúñ.,\s]{2,34}(?:\([^)]*\))?:\s*/,'').trim();
   return line;
 }
 function actionNotificationText(result,bubbles){
@@ -267,11 +289,13 @@ function actionNotificationText(result,bubbles){
   });
   message=message.replace(/[«»"“”]/g,' ').replace(/\s+/g,' ').trim();
   if(lines.some(Boolean)){
+    message=message.replace(/^[A-Za-zÁÉÍÓÚÑáéíóúñ ,.'-]{1,40}\s*\([^)]*\)\s*:\s*/i,'');
     message=message.replace(/^(?:(?:[A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑáéíóúñ ,.'-]{0,35}\s+)?(?:te\s+)?(?:salud(?:ó|aste)|agradeci(?:ó|ste)|ayud(?:aste|ó|aron)|hablaste|convers(?:aste|ó)|pregunt(?:aste|ó)|disculp(?:aste|ó))[^.!?]*[.!?]\s*)+/i,'');
     message=message.replace(/^[A-Za-zÁÉÍÓÚÑáéíóúñ ,.'-]{1,40}:\s*[,.!?…]*$/,'');
     message=message.replace(/^(?:[A-Za-zÁÉÍÓÚÑáéíóúñ ,.'-]{1,40}:\s*)?(?:te\s+(?:dice|dijo|responde|respondió|contesta|contestó|saluda|saludó)|[A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑáéíóúñ ,.'-]{0,35}\s+(?:dice|dijo|responde|respondió|contesta|contestó))\s*[:,—-]?\s*/i,'');
+    message=message.replace(/^\([^)]*\)\s*:?\s*/,'');
   }
-  return message.replace(/^[\s:;,.!?—–-]+/,'').trim();
+  return message.replace(/^[\s:;,.!?—–-]+/,'').replace(/[\s:;,.—–-]+$/,'').trim();
 }
 function findDialogActor(o){
   if(!o)return null;
@@ -291,9 +315,10 @@ function triggerActionVisuals(o,label,resTxt){
   }
   if(!lb){
     if(actor){
+      actor._speechQueue=[];
       anm(pl,'talk',2.4);anm(actor,'talk',3.0);
-      const ln=extractBubbleLine(resTxt,'saludar');
-      if(ln&&typeof shout==='function'){shout(actor,ln,4.2,true);bubbles.push(ln)}
+      const ln=extractBubbleLine(resTxt,'',actor);
+      if(ln&&typeof shout==='function'){shout(actor,ln,4.4,true);bubbles.push(ln)}
     }
     return bubbles;
   }
@@ -325,10 +350,10 @@ function triggerActionVisuals(o,label,resTxt){
   if(pBub&&typeof shout==='function'){shout(pl,pBub,2.2);bubbles.push(pBub)}
   if(actor){
     if(aAnim)anm(actor,aAnim,aDur);
-    const ln=extractBubbleLine(resTxt,lb);
+    const ln=extractBubbleLine(resTxt,lb,actor);
     if(ln&&typeof shout==='function'){shout(actor,ln,4.8,true);bubbles.push(ln)}
   }else if(resTxt&&!pBub&&typeof shout==='function'){
-    const ln=extractBubbleLine(resTxt,lb);
+    const ln=extractBubbleLine(resTxt,lb,null);
     if(ln){shout(pl,ln,2.4);bubbles.push(ln)}
   }
   return bubbles;
@@ -429,7 +454,20 @@ function pieChipText(o,msgTxt,noSeller,enemySeller){
   if(enemySeller)return `💀 ${o.seller} · Enemistad (${R(o.seller)})`;
   if(o&&(o.px!==undefined||o.pts||o.hx!==undefined||o.L)&&typeof relTag==='function'&&o.n){
     const rv=R(o.n);
-    return `${relTag(rv)} (${rv>=0?'+':''}${Math.round(rv)})`;
+    const parts=[`${relTag(rv)} (${rv>=0?'+':''}${Math.round(rv)})`];
+    if(typeof DIALOGUE_WORLD!=='undefined'&&typeof DIALOGUE_WORLD.emotion==='function'){
+      const mind=typeof NPC_MIND!=='undefined'&&typeof NPC_MIND.getMind==='function'?NPC_MIND.getMind(o.n,o):null;
+      const mood=DIALOGUE_WORLD.emotion(o,mind);
+      const meta=typeof DIALOGUE_WORLD.moodMeta==='function'?DIALOGUE_WORLD.moodMeta(mood):{icon:'💬',label:mood};
+      parts.push(`${meta.icon} ${meta.label}`);
+    }
+    if(o.L){
+      if(o.L.hp<45)parts.push('🩹 herido');
+      else if(o.L.h<30)parts.push('🍽️ hambre');
+      else if(o.L.thirst<30)parts.push('💧 sed');
+      else if(o.L.gl&&o.L.gl.act==='work')parts.push('💼 turno');
+    }
+    return parts.join(' · ');
   }
   if(msgTxt){
     const fl=String(msgTxt).split('\n')[0].trim();
@@ -458,15 +496,26 @@ function showPie(o,opts,chipTxt){
   $('scrim').hidden=true;
   if(document.body&&document.body.classList){document.body.classList.toggle('dlg-open',false);document.body.classList.toggle('dock-open',true)}
   pie.hidden=false;
+  if(pie.dataset){
+    pie.dataset.mode=o&&o.deepConversation?'deep':dlgCat==='talk'?'talk':(o&&(o.L||o.pts||o.hx!==undefined||o.actor))?'npc':'obj';
+    pie.dataset.tone=(o&&o.moodTone)||'neutral';
+  }
   const[px,py]=projectTargetScreen(o);
   if(pie.style&&pie.style.setProperty){pie.style.setProperty('--px',px+'px');pie.style.setProperty('--py',py+'px')}
   const category=dlgCat&&NPC_CATS.find(c=>c[0]===dlgCat);
   const displayChip=category?`${category[1]} · ${chipTxt||o.n||''}`:chipTxt;
   const chip=$('pieChip');if(chip){chip.textContent=displayChip||'';chip.hidden=!displayChip}
   const dialogue=$('pieDialogue');
-  if(dialogue){const deep=o&&o.deepConversation&&pieDialogueText;dialogue.hidden=!((dlgCat==='talk'||deep)&&pieDialogueText);dialogue.textContent=dialogue.hidden?'':`${o.n}: ${pieDialogueText}`;dialogue.classList.toggle('bottom',py<(typeof innerHeight==='number'?innerHeight:720)*.4)}
+  if(dialogue){
+    const deep=o&&o.deepConversation&&pieDialogueText;
+    dialogue.hidden=!((dlgCat==='talk'||deep)&&pieDialogueText);
+    if(dialogue.dataset)dialogue.dataset.tone=(o&&o.moodTone)||'neutral';
+    const moodBadge=deep&&o.moodIcon&&o.emotion?` [${o.moodIcon} ${o.emotion}]`:'';
+    dialogue.textContent=dialogue.hidden?'':`${o.n}${moodBadge}: ${pieDialogueText}`;
+    dialogue.classList.toggle('bottom',py<(typeof innerHeight==='number'?innerHeight:720)*.4);
+  }
   const nm=String(o.n||'').replace(/^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\s]+/u,'').split(/[·,(]/)[0].trim()||'Acción';
-  if($('pieIc'))$('pieIc').textContent=dlgCat?'↩️':pieIconFor(o);
+  if($('pieIc'))$('pieIc').textContent=dlgCat?'↩️':(o&&o.deepConversation&&o.moodIcon)?o.moodIcon:pieIconFor(o);
   if($('pieNm'))$('pieNm').textContent=dlgCat?'Volver':nm;
   hub.setAttribute('aria-label',dlgCat?'Volver a las opciones de '+nm:'Cerrar conversación con '+nm);
   hub.onclick=()=>{if(typeof AUDIO!=='undefined')AUDIO.play('ui_click');if(dlgCat){dlgCat=null;piePage=0;o._pieNav=1;show(o,dlgLastMsg);delete o._pieNav}else closeDlg()};
@@ -492,21 +541,29 @@ function showPie(o,opts,chipTxt){
     bt.dataset.key=String(idx+1);
     let cName='petal';
     if(cls==='cat')cName+=' cat';
-    else if(cls==='cls'||/^←/.test(l))cName+=' back';
-    else if(cls==='pri'||/subir|trabajar|entregar|pagar|abonar|alquilar|dormir|duchar|llenar|comer|beber|reparar|hablar|saludar/i.test(l))cName+=' pri';
-    else if(cls==='dng'||/amenazar|pelear|negarte|borrar|cancelar|fuga|asaltar|hurtar|bolsillear|estafa|hackear/i.test(l))cName+=' dng';
+    else if(cls==='soc')cName+=' soc';
+    else if(cls==='cls'||/^←|^👋/.test(l))cName+=' back';
+    else if(cls==='pri'||/subir|trabajar|entregar|pagar|abonar|alquilar|dormir|duchar|llenar|comer|beber|reparar|hablar|saludar|conversación profunda|cumplir promesa/i.test(l))cName+=' pri';
+    else if(cls==='dng'||/amenazar|pelear|negarte|borrar|cancelar|fuga|asaltar|hurtar|bolsillear|estafa|hackear|desacuerdo/i.test(l))cName+=' dng';
     bt.className=cName;
     if(bt.style&&bt.style.setProperty){bt.style.setProperty('--dx',dx+'px');bt.style.setProperty('--dy',dy+'px');bt.style.animationDelay=(idx*22)+'ms'}
     bt.onclick=()=>{
       if(typeof AUDIO!=='undefined')AUDIO.play('ui_click');
-      const isNav=cls==='cat'||cls==='cls'||/^←|^Más ⋯/.test(l);
+      const isNav=cls==='cat'||/^←|^Más ⋯/.test(l)||(cls==='cls'&&!(o&&o.deepConversation));
       const prevObj=cur;
       if(isNav)o._pieNav=1;
       const r=f();
       if(isNav){delete o._pieNav;return}
+      if(cur!==prevObj&&cur!==null)return;
       const bubbles=triggerActionVisuals(o,l,r);
-      if(cur!==prevObj)return;
-      if(dlgCat==='talk'&&/^(?:saludar$|hablar\b|preguntar\b|escuchar cómo se siente)/i.test(String(l))&&r!==undefined&&r!==null){
+      if(cur!==prevObj){
+        if(r!==''&&r!==undefined&&r!==null&&r!=='undefined'){
+          const note=actionNotificationText(r,bubbles);
+          if(note)showSub(o.n,note,4.5);
+        }
+        return;
+      }
+      if(dlgCat==='talk'&&/^(?:saludar$|hablar\b|preguntar\b|escuchar cómo se siente|✨ )/i.test(String(l))&&r!==undefined&&r!==null){
         piePage=0;
         const full=String(r),quoted=full.match(/«([\s\S]*?)»/),discovery=full.match(/🔍[^\n]*/);
         pieDialogueText=(quoted?quoted[1]:full).trim()+(discovery?`\n${discovery[0]}`:'');
@@ -555,7 +612,7 @@ if(enemySeller&&!m)msgTxt=`💀 Puerta cerrada — Enemistad:\n${o.seller} te ni
 if(!noSeller&&!enemySeller&&!m&&o.b&&o.b.int&&o.seller&&typeof ECO!=='undefined'){const vn=ECO.onVisitShop(o.b.int.id,o.seller);if(vn)msgTxt+='\n\n'+vn}
 msgTxt=formatPCMoneyText(msgTxt);
 dlgLastMsg=msgTxt;
-const initialBubbles=isLiveDock&&isNewObj&&!noSeller?triggerActionVisuals(o,'',msgTxt):[];
+const initialBubbles=isLiveDock&&!noSeller&&(isNewObj||(sameDeepNpc&&m))?triggerActionVisuals(o,'',msgTxt):[];
 const rawOpts=[...(enemySeller?[['🕊️ Pedir disculpas a '+o.seller+' ($25)',()=>{if(S.m<25)return 'Necesitas $25.';S.m-=25;addR(o.seller,24);return `${o.seller} acepta tus disculpas. Ya puedes volver a comprar aquí.`}],...(o.theft?o.theft():[])]:noSeller?(o.theft?o.theft():[]):(o.o?o.o():[])),...(typeof NEIGHBOR_UTILS!=='undefined'&&((typeof NP!=='undefined'&&NP.includes(o))||(typeof AM!=='undefined'&&AM.includes(o)))?NEIGHBOR_UTILS.npcOptions(o):[])].filter(opt=>!o.phone||!/^←\s/.test(String(opt[0]||'')));
 const isNpcDlg=!o.phone&&!noSeller&&!enemySeller&&(o.pts||o.hx!==undefined||o.L)&&rawOpts.length>5;
 const isShopDlg=!o.phone&&!noSeller&&!enemySeller&&!isNpcDlg&&!!(o.b&&o.b.int);
@@ -564,9 +621,18 @@ if(isNpcDlg){
   const g=groupNpcOpts(rawOpts);
   if(dlgCat&&(!g[dlgCat]||!g[dlgCat].length)){dlgCat=null}
   if(!dlgCat){
-    const quickTalk=g.talk.find(x=>/^hablar$/i.test(String(x[0]||'')))||g.talk.find(x=>/^saludar$/i.test(String(x[0]||'')));
+    const unmet=typeof S!=='undefined'&&S.met&&!S.met[o.n];
+    const deepOpt=g.talk.find(x=>/^💬 Conversación profunda/i.test(String(x[0]||'')));
+    const canDeep=!!(deepOpt&&typeof LIFE!=='undefined'&&typeof LIFE.conversationAvailability==='function'&&LIFE.conversationAvailability(o).ok);
+    const quickTalk=unmet
+      ?(g.talk.find(x=>/^saludar$/i.test(String(x[0]||'')))||g.talk.find(x=>/^hablar$/i.test(String(x[0]||''))))
+      :(canDeep?deepOpt:(g.talk.find(x=>/^hablar$/i.test(String(x[0]||'')))||g.talk.find(x=>/^saludar$/i.test(String(x[0]||'')))));
     opts=[...g.urgent.slice(0,2)];
     if(quickTalk&&!opts.includes(quickTalk))opts.push([quickTalk[0],quickTalk[1],'pri']);
+    if(opts.length<2){
+      const smartAction=g.story[0]||g.social.find(x=>/^(🕊️|🤝 Hacerse Pana|❤️ Proponer)/i.test(String(x[0]||'')));
+      if(smartAction&&!opts.includes(smartAction))opts.push([smartAction[0],smartAction[1],'soc']);
+    }
     NPC_CATS.forEach(([k,lb])=>{if(g[k].length)opts.push([`${lb} (${g[k].length})`,()=>{dlgCat=k;piePage=0;o._pieNav=1;show(o,dlgLastMsg);delete o._pieNav;return ''},'cat'])});
   }else{
     opts=[...g[dlgCat]];
@@ -1011,17 +1077,16 @@ function resetForNewGame(){
   _crBg=0;
 }
 function startGeneratedWorld(){
-  if(typeof PROC_WORLD==='undefined'){
-    toast('No se pudo iniciar: el generador procedimental no está cargado.');
-    return null;
-  }
-  const result=PROC_WORLD.generateNew({removeIds:_pendingWorldCleanupIds});
   _pendingWorldCleanupIds=[];
-  if(!result.ok){
-    toast(`No se pudo generar el mundo: ${result.reason}`);
-    return null;
-  }
-  return result;
+  if(typeof WORLD_EXP!=='undefined'&&WORLD_EXP.registerAllIntoWSD)WORLD_EXP.registerAllIntoWSD();
+  if(typeof WSD!=='undefined'&&WSD.ensure)WSD.ensure();
+  if(typeof EXP_LIFE!=='undefined'&&EXP_LIFE.syncAllDistricts)EXP_LIFE.syncAllDistricts();
+  if(typeof BIZ_ECO!=='undefined'){BIZ_ECO.ensure();BIZ_ECO.syncBusinessFixtures()}
+  if(typeof NPC_SETTLEMENTS!=='undefined'&&NPC_SETTLEMENTS.sync)NPC_SETTLEMENTS.sync();
+  if(typeof WORLD_NEXUS!=='undefined'&&WORLD_NEXUS.recomputeField)WORLD_NEXUS.recomputeField();
+  if(typeof rebakeGround==='function')rebakeGround();
+  const distCount=typeof WSD!=='undefined'&&WSD.DISTRICTS?Object.keys(WSD.DISTRICTS).length:10;
+  return{ok:true,message:`Los ${distCount} distritos artesanales de Isla Cero están activos y conectados.`};
 }
 function applyCreatorOrigin(bg){
   bg.apply();

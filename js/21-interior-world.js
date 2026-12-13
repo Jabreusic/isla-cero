@@ -508,7 +508,10 @@ const INTERIOR={
     CLEAR_ACCESS:'El punto de entrada (sp), puertas y escaleras deben mantenerse transitables.',
     ZONE_COHERENCE:'Sanitarios solo en baños/suites con ducha; nunca inodoros en cocinas, salas o estudios; sin camas privadas en recepciones públicas.',
     VISUAL_KIND:'Cada función usa su modelo 3D propio (sink, toilet, wardrobe, stove, fridge) en lugar de un baúl genérico (chest).',
-    WALL_ANCHORING:'Bóvedas, cajas fuertes, vitrinas, armarios y cajas de fusibles deben quedar adosados a un muro exterior o divisorio (≤ 0.95 m), nunca flotando en el centro.'
+    WALL_ANCHORING:'Bóvedas, cajas fuertes, vitrinas, armarios y cajas de fusibles deben quedar adosados a un muro exterior o divisorio (≤ 0.95 m), nunca flotando en el centro.',
+    SELLER_SPACE:'Todo mostrador o ventanilla con vendedor debe conservar espacio libre detrás del mostrador (≥ 0.65 m hasta la pared trasera y sin objetos invadiendo su puesto).',
+    COUNTER_PROXIMITY:'Equipos de punto de venta y exhibición (vitrina, pos, PC de cobro) en locales con mostrador deben ubicarse junto o cerca del mostrador (≤ 2.8 m) sin invadir el espacio del vendedor.',
+    CUSTOMER_AREA_PROXIMITY:'El área frontal de clientes delante del mostrador debe conservar ≥ 1.1 m libres hasta la entrada, y los equipos de uso del cliente (vitrina, nevera exhibidora, tragamonedas, ATM, mesas/asientos) deben ubicarse accesibles desde el salón de clientes y sin bloquear la entrada.'
   },
 
   auditFloor(floor){
@@ -571,6 +574,77 @@ const INTERIOR={
   auditAllFloors(){
     if(typeof FLOORS==='undefined')return [];
     return Object.values(FLOORS).map(fl=>this.auditFloor(fl));
+  },
+
+  auditBuilding(b){
+    const violations=[];
+    if(!b||!b.int||!Array.isArray(b.int.st))return {ok:true,id:b&&b.int&&b.int.id||'',violations};
+    const x0=b.x-b.w/2,x1=b.x+b.w/2,z0=b.z-b.d/2,z1=b.z+b.d/2;
+    const items=b.int.st;
+    const overlap=(a,c,margin=0.02)=>{
+      const ax0=a.x-(a.w||1)/2,ax1=a.x+(a.w||1)/2,az0=a.z-(a.d||1)/2,az1=a.z+(a.d||1)/2;
+      const bx0=c.x-(c.w||1)/2,bx1=c.x+(c.w||1)/2,bz0=c.z-(c.d||1)/2,bz1=c.z+(c.d||1)/2;
+      return ax0<bx1-margin&&ax1>bx0+margin&&az0<bz1-margin&&az1>bz0+margin;
+    };
+    const counters=items.filter(s=>s&&s.seller&&['counter','desk','grille'].includes(s.k));
+    const pockets=counters.map(c=>({
+      counter:c,
+      x0:c.x-(c.w||2)/2-0.1,x1:c.x+(c.w||2)/2+0.1,
+      z0,z1:c.z-(c.d||0.9)/2
+    }));
+    const dw=(b.int&&b.int.dw)||1.8;
+    const customerKinds=new Set(['vitrina','fridge','slot','atm','vending','table','chair','sofa']);
+    for(const c of counters){
+      const backGap=(c.z-(c.d||0.9)/2)-z0;
+      if(backGap<0.65){
+        violations.push({rule:'SELLER_SPACE',item:c.n,detail:`Espacio trasero del vendedor insuficiente (${backGap.toFixed(2)}m < 0.65m)`});
+      }
+      const frontGap=z1-(c.z+(c.d||0.9)/2);
+      if(frontGap<1.1){
+        violations.push({rule:'CUSTOMER_AREA_PROXIMITY',item:c.n,detail:`Área frontal de clientes insuficiente (${frontGap.toFixed(2)}m < 1.10m)`});
+      }
+    }
+    const primaryCounter=counters[0]||null;
+    for(const it of items){
+      const iw=(it.w||1)/2,id=(it.d||1)/2;
+      if(it.x-iw<x0-0.05||it.x+iw>x1+0.05||it.z-id<z0-0.05||it.z+id>z1+0.05){
+        violations.push({rule:'BOUNDS',item:it.n,detail:`Fuera de límites del edificio (${it.x},${it.z})`});
+      }
+      if(!counters.includes(it)){
+        for(const pk of pockets){
+          if(it.x+iw>pk.x0&&it.x-iw<pk.x1&&it.z+id>pk.z0&&it.z-id<pk.z1){
+            violations.push({rule:'SELLER_SPACE',item:it.n,detail:`Invade el espacio de trabajo detrás de ${pk.counter.n}`});
+          }
+        }
+      }
+      if(counters.length&&['vitrina','pos'].includes(it.k)){
+        const nearest=Math.min(...counters.map(c=>Math.hypot(it.x-c.x,it.z-c.z)));
+        if(nearest>2.8){
+          violations.push({rule:'COUNTER_PROXIMITY',item:it.n,detail:`Demasiado lejos del mostrador (${nearest.toFixed(2)}m > 2.8m)`});
+        }
+      }
+      if(primaryCounter&&customerKinds.has(it.k)&&!counters.includes(it)){
+        const behindCounterLine=it.z<(primaryCounter.z-(primaryCounter.d||0.9)/2-0.45);
+        const blocksFrontDoor=(it.z+id>z1-0.85)&&Math.abs(it.x-b.x)<dw/2+0.55;
+        if(behindCounterLine){
+          violations.push({rule:'CUSTOMER_AREA_PROXIMITY',item:it.n,detail:'Encerrado detrás de la línea del mostrador, inaccesible para clientes'});
+        }
+        if(blocksFrontDoor){
+          violations.push({rule:'CUSTOMER_AREA_PROXIMITY',item:it.n,detail:'Bloquea el acceso principal del área de clientes'});
+        }
+      }
+    }
+    for(let i=0;i<items.length;i++)for(let j=i+1;j<items.length;j++){
+      if(overlap(items[i],items[j],0.02)){
+        violations.push({rule:'NO_OVERLAP',item:`${items[i].n} <-> ${items[j].n}`,detail:'Solapamiento físico en planta baja'});
+      }
+    }
+    return {ok:!violations.length,id:b.int.id,violations};
+  },
+
+  auditAllBuildings(){
+    if(typeof B==='undefined')return [];
+    return B.filter(b=>b&&b.int&&Array.isArray(b.int.st)).map(b=>this.auditBuilding(b));
   },
 
   // Sincroniza las variaciones reales con FLOORS para que se reflejen visualmente al entrar en 3D

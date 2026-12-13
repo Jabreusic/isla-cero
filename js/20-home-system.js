@@ -57,6 +57,7 @@ const HOME_CATALOG={
   cama_ortopedica:{id:'cama_ortopedica',n:'Cama King Ortopédica',cat:'mobiliario',price:320,w:3,d:3,powerW:0,store:'muebleria',restBonus:1.3,desc:'Máxima calidad de sueño (+30% recuperación)'},
   sofa:{id:'sofa',n:'Sofá Familiar',cat:'mobiliario',price:165,w:3,d:2,powerW:0,store:'muebleria',desc:'Descansa, lee o mira TV con mayor comodidad'},
   mesa_comedor:{id:'mesa_comedor',n:'Mesa y Sillas de Comedor',cat:'mobiliario',price:145,w:3,d:2,powerW:0,store:'muebleria',desc:'Espacio para comer y recibir visitas'},
+  mesa_hogar:{id:'mesa_hogar',n:'Mesa de Hogar Montable (3 ranuras)',cat:'mobiliario',price:95,w:2,d:1,powerW:0,store:'muebleria',surfaceVariant:'hogar',surfaceSlots:3,desc:'Mesa doméstica donde puedes montar cafetera, microondas, licuadora, portátil o radio encima'},
   armario:{id:'armario',n:'Armario de Madera',cat:'mobiliario',price:130,w:2,d:1,powerW:0,store:'muebleria',desc:'Guarda ropa y mejora el orden'},
   escritorio:{id:'escritorio',n:'Escritorio de Trabajo',cat:'mobiliario',price:115,w:2,d:1,powerW:0,store:'muebleria',desc:'Ideal para estudio online y trabajo remoto'},
   estanteria:{id:'estanteria',n:'Estantería Doméstica',cat:'mobiliario',price:75,w:2,d:1,powerW:0,store:'muebleria',desc:'Organiza libros y objetos del hogar'},

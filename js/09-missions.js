@@ -166,22 +166,138 @@ const MISSIONS={
   }
 };
 const MD={
-  ensure(){if(!S.camp)S.camp={active:{},done:{},flags:{},decisions:[],clues:[],docs:[],pending:[],tracked:null};else if(!Object.prototype.hasOwnProperty.call(S.camp,'tracked'))S.camp.tracked=null;return S.camp},
+  ensure(){if(!S.camp)S.camp={active:{},done:{},flags:{},decisions:[],clues:[],docs:[],pending:[],tracked:null,emergent:[]};else{if(!Object.prototype.hasOwnProperty.call(S.camp,'tracked'))S.camp.tracked=null;if(!Array.isArray(S.camp.emergent))S.camp.emergent=[]}return S.camp},
+  districtLabel(d){
+    if(typeof DINFO!=='undefined'&&DINFO[d]&&DINFO[d].n)return DINFO[d].n;
+    const names={barrio:'Barrio Sur',ciudad:'Distrito Central',puerto:'El Puerto',playa:'Costa Dorada',lomas_oeste:'Lomas del Oeste',valle_verde:'Valle Verde',centro_norte:'Parque Norte',bahia_norte:'Bahía Esmeralda',ensanche_sur:'Ensanche Sur',parque_ind_sur:'Industrial Sur'};
+    return names[d]||d||'Isla Cero';
+  },
   mapTarget(giver){
     const map={
-      'Doña Rosa':'rosa','Vecina Carmen':'rosa','Doña Lourdes, casera':'rosa','Doña Mireya':'rosa','Don Pancho':'rosa','Pelao':'rosa',
-      'Chino, mecánico':'taller','Ing. Valdés':'taller','Yeyo, ambulante':'taller',
+      'Doña Rosa':'rosa','Vecina Carmen':'rosa','Doña Lourdes, casera':'cuarto','Doña Mireya':'banca','Don Pancho':'rosa','Pelao':'rosa',
+      'Chino, mecánico':'taller','Ing. Valdés':'taller','Yeyo, ambulante':'taller','El Gato, empeñero':'pawn',
       'Mikey':'rosa','Sofía, periodista':'ayuntamiento','Lic. Vargas':'ayuntamiento','Secretaria Magaly':'ayuntamiento',
-      'Mateo, sindicalista':'puerto','El Capitán':'puerto','Camila, hotel':'rosa'
+      'Alcalde Don Aurelio':'ayuntamiento','Elena, recepción':'consorcio','Sargento Ortiz':'comisaria',
+      'Mateo, sindicalista':'puerto','El Capitán':'puerto','Don Ernesto':'ferreteria',
+      'Camila, hotel':'hotel','Turista Leo':'hotel','Crupier Renata':'casino','Farmacéutica Irene':'farmacia_playa',
+      'Don Ramiro, gerente':'super_lomas','Dra. Beatriz':'clinica_lomas','Arq. Sofía Méndez':'casa_lomas','Barista Dani':'cafe_lomas',
+      'Don Tobías, agricultor':'finca_valle','Doña Maritza':'coop_valle','Guía Mateo Forestal':'cabana_valle',
+      'Despachador Héctor':'terminal_norte','Sup. Alejandro':'cerologistica','Bombero Kelvin':'gas_norte',
+      'Gerente Valentina':'resort_bahia','Capitán Anselmo':'chiringuito_bahia','Instructor Leo':'surf_bahia',
+      'Prof. Darío':'centro_ensanche','Panadero Ramón':'panaderia_ensanche',
+      'Jefa Mirella':'fabrica_sur','Maestro Tito':'taller_sur','Don Chucho, reciclador':'reciclaje_sur'
     };
-    return map[giver]||null
+    if(map[giver])return map[giver];
+    if(typeof B!=='undefined'&&Array.isArray(B)){
+      const found=B.find(b=>b&&b.int&&(b.int.ownerNpc===giver||(Array.isArray(b.int.st)&&b.int.st.some(s=>s&&s.seller===giver))));
+      if(found&&found.int&&found.int.id)return found.int.id;
+    }
+    return null;
+  },
+  nextClueHint(id){
+    const c=this.ensure(),m=MISSIONS[id],st=c.active[id];
+    if(!m||!st||!m.clues)return '';
+    const nextKey=Object.keys(m.clues).find(k=>!st.clues.includes(k));
+    if(!nextKey)return '';
+    const hintMap={
+      casera:'habla con Doña Lourdes en Casa de cuartos',
+      rosa:'habla con Doña Rosa en el Colmado',
+      rented:'alquila tu cuarto en Casa de cuartos',
+      shift:'completa un turno de trabajo en la isla',
+      yeyo:'pregunta a Yeyo en la calle',
+      carmen:'habla con Vecina Carmen sobre los apagones',
+      ubox:'inspecciona la caja UBOX del Colmado de Rosa con herramienta',
+      net:'consulta las noticias en CERO-NET',
+      info:'pregunta a Chino o Ing. Valdés sobre las cuadrillas',
+      libreta:'revisa la libreta en la trastienda de Rosa',
+      mireya:'habla con Doña Mireya en la Banca',
+      mikey:'habla directamente con Mikey',
+      mateo:'habla con Mateo en El Puerto',
+      capitan:'habla con El Capitán en el muelle',
+      net_shop:'revisa precios en CERO-NET',
+      stable:'consigue empleo, negocio, $100 en banco o un curso técnico',
+      pancho:'habla con Don Pancho en Barrio Sur',
+      pelao:'investiga a Pelao en el callejón'
+    };
+    return hintMap[nextKey]||`investiga con ${m.giver} en ${this.districtLabel(m.district)}`;
   },
   objective(id){
     const c=this.ensure(),m=MISSIONS[id];if(!m)return 'Sin misión';
-    if(!c.active[id])return `Habla con ${m.giver} para iniciar la misión.`;
+    if(!c.active[id])return `Habla con ${m.giver} (${this.districtLabel(m.district)}) para iniciar la misión.`;
     const st=c.active[id],min=m.minClues||1;
     if(this.ready(id))return `Listo para resolver: habla con ${m.giver} y elige una resolución.`;
-    return `Consigue ${min-st.clues.length} pista${min-st.clues.length===1?'':'s'} investigando con ${m.giver} y sus contactos.`;
+    const rem=min-st.clues.length,hint=this.nextClueHint(id);
+    return `Consigue ${rem} pista${rem===1?'':'s'}${hint?` (${hint})`:` investigando con ${m.giver}`}.`;
+  },
+  hudObjective(){
+    const c=this.ensure();
+    if(c.tracked&&c.active[c.tracked]&&MISSIONS[c.tracked]){
+      const m=MISSIONS[c.tracked];
+      return `🎯 ${m.title}: ${this.objective(c.tracked)}`;
+    }
+    const activeEm=(c.emergent||[]).find(e=>e.status==='active');
+    if(activeEm)return `🚨 Contrato (${this.districtLabel(activeEm.district)}): ${activeEm.title} (+$${activeEm.pay})`;
+    return '';
+  },
+  syncEmergentContracts(){
+    const c=this.ensure();
+    if(typeof WORLD_NEXUS==='undefined'||!WORLD_NEXUS.ensure)return c.emergent;
+    const nx=WORLD_NEXUS.ensure();
+    const today=S.d||1;
+    c.emergent=c.emergent.filter(e=>e.status==='active'||(e.day>=today-1&&e.status==='open'));
+    if(c.emergent.length>=3)return c.emergent;
+    const templates=[
+      {field:'powerStress',min:35,kind:'power',title:'Estabilizar falla eléctrica',desc:'Un sector sufre cortes prolongados. Apoya la reparación técnica local.',pay:55,energy:16,mins:40,repG:6},
+      {field:'sanitationStress',min:35,kind:'sanitation',title:'Jornada de saneamiento urgente',desc:'La acumulación de basura amenaza la salud del vecindario.',pay:42,energy:14,mins:35,repG:7},
+      {field:'scarcityStress',min:35,kind:'supply',title:'Entrega de abasto de emergencia',desc:'Los comercios del distrito necesitan reposición rápida de mercancía.',pay:58,energy:15,mins:45,repM:7},
+      {field:'securityStress',min:35,kind:'civic',title:'Apoyo vecinal de vigilancia',desc:'La tensión callejera preocupa a residentes y comerciantes.',pay:48,energy:14,mins:35,repG:5,repP:4}
+    ];
+    for(const [dist,f] of Object.entries(nx.field||{})){
+      if(c.emergent.length>=3)break;
+      for(const tpl of templates){
+        if(c.emergent.length>=3)break;
+        if((f[tpl.field]||0)<tpl.min)continue;
+        const cid=`em_${dist}_${tpl.kind}_${today}`;
+        if(c.emergent.some(e=>e.id===cid||(e.district===dist&&e.kind===tpl.kind&&e.status!=='done')))continue;
+        c.emergent.push({
+          id:cid,district:dist,kind:tpl.kind,title:`${tpl.title} · ${this.districtLabel(dist)}`,
+          desc:tpl.desc,pay:tpl.pay,energy:tpl.energy,mins:tpl.mins,
+          repG:tpl.repG||0,repM:tpl.repM||0,repP:tpl.repP||0,day:today,status:'open'
+        });
+      }
+    }
+    return c.emergent;
+  },
+  acceptEmergent(cid){
+    const c=this.ensure(),em=(c.emergent||[]).find(e=>e.id===cid);
+    if(!em||em.status!=='open')return 'Ese contrato ya no está disponible.';
+    em.status='active';
+    toast(`🚨 Contrato aceptado: ${em.title}`);
+    save();
+    return `Aceptaste el contrato urgente «${em.title}» (+$${em.pay}). Complétalo desde tu Diario de Campaña cuando estés listo.`;
+  },
+  completeEmergent(cid){
+    const c=this.ensure(),idx=(c.emergent||[]).findIndex(e=>e.id===cid);
+    if(idx<0)return 'Contrato no encontrado.';
+    const em=c.emergent[idx];
+    if((S.e||0)<em.energy)return `Necesitas al menos ${em.energy} de energía para completar este contrato.`;
+    S.e=Math.max(0,(S.e||0)-em.energy);
+    S.m=(S.m||0)+em.pay;
+    if(em.repG)H('g',em.repG);
+    if(em.repM)H('m',em.repM);
+    if(em.repP)H('p',em.repP);
+    if(typeof adv==='function')adv(em.mins,'work');
+    c.emergent.splice(idx,1);
+    c.decisions.unshift({d:S.d||1,m:em.title,r:`Contrato completado (+$${em.pay})`});
+    c.decisions=c.decisions.slice(0,15);
+    if(typeof WORLD_NEXUS!=='undefined'){
+      const sig=em.kind==='supply'?'stock_replenished':'relief_event';
+      WORLD_NEXUS.emit(sig,{district:em.district,sourceId:em.id,playerInvolved:true,summary:`Contrato completado: ${em.title}`,data:{kind:em.kind},cooldown:15});
+    }
+    news(`Contrato comunitario resuelto en ${this.districtLabel(em.district)}: ${em.title}.`);
+    toast(`✅ Contrato completado: ${em.title} (+$${em.pay})`);
+    save();
+    return `✅ Completaste «${em.title}» (+$${em.pay}). La presión en ${this.districtLabel(em.district)} disminuye.`;
   },
   track(id){
     const c=this.ensure(),m=MISSIONS[id];
@@ -244,6 +360,15 @@ const MD={
     if(res.advanceCh&&S.ch<res.advanceCh){S.ch=res.advanceCh;msg('Sofía, periodista','Ya escuché tu nombre por todo Barrio Sur. Cuando quieras entender quién gana dinero con las deudas de la isla, pásate por Distrito Central.')}
     if(ef.news)news(ef.news);
     delete c.active[id];c.done[id]={res:resId,d:S.d};
+    if(typeof WORLD_NEXUS!=='undefined'){
+      const dist=m.district||'barrio';
+      const honG=(ef.hon&&ef.hon.g)||0,honM=(ef.hon&&ef.hon.m)||0;
+      if(ef.restoreSec||honG>0||honM>0){
+        WORLD_NEXUS.emit('relief_event',{district:dist,sourceId:id,playerInvolved:true,summary:`Misión resuelta: ${m.title}`,data:{kind:ef.restoreSec?'power':'civic',resolution:resId},cooldown:15});
+      }else if(honG<0){
+        WORLD_NEXUS.emit('security_drop',{district:dist,sourceId:id,playerInvolved:true,summary:`Tensión tras decisión en ${m.title}`,data:{resolution:resId},cooldown:15});
+      }
+    }
     if(typeof MI_CAMINO!=='undefined')MI_CAMINO.onEvent('mission_completed',{id,title:m.title,resolution:res.lb,day:S.d});
     if(c.tracked===id){c.tracked=null;if(S.phone)delete S.phone.route}
     c.decisions.unshift({d:S.d,m:m.title,r:res.lb});c.decisions=c.decisions.slice(0,15);
@@ -421,29 +546,61 @@ function castDlg(){const cs=CAST_SYS.ensure();
   const html=`<div class="card"><h4><span>👥 10 Personajes Recurrentes</span><span>Isla Cero</span></h4>`
     +Object.keys(CAST).map(k=>`<div style="padding:5px 0;border-bottom:1px solid var(--bd)"><b>${esc(k)}</b> <small style="color:var(--mut)">(${esc(CAST[k].role)})</small> · <span>${CAST_SYS.statusLabel(cs[k].st)}</span><div style="font-size:11px;color:var(--mut)">${esc(CAST_SYS.opinion(k))}</div></div>`).join('')+`</div>`;
   show({n:'👥 Personajes Clave · CERO-TEL',phone:1,o:()=>[['← Volver al Diario de Campaña',()=>{journalDlg();return ''}],['← Pantalla de Inicio',()=>{menu('home');return ''}]]},body,html)}
-function journalDlg(){const c=MD.ensure();
+function journalDlg(tab='activas'){const c=MD.ensure();
+  MD.syncEmergentContracts();
   const allIds=Object.keys(MISSIONS),actIds=Object.keys(c.active),doneIds=Object.keys(c.done),avail=allIds.filter(id=>MD.canStart(id));
+  const emergent=c.emergent||[];
   const ch1Main=['ch1_llegada','ch1_favor','ch1_cuenta_luz','ch1_precio_barrio','ch1_confianza','ch1_oportunidades'];
   const ch1Done=ch1Main.filter(id=>c.done[id]).length;
   const mainIds=allIds.filter(id=>MISSIONS[id].type==='main'),mainDone=mainIds.filter(id=>c.done[id]).length;
   const epNames={expose:'📢 Final: Exponer la verdad (reforma popular)',negotiate:'⚖️ Final: Negociar poder compartido',sell:'💼 Final: Vender el archivo al Consorcio',destroy:'🔥 Final: Destruir los documentos (silencio tenso)'};
   const epTxt=c.epilogue?(epNames[c.epilogue]||c.epilogue):'';
-  const body=`DIARIO NARRATIVO · CAPÍTULO ${S.ch} (Cap. 1: ${ch1Done}/${ch1Main.length} · Principales: ${mainDone}/${mainIds.length} · Total: ${doneIds.length}/${allIds.length})${epTxt?'\n🏁 '+epTxt:''}\n• Activas: ${actIds.length?actIds.map(id=>`${MISSIONS[id].title} (${c.active[id].clues.length}/${MISSIONS[id].minClues} pistas)`).join(', '):'Ninguna (eres libre de explorar)'}\n• Disponibles: ${avail.length?avail.map(id=>`${MISSIONS[id].title} (con ${MISSIONS[id].giver})`).join(', '):'Ninguna por ahora'}\n• Completadas: ${doneIds.length}\n• Documentos: ${c.docs.join(', ')||'Ninguno'}\n• Decisiones: ${c.decisions.length}`;
-  const html=(epTxt?`<div class="card" style="border-left:4px solid var(--ac)"><h4><span>🏁 Epílogo Jugable Activo</span><span>Cap. 4</span></h4><div><b>${esc(epTxt)}</b> — El mundo sigue vivo y reacciona a tu decisión.</div></div>`:'')
-    +`<div class="card"><h4><span>📖 Misiones Activas</span><span>Cap. 1: ${ch1Done}/${ch1Main.length} · Total ${doneIds.length}/${allIds.length}</span></h4>`
-    +(actIds.length?actIds.map(id=>{const m=MISSIONS[id],st=c.active[id],pct=Math.min(100,Math.round(st.clues.length/(m.minClues||1)*100));const tracked=c.tracked===id;return `<div style="padding:7px 0;border-bottom:1px solid var(--bd);${tracked?'border-left:3px solid var(--ac);padding-left:8px':''}"><b>${tracked?'🎯 ':''}${esc(m.title)}</b> <small>(${m.type==='main'?'Principal · Cap. '+m.chapter:'Secundaria'})</small><div class="mbar" style="margin:5px 0"><span style="width:${pct}%;background:${MD.ready(id)?'#34d399':'#38bdf8'}"></span></div><div><b>Pistas:</b> ${st.clues.length}/${m.minClues||1} · <b>${esc(m.giver)}</b></div><div style="color:var(--mut);font-size:11.5px;margin-top:3px"><b>Siguiente paso:</b> ${esc(MD.objective(id))}</div></div>`}).join(''):'<div style="color:var(--mut)">Sin misiones activas. Puedes jugar libremente o hablar con los vecinos de Barrio Sur.</div>')+`</div>`
-    +`<div class="card"><h4><span>🗺️ Disponibles para Iniciar</span><span>${avail.length}</span></h4>`
-    +(avail.length?avail.map(id=>{const m=MISSIONS[id];return `<div style="padding:2px 0">• <b>${esc(m.title)}</b> — Habla con ${esc(m.giver)}</div>`}).join(''):'<span style="color:var(--mut)">Todas las misiones actuales ya fueron iniciadas o completadas.</span>')+`</div>`
-    +`<div class="card"><h4><span>🔎 Pistas y Documentos</span><span>${c.docs.length} docs</span></h4>`
-    +(c.docs.length?c.docs.map(d=>`<span class="pill">📄 ${esc(d)}</span>`).join(''):'')
-    +(c.clues.length?c.clues.slice(0,5).map(cl=>`<div style="margin-top:3px;font-size:11.5px">• ${esc(cl)}</div>`).join(''):'<div style="color:var(--mut)">Sin pistas registradas aún.</div>')+`</div>`
-    +`<div class="card"><h4>⚖️ Decisiones y Consecuencias</h4>`
-    +(c.decisions.length?c.decisions.slice(0,5).map(x=>`<div style="font-size:11.5px">Día ${x.d} · <b>${esc(x.m)}</b>: ${esc(x.r)}</div>`).join(''):'<div style="color:var(--mut)">Aún no has tomado decisiones de campaña.</div>')
-    +(c.pending.length?`<div style="margin-top:5px;color:var(--ac);font-size:11.5px"><b>Pendiente:</b> ${esc(c.pending[0])}</div>`:'')+`</div>`;
+  const typeTag=m=>m.id.startsWith('reg_')?'Regional':m.type==='main'?`Principal · Cap. ${m.chapter}`:'Secundaria';
+  const body=`DIARIO NARRATIVO · CAPÍTULO ${S.ch} (Cap. 1: ${ch1Done}/${ch1Main.length} · Principales: ${mainDone}/${mainIds.length} · Total: ${doneIds.length}/${allIds.length})${epTxt?'\n🏁 '+epTxt:''}\n• Activas: ${actIds.length} · Disponibles: ${avail.length} · Contratos emergentes: ${emergent.length} · Completadas: ${doneIds.length}`;
+  const tabBar=`<div style="display:flex;gap:4px;margin-bottom:8px;flex-wrap:wrap">${[
+    ['activas',`📖 Activas (${actIds.length})`],
+    ['disponibles',`🗺️ Disponibles (${avail.length})`],
+    ['emergentes',`🚨 Emergentes (${emergent.length})`],
+    ['historial',`⚖️ Historial (${doneIds.length})`]
+  ].map(([k,lb])=>`<span class="pill" style="${tab===k?'background:var(--ac);color:#0f172a;font-weight:800':''}">${lb}</span>`).join('')}</div>`;
+  let sectionHtml='';
+  if(tab==='activas'){
+    sectionHtml=`<div class="card"><h4><span>📖 Misiones Activas</span><span>Cap. 1: ${ch1Done}/${ch1Main.length} · Total ${doneIds.length}/${allIds.length}</span></h4>`
+      +(actIds.length?actIds.map(id=>{const m=MISSIONS[id],st=c.active[id],pct=Math.min(100,Math.round(st.clues.length/(m.minClues||1)*100));const tracked=c.tracked===id;return `<div style="padding:7px 0;border-bottom:1px solid var(--bd);${tracked?'border-left:3px solid var(--ac);padding-left:8px':''}"><b>${tracked?'🎯 ':''}${esc(m.title)}</b> <span class="pill">${esc(typeTag(m))}</span> <span class="pill">📍 ${esc(MD.districtLabel(m.district))}</span><div class="mbar" style="margin:5px 0"><span style="width:${pct}%;background:${MD.ready(id)?'#34d399':'#38bdf8'}"></span></div><div><b>Pistas:</b> ${st.clues.length}/${m.minClues||1} · <b>${esc(m.giver)}</b></div><div style="color:var(--mut);font-size:11.5px;margin-top:3px"><b>Siguiente paso:</b> ${esc(MD.objective(id))}</div></div>`}).join(''):'<div style="color:var(--mut)">Sin misiones activas. Explora la isla o revisa la pestaña Disponibles / Emergentes.</div>')+`</div>`;
+  }else if(tab==='disponibles'){
+    sectionHtml=`<div class="card"><h4><span>🗺️ Disponibles en los 10 Distritos</span><span>${avail.length}</span></h4>`
+      +(avail.length?avail.map(id=>{const m=MISSIONS[id];return `<div style="padding:5px 0;border-bottom:1px solid var(--bd)"><b>${esc(m.title)}</b> <span class="pill">${esc(typeTag(m))}</span> <span class="pill">📍 ${esc(MD.districtLabel(m.district))}</span><div style="font-size:11.5px;color:var(--mut)">Contacto: <b>${esc(m.giver)}</b> — ${esc(m.summary.slice(0,110))}${m.summary.length>110?'…':''}</div></div>`}).join(''):'<span style="color:var(--mut)">Todas las misiones actuales ya fueron iniciadas o completadas.</span>')+`</div>`;
+  }else if(tab==='emergentes'){
+    sectionHtml=`<div class="card"><h4><span>🚨 Contratos Emergentes (WORLD_NEXUS)</span><span>${emergent.length}</span></h4>`
+      +(emergent.length?emergent.map(e=>`<div style="padding:6px 0;border-bottom:1px solid var(--bd)"><b>${e.status==='active'?'🎯 ':''}${esc(e.title)}</b> <span class="pill">+$${e.pay}</span><div style="font-size:11.5px;color:var(--mut)">${esc(e.desc)} · Energía: -${e.energy} · ${e.mins} min</div></div>`).join(''):'<div style="color:var(--mut)">Todos los distritos están estables ahora mismo. Cuando haya apagones, escasez o tensión, aparecerán contratos urgentes aquí.</div>')+`</div>`;
+  }else{
+    sectionHtml=`<div class="card"><h4><span>🔎 Pistas y Documentos</span><span>${c.docs.length} docs</span></h4>`
+      +(c.docs.length?c.docs.map(d=>`<span class="pill">📄 ${esc(d)}</span>`).join(''):'')
+      +(c.clues.length?c.clues.slice(0,6).map(cl=>`<div style="margin-top:3px;font-size:11.5px">• ${esc(cl)}</div>`).join(''):'<div style="color:var(--mut)">Sin pistas registradas aún.</div>')+`</div>`
+      +`<div class="card"><h4>⚖️ Decisiones y Consecuencias (${doneIds.length} completadas)</h4>`
+      +(c.decisions.length?c.decisions.slice(0,8).map(x=>`<div style="font-size:11.5px">Día ${x.d} · <b>${esc(x.m)}</b>: ${esc(x.r)}</div>`).join(''):'<div style="color:var(--mut)">Aún no has tomado decisiones de campaña.</div>')
+      +(c.pending.length?`<div style="margin-top:5px;color:var(--ac);font-size:11.5px"><b>Pendiente:</b> ${esc(c.pending[0])}</div>`:'')+`</div>`;
+  }
+  const html=(epTxt?`<div class="card" style="border-left:4px solid var(--ac)"><h4><span>🏁 Epílogo Jugable Activo</span><span>Cap. 4</span></h4><div><b>${esc(epTxt)}</b> — El mundo sigue vivo y reacciona a tu decisión.</div></div>`:'')+tabBar+sectionHtml;
+  const tabOps=[
+    ...(tab!=='activas'?[[`📖 Ver Activas (${actIds.length})`,()=>{journalDlg('activas');return ''}]]:[]),
+    ...(tab!=='disponibles'?[[`🗺️ Ver Disponibles (${avail.length})`,()=>{journalDlg('disponibles');return ''}]]:[]),
+    ...(tab!=='emergentes'?[[`🚨 Ver Emergentes (${emergent.length})`,()=>{journalDlg('emergentes');return ''}]]:[]),
+    ...(tab!=='historial'?[[`⚖️ Ver Historial (${doneIds.length})`,()=>{journalDlg('historial');return ''}]]:[])
+  ];
+  const actionOps=tab==='activas'
+    ?[
+      ...actIds.map(id=>[c.tracked===id?`⏹️ Dejar de seguir: ${MISSIONS[id].title}`:`🎯 Seguir en mapa y HUD: ${MISSIONS[id].title}`,()=>{if(c.tracked===id){MD.untrack();journalDlg('activas');return ''}MD.track(id);if(typeof menu!=='undefined')menu('map');return ''}])
+    ]
+    :tab==='disponibles'
+      ?avail.slice(0,6).map(id=>[`📍 Ruta con ${MISSIONS[id].giver} (${MD.districtLabel(MISSIONS[id].district)}): ${MISSIONS[id].title}`,()=>{const target=MD.mapTarget(MISSIONS[id].giver);if(target&&S.phone)S.phone.route=target;if(typeof menu!=='undefined')menu('map');toast(`Habla con ${MISSIONS[id].giver} en ${MD.districtLabel(MISSIONS[id].district)} para iniciar «${MISSIONS[id].title}».`);return ''}])
+      :tab==='emergentes'
+        ?emergent.map(e=>[e.status==='active'?`✅ Completar contrato: ${e.title} (+$${e.pay})`:`🚨 Aceptar contrato: ${e.title} (+$${e.pay})`,()=>e.status==='active'?MD.completeEmergent(e.id):MD.acceptEmergent(e.id)])
+        :[];
   const o={n:'📖 Diario de Campaña · CERO-TEL',phone:1,o:()=>[
+    ...actionOps,
+    ...tabOps,
     ['👥 Ver los 10 Personajes Clave (estados y opiniones)',()=>{castDlg();return ''}],
-    ...actIds.map(id=>[`🎯 ${c.tracked===id?'Siguiendo':'Seguir'} misión: ${MISSIONS[id].title}`,()=>{MD.track(id);if(typeof menu!=='undefined')menu('map');return ''}]),
-    ...avail.slice(0,4).map(id=>[`📍 Ir con ${MISSIONS[id].giver}: ${MISSIONS[id].title}`,()=>{const target=MD.mapTarget(MISSIONS[id].giver);if(target&&S.phone)S.phone.route=target;if(typeof menu!=='undefined')menu('map');toast(`Habla con ${MISSIONS[id].giver} para iniciar «${MISSIONS[id].title}».`);return ''}]),
     ['← Volver al Diario',()=>{menu('hoy');return ''}],
     ['← Pantalla de Inicio',()=>{menu('home');return ''}]
   ]};

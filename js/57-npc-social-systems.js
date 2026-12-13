@@ -119,6 +119,10 @@ var NPC_SOCIAL={
     if(request.type==='cash'){S.m-=request.amount;L.m=(Number(L.m)||0)+request.amount}
     if(typeof addR==='function')addR(npc.n,5);
     if(typeof LIFE!=='undefined'&&LIFE.onPlayerAction)LIFE.onPlayerAction('help',npc.n,`Aceptaste la petición de ${npc.n}: ${label}.`);
+    if(typeof WORLD_NEXUS!=='undefined'){
+      const d=npc.expDistrict||npc.district||(typeof distAt==='function'?distAt(npc.px??npc.x??0,npc.pz??npc.z??0):'barrio');
+      WORLD_NEXUS.emit('relief_event',{district:d||'barrio',sourceId:'social_'+npc.n,playerInvolved:true,summary:`Ayuda vecinal a ${npc.n} (${label})`,data:{kind:'civic',npc:npc.n},cooldown:20});
+    }
     if(typeof save==='function')save();
     return`${npc.n}: «Gracias, me hacía falta.»`;
   },
@@ -273,6 +277,10 @@ var NPC_SOCIAL={
       if(typeof shout==='function'){
         shout(a,`Intercambié ${ITEMS[deal.itemA].n} con ${b.n}.`,2.1);
         shout(b,`Intercambié ${ITEMS[deal.itemB].n} con ${a.n}.`,2.1);
+      }
+      if(typeof WORLD_NEXUS!=='undefined'){
+        const d=a.expDistrict||a.district||(typeof distAt==='function'?distAt(a.px??a.x??0,a.pz??a.z??0):'barrio');
+        WORLD_NEXUS.emit('barter_surge',{district:d||'barrio',sourceId:pair,summary:`Trueque vecinal entre ${a.n} y ${b.n}`,data:{itemA:deal.itemA,itemB:deal.itemB},cooldown:25});
       }
       if(typeof save==='function')save();
       return;

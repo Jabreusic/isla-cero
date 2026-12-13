@@ -58,7 +58,9 @@ var NPC_TRANSIT={
     const vehicle=this.activeVehicle(trip.from,trip.to,trip.source);
     if(!vehicle)return false;
     const central=['barrio','ciudad','puerto','playa'].includes(trip.from)&&['barrio','ciudad','puerto','playa'].includes(trip.to);
-    const fare=(vehicle.guagua?0.5:1)+(central?0:0.5);
+    const nexusFactor=typeof WORLD_NEXUS!=='undefined'&&typeof WORLD_NEXUS.priceFactor==='function'
+      ?Math.max(.85,Math.min(1.5,WORLD_NEXUS.priceFactor(trip.from))):1;
+    const fare=+(((vehicle.guagua?0.5:1)+(central?0:0.5))*nexusFactor).toFixed(2);
     if((npc.L.m||0)<fare)return false;
     npc.transitTrip={
       phase:'walking',from:trip.from,to:trip.to,source:trip.source,target:trip.target,

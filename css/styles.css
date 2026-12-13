@@ -144,7 +144,15 @@ body.riding #bP{display:none}
 @media(max-width:360px){.store-actions{grid-template-columns:1fr}}
 #dlg.live-dock #do button::after{content:''}
 #pie{position:fixed;inset:0;pointer-events:none;z-index:26}
-#pieChip{position:fixed;left:var(--px,50%);top:calc(var(--py,46%) - 48px);transform:translate(-50%,-100%);max-width:240px;padding:3px 10px;border-radius:999px;background:rgba(15,23,42,.86);border:1px solid rgba(56,189,248,.45);color:#e2e8f0;font:800 10.5px/1.25 system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 4px 12px rgba(0,0,0,.4);pointer-events:none}
+#pieChip{position:fixed;left:var(--px,50%);top:calc(var(--py,46%) - 48px);transform:translate(-50%,-100%);max-width:300px;padding:4px 11px;border-radius:999px;background:rgba(15,23,42,.9);border:1px solid rgba(56,189,248,.48);color:#e2e8f0;font:800 10.5px/1.25 system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 4px 12px rgba(0,0,0,.42);pointer-events:none}
+#pie[data-mode="deep"] #pieHub{border-color:#10b981;box-shadow:0 6px 24px rgba(16,185,129,.35),0 0 0 4px rgba(16,185,129,.18)}
+#pie[data-tone="warm"] #pieHub{border-color:#34d399}
+#pie[data-tone="concern"] #pieHub,#pie[data-tone="caution"] #pieHub{border-color:#f59e0b}
+#pie[data-tone="tense"] #pieHub,#pie[data-tone="hostile"] #pieHub{border-color:#f43f5e}
+#pieDialogue[data-tone="warm"]{border-color:rgba(52,211,153,.65);box-shadow:0 8px 26px rgba(16,185,129,.22)}
+#pieDialogue[data-tone="concern"],#pieDialogue[data-tone="caution"]{border-color:rgba(251,191,36,.65)}
+#pieDialogue[data-tone="tense"],#pieDialogue[data-tone="hostile"]{border-color:rgba(244,63,94,.7);box-shadow:0 8px 26px rgba(244,63,94,.2)}
+.petal.soc{background:linear-gradient(180deg,#fefce8,#fef08a);border-color:#eab308;color:#713f12}
 #pieHub{position:fixed;left:var(--px,50%);top:var(--py,46%);transform:translate(-50%,-50%);width:74px;height:74px;border-radius:50%;background:radial-gradient(circle at 32% 28%,rgba(30,41,59,.95),rgba(15,23,42,.92));border:2.5px solid #38bdf8;box-shadow:0 6px 22px rgba(0,0,0,.55),0 0 0 4px rgba(56,189,248,.16);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:4px;text-align:center;color:#fff;cursor:pointer;pointer-events:auto;animation:piePop .14s ease-out}
 #pieHub:hover{border-color:var(--ac);transform:translate(-50%,-50%) scale(1.06)}
 #pieHub:focus-visible,.petal:focus-visible{outline:3px solid #fbbf24;outline-offset:3px;z-index:4}

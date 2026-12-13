@@ -223,3 +223,62 @@ test('deep conversation tracks promises across days, shares real news, and adapt
   const jokeReply=ctx.life.respondDeep(npc,'bromear','comida',false);
   assert.match(jokeReply,/no estoy para chistes/i);
 });
+
+test('smart dynamic conversation buttons react to NPC needs, questions, tips, and social referrals',()=>{
+  const dwSource=readFileSync(new URL('../js/55-dialogue-world.js',import.meta.url),'utf8');
+  const S={d:4,t:720,ev:'alza',hp:35,e:70,m:50,st:{},sectors:{barrio:{st:'normal'}},inv:['agua'],met:{},rel:{},social:{allies:[],enemies:[],partner:''},life:{inited:1,profiles:{},knowledge:{},rels:{},memories:[],posts:[],newsPortal:[],chats:{},rumors:[],rep:{barrio:0,trabajo:0,comercio:0,amigos:0,digital:0},following:[],blocked:[]}};
+  const minds={};
+  const carmen={n:'Vecina Carmen',vis:1,L:{h:80,thirst:28,e:80,hp:90,social:70}};
+  const rosa={n:'Doña Rosa',vis:1,L:{h:80,thirst:80,e:80,hp:90,social:70}};
+  const ctx=vm.createContext({
+    S,Math,console,NP:[carmen,rosa],AM:[],DINFO:{barrio:{n:'Barrio Sur'}},
+    ITEMS:{agua:{n:'Agua',drink:1}},
+    distAt:()=> 'barrio',pp:n=>[n.x||0,n.z||0],clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),save:()=>{},
+    NPC_MIND:{
+      PLACE_DIRECTORY:{comida:[{id:'rosa',n:'Colmado de Rosa',district:'barrio',cost:8}]},
+      getMind(name){return minds[name]??=({name,occupation:'residente',district:'barrio',needs:{sed:name==='Vecina Carmen'?28:80,hambre:80},knownPlaces:['rosa'],knownFacts:[],memory:[],inventory:[],dialogueHistory:{}})},
+      getPlayerAwareness:()=>({events:[]}),objectsForNeed:()=>[],recommendPlace:()=>({ok:true,placeName:'Colmado de Rosa'})
+    }
+  });
+  vm.runInContext(`${source}\n${dwSource}\nglobalThis.life=LIFE;`,ctx);
+  ctx.life.adjustRel(carmen.n,'Jugador',{aff:35,trust:30,know:40});
+  ctx.life.adjustRel(carmen.n,rosa.n,{know:25,aff:25,trust:25,respect:20});
+  ctx.life.startDeepConversation(carmen,'general');
+  // Seed a turn where Carmen asks how the player's day is going while thirsty
+  const session=ctx.life.getKnowledge(carmen.n).conversation.session;
+  session.turns.push({intention:'informarse',topic:'general',emotional:'preocupación',response:'Vecina Carmen: «Hace calor y necesito agua. ¿Cómo va tu día?»',day:4,time:720});
+
+  const opts=ctx.life.deepOptions(carmen,'general');
+  // Exit button stays accessible on page 1 (within first 5 options)
+  const exitIdx=opts.findIndex(o=>o.intention==='despedirse');
+  assert.ok(exitIdx>=0&&exitIdx<=4,`Despedirse should be on page 1, got index ${exitIdx}`);
+  // Dynamic water-sharing action, direct question reply, tip, and referral are surfaced
+  assert.ok(opts.some(o=>o.intention==='ayudar_agua'));
+  assert.ok(opts.some(o=>o.intention==='responder_pregunta'));
+  assert.ok(opts.some(o=>o.intention==='pedir_dato'));
+  const refOpt=opts.find(o=>o.intention==='pedir_referencia');
+  assert.ok(refOpt&&refOpt.meta&&refOpt.meta.personName==='Doña Rosa');
+
+  // Sharing water in-conversation consumes the item, restores NPC thirst, and shifts mood to alivio
+  const waterReply=ctx.life.respondDeep(carmen,'ayudar_agua','general',false);
+  assert.match(waterReply,/agua/i);
+  assert.equal(S.inv.includes('agua'),false);
+  assert.ok(carmen.L.thirst>60);
+  assert.equal(session.mood,'alivio');
+
+  // Answering Carmen's question reacts to player's low HP (35)
+  const answerReply=ctx.life.respondDeep(carmen,'responder_pregunta','general',false,{questionKind:'how_are_you'});
+  assert.match(answerReply,/golpeado|clínica/i);
+
+  // Asking for a referral genuinely improves trust with Doña Rosa and respects daily cooldown
+  const rosaTrustBefore=ctx.life.relSide(rosa.n,'Jugador').trust;
+  const refReply=ctx.life.respondDeep(carmen,'pedir_referencia','general',false,{personName:'Doña Rosa'});
+  assert.match(refReply,/Doña Rosa/);
+  assert.ok(ctx.life.relSide(rosa.n,'Jugador').trust>rosaTrustBefore);
+  const secondRef=ctx.life.respondDeep(carmen,'pedir_referencia','general',false,{personName:'Doña Rosa'});
+  assert.match(secondRef,/Ya te recomendé hoy/i);
+
+  // Asking for a neighborhood tip returns a world-grounded alza tip
+  const tipReply=ctx.life.respondDeep(carmen,'pedir_dato','general',false);
+  assert.match(tipReply,/alza de precios|comparar/i);
+});

@@ -21,33 +21,56 @@ var DIALOGUE_WORLD={
   NEEDS:{hambre:['Tengo hambre; necesito comer antes de seguir.','No he comido bien hoy y se me nota.'],sed:['Hace calor y necesito agua.','Voy a buscar algo de beber antes de continuar.'],sueno:['Dormí poco; hoy voy más despacio.','Me vendría bien terminar el turno y descansar.'],higiene:['Necesito agua para asearme y aquí está escasa.','Voy a buscar dónde lavar la ropa y darme un baño.'],salud:['No me encuentro bien; voy a atenderme.','Hoy la salud va primero, el resto puede esperar.'],social:['Me alegró que te acercaras a conversar.','Llevaba rato sin hablar con nadie con calma.']},
   OBJECTS:{nevera:['Revisa si la nevera tiene luz; sin frío se pierde la comida.','Si la nevera dejó de enfriar, hay que mover lo perecedero.'],generador:['El generador ayuda en el apagón, pero hay que contar el combustible.','Antes de encender el generador, compruebo que haya ventilación.'],ducha:['Sin presión de agua, la ducha no resuelve nada.','Voy a averiguar si ya volvió el agua antes de bañarme.'],computadora:['Con CERORED caído, la computadora sirve para trabajar sin conexión.','Necesito luz y red para terminar lo que hago en la computadora.'],pos:['Si la red cae, toca cobrar en efectivo y llevar la cuenta.','El terminal de pago depende de luz y conexión.'],estufa:['Si falla el combustible, habrá que cocinar de otra manera.','Una comida caliente cambia el ánimo después del turno.']},
   ROLE_LINES:{comerciante:['Si se corta la luz, reviso primero la mercancía fría.','Hoy me preguntaron por el precio antes que por la marca.'],mecanico:['Una avería pequeña se vuelve grande si nadie la revisa a tiempo.','En el taller siempre aparece alguien que necesita llegar al trabajo.'],tecnico:['Primero confirmo la falla; después digo cuánto tardará la reparación.','Un cable arreglado aquí puede devolverle la luz a varias casas.'],salud:['Cuando alguien llega enfermo, escucho los síntomas antes de recomendar nada.','La falta de agua limpia termina llenando la consulta.'],agricultor:['Si la ruta del puerto se atrasa, la cosecha pierde valor.','Miro el tiempo antes de sacar producto hacia el mercado.'],industrial:['Un retraso en el puerto cambia el turno de todos.','Aquí se nota enseguida cuando falta transporte o electricidad.'],residente:['Estoy pendiente de los servicios de mi sector.','Hay días en que todo depende de que pase la guagua.']},
+  MOOD_META:{
+    entusiasmo:{icon:'😊',label:'entusiasmo',tone:'warm'},
+    alivio:{icon:'😌',label:'alivio',tone:'warm'},
+    calma:{icon:'🙂',label:'calma',tone:'neutral'},
+    cauteloso:{icon:'🤨',label:'cauteloso',tone:'caution'},
+    cansancio:{icon:'🥱',label:'cansancio',tone:'tired'},
+    preocupación:{icon:'😟',label:'preocupación',tone:'concern'},
+    inquietud:{icon:'😟',label:'inquietud',tone:'concern'},
+    frustración:{icon:'😤',label:'frustración',tone:'tense'},
+    tenso:{icon:'😬',label:'tenso',tone:'tense'},
+    enojo:{icon:'😠',label:'enojo',tone:'hostile'}
+  },
+  moodMeta(mood){
+    const key=String(mood||'calma').toLowerCase();
+    return this.MOOD_META[key]||this.MOOD_META.calma;
+  },
   contextualTopics(npc){
     if(!npc||!npc.n)return [];
     const mind=typeof NPC_MIND!=='undefined'?NPC_MIND.getMind(npc.n,npc):null;
     const profile=typeof LIFE!=='undefined'?LIFE.profile(npc.n):null;
     const role=mind&&mind.occupation||profile&&profile.job&&String(profile.job).toLowerCase();
     const rel=typeof LIFE!=='undefined'?LIFE.getRel(npc.n,'Jugador'):null;
-    let trust=0;
+    let trust=0,aff=0;
     if(rel){
       const side=rel.a===npc.n?rel.aToB:rel.bToA;
       trust=side&&side.trust||0;
+      aff=side&&side.aff||0;
     }
     const needs=mind&&mind.needs||npc.L||{};
     const ctx=this.situation(npc,mind||{needs:{},knownPlaces:[],knownFacts:[],memory:[],inventory:[],dialogueHistory:{}});
     const topics=[
-      {id:'general',label:'Hablar de cómo va el día',category:'vida',priority:20,intention:'conocer',reason:'El NPC puede hablar de su situación inmediata.'},
-      {id:'barrio',label:`Hablar de ${ctx.label}`,category:'lugar',priority:40,intention:'informarse',reason:'El tema está ligado al distrito actual del NPC.'},
+      {id:'general',label:'Hablar de cómo va el día',category:'vida',priority:24,intention:'conocer',reason:'El NPC puede hablar de su situación inmediata.'},
+      {id:'barrio',label:`Hablar de ${ctx.label}`,category:'lugar',priority:42,intention:'informarse',reason:'El tema está ligado al distrito actual del NPC.'},
       {id:'planes',label:'Hablar de planes futuros',category:'aspiraciones',priority:35,intention:'conocer',reason:'El NPC tiene una aspiración persistente registrada.'}
     ];
     if(needs.hambre<30||needs.h<30)topics.push({id:'comida',label:'Hablar de comida y provisiones',category:'necesidad',priority:85,intention:'ayudar',reason:'La necesidad de hambre del NPC está por debajo del umbral crítico.'});
     if(needs.sed<30||needs.thirst<30)topics.push({id:'objetos',label:'Hablar de agua y objetos útiles',category:'necesidad',priority:82,intention:'ayudar',reason:'La necesidad de agua del NPC está por debajo del umbral crítico.'});
     if(needs.salud<30||needs.hp<50)topics.push({id:'objetos',label:'Hablar de atención y servicios',category:'necesidad',priority:88,intention:'ayudar',reason:'La necesidad de salud o heridas están activas.'});
+    if(ctx.concern==='el apagón')topics.push({id:'barrio',label:`Hablar del apagón en ${ctx.label}`,category:'servicios',priority:84,intention:'informarse',reason:`Hay un corte eléctrico activo afectando ${ctx.label}.`});
+    if(ctx.concern==='la presión del agua')topics.push({id:'objetos',label:`Hablar del agua en ${ctx.label}`,category:'servicios',priority:81,intention:'informarse',reason:`La presión de agua en ${ctx.label} está por debajo de lo normal.`});
+    if(ctx.infraAlerts&&ctx.infraAlerts.includes('red'))topics.push({id:'objetos',label:'Hablar de la caída de CERORED',category:'servicios',priority:76,intention:'informarse',reason:'Hay fallas activas en la red de comunicaciones CERORED.'});
     if(/comerciante|Rosa/i.test(role||npc.n))topics.push({id:'trabajo',label:'Preguntar por mercancía y ventas',category:'negocio',priority:78,intention:'informarse',reason:'El NPC administra o participa en un comercio real.'});
     if(/mecanic|Chino/i.test(role||npc.n))topics.push({id:'trabajo',label:'Preguntar por el taller y los repuestos',category:'negocio',priority:78,intention:'informarse',reason:'El NPC tiene un taller, empleados o una actividad mecánica registrada.'});
     if(/periodista|Sofía/i.test(role||npc.n))topics.push({id:'noticias',label:'Preguntar por investigaciones y pruebas',category:'informacion',priority:80,intention:'informarse',reason:'El oficio periodístico y las pruebas conocidas respaldan el tema.'});
     if(/sindical|Mateo/i.test(role||npc.n))topics.push({id:'trabajo',label:'Hablar de condiciones laborales',category:'contrato',priority:82,intention:'negociar',reason:'El NPC tiene actividad sindical y condiciones laborales existentes.'});
     if(/hotel|Camila/i.test(role||npc.n))topics.push({id:'trabajo',label:'Hablar de empleo y turnos del hotel',category:'empleo',priority:78,intention:'informarse',reason:'El NPC trabaja en turnos hoteleros reales.'});
     if(trust>=20)topics.push({id:'familia',label:'Hablar de familia y vida personal',category:'personal',priority:55,intention:'conocer',reason:`La relación tiene ${trust}% de confianza, suficiente para entrar en asuntos personales.`});
+    if(ctx.timeOfDay==='noche'&&(aff>=10||(profile&&profile.traits&&profile.traits.humor>=55))){
+      topics.push({id:'musica',label:'Hablar de música y el ambiente nocturno',category:'ocio',priority:52,intention:'conocer',reason:'Es de noche y el ambiente invita a conversar de música y descanso.'});
+    }
     if(S.ev)topics.push({id:'noticias',label:'Hablar del acontecimiento reciente',category:'noticia',priority:75,intention:'informarse',reason:`Existe un acontecimiento mundial activo: ${S.ev}.`});
     const unique=new Map();
     topics.forEach(topic=>{const key=topic.id+':'+topic.label;if(!unique.has(key))unique.set(key,topic)});
@@ -92,13 +115,31 @@ var DIALOGUE_WORLD={
     const ns=mind.needs||{};const low=Object.entries(ns).filter(([k,v])=>this.NEEDS[k]&&v<30).sort((a,b)=>a[1]-b[1])[0];
     let concern=low?low[0]:'los servicios',help='un mandado',task=(mind.lastDecision||'mi trabajo').replace(/_/g,' ');
     const sec=typeof S!=='undefined'&&S.sectors||{};const cut=Object.entries(sec).find(([k,v])=>v&&v.st!=='normal'&&(k===d||String(k).includes(d)));
-    if(cut)concern='el apagón';
-    if(typeof INFRA!=='undefined'&&S.infra&&S.infra.water&&S.infra.water.reservoirs){const r=S.infra.water.reservoirs[d];if(r&&r.pressure<25)concern='la presión del agua'}
-    if(S.ev==='huelga')concern='el transporte';
-    if(S.ev==='tormenta')concern='la tormenta';
-    if(S.ev==='alza')concern='los precios';
+    const infraAlerts=[];
+    if(cut){concern='el apagón';infraAlerts.push('luz')}
+    if(typeof INFRA!=='undefined'&&S.infra&&S.infra.water&&S.infra.water.reservoirs){const r=S.infra.water.reservoirs[d];if(r&&r.pressure<25){concern='la presión del agua';infraAlerts.push('agua')}}
+    if(typeof S!=='undefined'&&S.infra&&S.infra.net&&S.infra.net.nodes){const off=Object.values(S.infra.net.nodes).some(n=>n&&n.status==='caido');if(off)infraAlerts.push('red')}
+    if(typeof S!=='undefined'&&S.infra&&S.infra.port&&S.infra.port.delayedDays>0)infraAlerts.push('puerto');
+    if(typeof S!=='undefined'&&S.ev==='huelga')concern='el transporte';
+    if(typeof S!=='undefined'&&S.ev==='tormenta')concern='la tormenta';
+    if(typeof S!=='undefined'&&S.ev==='alza')concern='los precios';
     if(cut)help='avisar a la cuadrilla';
-    return {d,label,low,concern,help,task};
+    const minute=typeof S!=='undefined'&&typeof S.t==='number'?S.t:720;
+    const hour=(minute/60)%24;
+    const timeOfDay=hour<6?'madrugada':hour<12?'mañana':hour<19?'tarde':'noche';
+    const actMap={work:'trabajando',eat:'comiendo algo',rest:'descansando',bank:'haciendo una diligencia en el banco',med:'atendiendo mi salud',shop:'haciendo compras',back:'volviendo a mi puesto'};
+    const actCode=npc&&npc.L&&npc.L.gl&&npc.L.gl.act||'';
+    const activity=actMap[actCode]||'';
+    const playerState={
+      dirty:typeof S!=='undefined'&&typeof S.y==='number'&&S.y<28,
+      hurt:typeof S!=='undefined'&&typeof S.hp==='number'&&S.hp<45,
+      tired:typeof S!=='undefined'&&typeof S.e==='number'&&S.e<22,
+      hungry:typeof S!=='undefined'&&typeof S.h==='number'&&S.h<25,
+      barrioRep:typeof S!=='undefined'&&S.hon&&typeof S.hon.g==='number'?S.hon.g:0,
+      tradeRep:typeof S!=='undefined'&&S.hon&&typeof S.hon.m==='number'?S.hon.m:0,
+      streetRep:typeof S!=='undefined'&&S.hon&&typeof S.hon.c==='number'?S.hon.c:0
+    };
+    return {d,label,low,concern,help,task,timeOfDay,activity,infraAlerts,playerState};
   },
   relTrust(npc){
     if(!npc||!npc.n||typeof LIFE==='undefined'||typeof LIFE.getRel!=='function')return 0;
@@ -142,17 +183,41 @@ var DIALOGUE_WORLD={
       const recentNat=recentNews.find(a=>a.cat==='nacional'&&S.d-a.d<=2);
       if(recentNat&&(!ev||!recentNat.title.includes(ev.title)))entries.push(`Leí en Diario Cero: ${recentNat.title}. Quiero saber cómo nos afecta aquí.`);
       if(knownFact)entries.push(`Me contaron que ${knownFact.text} Quiero comprobarlo.`);
+      if(ctx.playerState&&ctx.playerState.hurt&&(trust>=10||(profile&&profile.traits&&profile.traits.warmth>=55))){
+        entries.push('Te ves golpeado/a; si puedes pasa por la clínica o consigue un botiquín antes de seguir corriendo.');
+      }
+      if(ctx.playerState&&ctx.playerState.tired&&(trust>=10||(profile&&profile.traits&&profile.traits.warmth>=55))){
+        entries.push('Se te nota el cansancio encima. En esta isla si no descansas un poco, el cuerpo te pasa factura.');
+      }
+      if(ctx.activity){
+        entries.push(`Ando ${ctx.activity} por ${ctx.label}; hoy lo que más pesa es ${ctx.concern}. ¿Cómo va tu día?`);
+      }
+      if(ctx.timeOfDay==='noche'){
+        entries.push(`A esta hora de la noche en ${ctx.label} uno baja el ritmo y repasa cómo salió el día. ¿Cómo te fue a ti?`);
+      }else if(ctx.timeOfDay==='mañana'){
+        entries.push(`Arrancando la mañana en ${ctx.label}. Si se resuelve ${ctx.concern}, puede ser un buen día. ¿Cómo empiezas tú?`);
+      }
+      if(ctx.playerState&&ctx.playerState.barrioRep>=15){
+        entries.push(`Por ${ctx.label} hablan bien de ti; se nota cuando alguien suma al barrio en vez de complicarlo.`);
+      }else if(ctx.playerState&&ctx.playerState.tradeRep>=15){
+        entries.push('Los comerciantes comentan que eres gente seria con tus tratos. Aquí la palabra vale.');
+      }
       entries.push(...(this.ROLE_LINES[role]||this.ROLE_LINES.residente));
     }else if(activeTopic==='barrio'){
       if(ctx.concern==='el apagón')entries.push(`En ${ctx.label} falta la luz y los vecinos están revisando sus neveras y plantas.`);
       if(ctx.concern==='la presión del agua')entries.push(`En ${ctx.label} el agua llega sin fuerza; varios vecinos estamos guardando reserva.`);
       if(ev)entries.push(`Con lo de ${ctx.concern}, en ${ctx.label} todo el mundo anda ajustando sus horarios.`);
       if(action&&action.effect==='benefit')entries.push(`En ${ctx.label} se agradece la gente como tú; todavía recuerdo cuando me ayudaste (${action.detail}).`);
+      const people=this.knownPeople(npc);
+      if(people.length)entries.push(`En ${ctx.label} siempre me cruzo con ${people[0].n}; entre vecinos nos avisamos cuando pasa algo.`);
+      const places=this.knownPlaces(npc);
+      if(places.length)entries.push(`Por ${ctx.label} mucha gente pasa por ${places[0].n} para resolver y ponerse al día.`);
     }else if(activeTopic==='trabajo'){
       entries.push(...(this.ROLE_LINES[role]||this.ROLE_LINES.residente));
       if(S.ev==='huelga')entries.push(`Con la huelga de transporte, llegar a mi trabajo de ${profile&&profile.job?profile.job.toLowerCase():role} se volvió cuesta arriba.`);
       if(ctx.concern==='el apagón')entries.push(`Sin luz en ${ctx.label}, sacar adelante mi oficio de ${profile&&profile.job?profile.job.toLowerCase():role} cuesta el doble.`);
       if(S.ev==='alza')entries.push(`Subió todo y el salario en ${profile&&profile.job?profile.job.toLowerCase():role} rinde cada vez menos.`);
+      if(ctx.infraAlerts&&ctx.infraAlerts.includes('puerto'))entries.push('Los retrasos en el puerto se notan rápido: llegan menos insumos y todo se atrasa.');
     }else if(activeTopic==='comida'){
       if(ctx.low&&ctx.low[0]==='hambre')entries.push(...this.NEEDS.hambre);
       if(ctx.concern==='el apagón')entries.push(`La luz falta en ${ctx.label}; me preocupa que se dañe la comida que necesita frío.`);
@@ -162,6 +227,7 @@ var DIALOGUE_WORLD={
     }else if(activeTopic==='musica'){
       const music=profile&&profile.tastes&&profile.tastes.music?profile.tastes.music:'música';
       if(ctx.low&&ctx.low[0]==='sueno')entries.push(`Hoy estoy demasiado cansado para coro, pero un poco de ${music} suave sí me ayudaría.`);
+      else if(ctx.timeOfDay==='noche')entries.push(`De noche en ${ctx.label} siempre provoca poner ${music} y soltar el estrés del día. ¿Qué te gusta escuchar a ti?`);
       else entries.push(`En ${ctx.label} la música levanta el ánimo; yo siempre vuelvo a ${music}.`);
     }else if(activeTopic==='familia'){
       if(trust>=25)entries.push(`Te tengo confianza para decírtelo: en casa hacemos malabares cuando aprieta ${ctx.concern}.`);
@@ -201,35 +267,111 @@ var DIALOGUE_WORLD={
     const trust=this.relTrust(npc);
     const activeTopic=topic||'general';
     if(!depth)return this.line(npc,activeTopic);
+    const people=this.knownPeople(npc);
+    const places=this.knownPlaces(npc);
     const followUps=[];
     if(activeTopic==='trabajo'){
+      if(depth>=2&&trust>=30&&profile&&profile.aspiration){
+        followUps.push(`Entre nosotros: si logro estabilizar mi oficio de ${profile.job?profile.job.toLowerCase():'trabajo'}, quiero dar el salto para ${profile.aspiration.toLowerCase()}. ¿Tú cómo te ves en unos meses?`);
+      }
       if(profile&&profile.econ)followUps.push(`Para serte franco, ${profile.econ}. Por eso cuido tanto cada turno.`);
-      followUps.push(`Lo que más pesa en mi oficio ahora mismo es ${ctx.concern}; si eso mejora, todos respiramos.`);
+      if(people.length)followUps.push(`En el trabajo siempre ayuda contar con alguien serio como ${people[0].n}; solo no se llega lejos.`);
+      followUps.push(`Lo que más pesa en mi oficio ahora mismo es ${ctx.concern}; si eso mejora, todos respiramos. ¿Cómo lo llevas tú?`);
     }else if(activeTopic==='barrio'){
-      const people=this.knownPeople(npc);
+      if(depth>=2&&places.length){
+        followUps.push(`Si te fijas bien en ${ctx.label}, lugares como ${places[0].n} son el pulso real de la zona. Cuando ahí hay movimiento, el barrio respira.`);
+      }
       if(people.length)followUps.push(`Aquí en ${ctx.label} me suelo apoyar en gente como ${people[0].n} cuando toca resolver.`);
       followUps.push(`Si algo falla en ${ctx.label}, prefiero organizarme con los vecinos antes que esperar sentado. ¿Tú cómo lo ves?`);
     }else if(activeTopic==='comida'){
       const place=typeof NPC_MIND!=='undefined'&&typeof NPC_MIND.recommendPlace==='function'?NPC_MIND.recommendPlace(npc.n,'comida'):null;
       if(place&&place.ok)followUps.push(`Cuando ando corto de tiempo voy a ${place.placeName}; al menos ahí sabes qué esperar.`);
+      if(depth>=2&&profile&&profile.tastes&&profile.tastes.food){
+        followUps.push(`Cuando puedo darme un gusto, nada le gana a ${profile.tastes.food.toLowerCase()}. Te devuelve el alma al cuerpo después del turno.`);
+      }
       followUps.push(`Entre precios y servicios, comer bien sin pasarse del presupuesto es todo un reto. ¿Dónde sueles comprar tú?`);
     }else if(activeTopic==='noticias'){
       const known=(mind.knownFacts||[]).find(f=>f&&f.text);
       if(known)followUps.push(`Lo que más me dejó pensando fue esto: ${known.text}`);
-      followUps.push(`En República de Cero hay que distinguir entre lo que confirma Diario Cero y lo que solo corre de boca en boca.`);
+      if(depth>=2&&S.ev&&this.EVENTS[S.ev]){
+        followUps.push(`Lo de ${this.EVENTS[S.ev].title.toLowerCase()} no se queda en los titulares; aquí en ${ctx.label} lo sentimos directo en el bolsillo y la rutina.`);
+      }
+      followUps.push(`En República de Cero hay que distinguir entre lo que confirma Diario Cero y lo que solo corre de boca en boca. ¿Tú qué escuchaste?`);
     }else if(activeTopic==='planes'){
+      if(depth>=2&&trust>=45&&profile&&profile.privateInfo&&profile.privateInfo.secret){
+        followUps.push(`Te digo algo que casi no comento: ${profile.privateInfo.secret}. Por eso cuido tanto cada paso que doy.`);
+      }
       if(trust>=25&&profile&&profile.aspiration)followUps.push(`Si logro ${profile.aspiration.toLowerCase()}, sentiría que valió la pena tanto esfuerzo. ¿Tú qué meta tienes en mente?`);
       else followUps.push(`Primero quiero estabilizar esta semana y ver cómo evoluciona ${ctx.concern}; después ya haré planes más grandes.`);
     }else if(activeTopic==='familia'){
+      if(depth>=2&&trust>=35){
+        followUps.push(`Cuando uno tiene a alguien que escucha de verdad, la carga de casa pesa menos. Me alegra poder hablar así contigo.`);
+      }
       if(trust>=25)followUps.push(`Gracias por preguntar con respeto. Saber que alguien escucha sin juzgar ya alivia bastante.`);
       else followUps.push(`Poco a poco uno va viendo en quién puede confiar para hablar de casa.`);
+    }else if(activeTopic==='musica'){
+      const music=profile&&profile.tastes&&profile.tastes.music?profile.tastes.music:'música';
+      const hobby=profile&&profile.tastes&&profile.tastes.hobby?profile.tastes.hobby.toLowerCase():'despejar la mente';
+      followUps.push(`Entre ${music} y ${hobby}, uno encuentra un respiro cuando el día viene pesado. ¿Qué haces tú para desconectar?`);
     }else{
-      const places=this.knownPlaces(npc);
       if(places.length)followUps.push(`Si andas buscando moverte por la zona, yo ubico bien ${places[0].n}.`);
+      if(people.length&&depth>=2)followUps.push(`Últimamente he hablado con ${people[0].n} sobre cómo aguantar el ritmo de esta semana en ${ctx.label}.`);
       followUps.push(`Al final, lo que más me tiene pendiente hoy es ${ctx.concern}. ¿Por tu lado está igual?`);
     }
     const chosen=this.pick(mind,`deep:${activeTopic}:${depth}:${S.d}`,followUps);
     return `${npc.n}: «${chosen}»`;
+  },
+  dialogueSignals(npc,text,topic,session){
+    const raw=String(text||'');
+    const mind=typeof NPC_MIND!=='undefined'&&npc&&npc.n?NPC_MIND.getMind(npc.n,npc):null;
+    const ctx=npc&&npc.n?this.situation(npc,mind||{needs:{},knownPlaces:[],knownFacts:[],memory:[],inventory:[],dialogueHistory:{}}):{low:null,concern:'el día a día',label:'el barrio'};
+    const askedQuestion=/\?/.test(raw);
+    let questionKind=null;
+    if(askedQuestion){
+      if(/cómo va tu día|cómo te fue|cómo empiezas|cómo lo llevas|por tu lado/i.test(raw))questionKind='how_are_you';
+      else if(/cómo lo ves|qué opinas|qué escuchaste/i.test(raw))questionKind='opinion';
+      else if(/meta tienes|cómo te ves|lograr a ti/i.test(raw))questionKind='goal';
+      else if(/dónde sueles comprar|dónde compras/i.test(raw))questionKind='place';
+      else if(/desconectar|escuchar a ti/i.test(raw))questionKind='leisure';
+      else questionKind='general';
+    }
+    let mentionedNeed=null;
+    const L=npc&&npc.L;
+    if((L&&L.thirst<45)||(ctx.low&&ctx.low[0]==='sed')||/\bagua\b|sed\b|beber\b/i.test(raw))mentionedNeed='agua';
+    else if((L&&L.h<45)||(ctx.low&&ctx.low[0]==='hambre')||/\bhambre\b|comer bien|no he comido/i.test(raw))mentionedNeed='comida';
+    else if((L&&L.hp<55)||(ctx.low&&ctx.low[0]==='salud')||/\benferm|salud va primero|clínica|botiquín/i.test(raw))mentionedNeed='salud';
+    else if((L&&L.e<35)||(ctx.low&&ctx.low[0]==='sueno')||/\bcansad|dormí poco|descansar/i.test(raw))mentionedNeed='descanso';
+
+    const places=this.knownPlaces(npc);
+    const mentionedPlace=places.find(p=>p&&p.n&&raw.includes(p.n))||places[0]||null;
+    const people=this.knownPeople(npc);
+    const mentionedPerson=people.find(p=>p&&p.n&&raw.includes(p.n))||people[0]||null;
+    const canIntroduce=people.find(p=>{
+      if(!p||!p.n||typeof LIFE==='undefined'||typeof LIFE.getKnowledge!=='function')return false;
+      const kn=LIFE.getKnowledge(p.n);
+      return !kn||kn.level<35;
+    })||null;
+    return {askedQuestion,questionKind,mentionedNeed,mentionedPlace,mentionedPerson,canIntroduce,ctx};
+  },
+  actionableTip(npc){
+    if(!npc||!npc.n)return null;
+    const mind=typeof NPC_MIND!=='undefined'?NPC_MIND.getMind(npc.n,npc):null;
+    const ctx=this.situation(npc,mind||{needs:{},knownPlaces:[],knownFacts:[],memory:[],inventory:[],dialogueHistory:{}});
+    if(S.ev==='huelga')return {kind:'event',text:'Con la huelga de transporte, moverse a pie o en bici por rutas cortas ahorra tiempo y las entregas locales se valoran más.'};
+    if(S.ev==='alza')return {kind:'event',text:'Con el alza de precios, conviene comparar entre Barrio Sur y el muelle antes de comprar víveres o llevar comida para después.'};
+    if(S.ev==='apagon'||ctx.concern==='el apagón')return {kind:'infra',text:`Como falta la luz en ${ctx.label}, los negocios con planta o respaldo siguen moviéndose, pero conviene cuidar la comida fresca.`};
+    if(ctx.concern==='la presión del agua')return {kind:'infra',text:`En ${ctx.label} el agua está floja; si ves agua embotellada a buen precio, guárdate una reserva.`};
+    if(S.ev==='redada')return {kind:'event',text:'Con los controles policiales en el centro, evita cargar problemas encima y mantén el perfil bajo en Distrito Central.'};
+    if(S.ev==='tormenta')return {kind:'event',text:'Con esta tormenta, resuelve tus mandados cerca del barrio y no te arriesgues lejos sin energía.'};
+    const places=this.knownPlaces(npc);
+    if(places.length){
+      const p0=places[0];
+      const dist=typeof DINFO!=='undefined'&&DINFO[p0.district]?DINFO[p0.district].n:p0.district;
+      return {kind:'place',text:`Si necesitas resolver rápido, pásate por ${p0.n}${dist?` en ${dist}`:''}; yo suelo ubicar buen movimiento ahí.`};
+    }
+    const rumor=(S.life&&S.life.rumors||[]).find(r=>r&&Array.isArray(r.knownBy)&&r.knownBy.includes(npc.n)&&r.currentText);
+    if(rumor)return {kind:'rumor',text:`Te paso este dato que escuché por ahí: ${rumor.currentText}`};
+    return {kind:'local',text:`En ${ctx.label} el truco es cuidar tu energía, saludar a los vecinos y cumplir cuando das tu palabra; así siempre te abren puertas.`};
   },
   shareableInfo(npc){
     if(!npc||!npc.n)return null;

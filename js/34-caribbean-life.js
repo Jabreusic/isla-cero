@@ -245,15 +245,34 @@ const CARIB = (() => {
     const registerIds = new Set(['rosa','nuevo','cafe','pawn','botica','cantina','bar','hotel','banco','super_lomas','mercado_valle','plaza_norte']);
     const vitrinaIds = new Set(['rosa','nuevo','cafe','pawn','botica','super_lomas','plaza_norte']);
 
+    const sellerPockets = (b) => {
+      const z0 = b.z - b.d / 2;
+      return (b.int && b.int.st || [])
+        .filter(s => s && s.seller && ['counter','desk','grille'].includes(s.k))
+        .map(c => ({
+          x0: c.x - (c.w || 2) / 2 - 0.12,
+          x1: c.x + (c.w || 2) / 2 + 0.12,
+          z0,
+          z1: c.z - (c.d || 0.9) / 2
+        }));
+    };
+
     const placeInBld = (b, item, candidates) => {
       if (!b.int.st) b.int.st = [];
       const x0 = b.x - b.w / 2, x1 = b.x + b.w / 2, z0 = b.z - b.d / 2, z1 = b.z + b.d / 2;
       const dw = (b.int && b.int.dw) || 1.8;
+      const pockets = sellerPockets(b);
       const list = Array.isArray(candidates) && candidates.length ? candidates : [[item.x, item.z]];
       for (const [cx, cz] of list) {
         if (cx - item.w / 2 < x0 + 0.08 || cx + item.w / 2 > x1 - 0.08 || cz - item.d / 2 < z0 + 0.08 || cz + item.d / 2 > z1 - 0.08) continue;
         // Nunca bloquear la entrada frontal del edificio (z1)
         if (cz + item.d / 2 > z1 - 0.9 && Math.abs(cx - b.x) < dw / 2 + 0.7) continue;
+        // Regla SELLER_SPACE: nunca invadir el espacio de trabajo detrás del mostrador del vendedor
+        const inSellerSpace = pockets.some(pk =>
+          cx + item.w / 2 > pk.x0 && cx - item.w / 2 < pk.x1 &&
+          cz + item.d / 2 > pk.z0 && cz - item.d / 2 < pk.z1
+        );
+        if (inSellerSpace) continue;
         const blocked = b.int.st.some(e => Math.abs(e.x - cx) < (e.w + item.w) * .52 && Math.abs(e.z - cz) < (e.d + item.d) * .52);
         if (blocked) continue;
         item.x = Number(cx.toFixed(2));
@@ -270,45 +289,51 @@ const CARIB = (() => {
       if (!b.int || !b.int.id) return;
       const id = b.int.id;
       const x0 = b.x - b.w / 2, x1 = b.x + b.w / 2, z0 = b.z - b.d / 2, z1 = b.z + b.d / 2;
+      const mainCounter = (b.int.st || []).find(s => s.seller && ['counter','desk','grille'].includes(s.k))
+        || (b.int.st || []).find(s => ['counter','desk','grille'].includes(s.k));
       if (registerIds.has(id)) {
         b.int.st=(b.int.st||[]).filter(s=>!(s.k==='register'&&s.pieChip==='💵 Cobro y Arqueo'));
-        const counter=(b.int.st||[]).find(s=>s.seller&&['counter','desk','grille'].includes(s.k))
-          ||(b.int.st||[]).find(s=>['counter','desk','grille'].includes(s.k));
-        if(counter){
-          const baseOpts=typeof counter.o==='function'?counter.o:[];
-          counter.n=/mostrador|caja/i.test(counter.n||'')?counter.n:`Mostrador y Caja · ${b.n}`;
-          counter.i='Atiende ventas y muestra las opciones de cobro y arqueo del mostrador.';
-          counter.pieChip='🏪 Mostrador y Caja';
-          counter.o=()=>{
+        if(mainCounter){
+          const baseOpts=typeof mainCounter.o==='function'?mainCounter.o:[];
+          mainCounter.n=/mostrador|caja/i.test(mainCounter.n||'')?mainCounter.n:`Mostrador y Caja · ${b.n}`;
+          mainCounter.i='Atiende ventas y muestra las opciones de cobro y arqueo del mostrador.';
+          mainCounter.pieChip='🏪 Mostrador y Caja';
+          mainCounter.o=()=>{
             const base=typeof baseOpts==='function'?baseOpts():baseOpts;
             return [...(Array.isArray(base)?base:[]),...CARIB.registerOpts(id,b.n,b.sty||'barrio')];
           };
         }
       }
       if (vitrinaIds.has(id) && !(b.int.st || []).some(s => s.k === 'vitrina')) {
-        // Vitrina siempre adosada a pared lateral o trasera, nunca flotando en el centro
-        placeInBld(b, {
-          k:'vitrina', n:`🪟 Vitrina · ${b.n}`, x: x0 + 0.85, z: z0 + 0.5, w:1.35, d:.65, h:1.25, c:'#38bdf8', sol:1,
-          pieChip:'🛒 Productos en exhibición', o:()=>CARIB.vitrinaOpts(id, b.n)
-        }, [
-          [x0 + 0.85, z0 + 0.5],
-          [x1 - 0.85, z0 + 0.5],
+        // Reglas COUNTER_PROXIMITY + CUSTOMER_AREA_PROXIMITY: vitrina junto al mostrador y accesible desde el área de clientes
+        const vitW = 1.25, vitD = 0.65;
+        const vitCandidates = mainCounter ? [
+          [mainCounter.x - (mainCounter.w || 2) / 2 - vitW / 2 - 0.14, mainCounter.z + 0.12],
+          [mainCounter.x + (mainCounter.w || 2) / 2 + vitW / 2 + 0.14, mainCounter.z + 0.12],
+          [x0 + vitW / 2 + 0.14, mainCounter.z + 0.25],
+          [x1 - vitW / 2 - 0.14, mainCounter.z + 0.25],
+          [x0 + vitW / 2 + 0.14, mainCounter.z + 0.95],
+          [x1 - vitW / 2 - 0.14, mainCounter.z + 0.95]
+        ] : [
           [x0 + 0.85, b.z],
           [x1 - 0.85, b.z]
-        ]);
+        ];
+        placeInBld(b, {
+          k:'vitrina', n:`🪟 Vitrina · ${b.n}`, x: vitCandidates[0][0], z: vitCandidates[0][1], w:vitW, d:vitD, h:1.25, c:'#38bdf8', sol:1,
+          pieChip:'🛒 Productos en exhibición', o:()=>CARIB.vitrinaOpts(id, b.n)
+        }, vitCandidates);
       }
       if (roomBackMap[id] && !(b.int.st || []).some(s => s._backDoor)) {
         const [flId, lbl] = roomBackMap[id];
-        // Puerta a bóveda/trastienda/cocina siempre adosada a la pared trasera (z0) o lateral fondo
+        // Puerta a bóveda/trastienda/cocina adosada a la pared trasera fuera del puesto del vendedor
         placeInBld(b, {
-          _backDoor:1, k:'door', n:lbl, x: x0 + 0.8, z: z0 + 0.42, w:1.0, d:.55, h:1.95, c:'#475569', sol:0,
+          _backDoor:1, k:'door', n:lbl, x: x0 + 0.72, z: z0 + 0.4, w:1.0, d:.55, h:1.95, c:'#475569', sol:0,
           pieChip:'🚪 Habitación extra', o:()=>[[lbl, ()=>{ enterFloor(flId); return ''; }, 'pri']]
         }, [
-          [x0 + 0.8, z0 + 0.42],
-          [x1 - 0.8, z0 + 0.42],
-          [b.x, z0 + 0.42],
-          [x0 + 0.65, z0 + 1.1],
-          [x1 - 0.65, z0 + 1.1]
+          [x0 + 0.72, z0 + 0.4],
+          [x1 - 0.72, z0 + 0.4],
+          [x0 + 0.65, z0 + 1.15],
+          [x1 - 0.65, z0 + 1.15]
         ]);
       }
     });

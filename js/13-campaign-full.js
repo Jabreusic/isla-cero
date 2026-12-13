@@ -282,6 +282,7 @@ MD.npcOpts=function(n){
   return ops;
 };
 MD.dynamicTick=function(){const c=this.ensure();
+  if(typeof this.syncEmergentContracts==='function')this.syncEmergentContracts();
   if(S.d%3!==0)return;
   if(c.epilogue==='expose')msg('Sofía, periodista','📰 El nuevo comité vecinal te manda saludos: Barrio Sur no olvida quién sacó la verdad a la luz.');
   else if(c.epilogue==='negotiate')msg('Lic. Vargas','💼 Gracias al acuerdo, tus negocios y propiedades mantienen ventaja regulatoria esta semana.');

@@ -213,9 +213,9 @@ var EXP_LIFE={
     return [[`🚨 Resolver problema: ${pr.title} (+$${pr.pay})`,()=>this.solveProblem(pr.id)]];
   },
 
-  // --- Registro seguro de edificio de expansión (conectado a bld + WSD + WSD.INT + BIZ_UTIL + UBOX + ground) ---
+  // --- Registro seguro de edificio artesanal de expansión (conectado a bld + WSD + WSD.INT + BIZ_UTIL + INFRA + ground) ---
   gridFootprint(x,z,w,d){
-    const cell=WSD.GRID.cellSize;
+    const cell=(typeof WSD!=='undefined'&&WSD.GRID&&WSD.GRID.cellSize)||2;
     const width=Math.max(cell,Math.round(w/cell)*cell);
     const depth=Math.max(cell,Math.round(d/cell)*cell);
     return {
@@ -224,37 +224,133 @@ var EXP_LIFE={
       w:width,d:depth
     };
   },
+  defaultFloorFor(cat){
+    return cat==='residencial'?'wood':cat==='institucional'?'marble':cat==='industrial'?'cement':'tile';
+  },
+  defaultWallColorFor(cat){
+    return cat==='industrial'?'#cbd5e1':cat==='institucional'?'#dbeafe':cat==='recreativa'?'#fef3c7':cat==='residencial'?'#f6ead4':'#fef3c7';
+  },
+  overlapsExistingBuilding(x,z,w,d){
+    if(typeof B==='undefined')return false;
+    const x0=x-w/2,x1=x+w/2,z0=z-d/2,z1=z+d/2;
+    return B.some(o=>o&&!o.bg&&x0<o.x+o.w/2-.2&&x1>o.x-o.w/2+.2&&z0<o.z+o.d/2-.2&&z1>o.z-o.d/2+.2);
+  },
+  overlapsRoad(x,z,w,d){
+    if(typeof WSD==='undefined'||typeof WSD.roadNetwork!=='function')return false;
+    const x0=x-w/2,x1=x+w/2,z0=z-d/2,z1=z+d/2;
+    return WSD.roadNetwork().some(r=>x0<r.x1-.1&&x1>r.x0+.1&&z0<r.z1-.1&&z1>r.z0+.1);
+  },
+
+  makeCuratedFurniture(id,sp){
+    const cat=sp.cat||'residencial',x=sp.x,z=sp.z,w=sp.w,d=sp.d,dist=sp.dist||'barrio';
+    const label=sp.sg||`Local de ${dist}`;
+    const priceOf=base=>{
+      const f=typeof WORLD_NEXUS!=='undefined'&&typeof WORLD_NEXUS.priceFactor==='function'?WORLD_NEXUS.priceFactor(dist):1;
+      return Math.max(1,Math.round(base*f));
+    };
+    const items=[];
+    if(cat==='residencial'){
+      items.push(
+        {k:'bed',n:'Cama vecinal',x:x-w*.22,z:z-d*.22,w:Math.min(2.0,w*.35),d:1.3,h:.65,c:'#2563eb',sol:1,
+          o:()=>[['🛌 Descansar un rato (+20 energía, +25 min)',()=>{if(typeof S!=='undefined')S.e=Math.min(100,(S.e||0)+20);if(typeof adv==='function')adv(25,'rest');return `Descansas brevemente en ${label}.`}]]},
+        {k:'table',n:'Mesa de sala',x:x+w*.22,z:z-d*.18,w:Math.min(1.8,w*.32),d:.9,h:.75,c:'#92400e',sol:1,
+          o:()=>[['📋 Pulso vecinal del barrio',()=>{
+            const snap=typeof WORLD_NEXUS!=='undefined'&&WORLD_NEXUS.getSnapshot?WORLD_NEXUS.getSnapshot(dist):null;
+            return snap?`${label}: Cohesión ${Math.round(snap.field.socialCohesion)}% · Seguridad ${Math.round(100-snap.field.securityStress)}% · Precios x${snap.field.priceFactor.toFixed(2)}.`:`Vivienda vecinal en ${dist}.`;
+          }]]}
+      );
+    }else if(cat==='comercial'||cat==='recreativa'){
+      const cD=0.85,cZ=z-d/2+0.78+cD/2;
+      items.push(
+        {k:'counter',n:`Mostrador · ${label}`,surfaceVariant:'negocio',surfaceSlots:3,x:x,z:cZ,w:Math.min(2.6,w*.48),d:cD,h:.98,c:cat==='recreativa'?'#b45309':'#92400e',sol:1,
+          o:()=>[
+            [`🛒 Comprar provisión local ($${priceOf(cat==='recreativa'?11:9)})`,()=>{
+              const c=priceOf(cat==='recreativa'?11:9);
+              if(S.m<c)return `Necesitas $${c}.`;
+              S.m-=c;S.h=Math.min(100,(S.h||0)+24);S.th=Math.min(100,(S.th||0)+18);
+              if(typeof INFRA!=='undefined'&&INFRA.ensure&&INFRA.ensure().shops&&INFRA.ensure().shops[id]){
+                const sh=INFRA.ensure().shops[id];
+                if(sh.stock)sh.stock.alimentos=Math.max(0,(sh.stock.alimentos||1)-1);
+              }
+              if(typeof adv==='function')adv(5,'shop');
+              return `Compraste en ${label} (-$${c}, +24 hambre, +18 sed).`;
+            }],
+            [`🥤 Bebida fría ($${priceOf(5)})`,()=>{
+              const c=priceOf(5);
+              if(S.m<c)return `Necesitas $${c}.`;
+              S.m-=c;S.th=Math.min(100,(S.th||0)+30);
+              return `Bebes algo fresco en ${label} (-$${c}, +30 sed).`;
+            }]
+          ]},
+        {k:'fridge',n:'Nevera exhibidora',x:x-w/2+.65,z:z+d*.15,w:.9,d:.75,h:1.85,c:'#38bdf8',sol:1}
+      );
+    }else if(cat==='industrial'){
+      items.push(
+        {k:'bench',n:`Banco técnico · ${label}`,x:x,z:z-d*.22,w:Math.min(3.0,w*.5),d:.9,h:.95,c:'#334155',sol:1,
+          o:()=>[['🔧 Turno rápido de mantenimiento (+$26, -14 energía, +35 min)',()=>{
+            if((S.e||0)<16)return 'Estás demasiado cansado para trabajar en el taller.';
+            S.e=Math.max(0,(S.e||0)-14);S.m=(S.m||0)+26;
+            if(typeof adv==='function')adv(35,'work');
+            if(typeof H==='function')H('g',2);
+            if(typeof WORLD_NEXUS!=='undefined')WORLD_NEXUS.emit('relief_event',{district:dist,sourceId:id,playerInvolved:true,summary:`Mantenimiento en ${label}`,data:{kind:'power'},cooldown:25});
+            return `Completaste un turno técnico en ${label} (+$26, +2 Barrio).`;
+          }]]}
+      );
+    }else{
+      items.push(
+        {k:'desk',n:`Atención · ${label}`,x:x,z:z-d*.22,w:Math.min(2.6,w*.48),d:.85,h:.95,c:'#1e3a8a',sol:1,
+          o:()=>[['📊 Estado del distrito',()=>{
+            const snap=typeof WORLD_NEXUS!=='undefined'&&WORLD_NEXUS.getSnapshot?WORLD_NEXUS.getSnapshot(dist):null;
+            return snap?`${label}: Luz ${Math.round(100-snap.field.powerStress)}% · Agua ${Math.round(100-snap.field.waterStress)}% · Cohesión ${Math.round(snap.field.socialCohesion)}%.`:`Puesto comunitario en ${dist}.`;
+          }]]}
+      );
+    }
+    return items;
+  },
+
+  registerCuratedShop(id,name,district,cat){
+    if(cat!=='comercial'&&cat!=='recreativa')return;
+    if(typeof INFRA!=='undefined'&&INFRA.ensure){
+      const inf=INFRA.ensure();
+      inf.shops=inf.shops||{};
+      if(!inf.shops[id]){
+        inf.shops[id]={id,n:name,district,hasColdChain:1,
+          stock:{alimentos:42,bebidas:48,perecederos:26,limpieza:20},
+          cap:85,fridgeTemp:4,spoiledTotal:0,priceMult:1.0,lastRestockDay:(typeof S!=='undefined'&&S.d)||1};
+      }
+    }
+  },
 
   addBuilding(cfg){
-    if(typeof WSD==='undefined'||!WSD.requestBuild){
-      console.error(`[WSD] No se pudo generar ${cfg.name||cfg.id}: el director espacial no está disponible.`);
-      return null;
-    }
+    if(typeof B==='undefined'||typeof bld!=='function')return null;
     const existing=B.find(item=>item.int&&item.int.id===cfg.id);
     if(existing)return existing;
-    const intCfg=Object.assign({
-      id:cfg.id,ownerNpc:cfg.ownerNpc||'',fl:'cement',dw:1.8,st:[]
-    },cfg.int||{});
-    const footprint=this.gridFootprint(cfg.x,cfg.z,cfg.w,cfg.d);
-    const result=WSD.requestBuild({
-      id:`exp_${cfg.id}`,name:cfg.name,info:cfg.info,category:cfg.cat||'comercial',
-      subcategory:cfg.subcategory||'general',district:cfg.district,
-      ...footprint,h:cfg.h,color:cfg.col||'#64748b',
-      o:cfg.o||null,int:intCfg,owner:cfg.ownerNpc||'Ciudad',persist:false
-    });
-    if(!result.ok){
-      console.warn(`[WSD] Se rechazó ${cfg.name||cfg.id} (${result.code}): ${result.reason}`);
+    if(this.overlapsExistingBuilding(cfg.x,cfg.z,cfg.w,cfg.d)){
+      console.warn(`[EXP_LIFE] Se omitió ${cfg.name||cfg.id} por solapamiento físico.`);
       return null;
     }
-    if(result.relocated){
-      console.info(`[WSD] ${cfg.name||cfg.id} se reubicó en un distrito alternativo.`);
-    }
-    const b=result.building;
+    const cat=cfg.cat||'comercial';
+    const intCfg=Object.assign({
+      id:cfg.id,ownerNpc:cfg.ownerNpc||'',fl:this.defaultFloorFor(cat),
+      wc:this.defaultWallColorFor(cat),category:cat,dw:1.8,entrySide:'north',st:[]
+    },cfg.int||{});
+    intCfg.id=intCfg.id||cfg.id;
+    intCfg.category=intCfg.category||cat;
+    intCfg.fl=intCfg.fl||this.defaultFloorFor(cat);
+    intCfg.wc=intCfg.wc||this.defaultWallColorFor(cat);
+    intCfg.entrySide=intCfg.entrySide||'north';
+    const b=bld(cfg.x,cfg.z,cfg.w,cfg.d,cfg.h,cfg.col||'#64748b',cfg.name,cfg.info||'',cfg.o||null,intCfg,cfg.district);
     b.expDistrict=cfg.district;
-    // Servicios públicos BIZ_UTIL; la caja queda anclada por WSD.requestBuild.
+    b.wsdId=`exp_${cfg.id}`;
+    if(typeof WSD!=='undefined'&&WSD.registerEntity){
+      WSD.registerEntity(b,{id:b.wsdId,district:cfg.district,category:cat,subcategory:cfg.subcategory||'general',owner:cfg.ownerNpc||'Ciudad',createdDay:1});
+      if(WSD.INT&&WSD.INT.registerBuildingInterior)WSD.INT.registerBuildingInterior(b);
+    }
+    if(typeof paintBldToGround==='function')paintBldToGround(b);
     if(typeof BIZ_UTIL!=='undefined'&&!BIZ_UTIL[cfg.id]){
       BIZ_UTIL[cfg.id]={luz:'legal',agua:'legal',net:cfg.net||'legal',gen:cfg.gen?1:0};
     }
+    this.registerCuratedShop(cfg.id,cfg.name||cfg.id,cfg.district,cat);
     this.buildings.push(b);
     return b;
   },
@@ -744,7 +840,7 @@ var EXP_LIFE={
       // Complejo Industrial Sur (8 naves industriales)
       {dist:'parque_ind_sur',x:88,z:70,w:8.0,d:5.4,h:5.2,col:'#52525b',sty:'puerto',cat:'industrial',sg:'Planta Empaque'},
       {dist:'parque_ind_sur',x:88,z:94,w:8.0,d:5.4,h:4.8,col:'#78716c',sty:'puerto',cat:'industrial',sg:'Metales Sur'},
-      {dist:'parque_ind_sur',x:48,z:48,w:7.4,d:5.2,h:4.6,col:'#57534e',sty:'puerto',cat:'industrial',sg:'Nave Ind. 3'},
+      {dist:'parque_ind_sur',x:52,z:48,w:6.4,d:5.0,h:4.6,col:'#57534e',sty:'puerto',cat:'industrial',sg:'Nave Ind. 3'},
       {dist:'parque_ind_sur',x:64,z:48,w:7.6,d:5.2,h:5.0,col:'#475569',sty:'puerto',cat:'industrial',sg:'Química Cero'},
       {dist:'parque_ind_sur',x:88,z:48,w:7.8,d:5.2,h:4.8,col:'#334155',sty:'puerto',cat:'industrial',sg:'Plásticos Sur'},
       {dist:'parque_ind_sur',x:48,z:114,w:7.4,d:5.0,h:4.5,col:'#64748b',sty:'puerto',cat:'industrial',sg:'Bodega Sur 6'},
@@ -757,23 +853,70 @@ var EXP_LIFE={
     fillSpecs.forEach((sp,idx)=>{
       const id=`exp_fill_${idx+1}`;
       if(B.some(item=>item.int&&item.int.id===id))return;
-      const footprint=this.gridFootprint(sp.x,sp.z,sp.w,sp.d);
-      const result=WSD.requestBuild({
-        id,name:sp.sg||`Edificio ${sp.dist} #${idx+1}`,category:sp.cat,
-        district:sp.dist,...footprint,h:sp.h,
-        color:sp.col,int:{id,fl:'cement',dw:1.8,st:[]},persist:false
-      });
-      if(!result.ok){
-        console.warn(`[WSD] Se rechazó ${sp.sg||id} (${result.code}): ${result.reason}`);
-        return;
-      }
-      if(result.relocated){
-        console.info(`[WSD] ${sp.sg||id} se reubicó en un distrito alternativo.`);
-      }
-      const b=result.building;
+      if(this.overlapsExistingBuilding(sp.x,sp.z,sp.w,sp.d)||this.overlapsRoad(sp.x,sp.z,sp.w,sp.d))return;
+      const cat=sp.cat||'residencial';
+      const name=sp.sg||`Residencia ${sp.dist.replace(/_/g,' ')} #${idx+1}`;
+      const intCfg={
+        id,fl:this.defaultFloorFor(cat),wc:this.defaultWallColorFor(cat),
+        category:cat,dw:1.8,entrySide:'north',st:this.makeCuratedFurniture(id,sp)
+      };
+      const b=bld(sp.x,sp.z,sp.w,sp.d,sp.h,sp.col,name,`Edificio vecinal en ${(DINFO[sp.dist]&&DINFO[sp.dist].n)||sp.dist}.`,null,intCfg,sp.dist);
       if(sp.sg)b.sg=sp.sg;
       b.expDistrict=sp.dist;
+      b.wsdId=id;
+      if(typeof WSD!=='undefined'&&WSD.registerEntity){
+        WSD.registerEntity(b,{id,district:sp.dist,category:cat,owner:'Ciudad',createdDay:1});
+        if(WSD.INT&&WSD.INT.registerBuildingInterior)WSD.INT.registerBuildingInterior(b);
+      }
+      if(typeof paintBldToGround==='function')paintBldToGround(b);
+      this.registerCuratedShop(id,name,sp.dist,cat);
+      this.buildings.push(b);
     });
+  },
+
+  syncAllDistricts(){
+    if(typeof NPC_MIND!=='undefined'&&NPC_MIND.PLACE_DIRECTORY){
+      const dir=NPC_MIND.PLACE_DIRECTORY;
+      const byDist={};
+      for(const b of this.buildings){
+        if(!b||!b.int||!b.int.id)continue;
+        const dist=b.expDistrict||b.sty||'barrio',cat=b.int.category||'comercial',pid=b.int.id;
+        const add=(bucket,entry)=>{
+          if(!Array.isArray(dir[bucket]))dir[bucket]=[];
+          if(!dir[bucket].some(p=>p.id===entry.id))dir[bucket].push(entry);
+          (byDist[dist]||(byDist[dist]=[])).push(entry.id);
+        };
+        if(cat==='comercial')add('comida',{id:pid,n:b.n||pid,district:dist,cost:9,shopId:pid,cat:'alimentos'});
+        else if(cat==='recreativa'){
+          add('ocio',{id:pid,n:b.n||pid,district:dist,cost:10,shopId:pid,cat:'bebidas'});
+          add('comida',{id:pid,n:b.n||pid,district:dist,cost:11,shopId:pid,cat:'alimentos'});
+        }else if(cat==='institucional'){
+          const health=/Cl[ií]nica|Farmacia|Dispensario|Salud/i.test(b.n||'');
+          add(health?'salud':'internet',{id:pid,n:b.n||pid,district:dist,cost:health?18:0});
+          add('sanitario',{id:pid,n:b.n||pid,district:dist,cost:0});
+        }else if(cat==='industrial'){
+          add('tecnico',{id:pid,n:b.n||pid,district:dist,cost:32});
+        }
+      }
+      if(typeof NPC_MIND.getMind==='function'){
+        const people=(typeof NP!=='undefined'&&Array.isArray(NP)?NP:[]).concat(typeof AM!=='undefined'&&Array.isArray(AM)?AM:[]);
+        for(const npc of people){
+          if(!npc||!npc.n)continue;
+          const d=npc.expDistrict||npc.district||(typeof distAt==='function'?distAt(npc.px??npc.x??0,npc.pz??npc.z??0):'barrio');
+          const ids=byDist[d];
+          if(!ids||!ids.length)continue;
+          const mind=NPC_MIND.getMind(npc.n,npc);
+          if(mind&&Array.isArray(mind.knownPlaces)){
+            for(const pid of ids)if(!mind.knownPlaces.includes(pid))mind.knownPlaces.push(pid);
+          }
+        }
+      }
+    }
+    if(typeof NPC_SETTLEMENTS!=='undefined'&&NPC_SETTLEMENTS.ensureResidences){
+      NPC_SETTLEMENTS.ensureResidences();
+      NPC_SETTLEMENTS.sync();
+    }
+    if(typeof SURFACE_SYS!=='undefined'&&SURFACE_SYS.init)SURFACE_SYS.init();
   },
 
   // --- 3. Bahías de parqueo, tráfico regional y semáforos ---
@@ -891,7 +1034,20 @@ var EXP_LIFE={
       {t:'dog',n:'Perrito Toby (Lomas)',district:'lomas_oeste',x:-80,z:23,pts:[[-80,23],[-70,23],[-75,25]],sp:1.6,int:40,c:'#d97706',say:'¡Guau!'},
       {n:'Don Chucho, reciclador',district:'parque_ind_sur',bldId:'reciclaje_sur',x:48,z:91.9,c:'#0f766e',clerk:1,h0:6,h1:20,say:'Todo cobre y chatarra tiene segunda vida aquí.'},
       {n:'Proyeccionista Lucas',district:'ciudad',bldId:'cine_centro',x:-12,z:-57.0,c:'#7c3aed',clerk:1,h0:11,h1:23.5,say:'Hoy estrenamos documental sobre Isla Cero.'},
-      {n:'Farmacéutica Irene',district:'playa',bldId:'farmacia_playa',x:48,z:-50.0,c:'#10b981',clerk:1,h0:7,h1:22,say:'Medicinas y primeros auxilios frente a Costa Dorada.'}
+      {n:'Farmacéutica Irene',district:'playa',bldId:'farmacia_playa',x:48,z:-50.0,c:'#10b981',clerk:1,h0:7,h1:22,say:'Medicinas y primeros auxilios frente a Costa Dorada.'},
+      // Vida vecinal adicional en los 6 distritos de expansión
+      {n:'Vecino Ernesto (Lomas)',district:'lomas_oeste',x:-76,z:14,pts:[[-76,14],[-64,14],[-64,4]],sp:1.3,int:75,c:'#0284c7',say:'Voy pasando por Lomas Express antes de que cierre.'},
+      {n:'Estudiante Camila (Lomas)',district:'lomas_oeste',x:-102,z:4,pts:[[-102,4],[-94,4],[-94,-6]],sp:1.5,int:70,c:'#f43f5e',say:'El Wi-Fi de Mirador Oeste me salva las tareas.'},
+      {n:'Recolector Nando (Valle)',district:'valle_verde',x:-68,z:-78,pts:[[-68,-78],[-54,-78]],sp:1.3,int:80,c:'#ca8a04',say:'Esta semana sale cosecha fuerte de café hacia Barrio Sur.'},
+      {n:'Senderista Elena (Valle)',district:'valle_verde',x:-52,z:-86,pts:[[-52,-86],[-44,-86],[-44,-70]],sp:1.4,int:75,c:'#059669',say:'Qué aire tan limpio se respira cerca de la reserva.'},
+      {n:'Operador Félix (Norte)',district:'centro_norte',x:2,z:-138,pts:[[2,-138],[16,-138]],sp:1.4,int:75,c:'#0ea5e9',say:'Si hay retraso en el Puerto, aquí en Norte se siente de una vez.'},
+      {n:'Viajera Yessica (Norte)',district:'centro_norte',x:-16,z:-150,pts:[[-16,-150],[-6,-150]],sp:1.3,int:70,c:'#a855f7',say:'Esperando la guagua rumbo a Distrito Central.'},
+      {n:'Turista Gael (Bahía)',district:'bahia_norte',x:58,z:-140,pts:[[58,-140],[72,-140]],sp:1.2,int:80,c:'#f97316',say:'Bahía Esmeralda es más tranquila que Costa Dorada.'},
+      {n:'Pescador Samuel (Bahía)',district:'bahia_norte',x:72,z:-160,pts:[[72,-160],[84,-160]],sp:1.3,int:80,c:'#0369a1',say:'Traigo pargo fresco directo para el Chiringuito.'},
+      {n:'Vecina Yolanda (Ensanche)',district:'ensanche_sur',x:-4,z:68,pts:[[-4,68],[16,68]],sp:1.2,int:75,c:'#ec4899',say:'El Ensanche está lleno de familias jóvenes trabajando duro.'},
+      {n:'Albañil Junior (Ensanche)',district:'ensanche_sur',x:-20,z:88,pts:[[-20,88],[-6,88]],sp:1.4,int:75,c:'#d97706',say:'Con las obras nuevas no falta trabajo por aquí.'},
+      {n:'Obrero Kelvin (Industrial)',district:'parque_ind_sur',x:58,z:80,pts:[[58,80],[72,80]],sp:1.4,int:75,c:'#475569',say:'Cambio de turno en CeroTex; vamos al comedor obrero.'},
+      {n:'Técnica Mariela (Industrial)',district:'parque_ind_sur',x:54,z:96,pts:[[54,96],[68,96]],sp:1.3,int:75,c:'#0d9488',say:'Revisando repuestos para los camiones de carga.'}
     ];
     specs.forEach(s=>this.addNpc(s));
 
@@ -1129,8 +1285,10 @@ var EXP_LIFE={
   spawnAutonomousEvent(){
     const we=this.ensureState();
     we.autoEvents=we.autoEvents||[];
-    if(we.autoEvents.length>=2)return null;
-    const avail=this.EVENT_TEMPLATES.filter(t=>!we.autoEvents.some(e=>e.id===t.id));
+    if(we.autoEvents.length>=4)return null;
+    const activeDists=new Set(we.autoEvents.map(e=>e.district));
+    const freshDistrict=this.EVENT_TEMPLATES.filter(t=>!we.autoEvents.some(e=>e.id===t.id)&&!activeDists.has(t.district));
+    const avail=freshDistrict.length?freshDistrict:this.EVENT_TEMPLATES.filter(t=>!we.autoEvents.some(e=>e.id===t.id));
     if(!avail.length)return null;
     const pick=avail[Math.floor(Math.random()*avail.length)];
     const ev=Object.assign({},pick,{startedAt:Math.round(S.t||420),day:S.d||1,rem:pick.dur});
@@ -1147,6 +1305,7 @@ var EXP_LIFE={
     we.autoEvents.splice(idx,1);
     S.m+=ev.pay;H('g',ev.repG);adv(45);
     news(`Participaste en ${ev.title}.`);
+    if(typeof WORLD_NEXUS!=='undefined')WORLD_NEXUS.emit('relief_event',{district:ev.district,sourceId:ev.id,playerInvolved:true,summary:`Evento completado: ${ev.title}`,data:{kind:'civic'},cooldown:15});
     return `🎉 Participaste en ${ev.title} (+$${ev.pay}, +${ev.repG} Barrio).`;
   },
 
@@ -1234,7 +1393,7 @@ var EXP_LIFE={
       // Generar evento autónomo ocasional (máx 2 activos)
       const evs=this.getActiveEvents();
       for(let i=evs.length-1;i>=0;i--){evs[i].rem-=75;if(evs[i].rem<=0)evs.splice(i,1)}
-      if(evs.length<1)this.spawnAutonomousEvent();
+      if(evs.length<3)this.spawnAutonomousEvent();
       if(typeof pl!=='undefined'){
         const curD=distAt(pl.x,pl.z);
         const localProb=this.getActiveProblems().find(p=>p.district===curD);
@@ -1258,7 +1417,10 @@ var EXP_LIFE={
     this.buildRegionalNpcsAndLife();
     this.buildRegionalProps();
     this.buildRegionalMissions();
+    this.syncAllDistricts();
     this.refreshProblems(false);
+    this.spawnAutonomousEvent();
+    this.spawnAutonomousEvent();
     this.spawnAutonomousEvent();
     if(typeof rebakeGround==='function')rebakeGround();
   }

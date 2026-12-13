@@ -90,3 +90,26 @@ test('topic responses stay coherent and deepLine elaborates without unrelated in
   assert.equal(share.kind,'news');
   assert.match(share.text,/Suben los víveres/);
 });
+
+test('dialogueSignals and actionableTip extract real conversational hooks and world-grounded tips',()=>{
+  const {S,minds,dialogue}=setup();
+  S.ev='huelga';
+  const npc={n:'Rosa',L:{thirst:25,h:80,hp:90,e:80}};
+  minds.Rosa={name:'Rosa',occupation:'comerciante',district:'barrio',needs:{sed:25,hambre:80},knownPlaces:['rosa'],knownFacts:[],memory:[],inventory:[],dialogueHistory:{}};
+  S.life.rels={'Mateo|Rosa':{a:'Mateo',b:'Rosa',aToB:{know:25,aff:20,trust:20,respect:15},bToA:{know:25,aff:20,trust:20,respect:15}}};
+
+  const signals=dialogue.dialogueSignals(npc,'Rosa: «Hace calor y necesito agua. ¿Cómo va tu día en Colmado de Rosa?»','general',{});
+  assert.equal(signals.askedQuestion,true);
+  assert.equal(signals.questionKind,'how_are_you');
+  assert.equal(signals.mentionedNeed,'agua');
+  assert.equal(signals.mentionedPlace.id,'rosa');
+  assert.equal(signals.mentionedPerson.n,'Mateo');
+
+  const tip=dialogue.actionableTip(npc);
+  assert.equal(tip.kind,'event');
+  assert.match(tip.text,/huelga de transporte/i);
+
+  const meta=dialogue.moodMeta('entusiasmo');
+  assert.equal(meta.tone,'warm');
+  assert.ok(meta.icon.length>0);
+});

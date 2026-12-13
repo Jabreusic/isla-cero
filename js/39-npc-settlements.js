@@ -110,7 +110,7 @@ const NPC_SETTLEMENTS={
     if(!hasDoor){
       building.int.st.push({
         k:'stairs',n:`🚪 Entrada · ${label}`,i:`Acceso al interior residencial de ${label}.`,
-        x:building.x,z:building.z+(building.d||5)/2+.55,w:1.2,d:.7,h:2.0,c:'#92400e',sol:0,homeFloorId:floorId,
+        x:building.x,z:building.z+(building.d||5)/2-.45,w:1.2,d:.7,h:2.0,c:'#92400e',sol:0,homeFloorId:floorId,
         o:()=>[[`🚪 Entrar a ${label}`,()=>{enterFloor(floorId);return''}]]
       });
     }

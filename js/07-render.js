@@ -523,13 +523,23 @@ function movo(o,dx,dz){if(o.px!==undefined){o.px+=dx;o.pz+=dz}else{o.x+=dx;o.z+=
 function showNextNpcSpeech(o){
   if(o.sht>tm)return false;
   const queue=Array.isArray(o._speechQueue)?o._speechQueue:[];
-  while(queue.length&&queue[0].expiresAt<=tm)queue.shift();
+  const talking=isTalkingToPlayer(o);
+  while(queue.length&&(queue[0].expiresAt<=tm||(talking&&!queue[0].priority)))queue.shift();
   const next=queue.shift();
   o._speechQueue=queue;
   if(!next)return false;
   o.sh=next.text;
   o.sht=tm+next.duration;
   return true;
+}
+function isTalkingToPlayer(o){
+  if(!o||o===pl)return false;
+  if(typeof window!=='undefined'&&window.DEEP_CONVERSATION_CAMERA&&window.DEEP_CONVERSATION_CAMERA.state&&window.DEEP_CONVERSATION_CAMERA.state.npc===o)return true;
+  if(typeof cur!=='undefined'&&cur&&!cur.phone){
+    if(cur===o||cur.actor===o)return true;
+    if(cur.n&&o.n&&cur.n===o.n&&(cur.L||cur.pts||cur.hx!==undefined||cur.actor||cur.deepConversation))return true;
+  }
+  return false;
 }
 function splitSpeechPages(text){
   const words=String(text||'').trim().split(/\s+/).filter(Boolean);
@@ -549,6 +559,7 @@ function splitSpeechPages(text){
 }
 function shout(o,t,d,priority){
   if(!o)return;
+  if(!priority&&isTalkingToPlayer(o))return;
   const text=String(t||'').trim();
   if(!text)return;
   if(o!==pl&&!o.mv&&!(o.at>tm)&&typeof anm==='function')anm(o,'talk',Math.min(3,Number.isFinite(d)&&d>0?d:2.4));
@@ -564,7 +575,7 @@ function shout(o,t,d,priority){
     let scheduled=Math.max(tm,o.sht||tm)+queue.reduce((sum,item)=>sum+item.duration,0);
     pages.forEach(page=>{
       scheduled+=duration;
-      queue.push({text:page,duration,expiresAt:scheduled+10});
+      queue.push({text:page,duration,expiresAt:scheduled+10,priority:!!priority});
     });
     o._speechQueue=queue;
     return;
@@ -575,7 +586,7 @@ function shout(o,t,d,priority){
     let scheduled=o.sht;
     o._speechQueue=pages.map(page=>{
       scheduled+=duration;
-      return{text:page,duration,expiresAt:scheduled+10};
+      return{text:page,duration,expiresAt:scheduled+10,priority:!!priority};
     });
   }
 }
@@ -771,7 +782,7 @@ function npcShopPurchase(o,g,action){
 function socialPartner(o,hs){
   const p=pp(o);let best=null,score=Infinity;
   for(const q of hs){
-    if(q===o||q.t==='dog'||!q.L||!q.vis||q.sleepTask||q.L.gl||q.clerk)continue;
+    if(q===o||q.t==='dog'||!q.L||!q.vis||q.sleepTask||q.L.gl||q.clerk||isTalkingToPlayer(q))continue;
     const qp=pp(q),d=Math.hypot(p[0]-qp[0],p[1]-qp[1]);
     if(d>10)continue;
     const a=typeof NPC_MIND!=='undefined'?NPC_MIND.getMind(o.n,o):null,b=typeof NPC_MIND!=='undefined'?NPC_MIND.getMind(q.n,q):null;
@@ -780,7 +791,7 @@ function socialPartner(o,hs){
   }
   return best;
 }
-function decide(o,hs){const L=o.L,p=pp(o),M=NP[2],h=S.t/60;
+function decide(o,hs){if(isTalkingToPlayer(o))return;const L=o.L,p=pp(o),M=NP[2],h=S.t/60;
 if(o.sAct&&L.hp>=40&&L.h>=18&&L.e>=15&&L.thirst>=18&&L.y>=15&&L.social>=12&&L.fun>=12&&!L.ill&&!L.inj)return;
 if(RAIN>.35&&!o.clerk&&(o.k%3!==0)&&!bldAt(p[0],p[1],.15)){const shP=findShelter(p[0],p[1]);if(shP){goal(o,shP[0],shP[1],'shelter');o.sp=2.05;shout(o,['¡Qué aguacero!','¡A buscar techo!','¡Me voy a empapar!'][o.k%3],2.4);return}}
 // Reacción física real ante apagones y cortes de agua
@@ -869,7 +880,19 @@ if(L.hp<35){const home=homeNeedDestination(o);goal(o,home?home.x:o.hx,home?home.
 if(L.h<25){if(L.m>=8||L.d<200){const meal=needDestination(o,'comida');if(meal){goal(o,meal.x,meal.z,'eat',meal);shout(o,o.clerk?'¡Vuelvo ahora, voy a comer algo!':'¡Tengo hambre!',2.4)}else{L.nx=tm+15;shout(o,'No encuentro un comercio abierto con comida disponible.',2.5)}}else{const r=hs.filter(q=>q!==o&&q.L.m>40).sort((a,b)=>b.L.m-a.L.m)[0];if(r){const q=pp(r);goal(o,q[0],q[1],'beg',r);shout(o,'¿Me prestas pa comer?',2)}}return}
 if(L.e<18){const home=homeNeedDestination(o);goal(o,home?home.x:o.hx,home?home.z:o.hz,home?'sleep':'rest',home||undefined);shout(o,o.clerk?'Cierro un ratico, estoy agotado.':'Estoy muerto de sueño; me voy a acostar.',2.4);return}
 if(o.clerk&&tm>L.errCd&&Math.random()<.35){clerkErrand(o);return}
-if(L.d>40&&L.m>35&&Math.random()<.5&&o!==M){const q=pp(M);goal(o,q[0],q[1],'pay')}}
+if(L.d>40&&L.m>35&&Math.random()<.5&&o!==M){const q=pp(M);goal(o,q[0],q[1],'pay');return}
+if(!o.clerk&&Math.random()<.42){
+  const localVenues=B.filter(b=>b&&b.int&&!bldClosed(b)&&b.sty===dNow&&
+    (['comercial','recreativa','institucional'].includes(b.int.category)||['cafe','comedor','cantina','oasis','super_lomas','finca_valle','chiringuito_bahia','colmado_ensanche','comedor_sur','centro_ensanche','resort_bahia','clinica_lomas','cafe_lomas','coop_valle','terminal_norte','parador_norte','chiringuito_bahia','mercado_bahia','panaderia_ensanche','taller_sur','fabrica_sur'].includes(b.int.id)));
+  if(localVenues.length){
+    const pick=localVenues[(Math.floor(Math.random()*localVenues.length))];
+    const side=pick.int.entrySide||'north';
+    const tx=side==='east'?pick.x+pick.w/2+.8:side==='west'?pick.x-pick.w/2-.8:pick.x+((o.k%3)-1)*.6;
+    const tz=side==='south'?pick.z-pick.d/2-.8:side==='north'?pick.z+pick.d/2+.8:pick.z+((o.k%3)-1)*.6;
+    goal(o,tx,tz,'leisure',{placeId:pick.int.id,n:pick.n,district:dNow,x:tx,z:tz});
+    return;
+  }
+}}
 function arrive(o,g,dt){const L=o.L,a=g.act,M=NP[2],place=g.tx&&g.tx.placeId?g.tx:null;
 if(typeof NPC_SERVICES!=='undefined'&&NPC_SERVICES.handleNpcArrival(o,g))return;
 if(a==='eat'||a==='drink'){
@@ -1347,6 +1370,7 @@ function triggerBlackout(mode){if(BLK_EV||!PO.length)return;let pi=0,bd=1e9;PO.f
 const px=PO[pi][0],pz=PO[pi][1],dPole=distAt(px,pz);
 const md=mode||((dPole==='barrio'||dPole==='ensanche_sur')&&Math.random()<.35?'loco':'brigade');
 BLK=true;flash=.65;triggerSectorFault(sectorAt(px,pz),'Avería de transformador','outage');toast('⚡ ¡PUM! Explotó un transformador. ¡Se fue la luz!');news('Explotó un transformador y se fue la luz.');
+if(typeof WORLD_NEXUS!=='undefined')WORLD_NEXUS.emit('power_cut',{district:dPole||'barrio',sourceId:'transformer_'+pi,summary:`Explosión de transformador en ${dPole||'barrio'}`,data:{pole:pi,mode:md},cooldown:20});
 if(typeof AUDIO!=='undefined')AUDIO.play('power_cut',{x:px,z:pz,volMult:1.15});
 BLK_EV={pi,x:px,z:pz,mode:md,st:'approach',t:tm+36,paid:0,peds:[],truck:null};
 if(md==='loco'){
@@ -1388,6 +1412,7 @@ if(ev.st==='fix'&&tm>=ev.t){
     else{flash=.85;if(loco){loco.o=null;tumble(loco,3.5);shout(loco,'¡AY MI MADRE, ME DIO CORRIENTE!',3.5)}spawnAmb(ev.x,ev.z,'¡Corrientazo en el poste, abran paso!');toast('⚡ ¡Tito Voltaje falló y recibió un corrientazo! El sector sigue sin luz.');news('Un vecino recibió un corrientazo intentando arreglar un poste.');ev.st='zapped';ev.t=tm+4}
   }else{
     BLK=false;PM=Math.max(PM,1.15);toast('💡 La brigada del Consorcio restauró la luz y regresa a su base.');news('Brigada del Consorcio Cero reparó la avería eléctrica.');
+    if(typeof WORLD_NEXUS!=='undefined')WORLD_NEXUS.emit('relief_event',{district:distAt(ev.x,ev.z)||'barrio',sourceId:'transformer_'+ev.pi,summary:'Brigada restauró servicio eléctrico',data:{kind:'power'},cooldown:15});
     ev.st='returning';
     if(ev.serviceCrew&&typeof NPC_SERVICES!=='undefined'){
       NPC_SERVICES.finishBlackoutRepair(ev);
@@ -1458,7 +1483,7 @@ function spawnNpcMug(){
   PD.push(mug);anm(mug,'punch',4);anm(vic,'hit',4);
   shout(mug,['¡Suelta el celular y el efectivo!','¡Dame la cartera, rápido!','¡No hagas bulto y suelta eso!'][Math.random()*3|0],3.5);variedShout(vic,'asalto_victima',['¡Auxilio, me están atracando!','¡Ayuda, que me quieren quitar todo!','¡Llamen a la Policía, me están robando!','¡Suéltame, loco!'],3.5);
   toast(`🚨 Asalto en la calle cerca de ${vic.n}! Puedes intervenir.`);
-  afterGame(10,()=>{if(mug.crimeDone||mug.gone)return;mug.crimeDone=1;const st=Math.min(vic.L.m,15+Math.round(Math.random()*20));vic.L.m=Math.max(0,vic.L.m-st);variedShout(vic,'asalto_despues',['¡Me quitaron la cartera!','¡No puede ser, ahí tenía lo del día!','¡Qué impotencia, se fue con mi dinero!','¡Menos mal que no me hizo más daño!'],3);mug.tg={x:clamp(mug.x+18,-35,102),z:clamp(mug.z-12,-108,35)};mug.cb=()=>{mug.gone=1};news(`Asaltaron a ${vic.n} en plena calle (-$${st}).`);if(typeof ECO!=='undefined')ECO.addHeat(distAt(vic.x,vic.z),8)});
+  afterGame(10,()=>{if(mug.crimeDone||mug.gone)return;mug.crimeDone=1;const st=Math.min(vic.L.m,15+Math.round(Math.random()*20));vic.L.m=Math.max(0,vic.L.m-st);variedShout(vic,'asalto_despues',['¡Me quitaron la cartera!','¡No puede ser, ahí tenía lo del día!','¡Qué impotencia, se fue con mi dinero!','¡Menos mal que no me hizo más daño!'],3);mug.tg={x:clamp(mug.x+18,-35,102),z:clamp(mug.z-12,-108,35)};mug.cb=()=>{mug.gone=1};news(`Asaltaron a ${vic.n} en plena calle (-$${st}).`);const vDist=distAt(vic.x,vic.z);if(typeof ECO!=='undefined')ECO.addHeat(vDist,8);if(typeof WORLD_NEXUS!=='undefined')WORLD_NEXUS.emit('security_drop',{district:vDist||'barrio',sourceId:'mug_'+vic.k,summary:`Asalto callejero a ${vic.n}`,data:{stolen:st},cooldown:15})});
   return true}
 function spawnShopRaid(){
   const shops=B.filter(b=>b.int&&['rosa','nuevo','botica','cafe','pawn'].includes(b.int.id)&&Math.hypot(b.x-pl.x,b.z-pl.z)<42);
@@ -1473,7 +1498,7 @@ function spawnShopRaid(){
   PD.push(rob);anm(rob,'punch',4);
   shout(rob,['¡Vacía la caja rápido!','¡Abre la caja, ahora mismo!','¡No te muevas y dame el dinero!'][Math.random()*3|0],3.5);if(slNpc)variedShout(slNpc,'asalto_comercio_victima',['¡Socorro, me están robando!','¡Llamen a la Policía, rápido!','¡No se lleven la caja!','¡Ayuda, por favor!'],3.5);
   toast(`🚨 ¡Están asaltando ${b.n}!`);
-  afterGame(11,()=>{if(rob.crimeDone||rob.gone)return;rob.crimeDone=1;rob.tg={x:b.x,z:b.z+b.d/2+14};rob.cb=()=>{rob.gone=1};news(`Un ladrón asaltó ${b.n} y huyó.`);if(typeof ECO!=='undefined')ECO.onShopIncident(b.int.id,'theft',{witnessed:1,mask:1})});
+  afterGame(11,()=>{if(rob.crimeDone||rob.gone)return;rob.crimeDone=1;rob.tg={x:b.x,z:b.z+b.d/2+14};rob.cb=()=>{rob.gone=1};news(`Un ladrón asaltó ${b.n} y huyó.`);if(typeof ECO!=='undefined')ECO.onShopIncident(b.int.id,'theft',{witnessed:1,mask:1});if(typeof WORLD_NEXUS!=='undefined')WORLD_NEXUS.emit('security_drop',{district:b.sty||distAt(b.x,b.z)||'barrio',sourceId:b.int.id,summary:`Asalto comercial en ${b.n}`,data:{bId:b.int.id},cooldown:15})});
   return true}
 function npcCrimeTick(dt){if(upFloor)return;robCd-=dt;if(robCd>0)return;
   robCd=(S.t<360||S.t>=1140)?52+Math.random()*28:82+Math.random()*40;
@@ -1562,7 +1587,7 @@ function proceduralSideDoor(b){
  ctx.beginPath();projected.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));
  ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
 }
-function house(b,x,y,s,f,night){const op=Number.isFinite(b.open)?clamp(b.open,0,1):0;let modelDrawn=false;if(!b.proceduralWorld&&op<1&&typeof window.ISLA_MODEL_RENDER==='function'){ctx.save();ctx.globalAlpha=1-op;modelDrawn=!!window.ISLA_MODEL_RENDER(`building:${b.sty}`,{x:b.x,z:b.z},{x:b.w,y:b.h,z:b.d},{ax:'z',dir:1});ctx.restore()}if(modelDrawn&&op===0)return;if(op>.92){if(b.proceduralWorld&&b.int.entrySide!=='north')return;const dw=(b.int&&b.int.dw||1.8)*s;ctx.save();ctx.globalAlpha=clamp((op-.92)/.08,0,1);ctx.translate(x,y);ctx.strokeStyle=OL;ctx.lineWidth=Math.max(1.2,s*.07);ctx.fillStyle=b.col;for(const sx of[-1,1]){ctx.fillRect(sx*dw/2-(sx>0?0:s*.22),-s*.5,s*.22,s*.5);ctx.strokeRect(sx*dw/2-(sx>0?0:s*.22),-s*.5,s*.22,s*.5)}if(b.int&&b.int.id.indexOf('lavanderia_')===0){ctx.fillStyle='#1e3a5f';ctx.beginPath();ctx.moveTo(-dw*.72,-s*.55);ctx.lineTo(dw*.72,-s*.55);ctx.lineTo(dw*.92,-s*.78);ctx.lineTo(-dw*.92,-s*.78);ctx.closePath();ctx.fill();ctx.stroke()}ctx.restore();return}
+function house(b,x,y,s,f,night){const op=Number.isFinite(b.open)?clamp(b.open,0,1):0;let modelDrawn=false;if(op<1&&typeof window.ISLA_MODEL_RENDER==='function'){ctx.save();ctx.globalAlpha=1-op;modelDrawn=!!window.ISLA_MODEL_RENDER(`building:${b.sty}`,{x:b.x,z:b.z},{x:b.w,y:b.h,z:b.d},{ax:'z',dir:1});ctx.restore()}if(modelDrawn&&op===0)return;if(op>.92){const dw=(b.int&&b.int.dw||1.8)*s;ctx.save();ctx.globalAlpha=clamp((op-.92)/.08,0,1);ctx.translate(x,y);ctx.strokeStyle=OL;ctx.lineWidth=Math.max(1.2,s*.07);ctx.fillStyle=b.col;for(const sx of[-1,1]){ctx.fillRect(sx*dw/2-(sx>0?0:s*.22),-s*.5,s*.22,s*.5);ctx.strokeRect(sx*dw/2-(sx>0?0:s*.22),-s*.5,s*.22,s*.5)}if(b.int&&b.int.id.indexOf('lavanderia_')===0){ctx.fillStyle='#1e3a5f';ctx.beginPath();ctx.moveTo(-dw*.72,-s*.55);ctx.lineTo(dw*.72,-s*.55);ctx.lineTo(dw*.92,-s*.78);ctx.lineTo(-dw*.92,-s*.78);ctx.closePath();ctx.fill();ctx.stroke()}ctx.restore();return}
 const w=b.w*s,h=b.h*s;ctx.save();ctx.translate(x,y);if(op>0){ctx.globalAlpha=(modelDrawn?op:1)*clamp(1-op*1.12,0,1);ctx.scale(1,1-op*.32)}ctx.lineWidth=Math.max(1.5,s*.09);ctx.strokeStyle=OL;ctx.fillStyle='rgba(0,0,0,.28)';ctx.fillRect(-w/2+3,-4,w,5);
 ctx.strokeStyle=OL;ctx.lineWidth=Math.max(1.5,s*.09);
 ctx.fillStyle=b.col;ctx.fillRect(-w/2,-h,w,h);ctx.strokeRect(-w/2,-h,w,h);
@@ -1580,7 +1605,7 @@ if(b.r>.93){ctx.fillStyle='#222';ctx.beginPath();ctx.ellipse(w*.3,-h-s*.95,s*.3,
 if(b.r<.22){ctx.fillStyle='#ddd';ctx.beginPath();ctx.arc(-w*.25,-h-s*1.2,s*.4,0,7);ctx.fill();ctx.stroke()}
 if(b.r>.4&&b.r<.62){ctx.beginPath();ctx.moveTo(-w/2,-h*.5);ctx.lineTo(w/2,-h*.45);ctx.stroke();['#ff006e','#fff','#ffbe0b','#3a86ff'].forEach((c,i)=>{ctx.fillStyle=c;ctx.fillRect(-w/2+w*(i+.5)/4-s*.2,-h*.46,s*.4,s*.55)})}}
 const n=Math.max(1,Math.floor(b.w/3));for(let i=0;i<n;i++){const wx=-w/2+w*(i+.5)/n-s*.4,lt=(b.r*97+i)%3>=1;ctx.fillStyle=night?(!lt?'#27324a':(b.r*53+i)%4<1?'#7ad7ff':'#ffe58a'):'#cfeaf5';if(night&&lt&&op<.3)GL.push([x+wx+s*.4,y-h*.75+s*.45,s*1.6,'rgba(255,200,110,.3)']);ctx.fillRect(wx,-h*.75,s*.8,s*.9);ctx.strokeRect(wx,-h*.75,s*.8,s*.9)}}
- if(b.int&&(!b.proceduralWorld||b.int.entrySide==='north')){const dw=(b.int.dw||1.8)*s,dh=Math.min(h*.76,(b.int.id==='taller'?2.6:2)*s),cls=typeof bldClosed==='function'&&bldClosed(b);ctx.fillStyle=cls?'#475569':(night?'#4a3a22':'#231b16');ctx.fillRect(-dw/2,-dh,dw,dh);ctx.strokeRect(-dw/2,-dh,dw,dh);if(cls){ctx.strokeStyle='#1e293b';ctx.lineWidth=Math.max(1,s*.04);for(let sy=-dh+s*.28;sy<0;sy+=s*.28){ctx.beginPath();ctx.moveTo(-dw/2,sy);ctx.lineTo(dw/2,sy);ctx.stroke()}ctx.strokeStyle=OL;ctx.lineWidth=Math.max(1.5,s*.09);ctx.fillStyle='#dc2626';ctx.fillRect(-dw*.42,-dh*.62,dw*.84,s*.36);ctx.fillStyle='#fff';ctx.font=`900 ${Math.max(6,s*.2)}px system-ui`;ctx.textAlign='center';ctx.fillText('CERRADO',0,-dh*.62+s*.26)}ctx.fillStyle=b.int.id==='taller'?'#f4c430':'#e63946';ctx.fillRect(-dw/2-s*.12,-dh-s*.22,dw+s*.24,s*.24);ctx.strokeRect(-dw/2-s*.12,-dh-s*.22,dw+s*.24,s*.24);if(night&&!cls&&op<.3)GL.push([x,y-dh*.5,s*2.2,'rgba(255,215,130,.32)'])}
+ if(b.int){const dw=(b.int.dw||1.8)*s,dh=Math.min(h*.76,(b.int.id==='taller'?2.6:2)*s),cls=typeof bldClosed==='function'&&bldClosed(b);ctx.fillStyle=cls?'#475569':(night?'#4a3a22':'#231b16');ctx.fillRect(-dw/2,-dh,dw,dh);ctx.strokeRect(-dw/2,-dh,dw,dh);if(cls){ctx.strokeStyle='#1e293b';ctx.lineWidth=Math.max(1,s*.04);for(let sy=-dh+s*.28;sy<0;sy+=s*.28){ctx.beginPath();ctx.moveTo(-dw/2,sy);ctx.lineTo(dw/2,sy);ctx.stroke()}ctx.strokeStyle=OL;ctx.lineWidth=Math.max(1.5,s*.09);ctx.fillStyle='#dc2626';ctx.fillRect(-dw*.42,-dh*.62,dw*.84,s*.36);ctx.fillStyle='#fff';ctx.font=`900 ${Math.max(6,s*.2)}px system-ui`;ctx.textAlign='center';ctx.fillText('CERRADO',0,-dh*.62+s*.26)}ctx.fillStyle=b.int.id==='taller'?'#f4c430':'#e63946';ctx.fillRect(-dw/2-s*.12,-dh-s*.22,dw+s*.24,s*.24);ctx.strokeRect(-dw/2-s*.12,-dh-s*.22,dw+s*.24,s*.24);if(night&&!cls&&op<.3)GL.push([x,y-dh*.5,s*2.2,'rgba(255,215,130,.32)'])}
  else if(!b.int){ctx.fillStyle='#5b3a29';ctx.fillRect(-s*.5,-s*1.7,s,s*1.7);ctx.strokeRect(-s*.5,-s*1.7,s,s*1.7)}
 if(b._lot&&S.city&&S.city.lots&&S.city.lots[b._lot]){const lt=S.city.lots[b._lot];
   if(lt.st==='building'||lt.st==='halted'){ctx.strokeStyle='#f59e0b';ctx.lineWidth=Math.max(1.2,s*.06);for(let sx=-w/2;sx<=w/2;sx+=Math.max(6,w/3)){ctx.beginPath();ctx.moveTo(sx,0);ctx.lineTo(sx,-h-s*.5);ctx.stroke()}ctx.fillStyle='#facc15';ctx.fillRect(-w/2,-s*.45,w,s*.16);ctx.strokeStyle=OL}
