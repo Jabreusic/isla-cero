@@ -1,0 +1,739 @@
+// ISLA CERO — 66: Multijugador Local / P2P (WebRTC · PeerJS · Compatible con GitHub Pages y Wi-Fi)
+// Permite crear una sala desde el celular (Host) y que otros celulares se unan con un código corto de 4 letras.
+
+var MP_LOCAL = (function () {
+  var _peer = null;
+  var _peerJsLoading = null;
+  var _role = 'off'; // 'off' | 'host' | 'guest'
+  var _roomCode = '';
+  var _myId = 'p_' + Math.random().toString(36).slice(2, 8);
+  var _status = 'Desconectado';
+  var _conns = {}; // peerId -> DataConnection (host mantiene todos; guest mantiene el host)
+  var _hostConn = null;
+  var _remotes = {}; // playerId -> remote state object
+  var _sendAccum = 0;
+  var _worldSyncAccum = 0;
+  var _chatLog = [];
+  var _manualPc = null;
+  var _manualDc = null;
+  var _pendingInviteCode = '';
+
+  var ROOM_PREFIX = 'islacero-wifi-';
+  var PEERJS_URLS = [
+    'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js',
+    'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'
+  ];
+
+  var QUICK_CHATS = [
+    ['👋 ¡Hola!', 'wave'],
+    ['📍 ¡Ven para acá!', 'wave'],
+    ['💃 ¡A bailar!', 'dance'],
+    ['❤️ ¡Te quiero!', 'cheer'],
+    ['🍦 ¡Vamos por helado!', 'talk'],
+    ['🏠 ¡Vamos a casa!', 'talk']
+  ];
+
+  // Detectar ?sala=XXXX en la URL al abrir desde un enlace de WhatsApp
+  try {
+    if (typeof location !== 'undefined' && location.search) {
+      var params = new URLSearchParams(location.search);
+      var qRoom = params.get('sala');
+      if (qRoom) _pendingInviteCode = sanitizeCode(qRoom);
+    }
+  } catch (e) {}
+
+  function sanitizeCode(raw) {
+    return String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+  }
+
+  function randomCode() {
+    var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    var out = '';
+    for (var i = 0; i < 4; i++) out += chars[Math.floor(Math.random() * chars.length)];
+    return out;
+  }
+
+  function loadPeerJS() {
+    if (typeof window !== 'undefined' && typeof window.Peer === 'function') {
+      return Promise.resolve(window.Peer);
+    }
+    if (_peerJsLoading) return _peerJsLoading;
+    _peerJsLoading = new Promise(function (resolve, reject) {
+      if (typeof document === 'undefined') return reject(new Error('Sin DOM para cargar PeerJS'));
+      var idx = 0;
+      function tryNext() {
+        if (idx >= PEERJS_URLS.length) {
+          _peerJsLoading = null;
+          return reject(new Error('No se pudo cargar PeerJS. Revisa tu conexión o usa el modo Manual.'));
+        }
+        var sc = document.createElement('script');
+        sc.src = PEERJS_URLS[idx++];
+        sc.async = true;
+        sc.onload = function () {
+          if (typeof window.Peer === 'function') resolve(window.Peer);
+          else tryNext();
+        };
+        sc.onerror = tryNext;
+        document.head.appendChild(sc);
+      }
+      tryNext();
+    });
+    return _peerJsLoading;
+  }
+
+  function buildLocalSnapshot() {
+    var outfit = (typeof OUTFITS !== 'undefined' && typeof S !== 'undefined') ? (OUTFITS[S.outfit || 0] || OUTFITS[0]) : { c: '#3a86ff', ot: 'hoodie', pt: '#2b3a55', sh: '#f8fafc', pants: 'regular', shoes: 'sneakers' };
+    var lk = (typeof S !== 'undefined' && S.look) ? S.look : {};
+    var wd = (typeof S !== 'undefined' && S.wardrobe) ? S.wardrobe : { topOn: 1, pantsOn: 1, shoesOn: 1, braCol: '#f472b6', underwearCol: '#f8fafc', dirty: 0 };
+    var pObj = typeof pl !== 'undefined' && pl ? pl : { x: 0, z: 0, fx: 1, bk: false, fm: 'f', mv: 0 };
+    var floorId = (typeof upFloor !== 'undefined' && upFloor) ? upFloor.id : null;
+    var rd = (typeof riding !== 'undefined' && riding) ? riding : null;
+    var now = typeof tm === 'number' ? tm : 0;
+    var activeAnim = pObj.at > now && pObj.aa ? pObj.aa : (pObj.pose || (pObj.mv ? 'walk' : 'idle'));
+    return {
+      id: _myId,
+      name: (typeof S !== 'undefined' && S.playerName) ? S.playerName : 'Jugador',
+      x: Number.isFinite(pObj.x) ? +pObj.x.toFixed(2) : 0,
+      z: Number.isFinite(pObj.z) ? +pObj.z.toFixed(2) : 0,
+      fx: pObj.fx >= 0 ? 1 : -1,
+      bk: !!pObj.bk,
+      fm: pObj.fm || 'f',
+      mv: pObj.mv ? 1 : 0,
+      an: activeAnim,
+      floorId: floorId,
+      ridingType: rd ? rd.t : '',
+      ridingCol: rd ? (rd.c || '#3a86ff') : '',
+      ridingAx: rd ? (rd.ax || 'x') : 'x',
+      ridingDir: rd ? (rd.dir || 1) : 1,
+      shirt: outfit.c || '#3a86ff',
+      look: {
+        hs: lk.hs || 'short',
+        hc: lk.hc || '#1a1410',
+        bd: lk.bd || 'none',
+        sk: lk.sk || '#c68642',
+        ac: lk.ac || 'none',
+        cc: lk.cc || '#e63946',
+        eye: lk.eye || 'normal',
+        nose: lk.nose || 'normal',
+        mouth: lk.mouth || 'normal',
+        gender: lk.gender === 'female' ? 'female' : 'male',
+        hairType: lk.hairType || 'liso',
+        ot: outfit.ot || 'hoodie',
+        pt: outfit.pt || '#2b3a55',
+        sh: outfit.sh || '#f8fafc',
+        pants: outfit.pants || 'regular',
+        shoes: outfit.shoes || 'sneakers'
+      },
+      wardrobe: {
+        topOn: wd.topOn ? 1 : 0,
+        pantsOn: wd.pantsOn ? 1 : 0,
+        shoesOn: wd.shoesOn ? 1 : 0,
+        braCol: wd.braCol || '#f472b6',
+        underwearCol: wd.underwearCol || '#f8fafc',
+        dirty: wd.dirty || 0
+      }
+    };
+  }
+
+  function applyRemoteSnapshot(snap) {
+    if (!snap || !snap.id || snap.id === _myId) return;
+    var now = typeof tm === 'number' ? tm : Date.now() / 1000;
+    var cur = _remotes[snap.id];
+    if (!cur) {
+      cur = Object.assign({}, snap, {
+        rx: snap.x,
+        rz: snap.z,
+        say: '',
+        sayUntil: 0,
+        lastSeen: now
+      });
+      _remotes[snap.id] = cur;
+      if (typeof toast === 'function') toast(`👥 ${snap.name} se unió a tu sala.`);
+    } else {
+      var jumped = cur.floorId !== snap.floorId || Math.hypot(snap.x - cur.rx, snap.z - cur.rz) > 10;
+      Object.assign(cur, snap);
+      if (jumped) {
+        cur.rx = snap.x;
+        cur.rz = snap.z;
+      }
+      cur.lastSeen = now;
+    }
+  }
+
+  function _recordChat(fromName, text) {
+    _chatLog.unshift({ name: fromName, text: text, t: Date.now() });
+    if (_chatLog.length > 20) _chatLog.length = 20;
+  }
+
+  function handleMessage(packet, fromConn) {
+    if (!packet || typeof packet !== 'object') return;
+    var now = typeof tm === 'number' ? tm : 0;
+
+    // Si somos Host, reenviamos a los demás invitados
+    if (_role === 'host' && fromConn) {
+      Object.keys(_conns).forEach(function (pid) {
+        var c = _conns[pid];
+        if (c && c !== fromConn && c.open) {
+          try { c.send(packet); } catch (e) {}
+        }
+      });
+    }
+
+    if (packet.type === 'state' && packet.player) {
+      applyRemoteSnapshot(packet.player);
+    } else if (packet.type === 'leave' && packet.id) {
+      var leaving = _remotes[packet.id];
+      if (leaving && typeof toast === 'function') toast(`👋 ${leaving.name} salió de la sala.`);
+      delete _remotes[packet.id];
+    } else if (packet.type === 'world' && _role === 'guest' && packet.world) {
+      if (typeof S !== 'undefined' && S) {
+        if (Number.isFinite(packet.world.t)) S.t = packet.world.t;
+        if (Number.isFinite(packet.world.d)) S.d = packet.world.d;
+        if (typeof packet.world.ev === 'string') S.ev = packet.world.ev;
+      }
+      if (typeof RAIN !== 'undefined' && Number.isFinite(packet.world.rain)) {
+        RAIN = packet.world.rain;
+      }
+    } else if (packet.type === 'chat' && packet.fromId !== _myId) {
+      var r = _remotes[packet.fromId];
+      if (r) {
+        r.say = packet.text;
+        r.sayUntil = now + 3.8;
+        if (packet.anim) r.an = packet.anim;
+      }
+      _recordChat(packet.fromName || 'Jugador', packet.text);
+      if (typeof toast === 'function') toast(`💬 ${packet.fromName || 'Jugador'}: ${packet.text}`);
+    } else if (packet.type === 'gift_cash' && packet.toId === _myId) {
+      var amt = Math.max(1, Math.min(500, Number(packet.amount) || 0));
+      if (typeof S !== 'undefined' && S && amt > 0) {
+        S.m = (S.m || 0) + amt;
+        if (typeof syncCashState === 'function') syncCashState();
+        if (typeof save === 'function') save();
+      }
+      if (typeof anm === 'function' && typeof pl !== 'undefined') anm(pl, 'receive', 1.6);
+      if (typeof toast === 'function') toast(`💵 ${packet.fromName || 'Jugador'} te envió ${typeof formatPCAmount === 'function' ? formatPCAmount(amt) : '$' + amt}!`);
+    } else if (packet.type === 'gift_item' && packet.toId === _myId && packet.itemId) {
+      if (typeof addItem === 'function') {
+        var err = addItem(packet.itemId);
+        var itemName = (typeof ITEMS !== 'undefined' && ITEMS[packet.itemId] && ITEMS[packet.itemId].n) || packet.itemId;
+        if (!err) {
+          if (typeof save === 'function') save();
+          if (typeof anm === 'function' && typeof pl !== 'undefined') anm(pl, 'receive', 1.6);
+          if (typeof toast === 'function') toast(`🎁 ${packet.fromName || 'Jugador'} te regaló: ${itemName}.`);
+        } else if (typeof toast === 'function') {
+          toast(`🎁 ${packet.fromName} intentó regalarte ${itemName}, pero tu mochila está llena.`);
+        }
+      }
+    }
+  }
+
+  function broadcast(packet) {
+    if (_manualDc && _manualDc.readyState === 'open') {
+      try { _manualDc.send(JSON.stringify(packet)); } catch (e) {}
+    }
+    if (_role === 'host') {
+      Object.keys(_conns).forEach(function (pid) {
+        var c = _conns[pid];
+        if (c && c.open) {
+          try { c.send(packet); } catch (e) {}
+        }
+      });
+    } else if (_role === 'guest' && _hostConn && _hostConn.open) {
+      try { _hostConn.send(packet); } catch (e) {}
+    }
+  }
+
+  function _bindConn(conn) {
+    _conns[conn.peer] = conn;
+    conn.on('data', function (data) {
+      handleMessage(data, conn);
+    });
+    conn.on('open', function () {
+      _status = _role === 'host' ? `Host activo · Sala ${_roomCode}` : `Conectado · Sala ${_roomCode}`;
+      broadcast({ type: 'state', player: buildLocalSnapshot() });
+      if (_role === 'host') {
+        // Enviar al recién llegado todos los jugadores ya presentes
+        Object.values(_remotes).forEach(function (rem) {
+          try { conn.send({ type: 'state', player: rem }); } catch (e) {}
+        });
+      }
+    });
+    conn.on('close', function () {
+      delete _conns[conn.peer];
+      if (_role === 'guest' && conn === _hostConn) {
+        _status = 'El anfitrión cerró la sala';
+        _remotes = {};
+        if (typeof toast === 'function') toast('📡 Se perdió la conexión con la sala.');
+      }
+    });
+    conn.on('error', function () {
+      delete _conns[conn.peer];
+    });
+  }
+
+  function disconnect() {
+    try { broadcast({ type: 'leave', id: _myId }); } catch (e) {}
+    Object.values(_conns).forEach(function (c) { try { c.close(); } catch (e) {} });
+    _conns = {};
+    _hostConn = null;
+    if (_peer) { try { _peer.destroy(); } catch (e) {} _peer = null; }
+    if (_manualDc) { try { _manualDc.close(); } catch (e) {} _manualDc = null; }
+    if (_manualPc) { try { _manualPc.close(); } catch (e) {} _manualPc = null; }
+    _remotes = {};
+    _role = 'off';
+    _roomCode = '';
+    _status = 'Desconectado';
+    return '📡 Desconectado del multijugador.';
+  }
+
+  function hostRoom(customCode) {
+    disconnect();
+    var code = sanitizeCode(customCode) || randomCode();
+    _roomCode = code;
+    _role = 'host';
+    _status = `Creando sala ${code}…`;
+    if (typeof toast === 'function') toast(`📡 Creando sala ${code}…`);
+
+    return loadPeerJS().then(function (PeerCtor) {
+      return new Promise(function (resolve, reject) {
+        var peer = new PeerCtor(ROOM_PREFIX + code, { debug: 0 });
+        _peer = peer;
+        peer.on('open', function () {
+          _status = `Host activo · Sala ${code}`;
+          if (typeof toast === 'function') toast(`✅ Sala ${code} creada. Tus hijas ya pueden unirse.`);
+          if (typeof cur !== 'undefined' && cur && cur._mpApp) openApp();
+          resolve({ ok: true, code: code });
+        });
+        peer.on('connection', function (conn) {
+          _bindConn(conn);
+        });
+        peer.on('error', function (err) {
+          var msg = (err && err.type === 'unavailable-id')
+            ? `La sala ${code} ya está en uso. Prueba otro código.`
+            : 'No se pudo conectar al servicio de salas. Puedes usar el modo Manual.';
+          _status = msg;
+          if (typeof toast === 'function') toast(`⚠️ ${msg}`);
+          reject(new Error(msg));
+        });
+      });
+    });
+  }
+
+  function joinRoom(rawCode) {
+    var code = sanitizeCode(rawCode);
+    if (!code) return Promise.reject(new Error('Escribe un código de sala válido (ej. CASA).'));
+    disconnect();
+    _roomCode = code;
+    _role = 'guest';
+    _status = `Conectando a sala ${code}…`;
+    if (typeof toast === 'function') toast(`📡 Conectando a sala ${code}…`);
+
+    return loadPeerJS().then(function (PeerCtor) {
+      return new Promise(function (resolve, reject) {
+        var peer = new PeerCtor(undefined, { debug: 0 });
+        _peer = peer;
+        peer.on('open', function () {
+          var conn = peer.connect(ROOM_PREFIX + code, { reliable: true });
+          _hostConn = conn;
+          _bindConn(conn);
+          conn.on('open', function () {
+            _status = `Conectado · Sala ${code}`;
+            if (typeof toast === 'function') toast(`✅ ¡Conectado a la sala ${code}!`);
+            if (typeof cur !== 'undefined' && cur && cur._mpApp) openApp();
+            resolve({ ok: true, code: code });
+          });
+        });
+        peer.on('error', function () {
+          _status = `No se encontró la sala ${code}`;
+          if (typeof toast === 'function') toast(`⚠️ No se encontró la sala ${code}. Verifica el código.`);
+          reject(new Error(_status));
+        });
+      });
+    });
+  }
+
+  // --- Acciones sociales entre jugadores ---
+
+  function sendChat(text, anim) {
+    var clean = String(text || '').trim().slice(0, 80);
+    if (!clean) return 'Escribe un mensaje.';
+    var myName = (typeof S !== 'undefined' && S.playerName) ? S.playerName : 'Jugador';
+    if (typeof shout === 'function' && typeof pl !== 'undefined') shout(pl, clean, 3.4);
+    if (anim && typeof anm === 'function' && typeof pl !== 'undefined') anm(pl, anim, 2.5);
+    _recordChat(myName, clean);
+    broadcast({ type: 'chat', fromId: _myId, fromName: myName, text: clean, anim: anim || '' });
+    return `💬 Dijiste: «${clean}»`;
+  }
+
+  function sendCash(targetId, amount) {
+    var r = _remotes[targetId];
+    if (!r) return 'Jugador no conectado.';
+    var amt = Math.max(1, Math.round(Number(amount) || 0));
+    if (typeof S === 'undefined' || (S.m || 0) < amt) return `No tienes suficiente efectivo ($${amt}).`;
+    S.m -= amt;
+    if (typeof syncCashState === 'function') syncCashState();
+    if (typeof save === 'function') save();
+    if (typeof anm === 'function' && typeof pl !== 'undefined') anm(pl, 'give', 1.4);
+    var myName = S.playerName || 'Jugador';
+    broadcast({ type: 'gift_cash', fromId: _myId, fromName: myName, toId: targetId, amount: amt });
+    return `💵 Enviaste ${typeof formatPCAmount === 'function' ? formatPCAmount(amt) : '$' + amt} a ${r.name}.`;
+  }
+
+  function sendItem(targetId, itemId) {
+    var r = _remotes[targetId];
+    if (!r) return 'Jugador no conectado.';
+    if (typeof S === 'undefined' || !Array.isArray(S.inv)) return 'Sin inventario.';
+    var idx = S.inv.indexOf(itemId);
+    if (idx < 0) return 'No tienes ese objeto en tu mochila.';
+    S.inv.splice(idx, 1);
+    if (typeof save === 'function') save();
+    if (typeof anm === 'function' && typeof pl !== 'undefined') anm(pl, 'give', 1.4);
+    var itemName = (typeof ITEMS !== 'undefined' && ITEMS[itemId] && ITEMS[itemId].n) || itemId;
+    broadcast({ type: 'gift_item', fromId: _myId, fromName: S.playerName || 'Jugador', toId: targetId, itemId: itemId });
+    return `🎁 Regalaste ${itemName} a ${r.name}.`;
+  }
+
+  function teleportToPlayer(targetId) {
+    var r = _remotes[targetId];
+    if (!r || typeof pl === 'undefined' || !pl) return 'Jugador no encontrado.';
+    if (typeof riding !== 'undefined' && riding && typeof dismount2 === 'function') dismount2();
+    if (r.floorId && typeof enterFloor === 'function') {
+      enterFloor(r.floorId);
+    } else if (!r.floorId && typeof upFloor !== 'undefined' && upFloor && typeof exitFloor === 'function') {
+      exitFloor();
+    }
+    pl.x = r.rx + 1.1;
+    pl.z = r.rz + 0.6;
+    return `🧭 Te reuniste con ${r.name}.`;
+  }
+
+  function inviteUrl() {
+    if (typeof location === 'undefined' || !_roomCode) return '';
+    return `${location.origin}${location.pathname}?sala=${encodeURIComponent(_roomCode)}`;
+  }
+
+  // --- Tick de sincronización e interpolación ---
+
+  function tick(dt) {
+    if (!dt || dt <= 0) return;
+    var now = typeof tm === 'number' ? tm : Date.now() / 1000;
+    var kLerp = Math.min(1, dt * 14);
+    Object.keys(_remotes).forEach(function (id) {
+      var r = _remotes[id];
+      if (!r) return;
+      r.rx += (r.x - r.rx) * kLerp;
+      r.rz += (r.z - r.rz) * kLerp;
+      if (now - (r.lastSeen || 0) > 20) delete _remotes[id];
+    });
+
+    if (_role === 'off' && !(_manualDc && _manualDc.readyState === 'open')) return;
+
+    _sendAccum += dt;
+    if (_sendAccum >= 0.065) {
+      _sendAccum = 0;
+      broadcast({ type: 'state', player: buildLocalSnapshot() });
+    }
+
+    if (_role === 'host') {
+      _worldSyncAccum += dt;
+      if (_worldSyncAccum >= 1.8) {
+        _worldSyncAccum = 0;
+        if (typeof S !== 'undefined' && S) {
+          broadcast({
+            type: 'world',
+            world: {
+              t: S.t,
+              d: S.d,
+              ev: S.ev || '',
+              rain: typeof RAIN === 'number' ? RAIN : 0
+            }
+          });
+        }
+      }
+    }
+  }
+
+  // --- Renderizado de jugadores remotos ---
+
+  function _drawRemoteEntity(r, idx, a, sc) {
+    if (typeof sprite !== 'function') return;
+    var slotKey = 900 + (idx % 40);
+    var prevLk = typeof LK !== 'undefined' ? LK[slotKey] : undefined;
+    var prevLo = typeof LO !== 'undefined' ? LO[slotKey] : undefined;
+    if (typeof LO !== 'undefined') LO[slotKey] = r.look || {};
+    if (typeof LK !== 'undefined') LK[slotKey] = r.look || {};
+
+    try {
+      if (r.ridingType && typeof drawM === 'function' && r.ridingType !== 'car') {
+        drawM(r.ridingType, r.ridingCol || '#3a86ff', r.rx, r.rz, r.ridingAx || 'x', r.ridingDir || 1, 0);
+      } else if (r.ridingType === 'car' && typeof dTR3 === 'function') {
+        dTR3({ t: 'car', c: r.ridingCol || '#8ecae6', x: r.rx, z: r.rz, ax: r.ridingAx || 'x', dir: r.ridingDir || 1, len: 3.8, wd: 1.7 }, a[0], a[1], sc);
+      }
+      sprite(r.shirt || '#3a86ff', a[0], a[1], sc, slotKey, r.mv ? 1 : 0, r.fx || 1, r.mv ? Math.abs(Math.sin((typeof tm === 'number' ? tm : 0) * 10)) * 0.1 : 0, false, r.an || 'idle', !!r.bk, r.fm || 'f', false);
+    } finally {
+      if (typeof LO !== 'undefined') { if (prevLo === undefined) delete LO[slotKey]; else LO[slotKey] = prevLo; }
+      if (typeof LK !== 'undefined') { if (prevLk === undefined) delete LK[slotKey]; else LK[slotKey] = prevLk; }
+    }
+
+    if (typeof ctx !== 'undefined' && ctx && sc > 4) {
+      ctx.save();
+      ctx.font = `800 ${Math.max(9, sc * 0.44)}px system-ui`;
+      ctx.textAlign = 'center';
+      var tag = `★ ${r.name || 'Jugador'}`;
+      ctx.strokeStyle = typeof OL !== 'undefined' ? OL : '#1e293b';
+      ctx.lineWidth = 3;
+      ctx.strokeText(tag, a[0], a[1] - sc * 2.55);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillText(tag, a[0], a[1] - sc * 2.55);
+      ctx.restore();
+    }
+
+    var now = typeof tm === 'number' ? tm : 0;
+    if (r.say && (r.sayUntil || 0) > now && typeof bub === 'function') {
+      bub(r.say, a[0], a[1] - 3.05 * sc, sc);
+    }
+  }
+
+  function drawWorldPlayers(L, P, visFn, blockedFn) {
+    var list = Object.values(_remotes);
+    for (var i = 0; i < list.length; i++) {
+      var r = list[i];
+      if (!r || r.floorId) continue;
+      if (visFn && !visFn(r.rx, r.rz)) continue;
+      if (blockedFn && blockedFn(r.rx, r.rz)) continue;
+      (function (rem, idx) {
+        L.push([rem.rz + 0.02, function () {
+          var a = P(rem.rx, rem.rz);
+          if (!a || a[2] < 2) return;
+          var sc = typeof inS === 'function' ? a[2] * inS(rem.rx, rem.rz) : a[2];
+          _drawRemoteEntity(rem, idx, a, sc);
+        }]);
+      })(r, i);
+    }
+  }
+
+  function drawFloorPlayers(L, P, floorId) {
+    if (!floorId) return;
+    var list = Object.values(_remotes);
+    for (var i = 0; i < list.length; i++) {
+      var r = list[i];
+      if (!r || r.floorId !== floorId) continue;
+      (function (rem, idx) {
+        L.push([rem.rz + 0.02, function () {
+          var a = P(rem.rx, rem.rz);
+          if (!a || a[2] < 2) return;
+          _drawRemoteEntity(rem, idx, a, a[2] * 0.82);
+        }]);
+      })(r, i);
+    }
+  }
+
+  // --- Interacción al tocar / acercarse a otro jugador ---
+
+  function _toInteractable(r) {
+    return {
+      _mpRemote: r,
+      x: r.rx,
+      z: r.rz,
+      n: `👥 ${r.name}`,
+      pieChip: `Jugador en tu sala (${_roomCode || 'Local'})`,
+      d: `${r.name} está jugando contigo en Isla Cero.`,
+      o: function () {
+        var giftItem = (typeof S !== 'undefined' && Array.isArray(S.inv)) ? S.inv.find(function (id) { return typeof ITEMS !== 'undefined' && ITEMS[id] && (ITEMS[id].food || ITEMS[id].drink || id === 'botiquin'); }) : null;
+        return [
+          ['👋 Saludar', function () { return sendChat(`¡Hola ${r.name}! 👋`, 'wave'); }],
+          ['💃 Bailar juntos', function () { return sendChat('¡A bailar! 💃', 'dance'); }],
+          ['💵 Dar PC$2,000 ($20)', function () { return sendCash(r.id, 20); }],
+          ['💵 Dar PC$5,000 ($50)', function () { return sendCash(r.id, 50); }],
+          ...(giftItem ? [[`🎁 Regalar ${(ITEMS[giftItem] && ITEMS[giftItem].n) || giftItem}`, function () { return sendItem(r.id, giftItem); }]] : []),
+          ['💬 Escribir mensaje', function () {
+            var txt = typeof prompt === 'function' ? prompt(`Mensaje para ${r.name}:`, '') : '';
+            return txt ? sendChat(txt, 'talk') : '';
+          }]
+        ];
+      }
+    };
+  }
+
+  function nearPlayer() {
+    if (typeof pl === 'undefined' || !pl) return null;
+    var curFloorId = (typeof upFloor !== 'undefined' && upFloor) ? upFloor.id : null;
+    var list = Object.values(_remotes);
+    var best = null, bd = 2.8;
+    for (var i = 0; i < list.length; i++) {
+      var r = list[i];
+      if (!r || (r.floorId || null) !== curFloorId) continue;
+      var d = Math.hypot(r.rx - pl.x, r.rz - pl.z);
+      if (d < bd) { bd = d; best = r; }
+    }
+    return best ? _toInteractable(best) : null;
+  }
+
+  function pickAtScreen(cx, cy, maxDist) {
+    if (typeof PJ !== 'function' || typeof pl === 'undefined' || !pl) return null;
+    var curFloorId = (typeof upFloor !== 'undefined' && upFloor) ? upFloor.id : null;
+    var list = Object.values(_remotes);
+    var best = null, bestD = 52;
+    for (var i = 0; i < list.length; i++) {
+      var r = list[i];
+      if (!r || (r.floorId || null) !== curFloorId) continue;
+      if (Math.hypot(r.rx - pl.x, r.rz - pl.z) > (maxDist || 7.0)) continue;
+      var pt = PJ(r.rx, 1.1, r.rz);
+      if (!pt) continue;
+      var sd = Math.hypot(pt[0] - cx, pt[1] - cy);
+      if (sd < bestD) { bestD = sd; best = r; }
+    }
+    return best ? _toInteractable(best) : null;
+  }
+
+  function drawMapPins(mc, cx, cz, span) {
+    if (!mc) return;
+    var g = mc.getContext('2d');
+    var list = Object.values(_remotes);
+    for (var i = 0; i < list.length; i++) {
+      var r = list[i];
+      if (!r) continue;
+      var x = (r.rx - (cx - span / 2)) / span * mc.width;
+      var z = (r.rz - (cz - span / 2)) / span * mc.height;
+      if (x < 0 || x > mc.width || z < 0 || z > mc.height) continue;
+      g.fillStyle = '#38bdf8';
+      g.strokeStyle = '#0f172a';
+      g.lineWidth = 2;
+      g.beginPath(); g.arc(x, z, 5.5, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.fillStyle = '#f8fafc';
+      g.font = 'bold 9px system-ui';
+      g.textAlign = 'center';
+      g.fillText((r.name || 'P').slice(0, 8), x, z - 8);
+    }
+  }
+
+  // --- Interfaz en el teléfono CERO-TEL ---
+
+  function badgeCount() {
+    var n = Object.keys(_remotes).length;
+    return n > 0 ? String(n) : (_pendingInviteCode ? '!' : '');
+  }
+
+  function openApp() {
+    if (typeof show !== 'function') return;
+    var remoteList = Object.values(_remotes);
+    var connected = _role !== 'off';
+    var url = inviteUrl();
+    var escFn = typeof esc === 'function' ? esc : function (s) { return String(s); };
+
+    var html = `<div class="card"><h4><span>👥 Multijugador Wi-Fi / P2P</span><span>${connected ? '🟢 ' + escFn(_roomCode) : '⚪ Libre'}</span></h4>`
+      + `<div style="font-size:12px;color:var(--mut);margin-bottom:6px">Estado: <b>${escFn(_status)}</b></div>`
+      + (connected && url ? `<div style="font-size:11px;background:rgba(56,189,248,.12);padding:6px;border-radius:8px;margin-bottom:6px;word-break:break-all">Código de sala: <b style="font-size:14px;color:#38bdf8">${escFn(_roomCode)}</b><br><small>Comparte este código o enlace con tus hijas en sus celulares.</small></div>` : '')
+      + (remoteList.length
+        ? `<div style="margin-top:6px"><b>Jugadores en tu sala (${remoteList.length}):</b>`
+          + remoteList.map(function (r) { return `<div style="padding:3px 0;border-bottom:1px solid var(--bd)">★ <b>${escFn(r.name)}</b> · ${r.floorId ? 'En interior' : 'En la calle'}</div>`; }).join('')
+          + `</div>`
+        : `<div style="font-size:11px;color:var(--mut)">${connected ? 'Esperando que se unan otros celulares con el código ' + escFn(_roomCode) + '…' : 'Crea una sala desde tu celular o únete con el código de 4 letras.'}</div>`)
+      + (_chatLog.length ? `<div style="margin-top:8px;font-size:11px"><b>Chat reciente:</b>` + _chatLog.slice(0, 4).map(function (m) { return `<div><b>${escFn(m.name)}:</b> ${escFn(m.text)}</div>`; }).join('') + `</div>` : '')
+      + `</div>`;
+
+    var body = `MULTIJUGADOR EN CASA (Wi-Fi / P2P)\nEstado: ${_status}\n${connected ? 'Código de sala: ' + _roomCode + '\nConectados: ' + remoteList.length : 'Crea una sala o únete con el código de 4 letras.'}`;
+
+    var ops = [];
+    if (!connected) {
+      if (_pendingInviteCode) {
+        ops.push([`📲 Unirse a sala invitada (${_pendingInviteCode})`, function () {
+          var c = _pendingInviteCode;
+          _pendingInviteCode = '';
+          joinRoom(c).catch(function () {});
+          openApp();
+          return '';
+        }]);
+      }
+      ops.push(['📱 Crear Sala (Host · Código aleatorio)', function () {
+        hostRoom().catch(function () {});
+        openApp();
+        return '';
+      }]);
+      ops.push(['🏠 Crear Sala "CASA" (Host rápido)', function () {
+        hostRoom('CASA').catch(function () {});
+        openApp();
+        return '';
+      }]);
+      ops.push(['📲 Unirse a Sala por Código', function () {
+        var code = typeof prompt === 'function' ? prompt('Escribe el código de sala (ej. CASA):', _pendingInviteCode || 'CASA') : '';
+        if (code) joinRoom(code).catch(function () {});
+        openApp();
+        return '';
+      }]);
+    } else {
+      if (url && typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+        ops.push(['🔗 Copiar enlace de invitación (WhatsApp)', function () {
+          navigator.clipboard.writeText(url).catch(function () {});
+          if (typeof toast === 'function') toast(`🔗 Enlace copiado: sala ${_roomCode}`);
+          return '';
+        }]);
+      }
+      ops.push(['💬 Enviar mensaje al chat', function () {
+        var txt = typeof prompt === 'function' ? prompt('Escribe tu mensaje:', '') : '';
+        if (txt) {
+          var msg = sendChat(txt, 'talk');
+          if (typeof toast === 'function') toast(msg);
+        }
+        openApp();
+        return '';
+      }]);
+      QUICK_CHATS.forEach(function (q) {
+        ops.push([q[0], function () {
+          var msg = sendChat(q[0], q[1]);
+          if (typeof toast === 'function') toast(msg);
+          return '';
+        }]);
+      });
+      remoteList.forEach(function (r) {
+        ops.push([`🧭 Ir donde está ${r.name}`, function () {
+          var msg = teleportToPlayer(r.id);
+          if (typeof toast === 'function') toast(msg);
+          if (typeof closeDlg === 'function') closeDlg();
+          return '';
+        }]);
+        ops.push([`💵 Enviar $20 a ${r.name}`, function () {
+          var msg = sendCash(r.id, 20);
+          if (typeof toast === 'function') toast(msg);
+          openApp();
+          return '';
+        }]);
+      });
+      ops.push(['🔴 Salir de la sala', function () {
+        var msg = disconnect();
+        if (typeof toast === 'function') toast(msg);
+        openApp();
+        return '';
+      }]);
+    }
+    ops.push(['← Pantalla de Inicio', function () { if (typeof menu === 'function') menu('home'); return ''; }]);
+
+    show({ n: '👥 Multijugador Wi-Fi', phone: 1, _mpApp: 1, o: function () { return ops; } }, body, html);
+  }
+
+  return {
+    sanitizeCode: sanitizeCode,
+    randomCode: randomCode,
+    buildLocalSnapshot: buildLocalSnapshot,
+    applyRemoteSnapshot: applyRemoteSnapshot,
+    handleMessage: handleMessage,
+    hostRoom: hostRoom,
+    joinRoom: joinRoom,
+    disconnect: disconnect,
+    sendChat: sendChat,
+    sendCash: sendCash,
+    sendItem: sendItem,
+    teleportToPlayer: teleportToPlayer,
+    inviteUrl: inviteUrl,
+    tick: tick,
+    drawWorldPlayers: drawWorldPlayers,
+    drawFloorPlayers: drawFloorPlayers,
+    drawMapPins: drawMapPins,
+    nearPlayer: nearPlayer,
+    pickAtScreen: pickAtScreen,
+    badgeCount: badgeCount,
+    openApp: openApp,
+    getRemotes: function () { return _remotes; },
+    getState: function () { return { role: _role, roomCode: _roomCode, status: _status, myId: _myId, count: Object.keys(_remotes).length }; }
+  };
+})();

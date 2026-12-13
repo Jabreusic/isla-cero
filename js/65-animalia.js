@@ -69,7 +69,9 @@ var ANIMALIA_SPECIES = {
     breeds: [
       { id: 'paloma', n: 'Paloma de plaza', c: '#94a3b8', accent: '#475569', size: 0.55, adoptable: false },
       { id: 'cotorra', n: 'Cotorra caribeña', c: '#16a34a', accent: '#ef4444', size: 0.62, adoptable: true },
-      { id: 'gaviota', n: 'Gaviota costera', c: '#f8fafc', accent: '#64748b', size: 0.66, adoptable: false }
+      { id: 'gaviota', n: 'Gaviota costera', c: '#f8fafc', accent: '#64748b', size: 0.66, adoptable: false },
+      { id: 'cigua', n: 'Cigua palmera', c: '#78716c', accent: '#fde68a', size: 0.54, adoptable: false },
+      { id: 'guaraguao', n: 'Guaraguao isleño', c: '#713f12', accent: '#fef3c7', size: 0.78, adoptable: false }
     ]
   },
   iguana: {
@@ -111,7 +113,29 @@ var ANIMALIA_SPECIES = {
     guardSounds: ['¡KOKOROKÓ!'],
     breeds: [
       { id: 'giro', n: 'Gallo giro', c: '#b45309', accent: '#dc2626', size: 0.7 },
-      { id: 'gallina', n: 'Gallina criolla', c: '#d97706', accent: '#fef3c7', size: 0.64 }
+      { id: 'gallina', n: 'Gallina criolla', c: '#d97706', accent: '#fef3c7', size: 0.64 },
+      { id: 'pelea', n: 'Gallo de pelea bravo', c: '#991b1b', accent: '#facc15', size: 0.74 }
+    ]
+  },
+  chivo: {
+    id: 'chivo',
+    label: 'Chivo criollo',
+    icon: '🐐',
+    adoptable: false,
+    domestic: false,
+    baseSpeed: 1.4,
+    runSpeed: 3.1,
+    scale: 0.92,
+    canGuard: false,
+    canFollow: false,
+    pestControl: false,
+    sounds: ['¡Beee!', '¡Meee!', '*mastica yerba*', '*resopla*'],
+    happySounds: ['¡Beee! 🌿', '*salta contento*'],
+    hungrySounds: ['*busca hierba*'],
+    guardSounds: ['¡BEEE! (Embiste)'],
+    breeds: [
+      { id: 'criollo', n: 'Chivo criollo barrial', c: '#d6d3d1', accent: '#57534e', size: 0.92 },
+      { id: 'negro', n: 'Chivo prieto', c: '#292524', accent: '#a8a29e', size: 0.95 }
     ]
   },
   cangrejo: {
@@ -355,6 +379,53 @@ var ANIMALIA = (function () {
         x: 74.0, z: -58.0, homeX: 74.0, homeZ: -58.0,
         pts: [[74, -58], [76, -61], [72, -60], [75, -55]],
         hunger: 82, thirst: 90, health: 95, hygiene: 90, happiness: 75, energy: 86, trust: 5, bond: 0
+      },
+      // Animales expandidos con temperamentos territoriales / ariscos / activos
+      {
+        id: 'an_gallo_bravo', species: 'gallo', breedId: 'pelea', name: 'Gallo Bravo del Callejón',
+        status: 'silvestre', owner: null, district: 'barrio', temperament: 'territorial',
+        x: 4.5, z: 16.5, homeX: 4.5, homeZ: 16.5,
+        pts: [[4.5, 16.5], [8.5, 18.0], [2.0, 21.5], [7.5, 22.0]],
+        hunger: 75, thirst: 75, health: 98, hygiene: 80, happiness: 72, energy: 92, trust: 8, bond: 0,
+        bio: 'Gallo territorial muy celoso de su esquina. Si te le acercas demasiado, corre a picarte.'
+      },
+      {
+        id: 'an_perro_bravo', species: 'perro', breedId: 'negro', name: 'Perro Bravo del Sur',
+        status: 'callejero', owner: null, district: 'barrio', temperament: 'territorial',
+        x: -18.5, z: 17.5, homeX: -18.5, homeZ: 17.5,
+        pts: [[-18.5, 17.5], [-14.0, 17.0], [-20.5, 20.5], [-16.0, 21.5]],
+        hunger: 36, thirst: 45, health: 92, hygiene: 52, happiness: 42, energy: 88, trust: 10, bond: 0,
+        bio: 'Sato guardián arisco que muerde a desconocidos si invaden su callejón. Con comida se vuelve tu amigo.'
+      },
+      {
+        id: 'an_gato_arisco', species: 'gato', breedId: 'barrial_gris', name: 'Gato Arisco del Muelle',
+        status: 'callejero', owner: null, district: 'barrio', temperament: 'feisty',
+        x: 5.5, z: -15.5, homeX: 5.5, homeZ: -15.5,
+        pts: [[5.5, -15.5], [8.5, -17.5], [2.5, -19.5], [6.5, -13.0]],
+        hunger: 50, thirst: 55, health: 90, hygiene: 72, happiness: 55, energy: 88, trust: 12, bond: 0,
+        bio: 'Gato callejero nervioso y de uñas rápidas; si intentas tocarlo sin confianza, te araña.'
+      },
+      {
+        id: 'an_cigua_1', species: 'ave', breedId: 'cigua', name: 'Cigua Palmera',
+        status: 'silvestre', owner: null, district: 'barrio',
+        x: -4.0, z: 2.5, homeX: -4.0, homeZ: 2.5,
+        pts: [[-4.0, 2.5], [5.5, -4.5], [-8.0, -5.5], [4.0, 8.0]],
+        hunger: 75, thirst: 75, health: 95, hygiene: 85, happiness: 82, energy: 92, trust: 12, bond: 0
+      },
+      {
+        id: 'an_guaraguao_1', species: 'ave', breedId: 'guaraguao', name: 'Guaraguao del Centro',
+        status: 'silvestre', owner: null, district: 'ciudad',
+        x: -4.0, z: -72.0, homeX: -4.0, homeZ: -72.0,
+        pts: [[-4, -72], [10, -76], [-10, -82], [6, -68]],
+        hunger: 80, thirst: 80, health: 98, hygiene: 90, happiness: 80, energy: 95, trust: 5, bond: 0
+      },
+      {
+        id: 'an_chivo_1', species: 'chivo', breedId: 'criollo', name: 'Chivo de la Loma',
+        status: 'silvestre', owner: null, district: 'barrio', temperament: 'territorial',
+        x: -20.5, z: -2.0, homeX: -20.5, homeZ: -2.0,
+        pts: [[-20.5, -2.0], [-18.5, 4.0], [-22.0, 6.0], [-19.0, -6.0]],
+        hunger: 72, thirst: 70, health: 95, hygiene: 70, happiness: 76, energy: 88, trust: 15, bond: 0,
+        bio: 'Chivo criollo suelto que ramonea por las esquinas de Barrio Sur.'
       }
     ];
   }
@@ -377,8 +448,11 @@ var ANIMALIA = (function () {
       x: 0, z: 0, homeX: 0, homeZ: 0,
       fx: 1, mv: 0, yOff: 0,
       pts: null, ptIdx: 0,
-      state: 'roam', // roam | rest | sleep | shelter | forage | approach_player | follow_player | flee | play | guard | fly
-      stateTimer: 3 + Math.random() * 5,
+      state: 'roam', // roam | rest | sleep | shelter | forage | approach_player | follow_player | flee | play | guard | fly | chase_attack
+      stateTimer: 1.5 + Math.random() * 2.5,
+      temperament: 'calm', // calm | territorial | feisty | skittish
+      attackCd: 0,
+      poopCd: 14 + Math.random() * 26,
       mode: 'seguir', // para mascota_jugador: seguir | en_casa | esperar
       homeFloor: null,
       inFloor: null, // null = exterior, o id de planta interior (cuarto_p2, casa_barrio, apto_ciudad)
@@ -408,6 +482,20 @@ var ANIMALIA = (function () {
     a.size = a.size || breed.size || sp.scale || 1;
     if (a.homeX === undefined) a.homeX = a.x;
     if (a.homeZ === undefined) a.homeZ = a.z;
+    if (a.tx === undefined || a.tz === undefined || (_dist(a.x, a.z, a.tx, a.tz) < 0.35)) {
+      if (Array.isArray(a.pts) && a.pts.length > 1) {
+        a.ptIdx = (a.ptIdx + 1) % a.pts.length;
+        a.tx = a.pts[a.ptIdx][0];
+        a.tz = a.pts[a.ptIdx][1];
+      } else {
+        var ang0 = Math.random() * Math.PI * 2;
+        a.tx = a.homeX + Math.cos(ang0) * 3.5;
+        a.tz = a.homeZ + Math.sin(ang0) * 3.5;
+      }
+    }
+    if (!a.temperament || a.temperament === 'calm') {
+      if (a.species === 'gallo' && a.breedId !== 'gallina') a.temperament = 'territorial';
+    }
     return a;
   }
 
@@ -435,6 +523,7 @@ var ANIMALIA = (function () {
           }
         ],
         homeGear: { bed: false, bowl: false, bowlFood: 0, bowlWater: 0 },
+        poops: [],
         stats: { adopted: 0, fedStrays: 0, healed: 0 },
         lastDay: S.d || 1
       };
@@ -444,9 +533,15 @@ var ANIMALIA = (function () {
         S.animalia._normalized = true;
       } else if (!S.animalia._normalized) {
         S.animalia.animals = S.animalia.animals.map(_normalizeAnimal);
+        // Asegurar que los nuevos animales expandidos existan también en partidas guardadas
+        var existingIds = new Set(S.animalia.animals.map(function (x) { return x.id; }));
+        _defaultSeedAnimals().forEach(function (seed) {
+          if (!existingIds.has(seed.id)) S.animalia.animals.push(_normalizeAnimal(seed));
+        });
         S.animalia._normalized = true;
       }
       if (!Array.isArray(S.animalia.shelter)) S.animalia.shelter = [];
+      if (!Array.isArray(S.animalia.poops)) S.animalia.poops = [];
       if (!S.animalia.homeGear) S.animalia.homeGear = { bed: false, bowl: false, bowlFood: 0, bowlWater: 0 };
       if (!S.animalia.stats) S.animalia.stats = { adopted: 0, fedStrays: 0, healed: 0 };
     }
@@ -521,6 +616,14 @@ var ANIMALIA = (function () {
     var now = typeof tm === 'number' ? tm : 0;
     if (a.state === 'flee') {
       return { ok: false, msg: `${a.name} está asustado ahora. Acércate despacio o dale algo de comida.` };
+    }
+    if (a.species === 'gato' && a.status === 'callejero' && (a.temperament === 'feisty' || a.trust < 22) && (a.attackCd || 0) <= 0 && Math.random() < 0.45) {
+      var res = triggerAnimalAttack(a, 'scratch');
+      return { ok: false, scratched: true, msg: res.msg };
+    }
+    if (a.species === 'perro' && a.status === 'callejero' && a.temperament === 'territorial' && a.trust < 25 && (a.attackCd || 0) <= 0 && Math.random() < 0.4) {
+      var bRes = triggerAnimalAttack(a, 'bite');
+      return { ok: false, bitten: true, msg: bRes.msg };
     }
     a.happiness = _clamp(a.happiness + 14, 0, 100);
     if (a.status === 'callejero') {
@@ -974,29 +1077,262 @@ var ANIMALIA = (function () {
     });
   }
 
+  // --- Reacciones de NPCs, ataques animales, defecación callejera y pisar caca ---
+
+  function _nearbyNpcComment(x, z, lines, excludeNpc) {
+    if (!lines || !lines.length) return null;
+    var pool = [];
+    if (typeof NP !== 'undefined' && Array.isArray(NP)) pool = pool.concat(NP);
+    if (typeof AM !== 'undefined' && Array.isArray(AM)) pool = pool.concat(AM);
+    if (typeof PD !== 'undefined' && Array.isArray(PD)) pool = pool.concat(PD);
+    var best = null, bd = 10.5;
+    for (var i = 0; i < pool.length; i++) {
+      var n = pool[i];
+      if (!n || n === excludeNpc || n.t === 'dog' || n.vis === 0 || n.gone) continue;
+      var nx = n.px !== undefined ? n.px : n.x;
+      var nz = n.pz !== undefined ? n.pz : n.z;
+      var d = _dist(x, z, nx, nz);
+      if (d < bd) { bd = d; best = n; }
+    }
+    if (best) {
+      var line = _pick(lines);
+      if (typeof shout === 'function') shout(best, line, 3.2);
+      else { best.sh = line; best.sht = (typeof tm === 'number' ? tm : 0) + 3.2; }
+      return { npc: best, line: line };
+    }
+    return null;
+  }
+
+  function triggerAnimalAttack(a, kind) {
+    if (typeof a === 'string') a = getById(a);
+    if (!a) return { ok: false, msg: '' };
+    var now = typeof tm === 'number' ? tm : 0;
+    var cfgMap = {
+      peck: {
+        dmg: 5, ailment: 'rasguno', sev: 24, cd: 16,
+        animalSay: '¡KOKOROKÓ! 🐓⚡',
+        plSay: '¡Ay! ¡Ese gallo loco me picó!',
+        toastMsg: `🐓 ¡${a.name} te picó! (-5 salud · rasguño leve).`,
+        npcLines: ['¡Jajaja, te corrió el gallo!', '¡Ese gallo no respeta a nadie, mano!', '¡Corre que ese gallo está bravo!']
+      },
+      scratch: {
+        dmg: 6, ailment: 'rasguno', sev: 30, cd: 18,
+        animalSay: '¡FSSS! 🐾⚡',
+        plSay: '¡Auch! ¡El gato me arañó!',
+        toastMsg: `🐱 ¡${a.name} te arañó! (-6 salud · rasguño).`,
+        npcLines: ['¡Ese michi tiene las uñas afiladas!', '¡Jajaja, no toques gatos ariscos sin comida!', '¡Ay, te dejó el zarpazo!']
+      },
+      bite: {
+        dmg: 10, ailment: 'rasguno', sev: 42, cd: 22,
+        animalSay: '¡GRRR! ¡MORDISCO! 🦷',
+        plSay: '¡Ay mi madre! ¡Me mordió ese perro!',
+        toastMsg: `🐶 ¡${a.name} te mordió! (-10 salud · dale comida para ganar su confianza).`,
+        npcLines: ['¡Cuidado con ese sato que muerde!', '¡A ese perro hay que tirarle comida pa que se calme!', '¡Ay, ve a curarte esa mordida!']
+      },
+      butt: {
+        dmg: 7, ailment: 'golpe', sev: 34, cd: 20,
+        animalSay: '¡BEEE! 💥',
+        plSay: '¡Ey! ¡Ese chivo me dio un cabezazo!',
+        toastMsg: `🐐 ¡${a.name} te embistió! (-7 salud).`,
+        npcLines: ['¡Jajaja, te llevó el chivo!', '¡Ese chivo anda suelto haciendo reguero!']
+      }
+    };
+    var cfg = cfgMap[kind] || cfgMap.bite;
+    a.attackCd = cfg.cd;
+    a.state = 'flee';
+    a.stateTimer = 2.6;
+    if (typeof pl !== 'undefined' && pl) {
+      var dx = a.x - pl.x, dz = a.z - pl.z;
+      var len = Math.max(0.1, Math.hypot(dx, dz));
+      a.tx = a.x + (dx / len) * 5.0;
+      a.tz = a.z + (dz / len) * 5.0;
+    }
+    _say(a, cfg.animalSay, 2.8);
+    if (typeof S !== 'undefined' && S) {
+      S.hp = _clamp((S.hp || 100) - cfg.dmg, 1, 100);
+      if (typeof addMedicalAilment === 'function' && cfg.ailment) {
+        addMedicalAilment(cfg.ailment, cfg.sev, a.name);
+      }
+    }
+    if (typeof pl !== 'undefined' && pl) {
+      if (typeof anm === 'function') anm(pl, 'hit', 0.9);
+      if (typeof shout === 'function') shout(pl, cfg.plSay, 2.8);
+      _nearbyNpcComment(pl.x, pl.z, cfg.npcLines, null);
+    }
+    if (typeof toast === 'function') toast(cfg.toastMsg);
+    return { ok: true, kind: kind, dmg: cfg.dmg, msg: cfg.toastMsg, at: now };
+  }
+
+  function triggerBirdPoop(a, targetNpc) {
+    if (typeof a === 'string') a = getById(a);
+    if (!a) return { ok: false, msg: '' };
+    a.poopCd = 28 + Math.random() * 24;
+    _say(a, '💩 *plop*', 2.0);
+    if (targetNpc) {
+      var npcLine = _pick(['¡Ay mi madre, me cagó una paloma encima!', '¡Qué asco, me cayó caca de ave en la camisa!', '¡Malditas aves, justo ahora!']);
+      if (typeof shout === 'function') shout(targetNpc, npcLine, 3.4);
+      else { targetNpc.sh = npcLine; targetNpc.sht = (typeof tm === 'number' ? tm : 0) + 3.4; }
+      var tx = targetNpc.px !== undefined ? targetNpc.px : targetNpc.x;
+      var tz = targetNpc.pz !== undefined ? targetNpc.pz : targetNpc.z;
+      _nearbyNpcComment(tx, tz, ['¡Jajaja, te bautizó la paloma!', '¡Dicen que eso da buena suerte, compadre! 😂', '¡Limpia eso rápido que huele feo!'], targetNpc);
+      return { ok: true, target: 'npc', msg: npcLine };
+    }
+    if (typeof S !== 'undefined' && S) {
+      S.y = _clamp((S.y || 80) - 14, 0, 100);
+      if (S.wardrobe) S.wardrobe.dirty = Math.min(100, (S.wardrobe.dirty || 0) + 18);
+    }
+    var msgTxt = `💩 ¡${a.name} te cagó encima desde el aire! (-14 higiene · dicen que da buena suerte).`;
+    if (typeof pl !== 'undefined' && pl) {
+      if (typeof anm === 'function') anm(pl, 'hit', 0.8);
+      if (typeof shout === 'function') shout(pl, '¡No puede ser, un ave me cagó encima!', 3.0);
+      _nearbyNpcComment(pl.x, pl.z, ['¡Jajaja, te bautizó la paloma!', '¡Dicen que eso trae suerte en la lotería! 😂', '¡Ay mano, te cayó directo en la cabeza!'], null);
+    }
+    if (typeof toast === 'function') toast(msgTxt);
+    return { ok: true, target: 'player', msg: msgTxt };
+  }
+
+  function spawnStreetPoop(a) {
+    if (typeof a === 'string') a = getById(a);
+    if (!a || a.inFloor) return null;
+    var data = ensure();
+    if (!Array.isArray(data.poops)) data.poops = [];
+    var now = typeof tm === 'number' ? tm : 0;
+    var poop = {
+      id: 'poop_' + (_nextId++),
+      x: a.x,
+      z: a.z,
+      species: a.species,
+      animalName: a.name,
+      createdAt: now,
+      steppedPlayer: false,
+      steppedNpcs: []
+    };
+    data.poops.push(poop);
+    if (data.poops.length > 18) data.poops.shift();
+    a.poopCd = 38 + Math.random() * 32;
+    _say(a, '*hace sus necesidades* 💩', 2.4);
+    return poop;
+  }
+
+  function getPoops() {
+    var data = ensure();
+    return Array.isArray(data.poops) ? data.poops : [];
+  }
+
+  function _tickStreetPoops(now) {
+    var data = ensure();
+    if (!Array.isArray(data.poops) || !data.poops.length) return;
+    var hasPl = typeof pl !== 'undefined' && pl && !(typeof upFloor !== 'undefined' && upFloor) && !(typeof riding !== 'undefined' && riding);
+    var npcs = [];
+    if (typeof NP !== 'undefined' && Array.isArray(NP)) npcs = npcs.concat(NP);
+    if (typeof AM !== 'undefined' && Array.isArray(AM)) npcs = npcs.concat(AM);
+    if (typeof PD !== 'undefined' && Array.isArray(PD)) npcs = npcs.concat(PD);
+
+    for (var i = data.poops.length - 1; i >= 0; i--) {
+      var p0 = data.poops[i];
+      if (!p0 || (now - (p0.createdAt || 0)) > 180) {
+        data.poops.splice(i, 1);
+        continue;
+      }
+      // Jugador pisa la caca
+      if (hasPl && !p0.steppedPlayer && _dist(pl.x, pl.z, p0.x, p0.z) < 0.72) {
+        p0.steppedPlayer = true;
+        if (typeof S !== 'undefined' && S) {
+          S.y = _clamp((S.y || 80) - 12, 0, 100);
+          if (S.wardrobe) S.wardrobe.dirty = Math.min(100, (S.wardrobe.dirty || 0) + 20);
+        }
+        if (typeof anm === 'function') anm(pl, 'dodge', 0.9);
+        if (typeof shout === 'function') shout(pl, '¡Wácatelas! ¡Pisé una caca en la calle!', 3.2);
+        if (typeof toast === 'function') toast('💩 ¡Pisaste caca en la calle! (-12 higiene · ropa/zapatos sucios).');
+        _nearbyNpcComment(pl.x, pl.z, ['¡Jajaja, pisaste regalo de perro!', '¡Fuchi, limpia ese zapato, mano!', '¡La calle está minada hoy! 😂'], null);
+        p0.createdAt = Math.min(p0.createdAt, now - 165);
+      }
+      // NPCs pisan la caca
+      for (var ni = 0; ni < npcs.length; ni++) {
+        var n = npcs[ni];
+        if (!n || n.t === 'dog' || n.vis === 0 || n.gone) continue;
+        var nKey = n.n || String(n.k || ni);
+        if (p0.steppedNpcs.indexOf(nKey) >= 0) continue;
+        var nx = n.px !== undefined ? n.px : n.x;
+        var nz = n.pz !== undefined ? n.pz : n.z;
+        if (_dist(nx, nz, p0.x, p0.z) < 0.72) {
+          p0.steppedNpcs.push(nKey);
+          var nLine = _pick(['¡Wácatelas! ¡Pisé una caca!', '¡Coño, mis zapatos nuevos llenos de caca!', '¡Recojan la caca de sus perros, por favor!']);
+          if (typeof shout === 'function') shout(n, nLine, 3.4);
+          else { n.sh = nLine; n.sht = now + 3.4; }
+          if (typeof anm === 'function') anm(n, 'hit', 0.8);
+          _nearbyNpcComment(nx, nz, ['¡Jajaja, mira dónde pisas, compadre!', '¡Qué mal olor, limpia ese zapato!', '¡Por andar mirando el celular! 😂'], n);
+          p0.createdAt = Math.min(p0.createdAt, now - 165);
+          break;
+        }
+      }
+    }
+  }
+
   // --- Simulación en tiempo real (tick) y diaria (dailyTick) ---
 
+  function _pickNextTarget(a, sp) {
+    if (a.inFloor) {
+      a.tx = (Math.random() - 0.5) * 5.2;
+      a.tz = (Math.random() - 0.5) * 3.4;
+      return;
+    }
+    var canSkipBld = !!(sp && sp.canFly && a.state === 'fly');
+    if (Array.isArray(a.pts) && a.pts.length > 1) {
+      for (var tries = 0; tries < a.pts.length; tries++) {
+        a.ptIdx = (a.ptIdx + 1) % a.pts.length;
+        var cx = a.pts[a.ptIdx][0] + (Math.random() - 0.5) * 1.8;
+        var cz = a.pts[a.ptIdx][1] + (Math.random() - 0.5) * 1.8;
+        if (canSkipBld || typeof bldAt !== 'function' || !bldAt(cx, cz, 0.35)) {
+          a.tx = _clamp(cx, -34, 96);
+          a.tz = _clamp(cz, -102, 32);
+          return;
+        }
+      }
+    }
+    // Respaldo: buscar punto abierto alrededor de su zona
+    for (var k = 0; k < 8; k++) {
+      var ang = Math.random() * Math.PI * 2;
+      var rad = (sp && sp.canFly ? 6 : 3.5) + Math.random() * 5.5;
+      var rx = _clamp(a.homeX + Math.cos(ang) * rad, -34, 96);
+      var rz = _clamp(a.homeZ + Math.sin(ang) * rad, -102, 32);
+      if (canSkipBld || typeof bldAt !== 'function' || !bldAt(rx, rz, 0.35)) {
+        a.tx = rx;
+        a.tz = rz;
+        return;
+      }
+    }
+    a.tx = a.homeX + (Math.random() - 0.5) * 4;
+    a.tz = a.homeZ + (Math.random() - 0.5) * 4;
+  }
+
   function _moveToward(a, gx, gz, speed, dt) {
+    a._blocked = false;
     var dx = gx - a.x, dz = gz - a.z;
     var d = Math.hypot(dx, dz);
-    if (d < 0.22) {
+    if (d < 0.25) {
       a.mv = 0;
       return true;
     }
     var step = Math.min(d, speed * dt);
     var nx = a.x + (dx / d) * step;
     var nz = a.z + (dz / d) * step;
-    if (Math.abs(dx) > 0.05) a.fx = dx >= 0 ? 1 : -1;
+    if (Math.abs(dx) > 0.04) a.fx = dx >= 0 ? 1 : -1;
 
     // Evitar atravesar edificios exteriores si no está volando ni en interior
     var sp = ANIMALIA_SPECIES[a.species];
-    if (!a.inFloor && !(sp && sp.canFly && a.yOff > 0.5) && typeof bldAt === 'function') {
+    if (!a.inFloor && !(sp && sp.canFly && (a.yOff > 0.4 || a.state === 'fly')) && typeof bldAt === 'function') {
       var hit = bldAt(nx, nz, 0.25);
-      if (hit && (!hit.int || (hit.open || 0) < 0.2)) {
-        // Deslizar lateralmente
-        nx = a.x;
-        if (bldAt(nx, nz, 0.25)) {
+      if (hit && !hit.openAir && (!hit.int || (hit.open || 0) < 0.2)) {
+        // Intentar deslizar en Z o en X
+        var hitXOnly = bldAt(nx, a.z, 0.25);
+        var hitZOnly = bldAt(a.x, nz, 0.25);
+        if (!hitZOnly || hitZOnly.openAir) {
+          nx = a.x;
+        } else if (!hitXOnly || hitXOnly.openAir) {
           nz = a.z;
+        } else {
+          a._blocked = true;
           a.mv = 0;
           return true;
         }
@@ -1019,11 +1355,13 @@ var ANIMALIA = (function () {
     if (!dt || dt <= 0) return;
     var data = ensure();
     var animals = data.animals;
+    var now = typeof tm === 'number' ? tm : 0;
     var raining = (typeof RAIN === 'number' && RAIN > 0.3) || (typeof S !== 'undefined' && S && S.ev === 'tormenta');
     var hour = (typeof S !== 'undefined' && S && typeof S.t === 'number') ? S.t / 60 : 12;
     var isNight = hour < 6 || hour >= 22;
     var curFloorId = (typeof upFloor !== 'undefined' && upFloor) ? upFloor.id : null;
     var hasPl = typeof pl !== 'undefined' && pl;
+    var plOnFoot = hasPl && !(typeof riding !== 'undefined' && riding) && !curFloorId;
 
     // Sincronizar mascotas en modo 'seguir' cuando el jugador cambia entre exterior e interior
     animals.forEach(function (a) {
@@ -1038,8 +1376,10 @@ var ANIMALIA = (function () {
       }
     });
 
+    _tickStreetPoops(now);
+
     _behaviorAccum += dt;
-    var doDecisions = _behaviorAccum >= 0.45;
+    var doDecisions = _behaviorAccum >= 0.35;
     if (doDecisions) _behaviorAccum = 0;
 
     _needAccum += dt;
@@ -1050,6 +1390,8 @@ var ANIMALIA = (function () {
       var a = animals[i];
       var sp = ANIMALIA_SPECIES[a.species] || ANIMALIA_SPECIES.perro;
       a.stateTimer = Math.max(0, (a.stateTimer || 0) - dt);
+      a.attackCd = Math.max(0, (a.attackCd || 0) - dt);
+      a.poopCd = Math.max(0, (a.poopCd || 0) - dt);
 
       // Desgaste suave en tiempo real
       if (doNeeds && (a.status === 'mascota_jugador' || a.status === 'callejero')) {
@@ -1071,9 +1413,29 @@ var ANIMALIA = (function () {
       }
 
       var distPl = hasPl ? _dist(a.x, a.z, pl.x, pl.z) : 999;
-      if (!a.inFloor && distPl > 55 && a.status !== 'mascota_jugador') {
+      if (!a.inFloor && distPl > 65 && a.status !== 'mascota_jugador') {
         a.mv = 0;
         continue;
+      }
+
+      // Ave volando puede cagar encima del jugador o un NPC cercano
+      if (sp.canFly && !a.inFloor && (a.yOff || 0) > 1.0 && a.poopCd <= 0) {
+        if (plOnFoot && distPl < 2.2 && Math.random() < 0.35) {
+          triggerBirdPoop(a, null);
+        } else if (typeof NP !== 'undefined' && Array.isArray(NP)) {
+          for (var bi2 = 0; bi2 < NP.length; bi2++) {
+            var np0 = NP[bi2];
+            if (np0 && np0.vis && _dist(a.x, a.z, np0.px, np0.pz) < 1.8) {
+              triggerBirdPoop(a, np0);
+              break;
+            }
+          }
+        }
+      }
+
+      // Animales terrestres defecan en la calle periódicamente
+      if (!a.inFloor && !sp.canFly && a.species !== 'cangrejo' && a.species !== 'iguana' && a.poopCd <= 0 && a.state !== 'sleep' && distPl < 38) {
+        spawnStreetPoop(a);
       }
 
       // Decisiones de IA
@@ -1083,11 +1445,11 @@ var ANIMALIA = (function () {
           for (var ti = 0; ti < TR.length; ti++) {
             var veh = TR[ti];
             if (veh && veh.st === 'drive' && _dist(a.x, a.z, veh.x, veh.z) < 4.2) {
-              a.state = 'flee';
-              a.stateTimer = 2.6;
-              a.tx = a.x + (a.x >= veh.x ? 4.5 : -4.5);
-              a.tz = a.z + (a.z >= veh.z ? 3.5 : -3.5);
-              if (sp.canFly) a.yOff = 1.8;
+              a.state = sp.canFly ? 'fly' : 'flee';
+              a.stateTimer = 2.8;
+              a.tx = a.x + (a.x >= veh.x ? 5.5 : -5.5);
+              a.tz = a.z + (a.z >= veh.z ? 4.5 : -4.5);
+              if (sp.canFly) a.yOff = Math.max(a.yOff || 0, 1.8);
               break;
             }
           }
@@ -1100,7 +1462,7 @@ var ANIMALIA = (function () {
               a.state = 'follow_player';
             } else if (a.state === 'follow_player') {
               a.state = 'rest';
-              a.stateTimer = 2.0;
+              a.stateTimer = 1.8;
             }
             if (distPl > 26 && hasPl) {
               a.x = pl.x - 1.2;
@@ -1108,74 +1470,83 @@ var ANIMALIA = (function () {
             }
           } else if (a.mode === 'en_casa') {
             if (a.stateTimer <= 0) {
-              a.state = Math.random() < 0.55 ? 'sleep' : 'roam';
-              a.stateTimer = 4 + Math.random() * 6;
-              a.tx = (Math.random() - 0.5) * 5.2;
-              a.tz = (Math.random() - 0.5) * 3.4;
+              a.state = Math.random() < 0.4 ? 'sleep' : 'roam';
+              a.stateTimer = 3.5 + Math.random() * 4.5;
+              _pickNextTarget(a, sp);
             }
           } else if (a.mode === 'esperar') {
             a.state = 'rest';
           }
-        } else if (a.state !== 'flee' && a.stateTimer <= 0) {
-          // Fauna silvestre tímida huye si el jugador corre muy cerca
-          if (a.status === 'silvestre' && hasPl && distPl < 3.4 && pl.mv) {
-            a.state = 'flee';
-            a.stateTimer = 3.0;
-            var fdx = a.x - pl.x, fdz = a.z - pl.z;
-            var flen = Math.max(0.1, Math.hypot(fdx, fdz));
-            a.tx = a.x + (fdx / flen) * 7;
-            a.tz = a.z + (fdz / flen) * 7;
-            if (sp.canFly) a.yOff = 2.1;
-          } else if (raining && !a.inFloor && a.species !== 'cangrejo') {
-            a.state = 'shelter';
-            a.stateTimer = 5.0;
-            a.tx = a.homeX;
-            a.tz = a.homeZ;
-          } else if (isNight && a.species !== 'gato' && Math.random() < 0.65) {
-            a.state = 'sleep';
-            a.stateTimer = 7 + Math.random() * 6;
-          } else if (a.status === 'callejero' && hasPl && distPl < 7.5 && (a.trust >= 28 || a.hunger < 45)) {
-            a.state = 'approach_player';
-            a.stateTimer = 3.5;
-            if (a.hunger < 45 && Math.random() < 0.35) _say(a, _pick(sp.hungrySounds), 2.6);
-          } else if (a.status === 'callejero' && a.hunger < 45 && typeof CARIB !== 'undefined' && CARIB.ensure && Math.random() < 0.45) {
-            // Buscar zafacón cercano si tiene hambre
-            var bins = (CARIB.ensure().trash && CARIB.ensure().trash.bins) || [];
-            var bestBin = null, bestBD = 18;
-            for (var bi = 0; bi < bins.length; bi++) {
-              var bd = _dist(a.x, a.z, bins[bi].x, bins[bi].z);
-              if (bd < bestBD) { bestBD = bd; bestBin = bins[bi]; }
-            }
-            if (bestBin) {
-              a.state = 'forage';
-              a.stateTimer = 6;
-              a.tx = bestBin.x + 0.9;
-              a.tz = bestBin.z + 0.6;
+        } else {
+          // Comportamientos agresivos / territoriales hacia el jugador a pie
+          var canAggro = plOnFoot && a.attackCd <= 0 && a.state !== 'flee';
+          if (canAggro && a.species === 'gallo' && a.temperament === 'territorial' && distPl < 3.0) {
+            a.state = 'chase_attack';
+            a.stateTimer = 3.2;
+            _say(a, '¡KOKOROKÓ! 🐓', 2.0);
+          } else if (canAggro && a.species === 'perro' && a.status === 'callejero' && a.temperament === 'territorial' && a.trust < 30 && distPl < 4.2) {
+            a.state = 'chase_attack';
+            a.stateTimer = 3.6;
+            _say(a, '¡GRRR! ¡GUAU!', 2.2);
+          } else if (canAggro && a.species === 'gato' && a.status === 'callejero' && a.temperament === 'feisty' && a.trust < 22 && distPl < 1.35 && pl.mv) {
+            triggerAnimalAttack(a, 'scratch');
+          } else if (canAggro && a.species === 'chivo' && a.temperament === 'territorial' && distPl < 2.6) {
+            a.state = 'chase_attack';
+            a.stateTimer = 2.8;
+            _say(a, '¡BEEE! 🐐', 2.0);
+          } else if (a.state !== 'flee' && a.state !== 'chase_attack' && a.stateTimer <= 0) {
+            // Fauna silvestre tímida huye si el jugador corre muy cerca
+            if (a.status === 'silvestre' && a.temperament !== 'territorial' && hasPl && distPl < 3.0 && pl.mv) {
+              a.state = sp.canFly ? 'fly' : 'flee';
+              a.stateTimer = 3.2;
+              var fdx = a.x - pl.x, fdz = a.z - pl.z;
+              var flen = Math.max(0.1, Math.hypot(fdx, fdz));
+              a.tx = _clamp(a.x + (fdx / flen) * 7.5, -34, 96);
+              a.tz = _clamp(a.z + (fdz / flen) * 7.5, -102, 32);
+              if (sp.canFly) a.yOff = Math.max(a.yOff || 0, 2.2);
+            } else if (sp.canFly && !raining && Math.random() < 0.52) {
+              // Las aves despegan y vuelan libremente por el cielo / calles
+              a.state = 'fly';
+              a.stateTimer = 4.5 + Math.random() * 5.0;
+              _pickNextTarget(a, sp);
+            } else if (raining && !a.inFloor && a.species !== 'cangrejo') {
+              a.state = 'shelter';
+              a.stateTimer = 4.5;
+              a.tx = a.homeX;
+              a.tz = a.homeZ;
+            } else if (isNight && a.species !== 'gato' && Math.random() < 0.5) {
+              a.state = 'sleep';
+              a.stateTimer = 6 + Math.random() * 5;
+            } else if (a.status === 'callejero' && a.temperament !== 'territorial' && hasPl && distPl < 7.5 && (a.trust >= 28 || a.hunger < 45)) {
+              a.state = 'approach_player';
+              a.stateTimer = 3.5;
+              if (a.hunger < 45 && Math.random() < 0.35) _say(a, _pick(sp.hungrySounds), 2.6);
+            } else if (Math.random() < 0.16) {
+              // Breve pausa natural (olfatear, picotear, lamerse) — nunca quedarse estático mucho tiempo
+              a.state = 'rest';
+              a.stateTimer = 1.4 + Math.random() * 1.8;
+              if (Math.random() < 0.35) _say(a, _pick(sp.sounds), 2.4);
             } else {
               a.state = 'roam';
-              a.stateTimer = 4 + Math.random() * 5;
-            }
-          } else if (Math.random() < 0.3) {
-            a.state = 'rest';
-            a.stateTimer = 3.5 + Math.random() * 4.5;
-            if (Math.random() < 0.25) _say(a, _pick(sp.sounds), 2.4);
-          } else {
-            a.state = 'roam';
-            a.stateTimer = 4 + Math.random() * 5;
-            if (Array.isArray(a.pts) && a.pts.length) {
-              a.ptIdx = (a.ptIdx + 1) % a.pts.length;
-              a.tx = a.pts[a.ptIdx][0] + (Math.random() - 0.5) * 1.4;
-              a.tz = a.pts[a.ptIdx][1] + (Math.random() - 0.5) * 1.4;
-            } else {
-              a.tx = a.homeX + (Math.random() - 0.5) * 8;
-              a.tz = a.homeZ + (Math.random() - 0.5) * 8;
+              a.stateTimer = 4.5 + Math.random() * 4.5;
+              _pickNextTarget(a, sp);
             }
           }
         }
       }
 
       // Ejecutar movimiento del estado actual
-      if (a.state === 'follow_player' && hasPl) {
+      if (a.state === 'chase_attack' && plOnFoot) {
+        _moveToward(a, pl.x, pl.z, sp.runSpeed * 0.95, dt);
+        if (_dist(a.x, a.z, pl.x, pl.z) < 1.25 && a.attackCd <= 0) {
+          var atkKind = a.species === 'gallo' ? 'peck' : a.species === 'gato' ? 'scratch' : a.species === 'chivo' ? 'butt' : 'bite';
+          triggerAnimalAttack(a, atkKind);
+        } else if (a.stateTimer <= 0 || distPl > 7.5) {
+          a.state = 'roam';
+          a.stateTimer = 2.0;
+          _pickNextTarget(a, sp);
+        }
+      } else if (a.state === 'follow_player' && hasPl) {
         var targetX = pl.x - (pl.fx >= 0 ? 1.15 : -1.15);
         var targetZ = pl.z + 0.65;
         var spd = distPl > 4.2 ? sp.runSpeed : sp.baseSpeed * 1.15;
@@ -1187,20 +1558,32 @@ var ANIMALIA = (function () {
           a.mv = 0;
           a.fx = pl.x >= a.x ? 1 : -1;
         }
+      } else if (a.state === 'fly' && sp.canFly) {
+        var arrivedFly = _moveToward(a, a.tx !== undefined ? a.tx : a.homeX, a.tz !== undefined ? a.tz : a.homeZ, sp.runSpeed * 0.82, dt);
+        if (arrivedFly) _pickNextTarget(a, sp);
       } else if (a.state === 'flee') {
-        _moveToward(a, a.tx || a.homeX, a.tz || a.homeZ, sp.runSpeed, dt);
+        var arrivedFlee = _moveToward(a, a.tx || a.homeX, a.tz || a.homeZ, sp.runSpeed, dt);
+        if (arrivedFlee) a.stateTimer = 0;
       } else if (a.state === 'roam' || a.state === 'forage' || a.state === 'shelter') {
-        _moveToward(a, a.tx !== undefined ? a.tx : a.homeX, a.tz !== undefined ? a.tz : a.homeZ, sp.baseSpeed, dt);
+        var arrived = _moveToward(a, a.tx !== undefined ? a.tx : a.homeX, a.tz !== undefined ? a.tz : a.homeZ, sp.baseSpeed, dt);
+        if (arrived) {
+          if (a._blocked) {
+            _pickNextTarget(a, sp);
+          } else {
+            a.stateTimer = Math.min(a.stateTimer, 0.7);
+          }
+        }
       } else {
         a.mv = 0;
       }
 
-      // Altura de vuelo para aves
+      // Altura de vuelo suave para aves
       if (sp.canFly) {
-        if (a.state === 'flee') {
-          a.yOff = Math.min(2.6, (a.yOff || 0) + dt * 2.4);
+        if (a.state === 'fly' || a.state === 'flee') {
+          var targetAlt = a.breedId === 'guaraguao' ? 3.2 : 2.3;
+          a.yOff = Math.min(targetAlt, (a.yOff || 0) + dt * 2.2);
         } else if ((a.yOff || 0) > 0) {
-          a.yOff = Math.max(0, a.yOff - dt * 1.4);
+          a.yOff = Math.max(0, a.yOff - dt * 1.6);
         }
       } else {
         a.yOff = 0;
@@ -1581,6 +1964,25 @@ var ANIMALIA = (function () {
       ctx.fillStyle = a.accent || '#fb923c';
       ctx.beginPath(); ctx.arc(-0.32 * sc, -0.3 * sc, 0.09 * sc, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.beginPath(); ctx.arc(0.32 * sc, -0.3 * sc, 0.09 * sc, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    } else if (a.species === 'chivo') {
+      var gLegs = [[-0.26, 1], [-0.14, -1], [0.14, -1], [0.26, 1]];
+      for (var gi = 0; gi < gLegs.length; gi++) {
+        ctx.save();
+        ctx.translate(gLegs[gi][0] * sc, -0.28 * sc - bb);
+        ctx.rotate(st * gLegs[gi][1] * 0.42);
+        ctx.fillStyle = a.c;
+        ctx.fillRect(-0.045 * sc, 0, 0.09 * sc, 0.28 * sc);
+        ctx.strokeRect(-0.045 * sc, 0, 0.09 * sc, 0.28 * sc);
+        ctx.restore();
+      }
+      ctx.fillStyle = a.c;
+      ctx.beginPath(); ctx.ellipse(0, -0.46 * sc - bb, 0.40 * sc, 0.21 * sc, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0.40 * sc, -0.64 * sc - bb, 0.17 * sc, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      // Cuernos + barbilla
+      ctx.strokeStyle = a.accent || '#57534e'; ctx.lineWidth = Math.max(1.4, sc * 0.065);
+      ctx.beginPath(); ctx.moveTo(0.34 * sc, -0.78 * sc - bb); ctx.quadraticCurveTo(0.24 * sc, -0.96 * sc - bb, 0.16 * sc, -0.88 * sc - bb); ctx.stroke();
+      ctx.fillStyle = a.accent || '#57534e';
+      ctx.beginPath(); ctx.moveTo(0.48 * sc, -0.50 * sc - bb); ctx.lineTo(0.55 * sc, -0.40 * sc - bb); ctx.lineTo(0.43 * sc, -0.45 * sc - bb); ctx.closePath(); ctx.fill();
     }
 
     ctx.restore();
@@ -1616,8 +2018,43 @@ var ANIMALIA = (function () {
     }
   }
 
+  function drawStreetPoop(p0, x, y, s) {
+    if (typeof ctx === 'undefined' || !ctx || s < 1.5) return;
+    var now = typeof tm === 'number' ? tm : 0;
+    var ol = typeof OL !== 'undefined' ? OL : '#2b1d14';
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = '#5c3a1e';
+    ctx.strokeStyle = ol;
+    ctx.lineWidth = Math.max(1, s * 0.045);
+    ctx.beginPath(); ctx.ellipse(0, -0.05 * s, 0.20 * s, 0.09 * s, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(0, -0.12 * s, 0.14 * s, 0.07 * s, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, -0.18 * s, 0.06 * s, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    // Mosquitas zumbando
+    ctx.fillStyle = '#111827';
+    for (var fi = 0; fi < 2; fi++) {
+      var fa = now * 7 + fi * 3.1;
+      ctx.beginPath(); ctx.arc(Math.cos(fa) * 0.18 * s, -0.28 * s + Math.sin(fa * 1.4) * 0.06 * s, Math.max(1, s * 0.025), 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
   function drawWorldExtras(L, P, visFn, blockedFn) {
-    var animals = ensure().animals;
+    var data = ensure();
+    var poops = data.poops || [];
+    for (var pi = 0; pi < poops.length; pi++) {
+      var pp0 = poops[pi];
+      if (visFn && !visFn(pp0.x, pp0.z)) continue;
+      if (blockedFn && blockedFn(pp0.x, pp0.z)) continue;
+      (function (poop) {
+        L.push([poop.z, function () {
+          var g = P(poop.x, poop.z);
+          if (!g || g[2] < 2) return;
+          drawStreetPoop(poop, g[0], g[1], g[2]);
+        }]);
+      })(pp0);
+    }
+    var animals = data.animals;
     for (var i = 0; i < animals.length; i++) {
       var a = animals[i];
       if (a.inFloor) continue;
@@ -1775,6 +2212,10 @@ var ANIMALIA = (function () {
     homeGuardBonus: homeGuardBonus,
     homePestBonus: homePestBonus,
     onLoudNoise: onLoudNoise,
+    getPoops: getPoops,
+    spawnStreetPoop: spawnStreetPoop,
+    triggerAnimalAttack: triggerAnimalAttack,
+    triggerBirdPoop: triggerBirdPoop,
     tick: tick,
     dailyTick: dailyTick,
     animalOptions: animalOptions,
