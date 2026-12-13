@@ -5,14 +5,15 @@ import test from 'node:test';
 
 const mainSrc=readFileSync(new URL('../js/08-main.js',import.meta.url),'utf8');
 const systemsSrc=readFileSync(new URL('../js/03-systems.js',import.meta.url),'utf8');
+const uiSrc=readFileSync(new URL('../js/06-ui.js',import.meta.url),'utf8');
 
-test('deep conversation camera zooms directly onto the spoken NPC and player instead of drifting sideways',()=>{
+test('deep conversation camera zooms directly onto the spoken NPC and player and scales CH/D to keep them in frame',()=>{
   const start=mainSrc.indexOf('function applyDeepConversationCamera(');
   const end=mainSrc.indexOf('function drawFloor(',start);
   const npc={n:'Mikey',px:10,pz:-20,fx:1};
   const pl={x:8,z:-20,fx:1};
   const ctx=createContext({
-    pl,tm:10,Math,
+    pl,tm:10,Math,SW:1280,SH:720,D:6.2,CH:5.0,hy:220,F:420,
     clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),
     pp:o=>[o.px,o.pz],
     anm:()=>{},
@@ -20,10 +21,25 @@ test('deep conversation camera zooms directly onto the spoken NPC and player ins
   });
   runInContext(mainSrc.slice(start,end),ctx);
   const [cx,cz0]=ctx.applyDeepConversationCamera(8,-12);
-  // Centered between player (x=8) and Mikey (x=10), favoring Mikey (9.24)
+  // Centered between player (x=8) and Mikey (x=10), favoring Mikey (9.3)
   assert.ok(cx>8.8&&cx<9.8,`Expected camera X focused on NPC & player, got ${cx}`);
-  // Close-up Z distance (+3.5 from max(pz, nz) = -16.5)
-  assert.ok(Math.abs(cz0-(-16.5))<0.05,`Expected close-up Z=-16.5, got ${cz0}`);
+  // Close-up Z distance (+3.9 in landscape from max(pz, nz) = -16.1)
+  assert.ok(Math.abs(cz0-(-16.1))<0.05,`Expected close-up Z=-16.1, got ${cz0}`);
+  // Camera height CH and distance D scale down proportionally so characters stay centered in frame
+  assert.ok(ctx.D<6.2,`Expected D to zoom in from 6.2, got ${ctx.D}`);
+  assert.ok(ctx.CH<5.0,`Expected CH to drop proportionally from 5.0, got ${ctx.CH}`);
+  const footY=ctx.hy+ctx.CH*ctx.F/(cz0-(-20));
+  assert.ok(footY>ctx.SH*0.65&&footY<ctx.SH*0.85,`Expected feet framed around 76% screen height, got ${footY} of ${ctx.SH}`);
+});
+
+test('radial dial shortPieLabel preserves full action phrases without cutting words mid-phrase',()=>{
+  const start=uiSrc.indexOf('function shortPieLabel(');
+  const end=uiSrc.indexOf('function showPie(',start);
+  const ctx=createContext({String});
+  runInContext(uiSrc.slice(start,end),ctx);
+  assert.equal(ctx.shortPieLabel('💬 Conversación profunda'),'💬 Conversación profunda');
+  assert.equal(ctx.shortPieLabel('🎁 Beneficios de confianza (2/3)'),'🎁 Beneficios de confianza (2/3)');
+  assert.equal(ctx.shortPieLabel('🪪 Tramitar Cédula Insular Falsa $45'),'🪪 Tramitar Cédula Insular Falsa $45');
 });
 
 test('key NPC benefits unlock fake ID, fake license with Mikey, and illicit cash laundering with El Gato',()=>{

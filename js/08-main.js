@@ -500,9 +500,18 @@ function applyDeepConversationCamera(cx,cz0){
   const nx=Number.isFinite(np[0])?np[0]:camera.target.x;
   const nz=Number.isFinite(np[1])?np[1]:camera.target.z;
   const px=pl.x,pz=pl.z;
-  // Centrar el zoom directamente sobre el personaje hablado y el jugador (favoreciendo al NPC)
-  const focusX=px*.38+nx*.62;
-  const focusZ=Math.max(pz,nz)+3.5;
+  // Encuadre cinematográfico centrado en el NPC hablado y el jugador, escalando CH con D
+  const isLand=(typeof SW==='number'?SW:1280)>=(typeof SH==='number'?SH:720);
+  const zoomDist=isLand?3.9:5.4;
+  const focusX=px*.35+nx*.65;
+  const focusZ=Math.max(pz,nz)+zoomDist;
+  if(typeof D==='number'&&typeof CH==='number'&&typeof hy==='number'&&typeof F==='number'&&typeof SH==='number'){
+    if(!Number.isFinite(camera.baseD))camera.baseD=D;
+    if(!Number.isFinite(camera.baseCH))camera.baseCH=CH;
+    const targetCH=(SH*.76-hy)*zoomDist/F;
+    D=camera.baseD+(zoomDist-camera.baseD)*ease;
+    CH=camera.baseCH+(targetCH-camera.baseCH)*ease;
+  }
   pl.fx=nx>=px?1:-1;
   if(camera.npc)camera.npc.fx=-pl.fx;
   if(typeof anm==='function'){

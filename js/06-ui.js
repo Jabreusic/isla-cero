@@ -477,8 +477,8 @@ function pieChipText(o,msgTxt,noSeller,enemySeller){
   return '';
 }
 function shortPieLabel(l){
-  let s=String(l||'').replace(/\s*\((?!\$|\+\$)[^)]{8,}\)/g,'').trim();
-  if(s.length>26)s=s.slice(0,24).trim()+'…';
+  let s=String(l||'').replace(/\s*\((?!\$|\+\$|PC\$)[^)]{14,}\)/g,'').trim();
+  if(s.length>46)s=s.slice(0,44).trim()+'…';
   return s;
 }
 function pieIconFor(o){
@@ -559,11 +559,19 @@ function showPie(o,opts,chipTxt){
   if(totalPages>1)pageItems.push([`Más ⋯ (${piePage+1}/${totalPages})`,()=>{piePage=(piePage+1)%totalPages;o._pieNav=1;show(o,dlgLastMsg);delete o._pieNav;return ''},'cat']);
   const count=pageItems.length||1;
   const W=typeof innerWidth==='number'?innerWidth:1280,H=typeof innerHeight==='number'?innerHeight:720;
-  const rx=Math.min(128,Math.max(82,W*.29)),ry=Math.min(94,Math.max(72,H*.2));
+  const compact=W<560;
+  const halfBtnW=compact?Math.min(86,Math.round(W*.24)):104;
+  const rx=compact?Math.min(108,Math.max(74,W*.26)):Math.min(156,Math.max(106,W*.16));
+  const ry=compact?Math.min(88,Math.max(66,H*.14)):Math.min(112,Math.max(82,H*.17));
+  const safeTop=o&&o.deepConversation?176:124;
+  const safeBottom=H-(compact?76:62);
+  const clampedPx=clamp(px,halfBtnW+14,W-halfBtnW-14);
+  const clampedPy=clamp(py,safeTop+42,safeBottom-42);
+  if(pie.style&&pie.style.setProperty){pie.style.setProperty('--px',Math.round(clampedPx)+'px');pie.style.setProperty('--py',Math.round(clampedPy)+'px')}
   pageItems.forEach(([l,f,cls],idx)=>{
     const ang=-Math.PI/2+(idx/count)*Math.PI*2;
-    const rawX=px+Math.cos(ang)*rx,rawY=py+Math.sin(ang)*ry;
-    const dx=Math.round(clamp(rawX,86,W-86)-px),dy=Math.round(clamp(rawY,86,H-70)-py);
+    const rawX=clampedPx+Math.cos(ang)*rx,rawY=clampedPy+Math.sin(ang)*ry;
+    const dx=Math.round(clamp(rawX,halfBtnW+10,W-halfBtnW-10)-clampedPx),dy=Math.round(clamp(rawY,safeTop,safeBottom)-clampedPy);
     const bt=document.createElement('button');
     bt.type='button';
     bt.textContent=shortPieLabel(formatPCMoneyText(l));
