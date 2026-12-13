@@ -1199,8 +1199,8 @@ var ANIMALIA = (function () {
     var now = typeof tm === 'number' ? tm : 0;
     var poop = {
       id: 'poop_' + (_nextId++),
-      x: a.x,
-      z: a.z,
+      x: +(a.x - (a.fx >= 0 ? 0.48 : -0.48)).toFixed(2),
+      z: +(a.z + 0.16).toFixed(2),
       species: a.species,
       animalName: a.name,
       createdAt: now,
@@ -1278,6 +1278,16 @@ var ANIMALIA = (function () {
       return;
     }
     var canSkipBld = !!(sp && sp.canFly && a.state === 'fly');
+    // Las aves en vuelo recorren libremente un radio amplio sobre calles, techos y plazas
+    if (canSkipBld) {
+      var flyAng = Math.random() * Math.PI * 2;
+      var flyRad = 10 + Math.random() * 18;
+      var cxBase = (typeof pl !== 'undefined' && pl && _dist(a.homeX, a.homeZ, pl.x, pl.z) < 42) ? (a.homeX * 0.5 + pl.x * 0.5) : a.homeX;
+      var czBase = (typeof pl !== 'undefined' && pl && _dist(a.homeX, a.homeZ, pl.x, pl.z) < 42) ? (a.homeZ * 0.5 + pl.z * 0.5) : a.homeZ;
+      a.tx = _clamp(cxBase + Math.cos(flyAng) * flyRad, -34, 96);
+      a.tz = _clamp(czBase + Math.sin(flyAng) * flyRad, -102, 32);
+      return;
+    }
     if (Array.isArray(a.pts) && a.pts.length > 1) {
       for (var tries = 0; tries < a.pts.length; tries++) {
         a.ptIdx = (a.ptIdx + 1) % a.pts.length;
@@ -1504,10 +1514,10 @@ var ANIMALIA = (function () {
               a.tx = _clamp(a.x + (fdx / flen) * 7.5, -34, 96);
               a.tz = _clamp(a.z + (fdz / flen) * 7.5, -102, 32);
               if (sp.canFly) a.yOff = Math.max(a.yOff || 0, 2.2);
-            } else if (sp.canFly && !raining && Math.random() < 0.52) {
-              // Las aves despegan y vuelan libremente por el cielo / calles
+            } else if (sp.canFly && !raining && Math.random() < 0.72) {
+              // Las aves despegan y vuelan libremente por el cielo, calles y plazas
               a.state = 'fly';
-              a.stateTimer = 4.5 + Math.random() * 5.0;
+              a.stateTimer = 5.5 + Math.random() * 6.0;
               _pickNextTarget(a, sp);
             } else if (raining && !a.inFloor && a.species !== 'cangrejo') {
               a.state = 'shelter';
@@ -2024,17 +2034,30 @@ var ANIMALIA = (function () {
     var ol = typeof OL !== 'undefined' ? OL : '#2b1d14';
     ctx.save();
     ctx.translate(x, y);
-    ctx.fillStyle = '#5c3a1e';
+    // Sombra en el pavimento para alto contraste
+    ctx.fillStyle = 'rgba(0,0,0,0.34)';
+    ctx.beginPath(); ctx.ellipse(0, 0.02 * s, 0.36 * s, 0.14 * s, 0, 0, Math.PI * 2); ctx.fill();
+    // Espiral 3D marrón bien visible con brillo
     ctx.strokeStyle = ol;
-    ctx.lineWidth = Math.max(1, s * 0.045);
-    ctx.beginPath(); ctx.ellipse(0, -0.05 * s, 0.20 * s, 0.09 * s, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.ellipse(0, -0.12 * s, 0.14 * s, 0.07 * s, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.arc(0, -0.18 * s, 0.06 * s, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.lineWidth = Math.max(1.2, s * 0.055);
+    ctx.fillStyle = '#7c4a1e';
+    ctx.beginPath(); ctx.ellipse(0, -0.06 * s, 0.30 * s, 0.13 * s, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#8b5422';
+    ctx.beginPath(); ctx.ellipse(0, -0.17 * s, 0.22 * s, 0.11 * s, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#a16207';
+    ctx.beginPath(); ctx.ellipse(0, -0.27 * s, 0.12 * s, 0.08 * s, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    // Onditas verdes de mal olor
+    ctx.strokeStyle = 'rgba(132,204,22,0.75)';
+    ctx.lineWidth = Math.max(1, s * 0.03);
+    for (var wi = -1; wi <= 1; wi += 2) {
+      var wx = wi * 0.11 * s, wy = -0.34 * s - ((now * 1.4 + (wi > 0 ? 0.5 : 0)) % 1) * 0.24 * s;
+      ctx.beginPath(); ctx.moveTo(wx, wy + 0.12 * s); ctx.quadraticCurveTo(wx + wi * 0.06 * s, wy + 0.05 * s, wx, wy); ctx.stroke();
+    }
     // Mosquitas zumbando
     ctx.fillStyle = '#111827';
-    for (var fi = 0; fi < 2; fi++) {
-      var fa = now * 7 + fi * 3.1;
-      ctx.beginPath(); ctx.arc(Math.cos(fa) * 0.18 * s, -0.28 * s + Math.sin(fa * 1.4) * 0.06 * s, Math.max(1, s * 0.025), 0, Math.PI * 2); ctx.fill();
+    for (var fi = 0; fi < 3; fi++) {
+      var fa = now * 7.5 + fi * 2.1;
+      ctx.beginPath(); ctx.arc(Math.cos(fa) * 0.28 * s, -0.36 * s + Math.sin(fa * 1.5) * 0.09 * s, Math.max(1.2, s * 0.032), 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
   }
