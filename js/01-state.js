@@ -336,16 +336,18 @@ function activeHomeLocationId(){
   if(typeof inBld!=='undefined'&&inBld&&inBld.int&&['casa_barrio','apto_ciudad','lomas_home','ensanche_apto'].includes(inBld.int.id))return inBld.int.id;
   return '';
 }
-function placeBotellonAtHome(homeId){
+function placeBotellonAtHome(homeId,pos){
   ensureWaterState();
   const hid=homeId||activeHomeLocationId();
   if(!hid)return 'Entra a tu vivienda (cuarto, casa o apartamento) para colocar el botellón de agua.';
   const b=S.water.containers.botellon;
   const idx=S.inv.indexOf('botellon_agua');
   if(idx<0&&!b.owned)return 'No llevas un botellón de agua potable en tu inventario.';
-  if(b.placedAt===hid)return 'Ya tienes el botellón 3D instalado en esta vivienda.';
+  if(b.placedAt===hid&&!(pos&&Number.isFinite(pos.x)&&Number.isFinite(pos.z)))return 'Ya tienes el botellón 3D instalado en esta vivienda.';
   if(idx>=0)S.inv.splice(idx,1);
   b.owned=1;b.placedAt=hid;
+  if(pos&&Number.isFinite(pos.x)&&Number.isFinite(pos.z)){b.x=+pos.x.toFixed(2);b.z=+pos.z.toFixed(2)}
+  if(typeof HOME!=='undefined'&&typeof HOME.syncGroundHomeObjects==='function')HOME.syncGroundHomeObjects(hid);
   return `💧 Colocaste el Botellón de Agua 3D en tu vivienda (${b.level.toFixed(1)}/${b.capacity} L disponibles).`;
 }
 function pickUpBotellonFromHome(homeId){
@@ -357,7 +359,9 @@ function pickUpBotellonFromHome(homeId){
     const err=addItem('botellon_agua');
     if(err)return err;
   }
-  b.placedAt='';
+  const prevHid=b.placedAt;
+  b.placedAt='';delete b.x;delete b.z;
+  if(typeof HOME!=='undefined'&&typeof HOME.syncGroundHomeObjects==='function')HOME.syncGroundHomeObjects(prevHid);
   return `📦 Recogiste el Botellón de Agua (${b.level.toFixed(1)}/${b.capacity} L). Puedes llevarlo a un colmado para recargarlo.`;
 }
 function drinkHomeBotellon(homeId){
@@ -396,15 +400,17 @@ function refillGasTank(){
   S.m-=cost;t.level=t.capacity;
   return `🔥 Tanque de Gas GLP recargado al 100% (-$${cost}). Listo para instalar en tu estufa.`;
 }
-function placeGasTankAtHome(homeId){
+function placeGasTankAtHome(homeId,pos){
   ensureGasState();
   const hid=homeId||activeHomeLocationId();
   if(!hid)return 'Entra a tu vivienda para conectar el Tanque de Gas GLP a tu estufa.';
   const t=S.gas.tank,idx=S.inv.indexOf('tanque_gas');
   if(idx<0&&!t.owned)return 'No llevas un Tanque de Gas GLP en tu inventario.';
-  if(t.placedAt===hid)return 'Ya tienes el Tanque de Gas GLP conectado en esta vivienda.';
+  if(t.placedAt===hid&&!(pos&&Number.isFinite(pos.x)&&Number.isFinite(pos.z)))return 'Ya tienes el Tanque de Gas GLP conectado en esta vivienda.';
   if(idx>=0)S.inv.splice(idx,1);
   t.owned=1;t.placedAt=hid;
+  if(pos&&Number.isFinite(pos.x)&&Number.isFinite(pos.z)){t.x=+pos.x.toFixed(2);t.z=+pos.z.toFixed(2)}
+  if(typeof HOME!=='undefined'&&typeof HOME.syncGroundHomeObjects==='function')HOME.syncGroundHomeObjects(hid);
   return `🔥 Conectaste el Tanque de Gas GLP 3D en tu vivienda (${Math.round(t.level)}% de gas). Tu estufa funciona incluso en apagones.`;
 }
 function pickUpGasTankFromHome(homeId){
@@ -416,7 +422,9 @@ function pickUpGasTankFromHome(homeId){
     const err=addItem('tanque_gas');
     if(err)return err;
   }
-  t.placedAt='';
+  const prevHid=t.placedAt;
+  t.placedAt='';delete t.x;delete t.z;
+  if(typeof HOME!=='undefined'&&typeof HOME.syncGroundHomeObjects==='function')HOME.syncGroundHomeObjects(prevHid);
   return `📦 Desconectaste y recogiste tu Tanque de Gas GLP (${Math.round(t.level)}%). Llévalo a una Planta de Gas para recargarlo.`;
 }
 function consumeHomeGas(homeId,amount){

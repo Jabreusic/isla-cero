@@ -1090,11 +1090,15 @@ const PHYS={
         ST.push(stObj);
       });
     }
+    if(typeof HOME!=='undefined'&&typeof HOME.syncGroundHomeObjects==='function'){
+      HOME.syncGroundHomeObjects('casa_barrio');
+    }
     if(typeof FLOORS!=='undefined'&&ph.homeDecor){
       ['cuarto_p2','casa_barrio','apto_ciudad'].forEach(fid=>{
         const fl=FLOORS[fid],dc=ph.homeDecor[fid];
         if(!fl||!dc)return;
         if(dc.wc)fl.wc=dc.wc;
+        if(dc.fl)fl.fl=dc.fl;
         fl.st=fl.st.filter(s=>!s.customDecor);
         (dc.placed||[]).forEach(item=>{
           if(item.inFloor!==fid)return;
@@ -1121,32 +1125,64 @@ const PHYS={
     return {ok:true,msg:'🎨 Estilo de tu hogar actualizado y guardado.'};
   },
 
-  getOwnedDecorables(){
+  getOwnedDecorables(propId){
     const list=[];
     const catMap={
-      smart_tv:{n:'📺 Smart TV 4K',k:'desk',c:'#0f172a',w:1.3,d:0.5,h:1.1},
-      abanico_pedestal:{n:'🌀 Abanico Pedestal',k:'table',c:'#38bdf8',w:0.7,d:0.7,h:1.25},
-      aire_acondicionado:{n:'❄️ Aire Acondicionado',k:'fridge',c:'#e2e8f0',w:1.1,d:0.5,h:0.8},
-      microondas:{n:'🍲 Horno Microondas',k:'table',c:'#94a3b8',w:0.8,d:0.6,h:0.65},
-      sofa_sala:{n:'🛋️ Sofá Modular',k:'sofa',c:'#ea580c',w:2.0,d:0.95,h:0.65},
-      escritorio:{n:'🖥️ Escritorio Home Office',k:'desk',c:'#78350f',w:1.5,d:0.85,h:0.85},
-      licuadora:{n:'🥤 Licuadora',k:'table',c:'#14b8a6',w:0.55,d:0.55,h:0.6},
-      freidora_aire:{n:'🍟 Freidora de Aire',k:'table',c:'#334155',w:0.65,d:0.65,h:0.65}
+      smart_tv:{n:'📺 Smart TV 4K',k:'tv',c:'#0f172a',w:1.15,d:0.45,h:1.05},
+      abanico_pedestal:{n:'🌀 Abanico Pedestal',k:'fan',c:'#38bdf8',w:0.65,d:0.65,h:1.35},
+      aire_acondicionado:{n:'❄️ Aire Acondicionado',k:'ac_unit',c:'#e2e8f0',w:1.0,d:0.42,h:1.65},
+      microondas:{n:'🍲 Horno Microondas',k:'stove',c:'#94a3b8',w:0.62,d:0.48,h:0.82},
+      sofa_sala:{n:'🛋️ Sofá Modular',k:'sofa',c:'#ea580c',w:1.9,d:0.9,h:0.55},
+      escritorio:{n:'🖥️ Escritorio Home Office',k:'desk',c:'#78350f',w:1.35,d:0.75,h:0.88},
+      licuadora:{n:'🥤 Licuadora',k:'counter',c:'#14b8a6',w:0.48,d:0.45,h:0.82},
+      freidora_aire:{n:'🍟 Freidora de Aire',k:'stove',c:'#334155',w:0.52,d:0.48,h:0.82}
     };
     const seen=new Set();
-    if(S.appliances)Object.keys(S.appliances).forEach(k=>{if(S.appliances[k]&&catMap[k]&&!seen.has(k)){seen.add(k);list.push(Object.assign({id:k},catMap[k]))}});
-    if(S.homeSys&&Array.isArray(S.homeSys.storage))S.homeSys.storage.forEach(s=>{if(s&&catMap[s.id]&&!seen.has(s.id)){seen.add(s.id);list.push(Object.assign({id:s.id},catMap[s.id]))}});
-    if(S.homeSys&&S.homeSys.props&&S.homeSys.props.casa_barrio&&Array.isArray(S.homeSys.props.casa_barrio.appliances)){
-      S.homeSys.props.casa_barrio.appliances.forEach(a=>{if(a&&catMap[a.id]&&!seen.has(a.id)){seen.add(a.id);list.push(Object.assign({id:a.id},catMap[a.id]))}});
+    // 1. Botellón y Tanque de Gas en mochila listos para colocar en 3D
+    if(Array.isArray(S.inv)&&S.inv.includes('botellon_agua')){
+      seen.add('botellon_agua');
+      list.push({id:'botellon_agua',n:'💧 Botellón de Agua 3D (de mochila)',k:'water_jug',c:'#38bdf8',w:.55,d:.55,h:1.34,fromInv:1});
+    }
+    if(Array.isArray(S.inv)&&S.inv.includes('tanque_gas')){
+      seen.add('tanque_gas');
+      list.push({id:'tanque_gas',n:'🔥 Tanque de Gas GLP 3D (de mochila)',k:'gas_cylinder',c:'#ea580c',w:.52,d:.52,h:1.06,fromInv:1});
+    }
+    // 2. Artículos pendientes en el almacén de Mi Vivienda (S.homeSys.storage)
+    if(S.homeSys&&Array.isArray(S.homeSys.storage)){
+      S.homeSys.storage.forEach((s,idx)=>{
+        if(!s)return;
+        if(propId&&s.propId&&s.propId!==propId)return;
+        const itemId=s.itemId||s.id;
+        if(!itemId)return;
+        const hCat=typeof HOME_CATALOG!=='undefined'&&HOME_CATALOG[itemId];
+        const vis=typeof HOME!=='undefined'&&typeof HOME.itemVisualMeta==='function'?HOME.itemVisualMeta(itemId):null;
+        const fallback=catMap[itemId];
+        const meta=hCat&&vis?{n:hCat.n,k:vis.k,c:vis.c,w:vis.w,d:vis.d,h:vis.h}:fallback||{n:itemId,k:'table',c:'#38bdf8',w:1.0,d:0.75,h:0.9};
+        list.push(Object.assign({id:itemId,storageIdx:idx},meta));
+        seen.add(itemId);
+      });
+    }
+    // 3. Electrodomésticos heredados (S.appliances) que aún no estén en la lista
+    if(S.appliances){
+      const legToHome={ventilador:'abanico_pedestal',ac:'aire_acondicionado',tv:'smart_tv',microondas:'microondas',licuadora:'licuadora',freidora_aire:'freidora_aire'};
+      Object.keys(S.appliances).forEach(k=>{
+        if(!S.appliances[k])return;
+        const mapped=catMap[k]?k:legToHome[k];
+        if(mapped&&catMap[mapped]&&!seen.has(mapped)){
+          seen.add(mapped);
+          list.push(Object.assign({id:mapped},catMap[mapped]));
+        }
+      });
     }
     return list;
   },
 
-  startDecorPlace(propId,itemId,itemName,color,k,w,d,h){
+  startDecorPlace(propId,itemId,itemName,color,k,w,d,h,extra){
     closeDlg();
-    this.decorMode={active:true,propId:propId||'casa_barrio',itemId,itemName:itemName||itemId,color:color||'#38bdf8',k:k||'table',w:w||1.1,d:d||0.8,h:h||0.95,rot:0};
+    const meta=extra||{};
+    this.decorMode={active:true,propId:propId||'casa_barrio',itemId,itemName:itemName||itemId,color:color||'#38bdf8',k:k||'table',w:w||1.1,d:d||0.8,h:h||0.95,rot:0,storageIdx:meta.storageIdx,fromInv:!!meta.fromInv,homePlacedUid:meta.homePlacedUid||'',bizId:meta.bizId||'',bizEqId:meta.bizEqId||'',ignoreUid:meta.ignoreUid||''};
     this.wakeHud(12);
-    toast(`📐 Modo Decoración 3D: muévete donde quieras poner ${this.decorMode.itemName}, pulsa Acción/E para colocar (R rotar · Esc cancelar).`);
+    toast(`📐 Modo Colocación 3D: muévete donde quieras poner ${this.decorMode.itemName}, pulsa Acción/E para instalar (R rotar · Esc cancelar).`);
     return {ok:true};
   },
 
@@ -1165,23 +1201,24 @@ const PHYS={
   previewDecorPos(){
     const px=pl.x+(pl.fx||1)*1.15,pz=pl.z+(pl.fm==='b'?-0.8:pl.fm==='f'?0.8:0);
     const mw=this.decorMode.w||1.1,md=this.decorMode.d||0.8;
-    if(typeof upFloor!=='undefined'&&upFloor&&['cuarto_p2','casa_barrio','apto_ciudad'].includes(upFloor.id)){
+    const ignoreUid=this.decorMode.ignoreUid||'';
+    const isSelf=s=>!!(ignoreUid&&(s.placedUid===ignoreUid||s.decorUid===ignoreUid));
+    if(typeof upFloor!=='undefined'&&upFloor&&['cuarto_p2','casa_barrio','apto_ciudad','casa_extra','casa_bano'].includes(upFloor.id)){
       const hw=upFloor.w/2,hd=upFloor.d/2;
       const inB=(px-mw/2>-hw+0.35)&&(px+mw/2<hw-0.35)&&(pz-md/2>-hd+0.35)&&(pz+md/2<hd-0.55);
-      const hit=(upFloor.st||[]).some(s=>Math.abs(px-s.x)<(mw+s.w)*0.52&&Math.abs(pz-s.z)<(md+s.d)*0.52);
+      const allObjs=(upFloor.st||[]).concat(typeof HOME!=='undefined'?HOME.floorObjects(upFloor.id):[]);
+      const hit=allObjs.some(s=>s.sol&&!isSelf(s)&&Math.abs(px-s.x)<(mw+(s.w||1))*0.48&&Math.abs(pz-s.z)<(md+(s.d||1))*0.48);
       const blkDoor=Math.abs(px)<1.4&&pz>hd-1.8;
       return {x:+px.toFixed(2),z:+pz.toFixed(2),inFloor:upFloor.id,valid:inB&&!hit&&!blkDoor,reason:!inB?'Fuera de los límites del cuarto':hit?'Choca con otro mueble':blkDoor?'No bloquees la salida':''};
     }
-    const hb=typeof B!=='undefined'?B.find(b=>b.int&&b.int.id==='casa_barrio'):null;
-    if(!hb)return {x:px,z:pz,valid:false,reason:'Debes estar dentro de tu vivienda'};
-    if(typeof WSD!=='undefined'&&WSD.INT&&WSD.INT.interiors['int_casa_barrio']){
-      const lx=+(px-hb.x).toFixed(2),lz=+(pz-hb.z).toFixed(2);
-      const val=WSD.INT.validateObjectPlacement('int_casa_barrio',{x:lx,z:lz,w:mw,d:md,h:this.decorMode.h||0.95,interactDist:0.55});
-      return {x:+px.toFixed(2),z:+pz.toFixed(2),lx,lz,valid:val.ok,reason:val.ok?'':val.reason};
-    }
-    const inBounds=(px>hb.x-hb.w/2+0.7)&&(px<hb.x+hb.w/2-0.7)&&(pz>hb.z-hb.d/2+0.7)&&(pz<hb.z+hb.d/2-0.7);
-    const blocksDoor=(Math.abs(px-hb.x)<1.35&&pz>hb.z+hb.d/2-1.5);
-    return {x:+px.toFixed(2),z:+pz.toFixed(2),valid:inBounds&&!blocksDoor,reason:!inBounds?'Debes estar dentro de tu casa':blocksDoor?'No bloquees la puerta de entrada':''};
+    const targetBld=typeof B!=='undefined'?(this.decorMode.bizId
+      ?B.find(b=>b&&b.int&&(b.businessId===this.decorMode.bizId||b.int.id===this.decorMode.propId))
+      :B.find(b=>b&&b.int&&b.int.id===(this.decorMode.propId||'casa_barrio'))||B.find(b=>b&&b.int&&b.int.id==='casa_barrio')):null;
+    if(!targetBld)return {x:px,z:pz,valid:false,reason:'Debes estar dentro del local o vivienda'};
+    const inBounds=(px-mw/2>targetBld.x-targetBld.w/2+0.35)&&(px+mw/2<targetBld.x+targetBld.w/2-0.35)&&(pz-md/2>targetBld.z-targetBld.d/2+0.35)&&(pz+md/2<targetBld.z+targetBld.d/2-0.45);
+    const blocksDoor=(Math.abs(px-targetBld.x)<1.25&&pz>targetBld.z+targetBld.d/2-1.45);
+    const hit=(targetBld.int&&Array.isArray(targetBld.int.st)?targetBld.int.st:[]).some(s=>s.sol&&!isSelf(s)&&Math.abs(px-s.x)<(mw+(s.w||1))*0.46&&Math.abs(pz-s.z)<(md+(s.d||1))*0.46);
+    return {x:+px.toFixed(2),z:+pz.toFixed(2),lx:+(px-targetBld.x).toFixed(2),lz:+(pz-targetBld.z).toFixed(2),valid:inBounds&&!blocksDoor&&!hit,reason:!inBounds?'Fuera de los límites interiores':blocksDoor?'No bloquees la puerta de entrada':hit?'Choca con otro mueble':''};
   },
 
   confirmDecorPlace(){
@@ -1189,14 +1226,53 @@ const PHYS={
     const pv=this.previewDecorPos();
     if(!pv.valid)return {ok:false,msg:`❌ Posición inválida: ${pv.reason}.`};
     const ph=this.ensure();
-    ph.homeDecor=ph.homeDecor||{};
     const pid=pv.inFloor||this.decorMode.propId||'casa_barrio';
+    const rot=this.decorMode.rot||0;
+    // 1. Mover libremente un equipo ya instalado en un negocio
+    if(this.decorMode.bizId&&this.decorMode.bizEqId&&typeof BIZ_ECO!=='undefined'&&typeof BIZ_ECO.setEquipmentWorldPos==='function'){
+      const res=BIZ_ECO.setEquipmentWorldPos(this.decorMode.bizId,this.decorMode.bizEqId,pv.x,pv.z,rot);
+      this.decorMode.active=false;
+      if(typeof anm==='function')anm(pl,'hammer',1.2);
+      if(typeof AUDIO!=='undefined')AUDIO.play('ui_buy');
+      return Object.assign({x:pv.x,z:pv.z},res);
+    }
+    // 2. Mover libremente un mueble/electrodoméstico ya instalado de HOME (pr.placed)
+    if(this.decorMode.homePlacedUid&&typeof HOME!=='undefined'&&typeof HOME.setPlacedWorldPos==='function'){
+      const res=HOME.setPlacedWorldPos(pid,this.decorMode.homePlacedUid,pv.x,pv.z,rot);
+      this.decorMode.active=false;
+      if(typeof anm==='function')anm(pl,'hammer',1.2);
+      if(typeof AUDIO!=='undefined')AUDIO.play('ui_buy');
+      return Object.assign({x:pv.x,z:pv.z},res);
+    }
+    // 3. Colocar o mover libremente el Botellón de Agua 3D
+    if(this.decorMode.itemId==='botellon_agua'&&typeof placeBotellonAtHome==='function'){
+      this.decorMode.active=false;
+      const msg=placeBotellonAtHome(pid,{x:pv.x,z:pv.z});
+      this.syncHomeBuilding();
+      if(typeof anm==='function')anm(pl,'use',1.0);
+      return {ok:true,x:pv.x,z:pv.z,msg};
+    }
+    // 4. Colocar o mover libremente el Tanque de Gas GLP 3D
+    if(this.decorMode.itemId==='tanque_gas'&&typeof placeGasTankAtHome==='function'){
+      this.decorMode.active=false;
+      const msg=placeGasTankAtHome(pid,{x:pv.x,z:pv.z});
+      this.syncHomeBuilding();
+      if(typeof anm==='function')anm(pl,'use',1.0);
+      return {ok:true,x:pv.x,z:pv.z,msg};
+    }
+    // 5. Instalar un objeto guardado en S.homeSys.storage directamente en pr.placed con su coordenada exacta
+    if(Number.isInteger(this.decorMode.storageIdx)&&typeof HOME!=='undefined'&&typeof HOME.placeStoredItemAtWorldPos==='function'&&S.homeSys&&Array.isArray(S.homeSys.storage)&&S.homeSys.storage[this.decorMode.storageIdx]){
+      const res=HOME.placeStoredItemAtWorldPos(this.decorMode.storageIdx,pid,pv.x,pv.z,rot);
+      if(res.ok){
+        this.decorMode.active=false;
+        if(typeof anm==='function')anm(pl,'hammer',1.2);
+        if(typeof AUDIO!=='undefined')AUDIO.play('ui_buy');
+        return Object.assign({x:pv.x,z:pv.z},res);
+      }
+    }
+    ph.homeDecor=ph.homeDecor||{};
     if(!ph.homeDecor[pid])ph.homeDecor[pid]={wc:'#fef3c7',fl:'wood',placed:[]};
     const uid=`dec_${ph.nextSeq++}`;
-    if(!pv.inFloor&&typeof WSD!=='undefined'&&WSD.INT&&WSD.INT.interiors['int_casa_barrio']&&typeof pv.lx==='number'){
-      const reg=WSD.INT.placeObject('int_casa_barrio',{id:uid,name:this.decorMode.itemName,category:this.decorMode.k||'mueble',x:pv.lx,z:pv.lz,w:this.decorMode.w||1.1,d:this.decorMode.d||0.8,h:this.decorMode.h||0.95,interactDist:0.55});
-      if(!reg.ok)return {ok:false,msg:`❌ Validación interior: ${reg.reason}`};
-    }
     ph.homeDecor[pid].placed.push({
       uid,itemId:this.decorMode.itemId,name:this.decorMode.itemName,inFloor:pv.inFloor||'',
       k:this.decorMode.k,c:this.decorMode.color,x:pv.x,z:pv.z,w:this.decorMode.w,d:this.decorMode.d,h:this.decorMode.h,on:1
@@ -1205,7 +1281,7 @@ const PHYS={
     this.syncHomeBuilding();
     if(typeof anm==='function')anm(pl,'hammer',1.2);
     if(typeof AUDIO!=='undefined')AUDIO.play('ui_buy');
-    return {ok:true,uid,x:pv.x,z:pv.z,msg:`✅ Colocaste ${this.decorMode.itemName} en (${pv.x}, ${pv.z}).`};
+    return {ok:true,uid,x:pv.x,z:pv.z,msg:`✅ Instalaste ${this.decorMode.itemName} en 3D en (${pv.x}, ${pv.z}).`};
   },
 
   removeDecorItem(propId,uid,silent){
@@ -1219,31 +1295,64 @@ const PHYS={
     return {ok:true,msg:silent?'':`📦 Guardaste ${rem.name} en tu almacenamiento.`};
   },
 
-  openHomeDesignDlg(propId){
+  openHomeDesignDlg(propId,tab='colocar',notice=''){
     const ph=this.ensure();
-    const pid=propId||'casa_barrio';
+    const pid=propId||(typeof HOME!=='undefined'?HOME.activePropId():'casa_barrio');
+    const curTab=tab||'colocar';
     const dec=(ph.homeDecor&&ph.homeDecor[pid])||{wc:'#fef3c7',fl:'wood',placed:[]};
-    const owned=this.getOwnedDecorables();
-    const html=`<div class="card"><h4><span>🎨 Diseño y Personalización del Hogar</span><span>${(dec.placed||[]).length} colocados</span></h4>`
-      +`<div style="font-size:11.5px">Pared: <b style="color:${dec.wc}">■</b> · Piso: <b>${esc(dec.fl)}</b><br>Objetos tuyos disponibles para posicionar: <b>${owned.length}</b></div></div>`;
+    const owned=this.getOwnedDecorables(pid);
     const quickCatalog=[
-      {id:'mesa_madera',n:'Mesa de Madera ($25)',p:25,k:'table',c:'#b45309',w:1.2,d:0.9,h:0.75},
-      {id:'sofa_sala',n:'Sofá Caribeño ($55)',p:55,k:'sofa',c:'#ea580c',w:1.9,d:0.9,h:0.55},
-      {id:'abanico_pie',n:'Abanico de Pie ($30)',p:30,k:'fan',c:'#e2e8f0',w:0.65,d:0.65,h:1.45},
-      {id:'tv_hogar',n:'Televisor LED ($65)',p:65,k:'tv',c:'#0f172a',w:1.1,d:0.45,h:0.85},
-      {id:'pecera_dec',n:'Pecera Decorativa ($40)',p:40,k:'betta_tank',c:'#0ea5e9',w:1.2,d:0.65,h:1.1}
+      {id:'mesa_madera',n:'Mesa de Madera',p:25,k:'table',c:'#b45309',w:1.2,d:0.9,h:0.75},
+      {id:'sofa_sala',n:'Sofá Caribeño',p:55,k:'sofa',c:'#ea580c',w:1.9,d:0.9,h:0.55},
+      {id:'abanico_pie',n:'Abanico de Pie',p:30,k:'fan',c:'#e2e8f0',w:0.65,d:0.65,h:1.45},
+      {id:'tv_hogar',n:'Televisor LED',p:65,k:'tv',c:'#0f172a',w:1.1,d:0.45,h:0.85},
+      {id:'pecera_dec',n:'Pecera Decorativa',p:40,k:'betta_tank',c:'#0ea5e9',w:1.2,d:0.65,h:1.1},
+      {id:'lampara_pie',n:'Lámpara de Pie LED',p:42,k:'lamp',c:'#fde68a',w:0.45,d:0.45,h:1.62}
     ];
-    const ops=[
-      ...owned.map(it=>[`📐 Posicionar en 3D: ${it.n}`,()=>{this.startDecorPlace(pid,it.id,it.n,it.c,it.k);return ''},'pri']),
-      ...quickCatalog.map(it=>[`🛋️ Comprar y Posicionar 3D: ${it.n}`,()=>{if(S.m<it.p)return `Necesitas $${it.p}.`;S.m-=it.p;this.startDecorPlace(pid,it.id,it.n.split(' (')[0],it.c,it.k,it.w,it.d,it.h);return ''}]),
-      ['🎨 Pared: Crema Cálido · Piso Madera',()=>this.setHomeTheme(pid,'#fef3c7','wood').msg],
-      ['🎨 Pared: Azul Costero · Piso Cerámica',()=>this.setHomeTheme(pid,'#dbeafe','tile').msg],
-      ['🎨 Pared: Blanco Moderno · Piso Mármol',()=>this.setHomeTheme(pid,'#f8fafc','marble').msg],
-      ['🎨 Pared: Terracota Caribe · Piso Madera',()=>this.setHomeTheme(pid,'#fed7aa','wood').msg],
-      ['🎨 Pared: Verde Salvia · Piso Cerámica',()=>this.setHomeTheme(pid,'#dcfce7','tile').msg],
-      ['📦 Comprar más muebles/electrodomésticos (CeroShop)',()=>{this.openOnlineShopApp();return ''}]
+    const themes=[
+      {lb:'Crema Cálido · Piso Madera',wc:'#fef3c7',fl:'wood',ic:'🪵'},
+      {lb:'Azul Costero · Piso Cerámica',wc:'#dbeafe',fl:'tile',ic:'🧱'},
+      {lb:'Blanco Moderno · Piso Mármol',wc:'#f8fafc',fl:'marble',ic:'🏛️'},
+      {lb:'Terracota Caribe · Piso Terracota',wc:'#fed7aa',fl:'terracotta',ic:'🌴'},
+      {lb:'Verde Salvia · Piso Cerámica',wc:'#dcfce7',fl:'tile',ic:'🌿'},
+      {lb:'Gris Urbano · Piso Concreto',wc:'#e2e8f0',fl:'concrete',ic:'🏢'},
+      {lb:'Blanco Clásico · Piso Ajedrez',wc:'#f1f5f9',fl:'check',ic:'♟️'}
     ];
-    show({n:'🎨 Personalizar y Amueblar Hogar',o:()=>ops},'Personaliza los colores/pisos de tu casa y posiciona en 3D cualquier mueble o electrodoméstico que hayas comprado.',html);
+    let listHtml='';
+    if(curTab==='colocar'){
+      listHtml=owned.length
+        ?owned.map((it,i)=>`<div class="store-entry"><button type="button" class="store-product" data-dec-place="${i}"><span class="store-icon" aria-hidden="true">📐</span><span class="store-copy"><strong>${esc(it.n)}</strong><small>Coloca este artículo físicamente en el espacio 3D (R rotar · E confirmar)</small></span><span class="store-price">Colocar 3D</span></button></div>`).join('')
+        :`<div class="store-notice">No tienes muebles pendientes en almacén o mochila. Compra en el Catálogo Rápido o en la Tienda Residencial.</div>`;
+    }else if(curTab==='temas'){
+      listHtml=themes.map((t,i)=>`<div class="store-entry"><button type="button" class="store-product${dec.wc===t.wc&&dec.fl===t.fl?' on':''}" data-dec-theme="${i}"><span class="store-icon" aria-hidden="true">${t.ic}</span><span class="store-copy"><strong>${esc(t.lb)}</strong><small>Piso ${esc(t.fl)} · Pared ${esc(t.wc)}</small></span><span class="store-price">${dec.wc===t.wc&&dec.fl===t.fl?'Activo':'Aplicar'}</span></button></div>`).join('');
+    }else{
+      listHtml=quickCatalog.map((it,i)=>`<div class="store-entry"><button type="button" class="store-product" data-dec-quick="${i}"><span class="store-icon" aria-hidden="true">🛋️</span><span class="store-copy"><strong>${esc(it.n)}</strong><small>Compra y entra directo al modo de posicionamiento 3D</small></span><span class="store-price">$${it.p}</span></button></div>`).join('')
+        +`<div class="store-entry"><button type="button" class="store-product" data-dec-homeshop><span class="store-icon" aria-hidden="true">🏬</span><span class="store-copy"><strong>Abrir Tienda Residencial Completa</strong><small>Inversor, botellón, clima, seguridad, limpieza y mobiliario</small></span><span class="store-price">Ver todo</span></button></div>`;
+    }
+    const html=`<div class="storefront"><div class="store-hero"><small>DISEÑO 3D DEL HOGAR · ${esc(pid)}</small><strong>Pisos, Paredes y Mobiliario 3D</strong><span>Posiciona cualquier artículo comprado en 3D y cambia el acabado de tu vivienda.</span><div class="store-balances"><b>💵 Efectivo: $${S.m}</b><b>📐 Listos: ${owned.length}</b><b>🏠 Colocados: ${(dec.placed||[]).length}</b><b>Piso: ${esc(dec.fl)}</b></div>${notice?`<div class="store-notice" role="status">${esc(notice)}</div>`:''}</div>`
+      +`<div class="store-tabs" role="tablist"><button type="button" role="tab" aria-selected="${curTab==='colocar'}" class="${curTab==='colocar'?'on':''}" data-dec-tab="colocar">📐 Colocar 3D (${owned.length})</button><button type="button" role="tab" aria-selected="${curTab==='temas'}" class="${curTab==='temas'?'on':''}" data-dec-tab="temas">🎨 Paredes y Pisos</button><button type="button" role="tab" aria-selected="${curTab==='rapido'}" class="${curTab==='rapido'?'on':''}" data-dec-tab="rapido">🛒 Catálogo Rápido</button></div>`
+      +`<div class="store-list">${listHtml}</div>`
+      +`<button type="button" class="store-back" data-dec-back>← Volver a Mi Vivienda</button></div>`;
+    show({n:'🎨 Personalizar y Amueblar Hogar 3D',modal:1,o:()=>[]},'Personaliza pisos y paredes y posiciona tus artículos en 3D.',html);
+    if(typeof document==='undefined')return;
+    document.querySelectorAll('#dv [data-dec-tab]').forEach(btn=>btn.addEventListener('click',()=>this.openHomeDesignDlg(pid,btn.dataset.decTab)));
+    document.querySelectorAll('#dv [data-dec-place]').forEach(btn=>btn.addEventListener('click',()=>{
+      const it=owned[Number(btn.dataset.decPlace)];if(!it)return;
+      this.startDecorPlace(pid,it.id,it.n,it.c,it.k,it.w,it.d,it.h,{storageIdx:it.storageIdx,fromInv:it.fromInv});
+    }));
+    document.querySelectorAll('#dv [data-dec-theme]').forEach(btn=>btn.addEventListener('click',()=>{
+      const th=themes[Number(btn.dataset.decTheme)];if(!th)return;
+      const r=this.setHomeTheme(pid,th.wc,th.fl);toast(r.msg);this.openHomeDesignDlg(pid,'temas',r.msg);
+    }));
+    document.querySelectorAll('#dv [data-dec-quick]').forEach(btn=>btn.addEventListener('click',()=>{
+      const it=quickCatalog[Number(btn.dataset.decQuick)];if(!it)return;
+      if(S.m<it.p){const msg=`Necesitas $${it.p} para comprar ${it.n}.`;toast(msg);this.openHomeDesignDlg(pid,'rapido',msg);return}
+      S.m-=it.p;this.startDecorPlace(pid,it.id,it.n,it.c,it.k,it.w,it.d,it.h);
+    }));
+    const hs=document.querySelector('#dv [data-dec-homeshop]');
+    if(hs)hs.addEventListener('click',()=>{if(typeof HOME!=='undefined')HOME.openShopDlg('clima',false,pid);else this.openOnlineShopApp()});
+    const back=document.querySelector('#dv [data-dec-back]');
+    if(back)back.addEventListener('click',()=>{if(typeof HOME!=='undefined')HOME.openMyHomeDlg(pid);else closeDlg()});
   },
 
   drawWorldOverlay(ctx){
@@ -1323,14 +1432,16 @@ const PHYS={
     return {ok:true,msg:`🅿️ Tu ${v.n} quedó estacionado y guardado en tu Garaje Privado (${slot.x}, ${slot.z}).`};
   },
 
-  openHomeGarageDlg(){
+  openHomeGarageDlg(notice=''){
     const owned=[['bici','🚲 Bicicleta (tuya)',1],['moto','🛵 Moto',!!S.moto],['car','🚗 Carro',!!S.car]].filter(x=>x[2]);
     const vUnits=S.vehWorld&&S.vehWorld.units?Object.values(S.vehWorld.units).filter(u=>u.owner==='Jugador'):[];
-    const html=`<div class="card"><h4><span>🅿️ Garaje Privado · Barrio Sur</span><span>${owned.length + vUnits.length} vehículo(s)</span></h4>`
-      +`<div style="font-size:11.5px;color:var(--mut)">Tus vehículos comprados conservan su última posición al guardar/cargar. Desde aquí puedes guardarlos o traerlos a la marquesina junto a tu casa.</div>`
-      +owned.map(([t,lb])=>{const v=typeof VH!=='undefined'?VH.find(x=>x.t===t):null;return `<div style="padding:3px 0;border-bottom:1px solid var(--bd)"><b>${lb}</b> — ${v?`Ubicación (${Math.round(v.x)}, ${Math.round(v.z)})`:'Guardado'}</div>`}).join('')+`</div>`;
-    const ops=owned.map(([t,lb])=>[`🅿️ Guardar / Traer al Garaje: ${lb}`,()=>{const r=this.parkOrSummonGarage(t);toast(r.msg);this.openHomeGarageDlg();return ''}]);
-    show({n:'🅿️ Garaje Privado de Tu Casa',o:()=>ops},'Estaciona y resguarda tus vehículos junto a tu casa en Barrio Sur.',html);
+    const html=`<div class="storefront"><div class="store-hero"><small>GARAJE PRIVADO · BARRIO SUR</small><strong>Marquesina de Tu Casa</strong><span>Estaciona o trae tus vehículos directamente frente a tu vivienda.</span><div class="store-balances"><b>🚘 Vehículos: ${owned.length + vUnits.length}</b></div>${notice?`<div class="store-notice" role="status">${esc(notice)}</div>`:''}</div>`
+      +`<div class="store-list">${owned.map(([t,lb])=>{const v=typeof VH!=='undefined'?VH.find(x=>x.t===t):null;return `<div class="store-entry"><button type="button" class="store-product" data-gar-veh="${t}"><span class="store-icon" aria-hidden="true">🅿️</span><span class="store-copy"><strong>${esc(lb)}</strong><small>${v?`Ubicación actual (${Math.round(v.x)}, ${Math.round(v.z)})`:'Guardado en marquesina'}</small></span><span class="store-price">Traer aquí</span></button></div>`}).join('')}</div></div>`;
+    show({n:'🅿️ Garaje Privado de Tu Casa',modal:1,o:()=>[]},'Estaciona y resguarda tus vehículos junto a tu casa en Barrio Sur.',html);
+    if(typeof document==='undefined')return;
+    document.querySelectorAll('#dv [data-gar-veh]').forEach(btn=>btn.addEventListener('click',()=>{
+      const r=this.parkOrSummonGarage(btn.dataset.garVeh);toast(r.msg);this.openHomeGarageDlg(r.msg);
+    }));
   },
 
   // =========================================================================

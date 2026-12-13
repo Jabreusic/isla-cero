@@ -353,14 +353,24 @@ function room(b,f,night){const x0=b.x-b.w/2,x1=b.x+b.w/2,z0=b.z-b.d/2,z1=Math.mi
 const b0=PJ(x0,0,z0),b1=PJ(x1,0,z0),b2=PJ(x1,h,z0),b3=PJ(x0,h,z0);if(!b0||!b1||!b2||!b3)return;
 const f0=PJ(x0,0,z1),f1=PJ(x1,0,z1),f2=PJ(x1,h,z1),f3=PJ(x0,h,z1),s0=F/(CZ0-z0);
 ctx.save();ctx.globalAlpha=clamp(b.open*1.35,0,1);ctx.strokeStyle=OL;ctx.lineWidth=Math.max(1.2,s0*.06);
-if(b.int.fl==='tile'){
-  const tile=.75;
+const flType=b.int.fl||'';
+if(flType==='tile'||flType==='marble'||flType==='check'||flType==='bath'||flType==='terracotta'||flType==='concrete'||flType==='wood'){
+  const tile=flType==='wood'?0.65:flType==='marble'?0.95:0.75;
+  const pal={
+    tile:['#dce5eb','#f8fafc','rgba(100,116,139,.45)'],
+    marble:['#e2e8f0','#f8fafc','rgba(148,163,184,.35)'],
+    check:['#1e293b','#f1f5f9','rgba(71,85,105,.55)'],
+    bath:['#bae6fd','#e0f2fe','rgba(56,189,248,.45)'],
+    terracotta:['#d97757','#e89878','rgba(154,52,18,.42)'],
+    concrete:['#94a3b8','#a8b3c2','rgba(71,85,105,.38)'],
+    wood:['#b8824d','#c9935c','rgba(120,53,15,.42)']
+  }[flType];
   for(let tx=x0;tx<x1-.01;tx+=tile)for(let tz=z0;tz<z1-.01;tz+=tile){
     const tx1=Math.min(tx+tile,x1),tz1=Math.min(tz+tile,z1),a=PJ(tx,.025,tz),c=PJ(tx1,.025,tz),d=PJ(tx1,.025,tz1),e=PJ(tx,.025,tz1);
     if(!a||!c||!d||!e)continue;
-    ctx.fillStyle=(Math.round(tx/tile)+Math.round(tz/tile))%2?'#dce5eb':'#f8fafc';
+    ctx.fillStyle=(flType==='wood'?(Math.round(tz/tile)%2):(Math.round(tx/tile)+Math.round(tz/tile))%2)?pal[0]:pal[1];
     ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(c[0],c[1]);ctx.lineTo(d[0],d[1]);ctx.lineTo(e[0],e[1]);ctx.closePath();ctx.fill();
-    ctx.strokeStyle='rgba(100,116,139,.55)';ctx.lineWidth=Math.max(.6,s0*.018);ctx.stroke();
+    ctx.strokeStyle=pal[2];ctx.lineWidth=Math.max(.6,s0*.018);ctx.stroke();
   }
   ctx.strokeStyle=OL;ctx.lineWidth=Math.max(1.2,s0*.06);
 }
@@ -456,8 +466,49 @@ function drawOpenAirCanopy(b,f,night){
   ctx.restore();
 }
 function furn(it){const p=PJ(it.x,0,it.z);if(!p)return;const s=F/(CZ0-it.z);if(typeof window.ISLA_MODEL_RENDER==='function'&&window.ISLA_MODEL_RENDER(`furniture:${it.k}`,{x:it.x,z:it.z},{x:it.w,y:it.h,z:it.d},{ax:'z',dir:1}))return;ctx.save();ctx.strokeStyle=OL;ctx.lineWidth=Math.max(1,s*.055);
-if(it.k!=='carlift'&&it.k!=='water_jug'&&it.k!=='gas_cylinder'&&it.k!=='glp_tank')box3(it.x,it.z,it.w,it.d,0,it.h,it.c,sh(it.c,1.18),sh(it.c,.78));
-if(it.k==='water_jug'){
+if(it.k!=='carlift'&&it.k!=='water_jug'&&it.k!=='gas_cylinder'&&it.k!=='glp_tank'&&it.k!=='inverter'&&it.k!=='camera'&&it.k!=='alarm'&&it.k!=='cleaning_station'&&it.k!=='lamp'&&it.k!=='extinguisher')box3(it.x,it.z,it.w,it.d,0,it.h,it.c,sh(it.c,1.18),sh(it.c,.78));
+if(it.k==='inverter'){
+  // Banco de baterías + unidad inversora 3D con indicador de carga y respaldo
+  box3(it.x,it.z,.68,.48,0,.46,'#1e293b','#334155','#0f172a'); // banco baterías
+  box3(it.x,it.z,.56,.40,.46,.56,'#0f766e','#14b8a6','#115e59'); // unidad inversora
+  const zf=it.z+.22,led=PJ(it.x+.12,.82,zf);
+  if(led){ctx.fillStyle=BLK?'#facc15':'#22c55e';ctx.beginPath();ctx.arc(led[0],led[1],Math.max(2.2,s*.07),0,7);ctx.fill()}
+  const lbl=PJ(it.x,1.22,it.z);if(lbl&&s>7){ctx.font=`800 ${Math.max(7,s*.22)}px system-ui`;ctx.textAlign='center';ctx.fillStyle='#5eead4';ctx.fillText('⚡ INV',lbl[0],lbl[1])}
+}
+else if(it.k==='camera'){
+  // Cámara CCTV 3D en poste/soporte con lente y LED rojo activo
+  box3(it.x,it.z,.10,.10,0,it.h-.35,'#475569','#64748b','#334155');
+  box3(it.x,it.z,.36,.28,it.h-.38,.26,'#1e293b','#334155','#0f172a');
+  const zf=it.z+.16,lens=PJ(it.x,it.h-.25,zf),rec=PJ(it.x+.11,it.h-.18,zf);
+  if(lens){ctx.fillStyle='#020617';ctx.beginPath();ctx.arc(lens[0],lens[1],Math.max(2.5,s*.09),0,7);ctx.fill();ctx.strokeStyle='#38bdf8';ctx.stroke()}
+  if(rec&&Math.floor(tm*2)%2===0){ctx.fillStyle='#ef4444';ctx.beginPath();ctx.arc(rec[0],rec[1],Math.max(1.8,s*.05),0,7);ctx.fill()}
+}
+else if(it.k==='alarm'){
+  // Panel de alarma / seguridad 3D con sirena superior
+  box3(it.x,it.z,.38,.22,.75,.62,'#e2e8f0','#f8fafc','#cbd5e1');
+  box3(it.x,it.z,.22,.22,1.38,.20,'#dc2626','#ef4444','#991b1b');
+  const zf=it.z+.13,ld=PJ(it.x,1.12,zf);
+  if(ld){ctx.fillStyle='#22c55e';ctx.beginPath();ctx.arc(ld[0],ld[1],Math.max(2,s*.06),0,7);ctx.fill()}
+}
+else if(it.k==='cleaning_station'){
+  // Estación de limpieza 3D: balde, trapeador y dispensador desinfectante
+  box3(it.x-.12,it.z,.38,.36,0,.46,'#0284c7','#38bdf8','#0369a1'); // balde
+  box3(it.x+.16,it.z,.08,.08,0,1.22,'#d97706','#f59e0b','#b45309'); // palo trapeador
+  box3(it.x+.16,it.z,.24,.24,0,.16,'#e2e8f0','#f8fafc','#cbd5e1'); // cabezal
+  const lbl=PJ(it.x,1.36,it.z);if(lbl&&s>7){ctx.font=`800 ${Math.max(7,s*.2)}px system-ui`;ctx.textAlign='center';ctx.fillStyle='#7dd3fc';ctx.fillText('🧹',lbl[0],lbl[1])}
+}
+else if(it.k==='lamp'){
+  // Lámpara LED de pie 3D con pantalla iluminada
+  box3(it.x,it.z,.34,.34,0,.08,'#334155','#475569','#1e293b');
+  box3(it.x,it.z,.08,.08,.08,1.25,'#64748b','#94a3b8','#475569');
+  box3(it.x,it.z,.42,.42,1.30,.34,BLK?'#475569':'#fef08a',BLK?'#64748b':'#fef9c3',BLK?'#334155':'#eab308');
+}
+else if(it.k==='extinguisher'){
+  // Extintor rojo comercial 3D
+  box3(it.x,it.z,.28,.28,0,.78,'#dc2626','#ef4444','#991b1b');
+  box3(it.x,it.z,.16,.16,.78,.14,'#1e293b','#334155','#0f172a');
+}
+else if(it.k==='water_jug'){
   // Botellón de agua potable 3D sobre dispensador con nivel de agua dinámico
   const lvl=typeof S!=='undefined'&&S.water&&S.water.containers&&S.water.containers.botellon?clamp((S.water.containers.botellon.level||0)/(S.water.containers.botellon.capacity||18.9),0,1):0.85;
   box3(it.x,it.z,.48,.48,0,.58,'#f1f5f9','#ffffff','#cbd5e1'); // base dispensador
@@ -593,9 +644,11 @@ let cx=draw.cx,cz0=draw.cz+D;
 const conversationCamera=applyDeepConversationCamera(cx,cz0);cx=conversationCamera[0];cz0=conversationCamera[1];CX=cx;CZ0=cz0;
 const bg=ctx.createLinearGradient(0,0,0,SH);bg.addColorStop(0,'#171b26');bg.addColorStop(1,'#0b0e16');ctx.fillStyle=bg;ctx.fillRect(0,0,SW,SH);
 ctx.save();ctx.strokeStyle=OL;ctx.lineWidth=1.5;
-// Piso 3D por cuarto / zona
+// Piso 3D por cuarto / zona (respeta tema personalizado fl.fl si el jugador lo cambió)
+const flFloorTint={wood:'#b8824d',tile:'#dbe5ec',marble:'#e2e8f0',check:'#cbd5e1',terracotta:'#d98664',concrete:'#94a3b8'}[fl.fl||''];
 for(const zn of fl.zones){const x0=zn.x,x1=zn.x+zn.w,z0=zn.z,z1=zn.z+zn.d;
-  quad(PJ(x0,0,z1),PJ(x1,0,z1),PJ(x1,0,z0),PJ(x0,0,z0),zn.c);
+  const zCol=(flFloorTint&&!/baño/i.test(zn.lb||''))?flFloorTint:zn.c;
+  quad(PJ(x0,0,z1),PJ(x1,0,z1),PJ(x1,0,z0),PJ(x0,0,z0),zCol);
   const cp=PJ(x0+zn.w/2,.05,z1-.55);if(cp){ctx.font='800 9px system-ui';ctx.textAlign='center';ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillText(zn.lb,cp[0],cp[1])}}
 // Paredes exteriores del diorama (fondo + laterales)
 const z0=-hd,z1=Math.min(hd,CZ0-.75),b0=PJ(-hw,0,z0),b1=PJ(hw,0,z0),b2=PJ(hw,h,z0),b3=PJ(-hw,h,z0);

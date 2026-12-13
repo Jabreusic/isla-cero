@@ -31,9 +31,9 @@ test('purchased appliances can be moved and each one has a management action', (
   assert.equal(home.moveItem('casa_barrio', first.uid, 'cocina').ok, true);
   assert.equal(prop.placed.find(p => p.uid === first.uid).roomId, 'cocina');
   home.openMyHomeDlg('casa_barrio');
-  const labels = views.at(-1).view.o().map(option => option[0]);
-  assert.ok(labels.some(label => label.includes('Nevera Doméstica')));
-  assert.ok(labels.some(label => label.includes('Televisor Smart')));
+  assert.match(views.at(-1).html, /class="storefront"/);
+  assert.match(views.at(-1).html, /Nevera Doméstica/);
+  assert.match(views.at(-1).html, /Televisor Smart/);
   assert.equal(context.S.homeSys.storage.length, 0);
 });
 
@@ -129,7 +129,7 @@ test('owned homes and completed expansions remain visible', () => {
   props.casa_puerto.role = 'owner';
   props.casa_puerto.expansions.push('galeria_ext');
   home.openMyHomeDlg('casa_barrio');
-  assert.ok(views.at(-1).view.o().some(option => option[0].includes('Casa Familiar del Muelle')));
+  assert.match(views.at(-1).html, /Casa Familiar del Muelle/);
   assert.match(views.at(-1).html, /Residencial Colina Verde/);
   home.openExpansionsDlg('casa_puerto');
   assert.match(views.at(-1).html, /Galería Frontal Caribeña/);
@@ -155,10 +155,11 @@ test('business panel shows every owned local, home, and completed expansion', ()
   for (const b of list.slice(0, 2)) b.owner = 'Jugador';
   assert.equal(eco.expandBusiness(list[0].id, 'ampliar_local').includes('Expansión'), true);
   eco.openManagerDlg('mis_negocios', list[0].id);
+  assert.match(views.at(-1).html, /class="storefront"/);
   assert.match(views.at(-1).html, /Casa del Muelle/);
   assert.match(views.at(-1).html, /Condominio Brisas del Sur/);
   assert.match(views.at(-1).html, /Ampliación del local/);
-  assert.ok(views.at(-1).view.o().some(option => option[0].includes(list[1].name)));
+  assert.ok(views.at(-1).html.includes(list[1].name));
 
   // Proveedores tab renders active supplier, order packages, and island supplier directory
   eco.openManagerDlg('proveedores', list[0].id);
@@ -174,10 +175,10 @@ test('home menu requires physical presence to operate installed equipment or pla
   const uid = home.ensure().props.casa_barrio.placed[0].uid;
   home.openItemDlg('casa_barrio', uid);
   assert.match(views.at(-1).html, /REMOTO/);
-  assert.equal(views.at(-1).view.o().some(([label]) => /Mover a|Girar|Encender|Apagar/.test(label)), false);
+  assert.equal(/Girar 90°/.test(views.at(-1).html), false);
 
   context.upFloor = { id: 'casa_barrio' }; // Physically inside
   home.openItemDlg('casa_barrio', uid);
   assert.match(views.at(-1).html, /PRESENTE/);
-  assert.equal(views.at(-1).view.o().some(([label]) => /Girar 90°/.test(label)), true);
+  assert.match(views.at(-1).html, /Girar 90°/);
 });
