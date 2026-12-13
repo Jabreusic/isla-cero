@@ -6,13 +6,80 @@ var NPC_SOCIAL={
 
   ensure(){
     if(!S.npcSocial||typeof S.npcSocial!=='object'){
-      S.npcSocial={lastRequestDay:0,lastRequestAt:0,requestCooldown:{},requests:[],lastBarterAt:0,barters:[]};
+      S.npcSocial={lastRequestDay:0,lastRequestAt:0,requestCooldown:{},requests:[],playerLoans:[],lastBarterAt:0,barters:[]};
     }
     const state=S.npcSocial;
     state.requestCooldown=state.requestCooldown||{};
     state.requests=Array.isArray(state.requests)?state.requests:[];
+    state.playerLoans=Array.isArray(state.playerLoans)?state.playerLoans:[];
     state.barters=Array.isArray(state.barters)?state.barters:[];
     return state;
+  },
+
+  activeLoanWith(npcName){
+    const state=this.ensure();
+    return state.playerLoans.find(l=>l&&l.npc===npcName&&(l.status==='active'||l.status==='overdue')&&(l.remaining||0)>0)||null;
+  },
+
+  requestLoanFromNpc(npc,requestedAmount){
+    if(!npc||!npc.L||npc.t==='dog'||npc.t==='kid')return 'No puedes pedirle dinero prestado.';
+    if(typeof isEnemy==='function'&&isEnemy(npc.n))return `${npc.n} no te prestará dinero mientras estén enemistados.`;
+    const rel=typeof R==='function'?R(npc.n):0;
+    if(rel<18)return `${npc.n}: «Aún no tenemos suficiente confianza para prestarte dinero (necesitas relación ≥ 18).»`;
+    const state=this.ensure();
+    const existing=this.activeLoanWith(npc.n);
+    if(existing)return `${npc.n}: «Todavía me debes $${existing.remaining} del préstamo anterior (vence día ${existing.dueDay}).»`;
+    const overdueOther=state.playerLoans.find(l=>l&&l.status==='overdue'&&(l.remaining||0)>0);
+    if(overdueOther)return `${npc.n}: «Me enteré que aún le debes a ${overdueOther.npc}. Págale primero y luego hablamos.»`;
+    const available=Math.max(0,Math.floor((Number(npc.L.m)||0)-10));
+    const maxByRel=rel>=45?60:rel>=30?35:20;
+    const cap=Math.min(maxByRel,available);
+    const amount=requestedAmount?Math.min(Math.floor(requestedAmount),cap):cap;
+    if(amount<5)return `${npc.n}: «Me gustaría ayudarte, pero ahora mismo apenas tengo para mis propios gastos.»`;
+    npc.L.m=Math.max(0,(Number(npc.L.m)||0)-amount);
+    S.m=(Number(S.m)||0)+amount;
+    const dueDay=(S.d||1)+4;
+    state.playerLoans.unshift({npc:npc.n,amount,remaining:amount,day:S.d||1,dueDay,status:'active',warnedDay:0});
+    state.playerLoans=state.playerLoans.slice(0,30);
+    if(typeof LIFE!=='undefined'&&LIFE.onPlayerAction)LIFE.onPlayerAction('loan_from_npc',npc.n,`Le pediste $${amount} prestados a ${npc.n}.`);
+    if(typeof save==='function')save();
+    return `${npc.n} te presta $${amount} sin intereses: «Devuélvemelo antes del día ${dueDay}, mano.»`;
+  },
+
+  repayNpcLoan(npc){
+    if(!npc||!npc.n)return 'No se encontró al vecino.';
+    const loan=this.activeLoanWith(npc.n);
+    if(!loan)return `No tienes ningún préstamo pendiente con ${npc.n}.`;
+    const pay=Math.min(Math.floor(Number(S.m)||0),loan.remaining);
+    if(pay<=0)return `No tienes efectivo para abonar a ${npc.n} (debes $${loan.remaining}).`;
+    S.m=Math.max(0,(Number(S.m)||0)-pay);
+    if(npc.L)npc.L.m=(Number(npc.L.m)||0)+pay;
+    loan.remaining=Math.max(0,loan.remaining-pay);
+    if(loan.remaining<=0){
+      const onTime=(S.d||1)<=loan.dueDay;
+      loan.status='repaid';
+      loan.repaidDay=S.d||1;
+      if(typeof addR==='function')addR(npc.n,onTime?6:2);
+      if(typeof H==='function')H('g',onTime?2:1);
+      if(typeof save==='function')save();
+      return onTime?`¡Préstamo saldado! ${npc.n} sonríe: «Así da gusto prestar, gracias por cumplir a tiempo.» (+Confianza)`:`Saldaste tu deuda de $${pay} con ${npc.n}. «Más vale tarde que nunca.»`;
+    }
+    if(typeof save==='function')save();
+    return `Abonaste $${pay} a ${npc.n}. Te quedan $${loan.remaining} pendientes (vence día ${loan.dueDay}).`;
+  },
+
+  dailyLoanTick(){
+    const state=this.ensure(),today=S.d||1;
+    for(const loan of state.playerLoans){
+      if(!loan||(loan.status!=='active'&&loan.status!=='overdue')||(loan.remaining||0)<=0)continue;
+      if(today>loan.dueDay&&loan.warnedDay!==today){
+        loan.status='overdue';
+        loan.warnedDay=today;
+        if(typeof addR==='function')addR(loan.npc,-5);
+        if(typeof H==='function')H('g',-1);
+        if(typeof msg==='function')msg(loan.npc,`Oye, quedamos en que me devolvías los $${loan.remaining} el día ${loan.dueDay}. Pasa a pagarme cuando puedas.`);
+      }
+    }
   },
 
   people(){

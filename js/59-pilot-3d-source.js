@@ -35,12 +35,16 @@ window.ISLA_PILOT_SOURCE={
       ctx.fillStyle=background;
       ctx.fillRect(0,0,size,height);
       if(player){
-        const activity=pl.at>tm?pl.aa:pl.pose?pl.pose:(S.e<20||S.inj)?'tired':pl.mv?'walk':undefined;
+        const aiming=typeof COMBAT!=='undefined'&&!!(COMBAT.live&&COMBAT.live.aiming);
+        const activity=typeof resolveEntityAnim==='function'
+          ?resolveEntityAnim(pl,{mv:pl.mv,tired:S.e<20||!!S.inj,aiming})
+          :(pl.at>tm?pl.aa:pl.pose?pl.pose:(S.e<20||S.inj)?'tired':pl.mv?'walk':undefined);
         sprite(plColor(),size/2,145,unit,9,pl.mv,pl.fx>=0?1:-1,0,false,
           activity,pl.bk,pl.fm,false);
       }else{
-        const activity=character.at>tm?character.aa:character.rushing&&character.mv?'run':
-          !character.mv?character.sAct:undefined;
+        const activity=typeof resolveEntityAnim==='function'
+          ?resolveEntityAnim(character,{mv:character.mv,rushing:character.rushing,schedAct:!character.mv?character.sAct:''})
+          :(character.at>tm?character.aa:character.rushing&&character.mv?'run':!character.mv?character.sAct:undefined);
         sprite(character.c||'#8b9aa5',size/2,145,unit,character.k||0,
           character.mv||0,character.fx||1,0,false,activity,character.bk,character.fm,false,
           character.L&&character.L.clothesDirty||0);

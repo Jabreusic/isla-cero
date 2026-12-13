@@ -98,7 +98,8 @@ var EXP_LIFE={
     S.e=Math.max(0,S.e-eCost);
     S.y=Math.max(0,S.y-Math.round(eCost*0.45));
     const bonus=S.idDoc?10:0;
-    const total=pay+bonus;
+    const eduM=typeof EDU!=='undefined'&&EDU.salaryMult?EDU.salaryMult(skill):1;
+    const total=Math.round(pay*eduM)+bonus;
     S.m+=total;S.shifts=(S.shifts||0)+1;
     if(hKey)H(hKey,hVal||2);
     if(skill&&typeof HUELLA!=='undefined')HUELLA.practice(skill,'exp_'+skill,{diff:2});

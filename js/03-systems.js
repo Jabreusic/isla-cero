@@ -31,6 +31,7 @@ function treatClinic(){const hasIns=S.ins>=S.d,base=hasIns?8:p(55+(BLK?15:0));
     const slot=LIFE.reserveClinicSlot('Jugador','clinica',100-S.hp+(S.inj?25:0));
     if(!slot.ok)return `La clínica está llena. Tu turno figura en la cola (${slot.position}). Vuelve el próximo día.`;
   }
+  if(S.medBill>=150&&S.m<base)return `Dra. Salcedo: «Tienes $${S.medBill} vencidos en Clínica Consorcio. Abona tu factura antes de abrir más crédito, o acude a la Botica de Doña Milagros.»`;
   let payNote='';if(S.m>=base){S.m-=base;payNote=`Pagaste $${base}.`}else{S.medBill+=base;payNote=`Sin efectivo: $${base} sumados a tu factura médica (total $${S.medBill}).`}
   const summary=medAilmentSummary();
   S.medical.ailments={};syncLegacyMedical();S.hp=100;S.e=Math.max(S.e,75);

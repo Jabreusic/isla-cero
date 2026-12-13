@@ -6,11 +6,12 @@ import test from 'node:test';
 const mainSrc=readFileSync(new URL('../js/08-main.js',import.meta.url),'utf8');
 const systemsSrc=readFileSync(new URL('../js/03-systems.js',import.meta.url),'utf8');
 const uiSrc=readFileSync(new URL('../js/06-ui.js',import.meta.url),'utf8');
+const cssSrc=readFileSync(new URL('../css/styles.css',import.meta.url),'utf8');
 
-test('deep conversation camera zooms directly onto the spoken NPC and player and scales CH/D to keep them in frame',()=>{
+test('deep conversation camera focuses directly on the spoken NPC and keeps them framed even when player stands south of NPC',()=>{
   const start=mainSrc.indexOf('function applyDeepConversationCamera(');
   const end=mainSrc.indexOf('function drawFloor(',start);
-  const npc={n:'Mikey',px:10,pz:-20,fx:1};
+  const npc={n:'Mikey',px:10,pz:-20,fx:1,bk:true,fm:'b'};
   const pl={x:8,z:-20,fx:1};
   const ctx=createContext({
     pl,tm:10,Math,SW:1280,SH:720,D:6.2,CH:5.0,hy:220,F:420,
@@ -21,15 +22,49 @@ test('deep conversation camera zooms directly onto the spoken NPC and player and
   });
   runInContext(mainSrc.slice(start,end),ctx);
   const [cx,cz0]=ctx.applyDeepConversationCamera(8,-12);
-  // Centered between player (x=8) and Mikey (x=10), favoring Mikey (9.3)
-  assert.ok(cx>8.8&&cx<9.8,`Expected camera X focused on NPC & player, got ${cx}`);
-  // Close-up Z distance (+3.9 in landscape from max(pz, nz) = -16.1)
-  assert.ok(Math.abs(cz0-(-16.1))<0.05,`Expected close-up Z=-16.1, got ${cz0}`);
-  // Camera height CH and distance D scale down proportionally so characters stay centered in frame
+  // Strongly focused on Mikey (x=10) with slight context of player (x=8) -> 9.7
+  assert.ok(cx>9.4&&cx<=10,`Expected camera X strongly focused on NPC, got ${cx}`);
+  // Close-up Z distance anchored to NPC (+3.5 in landscape -> -16.5)
+  assert.ok(Math.abs(cz0-(-16.5))<0.05,`Expected close-up Z=-16.5, got ${cz0}`);
+  // NPC turns to face forward instead of keeping back turned
+  assert.equal(npc.bk,false);
+  assert.equal(npc.fm,'f');
+  // Camera height CH and distance D scale down proportionally so NPC stays centered in frame
   assert.ok(ctx.D<6.2,`Expected D to zoom in from 6.2, got ${ctx.D}`);
   assert.ok(ctx.CH<5.0,`Expected CH to drop proportionally from 5.0, got ${ctx.CH}`);
-  const footY=ctx.hy+ctx.CH*ctx.F/(cz0-(-20));
-  assert.ok(footY>ctx.SH*0.65&&footY<ctx.SH*0.85,`Expected feet framed around 76% screen height, got ${footY} of ${ctx.SH}`);
+  const footY=ctx.hy+ctx.CH*ctx.F/(cz0-npc.pz);
+  assert.ok(footY>ctx.SH*0.74&&footY<ctx.SH*0.88,`Expected NPC feet framed around 82% screen height, got ${footY} of ${ctx.SH}`);
+
+  // Player standing 2m south of NPC (pz=-18, nz=-20): camera must still stay close to NPC, not push NPC away
+  const plSouth={x:10,z:-18,fx:1};
+  const npcNorth={n:'Doña Rosa',px:10,pz:-20,fx:1,bk:true,fm:'b'};
+  const ctxSouth=createContext({
+    pl:plSouth,tm:10,Math,SW:533,SH:300,D:6.2,CH:3.5,hy:69,F:285,
+    clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),
+    pp:o=>[o.px,o.pz],
+    anm:()=>{},
+    window:{DEEP_CONVERSATION_CAMERA:{state:{startedAt:9,player:{x:10,z:-18},target:{x:10,z:-20},npc:npcNorth}}}
+  });
+  runInContext(mainSrc.slice(start,end),ctxSouth);
+  const [cxS,cz0S]=ctxSouth.applyDeepConversationCamera(10,-11.8);
+  assert.ok(Math.abs(cxS-10)<0.05,`Expected camera X centered on NPC, got ${cxS}`);
+  const npcDist=cz0S-npcNorth.pz;
+  assert.ok(npcDist>=3.4&&npcDist<=3.7,`Expected NPC close-up distance ~3.5 even when player is south, got ${npcDist}`);
+  const npcFootYS=ctxSouth.hy+ctxSouth.CH*ctxSouth.F/npcDist;
+  assert.ok(npcFootYS>ctxSouth.SH*0.76&&npcFootYS<ctxSouth.SH*0.88,`Expected NPC feet framed cleanly when player is south, got ${npcFootYS} of ${ctxSouth.SH}`);
+});
+
+test('driving HUD avoids overlapping right-turn button on touch devices and stays compact in phone landscape',()=>{
+  const coarseIdx=cssSrc.lastIndexOf('@media (pointer: coarse), (max-width: 760px){');
+  assert.ok(coarseIdx>=0,'Expected coarse/mobile media query in styles.css');
+  const coarseBlock=cssSrc.slice(coarseIdx,cssSrc.indexOf('\n}',coarseIdx)+2);
+  assert.match(coarseBlock,/#driveHud\{[^}]*bottom:calc\(env\(safe-area-inset-bottom,0px\) \+ 128px\)/,'Mobile portrait #driveHud should sit above touch steering buttons');
+
+  const landIdx=cssSrc.indexOf('@media (orientation: landscape) and (max-height: 540px){');
+  assert.ok(landIdx>=0,'Expected phone landscape media query in styles.css');
+  const landBlock=cssSrc.slice(landIdx,cssSrc.indexOf('\n}',landIdx)+2);
+  assert.match(landBlock,/#driveHud\{[^}]*flex-direction:row/,'Phone landscape #driveHud should collapse into a compact single-row strip');
+  assert.match(landBlock,/#driveHud\{[^}]*calc\(100vw - 268px\)/,'Phone landscape #driveHud should reserve horizontal clearance for #cL/#cR and #cB/#cA');
 });
 
 test('radial dial shortPieLabel preserves full action phrases without cutting words mid-phrase',()=>{

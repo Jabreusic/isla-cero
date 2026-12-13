@@ -147,7 +147,7 @@ ICS.forEach(([ix,iz,off])=>{TL.push({x:ix-4.3,z:iz-4.3,ix,iz,ax:'z',off},{x:ix+4
 function tlPhase(ix,iz,ax){if(BLK)return 'off';const ic=ICS.find(q=>q[0]===ix&&q[1]===iz),off=ic?ic[2]:0,cy=(tm+off)%20;
   if(ax==='z')return cy<8?'g':cy<10?'y':'r';return cy>=10&&cy<18?'g':cy>=18?'y':'r'}
 const PAL=['#e76f51','#f4a261','#2a9d8f','#e9c46a','#9b5de5','#00bbf9','#f15bb5','#8ac926','#ff924c','#c1121f','#48cae4','#fee440'];
-const PALC=['#64748b','#475569','#3b82f6','#0284c7','#94a3b8','#cbd5e1','#334155','#38bdf8'];
+const PALC=['#1e293b','#334155','#1e3a5f','#0f4c81','#475569','#64748b','#0284c7','#38bdf8'];
 const PALI=['#78716c','#57534e','#9a3412','#b45309','#52525b','#64748b','#7f1d1d'];
 const PALP=['#f59e0b','#fbbf24','#06b6d4','#22d3ee','#fb7185','#fde047','#f97316','#38bdf8'];
 const SCENIC_BLOCKS=[[-32,16,-20,22.2],[-31,23.5,-21,30],[-33,-71,-19,-57],[48,-99,55,-94],[86,-86,89.5,-70]];
@@ -184,7 +184,8 @@ LM.forEach(m=>{if(m.sol){const r=[m.x-m.w/2,m.z-m.d/2,m.x+m.w/2,m.z+m.d/2];r.mod
 for(let z=-103;z<=-45;z+=8.5)if(Math.abs(z+76)>4.5)PR.push({x:99.2+(RN()-.5)*2.2,z,t:9,r:RN()});
 [[-21,15],[-17,-12],[18,-15],[-7,24],[16,18]].forEach(([tx,tz])=>PR.push({x:tx,z:tz,t:10,r:RN()})); // Tinacos azules comunitarios en Barrio Sur
 [[-24,20],[-16,26],[24,20]].forEach(([cx2,cz2])=>PR.push({x:cx2,z:cz2,t:11,r:RN()})); // Tendederos de ropa en patios
-[[10,-52],[26,-52],[-10,-52],[-22,-70],[8,-70],[24,-70],[-10,-96],[10,-96],[26,-84],[-24,-84]].forEach(([lx,lz])=>PR.push({x:lx,z:lz,t:12,r:RN()})); // Farolas ornamentales en Ciudad
+[[10,-52],[26,-52],[-10,-52],[-22,-70],[8,-70],[24,-70],[-10,-96],[10,-96],[26,-84],[-24,-84]].forEach(([lx,lz])=>PR.push({x:lx,z:lz,t:12,r:RN()})); // Farolas LED 2041 en Ciudad
+[[-7.2,-64],[7.2,-64],[-7.2,-86],[7.2,-86],[-19,-64],[17,-54]].forEach(([hx,hz])=>PR.push({x:hx,z:hz,t:15,r:RN()})); // Tótems holográficos Consorcio Cero 2041 en Distrito Central
 [[68,16],[86,20],[94,-10],[68,-14],[56,16],[62,26],[82,-6],[92,6]].forEach(([dx,dz])=>PR.push({x:dx,z:dz,t:13,r:RN()})); // Tambores y conos industriales
 [[91,-56],[91,-68],[91,-82],[91,-92],[52,-96],[68,-54],[81.5,-54],[68,-84],[52,-70]].forEach(([mx,mz])=>PR.push({x:mx,z:mz,t:14,r:RN()})); // Maceteros iluminados Costa Dorada
 // Distrito Central towers

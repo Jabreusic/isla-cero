@@ -166,10 +166,17 @@ const NPC_COH={
     }
 
     // 2. Validación general de animaciones incompatibles
-    // Nunca caminar mientras está sentado
+    // Nunca caminar mientras está sentado ni mantener animaciones estacionarias al desplazarse
     if(npc.t==='sit'&&npc.mv){
       npc.t='stand';
       npc.activityState='caminando';
+    }
+    if(!inWater&&npc.aa==='swim'){
+      npc.aa='';
+      npc.at=0;
+    }
+    if(npc.mv&&typeof cancelStationaryAnim==='function'){
+      cancelStationaryAnim(npc);
     }
     // Actualizar actividad coherente si está en tierra
     if(!inWater&&npc.t!=='swim'){

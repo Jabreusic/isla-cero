@@ -461,7 +461,7 @@ const COMBAT={
     lv.counterUntil=tm+0.85;
     lv.plCd=tm+0.30;
     cs.stats.blocks++;
-    if(typeof anm==='function')anm(pl,'dodge',0.45);
+    if(typeof anm==='function')anm(pl,'block',0.55);
     if(typeof AUDIO!=='undefined')AUDIO.play('melee_block',{volMult:0.55});
     this.setActionMsg('🛡️ Guardia arriba (bloqueo activo).');
     return {ok:true,msg:'🛡️ Guardia activa.'};

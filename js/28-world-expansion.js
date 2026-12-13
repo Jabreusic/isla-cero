@@ -316,9 +316,11 @@ var WORLD_EXP={
       if(st.buildings>=3)continue;
       const cat=st.buildings===0?'residencial':st.buildings===1?'comercial':'institucional';
       const names={residencial:`Residencial ${d.name} #${st.buildings+1}`,comercial:`Mercado ${d.name}`,institucional:`Centro Comunitario ${d.name}`};
+      const offsets=[[14,12],[25,12],[14,23]];
+      const [ox,oz]=offsets[st.buildings]||[14+st.buildings*11,12];
       const res=WSD.requestBuild({
-        name:names[cat],category:cat,district:d.id,x:d.ref.x+14,z:d.ref.z+12,
-        w:7,d:5.5,h:4.2,autoRelocate:false
+        name:names[cat],category:cat,district:d.id,x:d.ref.x+ox,z:d.ref.z+oz,
+        w:7,d:5.5,h:4.2,autoRelocate:true
       });
       if(res.ok){
         st.buildings++;

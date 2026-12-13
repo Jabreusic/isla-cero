@@ -52,7 +52,7 @@ if(S.d%7===0&&S.banks&&S.banks.cero>0){const mt=Math.min(S.banks.cero,BANKS.cero
 if((S.sCash||0)>0&&S.rent>=S.d&&!S.home.ownBarrio&&!S.home.ownApto&&S.debt>100&&Math.random()<.12){const st=Math.min(S.sCash,Math.round(S.sCash*.25));S.sCash-=st;news('Hubo un hurto menor en la Casa de cuartos.');msg('Casera',`Entraron a curiosear al pasillo y te faltaron $${st} de debajo del colchón. Usa un banco.`)}
 if(S.phone&&S.phone.planExp>0&&S.d>S.phone.planExp){S.phone.plan='prepago';S.phone.planExp=0;msg('CERO-NET','Tu plan de datos móviles expiró. Compra una recarga en el colmado, banca o desde tu app Banco.')}
 if(S.d%7===0&&S.debt>0){S.debt=Math.round(S.debt*1.1);rows.push(`La deuda sube por interés a $${S.debt}.`)}
-if(S.rent>0&&S.d>S.rent){S.rent=0;rows.push('Te desalojaron por no pagar el alquiler.');news('Te desalojaron.');msg('Casera','Se venció tu semana. Cambié el candado hasta que traigas $45.')}
+if(S.rent>0&&S.d>S.rent){S.rent=0;addR('Doña Lourdes, casera',-4);rows.push('Te desalojaron por no pagar el alquiler.');news('Te desalojaron.');msg('Casera','Se venció tu semana. Cambié el candado hasta que traigas $45.')}
 if(S.home.aptoRent>0&&S.d>S.home.aptoRent&&!S.home.ownApto){S.home.aptoRent=0;msg('Residencial Mirador','Se venció tu semana VIP. Tu tarjeta de ascensor fue desactivada.')}
 if((S.rent>=S.d||S.home.ownBarrio)&&S.d%4===0){
   const services=[];if(S.util.luz==='legal')services.push([14,'Electricidad']);if(S.util.agua==='legal')services.push([10,'Agua']);if(S.util.net==='legal')services.push([16,'Red CERO']);
@@ -77,6 +77,29 @@ else{
   if(S.grid.watCut)rows.push('💧 Escasez de agua en Barrio Sur: presión desviada a Costa Dorada.');
 }
 if(S.fiado>0&&S.d-S.fiadoD>=3){addR('Doña Rosa',-4);msg('Doña Rosa',`Oye, llevas días con $${S.fiado} anotados en la libreta. Pasa a abonar cuando puedas.`)}
+if(S.medBill>0&&S.d%5===0){const fee=Math.max(5,Math.round(S.medBill*.05));S.medBill+=fee;if(S.phys&&typeof S.phys.creditScore==='number')S.phys.creditScore=Math.max(300,S.phys.creditScore-10);H('k',-2);msg('Clínica Consorcio',`Recargo por mora médica (+$${fee}). Total pendiente: $${S.medBill}. Paga en Clínica Consorcio para mantener tu crédito.`)}
+if(S.job===1&&S.st.jobEmployer!=='wb_taller_sur'){
+  S.jobTrack=Object.assign({lastWorkDay:0,hiredDay:0,missedDays:0,lateDays:0,warnings:0,firedCount:0,firedDay:0},S.jobTrack||{});
+  if(!S.jobTrack.hiredDay&&!S.jobTrack.lastWorkDay){S.jobTrack.hiredDay=S.d-1;S.jobTrack.lastWorkDay=S.d-1;}
+  const yDay=S.d-1,yWasSunday=((yDay-1)%7)===6;
+  if(!yWasSunday&&yDay>S.jobTrack.hiredDay&&S.jobTrack.lastWorkDay<yDay){
+    S.jobTrack.missedDays++;
+    if(S.jobTrack.missedDays===1){
+      msg('Chino','No apareciste por el taller ayer. Hoy te espero antes de las 10:00.');
+    }else if(S.jobTrack.missedDays===2){
+      S.jobTrack.warnings++;addR('Chino, mecánico',-4);
+      msg('Chino','Llevas 2 días faltando al taller. Una falta más y te busco reemplazo.');
+      rows.push('Chino te advirtió por faltar al taller.');
+    }else{
+      S.job=0;S.jobTrack.firedCount++;S.jobTrack.firedDay=S.d;S.jobTrack.missedDays=0;
+      addR('Chino, mecánico',-10);H('m',-2);
+      news('Chino te despidió del taller por ausencias repetidas.');
+      msg('Chino','Faltaste 3 días seguidos. Tu puesto ya lo cubrió otro; vuelve en unos días si quieres trabajar en serio.');
+      rows.push('Te despidieron del Taller de Chino por ausencias.');
+    }
+  }
+}
+if(typeof NPC_SOCIAL!=='undefined'&&typeof NPC_SOCIAL.dailyLoanTick==='function')NPC_SOCIAL.dailyLoanTick();
 if(dw===4&&S.debt>0&&S.paidW<20)msg('Mikey','Hoy es viernes. Pasa a abonar al menos $20 antes de las 15:00 o te busco por el barrio.');
 if(S.bet){if(Math.random()<.05){S.prize=(S.prize||0)+S.bet*15;rows.push('¡Salió tu número! Cobra en la banca.');msg('Doña Mireya','¡Mi amor, salió tu número! Ven a cobrar a la banca.')}else rows.push('No salió tu número.');S.bet=0}
 const r=Math.random();PM=1;BLK=false;S.ev='';
@@ -1570,7 +1593,18 @@ function shopkeeperCounterPosition(o){
   return best;
 }
 function isShopOwner(o,b){if(!o||!b||!b.int)return false;if(b.int.st&&b.int.st.some(s=>s.seller===o.n))return true;return !!(o.clerk&&o.hx!==undefined&&bldAt(o.hx,o.hz,.6)===b)}
-function bldClosed(b){if(!b||!b.int)return false;if(b.int.id==='casa_barrio')return !(S.home&&S.home.ownBarrio);if(b.businessId&&S.bizEco?.businesses?.[b.businessId]?.status==='closed')return true;if(typeof NPC_STREET_FOOD!=='undefined'&&NPC_STREET_FOOD.isStall(b.int.id))return !NPC_STREET_FOOD.isOpen(b.int.id);if((b.forcedUntil&&b.forcedUntil>tm)||(b.ownerPass&&b.ownerPass>tm))return false;const hr=b.int.schedule||BIZ_HOURS[b.int.id];if(!hr)return false;const h=S.t/60;if(hr[1]>24)return !(h>=hr[0]||h<(hr[1]-24));return h<hr[0]||h>=hr[1]}
+function buildingOwnerName(b){
+  if(!b||!b.int)return '';
+  if(b.businessId&&S.bizEco?.businesses?.[b.businessId]?.owner)return S.bizEco.businesses[b.businessId].owner;
+  if(typeof BIZ_ECO!=='undefined'&&BIZ_ECO.ensure){
+    const bz=Object.values(BIZ_ECO.ensure().businesses||{}).find(x=>x&&x.bId===b.int.id);
+    if(bz&&bz.owner)return bz.owner;
+  }
+  if(b.int.ownerNpc)return b.int.ownerNpc;
+  const stSeller=(b.int.st||[]).find(s=>s&&s.seller);
+  return stSeller?stSeller.seller:'';
+}
+function bldClosed(b){if(!b||!b.int)return false;if(b.int.id==='casa_barrio')return !(S.home&&S.home.ownBarrio);if(b.businessId&&S.bizEco?.businesses?.[b.businessId]?.status==='closed')return true;if(typeof NPC_STREET_FOOD!=='undefined'&&NPC_STREET_FOOD.isStall(b.int.id))return !NPC_STREET_FOOD.isOpen(b.int.id);const nowMin=(S.d||1)*1440+(S.t||0);if((b.forcedUntil&&b.forcedUntil>tm)||(b.ownerPass&&b.ownerPass>tm)||(S.st?.forcedDoors?.[b.int.id]>nowMin)||(S.st?.doorPasses?.[b.int.id]>nowMin))return false;const hr=b.int.schedule||BIZ_HOURS[b.int.id];if(!hr)return false;const h=S.t/60;if(hr[1]>24)return !(h>=hr[0]||h<(hr[1]-24));return h<hr[0]||h>=hr[1]}
 function closedDoorDlg(b){
   if(b?.businessId&&S.bizEco?.businesses?.[b.businessId]?.owner==='Jugador'&&S.bizEco.businesses[b.businessId].status==='closed'){
     show({n:`🔒 ${b.n}`,o:()=>[['🔑 Reabrir mi negocio',()=>{const result=BIZ_ECO.reopenBusiness(b.businessId);toast(result);return ''}],['📊 Ver gestión y deudas',()=>{BIZ_ECO.openManagerDlg('mis_negocios',b.businessId);return ''}]]},'El local cerró por pérdidas. Puedes recapitalizarlo y volver a abastecerlo.');
@@ -1584,11 +1618,28 @@ function closedDoorDlg(b){
     return;
   }
   const hr=b.int.schedule||BIZ_HOURS[b.int.id]||[7,20],hStr=`${String(Math.floor(hr[0])).padStart(2,'0')}:${hr[0]%1?'30':'00'}–${String(Math.floor(hr[1]%24)).padStart(2,'0')}:${hr[1]%1?'30':'00'}`;
+  const ownerName=buildingOwnerName(b);
   const insideNow=pl.x>b.x-b.w/2&&pl.x<b.x+b.w/2&&pl.z<b.z+b.d/2;
   const hasPick=S.inv.includes('ganzua'),hasTool=hasPick||S.inv.includes('destornillador');
-  show({n:`🔒 ${b.n}`,x:b.x,z:b.z+b.d/2,pieChip:`🔒 Cerrado · Horario ${hStr}`,o:()=>[
+  show({n:`🔒 ${b.n}`,x:b.x,z:b.z+b.d/2,pieChip:`🔒 Cerrado · ${hStr}${ownerName?` · ${ownerName}`:''}`,o:()=>[
     ...(insideNow?[['🚪 Salir a la calle',()=>{pl.x=b.x;pl.z=b.z+b.d/2+1.2;closeDlg();toast(`Saliste de ${b.n}.`);return ''},'pri']]:[]),
-    ['🚪 Tocar la puerta',()=>`Tocas la santamaría metálica de ${b.n}. Nadie abre; el cartel indica horario ${hStr}.`],
+    ['🚪 Tocar la puerta',()=>`Tocas la santamaría metálica de ${b.n}. Nadie abre; el cartel indica horario ${hStr}${ownerName?` (Propietario/a: ${ownerName})`:''}.`],
+    ...(ownerName&&ownerName!=='Jugador'?[[`📱 Contactar a ${ownerName}`,()=>{
+      if(S.phone&&S.phone.bat<=0)return 'Tu teléfono está sin batería. Recárgalo para contactar al propietario.';
+      if(typeof isEnemy==='function'&&isEnemy(ownerName))return `${ownerName} rechaza tu llamada: «No pienso abrirte ni hacer tratos contigo.»`;
+      const isBankrupt=b.businessId&&S.bizEco?.businesses?.[b.businessId]?.status==='closed';
+      if(isBankrupt)return `${ownerName}: «El local está cerrado temporalmente por problemas financieros. Aviso cuando logre reabrir.»`;
+      const rel=typeof R==='function'?R(ownerName):0;
+      if(rel>=28){
+        const nowMin=(S.d||1)*1440+(S.t||0);
+        b.ownerPass=tm+120;S.st=S.st||{};S.st.doorPasses=S.st.doorPasses||{};S.st.doorPasses[b.int.id]=nowMin+30;
+        if(typeof save==='function')save();
+        closeDlg();toast(`🔓 ${ownerName} te abre ${b.n} por cortesía (30 min).`);
+        return '';
+      }
+      if(typeof msg==='function')msg(ownerName,`Estoy fuera de horario en ${b.n}. Abrimos de ${hStr}; pásate cuando abra.`);
+      return `${ownerName} responde tu mensaje: «Ahora mismo estamos cerrados. Abrimos de ${hStr}; vuelve a esa hora.» (Con confianza ≥ 28 podría abrirte por cortesía).`;
+    }]]:[]),
     [`🔓 Forzar cerradura`,()=>{
       if(!hasTool)return 'Necesitas una Ganzúa (Empeño El Gato) o un Destornillador aislado (Taller / Ferretería) para forzar cerraduras.';
       if(S.e<10)return 'Estás muy cansado para forzar una cerradura.';
@@ -1596,9 +1647,12 @@ function closedDoorDlg(b){
       const nearWit=NP.concat(AM).some(o=>o.vis&&o.t!=='dog'&&Math.hypot(pp(o)[0]-pl.x,pp(o)[1]-pl.z)<11);
       const prob=hasPick?.8:.48;
       if(Math.random()<prob){
-        b.forcedUntil=tm+120;H('c',3);if(typeof ECO!=='undefined')ECO.addHeat(distAt(b.x,b.z),6);
+        const nowMin=(S.d||1)*1440+(S.t||0);
+        b.forcedUntil=tm+120;S.st=S.st||{};S.st.forcedDoors=S.st.forcedDoors||{};S.st.forcedDoors[b.int.id]=nowMin+120;
+        H('c',3);if(typeof ECO!=='undefined')ECO.addHeat(distAt(b.x,b.z),6);
+        if(typeof save==='function')save();
         if(nearWit&&!S.mask){addCrime(2,`Allanamiento en ${b.n}`,60,true);toast(`🚨 ¡Un testigo te vio forzar ${b.n}!`)}
-        else toast(`🔓 Cerradura forzada: ${b.n} abierto durante 2 min.`);
+        else toast(`🔓 Cerradura forzada: ${b.n} abierto durante 2 horas de juego.`);
         closeDlg();return ''
       }
       if(nearWit){addCrime(1,`Intento de robo en ${b.n}`,40,true);return '¡Clack! Se trabó el candado y un testigo dio aviso a la policía.'}
@@ -1634,9 +1688,9 @@ function emoteDlg(){
     ...(homeId&&typeof PHYS!=='undefined'?[['🎨 Decorar Hogar en 3D',()=>{PHYS.openHomeDesignDlg(homeId);return ''},'pri']]:[]),
     ['👕 Prendas y Aseo',openGarments,'cat'],
     ['🎭 Animaciones',openAnimations,'cat'],
-    [pl.pose==='sit'?'🧍 Ponerse de pie':'🪑 Sentarse',()=>{pl.pose=pl.pose==='sit'?'':'sit';toast(pl.pose?'🪑 Te sientas a descansar.':'Te pones de pie.');return ''}],
-    [pl.pose==='lie'?'🧍 Ponerse de pie':'🛋️ Recostarse',()=>{pl.pose=pl.pose==='lie'?'':'lie';toast(pl.pose?'🛋️ Te recuestas un momento.':'Te levantas.');return ''}],
-    [pl.pose==='crouch'?'🧍 Dejar de agacharse':'🧎 Agacharse',()=>{pl.pose=pl.pose==='crouch'?'':'crouch';toast(pl.pose?'🧎 Modo sigilo activado.':'Postura normal.');return ''}],
+    [pl.pose==='sit'?'🧍 Ponerse de pie':'🪑 Sentarse',()=>{pl.pose=pl.pose==='sit'?'':'sit';if(typeof cancelStationaryAnim==='function')cancelStationaryAnim(pl);toast(pl.pose?'🪑 Te sientas a descansar.':'Te pones de pie.');return ''}],
+    [pl.pose==='lie'?'🧍 Ponerse de pie':'🛋️ Recostarse',()=>{pl.pose=pl.pose==='lie'?'':'lie';if(typeof cancelStationaryAnim==='function')cancelStationaryAnim(pl);toast(pl.pose?'🛋️ Te recuestas un momento.':'Te levantas.');return ''}],
+    [pl.pose==='crouch'?'🧍 Dejar de agacharse':'🧎 Agacharse',()=>{pl.pose=pl.pose==='crouch'?'':'crouch';if(typeof cancelStationaryAnim==='function')cancelStationaryAnim(pl);toast(pl.pose?'🧎 Modo sigilo activado.':'Postura normal.');return ''}],
     ...(S.e<40?[['😴 Siesta rápida (1h)',()=>{
       pl.pose='lie';
       adv(60,'sleep');

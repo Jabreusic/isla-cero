@@ -296,11 +296,19 @@ body.pc-mode.riding .rc{display:none!important}
 .dh-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:4px;border-top:1px solid rgba(255,255,255,.1);font-size:10px;color:#94a3b8}
 .dh-btns{display:flex;gap:5px;flex-shrink:0}
 @media (pointer: coarse), (max-width: 760px){
-  #driveHud{width:min(240px,calc(100vw - 156px));bottom:calc(env(safe-area-inset-bottom,0px) + 12px);padding:7px 9px;gap:5px}
-  .dh-main{grid-template-columns:44px 1fr;gap:7px}
-  .dh-stats{grid-column:1 / -1;flex-direction:row;justify-content:space-between;text-align:left;font-size:10px}
-  #dhSpeed{font-size:21px}
-  #dhHint{display:none}
+  #driveHud{width:min(320px,calc(100vw - 24px));bottom:calc(env(safe-area-inset-bottom,0px) + 128px);padding:6px 9px;gap:4px;border-radius:13px}
+  .dh-top{flex-wrap:nowrap;gap:4px;font-size:10px}
+  #dhVeh{font-size:11px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #dhEng,#dhMode,#dhHorn,#dhExit{padding:2px 7px;font-size:10px}
+  .dh-main{grid-template-columns:38px 1fr auto;gap:6px}
+  .dh-gear{padding:2px 3px;border-radius:8px}
+  .dh-gear small{font-size:7px}
+  .dh-gear b{font-size:15px}
+  .dh-bar{height:5px}
+  .dh-stats{flex-direction:row;gap:5px;text-align:right;font-size:9.5px}
+  #dhSpeed{font-size:18px}
+  .dh-foot{padding-top:3px;justify-content:flex-end}
+  #dhHint,#dhHorn{display:none}
 }
 #cL,#cR{bottom:calc(env(safe-area-inset-bottom,0px) + 16px);width:54px;height:54px;font-size:20px}#cL{left:12px}#cR{left:74px}
 #cA{right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);width:64px;height:64px;background:linear-gradient(155deg,#6ee7b7,#10b981);color:#06281c;font-size:11px}
@@ -433,10 +441,24 @@ body.riding #bA{right:12px;left:auto;bottom:calc(env(safe-area-inset-bottom,0px)
   #bA{right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);width:68px;height:68px;font-size:11px}
   #bR{right:90px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);width:50px;height:50px;font-size:10.5px}
   #bP{right:90px;bottom:calc(env(safe-area-inset-bottom,0px) + 70px);width:42px;height:42px;font-size:17px}
-  #cL,#cR{bottom:calc(env(safe-area-inset-bottom,0px) + 12px);width:58px;height:58px;font-size:20px}#cL{left:12px}#cR{left:78px}
-  #cA{right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);width:70px;height:70px;font-size:11.5px}
-  #cB{right:90px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);width:56px;height:56px;font-size:11px}
-  #cK,#cU,#cD,#cH{bottom:calc(env(safe-area-inset-bottom,0px) + 88px);width:42px;height:42px;font-size:16px}#cK{right:12px}#cU{right:60px}#cD{right:108px}#cH{left:74px;bottom:calc(env(safe-area-inset-bottom,0px) + 78px)}
+  #cL,#cR{bottom:calc(env(safe-area-inset-bottom,0px) + 10px);width:50px;height:50px;font-size:18px}#cL{left:10px}#cR{left:66px}
+  #cA{right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);width:62px;height:62px;font-size:11px}
+  #cB{right:78px;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);width:50px;height:50px;font-size:10.5px}
+  #cK,#cU,#cD,#cH{bottom:calc(env(safe-area-inset-bottom,0px) + 78px);width:36px;height:36px;font-size:14px}#cK{right:10px}#cU{right:52px}#cD{right:94px}#cH{left:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 66px)}
+  #driveHud{width:min(320px,calc(100vw - 268px));bottom:calc(env(safe-area-inset-bottom,0px) + 8px);flex-direction:row;align-items:center;justify-content:space-between;gap:6px;padding:4px 8px;border-radius:12px}
+  body.pc-mode #driveHud{width:min(420px,calc(100vw - 24px))}
+  #driveHud .dh-top,#driveHud .dh-main,#driveHud .dh-foot{display:flex;align-items:center;gap:5px;padding:0;border:0;min-width:0}
+  #driveHud .dh-top{flex:0 1 auto}
+  #driveHud .dh-main{flex:1 1 auto;justify-content:center}
+  #driveHud .dh-foot{flex:0 0 auto}
+  #dhVeh,#dhHint,#dhHorn,#dhHoverPct,.dh-bar,.dh-gear small{display:none}
+  body:not(.pc-mode) #dhEng{display:none}
+  #driveHud .dh-gear{flex-direction:row;padding:2px 6px;border-radius:7px}
+  #driveHud .dh-gear b{font-size:13px}
+  #dhSpeed{font-size:16px}
+  #driveHud .dh-speed-row span{font-size:9px}
+  #driveHud .dh-stats{flex-direction:row;gap:4px;font-size:9.5px;white-space:nowrap}
+  #dhMode,#dhExit,#dhEng{padding:2px 6px;font-size:9.5px}
   body.riding #bA{left:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 78px);width:54px;height:54px;font-size:10px}
   #gp{bottom:calc(env(safe-area-inset-bottom,0px) + 12px);font-size:11px;padding:4px 10px}
   #cqcBar{bottom:calc(env(safe-area-inset-bottom,0px) + 92px)}

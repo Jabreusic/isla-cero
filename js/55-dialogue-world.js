@@ -412,6 +412,48 @@ var DIALOGUE_WORLD={
       .map(([category])=>category)[0];
     return `${npc.n}: «Conozco ${place.n}${district?`, por ${district}`:''}${purpose?`. Lo ubico como un lugar de ${purpose}`:''}. Es lo que sé de ahí.»`;
   },
+  askForProduct(npc,productKey){
+    const map={
+      agua:{cat:'comida',fallback:'Colmado de Doña Rosa (Barrio Sur)',label:'agua potable'},
+      comida:{cat:'comida',fallback:'Colmado de Doña Rosa o Comedor Popular',label:'comida y víveres'},
+      medicina:{cat:'salud',fallback:'Botica Doña Milagros (Barrio Sur) o Clínica Consorcio',label:'medicinas o botiquín'},
+      herramientas:{cat:'tecnico',fallback:'Ferretería o Taller de Chino',label:'herramientas y repuestos'},
+      combustible:{cat:'tecnico',fallback:'Taller de Chino (surtidor en Barrio Sur)',label:'gasolina o aceite'}
+    };
+    const q=map[productKey]||map.comida;
+    const known=this.knownPlaces(npc);
+    const dir=(typeof NPC_MIND!=='undefined'&&NPC_MIND.PLACE_DIRECTORY&&NPC_MIND.PLACE_DIRECTORY[q.cat])||[];
+    const match=known.find(p=>dir.some(d=>d.id===p.id));
+    if(match){
+      const dist=typeof DINFO!=='undefined'&&DINFO[match.district]?DINFO[match.district].n:match.district;
+      return `${npc.n}: «Para ${q.label}, yo suelo ir a ${match.n}${dist?` (${dist})`:''}. Ahí casi siempre resuelves.»`;
+    }
+    return `${npc.n}: «No ubico un sitio fijo de ${q.label} por aquí, pero dicen que en ${q.fallback} suelen tener.»`;
+  },
+  askForService(npc,serviceKey){
+    const labels={salud:'atención médica',tecnico:'taller o técnico',internet:'internet y recargas',higiene:'baño o aseo',lavanderia:'lavandería',comida:'comedor o cafetería'};
+    const known=this.knownPlaces(npc);
+    const dir=(typeof NPC_MIND!=='undefined'&&NPC_MIND.PLACE_DIRECTORY&&NPC_MIND.PLACE_DIRECTORY[serviceKey])||[];
+    const matches=known.filter(p=>dir.some(d=>d.id===p.id)).slice(0,2);
+    if(matches.length){
+      const list=matches.map(p=>`${p.n} (${(typeof DINFO!=='undefined'&&DINFO[p.district]?.n)||p.district})`).join(' o ');
+      return `${npc.n}: «Si buscas ${labels[serviceKey]||serviceKey}, te recomiendo ${list}.»`;
+    }
+    return `${npc.n}: «De ${labels[serviceKey]||serviceKey} no conozco ningún local de primera mano; pregunta a otro vecino del sector.»`;
+  },
+  askForJobLeads(npc){
+    const leads=[];
+    if(!S.job)leads.push('Taller de Chino (Barrio Sur — pide trabajo directo a Chino)');
+    if(typeof BIZ_ECO!=='undefined'&&BIZ_ECO.ensure){
+      const open=Object.values(BIZ_ECO.ensure().businesses||{}).filter(b=>b&&b.status==='open'&&b.owner!=='Jugador'&&(b.cash||0)>=14).slice(0,3);
+      open.forEach(b=>{
+        const dist=(typeof DINFO!=='undefined'&&DINFO[b.dist]?.n)||b.dist;
+        leads.push(`${b.name} en ${dist} (habla con ${b.owner})`);
+      });
+    }
+    if(!leads.length)return `${npc.n}: «Ahora mismo está flojo el empleo por aquí; revisa la Bolsa de Empleo en tu teléfono o pregunta en el Puerto.»`;
+    return `${npc.n}: «Si buscas trabajo, prueba en: ${leads.slice(0,3).join(' · ')}. También puedes revisar cero.net/jobs en tu teléfono.»`;
+  },
   knownPeople(npc){
     if(!npc||!npc.n||typeof LIFE==='undefined'||typeof NP==='undefined')return [];
     return NP.concat(typeof AM!=='undefined'?AM:[]).filter(person=>{

@@ -252,3 +252,27 @@ test('el modo Volante Norte acelera/reversa con W/S, gira suave con A/D y mantie
   assert.equal(scope.cycleDriveMode(), 'rotary');
   assert.equal(scope.cycleDriveMode(), 'steer_north');
 });
+
+test('al desmontarse tras conducir a otro lugar la cámara queda en la nueva posición y no regresa desde donde se montó', () => {
+  const { scope } = createDrivingHarness();
+  scope.draw = function draw() {};
+  scope.draw.cx = 0;
+  scope.draw.cz = 0;
+
+  const car = { n: 'Carro', veh: 1, t: 'car', c: '#8ecae6', x: 0, z: 0, ax: 'z', dir: -1, g: 'N', on: false };
+  scope.mount2(car);
+  scope.pl.x = 64;
+  scope.pl.z = -82;
+  scope.vel = 0;
+  scope.tm += 0.05;
+  scope.drawAerialDrive(0.8, 0, 0);
+  assert.equal(scope.draw.cx, 64);
+  assert.equal(scope.draw.cz, -82);
+
+  scope.pl.x = 70;
+  scope.pl.z = -90;
+  scope.dismount2();
+  assert.equal(scope.riding, null);
+  assert.equal(scope.draw.cx, 70);
+  assert.equal(scope.draw.cz, -90);
+});

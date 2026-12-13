@@ -94,6 +94,10 @@ function storeConsumableActions(entry,source){
   return actions;
 }
 function storefrontBankPurchase(action,source){
+  const payDist=(source&&source.b&&typeof distAt==='function')?distAt(source.b.x,source.b.z):(typeof curDist!=='undefined'?curDist:'barrio');
+  if((typeof BLK!=='undefined'&&BLK)||(typeof hasPower==='function'&&!hasPower(payDist))){
+    return '⚡ Sin electricidad: el terminal de pago bancario está fuera de servicio durante el apagón. Usa efectivo.';
+  }
   const rawPrice=String(action.price||'').replace(/[^\d,.-]/g,'').replace(',','.');
   const amount=Math.round((Number(rawPrice)||0)*100)/100;
   const recipient=source&&source.seller;
@@ -131,7 +135,15 @@ function storeEntryIcon(label,section){
 function openStorefront(source,section='compras',notice=''){
   const opts=source.o().filter(opt=>opt&&opt[1]&&!/^←/.test(String(opt[0]||'')));
   const title=(source.b&&source.b.n)||source.n||'Tienda';
-  if(source.b&&source.b.int&&source.seller&&typeof ECO!=='undefined'&&ECO.onVisitShop){const greeting=ECO.onVisitShop(source.b.int.id,servingSeller(source.seller,source.x,source.z)||source.seller);if(greeting)notice=notice?`${notice} ${greeting}`:greeting}
+  if(source.b&&source.b.int&&source.seller&&typeof ECO!=='undefined'){
+    const sellerLabel=servingSeller(source.seller,source.x,source.z)||source.seller;
+    const bs=ECO.biz&&ECO.biz(source.b.int.id);
+    if(bs&&bs.recognized&&!S.mask){
+      bs.alertMode=1;
+      return show({n:title,o:()=>[['Salir del local',()=>{closeDlg();return ''}]]},`🚨 ${sellerLabel} te reconoce del robo anterior y mantiene la mano en el botón de alarma: «¡Fuera de aquí ahora mismo o llamo a la policía!»`);
+    }
+    if(ECO.onVisitShop){const greeting=ECO.onVisitShop(source.b.int.id,sellerLabel);if(greeting)notice=notice?`${notice} ${greeting}`:greeting}
+  }
   return showStorefront(title,source.i||'Compra, venta y servicios del local.',opts,section,notice,source);
 }
 function showStorefront(title,description,optsOrProvider,section='compras',notice='',source=null,selectedKey='',extraHtml=''){
@@ -149,8 +161,11 @@ function showStorefront(title,description,optsOrProvider,section='compras',notic
   if(!counts[section])section=sections.find(([key])=>counts[key])?.[0]||'compras';
   const entries=storeEntries(opts,section),selected=entries.find(entry=>entry.key===selectedKey),current=section;
   const mb=typeof moneyBreakdown==='function'?moneyBreakdown():{cleanCash:S.m||0,bankTotal:S.bank||0,illicit:0};
+  const activeBiz=(source&&source.b&&source.b.int&&typeof BIZ_ECO!=='undefined'&&BIZ_ECO.ensure)
+    ?Object.values(BIZ_ECO.ensure().businesses||{}).find(b=>b&&b.bId===source.b.int.id):null;
+  const stockBadge=activeBiz?`<b>📦 Stock: ${activeBiz.invDisplayed||0} exh / ${activeBiz.invStored||0} alm</b>${typeof activeBiz.waterStock==='number'?`<b>💧 Agua: ${activeBiz.waterStock}</b>`:''}`:'';
   const headerBadge=/banco|cooperativa/i.test(title)?'BANCA Y FINANZAS · ISLA CERO':/clínica|botica|dispensario/i.test(title)?'SALUD · ISLA CERO':/ayuntamiento|comisaría/i.test(title)?'SERVICIOS PÚBLICOS · ISLA CERO':/taller|reciclaje|ferretería/i.test(title)?'TALLER Y MATERIALES · ISLA CERO':'COMERCIO Y SERVICIOS · ISLA CERO';
-  const base=`<div class="storefront"><div class="store-hero"><small>${headerBadge}</small><strong>${esc(title)}</strong><span>${esc(description)}</span><div class="store-balances"><b style="color:var(--ok)">💵 Efectivo: $${mb.cleanCash}</b><b style="color:var(--ac2)">🏦 Banco: $${mb.bankTotal}</b>${mb.illicit>0?`<b style="color:#fbbf24">🕵️ Ilícito: $${mb.illicit}</b>`:''}<b>🎒 Mochila: ${S.inv.length}/${invCap()}</b></div></div>${extraHtml||''}${notice?`<div class="store-notice" role="status">${esc(notice)}</div>`:''}`;
+  const base=`<div class="storefront"><div class="store-hero"><small>${headerBadge}</small><strong>${esc(title)}</strong><span>${esc(description)}</span><div class="store-balances"><b style="color:var(--ok)">💵 Efectivo: $${mb.cleanCash}</b><b style="color:var(--ac2)">🏦 Banco: $${mb.bankTotal}</b>${mb.illicit>0?`<b style="color:#fbbf24">🕵️ Ilícito: $${mb.illicit}</b>`:''}<b>🎒 Mochila: ${S.inv.length}/${invCap()}</b>${stockBadge}</div></div>${extraHtml||''}${notice?`<div class="store-notice" role="status">${esc(notice)}</div>`:''}`;
   const selectedActions=selected?(()=>{
     const first=selected.options[0].opt[0],it=selected.productId&&typeof ITEMS!=='undefined'&&ITEMS[selected.productId];
     const name=it?it.n:String(first).replace(/\$\s*[\d.,]+/,'').replace(/\s*\([^)]*\)/g,'').trim();

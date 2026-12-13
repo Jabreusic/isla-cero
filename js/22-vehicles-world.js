@@ -323,6 +323,10 @@ const VEH_WORLD={
     const cost=quote.cost;
     if(u.owner==='Jugador'){if(S.m<cost)return{ok:false,msg:`La reparación cuesta $${cost}.`};S.m-=cost}
     Object.keys(u.components).forEach(k=>{u.components[k]=100});
+    if(u.owner==='Jugador'&&S.vs){
+      const vk=u.model==='moto'?'moto':'car';
+      if(S.vs[vk]){S.vs[vk].eng=100;S.vs[vk].tir=100;S.vs[vk].oil=100;}
+    }
     if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,'hammer',2.2);
     if(typeof AUDIO!=='undefined')AUDIO.play('tool_hit');
     u.damages=[];
@@ -339,8 +343,8 @@ const VEH_WORLD={
     if(S.m<spec.price)return{ok:false,msg:`Necesitas $${spec.price} para comprar ${spec.n}.`};
     S.m-=spec.price;
     const u=this.createUnit({model:modelId,owner:'Jugador',color:color||'#3a86ff',x:10.5,z:-5.4,dist:'barrio',parked:true,insured:true});
-    if(modelId==='moto')S.moto=1;
-    if(spec.cat==='particular'&&modelId!=='moto')S.car=1;
+    if(modelId==='moto'){S.moto=1;S.fuel=Math.max(S.fuel||0,50);if(typeof spawnMoto==='function')spawnMoto();}
+    if(spec.cat==='particular'&&modelId!=='moto'){S.car=1;S.fuel2=Math.max(S.fuel2||0,50);if(typeof spawnCar==='function')spawnCar();}
     save();
     return{ok:true,unit:u,msg:`🎉 Compraste ${u.n} (Matrícula ${u.plate}) por $${spec.price}.`};
   },

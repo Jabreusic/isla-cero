@@ -294,18 +294,24 @@ const PHYS={
     if((storageType==='nevera'||storageType==='congelador')&&!it.food&&!['platano','arroz','pollo','salami','huevo'].includes(itemId)){
       return {ok:false,msg:`${it.n} no es un alimento compatible con ${storageType}.`};
     }
+    const baseShelf=this.baseShelfDays(itemId);
+    const hasPwr=typeof homePower==='function'?homePower(fid):true;
+    const effShelf=Math.max(1,baseShelf*this.storageMult(storageType,hasPwr));
+    const curFresh=S.foodFresh&&typeof S.foodFresh[itemId]==='number'?clamp(S.foodFresh[itemId],0,100):100;
+    const initAge=Math.round(effShelf*(1-curFresh/100)*100)/100;
+    const initState=curFresh<=15?'vencido':curFresh<50?'maduro':'fresco';
     const entry={
       uid:`fd_${ph.nextSeq++}`,
       id:itemId,
       qty:count,
       boughtDay:S.d||1,
-      shelfDays:this.baseShelfDays(itemId),
-      ageDays:0,
-      state:'fresco',
+      shelfDays:baseShelf,
+      ageDays:initAge,
+      state:initState,
       storageType
     };
     homeSt[storageType].push(entry);
-    return {ok:true,entry,msg:`Guardado ${it.n} (x${count}) en ${storageType}.`};
+    return {ok:true,entry,msg:`Guardado ${it.n} (x${count}, ${initState}) en ${storageType}.`};
   },
 
   withdrawFoodFromStorage(fid,storageType,uid){
@@ -315,33 +321,70 @@ const PHYS={
     const idx=list.findIndex(x=>x.uid===uid);
     if(idx<0)return {ok:false,msg:'Artículo no encontrado.'};
     const entry=list[idx];
+    const hadSame=Array.isArray(S.inv)&&S.inv.includes(entry.id);
     if(typeof addItem==='function'){
       const err=addItem(entry.id);
       if(err)return {ok:false,msg:err};
     }else S.inv.push(entry.id);
-    if(entry.state==='vencido')S.foodFresh[entry.id]=0;
-    else if(entry.state==='maduro')S.foodFresh[entry.id]=45;
-    else S.foodFresh[entry.id]=100;
+    const withdrawnFresh=entry.state==='vencido'?0:entry.state==='maduro'?45:100;
+    S.foodFresh=S.foodFresh||{};
+    S.foodFresh[entry.id]=hadSame&&typeof S.foodFresh[entry.id]==='number'?Math.min(S.foodFresh[entry.id],withdrawnFresh):withdrawnFresh;
     if((entry.qty||1)>1)entry.qty--;
     else list.splice(idx,1);
     return {ok:true,entry,msg:`Retiraste ${(ITEMS[entry.id]||{n:entry.id}).n} (${entry.state}) a tu inventario.`};
   },
 
+  eatFromStorage(fid,storageType,uid){
+    const ph=this.ensure();
+    const list=ph.storages[fid]&&ph.storages[fid][storageType];
+    if(!list)return {ok:false,msg:'Almacenamiento no encontrado.'};
+    const idx=list.findIndex(x=>x.uid===uid);
+    if(idx<0)return {ok:false,msg:'Artículo no encontrado.'};
+    const entry=list[idx],it=ITEMS[entry.id];
+    if(!it||!it.food)return {ok:false,msg:'Ese producto no se come directamente; cocínalo primero.'};
+    const prevFresh=S.foodFresh&&Object.prototype.hasOwnProperty.call(S.foodFresh,entry.id)?S.foodFresh[entry.id]:undefined;
+    S.foodFresh=S.foodFresh||{};
+    S.foodFresh[entry.id]=entry.state==='vencido'?0:entry.state==='maduro'?45:100;
+    let msgOut=`Comiste ${it.n} (${entry.state}).`;
+    if(typeof eatFood==='function'){
+      S.inv.push(entry.id);
+      msgOut=eatFood(entry.id);
+    }else{
+      const gain=entry.state==='vencido'?Math.round((it.h||15)*.3):entry.state==='maduro'?Math.round((it.h||15)*.65):(it.h||15);
+      S.h=Math.min(100,(S.h||0)+gain);
+    }
+    if(prevFresh===undefined)delete S.foodFresh[entry.id];
+    else S.foodFresh[entry.id]=prevFresh;
+    if((entry.qty||1)>1)entry.qty--;
+    else list.splice(idx,1);
+    return {ok:true,msg:msgOut};
+  },
+
   decayStorageDaily(){
     const ph=this.ensure();
+    const spoiledNames=[];
     for(const [fid,conts] of Object.entries(ph.storages)){
       const hasPwr=typeof homePower==='function'?homePower(fid):true;
       for(const [stType,list] of Object.entries(conts)){
         const mult=this.storageMult(stType,hasPwr);
         for(const item of list){
+          const prevState=item.state;
           const effShelf=Math.max(1,(item.shelfDays||3)*mult);
           item.ageDays=(item.ageDays||0)+1;
           const ratio=item.ageDays/effShelf;
           if(ratio>=1)item.state='vencido';
           else if(ratio>=0.65)item.state='maduro';
           else item.state='fresco';
+          if(prevState!=='vencido'&&item.state==='vencido'){
+            spoiledNames.push((ITEMS[item.id]||{n:item.id}).n);
+          }
         }
       }
+    }
+    if(spoiledNames.length){
+      const sample=[...new Set(spoiledNames)].slice(0,3).join(', ');
+      if(typeof toast==='function')toast(`🤢 Se dañó comida en tu almacenamiento: ${sample}.`);
+      if(typeof msg==='function')msg('Hogar',`Se venció comida en tu nevera/despensa (${sample}). Revísala antes de comerla.`);
     }
   },
 
@@ -383,7 +426,9 @@ const PHYS={
     const ops=[];
     ['nevera','congelador','despensa'].forEach(stType=>{
       (conts[stType]||[]).forEach(x=>{
-        ops.push([`🎒 Retirar de ${stType}: ${(ITEMS[x.id]||{n:x.id}).n} [${x.state}]`,()=>{toast(this.withdrawFoodFromStorage(fid,stType,x.uid).msg);this.openStorageDlg(fid);return ''}]);
+        const it=ITEMS[x.id];
+        if(it&&it.food)ops.push([`🍽️ Comer ahora (${stType}): ${it.n} [${x.state}]`,()=>{toast(this.eatFromStorage(fid,stType,x.uid).msg);this.openStorageDlg(fid);return ''}]);
+        ops.push([`🎒 Retirar de ${stType}: ${(it||{n:x.id}).n} [${x.state}]`,()=>{toast(this.withdrawFoodFromStorage(fid,stType,x.uid).msg);this.openStorageDlg(fid);return ''}]);
       });
     });
     const invFoods=[...new Set(S.inv.filter(id=>ITEMS[id]&&(ITEMS[id].food||['platano','arroz','pollo','salami','huevo'].includes(id))))];
@@ -397,6 +442,12 @@ const PHYS={
       ops.push([`❄️ Guardar en Congelador: ${ITEMS[id].n}`,()=>{
         const idx=S.inv.indexOf(id);if(idx<0)return 'No está en tu inventario.';
         const r=this.addFoodToStorage(fid,'congelador',id,1);
+        if(r.ok)S.inv.splice(idx,1);
+        toast(r.msg);this.openStorageDlg(fid);return '';
+      }]);
+      ops.push([`🥫 Guardar en Despensa: ${ITEMS[id].n}`,()=>{
+        const idx=S.inv.indexOf(id);if(idx<0)return 'No está en tu inventario.';
+        const r=this.addFoodToStorage(fid,'despensa',id,1);
         if(r.ok)S.inv.splice(idx,1);
         toast(r.msg);this.openStorageDlg(fid);return '';
       }]);
@@ -588,10 +639,13 @@ const PHYS={
   },
 
   courierVehicleProfile(){
-    if(S.car&&!(S.impound&&S.impound.car))return {mode:'carro',label:'🚘 Carro',energyCost:8,mins:25,bonus:8};
-    if(S.moto&&!(S.impound&&S.impound.moto))return {mode:'moto',label:'🛵 Moto',energyCost:10,mins:30,bonus:6};
+    const carUsable=!!(S.car&&!(S.impound&&S.impound.car)&&!(S.vs&&S.vs.car&&(S.vs.car.eng<=5||S.vs.car.tir<=5))&&!(typeof S.fuel2==='number'&&S.fuel2<=0));
+    if(carUsable)return {mode:'carro',label:'🚘 Carro',energyCost:8,mins:25,bonus:8};
+    const motoUsable=!!(S.moto&&!(S.impound&&S.impound.moto)&&!(S.vs&&S.vs.moto&&(S.vs.moto.eng<=5||S.vs.moto.tir<=5))&&!(typeof S.fuel==='number'&&S.fuel<=0));
+    if(motoUsable)return {mode:'moto',label:'🛵 Moto',energyCost:10,mins:30,bonus:6};
     if(S.bici)return {mode:'bici',label:'🚲 Bicicleta',energyCost:13,mins:38,bonus:3};
-    return {mode:'pie',label:'🚶 A pie',energyCost:18,mins:50,bonus:0};
+    const disabledNote=(S.car||S.moto)?' (vehículo averiado o sin gasolina)':'';
+    return {mode:'pie',label:`🚶 A pie${disabledNote}`,energyCost:18,mins:50,bonus:0};
   },
 
   // Trabajos de repartidor (restaurante, independiente, paquetes)
@@ -605,6 +659,13 @@ const PHYS={
     const tip=Math.round(3+Math.random()*9);
     const total=pay+tip;
     S.e=Math.max(0,S.e-veh.energyCost);
+    if(veh.mode==='carro'){
+      if(typeof S.fuel2==='number')S.fuel2=Math.max(0,S.fuel2-6);
+      if(S.vs&&S.vs.car){S.vs.car.eng=Math.max(0,S.vs.car.eng-1);S.vs.car.tir=Math.max(0,S.vs.car.tir-1);S.vs.car.oil=Math.max(0,S.vs.car.oil-1);}
+    }else if(veh.mode==='moto'){
+      if(typeof S.fuel==='number')S.fuel=Math.max(0,S.fuel-6);
+      if(S.vs&&S.vs.moto){S.vs.moto.eng=Math.max(0,S.vs.moto.eng-1);S.vs.moto.tir=Math.max(0,S.vs.moto.tir-1);S.vs.moto.oil=Math.max(0,S.vs.moto.oil-1);}
+    }
     ph.deliveryJob.role=r;
     ph.deliveryJob.completed++;
     ph.deliveryJob.earnings+=total;
@@ -720,6 +781,10 @@ const PHYS={
     const atm=this.getAtm(atmId);
     if(!atm)return {ok:false,msg:'Cajero no encontrado.'};
     if(atm.status==='dañado'||atm.status==='averiado')return {ok:false,msg:`⚠️ ${atm.name} está fuera de servicio (${atm.status}).`};
+    const atmDist=atm.dist||'ciudad';
+    if((typeof BLK!=='undefined'&&BLK)||(typeof hasPower==='function'&&!hasPower(atmDist))){
+      return {ok:false,msg:`⚡ ${atm.name} está apagado por el apagón eléctrico.`};
+    }
     const bk=atm.bank||'cero';
     S.banks=S.banks||{cero:0,coop:0};
     if(typeof bankAccounts==='function'&&!bankAccounts()[bk])return {ok:false,msg:'Primero abre una cuenta en la ventanilla del banco.'};
@@ -1015,7 +1080,7 @@ const PHYS={
           x:item.x,z:item.z,w:item.w||1.1,d:item.d||0.8,h:item.h||0.95,c:item.c||'#38bdf8',
           sol:1,b:hb,customDecor:1,decorUid:item.uid,
           o:()=>[
-            [item.on?`🔌 Apagar ${item.name}`:`⚡ Encender / Usar ${item.name}`,()=>{item.on=item.on?0:1;if(typeof anm==='function')anm(pl,'wave',1.1);if(typeof AUDIO!=='undefined')AUDIO.play('ui_click');return `${item.name}: ${item.on?'🟢 Encendido y funcionando':'⚫ Apagado'}.`}],
+            [item.on?`🔌 Apagar ${item.name}`:`⚡ Encender / Usar ${item.name}`,()=>{item.on=item.on?0:1;if(typeof anm==='function')anm(pl,'use',1.1);if(typeof AUDIO!=='undefined')AUDIO.play('ui_click');return `${item.name}: ${item.on?'🟢 Encendido y funcionando':'⚫ Apagado'}.`}],
             [`📐 Mover ${item.name} a otra posición`,()=>{this.removeDecorItem('casa_barrio',item.uid,true);this.startDecorPlace('casa_barrio',item.itemId,item.name,item.c,item.k);return ''}],
             [`📦 Guardar ${item.name} en almacenamiento`,()=>{const r=this.removeDecorItem('casa_barrio',item.uid,false);toast(r.msg);return ''}]
           ]

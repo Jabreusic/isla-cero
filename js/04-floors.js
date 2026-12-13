@@ -286,6 +286,20 @@ gen=function(n){
     }]);
   }
   options.push(...npcHelpOptions(n));
+  if(n&&n.L&&n.t!=='dog'&&n.t!=='kid'&&n.n!=='Chino, mecánico'&&typeof BIZ_ECO!=='undefined'&&typeof BIZ_ECO.askForJobAt==='function'){
+    const ownsOpen=Object.values(BIZ_ECO.ensure().businesses||{}).some(b=>b&&b.status==='open'&&b.owner===n.n);
+    if(ownsOpen||n.clerk){
+      options.push(['💼 Preguntar si necesitan empleados',()=>BIZ_ECO.askForJobAt(n)]);
+    }
+  }
+  if(n&&n.L&&n.t!=='dog'&&n.t!=='kid'&&typeof NPC_SOCIAL!=='undefined'&&typeof NPC_SOCIAL.activeLoanWith==='function'){
+    const activeLoan=NPC_SOCIAL.activeLoanWith(n.n);
+    if(activeLoan){
+      options.unshift([`💵 Devolver préstamo a ${n.n} ($${activeLoan.remaining} · vence día ${activeLoan.dueDay})`,()=>NPC_SOCIAL.repayNpcLoan(n)]);
+    }else if(!isEnemy(n.n)&&R(n.n)>=18){
+      options.push(['🤝 Pedir dinero prestado (confianza)',()=>NPC_SOCIAL.requestLoanFromNpc(n)]);
+    }
+  }
   if(n&&n.L&&n.t!=='dog'&&typeof LIFE!=='undefined'){
     const apology=options.find(([label])=>label.startsWith('🕊️'));
     if(apology)apology[1]=()=>{
@@ -324,6 +338,20 @@ gen=function(n){
       ['Hablar de planes',()=>LIFE.converse(n,'planes')],
       ['Preguntar por las noticias',()=>LIFE.converse(n,'noticias')],
       ['Preguntar por objetos y servicios',()=>LIFE.converse(n,'objetos')],
+      ['🔎 Preguntar dónde conseguir (producto, servicio o empleo)',()=>{
+        const choices=[
+          ['💧 Dónde comprar agua potable',()=>DIALOGUE_WORLD.askForProduct(n,'agua')],
+          ['🍽️ Dónde comprar comida',()=>DIALOGUE_WORLD.askForProduct(n,'comida')],
+          ['💊 Dónde conseguir medicinas',()=>DIALOGUE_WORLD.askForProduct(n,'medicina')],
+          ['🔧 Dónde comprar herramientas / gasolina',()=>DIALOGUE_WORLD.askForProduct(n,'herramientas')],
+          ['🏥 Dónde hay atención médica',()=>DIALOGUE_WORLD.askForService(n,'salud')],
+          ['📡 Dónde hay internet / recargas',()=>DIALOGUE_WORLD.askForService(n,'internet')],
+          ['🧼 Dónde hay aseo / lavandería',()=>DIALOGUE_WORLD.askForService(n,'lavanderia')],
+          ['💼 Dónde conseguir empleo / vacantes',()=>DIALOGUE_WORLD.askForJobLeads(n)]
+        ];
+        openNpcChoiceList(n,'¿Qué quieres preguntarle?',choices,`${n.n} no tiene información sobre eso.`);
+        return '';
+      }],
       ['Preguntar por un lugar',()=>{
         const places=typeof DIALOGUE_WORLD!=='undefined'?DIALOGUE_WORLD.knownPlaces(n):[];
         const choices=places.map(place=>[place.n,()=>DIALOGUE_WORLD.askAboutPlace(n,place.id)]);
@@ -357,7 +385,7 @@ gen=function(n){
 };
 const NP=[
 {n:'Doña Rosa',c:'#e76f51',pts:[[-13.2,-11.5]],clerk:1,h0:6,h1:22,d:'Rosa atiende el colmado desde las 6.',x:()=>[...(!S.task?[['Pedir encargo (reparto)',startDeliv]]:[]),...(S.fiado>0?[[`Pagar fiado ($${S.fiado})`,payFiado]]:[])]},
-{n:'Chino, mecánico',c:'#2a9d8f',pts:[[14.2,-10.3],[12.0,-10.3]],d:'Chino te mira con aceite hasta los codos.',x:()=>[['Pedir trabajo',()=>{if(S.job)return 'Ya trabajas con él.';S.job=1;addR('Chino, mecánico',6);H('g',2);news('Chino te dio trabajo en el taller.');msg('Chino','Ya estás en nómina. Ven al banco del taller entre 6:00 y 14:00 (y pasa por la ducha si llegas sucio).');return '«Desde las 6 hasta las 14 te doy turno. Si vienes sucio o faltas, te busco reemplazo.» Ya puedes trabajar en el banco del taller.'}],...(!S.task?[['Pedir mandado de repuestos',startParts]]:[])]},
+{n:'Chino, mecánico',c:'#2a9d8f',pts:[[14.2,-10.3],[12.0,-10.3]],d:'Chino te mira con aceite hasta los codos.',x:()=>[['Pedir trabajo',()=>{if(S.job)return 'Ya trabajas con él.';S.jobTrack=Object.assign({lastWorkDay:0,hiredDay:0,missedDays:0,lateDays:0,warnings:0,firedCount:0,firedDay:0},S.jobTrack||{});if(S.jobTrack.firedDay&&S.d-S.jobTrack.firedDay<3)return `Chino niega con la cabeza: «Todavía estoy molesto por tus faltas. Vuelve en ${3-(S.d-S.jobTrack.firedDay)} día(s) si de verdad quieres cumplir.»`;S.job=1;S.jobTrack.hiredDay=S.d;S.jobTrack.lastWorkDay=S.d;S.jobTrack.missedDays=0;S.jobTrack.lateDays=0;S.jobTrack.warnings=0;addR('Chino, mecánico',6);H('g',2);news('Chino te dio trabajo en el taller.');msg('Chino','Ya estás en nómina. Ven al banco del taller antes de las 10:00 (cierre de turnos a las 14:00, descanso los domingos). Si llegas tarde o faltas, te busco reemplazo.');return '«Desde las 6 hasta las 10 te espero puntual (después descuenta). Si vienes sucio o faltas varios días, te busco reemplazo.» Ya puedes trabajar en el banco del taller.'}],...(!S.task?[['Pedir mandado de repuestos',startParts]]:[])]},
 {n:'Mikey',c:'#6a4c93',pts:[[7.8,-29.2],[11.5,-29.2]],d:'Mikey vigila la esquina. «Alguien pregunta por ti.»',x:()=>[...(!S.task?[['Encargo discreto (+$65)',()=>startDrop(false)]]:[]),[`Pagar deuda $50 (debes $${typeof mikeyTotalDebt==='function'?mikeyTotalDebt():S.debt})`,()=>payDebt(50)]]},
 {n:'Yeyo, ambulante',c:'#f4a261',pts:[[4.5,6.4],[-6.8,-5.2],[7.2,-16.2]],d:'Yeyo vende de todo en la calle, menos garantías.',x:()=>[[`Jabón y colonia rápida $${p(4)} (+35 higiene)`,()=>buy(4,'y',35,'Te aseas rápido en una esquina. Hueles decente.')],[`Empanada tibia $${p(4)} (+18 hambre)`,()=>buy(4,'h',18,'No preguntes de qué es, pero llena.')],[`Para llevar: Empanada tibia $${p(4)}`,()=>buyItemAtPrice('empanada',p(4))],[`Chisme útil del barrio $${p(5)}`,()=>{const c=p(5);if(S.m<c)return 'Sin $'+c+' no suelto prenda.';S.m-=c;addR('Yeyo, ambulante',4);return S.ev==='huelga'?'Yeyo susurra: «Hoy hay huelga de transporte: las carreras desde la parada pagan el doble.»':S.debt>0?'Yeyo baja la voz: «Los viernes después de las 15:00 Mikey sale a cobrar. Si le abonas antes te evitas líos.»':'Yeyo guiña: «Si te ganas la confianza de Rosa, ella fía comida en su libreta.»'}]]},
 {n:'Vecina Carmen',c:'#e63946',pts:[[-11.2,7.2],[-13.2,15.2],[4.2,7.8]],d:'Carmen lo sabe todo del barrio.',x:()=>[...(!S.task?[['¿Quién necesita un envío hoy?',startTaxi]]:[])]},

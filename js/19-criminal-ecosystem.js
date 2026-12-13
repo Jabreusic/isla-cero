@@ -123,7 +123,10 @@ const CRIM={
       if(typeof addCrime==='function')addCrime(2,`${mode==='asalto'?'Asalto':'Hurto de mercancía'} en ${biz.name}`,
         Math.max(55,Math.round(value*.8)),true);
     }
-    if(typeof ECO!=='undefined')ECO.addHeat(biz.dist,immediate?8:2);
+    if(typeof ECO!=='undefined'){
+      if(ECO.onShopCrime&&biz.bId)ECO.onShopCrime(biz.bId,biz.name,mode==='asalto'?'rob':'steal',{witnessed:workers.length>0,cam:camera,mask:!!S.mask,loot:value,seller:biz.owner,dist:biz.dist});
+      ECO.addHeat(biz.dist,immediate?8:2);
+    }
     if(typeof H==='function')H('c',mode==='asalto'?8:4);
     save();
     return{ok:true,cash,units,detected:immediate,identified:evidence.some(e=>e.pointsTo==='Jugador'),msg:`Te llevaste ${cash?'$'+cash:''}${cash&&units?' y ':''}${units?units+' unidades de mercancía':''} de ${biz.name}.${workers.length?' ¡Te vieron! El personal entró en pánico y llamó a la policía.':immediate?' La alarma avisó del robo.':' Nadie advirtió el hecho por ahora.'}`};

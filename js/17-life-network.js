@@ -1693,10 +1693,11 @@ const LIFE={
     }else if(intention==='invitar_salir'){
       if(typeof dateNpc==='function'){
         const res=dateNpc(npc);
-        response=String(res||'').includes('Necesitas')
+        const failed=/Necesitas|cuesta \$15|no tienes/i.test(String(res||''));
+        response=failed
           ?`${npc.n}: «Con calma, cuando tengas $15 encima salimos a despejarnos un rato por la zona.»`
           :`${npc.n}: «¡De una! Hacía falta desconectar un rato de ${ctx.concern} y pasarla bien.»`;
-        if(!String(res||'').includes('Necesitas')){session.mood='entusiasmo';session.rapportDelta=(session.rapportDelta||0)+5;}
+        if(!failed){session.mood='entusiasmo';session.rapportDelta=(session.rapportDelta||0)+5;}
       }else{
         this.adjustRel(npc.n,'Jugador',{aff:5,trust:2});
         session.mood='entusiasmo';
