@@ -285,7 +285,7 @@ var MP_LOCAL = (function () {
       _recordChat(packet.fromName || 'Jugador', packet.text);
       if (typeof toast === 'function') toast(`💬 ${packet.fromName || 'Jugador'}: ${packet.text}`);
     } else if (packet.type === 'gift_cash' && packet.toId === _myId) {
-      var amt = Math.max(1, Math.min(500, Number(packet.amount) || 0));
+      var amt = Math.max(1, Math.min(100000, Number(packet.amount) || 0));
       if (typeof S !== 'undefined' && S && amt > 0) {
         S.m = (S.m || 0) + amt;
         if (typeof syncCashState === 'function') syncCashState();
@@ -295,15 +295,25 @@ var MP_LOCAL = (function () {
       if (typeof toast === 'function') toast(`💵 ${packet.fromName || 'Jugador'} te envió ${typeof formatPCAmount === 'function' ? formatPCAmount(amt) : '$' + amt}!`);
     } else if (packet.type === 'gift_item' && packet.toId === _myId && packet.itemId) {
       if (typeof addItem === 'function') {
-        var err = addItem(packet.itemId);
+        var reqQty = Math.max(1, Math.min(20, Math.round(Number(packet.qty) || 1)));
+        var added = 0;
+        for (var qi = 0; qi < reqQty; qi++) {
+          if (!addItem(packet.itemId)) added += 1;
+          else break;
+        }
         var itemName = (typeof ITEMS !== 'undefined' && ITEMS[packet.itemId] && ITEMS[packet.itemId].n) || packet.itemId;
-        if (!err) {
+        var qtyLabel = added > 1 ? `${itemName} ×${added}` : itemName;
+        if (added > 0) {
           if (typeof save === 'function') save();
           if (typeof anm === 'function' && typeof pl !== 'undefined') anm(pl, 'receive', 1.6);
-          if (typeof toast === 'function') toast(`🎁 ${packet.fromName || 'Jugador'} te regaló: ${itemName}.`);
+          if (typeof toast === 'function') toast(`🎁 ${packet.fromName || 'Jugador'} te regaló: ${qtyLabel}${added < reqQty ? ' (tu mochila se llenó)' : ''}.`);
         } else if (typeof toast === 'function') {
           toast(`🎁 ${packet.fromName} intentó regalarte ${itemName}, pero tu mochila está llena.`);
         }
+      }
+    } else if (packet.type === 'chore_done' && packet.fromId !== _myId) {
+      if (typeof HOME_LIFE !== 'undefined' && typeof HOME_LIFE.onRemoteChoreDone === 'function') {
+        HOME_LIFE.onRemoteChoreDone(packet);
       }
     }
   }
@@ -448,32 +458,197 @@ var MP_LOCAL = (function () {
     return `💬 Dijiste: «${clean}»`;
   }
 
-  function sendCash(targetId, amount) {
+  function _fmtMoney(amt) {
+    return typeof formatPCAmount === 'function' ? formatPCAmount(amt) : '$' + amt;
+  }
+
+  function sendCash(targetId, amount, sourceMode) {
     var r = _remotes[targetId];
     if (!r) return 'Jugador no conectado.';
     var amt = Math.max(1, Math.round(Number(amount) || 0));
-    if (typeof S === 'undefined' || (S.m || 0) < amt) return `No tienes suficiente efectivo ($${amt}).`;
-    S.m -= amt;
+    if (typeof S === 'undefined') return 'Sin estado de jugador.';
+    var mode = sourceMode || 'auto';
+    var cash = Math.max(0, Number(S.m) || 0);
+    var cero = Math.max(0, Number(S.banks && S.banks.cero) || 0);
+    var coop = Math.max(0, Number(S.banks && S.banks.coop) || 0);
+    var usedLabel = 'Efectivo';
+
+    if (mode === 'cash') {
+      if (cash < amt) return `No tienes suficiente efectivo (${_fmtMoney(amt)}).`;
+      S.m = cash - amt;
+    } else if (mode === 'cero') {
+      if (!S.banks || cero < amt) return `Saldo insuficiente en Banco de Cero (${_fmtMoney(amt)}).`;
+      S.banks.cero = cero - amt;
+      usedLabel = 'Banco de Cero';
+    } else if (mode === 'coop') {
+      if (!S.banks || coop < amt) return `Saldo insuficiente en Cooperativa Sur (${_fmtMoney(amt)}).`;
+      S.banks.coop = coop - amt;
+      usedLabel = 'Cooperativa Sur';
+    } else {
+      if (cash >= amt) {
+        S.m = cash - amt;
+      } else if (cero >= amt && S.banks) {
+        S.banks.cero = cero - amt;
+        usedLabel = 'Banco de Cero';
+      } else if (coop >= amt && S.banks) {
+        S.banks.coop = coop - amt;
+        usedLabel = 'Cooperativa Sur';
+      } else if (cash + cero + coop >= amt) {
+        var rem = amt;
+        var fromCash = Math.min(cash, rem);
+        S.m = cash - fromCash;
+        rem -= fromCash;
+        if (rem > 0 && S.banks && cero > 0) {
+          var fromCero = Math.min(cero, rem);
+          S.banks.cero = cero - fromCero;
+          rem -= fromCero;
+        }
+        if (rem > 0 && S.banks && coop > 0) {
+          var fromCoop = Math.min(coop, rem);
+          S.banks.coop = coop - fromCoop;
+          rem -= fromCoop;
+        }
+        usedLabel = 'Efectivo + Banco';
+      } else {
+        return `Fondos insuficientes: necesitas ${_fmtMoney(amt)} (disponible ${_fmtMoney(cash + cero + coop)}).`;
+      }
+    }
+
+    if (S.banks) S.bank = (Number(S.banks.cero) || 0) + (Number(S.banks.coop) || 0);
+    if (usedLabel !== 'Efectivo' && Array.isArray(S.txLog)) {
+      S.txLog.unshift({ d: S.d || 1, t: S.t || 480, amt: -amt, desc: `Transferencia a ${r.name} (Multijugador)` });
+      if (S.txLog.length > 60) S.txLog.length = 60;
+    }
     if (typeof syncCashState === 'function') syncCashState();
     if (typeof save === 'function') save();
     if (typeof anm === 'function' && typeof pl !== 'undefined') anm(pl, 'give', 1.4);
     var myName = S.playerName || 'Jugador';
-    broadcast({ type: 'gift_cash', fromId: _myId, fromName: myName, toId: targetId, amount: amt });
-    return `💵 Enviaste ${typeof formatPCAmount === 'function' ? formatPCAmount(amt) : '$' + amt} a ${r.name}.`;
+    broadcast({ type: 'gift_cash', fromId: _myId, fromName: myName, toId: targetId, amount: amt, source: usedLabel });
+    return `💵 Enviaste ${_fmtMoney(amt)} a ${r.name} (${usedLabel}).`;
   }
 
-  function sendItem(targetId, itemId) {
+  function sendItem(targetId, itemId, qty) {
     var r = _remotes[targetId];
     if (!r) return 'Jugador no conectado.';
     if (typeof S === 'undefined' || !Array.isArray(S.inv)) return 'Sin inventario.';
-    var idx = S.inv.indexOf(itemId);
-    if (idx < 0) return 'No tienes ese objeto en tu mochila.';
-    S.inv.splice(idx, 1);
+    var want = Math.max(1, Math.min(20, Math.round(Number(qty) || 1)));
+    var sent = 0;
+    for (var i = 0; i < want; i++) {
+      var idx = S.inv.indexOf(itemId);
+      if (idx < 0) break;
+      S.inv.splice(idx, 1);
+      sent += 1;
+    }
+    if (sent <= 0) return 'No tienes ese objeto en tu mochila.';
     if (typeof save === 'function') save();
     if (typeof anm === 'function' && typeof pl !== 'undefined') anm(pl, 'give', 1.4);
     var itemName = (typeof ITEMS !== 'undefined' && ITEMS[itemId] && ITEMS[itemId].n) || itemId;
-    broadcast({ type: 'gift_item', fromId: _myId, fromName: S.playerName || 'Jugador', toId: targetId, itemId: itemId });
-    return `🎁 Regalaste ${itemName} a ${r.name}.`;
+    broadcast({ type: 'gift_item', fromId: _myId, fromName: S.playerName || 'Jugador', toId: targetId, itemId: itemId, qty: sent });
+    return `🎁 Regalaste ${itemName}${sent > 1 ? ' ×' + sent : ''} a ${r.name}.`;
+  }
+
+  function openGiveCashDlg(targetId, sourceMode, notice) {
+    var r = _remotes[targetId];
+    if (!r || typeof show !== 'function') return 'Jugador no conectado.';
+    var mode = sourceMode || 'auto';
+    var scale = typeof PC_CURRENCY_SCALE === 'number' ? PC_CURRENCY_SCALE : 100;
+    var cash = Math.max(0, Number(S && S.m) || 0);
+    var cero = Math.max(0, Number(S && S.banks && S.banks.cero) || 0);
+    var coop = Math.max(0, Number(S && S.banks && S.banks.coop) || 0);
+    var escFn = typeof esc === 'function' ? esc : function (s) { return String(s); };
+    var modes = [
+      ['auto', '🔄 Automático'],
+      ['cash', `💵 Efectivo (${_fmtMoney(cash)})`],
+      ['cero', `🏦 Banco Cero (${_fmtMoney(cero)})`],
+      ['coop', `🏛️ Coop. Sur (${_fmtMoney(coop)})`]
+    ];
+    var presets = [20, 100, 500, 2500];
+    var html = `<div class="storefront"><div class="store-hero"><small>MULTIJUGADOR · TRANSFERENCIA</small><strong>💵 Enviar dinero a ${escFn(r.name)}</strong><span>Elige origen (efectivo o banco) y un monto rápido o personalizado.</span><div class="store-balances"><b>💵 ${_fmtMoney(cash)}</b><b>🏦 ${_fmtMoney(cero + coop)}</b></div>${notice ? `<div class="store-notice" role="status">${escFn(notice)}</div>` : ''}</div>`
+      + `<div style="display:flex;gap:5px;flex-wrap:wrap">${modes.map(function (m) { return `<button type="button" class="store-back" style="margin:0;padding:5px 8px;font-size:10.5px;${mode === m[0] ? 'background:#0284c7;border-color:#38bdf8' : ''}" data-mp-mode="${m[0]}">${escFn(m[1])}</button>`; }).join('')}</div>`
+      + `<div class="card" style="display:flex;flex-direction:column;gap:8px"><label style="font-size:11px;font-weight:800">Monto personalizado (en PC$)</label><div style="display:flex;gap:6px"><input id="mpCustomCash" type="number" min="${scale}" step="${scale}" value="${50 * scale}" style="flex:1;padding:8px 10px;border-radius:9px;border:1.5px solid var(--bd);background:rgba(15,23,42,.7);color:#fff;font:800 13px system-ui"><button type="button" id="mpSendCustomBtn" class="store-back" style="margin:0;background:#059669;border-color:#34d399">Enviar</button></div></div>`
+      + `<div class="store-list">${presets.map(function (amt) { return `<div class="store-entry"><button type="button" class="store-product" data-mp-preset="${amt}"><span class="store-icon">💵</span><span class="store-copy"><strong>Enviar ${_fmtMoney(amt)}</strong><small>Origen: ${escFn(modes.find(function (x) { return x[0] === mode; })[1])}</small></span><span class="store-price">${_fmtMoney(amt)}</span></button></div>`; }).join('')}</div>`
+      + `<button type="button" class="store-back" data-mp-cash-back>← Volver</button></div>`;
+    show({ n: `💵 Enviar dinero · ${r.name}`, phone: 1, o: function () { return []; } }, `Envía dinero en efectivo o por banco a ${r.name}.`, html);
+    if (typeof document === 'undefined') return '';
+    document.querySelectorAll('#dv [data-mp-mode]').forEach(function (btn) {
+      btn.addEventListener('click', function () { openGiveCashDlg(targetId, btn.dataset.mpMode); });
+    });
+    document.querySelectorAll('#dv [data-mp-preset]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var res = sendCash(targetId, Number(btn.dataset.mpPreset), mode);
+        if (typeof toast === 'function') toast(res);
+        openGiveCashDlg(targetId, mode, res);
+      });
+    });
+    var sendBtn = document.getElementById('mpSendCustomBtn');
+    if (sendBtn) {
+      sendBtn.addEventListener('click', function () {
+        var inp = document.getElementById('mpCustomCash');
+        var rawPc = inp ? Number(inp.value) : 0;
+        var internalAmt = Math.round(rawPc / scale);
+        if (!Number.isFinite(internalAmt) || internalAmt < 1) {
+          openGiveCashDlg(targetId, mode, `Escribe un monto válido (mínimo ${_fmtMoney(1)}).`);
+          return;
+        }
+        var res = sendCash(targetId, internalAmt, mode);
+        if (typeof toast === 'function') toast(res);
+        openGiveCashDlg(targetId, mode, res);
+      });
+    }
+    var back = document.querySelector('#dv [data-mp-cash-back]');
+    if (back) back.addEventListener('click', function () { openApp(); });
+    return '';
+  }
+
+  function openGiveItemDlg(targetId, notice) {
+    var r = _remotes[targetId];
+    if (!r || typeof show !== 'function') return 'Jugador no conectado.';
+    var inv = (typeof S !== 'undefined' && Array.isArray(S.inv)) ? S.inv : [];
+    var counts = {};
+    inv.forEach(function (id) { counts[id] = (counts[id] || 0) + 1; });
+    var entries = Object.keys(counts);
+    var escFn = typeof esc === 'function' ? esc : function (s) { return String(s); };
+    var listHtml = entries.length
+      ? `<div class="store-list">${entries.map(function (id) {
+          var it = (typeof ITEMS !== 'undefined' && ITEMS[id]) || { n: id, d: 'Objeto de mochila' };
+          var qty = counts[id];
+          return `<div class="store-entry"><button type="button" class="store-product" data-mp-item="${escFn(id)}"><span class="store-icon">🎁</span><span class="store-copy"><strong>${escFn(it.n || id)}${qty > 1 ? ' ×' + qty : ''}</strong><small>${escFn(it.d || 'Toca para regalar 1 unidad')}</small></span><span class="store-price">Dar ×1</span></button>${qty > 1 ? `<button type="button" class="store-back" style="margin-top:4px;font-size:10px;padding:4px 8px" data-mp-item-all="${escFn(id)}" data-mp-qty="${qty}">Regalar todos (×${qty})</button>` : ''}</div>`;
+        }).join('')}</div>`
+      : `<div class="card" style="text-align:center;color:var(--mut);padding:16px">🎒 Tu mochila está vacía.</div>`;
+    var html = `<div class="storefront"><div class="store-hero"><small>MULTIJUGADOR · MOCHILA</small><strong>🎁 Regalar objeto a ${escFn(r.name)}</strong><span>Elige cualquier objeto de tu inventario para entregárselo al instante.</span><div class="store-balances"><b>🎒 ${inv.length} objetos en mochila</b></div>${notice ? `<div class="store-notice" role="status">${escFn(notice)}</div>` : ''}</div>${listHtml}<button type="button" class="store-back" data-mp-item-back>← Volver</button></div>`;
+    show({ n: `🎁 Regalar a ${r.name}`, phone: 1, o: function () { return []; } }, `Selecciona cualquier objeto de tu mochila para regalar a ${r.name}.`, html);
+    if (typeof document === 'undefined') return '';
+    document.querySelectorAll('#dv [data-mp-item]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var res = sendItem(targetId, btn.dataset.mpItem, 1);
+        if (typeof toast === 'function') toast(res);
+        openGiveItemDlg(targetId, res);
+      });
+    });
+    document.querySelectorAll('#dv [data-mp-item-all]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var res = sendItem(targetId, btn.dataset.mpItemAll, Number(btn.dataset.mpQty) || 1);
+        if (typeof toast === 'function') toast(res);
+        openGiveItemDlg(targetId, res);
+      });
+    });
+    var back = document.querySelector('#dv [data-mp-item-back]');
+    if (back) back.addEventListener('click', function () { openApp(); });
+    return '';
+  }
+
+  function notifyChoreDone(propId, choreId, choreName, reward) {
+    var myName = (typeof S !== 'undefined' && S.playerName) ? S.playerName : 'Jugador';
+    broadcast({
+      type: 'chore_done',
+      fromId: _myId,
+      fromName: myName,
+      propId: propId || 'casa_barrio',
+      choreId: choreId,
+      choreName: choreName,
+      reward: Math.max(1, Math.round(Number(reward) || 8))
+    });
+    return true;
   }
 
   function teleportToPlayer(targetId) {
@@ -701,7 +876,7 @@ var MP_LOCAL = (function () {
       pieChip: `Jugador en tu sala (${_roomCode || 'Local'})`,
       d: `${r.name} está jugando contigo en Isla Cero.`,
       o: function () {
-        var giftItem = (typeof S !== 'undefined' && Array.isArray(S.inv)) ? S.inv.find(function (id) { return typeof ITEMS !== 'undefined' && ITEMS[id] && (ITEMS[id].food || ITEMS[id].drink || id === 'botiquin'); }) : null;
+        var invLen = (typeof S !== 'undefined' && Array.isArray(S.inv)) ? S.inv.length : 0;
         return [
           ...((r.ridingType === 'moto' || r.ridingType === 'car') && _passengerOf !== r.id
             ? [[`${r.ridingType === 'car' ? '🚗 Subir al carro' : '🏍️ Subir de pasajero a la moto'} de ${r.name}`, function () { return boardPassenger(r.id); }, 'pri']]
@@ -709,9 +884,8 @@ var MP_LOCAL = (function () {
           ...(_passengerOf === r.id ? [['🚪 Bajar del vehículo', function () { return leavePassenger(false); }, 'pri']] : []),
           ['👋 Saludar', function () { return sendChat(`¡Hola ${r.name}! 👋`, 'wave'); }],
           ['💃 Bailar juntos', function () { return sendChat('¡A bailar! 💃', 'dance'); }],
-          ['💵 Dar PC$2,000 ($20)', function () { return sendCash(r.id, 20); }],
-          ['💵 Dar PC$5,000 ($50)', function () { return sendCash(r.id, 50); }],
-          ...(giftItem ? [[`🎁 Regalar ${(ITEMS[giftItem] && ITEMS[giftItem].n) || giftItem}`, function () { return sendItem(r.id, giftItem); }]] : []),
+          ['💵 Dar dinero (Efectivo / Banco)', function () { return openGiveCashDlg(r.id, 'auto'); }],
+          ...(invLen ? [[`🎁 Dar objeto de mochila (${invLen})`, function () { return openGiveItemDlg(r.id); }]] : []),
           ['💬 Escribir mensaje', function () {
             var txt = typeof prompt === 'function' ? prompt(`Mensaje para ${r.name}:`, '') : '';
             return txt ? sendChat(txt, 'talk') : '';
@@ -867,10 +1041,12 @@ var MP_LOCAL = (function () {
           if (typeof closeDlg === 'function') closeDlg();
           return '';
         }]);
-        ops.push([`💵 Enviar $20 a ${r.name}`, function () {
-          var msg = sendCash(r.id, 20);
-          if (typeof toast === 'function') toast(msg);
-          openApp();
+        ops.push([`💵 Enviar dinero a ${r.name} (Efectivo / Banco)`, function () {
+          openGiveCashDlg(r.id, 'auto');
+          return '';
+        }]);
+        ops.push([`🎁 Regalar objeto a ${r.name}`, function () {
+          openGiveItemDlg(r.id);
           return '';
         }]);
       });
@@ -878,6 +1054,12 @@ var MP_LOCAL = (function () {
         ops.push(['🚪 Bajar del vehículo (dejar de ser pasajero)', function () {
           leavePassenger(false);
           openApp();
+          return '';
+        }]);
+      }
+      if (typeof HOME_LIFE !== 'undefined') {
+        ops.push(['🏡 Hogar, Oficios y Modo Niños', function () {
+          HOME_LIFE.openApp('oficios');
           return '';
         }]);
       }
@@ -905,6 +1087,9 @@ var MP_LOCAL = (function () {
     sendChat: sendChat,
     sendCash: sendCash,
     sendItem: sendItem,
+    notifyChoreDone: notifyChoreDone,
+    openGiveCashDlg: openGiveCashDlg,
+    openGiveItemDlg: openGiveItemDlg,
     teleportToPlayer: teleportToPlayer,
     remoteHomeOwner: remoteHomeOwner,
     boardPassenger: boardPassenger,

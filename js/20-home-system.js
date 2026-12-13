@@ -54,6 +54,8 @@ const HOME_CATALOG={
   aspiradora:{id:'aspiradora',n:'Aspiradora',cat:'limpieza',price:85,w:1,d:1,powerW:400,store:'electro',needsPower:1,desc:'Mejora el orden y limpieza del hogar · 400W'},
   plancha:{id:'plancha',n:'Plancha a Vapor',cat:'limpieza',price:38,w:1,d:1,powerW:700,store:'electro',needsPower:1,desc:'Mantiene tu ropa impecable · 700W'},
   estacion_limpieza_hogar:{id:'estacion_limpieza_hogar',n:'Estación de Limpieza y Desinfección',cat:'limpieza',price:65,w:1,d:1,powerW:0,store:'ferreteria',desc:'Balde, trapeador y desinfectante 3D: restaura limpieza del hogar al 100%'},
+  zafacon_hogar:{id:'zafacon_hogar',n:'Zafacón Doméstico con Tapa',cat:'limpieza',price:18,w:1,d:1,powerW:0,store:'ferreteria',desc:'Recoge basura de la casa; sácalo cuando se llene para mantener el hogar limpio'},
+  fregadero_trastes:{id:'fregadero_trastes',n:'Fregadero y Escurridor de Trastes',cat:'cocina',price:32,w:2,d:1,powerW:0,store:'ferreteria',desc:'Espacio organizado para fregar platos, vasos y ollas de la casa'},
 
   // Mobiliario
   cama_basica:{id:'cama_basica',n:'Cama Individual',cat:'mobiliario',price:120,w:2,d:3,powerW:0,store:'muebleria',restBonus:1.0,desc:'Descanso básico en dormitorio'},
@@ -1054,6 +1056,7 @@ const HOME={
       {ic:'📦',lb:`Instalar objetos pendientes (${pendingCount})`,sub:'Almacén doméstico, Botellón de Agua y Tanque de Gas GLP',price:pendingCount?`${pendingCount} listos`:'Vacío',fn:()=>{this.openStorageDlg(pid)}},
       {ic:'🏗️',lb:`Expansiones Interiores y Exteriores (${pr.expansions.length})`,sub:pr.construction?`En curso: ${HOME_EXPANSIONS[pr.construction.expId]?.n} (${pr.construction.daysDone}/${pr.construction.daysReq}d)`:'Amplía habitaciones, patio, garaje o segundo nivel',price:'Obras',fn:()=>{this.openExpansionsDlg(pid)}},
       {ic:'🧹',lb:`Limpiar vivienda (${pr.cleanliness}%)`,sub:'Restaura la higiene del hogar y mejora la comodidad diaria',price:'Limpiar',stay:1,fn:()=>this.cleanHome(pid).msg},
+      ...(typeof HOME_LIFE!=='undefined'?[{ic:'🍽️',lb:`Oficios, Zafacón y Trastes (${HOME_LIFE.ensureHomeState(pid).dirtyDishes} trastes · ${HOME_LIFE.ensureHomeState(pid).trashFill}% zafacón)`,sub:'Fregar trastes, sacar zafacón, tender cama y Modo Niños',price:'Oficios',fn:()=>{HOME_LIFE.openApp('oficios',pid)}}]:[]),
       ...(typeof PATRIMONIO!=='undefined'?[{ic:'🎉',lb:'Organizar Coro o Fiesta en esta vivienda',sub:'Invita vecinos y panas, sube afinidad y mueve la red social',price:'Eventos',fn:()=>{PATRIMONIO.openApp('fiestas',pr.dist)}}]:[]),
       {ic:'📍',lb:'Directorio Residencial',sub:'Tiendas físicas y pedidos en línea de Isla Cero',price:'Ver',fn:()=>{this.openDirectoryDlg()}}
     ];

@@ -150,6 +150,40 @@ test('syncs owned homes, parked vehicles, and supports passenger riding on motos
   assert.equal(ctx.pl.pose, '');
 });
 
+test('sendCash supports bank and combined auto funding, and sendItem supports any item with multi-quantity', () => {
+  const { ctx } = makeMpContext('Sofía');
+  ctx.S.m = 30;
+  ctx.S.banks = { cero: 200, coop: 100 };
+  ctx.S.bank = 300;
+  ctx.S.txLog = [];
+  ctx.S.inv = ['llave_inglesa', 'llave_inglesa', 'linterna'];
+  ctx.MP_LOCAL.applyRemoteSnapshot({ id: 'p_alex', name: 'Alex', x: 5, z: 5, floorId: null });
+
+  // Bank transfer directly from Banco de Cero
+  const r1 = ctx.MP_LOCAL.sendCash('p_alex', 150, 'cero');
+  assert.match(r1, /Banco de Cero/i);
+  assert.equal(ctx.S.banks.cero, 50);
+  assert.equal(ctx.S.bank, 150);
+  assert.equal(ctx.S.txLog.length, 1);
+
+  // Combined auto transfer using cash + cero + coop
+  const r2 = ctx.MP_LOCAL.sendCash('p_alex', 120, 'auto');
+  assert.match(r2, /Efectivo \+ Banco/i);
+  assert.equal(ctx.S.m, 0);
+  assert.equal(ctx.S.banks.cero, 0);
+  assert.equal(ctx.S.banks.coop, 60);
+
+  // Send non-consumable item with qty=2
+  const r3 = ctx.MP_LOCAL.sendItem('p_alex', 'llave_inglesa', 2);
+  assert.match(r3, /×2/);
+  assert.deepEqual(ctx.S.inv, ['linterna']);
+
+  // Receive multi-quantity item packet
+  const myId = ctx.MP_LOCAL.getState().myId;
+  ctx.MP_LOCAL.handleMessage({ type: 'gift_item', fromId: 'p_alex', fromName: 'Alex', toId: myId, itemId: 'agua', qty: 3 });
+  assert.equal(ctx.S.inv.filter(x => x === 'agua').length, 3);
+});
+
 test('trash bin bottle recycling pays realistic amount ($1-$2) and enforces cooldown', () => {
   const caribSrc = readFileSync(new URL('../js/34-caribbean-life.js', import.meta.url), 'utf8');
   const start = caribSrc.indexOf('function trashBinOpts(bin) {');
