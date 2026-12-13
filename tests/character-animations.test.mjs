@@ -85,3 +85,93 @@ test('la animación temporal vence y la duración predeterminada es utilizable p
   assert.equal(npc.at,11.8);
   assert.equal(anm(null,'talk'),false);
 });
+
+test('dormir en cama coloca visualmente al jugador sobre el colchón y no en el piso',()=>{
+  const worldSrc=readFileSync(new URL('../js/02-world.js',import.meta.url),'utf8');
+  const start=worldSrc.indexOf('function findNearbyBed(');
+  const end=worldSrc.indexOf('function washPublic(',start);
+  const sleepSlice=worldSrc.slice(start,end);
+  const pl={x:-5.0,z:-2.2,aa:'',at:0};
+  const bed={k:'bed',x:-6.2,z:-3.5,w:2.2,d:1.5,h:.68,sol:1};
+  const ctx2=vm.createContext({
+    Math,Number,Array,Object,tm:10,pl,cur:bed,
+    upFloor:{id:'cuarto_p2',st:[bed]},inBld:null,
+    S:{d:2,rent:5,e:30,hp:80,y:70,home:{ownBarrio:0,ownApto:0,aptoRent:0},appliances:{},util:{cama:0}},
+    homePower:()=>true,advanceToHour:()=>{},anm:(o,a,d)=>{o.aa=a;o.at=10+d;return true}
+  });
+  vm.runInContext(`${sleepSlice}\nglobalThis.sleepHome=sleepHome;`,ctx2);
+  ctx2.sleepHome('cuarto_p2');
+  assert.ok(pl.bedSleep,'pl.bedSleep se activa al dormir en cama');
+  assert.equal(pl.bedSleep.x,bed.x);
+  assert.equal(pl.bedSleep.z,bed.z);
+  assert.equal(pl.bedSleep.h,bed.h);
+  assert.equal(pl.aa,'sleep');
+  assert.equal(pl.x,-5.0,'mantiene la posición física válida fuera del colisionador de la cama');
+  assert.equal(pl.z,-2.2);
+});
+
+test('buildingOccludesSegment optimizado bloquea paredes cerradas y permite puerta abierta',()=>{
+  const worldSrc=readFileSync(new URL('../js/02-world.js',import.meta.url),'utf8');
+  const start=worldSrc.indexOf('let _intBldsCache=null');
+  const end=worldSrc.indexOf('return false}',start)+'return false}'.length;
+  const occSlice=worldSrc.slice(start,end);
+  const bldClosed={x:0,z:0,w:4,d:4,open:0,int:{entrySide:'north',dw:2}};
+  const ctx3=vm.createContext({Math,B:[bldClosed,{x:0,z:0,w:4,d:4,int:null}]});
+  vm.runInContext(`${occSlice}\nglobalThis.occ=buildingOccludesSegment;`,ctx3);
+  assert.equal(ctx3.occ(0,5,0,0),true,'pared cerrada bloquea visión');
+  bldClosed.open=1;
+  assert.equal(ctx3.occ(0,5,0,0),false,'puerta norte abierta permite visión');
+  assert.equal(ctx3.occ(-5,0,0,0),true,'pared oeste sigue bloqueando');
+});
+
+test('el botón de personaje (emoteDlg) organiza acciones coherentes sin sobrescribir gestos con talk',()=>{
+  const uiSrc=readFileSync(new URL('../js/06-ui.js',import.meta.url),'utf8');
+  const start=uiSrc.indexOf('function emoteDlg(){');
+  const end=uiSrc.indexOf("$('bA').addEventListener",start);
+  const emoteSlice=uiSrc.slice(start,end);
+  let lastShown=null;
+  const pl={x:0,z:0,pose:'',aa:'',at:0,bedSleep:null};
+  const S={e:35,h:60,thirst:70,inv:['agua','empanada'],wardrobe:{topOn:1,pantsOn:1,shoesOn:1,dirty:10,daysSame:0},groom:{hairLen:2,beardLen:0}};
+  const ITEMS={agua:{n:'Agua',food:1},empanada:{n:'Empanada',food:1}};
+  const ctx4=vm.createContext({
+    Math,Object,Array,Number,String,pl,S,ITEMS,upFloor:{id:'cuarto_p2'},inBld:null,
+    show:(obj)=>{lastShown=obj},
+    toast:()=>{},adv:()=>{},eatFood:()=>'Comido',useVice:()=>'Usado',
+    toggleGarment:(k)=>{S.wardrobe[k+'On']=S.wardrobe[k+'On']?0:1;return 'Cambiado'},
+    trimGroom:()=>'Recortado',useToilet:()=>'Baño',washClothes:()=>'Lavado',
+    findNearbyBed:()=>({k:'bed',x:-6,z:-3,d:1.5,h:.68}),
+    startBedSleep:(bed,dur)=>{pl.bedSleep={x:bed.x,z:bed.z,h:bed.h,until:dur};pl.aa='sleep';return true},
+    anm:(o,a,d)=>{o.aa=a;o.at=d;return true},
+    cancelStationaryAnim:()=>false
+  });
+  vm.runInContext(`${emoteSlice}\nglobalThis.emoteDlg=emoteDlg;`,ctx4);
+  ctx4.emoteDlg();
+  assert.equal(lastShown.selfActionMenu,1,'marca selfActionMenu para evitar que triggerActionVisuals pise la animación');
+  const rootOpts=lastShown.o();
+  assert.ok(rootOpts.length<=6,`el anillo principal debe mantenerse compacto (${rootOpts.length} botones)`);
+  assert.ok(rootOpts.some(o=>/Posturas y Descanso/.test(o[0])));
+  assert.ok(rootOpts.some(o=>/Gestos/.test(o[0])));
+  assert.ok(rootOpts.some(o=>/Consumir/.test(o[0])),'agrupa múltiples consumibles en un submenú limpio');
+
+  // Abrir Gestos y ejecutar Bailar
+  rootOpts.find(o=>/Gestos/.test(o[0]))[1]();
+  const gestureOpts=lastShown.o();
+  assert.ok(!gestureOpts.some(o=>/Comer|Beber|Dormir/.test(o[0])),'Gestos no incluye mímicas falsas de comer/beber/dormir');
+  assert.ok(gestureOpts.some(o=>/Volver/.test(o[0])),'Gestos incluye botón Volver');
+  gestureOpts.find(o=>/Bailar/.test(o[0]))[1]();
+  assert.equal(pl.aa,'dance','Bailar activa la animación dance');
+
+  // Abrir Posturas y recostarse junto a cama
+  ctx4.emoteDlg();
+  lastShown.o().find(o=>/Posturas/.test(o[0]))[1]();
+  const poseOpts=lastShown.o();
+  poseOpts.find(o=>/Recostarse/.test(o[0]))[1]();
+  assert.ok(pl.bedSleep,'recostarse junto a una cama coloca al jugador sobre el colchón');
+
+  // Abrir Prendas y Aseo: oculta recortar barba si beardLen === 0
+  ctx4.emoteDlg();
+  lastShown.o().find(o=>/Prendas/.test(o[0]))[1]();
+  const gOpts=lastShown.o();
+  assert.ok(gOpts.some(o=>/Recortar pelo/.test(o[0])));
+  assert.ok(!gOpts.some(o=>/Recortar barba/.test(o[0])),'no ofrece recortar barba si ya está en nivel 0');
+});

@@ -289,7 +289,7 @@ var OBJ3D={
       return {ok:true,msg:`🛋️ Te sientas a descansar en ${spec.n} (+14 energía).`};
     }
     if(inst.kind==='cama'){
-      if(!actorName){S.e=Math.min(100,S.e+85);S.hp=Math.min(100,S.hp+15);adv(360,'sleep')}
+      if(!actorName){S.e=Math.min(100,S.e+85);S.hp=Math.min(100,S.hp+15);if(typeof startBedSleep==='function')startBedSleep(inst,2.6);adv(360,'sleep')}
       return {ok:true,msg:'🛌 Descansaste profundamente en la cama (+85 energía).'};
     }
 

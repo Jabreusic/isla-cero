@@ -16,29 +16,27 @@ if(side==='east')splitZ(z0,z1,x1-t,x1);else pushWall(x1-t,z0,x1,z1);
 b._wallCollisionRects=wallRects;b._wallEntrySide=side;
 if(int.st)int.st.forEach(s=>{s.b=b;if(s.sol){const r=[s.x-s.w/2,s.z-s.d/2,s.x+s.w/2,s.z+s.d/2];r.modelOwner=s;s._collisionRect=r;CO.push(r);MOBJ.push(s)}if(s.o)ST.push(s)});return b}
 function bldAt(x,z,pad=0){for(const b of B){if(!b.int)continue;if(x>b.x-b.w/2-pad&&x<b.x+b.w/2+pad&&z>b.z-b.d/2-pad&&z<b.z+b.d/2+pad)return b}return null}
+let _intBldsCache=null,_intBldsLen=-1;
 function buildingOccludesSegment(x1,z1,x2,z2){
-const dx=x2-x1,dz=z2-z1,eps=1e-6;
-for(const b of B){
-  if(!b.int)continue;
-  const x0=b.x-b.w/2,x3=b.x+b.w/2,z0=b.z-b.d/2,z3=b.z+b.d/2;
-  if(Math.max(x1,x2)<x0||Math.min(x1,x2)>x3||Math.max(z1,z2)<z0||Math.min(z1,z2)>z3)continue;
-  const inside1=x1>x0+eps&&x1<x3-eps&&z1>z0+eps&&z1<z3-eps;
-  const inside2=x2>x0+eps&&x2<x3-eps&&z2>z0+eps&&z2<z3-eps;
-  if(inside1&&inside2)continue;
-  const hits=[];
-  if(Math.abs(dx)>eps)for(const [x,side] of [[x0,'west'],[x3,'east']]){
-    const t=(x-x1)/dx,z=z1+dz*t;
-    if(t>eps&&t<1-eps&&z>=z0-eps&&z<=z3+eps)hits.push({side,t,coord:z});
+if(_intBldsLen!==B.length){_intBldsCache=B.filter(b=>b&&b.int);_intBldsLen=B.length}
+const dx=x2-x1,dz=z2-z1,eps=1e-6,minX=x1<x2?x1:x2,maxX=x1>x2?x1:x2,minZ=z1<z2?z1:z2,maxZ=z1>z2?z1:z2;
+const absDx=dx<0?-dx:dx,absDz=dz<0?-dz:dz;
+for(let i=0;i<_intBldsCache.length;i++){
+  const b=_intBldsCache[i],hw=b.w*.5,hd=b.d*.5,x0=b.x-hw,x3=b.x+hw,z0=b.z-hd,z3=b.z+hd;
+  if(maxX<x0||minX>x3||maxZ<z0||minZ>z3)continue;
+  if(x1>x0+eps&&x1<x3-eps&&z1>z0+eps&&z1<z3-eps&&x2>x0+eps&&x2<x3-eps&&z2>z0+eps&&z2<z3-eps)continue;
+  const open=b.open>.15,doorSide=b.int.entrySide||'north',halfDw=(b.int.dw||1.8)*.5;
+  if(absDx>eps){
+    let t=(x0-x1)/dx;
+    if(t>eps&&t<1-eps){const z=z1+dz*t;if(z>=z0-eps&&z<=z3+eps&&!(open&&doorSide==='west'&&Math.abs(z-b.z)<halfDw))return true}
+    t=(x3-x1)/dx;
+    if(t>eps&&t<1-eps){const z=z1+dz*t;if(z>=z0-eps&&z<=z3+eps&&!(open&&doorSide==='east'&&Math.abs(z-b.z)<halfDw))return true}
   }
-  if(Math.abs(dz)>eps)for(const [z,side] of [[z0,'south'],[z3,'north']]){
-    const t=(z-z1)/dz,x=x1+dx*t;
-    if(t>eps&&t<1-eps&&x>=x0-eps&&x<=x3+eps)hits.push({side,t,coord:x});
-  }
-  for(const hit of hits){
-    const doorSide=b.int.entrySide||'north',dw=b.int.dw||1.8;
-    const doorCoord=hit.side==='north'||hit.side==='south'?b.x:b.z;
-    if(b.open>.15&&hit.side===doorSide&&Math.abs(hit.coord-doorCoord)<dw/2)continue;
-    return true;
+  if(absDz>eps){
+    let t=(z0-z1)/dz;
+    if(t>eps&&t<1-eps){const x=x1+dx*t;if(x>=x0-eps&&x<=x3+eps&&!(open&&doorSide==='south'&&Math.abs(x-b.x)<halfDw))return true}
+    t=(z3-z1)/dz;
+    if(t>eps&&t<1-eps){const x=x1+dx*t;if(x>=x0-eps&&x<=x3+eps&&!(open&&doorSide==='north'&&Math.abs(x-b.x)<halfDw))return true}
   }
 }
 return false}
@@ -256,9 +254,37 @@ return 'No te alcanza el dinero. '+(R('Doña Rosa')<8?'Gánate primero la confia
 function payFiado(){if(!S.fiado)return 'No le debes nada a Rosa.';const c=Math.min(S.m,S.fiado);if(c<=0)return 'No tienes efectivo para abonar.';S.m-=c;S.fiado-=c;if(!S.fiado)S.fiadoD=0;addR('Doña Rosa',5);H('m',3);H('g',2);return S.fiado?`Abonas $${c} a tu libreta. Restan $${S.fiado}.`:'¡Libreta saldada! Rosa sonríe: «Así da gusto fiar.»'}
 function work(){const h=S.t/60;if(!S.job)return '«¿Y tú quién eres? Habla primero con Chino.»';if(S.st.jobEmployer==='wb_taller_sur')return 'Ahora trabajas para Maestro Tito. Habla con Chino si quieres regresar.';if(S.y<25)return 'Chino arruga la nariz: «Hermano, date una ducha primero. Así no puedes atender clientes.»';if(h<6||h>14)return 'Los turnos son de 6:00 a 14:00 para terminar a las 18:00.';if(S.e<25)return 'Estás muy cansado para trabajar.';S.jobTrack=Object.assign({lastWorkDay:0,hiredDay:0,missedDays:0,lateDays:0,warnings:0,firedCount:0,firedDay:0},S.jobTrack||{});const late=h>10;const w=late?Math.max(8,Math.round(wage()*.8)):wage();anm(pl,'hammer',3);S.m+=w;S.e=Math.max(0,S.e-22);S.y=Math.max(0,S.y-14);S.shifts++;S.jobTrack.lastWorkDay=S.d;S.jobTrack.missedDays=0;let note=`Turno terminado: +$${w}. Turnos hechos: ${S.shifts}.`;if(late){S.jobTrack.lateDays++;addR('Chino, mecánico',-2);note=`Llegaste tarde (${typeof fmtT==='function'?fmtT(S.t):Math.floor(h)+':00'}): Chino descuenta 20% del turno (+$${w}). Tardanzas: ${S.jobTrack.lateDays}/3.`;if(S.jobTrack.lateDays>=3){S.jobTrack.lateDays=0;S.jobTrack.warnings++;if(S.jobTrack.warnings>=3){S.job=0;S.jobTrack.firedCount++;S.jobTrack.firedDay=S.d;addR('Chino, mecánico',-8);if(typeof H==='function')H('m',-2);news('Chino te despidió del taller por tardanzas repetidas.');msg('Chino','Demasiadas llegadas tarde. Te pagué este último turno, pero ya busqué reemplazo.');note+=` ¡Amonestación ${S.jobTrack.warnings}/3! Chino te despidió por impuntualidad.`}else{msg('Chino',`Llevas varias llegadas tarde (amonestación ${S.jobTrack.warnings}/3). Si llegas a 3 te busco reemplazo.`);note+=` Recibes amonestación (${S.jobTrack.warnings}/3).`}}}else{addR('Chino, mecánico',3);H('g',1);H('m',1)}if(typeof HUELLA!=='undefined'){HUELLA.practice('mec','taller_turno',{diff:2,tool:1});HUELLA.trainApt('str',.8);HUELLA.learn('mecanica_veh','Taller de Chino')}if(typeof EDU!=='undefined')EDU.recordWorkExp('mec',1);adv(240,'work');checkCh();return note}
 function rent(){if(S.m<45)return 'No tienes $45.';S.m-=45;S.rent=Math.max(S.rent,S.d)+7;S.st.room=1;news('Alquilaste un cuarto en Barrio Sur.');return `Cuarto pagado hasta el día ${S.rent}.`}
+function findNearbyBed(){
+  if(typeof cur!=='undefined'&&cur&&cur.k==='bed')return cur;
+  const list=[];
+  if(typeof upFloor!=='undefined'&&upFloor&&Array.isArray(upFloor.st)){
+    for(const it of upFloor.st)if(it&&it.k==='bed')list.push(it);
+    if(typeof HOME!=='undefined'&&typeof HOME.floorObjects==='function'){
+      for(const it of HOME.floorObjects(upFloor.id))if(it&&it.k==='bed')list.push(it);
+    }
+  }else if(typeof inBld!=='undefined'&&inBld&&inBld.int&&Array.isArray(inBld.int.st)){
+    for(const it of inBld.int.st)if(it&&it.k==='bed')list.push(it);
+  }
+  if(!list.length)return null;
+  let best=list[0],bestD=Infinity;
+  for(const b of list){
+    const d=Math.hypot((b.x||0)-pl.x,(b.z||0)-pl.z);
+    if(d<bestD){bestD=d;best=b}
+  }
+  return bestD<4.2?best:null;
+}
+function startBedSleep(bed,dur){
+  const target=bed||findNearbyBed();
+  if(!target||typeof pl==='undefined')return false;
+  const d=Number.isFinite(dur)&&dur>0?dur:2.6;
+  pl.bedSleep={x:target.x,z:target.z,d:target.d||1.5,h:target.h||.68,until:(typeof tm==='number'?tm:0)+d};
+  if(typeof anm==='function')anm(pl,'sleep',d);
+  return true;
+}
 function sleepHome(flId){const fid=flId||(upFloor&&upFloor.id)||'cuarto_p2';
   const ok=(fid==='casa_barrio'&&S.home.ownBarrio)||(fid==='apto_ciudad'&&(S.home.ownApto||S.home.aptoRent>=S.d))||(S.rent>=S.d);
   if(!ok)return 'No tienes cuarto ni vivienda pagada. Paga el alquiler o compra una casa primero.';
+  startBedSleep(null,2.6);
   const pwr=homePower(fid),isVip=fid==='apto_ciudad',isOwn=fid==='casa_barrio';
   const hasAC=isVip||(pwr&&S.appliances&&S.appliances.ac),hasFan=pwr&&S.appliances&&S.appliances.ventilador;
   const noisy=!hasAC&&typeof NOISE_EV!=='undefined'&&!!NOISE_EV&&fid!=='apto_ciudad';

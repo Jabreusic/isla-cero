@@ -6,13 +6,18 @@ function rs(){const g=getGfxCfg(),sc={baja:.85,media:1,alta:1.45,ultra:1.85}[g.q
 const TS=2048,WX0=-160,WZ0=-220,WSIZE=384,PPU=TS/WSIZE,tc=document.createElement('canvas');tc.width=tc.height=TS;const tg=tc.getContext('2d',{alpha:false,willReadFrequently:true}),X=v=>(v-WX0)*PPU,Z=v=>(v-WZ0)*PPU,rr=(x,z,w,h)=>tg.fillRect(X(x),Z(z),w*PPU,h*PPU);
 // Base geográfica expandida de Isla Cero (Núcleo + Regiones Oeste, Norte, Sur y Costa Este)
 tg.fillStyle='#5c7a49';tg.fillRect(0,0,TS,TS);
-tg.fillStyle='#4d7c3f';rr(-160,-112,122,150); // Región Oeste: Lomas del Oeste y Valle Verde
-tg.fillStyle='#6b7280';rr(-38,-220,76,108); // Región Norte: Parque Logístico Norte
-tg.fillStyle='#d6c596';rr(38,-220,68,108); // Región Norte: Bahía Esmeralda
-tg.fillStyle='#c4a87c';rr(-38,38,76,108); // Región Sur: Ensanche Sur
-tg.fillStyle='#646970';rr(38,38,68,108); // Región Sur: Complejo Industrial Sur
+tg.fillStyle='#4d7c3f';rr(-160,-112,122,74); // Valle Verde (rural, bosques y granjas)
+tg.fillStyle='#758f53';rr(-160,-38,122,76); // Lomas del Oeste (colinas residenciales)
+tg.fillStyle='#78828f';rr(-38,-220,76,108); // Parque Logístico Norte
+tg.fillStyle='#dfcfa3';rr(38,-220,50,108); // Bahía Esmeralda (malecón norte)
+tg.fillStyle='#f3d999';rr(88,-196,18,84); // Playa Virgen Bahía Esmeralda (protegida)
+tg.fillStyle='#c4a87c';rr(-38,38,76,108); // Ensanche Sur (barrio en desarrollo)
+tg.fillStyle='#686f78';rr(38,38,68,108); // Complejo Industrial Sur
 tg.fillStyle='#2b7da3';rr(106,-220,118,384);tg.fillStyle='#3db8c9';rr(104,-196,5,160);
-// Suelo por distrito
+// Reserva Forestal Valle Verde (x:-132..-98, z:-106..-52) y parcelas agrícolas rurales
+tg.fillStyle='#2f5d2b';rr(-132,-106,34,54);
+tg.fillStyle='#7c6a46';rr(-80,-104,14,18);rr(-56,-102,12,16);tg.fillStyle='#658c42';rr(-80,-84,14,12);
+// Suelo por distrito núcleo
 tg.fillStyle='#c9a66b';rr(-38,-38,76,76); // Barrio Sur
 tg.fillStyle='#cad5e2';rr(-38,-112,76,74); // Distrito Central (base cerámica 2041)
 // Cuadrícula arquitectónica futurista solo en Distrito Central (x:-38..38, z:-112..-38)
@@ -22,7 +27,7 @@ for(let gz=-110;gz<=-40;gz+=4){tg.beginPath();tg.moveTo(X(-38),Z(gz));tg.lineTo(
 tg.fillStyle='#7c828a';rr(38,-38,68,76); // Zona Industrial
 tg.fillStyle='#e8d8b0';rr(38,-112,56,74); // Costa Dorada malecón
 tg.fillStyle='#f4d58d';rr(91,-112,15,74); // Arena dorada Costa Dorada
-tg.fillStyle='rgba(255,255,255,.55)';for(let z=-110;z<38;z+=6)rr(105.6,z,.8,3.2); // Espuma de olas
+tg.fillStyle='rgba(255,255,255,.55)';for(let z=-194;z<38;z+=6)rr(105.6,z,.8,3.2); // Espuma de olas en toda la costa este
 // Muelles de Zona Industrial sobre el mar + escenarios cotidianos por distrito
 tg.fillStyle='#5c6169';rr(104,-22,14,8);rr(104,6,14,8);tg.fillStyle='#f4c430';rr(104,-38,1.2,76);
 // Barrio Sur: cancha comunitaria (-26, 26) + Parque Comunitario verde (-26, 19)
@@ -32,50 +37,107 @@ tg.fillStyle='#4d7c0f';rr(-32,16,12,6.2);tg.fillStyle='#d6c5a3';rr(-30,18.2,8,1.
 tg.fillStyle='#15803d';rr(-33,-71,14,14);tg.fillStyle='#e2e8f0';rr(-31,-69,10,10);tg.strokeStyle='#38bdf8';tg.lineWidth=2;tg.strokeRect(X(-31),Z(-69),10*PPU,10*PPU);tg.fillStyle='#0ea5e9';tg.beginPath();tg.arc(X(-26),Z(-64),1.9*PPU,0,7);tg.fill();tg.strokeStyle='#bae6fd';tg.lineWidth=2;tg.beginPath();tg.arc(X(-26),Z(-64),2.35*PPU,0,7);tg.stroke();tg.fillStyle='#e2e8f0';rr(9,-52,18,9.5);tg.strokeStyle='rgba(56,189,248,.65)';tg.lineWidth=1.5;tg.strokeRect(X(9.4),Z(-51.6),17.2*PPU,8.7*PPU);
 // Costa Dorada: Parque Paseo Costero verde junto al malecón
 tg.fillStyle='#65a30d';rr(86,-86,3.5,16);
-// Zona Industrial: patio de carga y rieles de grúa
+// Zona Industrial y Complejo Industrial Sur: patios de carga, rieles de grúa y plataformas logísticas
 tg.fillStyle='#52525b';rr(94,-32,9,52);tg.fillStyle='#facc15';for(let rz=-30;rz<18;rz+=4)rr(94.5,rz,1.2,1.6);
-// Costa Dorada: Malecón de madera junto a la playa y piscina turquesa del Hotel
-tg.fillStyle='#c28b5b';rr(89.8,-110,2.4,70);tg.fillStyle='#22d3ee';rr(48,-99,7,5);tg.strokeStyle='#f8fafc';tg.lineWidth=2;tg.strokeRect(X(48),Z(-99),7*PPU,5*PPU);
-// Textura orgánica sobre Barrio Sur y ciudad
+tg.fillStyle='#59606a';rr(44,44,24,12);rr(82,44,16,12);rr(44,64,24,14);
+// Costa Dorada y Bahía Esmeralda: Malecón de madera junto a la playa y piscina turquesa del Hotel
+tg.fillStyle='#c28b5b';rr(89.8,-110,2.4,70);tg.fillStyle='#c9986b';rr(86.6,-192,2.0,78);tg.fillStyle='#22d3ee';rr(48,-99,7,5);tg.strokeStyle='#f8fafc';tg.lineWidth=2;tg.strokeRect(X(48),Z(-99),7*PPU,5*PPU);
+// Textura orgánica sobre Barrio Sur
 for(let i=0;i<3200;i++){tg.fillStyle=`rgba(${70+Math.random()*40|0},50,25,.11)`;tg.fillRect(X(-38+Math.random()*76),Z(-38+Math.random()*76),2+Math.random()*5,2+Math.random()*3)}
-// Cuadrícula de manzanas en ciudad no transitable (para continuidad visual)
-tg.fillStyle='#595d66';for(let x=-62;x<100;x+=12){rr(x,-136,8,20);rr(x,41,8,18)}for(let z=-132;z<56;z+=12)rr(-62,z,20,8);
-// Avenidas principales + Autopista Periférica + Calles interiores cuadriculadas con aceras en todos los distritos
-tg.fillStyle='#e2d6b8';rr(-5.0,-212,10.0,348);rr(71.0,-212,10.0,348);rr(-148,-5.0,253,10.0);rr(-148,-81.0,253,10.0);
-// Carreteras periféricas Norte (-152), Sur (+84) y Oeste (-88) con aceras laterales
-tg.fillStyle='#d6cab0';rr(-148,-156.4,248,9.0);rr(-148,79.6,248,9.0);rr(-92.4,-196,9.0,316);
-tg.fillStyle='#525663';rr(-148,-155,248,6.2);rr(-148,81,248,6.2);rr(-91,-196,6.2,316);
-// Cuadrícula de calles interiores y aceras en áreas de expansión (manzanas ordenadas cada 24m)
-[-116,-62,-20,20,56].forEach(gx=>{
-  tg.fillStyle='#d8ccb2';rr(gx-2.6,-192,5.2,78);rr(gx-2.6,40,5.2,82);
-  tg.fillStyle='#5b606e';rr(gx-1.7,-192,3.4,78);rr(gx-1.7,40,3.4,82);
-});
-[-176,-132,-56,-20,18,60,104].forEach(gz=>{
-  // Calles interiores horizontales en Oeste (-136..-40) y Sur/Norte
-  tg.fillStyle='#d8ccb2';rr(-134,gz-2.4,94,4.8);
-  tg.fillStyle='#5b606e';rr(-134,gz-1.6,94,3.2);
-  if(gz<-114||gz>40){tg.fillStyle='#d8ccb2';rr(-36,gz-2.4,136,4.8);tg.fillStyle='#5b606e';rr(-36,gz-1.6,136,3.2)}
-});
-// Líneas sutiles de división de parcelas/manzanas dentro de las nuevas regiones
-tg.strokeStyle='rgba(255,255,255,.14)';tg.lineWidth=1;
-for(let gx=-136;gx<=104;gx+=16){tg.beginPath();tg.moveTo(X(gx),Z(-196));tg.lineTo(X(gx),Z(-112));tg.moveTo(X(gx),Z(38));tg.lineTo(X(gx),Z(124));tg.stroke()}
-for(let gz=-196;gz<=124;gz+=16){if(gz>-112&&gz<38){tg.beginPath();tg.moveTo(X(-136),Z(gz));tg.lineTo(X(-38),Z(gz));tg.stroke()}else{tg.beginPath();tg.moveTo(X(-136),Z(gz));tg.lineTo(X(104),Z(gz));tg.stroke()}}
-tg.fillStyle='#4b4f5c';rr(-3.4,-212,6.8,348);rr(72.6,-212,6.8,348);rr(-148,-3.4,252,6.8);rr(-148,-79.4,252,6.8);
-// Avenidas inteligentes 2041 solo en Distrito Central: aceras titanio, asfalto obsidiana y carriles LED cian
-tg.fillStyle='#dce6f2';rr(-5.0,-112,1.6,74);rr(3.4,-112,1.6,74);rr(-38,-81.0,76,1.6);rr(-38,-72.6,76,1.6);
-tg.fillStyle='#243042';rr(-3.4,-112,6.8,74);rr(-38,-79.4,76,6.8);
+// Líneas sutiles de división de parcelas/manzanas dentro de las regiones de expansión (sin invadir playa ni bosque)
+tg.strokeStyle='rgba(255,255,255,.11)';tg.lineWidth=1;
+for(let gx=-36;gx<=84;gx+=16){tg.beginPath();tg.moveTo(X(gx),Z(-192));tg.lineTo(X(gx),Z(-112));tg.stroke()}
+for(let gx=-36;gx<=100;gx+=16){tg.beginPath();tg.moveTo(X(gx),Z(38));tg.lineTo(X(gx),Z(122));tg.stroke()}
+for(let gz=-192;gz<=-112;gz+=16){tg.beginPath();tg.moveTo(X(-38),Z(gz));tg.lineTo(X(87),Z(gz));tg.stroke()}
+for(let gz=38;gz<=122;gz+=16){tg.beginPath();tg.moveTo(X(-38),Z(gz));tg.lineTo(X(100),Z(gz));tg.stroke()}
+
+// ---------- RED VIAL COHERENTE EN 3 PASADAS (1: ACERAS, 2: ASFALTO CONTINUO, 3: SEÑALIZACIÓN Y CRUCES) ----------
+const INT_V_ROADS=[
+  [-116,-36,72,'#d4c7ad','#565b66'], // Transversal Lomas Oeste 1
+  [-62,-110,146,'#cfc3ab','#565b66'], // Transversal Oeste Central (Lomas + Valle Verde este del bosque)
+  [-20,-192,80,'#cfd6df','#505663'], // Transversal Parque Norte 1
+  [20,-192,80,'#cfd6df','#505663'],  // Transversal Parque Norte 2
+  [56,-192,80,'#ebe0c8','#525b68'],  // Transversal Bahía Norte
+  [-20,38,84,'#d8ccb2','#555a66'],   // Transversal Ensanche 1
+  [20,38,84,'#d8ccb2','#555a66'],    // Transversal Ensanche 2
+  [56,38,84,'#9aa2ad','#444954']     // Transversal Industrial Sur
+];
+const INT_H_ROADS=[
+  [-176,-38,125.5,'#cfd6df','#505663'], // Calle Interior Norte 1 (hasta antes de playa virgen)
+  [-132,-38,125.5,'#cfd6df','#505663'], // Calle Interior Norte 2
+  [60,-38,138,'#d8ccb2','#555a66'],     // Calle Interior Sur 1
+  [104,-38,138,'#d8ccb2','#555a66'],    // Calle Interior Sur 2
+  [18,-132,94,'#d4c7ad','#565b66'],     // Calle Interior Oeste 1 (Lomas)
+  [-20,-132,94,'#d4c7ad','#565b66'],    // Calle Interior Oeste 3 (Lomas)
+  [-56,-91,53,'#b5a384','#5c6168']      // Camino Rural Valle Verde (este de la reserva forestal)
+];
+// PASADA 1: TODAS las aceras y arcenes primero (nunca cortan el asfalto en intersecciones)
+tg.fillStyle='#e2d6b8';
+rr(-5.0,-196,10.0,320); // Av. Oeste (N-S)
+rr(71.0,-196,10.0,320); // Av. Este (N-S)
+rr(-136,-5.0,240,10.0); // Av. Sur (E-O)
+rr(-136,-81.0,225,10.0); // Av. Norte (E-O, respeta playa Costa Dorada)
+// Aceras diferenciadas por distrito sobre avenidas principales
+tg.fillStyle='#dce6f2';rr(-5.0,-112,10.0,74);rr(-38,-81.0,76,10.0); // Distrito Central (titanio 2041)
+tg.fillStyle='#9ca3af';rr(71.0,-38,10.0,162);rr(38,-5.0,66,10.0); // Zona Industrial + Ind. Sur (hormigón pesado)
+tg.fillStyle='#f0dfc2';rr(71.0,-196,10.0,158);rr(38,-81.0,51,10.0); // Costa Dorada + Bahía Esmeralda (paseo costero)
+tg.fillStyle='#b5a384';rr(-136,-81.0,98,10.0); // Valle Verde (arcén rural)
+// Aceras de carreteras periféricas
+tg.fillStyle='#cfd6df';rr(-136,-156.4,223.5,9.0); // Periférica Norte (hasta x=87.5)
+tg.fillStyle='#d6cab0';rr(-136,79.6,236,9.0); // Periférica Sur
+tg.fillStyle='#b5a384';rr(-92.4,-192,9.0,312); // Carretera Rural Oeste
+// Aceras de calles interiores
+for(const[gx,z0,len,swCol]of INT_V_ROADS){tg.fillStyle=swCol;rr(gx-2.6,z0,5.2,len)}
+for(const[gz,x0,len,swCol]of INT_H_ROADS){tg.fillStyle=swCol;rr(x0,gz-2.5,len,5.0)}
+
+// PASADA 2: TODO el asfalto continuo (cruce perfecto en TODAS las intersecciones de la isla)
+for(const[gx,z0,len,,rdCol]of INT_V_ROADS){tg.fillStyle=rdCol;rr(gx-1.7,z0,3.4,len)}
+for(const[gz,x0,len,,rdCol]of INT_H_ROADS){tg.fillStyle=rdCol;rr(x0,gz-1.6,len,3.2)}
+// Carreteras periféricas
+tg.fillStyle='#464d5c';rr(-136,-155,223.5,6.2); // Autopista Periférica Norte
+tg.fillStyle='#505563';rr(-136,81,236,6.2); // Carretera Periférica Sur
+tg.fillStyle='#5c6168';rr(-91,-192,6.2,312); // Carretera Rural Oeste
+// 4 Avenidas principales
+tg.fillStyle='#4b4f5c';rr(-3.4,-196,6.8,320);rr(72.6,-196,6.8,320);rr(-136,-3.4,240,6.8);rr(-136,-79.4,225,6.8);
+// Asfalto diferenciado por distrito en avenidas principales
+tg.fillStyle='#3f444e';rr(72.6,-38,6.8,162);rr(38,-3.4,66,6.8); // Industrial (asfalto pesado)
+tg.fillStyle='#4c566a';rr(72.6,-196,6.8,158);rr(38,-79.4,51,6.8); // Costero (Costa Dorada + Bahía)
+tg.fillStyle='#243042';rr(-3.4,-112,6.8,74);rr(-38,-79.4,76,6.8); // Distrito Central 2041 (obsidiana)
+
+// PASADA 3: Señalización vial, bordillos de identidad, líneas de carril y pasos peatonales en todos los distritos
+// Bordillos LED cian en Distrito Central 2041
 tg.fillStyle='#38bdf8';
 rr(-3.55,-112,.16,74);rr(3.39,-112,.16,74);rr(-38,-79.55,76,.16);rr(-38,-72.61,76,.16);
 for(let i=-110;i<-38;i+=4){if(Math.abs(i+76)>4.5)rr(-.08,i,.16,2.2)}
 for(let i=-36;i<36;i+=4){if(Math.abs(i)>4.5)rr(i,-76.08,2.2,.16)}
-// Zonas laterales de estacionamiento paralelo pintadas a los lados de las avenidas
+// Detalle turquesa costero en Costa Dorada y franjas de precaución en Zona Industrial
+tg.fillStyle='rgba(34,211,238,.55)';rr(72.42,-112,.16,74);rr(79.42,-112,.16,74);
+tg.fillStyle='rgba(250,204,21,.55)';for(let z=-36;z<36;z+=4)if(Math.abs(z)>4.5)rr(79.45,z,.2,1.8);
+// Zonas laterales de estacionamiento paralelo en núcleo urbano
 tg.strokeStyle='rgba(248,250,252,.72)';tg.lineWidth=1.5;
 for(let z=-104;z<32;z+=8){if(Math.abs(z)<6||Math.abs(z+76)<6)continue;tg.strokeRect(X(-4.6),Z(z),1.1*PPU,5.2*PPU);tg.strokeRect(X(3.5),Z(z),1.1*PPU,5.2*PPU)}
 for(let x=-30;x<92;x+=8){if(Math.abs(x)<6||Math.abs(x-76)<6)continue;tg.strokeRect(X(x),Z(-4.6),5.2*PPU,1.1*PPU);tg.strokeRect(X(x),Z(3.5),5.2*PPU,1.1*PPU)}
-// Líneas viales (amarillas tradicionales fuera de Distrito Central; cian 2041 dentro de Distrito Central)
+// Líneas centrales amarillas en TODA la isla (avenidas principales + periféricas, saltando intersecciones)
+const nearIcsZ=z=>Math.abs(z)<4.8||Math.abs(z+76)<4.8||Math.abs(z+152)<4.8||Math.abs(z-84)<4.8;
+const nearIcsX=x=>Math.abs(x)<4.8||Math.abs(x-76)<4.8||Math.abs(x+88)<4.8;
 tg.fillStyle='#ffd166';
-for(let i=-134;i<58;i+=4){if(i<-112||i>-38)rr(-.1,i,.2,2);rr(75.9,i,.2,2)}
-for(let i=-60;i<102;i+=4){rr(i,-.1,2,.2);if(i<-38||i>38)rr(i,-76.1,2,.2)}
+for(let z=-192;z<120;z+=4){
+  if(nearIcsZ(z))continue;
+  if(z<-112||z>-38)rr(-.1,z,.2,2);
+  rr(75.9,z,.2,2);
+  if(z>-188&&z<116)rr(-88.0,z,.18,2);
+}
+for(let x=-134;x<100;x+=4){
+  if(nearIcsX(x))continue;
+  rr(x,-.1,2,.2);
+  if(x<85&&(x<-38||x>38))rr(x,-76.1,2,.2);
+  if(x<84)rr(x,-152.1,2.2,.2);
+  rr(x,84.0,2,.2);
+}
+// Líneas centrales sutiles blancas en calles interiores de distritos
+tg.fillStyle='rgba(241,245,249,.42)';
+for(const[gx,z0,len]of INT_V_ROADS){for(let z=z0+2;z<z0+len-2;z+=5){if(!nearIcsZ(z))rr(gx-.06,z,.12,2.2)}}
+for(const[gz,x0,len]of INT_H_ROADS){for(let x=x0+2;x<x0+len-2;x+=5){if(!nearIcsX(x))rr(x,gz-.06,2.2,.12)}}
 const paintedCrosswalks=new Set();
 function paintCrosswalk(ix,iz){
   const key=`${ix},${iz}`;
@@ -89,6 +151,7 @@ function paintCrosswalk(ix,iz){
   }
 }
 ICS.forEach(([ix,iz])=>paintCrosswalk(ix,iz));
+[[0,-152],[76,-152],[0,84],[76,84],[-88,0],[-88,-76],[-88,-152],[-88,84]].forEach(([ix,iz])=>paintCrosswalk(ix,iz));
 // Baches y reductores en Barrio Sur
 tg.fillStyle='#2a2d36';[[-1.5,-12],[1.8,9],[-8,1.4],[12,-1.6],[-1.2,24],[20,1.5]].forEach(q=>{tg.beginPath();tg.ellipse(X(q[0]),Z(q[1]),12,7,0,0,7);tg.fill()});tg.fillStyle='#ffd166';[-14,14].forEach(z=>{for(let i=0;i<6;i++)rr(-3+i,z,.5,.6)});
 // Bahías de parqueo señalizadas junto a locales
@@ -117,13 +180,28 @@ ALY.forEach(a=>{tg.fillStyle='#5f594f';rr(a[0],a[1],a[2]-a[0],a[3]-a[1]);tg.fill
 for(let i=0;i<45;i++){tg.fillStyle='rgba(70,100,130,.4)';tg.beginPath();tg.ellipse(X(-34+Math.random()*68),Z(-34+Math.random()*68),5+Math.random()*8,3+Math.random()*4,0,0,7);tg.fill()}
 for(let i=0;i<500;i++){tg.fillStyle=['#e63946','#fff','#2a9d8f','#ffd166','#222'][i%5];tg.fillRect(X(-34+Math.random()*68),Z(-34+Math.random()*68),2,2)}
 const TG_BASE_IMAGE=tg.getImageData(0,0,TS,TS);let TD=new Uint32Array(TG_BASE_IMAGE.data.buffer);const SEA=0xffa37d2b,CITY=0xff756e6c;
-function rebakeGround(){TD=new Uint32Array(tg.getImageData(0,0,TS,TS).data.buffer)}
+let _groundDirty=true,_gCx=NaN,_gCz=NaN,_gCh=NaN,_gW=0,_gH=0;
+function rebakeGround(){TD=new Uint32Array(tg.getImageData(0,0,TS,TS).data.buffer);_groundDirty=true}
 function restoreWorldGround(){tg.putImageData(TG_BASE_IMAGE,0,0);for(const b of B)if(!baseGroundBuildings.has(b))paintBldToGround(b);rebakeGround()}
 const nc=document.createElement('canvas');nc.width=nc.height=64;{const g=nc.getContext('2d');for(let i=0;i<500;i++){g.fillStyle=Math.random()<.5?'#000':'#fff';g.fillRect(Math.random()*64,Math.random()*64,1,1)}}const grain=ctx.createPattern(nc,'repeat');
-function ground(cx,cz0){for(let j=0;j<SH-hy;j++){const zd=CH*F/(j+1),o=j*SW;if(zd>80){for(let i=0;i<SW;i++)u32[o+i]=0;continue}
-const tz=(cz0-zd-WZ0)*PPU,st=zd/F*PPU,t0=(cx-SW/2/F*zd-WX0)*PPU;
-if(tz<0||tz>=TS){for(let i=0;i<SW;i++){const tx=t0+i*st;u32[o+i]=tx>=TS?SEA:CITY}continue}const ro=(tz|0)*TS;
-for(let i=0;i<SW;i++){const tx=t0+i*st;u32[o+i]=(tx>=0&&tx<TS)?TD[ro+(tx|0)]:(tx>=TS?SEA:CITY)}}gx.putImageData(img,0,0)}
+function ground(cx,cz0){
+  const rows=SH-hy;
+  if(!_groundDirty&&_gW===SW&&_gH===rows&&Math.abs(cx-_gCx)<.002&&Math.abs(cz0-_gCz)<.002&&Math.abs(CH-_gCh)<.002)return;
+  _groundDirty=false;_gCx=cx;_gCz=cz0;_gCh=CH;_gW=SW;_gH=rows;
+  const halfW=SW*.5,chF=CH*F,invF=1/F,ts=TS,ppu=PPU,wx0=WX0,wz0=WZ0,sea=SEA,city=CITY,td=TD,buf=u32;
+  for(let j=0;j<rows;j++){
+    const zd=chF/(j+1),o=j*SW;
+    if(zd>80){buf.fill(0,o,o+SW);continue}
+    const tz=(cz0-zd-wz0)*ppu,st=zd*invF*ppu,t0=(cx-halfW*zd*invF-wx0)*ppu;
+    if(tz<0||tz>=ts){
+      for(let i=0;i<SW;i++)buf[o+i]=(t0+i*st)>=ts?sea:city;
+      continue;
+    }
+    const ro=(tz|0)*ts;
+    for(let i=0;i<SW;i++){const tx=t0+i*st;buf[o+i]=(tx>=0&&tx<ts)?td[ro+(tx|0)]:(tx>=ts?sea:city)}
+  }
+  gx.putImageData(img,0,0);
+}
 const lerpc=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t|0),rgb=c=>`rgb(${c})`,OL='#2b1d14';
 const LK={},HC=['#1a1410','#4a2c17','#c9a227','#9b2c1a','#bdbdbd','#8338ec','#ff4d9d','#2ec4b6'],SKN=['#f1c27d','#e0ac69','#c68642','#8d5524','#5c3a1e','#ffdbac'],HS=['bald','short','short','afro','mohawk','bun','long','braids','cap','short'],BD=['none','none','stubble','full','goatee','mustache','long','none'],PNT=['#2b3a55','#1f2937','#4a3728','#3d5a80','#5c4742','#8d6e63'],SHOE=['#f8fafc','#1e293b','#e63946','#f4a261','#457b9d'];
 const LO={
@@ -1662,8 +1740,9 @@ function sprite(c,x,y,s,k,w,fx,bob,sp,an,bk,fm,umb,npcDirty){ // personaje carto
 const appearance=window.ISLA_MODEL_DATA&&window.ISLA_MODEL_DATA.characters&&window.ISLA_MODEL_DATA.characters[String(k)],u=s,L=look(k),act=an||(w?'walk':sp?'talk':'idle'),P=pose(k,w,act,sp,fx);if(appearance){if(typeof appearance.shirt==='string')c=appearance.shirt;const body=appearance.body||{};P.sx*=Number.isFinite(body.width)?clamp(body.width,.65,1.45):1;P.sy*=Number.isFinite(body.height)?clamp(body.height,.65,1.45):1}DR=fx>=0?1:-1;
 const view=bk?'b':(fm||(w?'s':'f'));
 ctx.save();ctx.translate(x,y);
+const onBed=k===9&&act==='sleep'&&typeof pl!=='undefined'&&pl.bedSleep&&pl.bedSleep.until>tm;
 const shS=clamp(1-P.dy*.75,.55,1.08);
-ctx.fillStyle='rgba(0,0,0,.32)';ctx.beginPath();ctx.ellipse(0,0,.52*u*shS,.18*u*shS,0,0,7);ctx.fill();
+if(!onBed){ctx.fillStyle='rgba(0,0,0,.32)';ctx.beginPath();ctx.ellipse(0,0,.52*u*shS,.18*u*shS,0,0,7);ctx.fill()}
 if(act==='run'){ctx.fillStyle='rgba(245,235,215,.55)';for(let i=0;i<2;i++){const ph=(tm*6+k+i*.5)%1;ctx.beginPath();ctx.arc((view==='s'?-DR:0)*(.25+ph*.65)*u,-(.08+ph*.22)*u,(.14*(1-ph)+.04)*u,0,7);ctx.fill()}}
 const prone=['sleep','lie','down','fall'].includes(act);
 ctx.rotate(view==='s'||prone?P.rot:P.rot*.35);ctx.translate((view==='s'||prone?P.dx:0)*u,-P.dy*u);ctx.scale(P.sx,P.sy);ctx.lineWidth=Math.max(1.2,u*.078);ctx.strokeStyle=OL;
@@ -1741,24 +1820,30 @@ ctx.fillStyle=sh(b.col,.82);ctx.fillRect(-w/2-s*.08,slabY,w+s*.16,s*.16);ctx.str
 ctx.strokeStyle='rgba(255,255,255,.22)';ctx.lineWidth=Math.max(1,s*.025);for(let px=-slabW/2+s*.55;px<slabW/2-s*.25;px+=s*.55){ctx.beginPath();ctx.moveTo(px,slabY-slabD*.12);ctx.lineTo(px-s*.18,slabY-slabD*.88);ctx.stroke()}ctx.strokeStyle=OL;ctx.lineWidth=Math.max(1.5,s*.09);
 if(b.sty==='ciudad'){
   const neon=b.r>.66?'#38bdf8':b.r>.33?'#22d3ee':'#a855f7',neonGl=b.r>.66?'rgba(56,189,248,.42)':b.r>.33?'rgba(34,211,238,.4)':'rgba(168,85,247,.38)';
-  // Muro cortina de cristal 2041 con reflejo diagonal y montantes de titanio
+  // Muro cortina de cristal 2041 con reflejo diagonal (sin ctx.clip para máximo rendimiento)
   ctx.fillStyle=night?'rgba(15,23,42,.52)':'rgba(186,230,253,.24)';ctx.fillRect(-w/2+s*.1,-h+s*.1,w-s*.2,h-s*.1);
-  ctx.save();ctx.beginPath();ctx.rect(-w/2,-h,w,h);ctx.clip();
-  ctx.fillStyle=night?'rgba(56,189,248,.09)':'rgba(255,255,255,.26)';
-  ctx.beginPath();ctx.moveTo(-w*.55,-h);ctx.lineTo(-w*.18,-h);ctx.lineTo(w*.32,0);ctx.lineTo(-w*.05,0);ctx.closePath();ctx.fill();
-  ctx.beginPath();ctx.moveTo(w*.08,-h);ctx.lineTo(w*.22,-h);ctx.lineTo(w*.55,-h*.32);ctx.lineTo(w*.42,-h*.32);ctx.closePath();ctx.fill();
-  ctx.restore();
-  // Bandas panorámicas inteligentes (piso a piso)
-  const rows=Math.max(2,Math.floor(b.h/1.65)),cols=Math.max(2,Math.floor(b.w/1.7));
-  for(let r2=0;r2<rows;r2++){
-    const wy=-h+s*.42+r2*(h-s*2.3)/rows,bh=Math.max(s*.45,(h-s*2.3)/rows*.58);
-    ctx.fillStyle=night&&!BLK?'#0f172a':'#0c4a6e';ctx.fillRect(-w/2+s*.24,wy,w-s*.48,bh);
-    for(let c2=0;c2<cols;c2++){
-      const cw=(w-s*.62)/cols,wx=-w/2+s*.31+c2*cw,lit=((b.r*41+r2*3+c2*5)%5)>=1.4;
-      ctx.fillStyle=night&&!BLK?(lit?(((b.r*19+r2+c2)%7<1)?'#f0abfc':'#38bdf8'):'#1e293b'):'#bae6fd';
-      ctx.fillRect(wx+s*.06,wy+s*.06,Math.max(2,cw-s*.12),Math.max(2,bh-s*.12));
+  ctx.fillStyle=night?'rgba(56,189,248,.09)':'rgba(255,255,255,.24)';
+  ctx.beginPath();ctx.moveTo(-w*.46,-h);ctx.lineTo(-w*.14,-h);ctx.lineTo(w*.3,0);ctx.lineTo(-w*.02,0);ctx.closePath();ctx.fill();
+  // Bandas panorámicas inteligentes (LOD rápido en torres lejanas)
+  const rows=Math.max(2,Math.min(7,Math.floor(b.h/1.75)));
+  if(s<4.5){
+    for(let r2=0;r2<rows;r2++){
+      const wy=-h+s*.42+r2*(h-s*2.2)/rows,bh=Math.max(2,(h-s*2.2)/rows*.55);
+      ctx.fillStyle=night&&!BLK?((b.r*17+r2)%3>=1?'#38bdf8':'#1e293b'):'#bae6fd';
+      ctx.fillRect(-w/2+s*.24,wy,w-s*.48,bh);
     }
-    ctx.strokeRect(-w/2+s*.24,wy,w-s*.48,bh);
+  }else{
+    const cols=Math.max(2,Math.min(5,Math.floor(b.w/1.75)));
+    for(let r2=0;r2<rows;r2++){
+      const wy=-h+s*.42+r2*(h-s*2.3)/rows,bh=Math.max(s*.45,(h-s*2.3)/rows*.58);
+      ctx.fillStyle=night&&!BLK?'#0f172a':'#0c4a6e';ctx.fillRect(-w/2+s*.24,wy,w-s*.48,bh);
+      for(let c2=0;c2<cols;c2++){
+        const cw=(w-s*.62)/cols,wx=-w/2+s*.31+c2*cw,lit=((b.r*41+r2*3+c2*5)%5)>=1.4;
+        ctx.fillStyle=night&&!BLK?(lit?(((b.r*19+r2+c2)%7<1)?'#f0abfc':'#38bdf8'):'#1e293b'):'#bae6fd';
+        ctx.fillRect(wx+s*.06,wy+s*.06,Math.max(2,cw-s*.12),Math.max(2,bh-s*.12));
+      }
+      ctx.strokeRect(-w/2+s*.24,wy,w-s*.48,bh);
+    }
   }
   // Aletas verticales LED en las esquinas (estética élite 2041)
   ctx.fillStyle=BLK?'#334155':neon;

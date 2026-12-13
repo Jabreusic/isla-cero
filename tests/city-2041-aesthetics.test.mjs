@@ -98,3 +98,22 @@ test('los nuevos tótems holográficos y el horizonte 2041 están acotados exclu
   assert.match(mainSrc,/dNow==='ciudad'&&!BLK/);
   assert.match(mainSrc,/q\[0\]>-38&&q\[0\]<38&&q\[1\]<-38&&q\[1\]>-112/);
 });
+
+test('las calles regionales respetan la playa virgen de Bahía Esmeralda y la Reserva Forestal de Valle Verde',()=>{
+  const expSrc=readFileSync(new URL('../js/28-world-expansion.js',import.meta.url),'utf8');
+  const ctx=vm.createContext({Math,Object,Array,Number,String,S:{},WSD:undefined,DINFO:{},defaultWorldExp:()=>({})});
+  vm.runInContext(expSrc,ctx);
+  const roads=ctx.WORLD_EXP.REGIONAL_ROADS;
+  const beach=ctx.WORLD_EXP.REGIONAL_PROTECTED.find(p=>p.id==='prot_playa_esmeralda');
+  const forest=ctx.WORLD_EXP.REGIONAL_PROTECTED.find(p=>p.id==='prot_bosque_valle');
+  const overlaps=(a,b)=>a.x0<b.x1&&a.x1>b.x0&&a.z0<b.z1&&a.z1>b.z0;
+  for(const r of roads){
+    assert.equal(overlaps(r,beach),false,`la calle ${r.id} no debe pavimentar la playa virgen de Bahía Esmeralda`);
+    assert.equal(overlaps(r,forest),false,`la calle ${r.id} no debe atravesar la Reserva Forestal Valle Verde`);
+  }
+  assert.ok(roads.some(r=>r.id==='st_v_w_lomas1'),'Lomas del Oeste tiene transversal vertical 1');
+  assert.ok(roads.some(r=>r.id==='st_v_w_lomas2'),'Oeste tiene transversal vertical central');
+  assert.ok(renderSrc.indexOf('// PASADA 1:')<renderSrc.indexOf('// PASADA 2:'),'las aceras se pintan antes que el asfalto');
+  assert.ok(renderSrc.indexOf('// PASADA 2:')<renderSrc.indexOf('// PASADA 3:'),'el asfalto se pinta antes que la señalización');
+  assert.ok(!renderSrc.includes("tg.fillStyle='#595d66'"),'se eliminaron los bloques grises heredados sobre regiones de expansión');
+});

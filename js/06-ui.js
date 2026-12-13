@@ -330,8 +330,9 @@ function findDialogActor(o){
 }
 function triggerActionVisuals(o,label,resTxt){
   if(typeof anm!=='function'||typeof pl==='undefined')return [];
-  const actor=findDialogActor(o);
   const bubbles=[];
+  if(o&&o.selfActionMenu)return bubbles;
+  const actor=findDialogActor(o);
   const lb=String(label||'');
   if(actor){
     const ap=typeof pp==='function'?pp(actor):[actor.px!==undefined?actor.px:actor.x,actor.pz!==undefined?actor.pz:actor.z];
@@ -368,6 +369,8 @@ function triggerActionVisuals(o,label,resTxt){
   else if(/saludar/i.test(lb)){pAnim='wave';pDur=2.0;if(actor){aAnim='wave';aDur=2.2}}
   else if(/ayudar/i.test(lb)){pAnim='handshake';pDur=2.2;if(actor){aAnim='talk';aDur=2.6}}
   else if(/celebrar|aplaudir|ganar/i.test(lb)){pAnim='cheer';pDur=2.2;if(actor){aAnim='cheer';aDur=2.2}}
+  else if(/bailar/i.test(lb)){pAnim='dance';pDur=4}
+  else if(/quitar|poner|ropa|camisa|pantal|zapato|recortar/i.test(lb)){pAnim='use';pDur=1.2}
   else if(/hablar|conversar|preguntar|chisme|historia|cap\.|misión|favor|disculp|cita|pana|pareja/i.test(lb)){pAnim='talk';pDur=2.6;if(actor){aAnim='talk';aDur=3.4}}
   else if(/usar|activar|interactuar|operar/i.test(lb)){pAnim='use';pDur=2.4;if(actor){aAnim='interact';aDur=2.4}}
   anm(pl,pAnim,pDur);
@@ -1661,49 +1664,81 @@ function closedDoorDlg(b){
 let tgt=null;function act(){if(cur)return;if(typeof CARIB!=='undefined'&&CARIB.SANDBOX&&CARIB.SANDBOX.active){CARIB.SANDBOX.openTools();return}if(typeof PHYS!=='undefined'&&PHYS.decorMode&&PHYS.decorMode.active){toast(PHYS.confirmDecorPlace().msg);return}if(typeof CARIB!=='undefined'&&CARIB.isRidingTransit()){CARIB.exitTransit();return}if(riding){dismount2();return}if(!tgt)return;if(tgt.closedBld){closedDoorDlg(tgt.closedBld);return}if(tgt.vehicleRef){vehDlg(tgt.vehicleRef,tgt.vehiclePart);return}if(tgt.veh){vehDlg(tgt,tgt.vehiclePart);return}if(tgt.parkedTr){if(typeof CARIB!=='undefined'&&CARIB.npcVehDlg)CARIB.npcVehDlg(tgt.parkedTr,tgt.vehiclePart);else ECO.inspectParkedTrunk(tgt.parkedTr);return}if(tgt.ubox){uboxDlg(tgt);return}show(tgt)}
 function emoteDlg(){
   const poseName={sit:'Sentado 🪑',lie:'Recostado 🛋️',crouch:'Agachado / Sigilo 🧎'}[pl.pose||'']||'De pie 🧍';
-  const body=`Postura actual: ${poseName}\n• Siesta rápida disponible solo con energía menor a 40%.\n• Sentarse o recostarse recupera energía suavemente.\n• Agacharse activa paso sigiloso.`;
+  const body=`Postura actual: ${poseName}\n• Sentarse o recostarse recupera energía suavemente.\n• Agacharse activa paso sigiloso.\n• Siesta rápida disponible con energía menor a 40%.`;
   const homeId=(upFloor&&['cuarto_p2','casa_barrio','apto_ciudad'].includes(upFloor.id))?upFloor.id:(inBld&&inBld.int&&inBld.int.id==='casa_barrio')?'casa_barrio':'';
-  const wd=S.wardrobe||{topOn:1,pantsOn:1,shoesOn:1,dirty:0,daysSame:0},gr=S.groom||{hairLen:2,beardLen:0};
-  const openGarments=()=>{
-    show({n:'👕 Prendas y Aseo',x:pl.x,z:pl.z,pieChip:`Suciedad ${Math.round(wd.dirty||0)}% · ${wd.daysSame||0}d misma ropa · Pelo ${gr.hairLen}/4 · Barba ${gr.beardLen}/4`,o:()=>[
-      [wd.topOn?'🏖️ Quitar camisa':'👕 Poner camisa',()=>toggleGarment('top')],
-      [wd.pantsOn?'🩲 Quitar pantalón (calzones)':'👖 Poner pantalón',()=>toggleGarment('pants')],
-      [wd.shoesOn?'🦶 Quitar zapatos':'👟 Poner zapatos',()=>toggleGarment('shoes')],
-      ['🧼 Lavar ropa actual',()=>{const hasWasher=!!(inBld&&inBld.int&&inBld.int.st&&inBld.int.st.some(item=>item&&item.k==='washer'));if(!homeId&&!hasWasher)return 'Ve a tu vivienda o a un edificio con lavadora autoservicio para lavar tu ropa.';return hasWasher?PERSONAL_CARE.openLaundry(5):washClothes()},'pri'],
-      ...(homeId||inBld&&inBld.int&&inBld.int.id==='ducha'?[['🚻 Ir al baño (necesidad cada 3 días)',useToilet,'pri']]:[]),
-      ...(homeId?[['✂️ Recortar pelo (Nv.'+Math.max(0,(gr.hairLen||0)-1)+')',()=>trimGroom('hair',Math.max(0,(gr.hairLen||0)-1))],['🪒 Recortar barba (Nv.'+Math.max(0,(gr.beardLen||0)-1)+')',()=>trimGroom('beard',Math.max(0,(gr.beardLen||0)-1))]]:[])
+  const openPoses=()=>{
+    show({n:'🧘 Posturas y Descanso',x:pl.x,z:pl.z,selfActionMenu:1,pieChip:`Postura: ${poseName} · Energía ${Math.round(S.e)}%`,o:()=>[
+      [pl.pose==='sit'?'🧍 Ponerse de pie':'🪑 Sentarse',()=>{pl.pose=pl.pose==='sit'?'':'sit';pl.bedSleep=null;if(typeof cancelStationaryAnim==='function')cancelStationaryAnim(pl);toast(pl.pose?'🪑 Te sientas a descansar.':'Te pones de pie.');return ''}],
+      [pl.pose==='lie'?'🧍 Ponerse de pie':'🛋️ Recostarse',()=>{
+        if(pl.pose==='lie'){pl.pose='';pl.bedSleep=null;toast('Te levantas.');return ''}
+        const nearBed=typeof findNearbyBed==='function'?findNearbyBed():null;
+        if(nearBed&&typeof startBedSleep==='function'){pl.pose='';startBedSleep(nearBed,5);toast('🛏️ Te recuestas en la cama.');return ''}
+        pl.pose='lie';if(typeof cancelStationaryAnim==='function')cancelStationaryAnim(pl);toast('🛋️ Te recuestas un momento.');return ''
+      }],
+      [pl.pose==='crouch'?'🧍 Postura normal':'🧎 Agacharse (Sigilo)',()=>{pl.pose=pl.pose==='crouch'?'':'crouch';pl.bedSleep=null;if(typeof cancelStationaryAnim==='function')cancelStationaryAnim(pl);toast(pl.pose?'🧎 Modo sigilo activado.':'Postura normal.');return ''}],
+      ...(S.e<40?[['😴 Siesta rápida (1h)',()=>{
+        const nearBed=typeof findNearbyBed==='function'?findNearbyBed():null;
+        if(nearBed&&typeof startBedSleep==='function'){pl.pose='';startBedSleep(nearBed,2.6)}
+        else{pl.pose='lie';if(typeof anm==='function')anm(pl,'sleep',2.6)}
+        adv(60,'sleep');
+        const beforeRecovery=S.e;
+        S.e=Math.min(100,S.e+18);
+        return `😴 Echaste una siesta rápida. Recuperaste +${Math.round(S.e-beforeRecovery)} de energía.`;
+      },'pri']]:[]),
+      ['← Volver',()=>{emoteDlg();return ''},'cls']
     ]});
     return '';
   };
-  const openAnimations=()=>{
-    const actions=[['💃 Bailar','dance',4],['💭 Pensar','think',3],['🍽️ Comer','eat',2.6],['🥤 Beber','drink',2.2],['😴 Dormir','sleep',5],['🗣️ Hablar','talk',3],['🤔 Dudar','doubt',2.8],['🎉 Celebrar','cheer',2.5],['👋 Saludar','wave',2],['🖐️ Interactuar','interact',2.4],['🛠️ Usar','use',2.4],['📥 Recibir','receive',1.8],['📤 Dar','give',1.8]];
-    show({n:'🎭 Animaciones',x:pl.x,z:pl.z,o:()=>actions.map(([label,anim,duration])=>[label,()=>{pl.pose='';anm(pl,anim,duration);toast(label);return ''}])});
+  const openGestures=()=>{
+    const gestures=[['👋 Saludar','wave',2.2],['💃 Bailar','dance',4],['🎉 Celebrar','cheer',2.5],['💭 Pensar','think',3],['🤔 Dudar','doubt',2.8],['🗣️ Llamar','talk',2.6]];
+    show({n:'🎭 Gestos',x:pl.x,z:pl.z,selfActionMenu:1,o:()=>[
+      ...gestures.map(([label,anim,duration])=>[label,()=>{pl.pose='';pl.bedSleep=null;anm(pl,anim,duration);toast(label);return ''}]),
+      ['← Volver',()=>{emoteDlg();return ''},'cls']
+    ]});
     return '';
   };
-  show({n:'🧍 Yo',x:pl.x,z:pl.z,pieChip:`Energía ${Math.round(S.e)}% · Siesta ${S.e<40?'disponible':'<40% para usar'}`,o:()=>{
+  const openGarments=()=>{
+    const wd=S.wardrobe||{topOn:1,pantsOn:1,shoesOn:1,dirty:0,daysSame:0},gr=S.groom||{hairLen:2,beardLen:0};
+    const hasWasher=!!(inBld&&inBld.int&&inBld.int.st&&inBld.int.st.some(item=>item&&item.k==='washer'));
+    const canToilet=!!(homeId||(inBld&&inBld.int&&inBld.int.id==='ducha'));
+    show({n:'👕 Prendas y Aseo',x:pl.x,z:pl.z,selfActionMenu:1,pieChip:`Suciedad ${Math.round(wd.dirty||0)}% · Pelo ${gr.hairLen||0}/4 · Barba ${gr.beardLen||0}/4`,o:()=>[
+      [wd.topOn?'🏖️ Quitar camisa':'👕 Poner camisa',()=>{const msg=toggleGarment('top');anm(pl,'use',1.1);toast(msg);openGarments();return ''},'cat'],
+      [wd.pantsOn?'🩲 Quitar pantalón':'👖 Poner pantalón',()=>{const msg=toggleGarment('pants');anm(pl,'use',1.1);toast(msg);openGarments();return ''},'cat'],
+      [wd.shoesOn?'🦶 Quitar zapatos':'👟 Poner zapatos',()=>{const msg=toggleGarment('shoes');anm(pl,'use',1.1);toast(msg);openGarments();return ''},'cat'],
+      ...(homeId||hasWasher?[['🧼 Lavar ropa',()=>{anm(pl,'wash',2.2);return hasWasher?PERSONAL_CARE.openLaundry(5):washClothes()},'pri']]:[]),
+      ...(canToilet?[['🚻 Ir al baño',useToilet,'pri']]:[]),
+      ...(homeId&&(gr.hairLen||0)>0?[['✂️ Recortar pelo (Nv.'+((gr.hairLen||0)-1)+')',()=>{const msg=trimGroom('hair',(gr.hairLen||0)-1);anm(pl,'use',1.2);toast(msg);openGarments();return ''},'cat']]:[]),
+      ...(homeId&&(gr.beardLen||0)>0?[['🪒 Recortar barba (Nv.'+((gr.beardLen||0)-1)+')',()=>{const msg=trimGroom('beard',(gr.beardLen||0)-1);anm(pl,'use',1.2);toast(msg);openGarments();return ''},'cat']]:[]),
+      ['← Volver',()=>{emoteDlg();return ''},'cls']
+    ]});
+    return '';
+  };
+  const openConsumables=(items)=>{
+    show({n:'🍽️ Consumir',x:pl.x,z:pl.z,selfActionMenu:1,pieChip:`Hambre ${Math.round(S.h)}% · Sed ${Math.round(S.thirst)}%`,o:()=>[
+      ...items,
+      ['← Volver',()=>{emoteDlg();return ''},'cls']
+    ]});
+    return '';
+  };
+  show({n:'🧍 Yo',x:pl.x,z:pl.z,selfActionMenu:1,pieChip:`${poseName} · Energía ${Math.round(S.e)}%`,o:()=>{
     const foodId=S.inv.find(id=>ITEMS[id]&&ITEMS[id].food&&!/agua|refresco|coco|cafe|jugo|leche|te|batida/i.test(id));
     const drinkId=S.inv.find(id=>ITEMS[id]&&((ITEMS[id].food&&/agua|refresco|coco|cafe|jugo|leche|te|batida/i.test(id))||ITEMS[id].vice==='alc'));
     const smokeId=S.inv.find(id=>ITEMS[id]&&ITEMS[id].vice==='nic');
+    const consumables=[
+      ...(foodId?[[`🍽️ Comer ${ITEMS[foodId].n}`,()=>{anm(pl,'eat',2.2);return eatFood(foodId,S.inv)},'pri']]:[]),
+      ...(drinkId?[[`🥤 Beber ${ITEMS[drinkId].n}`,()=>{anm(pl,'drink',2.2);return ITEMS[drinkId].vice?useVice(drinkId):eatFood(drinkId,S.inv)},'pri']]:[]),
+      ...(smokeId?[[`🚬 Fumar ${ITEMS[smokeId].n}`,()=>{anm(pl,'smoke',2.6);return useVice(smokeId)}]]:[])
+    ];
     return [
-    ...(homeId&&typeof PHYS!=='undefined'?[['🎨 Decorar Hogar en 3D',()=>{PHYS.openHomeDesignDlg(homeId);return ''},'pri']]:[]),
-    ['👕 Prendas y Aseo',openGarments,'cat'],
-    ['🎭 Animaciones',openAnimations,'cat'],
-    [pl.pose==='sit'?'🧍 Ponerse de pie':'🪑 Sentarse',()=>{pl.pose=pl.pose==='sit'?'':'sit';if(typeof cancelStationaryAnim==='function')cancelStationaryAnim(pl);toast(pl.pose?'🪑 Te sientas a descansar.':'Te pones de pie.');return ''}],
-    [pl.pose==='lie'?'🧍 Ponerse de pie':'🛋️ Recostarse',()=>{pl.pose=pl.pose==='lie'?'':'lie';if(typeof cancelStationaryAnim==='function')cancelStationaryAnim(pl);toast(pl.pose?'🛋️ Te recuestas un momento.':'Te levantas.');return ''}],
-    [pl.pose==='crouch'?'🧍 Dejar de agacharse':'🧎 Agacharse',()=>{pl.pose=pl.pose==='crouch'?'':'crouch';if(typeof cancelStationaryAnim==='function')cancelStationaryAnim(pl);toast(pl.pose?'🧎 Modo sigilo activado.':'Postura normal.');return ''}],
-    ...(S.e<40?[['😴 Siesta rápida (1h)',()=>{
-      pl.pose='lie';
-      adv(60,'sleep');
-      const beforeRecovery=S.e;
-      S.e=Math.min(100,S.e+18);
-      return `😴 Echaste una siesta rápida. Recuperaste +${Math.round(S.e-beforeRecovery)} de energía.`;
-    }]]:[]),
-    ...(foodId?[[`🍽️ Comer ${ITEMS[foodId].n}`,()=>eatFood(foodId,S.inv)]]:[]),
-    ...(drinkId?[[`🥤 Beber ${ITEMS[drinkId].n}`,()=>ITEMS[drinkId].vice?useVice(drinkId):eatFood(drinkId,S.inv)]]:[]),
-    ...(smokeId?[[`🚬 Fumar/Vapear ${ITEMS[smokeId].n}`,()=>useVice(smokeId)]]:[]),
-    ['🎒 Arsenal Táctico',()=>{if(typeof COMBAT!=='undefined')COMBAT.openArsenalDlg();return ''}]
-  ]}},body)}
-$('bA').addEventListener('click',act);$('bM').addEventListener('click',()=>{if(!cur)menu()});if($('bI'))$('bI').addEventListener('click',()=>{if(!cur)invDlg();else if(cur.invModal)closeDlg()});if($('bP'))$('bP').addEventListener('click',()=>{if(!cur&&!riding)emoteDlg()});if($('bDriveMode'))$('bDriveMode').addEventListener('click',()=>{if(riding&&typeof toggleDriveMode==='function')toggleDriveMode()});
+      ['🧘 Posturas y Descanso',openPoses,'cat'],
+      ['🎭 Gestos',openGestures,'cat'],
+      ['👕 Prendas y Aseo',openGarments,'cat'],
+      ...(consumables.length===1?consumables:consumables.length>1?[['🍽️ Consumir',()=>openConsumables(consumables),'cat']]:[]),
+      ...(homeId&&typeof PHYS!=='undefined'?[['🎨 Decorar Hogar 3D',()=>{PHYS.openHomeDesignDlg(homeId);return ''},'pri']]:[]),
+      ['🎒 Arsenal Táctico',()=>{if(typeof COMBAT!=='undefined')COMBAT.openArsenalDlg();return ''}]
+    ];
+  }},body)}
+$('bA').addEventListener('click',act);$('bM').addEventListener('click',()=>{if(!cur)menu()});if($('bI'))$('bI').addEventListener('click',()=>{if(!cur)invDlg();else if(cur.invModal)closeDlg()});if($('bP'))$('bP').addEventListener('click',()=>{if(cur&&cur.selfActionMenu){closeDlg();return}if(!cur&&!riding)emoteDlg()});if($('bDriveMode'))$('bDriveMode').addEventListener('click',()=>{if(riding&&typeof toggleDriveMode==='function')toggleDriveMode()});
 if($('cv'))$('cv').addEventListener('click',e=>{
   if(cur&&$('pie')&&!$('pie').hidden){closeDlg();return}
   if(cur||riding||typeof PJ!=='function'||!SW||!SH)return;
@@ -1732,7 +1767,7 @@ if($('cv'))$('cv').addEventListener('click',e=>{
 [['cqcJ','jab'],['cqcH','heavy'],['cqcB','block'],['cqcD','dodge']].forEach(([id,mv])=>{const el=$(id);if(el)el.addEventListener('click',()=>{toast(cqcAction(mv))})});
 if($('cqcAim'))$('cqcAim').addEventListener('click',()=>{if(typeof COMBAT!=='undefined')toast(COMBAT.toggleAim().msg||'')});
 if($('cqcFire'))$('cqcFire').addEventListener('click',()=>{if(typeof COMBAT!=='undefined')toast(COMBAT.fire().msg||'')});
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();K[k]=1;if(k==='f4'){e.preventDefault();if(typeof toggleWorld3D==='function'){const on=toggleWorld3D();toast(on?'🧱 Mundo 3D por coordenadas activado · Mode 7 desactivado':'🌍 Terreno Mode 7 restaurado')}return}if(k==='f3'){e.preventDefault();if(typeof WSD!=='undefined'&&WSD.GRID){const on=WSD.GRID.toggleDebug();toast(on?'📐 Celdas 4×4 activadas (16 subceldas)':'📐 Cuadrícula desactivada')}return}if(k==='f9'){e.preventDefault();if(typeof CARIB!=='undefined'&&CARIB.SANDBOX)CARIB.SANDBOX.active?CARIB.SANDBOX.openTools():CARIB.SANDBOX.openPrompt();return}if(k==='alt'){if(typeof PHYS!=='undefined')PHYS.wakeHud(5.5)}if(k==='escape'&&typeof PHYS!=='undefined'&&PHYS.decorMode&&PHYS.decorMode.active){PHYS.cancelDecorPlace();return}if(k==='r'&&typeof PHYS!=='undefined'&&PHYS.decorMode&&PHYS.decorMode.active){PHYS.rotateDecor();return}if(k==='escape'&&cur&&!(cur.lock&&cur.lock())){closeDlg();return}if(k==='i'&&(!cur||cur.invModal)){if(typeof PHYS!=='undefined')PHYS.wakeHud(5.5);cur?closeDlg():invDlg();return}if(k==='m'&&(!cur||cur.phone)){cur?closeDlg():menu();return}if(cur&&$('pie')&&!$('pie').hidden&&k>='1'&&k<='6'){const btns=$('pieRing')&&$('pieRing').querySelectorAll?$('pieRing').querySelectorAll('button'):[];const bt=btns[Number(k)-1];if(bt){e.preventDefault();bt.click();return}}if(cur&&$('dlg')&&$('dlg').classList&&$('dlg').classList.contains&&$('dlg').classList.contains('live-dock')&&k>='1'&&k<='6'){const btns=$('do')&&$('do').querySelectorAll?$('do').querySelectorAll('button'):[];const bt=btns[Number(k)-1];if(bt){e.preventDefault();bt.click();return}}if(k==='x'&&!cur&&!riding){emoteDlg();return}if(k==='e'||k==='enter'){if(typeof PHYS!=='undefined'&&PHYS.decorMode&&PHYS.decorMode.active){toast(PHYS.confirmDecorPlace().msg);return}act()}if(!cur&&!riding&&!upFloor&&typeof COMBAT!=='undefined'){if(k==='f'){toast(COMBAT.attack('light').msg)}else if(k==='g'){toast(COMBAT.attack('heavy').msg)}else if(k==='q'){toast(COMBAT.attack('shove').msg)}else if(k==='v'){toast(COMBAT.block().msg)}else if(k==='c'){toast(COMBAT.dodge().msg)}else if(k==='tab'){e.preventDefault();const t=COMBAT.lockTarget(true);toast(t?`🎯 Objetivo fijado: ${t.n}`:'Sin objetivos cercanos.')}else if(k==='t'){const r=COMBAT.toggleAim();if(r.msg)toast(r.msg)}else if(k===' '&&COMBAT.equippedWeapon()){e.preventDefault();toast(COMBAT.fire().msg)}else if(k==='r'&&COMBAT.equippedWeapon()){toast(COMBAT.reloadWeapon().msg)}else if(k==='h'&&COMBAT.equippedWeapon()){toast(COMBAT.toggleHolster().msg)}}if(riding){if(k===' ')e.preventDefault();if(k==='v'&&typeof cycleDriveMode==='function')cycleDriveMode();else if(k==='v'&&typeof toggleDriveMode==='function')toggleDriveMode();if(k==='k')toggleEng();if(k==='r')shift(1);if(k==='q')shift(-1);if(k==='h')honkHorn()}});addEventListener('keyup',e=>{K[e.key.toLowerCase()]=0});
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();K[k]=1;if(k==='f4'){e.preventDefault();if(typeof toggleWorld3D==='function'){const on=toggleWorld3D();toast(on?'🧱 Mundo 3D por coordenadas activado · Mode 7 desactivado':'🌍 Terreno Mode 7 restaurado')}return}if(k==='f3'){e.preventDefault();if(typeof WSD!=='undefined'&&WSD.GRID){const on=WSD.GRID.toggleDebug();toast(on?'📐 Celdas 4×4 activadas (16 subceldas)':'📐 Cuadrícula desactivada')}return}if(k==='f9'){e.preventDefault();if(typeof CARIB!=='undefined'&&CARIB.SANDBOX)CARIB.SANDBOX.active?CARIB.SANDBOX.openTools():CARIB.SANDBOX.openPrompt();return}if(k==='alt'){if(typeof PHYS!=='undefined')PHYS.wakeHud(5.5)}if(k==='escape'&&typeof PHYS!=='undefined'&&PHYS.decorMode&&PHYS.decorMode.active){PHYS.cancelDecorPlace();return}if(k==='r'&&typeof PHYS!=='undefined'&&PHYS.decorMode&&PHYS.decorMode.active){PHYS.rotateDecor();return}if(k==='escape'&&cur&&!(cur.lock&&cur.lock())){closeDlg();return}if(k==='i'&&(!cur||cur.invModal)){if(typeof PHYS!=='undefined')PHYS.wakeHud(5.5);cur?closeDlg():invDlg();return}if(k==='m'&&(!cur||cur.phone)){cur?closeDlg():menu();return}if(cur&&$('pie')&&!$('pie').hidden&&k>='1'&&k<='6'){const btns=$('pieRing')&&$('pieRing').querySelectorAll?$('pieRing').querySelectorAll('button'):[];const bt=btns[Number(k)-1];if(bt){e.preventDefault();bt.click();return}}if(cur&&$('dlg')&&$('dlg').classList&&$('dlg').classList.contains&&$('dlg').classList.contains('live-dock')&&k>='1'&&k<='6'){const btns=$('do')&&$('do').querySelectorAll?$('do').querySelectorAll('button'):[];const bt=btns[Number(k)-1];if(bt){e.preventDefault();bt.click();return}}if(k==='x'&&(!cur||cur.selfActionMenu)&&!riding){cur&&cur.selfActionMenu?closeDlg():emoteDlg();return}if(k==='e'||k==='enter'){if(typeof PHYS!=='undefined'&&PHYS.decorMode&&PHYS.decorMode.active){toast(PHYS.confirmDecorPlace().msg);return}act()}if(!cur&&!riding&&!upFloor&&typeof COMBAT!=='undefined'){if(k==='f'){toast(COMBAT.attack('light').msg)}else if(k==='g'){toast(COMBAT.attack('heavy').msg)}else if(k==='q'){toast(COMBAT.attack('shove').msg)}else if(k==='v'){toast(COMBAT.block().msg)}else if(k==='c'){toast(COMBAT.dodge().msg)}else if(k==='tab'){e.preventDefault();const t=COMBAT.lockTarget(true);toast(t?`🎯 Objetivo fijado: ${t.n}`:'Sin objetivos cercanos.')}else if(k==='t'){const r=COMBAT.toggleAim();if(r.msg)toast(r.msg)}else if(k===' '&&COMBAT.equippedWeapon()){e.preventDefault();toast(COMBAT.fire().msg)}else if(k==='r'&&COMBAT.equippedWeapon()){toast(COMBAT.reloadWeapon().msg)}else if(k==='h'&&COMBAT.equippedWeapon()){toast(COMBAT.toggleHolster().msg)}}if(riding){if(k===' ')e.preventDefault();if(k==='v'&&typeof cycleDriveMode==='function')cycleDriveMode();else if(k==='v'&&typeof toggleDriveMode==='function')toggleDriveMode();if(k==='k')toggleEng();if(k==='r')shift(1);if(k==='q')shift(-1);if(k==='h')honkHorn()}});addEventListener('keyup',e=>{K[e.key.toLowerCase()]=0});
 function near(){let best=null,bd=1e9;
 const canReach=(x,z)=>!buildingOccludesSegment(pl.x,pl.z,x,z);
 if(upFloor){
