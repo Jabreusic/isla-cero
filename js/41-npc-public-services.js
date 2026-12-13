@@ -271,9 +271,19 @@ const NPC_SERVICES={
     return false;
   },
 
+  sweepStreetNear(x,z,workerName,radius=8.5){
+    if(typeof ANIMALIA==='undefined'||typeof ANIMALIA.sweepStreetPoopsNear!=='function')return 0;
+    return ANIMALIA.sweepStreetPoopsNear(x,z,radius,workerName||'Aseo Urbano');
+  },
+
   tickGarbage(dt){
     const trucks=typeof TR!=='undefined'?TR.filter(v=>v.garbage):[];
     trucks.forEach(vehicle=>{
+      // Las cuadrillas de Aseo Urbano barren heces y suciedad callejera a su paso
+      if(Number.isFinite(vehicle.x)&&Number.isFinite(vehicle.z)){
+        const cleaned=this.sweepStreetNear(vehicle.x,vehicle.z,vehicle.ridingCollector||vehicle.driverNpc||'Aseo Urbano',8.5);
+        if(cleaned>0)vehicle.say='🧹 Aseo Urbano limpió la acera.';
+      }
       const state=vehicle.garbageState;
       if(state){
         vehicle.hold=1;
@@ -281,6 +291,10 @@ const NPC_SERVICES={
         const actor=this.actor(state.collectorNpc);
         if(!actor)return;
         actor.vis=1;
+        const ap=typeof pp==='function'?pp(actor):[actor.x||0,actor.z||0];
+        if(this.sweepStreetNear(ap[0],ap[1],actor.n,6.5)>0&&typeof shout==='function'){
+          shout(actor,'🧹 Calle limpia, seguimos la ruta.',2.4);
+        }
         if(state.phase==='loading'){
           state.timer-=dt;
           if(state.timer<=0){

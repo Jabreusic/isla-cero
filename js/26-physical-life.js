@@ -410,50 +410,70 @@ const PHYS={
     return {ok:true,msg:`🛒 Compraste ${it.n} (x${count}) en ${bizName||'Colmado'} por $${total}. Llévalo a tu nevera.`};
   },
 
-  openStorageDlg(flId){
+  openPantryDlg(flId){
+    return this.openStorageDlg(flId,'pantry');
+  },
+
+  openStorageDlg(flId,mode='fridge'){
     const ph=this.ensure();
     const fid=flId||(upFloor&&upFloor.id)||'cuarto_p2';
     const conts=ph.storages[fid]||ph.storages.cuarto_p2;
     const caps=STORAGE_CAPS[fid]||STORAGE_CAPS.cuarto_p2;
     const pwr=typeof homePower==='function'?homePower(fid):true;
+    const isPantry=mode==='pantry';
+    const isAll=mode==='all';
+    const sections=isPantry
+      ?[['despensa','🥫 Despensa']]
+      :isAll
+        ?[['nevera','🧊 Nevera'],['congelador','❄️ Congelador'],['despensa','🥫 Despensa']]
+        :[['nevera','🧊 Nevera'],['congelador','❄️ Congelador']];
     const renderSec=(k,lb)=>{
       const arr=conts[k]||[];
       const tot=arr.reduce((a,x)=>a+(x.qty||1),0);
       return `<div style="margin-top:5px"><b>${lb} (${tot}/${caps[k]})</b>: ${arr.length?arr.map(x=>`<span class="pill">${esc((ITEMS[x.id]||{n:x.id}).n)} x${x.qty||1} [${x.state}]</span>`).join(''):'<span style="color:var(--mut)">vacío</span>'}</div>`;
     };
-    const html=`<div class="card"><h4><span>🧊 Almacenamiento Doméstico (${esc(fid)})</span><span>${pwr?'❄️ Con luz':'⚠️ Sin luz'}</span></h4>`
-      +renderSec('nevera','🧊 Nevera')+renderSec('congelador','❄️ Congelador')+renderSec('despensa','🥫 Despensa')+`</div>`;
+    const headerTitle=isPantry?`🥫 Despensa / Alacena (${esc(fid)})`:isAll?`🧊 Almacenamiento Doméstico (${esc(fid)})`:`🧊 Nevera y Congelador (${esc(fid)})`;
+    const headerBadge=isPantry?'📦 Seco · Sin electricidad':(pwr?'❄️ Con luz':'⚠️ Sin luz');
+    const html=`<div class="card"><h4><span>${headerTitle}</span><span>${headerBadge}</span></h4>`
+      +sections.map(([k,lb])=>renderSec(k,lb)).join('')+`</div>`;
     const ops=[];
-    ['nevera','congelador','despensa'].forEach(stType=>{
+    sections.forEach(([stType])=>{
       (conts[stType]||[]).forEach(x=>{
         const it=ITEMS[x.id];
-        if(it&&it.food)ops.push([`🍽️ Comer ahora (${stType}): ${it.n} [${x.state}]`,()=>{toast(this.eatFromStorage(fid,stType,x.uid).msg);this.openStorageDlg(fid);return ''}]);
-        ops.push([`🎒 Retirar de ${stType}: ${(it||{n:x.id}).n} [${x.state}]`,()=>{toast(this.withdrawFoodFromStorage(fid,stType,x.uid).msg);this.openStorageDlg(fid);return ''}]);
+        if(it&&it.food)ops.push([`🍽️ Comer ahora (${stType}): ${it.n} [${x.state}]`,()=>{toast(this.eatFromStorage(fid,stType,x.uid).msg);this.openStorageDlg(fid,mode);return ''}]);
+        ops.push([`🎒 Retirar de ${stType}: ${(it||{n:x.id}).n} [${x.state}]`,()=>{toast(this.withdrawFoodFromStorage(fid,stType,x.uid).msg);this.openStorageDlg(fid,mode);return ''}]);
       });
     });
     const invFoods=[...new Set(S.inv.filter(id=>ITEMS[id]&&(ITEMS[id].food||['platano','arroz','pollo','salami','huevo'].includes(id))))];
     invFoods.forEach(id=>{
-      ops.push([`🧊 Guardar en Nevera: ${ITEMS[id].n}`,()=>{
-        const idx=S.inv.indexOf(id);if(idx<0)return 'No está en tu inventario.';
-        const r=this.addFoodToStorage(fid,'nevera',id,1);
-        if(r.ok)S.inv.splice(idx,1);
-        toast(r.msg);this.openStorageDlg(fid);return '';
-      }]);
-      ops.push([`❄️ Guardar en Congelador: ${ITEMS[id].n}`,()=>{
-        const idx=S.inv.indexOf(id);if(idx<0)return 'No está en tu inventario.';
-        const r=this.addFoodToStorage(fid,'congelador',id,1);
-        if(r.ok)S.inv.splice(idx,1);
-        toast(r.msg);this.openStorageDlg(fid);return '';
-      }]);
-      ops.push([`🥫 Guardar en Despensa: ${ITEMS[id].n}`,()=>{
-        const idx=S.inv.indexOf(id);if(idx<0)return 'No está en tu inventario.';
-        const r=this.addFoodToStorage(fid,'despensa',id,1);
-        if(r.ok)S.inv.splice(idx,1);
-        toast(r.msg);this.openStorageDlg(fid);return '';
-      }]);
+      if(!isPantry){
+        ops.push([`🧊 Guardar en Nevera: ${ITEMS[id].n}`,()=>{
+          const idx=S.inv.indexOf(id);if(idx<0)return 'No está en tu inventario.';
+          const r=this.addFoodToStorage(fid,'nevera',id,1);
+          if(r.ok)S.inv.splice(idx,1);
+          toast(r.msg);this.openStorageDlg(fid,mode);return '';
+        }]);
+        ops.push([`❄️ Guardar en Congelador: ${ITEMS[id].n}`,()=>{
+          const idx=S.inv.indexOf(id);if(idx<0)return 'No está en tu inventario.';
+          const r=this.addFoodToStorage(fid,'congelador',id,1);
+          if(r.ok)S.inv.splice(idx,1);
+          toast(r.msg);this.openStorageDlg(fid,mode);return '';
+        }]);
+      }
+      if(isPantry||isAll){
+        ops.push([`🥫 Guardar en Despensa: ${ITEMS[id].n}`,()=>{
+          const idx=S.inv.indexOf(id);if(idx<0)return 'No está en tu inventario.';
+          const r=this.addFoodToStorage(fid,'despensa',id,1);
+          if(r.ok)S.inv.splice(idx,1);
+          toast(r.msg);this.openStorageDlg(fid,mode);return '';
+        }]);
+      }
     });
-    ops.push(['🍳 Ir a la Estufa / Cocina',()=>{craftDlg('cook','cocina');return ''}]);
-    show({n:'🧊 Nevera, Congelador y Despensa',o:()=>ops},'Almacena alimentos con conservación diferenciada. Los productos vencidos no sirven para recetas frescas.',html);
+    const dlgTitle=isPantry?'🥫 Despensa / Alacena':isAll?'🧊 Nevera, Congelador y Despensa':'🧊 Nevera y Congelador';
+    const dlgDesc=isPantry
+      ?'Almacenamiento seco de víveres, granos y enlatados. No depende de la electricidad.'
+      :'Conservación en frío (depende de electricidad). Los productos vencidos no sirven para recetas frescas.';
+    show({n:dlgTitle,o:()=>ops},dlgDesc,html);
   },
 
   // =========================================================================

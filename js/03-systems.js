@@ -668,14 +668,15 @@ function spawnAmb(tx,tz,reason){if(AMB_EV)return;
   AMB_EV={truck,peds:[p1,p2],end:tm+14}}
 function ambTick(){if(!AMB_EV)return;if(tm>AMB_EV.end){AMB_EV.peds.forEach(p2=>{p2.gone=1});AMB_EV=null}}
 function consDocs(){if(S.docs)return 'Ya decidiste el destino de los archivos del Consorcio Cero.';if(S.ch<2&&R('Sofía, periodista')<12)return 'Acceso restringido. Necesitas más reputación en la isla (Cap. 2+) o confianza con Sofía la periodista.';S.ch=4;return 'Encuentras carpetas con contratos falsificados y tarifas pactadas del Consorcio Cero. Habla con Sofía (exponerlos) o Lic. Vargas (negociarlos/venderlos) en Distrito Central.'}
-function fridgeDlg(flId){if(typeof PHYS!=='undefined'){PHYS.openStorageDlg(flId);return}const fid=flId||(upFloor&&upFloor.id)||'cuarto_p2',pwr=homePower(fid),cap=fid==='apto_ciudad'?16:fid==='casa_barrio'?12:8;
-  const body=`Nevera / Despensa (${S.fridge.length}/${cap}) · Refrigeración: ${pwr?'❄️ Activa (4× más duración)':'⚠️ SIN LUZ (comida se daña rápido)'}\nGuardado: ${S.fridge.length?S.fridge.map(id=>(ITEMS[id]||{n:id}).n).join(', '):'vacía'}`;
-  const html=`<div class="card"><h4><span>🧊 Nevera / Despensa</span><span>${pwr?'❄️ Fría':'🔴 Sin luz'} · ${S.fridge.length}/${cap}</span></h4><div>${S.fridge.length?S.fridge.map(id=>{const it=ITEMS[id]||{n:id};const fr=it.perish?` ${Math.round(S.foodFresh[id]!==undefined?S.foodFresh[id]:100)}%`:'';return `<span class="pill">${esc(it.n)}${fr}</span>`}).join(''):'<span style="color:var(--mut)">Nevera vacía</span>'}</div></div>`;
-  const o={n:'🧊 Nevera y Despensa',o:()=>{const ops=[];
+function fridgeDlg(flId){if(typeof PHYS!=='undefined'){PHYS.openStorageDlg(flId,'fridge');return}const fid=flId||(upFloor&&upFloor.id)||'cuarto_p2',pwr=homePower(fid),cap=fid==='apto_ciudad'?16:fid==='casa_barrio'?12:8;
+  const body=`Nevera y Congelador (${S.fridge.length}/${cap}) · Refrigeración: ${pwr?'❄️ Activa (4× más duración)':'⚠️ SIN LUZ (comida se daña rápido)'}\nGuardado: ${S.fridge.length?S.fridge.map(id=>(ITEMS[id]||{n:id}).n).join(', '):'vacía'}`;
+  const html=`<div class="card"><h4><span>🧊 Nevera y Congelador</span><span>${pwr?'❄️ Fría':'🔴 Sin luz'} · ${S.fridge.length}/${cap}</span></h4><div>${S.fridge.length?S.fridge.map(id=>{const it=ITEMS[id]||{n:id};const fr=it.perish?` ${Math.round(S.foodFresh[id]!==undefined?S.foodFresh[id]:100)}%`:'';return `<span class="pill">${esc(it.n)}${fr}</span>`}).join(''):'<span style="color:var(--mut)">Nevera vacía</span>'}</div></div>`;
+  const o={n:'🧊 Nevera y Congelador',o:()=>{const ops=[];
     S.fridge.forEach((id,i)=>{const it=ITEMS[id]||{n:id};ops.push([`🍽️ Comer ahora: ${it.n}`,()=>{toast(eatFood(id,S.fridge));fridgeDlg(fid);return ''}]);ops.push([`🎒 Sacar al inventario: ${it.n}`,()=>{const err=addItem(id);if(err)return err;S.fridge.splice(i,1);fridgeDlg(fid);return ''}])});
     if(S.fridge.length<cap)S.inv.forEach((id,i)=>{const it=ITEMS[id];if(it&&it.food)ops.push([`❄️ Guardar en nevera: ${it.n}`,()=>{if(S.fridge.length>=cap)return 'Nevera llena.';S.inv.splice(i,1);S.fridge.push(id);fridgeDlg(fid);return ''}])});
     return ops}};
   show(o,body,html)}
+function pantryDlg(flId){if(typeof PHYS!=='undefined'){PHYS.openPantryDlg(flId);return}fridgeDlg(flId)}
 function closetDlg(){
   const body=`Armario de Ropa — Prendas en propiedad: ${S.ownedOutfits.length}/${OUTFITS.length}\nEquipada: ${(OUTFITS[S.outfit||0]||OUTFITS[0]).n}`;
   const html=`<div class="card"><h4><span>👕 Tu Armario</span><span>${S.ownedOutfits.length}/${OUTFITS.length} prendas</span></h4>`

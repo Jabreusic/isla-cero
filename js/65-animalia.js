@@ -524,6 +524,8 @@ var ANIMALIA = (function () {
         ],
         homeGear: { bed: false, bowl: false, bowlFood: 0, bowlWater: 0 },
         poops: [],
+        chaosEvents: [],
+        controlLog: [],
         stats: { adopted: 0, fedStrays: 0, healed: 0 },
         lastDay: S.d || 1
       };
@@ -542,6 +544,8 @@ var ANIMALIA = (function () {
       }
       if (!Array.isArray(S.animalia.shelter)) S.animalia.shelter = [];
       if (!Array.isArray(S.animalia.poops)) S.animalia.poops = [];
+      if (!Array.isArray(S.animalia.chaosEvents)) S.animalia.chaosEvents = [];
+      if (!Array.isArray(S.animalia.controlLog)) S.animalia.controlLog = [];
       if (!S.animalia.homeGear) S.animalia.homeGear = { bed: false, bowl: false, bowlFood: 0, bowlWater: 0 };
       if (!S.animalia.stats) S.animalia.stats = { adopted: 0, fedStrays: 0, healed: 0 };
     }
@@ -1160,7 +1164,171 @@ var ANIMALIA = (function () {
       _nearbyNpcComment(pl.x, pl.z, cfg.npcLines, null);
     }
     if (typeof toast === 'function') toast(cfg.toastMsg);
+    _recordChaosEvent(a, 'attack', now);
     return { ok: true, kind: kind, dmg: cfg.dmg, msg: cfg.toastMsg, at: now };
+  }
+
+  function _buildingAt(x, z) {
+    if (typeof B === 'undefined' || !Array.isArray(B)) return null;
+    for (var i = 0; i < B.length; i++) {
+      var b = B[i];
+      if (!b || !b.int || b.bg) continue;
+      if (Math.abs(x - b.x) <= b.w / 2 - 0.15 && Math.abs(z - b.z) <= b.d / 2 - 0.15) return b;
+    }
+    return null;
+  }
+
+  function _adjustBuildingCleanliness(bId, delta) {
+    if (!bId || !delta) return;
+    if (typeof BIZ_ECO !== 'undefined' && typeof BIZ_ECO.ensure === 'function') {
+      var businesses = BIZ_ECO.ensure().businesses || {};
+      var biz = Object.values(businesses).find(function (b) { return b && (b.bId === bId || b.id === bId); });
+      if (biz) {
+        if (!Number.isFinite(biz.cleanliness)) biz.cleanliness = 85;
+        biz.cleanliness = _clamp(biz.cleanliness + delta, 0, 100);
+      }
+    }
+    if (typeof HOME !== 'undefined' && typeof HOME.ensure === 'function') {
+      var pr = (HOME.ensure().props || {})[bId];
+      if (pr) {
+        if (!Number.isFinite(pr.cleanliness)) pr.cleanliness = 85;
+        pr.cleanliness = _clamp(pr.cleanliness + delta, 0, 100);
+      }
+    }
+  }
+
+  function _recordChaosEvent(a, kind, now) {
+    var data = ensure();
+    if (!Array.isArray(data.chaosEvents)) data.chaosEvents = [];
+    var tNow = typeof now === 'number' ? now : (typeof tm === 'number' ? tm : 0);
+    var dist = (a && a.district) || (typeof distAt === 'function' && a ? distAt(a.x, a.z) : 'barrio') || 'barrio';
+    var bld = a ? _buildingAt(a.x, a.z) : null;
+    data.chaosEvents.push({
+      animalId: a ? a.id : '',
+      species: a ? a.species : '',
+      kind: kind || 'attack',
+      district: dist,
+      bId: bld && bld.int ? bld.int.id : '',
+      x: a ? a.x : 0,
+      z: a ? a.z : 0,
+      at: tNow
+    });
+    if (data.chaosEvents.length > 24) data.chaosEvents.shift();
+    var recent = data.chaosEvents.filter(function (ev) { return ev.district === dist && (tNow - (ev.at || 0)) <= 180; });
+    if (recent.length >= 2) {
+      dispatchAnimalControl(dist);
+    }
+  }
+
+  function shooAnimal(a, actor) {
+    if (typeof a === 'string') a = getById(a);
+    if (!a) return { ok: false, msg: 'Animal no encontrado.' };
+    var now = typeof tm === 'number' ? tm : 0;
+    var bld = !a.inFloor ? _buildingAt(a.x, a.z) : null;
+    a.state = 'flee';
+    a.stateTimer = 4.2;
+    if (bld) {
+      a.tx = bld.x + (Math.random() - 0.5) * 2.2;
+      a.tz = bld.z + bld.d / 2 + 2.8;
+      // Empujar inmediatamente hacia la salida si estaba dentro del local
+      a.z = Math.max(a.z, bld.z + bld.d / 2 + 0.45);
+    } else {
+      var ox = (actor && typeof actor === 'object' && Number.isFinite(actor.x)) ? actor.x : (typeof pl !== 'undefined' && pl ? pl.x : a.x - 1);
+      var oz = (actor && typeof actor === 'object' && Number.isFinite(actor.z)) ? actor.z : (typeof pl !== 'undefined' && pl ? pl.z : a.z - 1);
+      var dx = a.x - ox, dz = a.z - oz;
+      var len = Math.max(0.1, Math.hypot(dx, dz));
+      a.tx = a.x + (dx / len) * 6.5;
+      a.tz = a.z + (dz / len) * 6.5;
+    }
+    _say(a, '*se asusta y sale corriendo* 💨', 2.4);
+    if (actor === 'player' && typeof shout === 'function' && typeof pl !== 'undefined' && pl) {
+      shout(pl, '¡Fuera, chu-chu!', 2.0);
+    } else if (actor && typeof actor === 'object' && typeof shout === 'function') {
+      shout(actor, bld ? '¡Fuera de aquí, animal! ¡Esto es un local!' : '¡Chu, fuera de aquí!', 2.6);
+    }
+    return { ok: true, exitedBuilding: !!bld, msg: bld ? `👋 Espantaste a ${a.name} fuera de ${bld.n}.` : `👋 Ahuyentaste a ${a.name}.`, at: now };
+  }
+
+  function dispatchAnimalControl(district) {
+    var data = ensure();
+    var dist = district || 'barrio';
+    var now = typeof tm === 'number' ? tm : 0;
+    var relocated = [];
+    for (var i = data.animals.length - 1; i >= 0; i--) {
+      var a = data.animals[i];
+      if (!a || a.inFloor) continue;
+      if ((a.district || 'barrio') !== dist) continue;
+      if (a.status === 'callejero' && (a.temperament === 'arisco' || a.temperament === 'timido' || (a.attackCd || 0) > 0 || _buildingAt(a.x, a.z))) {
+        a.state = 'flee';
+        a.attackCd = 0;
+        if (data.shelter.length < 10) {
+          data.shelter.push({
+            id: a.id, species: a.species, breedId: a.breedId, breedName: a.breedName,
+            name: a.name, fee: 35, bio: `Rescatado por Control Animal en ${_districtLabel(dist)}.`,
+            ailment: a.ailment || null, vaccinated: !!a.vaccinated
+          });
+        }
+        relocated.push(a.name);
+        data.animals.splice(i, 1);
+      } else if (a.status === 'mascota_jugador' && _buildingAt(a.x, a.z)) {
+        shooAnimal(a, { x: a.x, z: a.z - 1 });
+      }
+    }
+    data.chaosEvents = (data.chaosEvents || []).filter(function (ev) { return ev.district !== dist; });
+    var entry = { district: dist, relocated: relocated.slice(), at: now };
+    if (!Array.isArray(data.controlLog)) data.controlLog = [];
+    data.controlLog.unshift(entry);
+    data.controlLog = data.controlLog.slice(0, 15);
+    var msgTxt = relocated.length
+      ? `🚐 Control Animal acudió a ${_districtLabel(dist)}: trasladó a ${relocated.join(', ')} al Refugio Municipal.`
+      : `🚐 Patrulla de Control Animal calmó el alboroto en ${_districtLabel(dist)}.`;
+    if (typeof news === 'function') news(msgTxt);
+    if (typeof toast === 'function') toast(msgTxt);
+    return { ok: true, district: dist, relocatedCount: relocated.length, relocated: relocated, msg: msgTxt };
+  }
+
+  function cleanPoop(poopOrId, cleaner) {
+    var data = ensure();
+    if (!Array.isArray(data.poops)) return { ok: false, msg: 'No hay suciedad para limpiar.' };
+    var id = typeof poopOrId === 'string' ? poopOrId : (poopOrId && poopOrId.id);
+    var idx = data.poops.findIndex(function (p0) { return p0 && p0.id === id; });
+    if (idx < 0) return { ok: false, msg: 'Esa suciedad ya fue limpiada.' };
+    var p0 = data.poops.splice(idx, 1)[0];
+    var isPlayer = !cleaner || cleaner === 'player';
+    if (p0.bId) _adjustBuildingCleanliness(p0.bId, 12);
+    if (isPlayer) {
+      if (typeof anm === 'function' && typeof pl !== 'undefined' && pl) anm(pl, 'use', 1.0);
+      if (typeof adv === 'function') adv(2);
+      if (typeof H === 'function') H('m', 1);
+      var tip = 0;
+      if (p0.bId && typeof BIZ_ECO !== 'undefined' && typeof BIZ_ECO.ensure === 'function') {
+        var biz = Object.values(BIZ_ECO.ensure().businesses || {}).find(function (b) { return b && (b.bId === p0.bId || b.id === p0.bId); });
+        if (biz && biz.owner !== 'Jugador' && typeof S !== 'undefined' && S) {
+          tip = 3;
+          S.m = (S.m || 0) + tip;
+        }
+      }
+      var msgTxt = p0.bId
+        ? `🧹 Limpiaste la caca dentro de ${p0.bldName || p0.bId} (+higiene del local${tip ? ` · +$${tip} propina` : ''}).`
+        : '🧹 Recogiste la caca de la acera (+1 civismo).';
+      if (typeof toast === 'function') toast(msgTxt);
+      return { ok: true, poop: p0, tip: tip, msg: msgTxt };
+    }
+    return { ok: true, poop: p0, cleaner: String(cleaner), msg: `🧹 ${cleaner} limpió la caca${p0.bldName ? ` en ${p0.bldName}` : ' en la calle'}.` };
+  }
+
+  function sweepStreetPoopsNear(x, z, radius, workerName) {
+    var data = ensure();
+    if (!Array.isArray(data.poops) || !data.poops.length) return 0;
+    var rad = Number.isFinite(radius) ? radius : 8.0;
+    var ids = [];
+    for (var i = 0; i < data.poops.length; i++) {
+      var p0 = data.poops[i];
+      if (!p0 || p0.bId) continue; // Solo vía pública; interiores los limpia el local o el jugador
+      if (_dist(x, z, p0.x, p0.z) <= rad) ids.push(p0.id);
+    }
+    ids.forEach(function (id) { cleanPoop(id, workerName || 'Aseo Urbano'); });
+    return ids.length;
   }
 
   function triggerBirdPoop(a, targetNpc) {
@@ -1197,12 +1365,15 @@ var ANIMALIA = (function () {
     var data = ensure();
     if (!Array.isArray(data.poops)) data.poops = [];
     var now = typeof tm === 'number' ? tm : 0;
+    var bld = _buildingAt(a.x, a.z);
     var poop = {
       id: 'poop_' + (_nextId++),
       x: +(a.x - (a.fx >= 0 ? 0.48 : -0.48)).toFixed(2),
       z: +(a.z + 0.16).toFixed(2),
       species: a.species,
       animalName: a.name,
+      bId: bld && bld.int ? bld.int.id : '',
+      bldName: bld ? bld.n : '',
       createdAt: now,
       steppedPlayer: false,
       steppedNpcs: []
@@ -1211,6 +1382,13 @@ var ANIMALIA = (function () {
     if (data.poops.length > 18) data.poops.shift();
     a.poopCd = 38 + Math.random() * 32;
     _say(a, '*hace sus necesidades* 💩', 2.4);
+    if (poop.bId) {
+      _adjustBuildingCleanliness(poop.bId, -14);
+      _nearbyNpcComment(poop.x, poop.z, [
+        `¡Oye! ¡Ese animal se hizo caca dentro de ${poop.bldName}!`,
+        '¡Qué desastre en el piso! ¡Traigan el trapeador!'
+      ], null);
+    }
     return poop;
   }
 
@@ -1233,6 +1411,26 @@ var ANIMALIA = (function () {
       if (!p0 || (now - (p0.createdAt || 0)) > 180) {
         data.poops.splice(i, 1);
         continue;
+      }
+      // Limpieza automática dentro de edificios por personal de limpieza o encargado del local
+      if (p0.bId && (now - (p0.createdAt || 0)) > 12) {
+        var cleanedByStaff = false;
+        if (typeof BIZ_ECO !== 'undefined' && typeof BIZ_ECO.ensure === 'function') {
+          var bizRec = Object.values(BIZ_ECO.ensure().businesses || {}).find(function (b) { return b && (b.bId === p0.bId || b.id === p0.bId); });
+          var hasCleaner = !!(bizRec && ((Array.isArray(bizRec.employees) && bizRec.employees.some(function (em) { return em && em.role === 'limpieza'; })) || (bizRec.equipment && bizRec.equipment.estacion_limpieza)));
+          if (hasCleaner || (bizRec && bizRec.owner !== 'Jugador')) {
+            var cleanerNpc = npcs.find(function (n) {
+              if (!n || n.t === 'dog' || n.vis === 0 || n.gone) return false;
+              var nx0 = n.px !== undefined ? n.px : n.x;
+              var nz0 = n.pz !== undefined ? n.pz : n.z;
+              return _dist(nx0, nz0, p0.x, p0.z) < 7.5;
+            });
+            cleanPoop(p0.id, cleanerNpc ? cleanerNpc.n : 'Personal de limpieza');
+            if (cleanerNpc && typeof shout === 'function') shout(cleanerNpc, '🧹 Ya limpié y desinfecté ese piso.', 2.8);
+            cleanedByStaff = true;
+          }
+        }
+        if (cleanedByStaff) continue;
       }
       // Jugador pisa la caca
       if (hasPl && !p0.steppedPlayer && _dist(pl.x, pl.z, p0.x, p0.z) < 0.72) {
@@ -1602,6 +1800,19 @@ var ANIMALIA = (function () {
       if (!a.inFloor && typeof distAt === 'function') {
         a.district = distAt(a.x, a.z) || a.district;
       }
+      // Comerciantes espantan animales callejeros/fauna que entren dentro de un local
+      if (!a.inFloor && (a.status === 'callejero' || a.status === 'fauna') && a.state !== 'flee') {
+        var inBizBld = _buildingAt(a.x, a.z);
+        if (inBizBld) {
+          var clerkNpc = (typeof NP !== 'undefined' && Array.isArray(NP)) ? NP.find(function (n) {
+            if (!n || n.vis === 0 || n.gone) return false;
+            var nx1 = n.px !== undefined ? n.px : n.x;
+            var nz1 = n.pz !== undefined ? n.pz : n.z;
+            return _dist(nx1, nz1, a.x, a.z) < 6.5;
+          }) : null;
+          shooAnimal(a, clerkNpc || { x: inBizBld.x, z: inBizBld.z - 1 });
+        }
+      }
     }
   }
 
@@ -1737,6 +1948,9 @@ var ANIMALIA = (function () {
     } else if (a.status === 'mascota_npc') {
       ops.push(['🎾 Jugar un rato', function () { return playWithAnimal(a).msg; }]);
     }
+    if (a.status === 'callejero' || a.status === 'fauna') {
+      ops.push(['👋 Espantar / ahuyentar', function () { return shooAnimal(a, 'player').msg; }]);
+    }
 
     return ops;
   }
@@ -1761,6 +1975,30 @@ var ANIMALIA = (function () {
     };
   }
 
+  function nearPoop() {
+    if (typeof pl === 'undefined' || !pl) return null;
+    if (typeof upFloor !== 'undefined' && upFloor) return null;
+    var poops = getPoops();
+    var best = null, bd = 2.1;
+    for (var i = 0; i < poops.length; i++) {
+      var p0 = poops[i];
+      if (!p0) continue;
+      if (typeof buildingOccludesSegment === 'function' && buildingOccludesSegment(pl.x, pl.z, p0.x, p0.z)) continue;
+      var d = _dist(p0.x, p0.z, pl.x, pl.z);
+      if (d < bd) { bd = d; best = p0; }
+    }
+    if (!best) return null;
+    return {
+      _poop: best,
+      x: best.x,
+      z: best.z,
+      n: `💩 Caca de ${best.animalName || 'animal'}`,
+      pieChip: best.bId ? `Dentro de ${best.bldName || best.bId}` : 'En la vía pública',
+      d: best.bId ? `Suciedad animal dentro de ${best.bldName || 'un local'}. Límpiala para mantener la higiene.` : 'Caca animal en la acera. Puedes recogerla para mantener limpia la calle.',
+      o: function () { return [['🧹 Limpiar y recoger caca', function () { return cleanPoop(best.id, 'player').msg; }]]; }
+    };
+  }
+
   function nearAnimal() {
     if (typeof pl === 'undefined' || !pl) return null;
     var curFloorId = (typeof upFloor !== 'undefined' && upFloor) ? upFloor.id : null;
@@ -1776,7 +2014,8 @@ var ANIMALIA = (function () {
         best = a;
       }
     }
-    return best ? _toInteractable(best) : null;
+    if (best) return _toInteractable(best);
+    return nearPoop();
   }
 
   function pickAtScreen(cx, cy, maxDist) {
@@ -2237,6 +2476,11 @@ var ANIMALIA = (function () {
     onLoudNoise: onLoudNoise,
     getPoops: getPoops,
     spawnStreetPoop: spawnStreetPoop,
+    cleanPoop: cleanPoop,
+    sweepStreetPoopsNear: sweepStreetPoopsNear,
+    shooAnimal: shooAnimal,
+    dispatchAnimalControl: dispatchAnimalControl,
+    nearPoop: nearPoop,
     triggerAnimalAttack: triggerAnimalAttack,
     triggerBirdPoop: triggerBirdPoop,
     tick: tick,

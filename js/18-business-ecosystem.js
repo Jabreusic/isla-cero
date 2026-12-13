@@ -484,10 +484,42 @@ const BIZ_ECO={
     const hasStation=!!(biz.equipment&&biz.equipment.estacion_limpieza)||(Array.isArray(biz.expansions)&&biz.expansions.includes('area_limpieza'));
     biz.cleanliness=100;
     biz.rep=Math.min(100,(biz.rep||50)+(hasStation?2:1));
+    if(typeof ANIMALIA!=='undefined'&&typeof ANIMALIA.getPoops==='function'&&typeof ANIMALIA.cleanPoop==='function'){
+      ANIMALIA.getPoops().filter(p0=>p0&&p0.bId&&(p0.bId===biz.bId||p0.bId===biz.id)).forEach(p0=>ANIMALIA.cleanPoop(p0.id,'Personal de limpieza'));
+    }
     if(typeof adv==='function')adv(hasStation?10:20);
     S.e=Math.max(0,(S.e||50)-(hasStation?4:10));
     save();
     return{ok:true,msg:`🧹 Limpiaste ${biz.name} al 100%${hasStation?' con tu estación de saneamiento':''} (+reputación).`};
+  },
+
+  applyDailyHygiene(bz){
+    if(!bz||bz.status!=='open')return{cleanliness:0,fine:0};
+    if(!Number.isFinite(bz.cleanliness))bz.cleanliness=85;
+    const trafficDirt=Math.min(10,Math.floor((bz._servedToday||0)/3));
+    let delta=-(3+trafficDirt);
+    const hasStation=!!(bz.equipment&&bz.equipment.estacion_limpieza)||(Array.isArray(bz.expansions)&&bz.expansions.includes('area_limpieza'));
+    const cleaners=Array.isArray(bz.employees)?bz.employees.filter(em=>em&&em.role==='limpieza'&&!em.absentToday).length:0;
+    if(cleaners>0)delta+=cleaners*(hasStation?26:18);
+    else if(hasStation)delta+=6;
+    bz.cleanliness=Math.max(0,Math.min(100,bz.cleanliness+delta));
+    if(bz.owner!=='Jugador'&&bz.cleanliness<55){
+      bz.cleanliness=Math.min(100,bz.cleanliness+24);
+    }
+    let fine=0;
+    if(bz.cleanliness>=85)bz.rep=Math.min(100,(bz.rep||50)+1);
+    else if(bz.cleanliness<40)bz.rep=Math.max(0,(bz.rep||50)-2);
+    if(bz.cleanliness<25){
+      fine=35;
+      bz.cash-=fine;
+      bz.sanitaryWarning=S.d||1;
+      if(bz.owner==='Jugador'){
+        const warnTxt=`Salud Pública multó a ${bz.name} con $${fine} por baja higiene (${Math.round(bz.cleanliness)}%). Limpia el local o contrata personal de limpieza.`;
+        if(typeof msg==='function')msg('Salud Pública',warnTxt);
+        if(typeof news==='function')news(warnTxt);
+      }
+    }
+    return{cleanliness:bz.cleanliness,fine,cleaners,hasStation};
   },
 
   setEquipmentWorldPos(bizId,eqId,x,z,rot){
@@ -1737,6 +1769,9 @@ const BIZ_ECO={
           e.history.unshift(`Día ${S.d}: ${bz.name} perdió ${lost} unidades refrigeradas por el apagón.`);
         }
       }
+
+      // Higiene diaria, personal de limpieza e inspección de Salud Pública
+      this.applyDailyHygiene(bz);
 
       const purchases=bz._dayPurchases||0;
       const transport=bz._dayTransport||0;
