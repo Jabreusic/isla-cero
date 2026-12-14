@@ -1093,6 +1093,8 @@ function gfxDlg(fromStart,returnToSettings){
   const fpsList=[0,30,24],fpsLb={0:'Automático (hasta 60)',30:'30 FPS (Ahorro)',24:'24 FPS (Celular Viejo)'};
   const crList=['minima','reducida','normal'],crLb={minima:'Mínima (Más fluido)',reducida:'Reducida',normal:'Normal'};
   const isFs=!!(typeof document!=='undefined'&&document.fullscreenElement);
+  const isPwaStandalone=!!(typeof window!=='undefined'&&((window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||window.navigator&&window.navigator.standalone));
+  const canInstallPwa=!!(typeof window!=='undefined'&&window._pwaInstallPrompt&&!isPwaStandalone);
   const estFps=typeof _avgFrameMs==='number'&&_avgFrameMs>0?Math.min(60,Math.round(1000/_avgFrameMs)):60;
   const html=`<div class="card"><h4><span>🖥️ Gráficos y Rendimiento</span><span>${SW}×${SH} · ~${estFps} FPS</span></h4><div class="kv">`
     +`<div class="kvi"><small>Calidad Gráfica</small><strong>${esc(qLb[g.quality]||g.quality)}</strong></div>`
@@ -1100,8 +1102,9 @@ function gfxDlg(fromStart,returnToSettings){
     +`<div class="kvi"><small>Efectos Visuales</small><strong>${perf.lowFx?'⚡ Reducidos (Rápido)':'✨ Completos'}</strong></div>`
     +`<div class="kvi"><small>NPCs / Objetos</small><strong>${esc(crLb[perf.crowd]||perf.crowd)}</strong></div>`
     +`<div class="kvi"><small>Modo Dispositivo</small><strong>${esc(dLb[g.display]||g.display)}</strong></div></div>`
-    +`<div style="margin-top:6px;font-size:11.5px;color:var(--mut)">Resolución interna: <b>${SW}×${SH} px</b> · Pantalla completa: <b>${isFs?'Activa':'Ventana'}</b>${perf.ultraLow?' · <b>⚡ Perfil Celular Viejo activo</b>':''}</div></div>`;
+    +`<div style="margin-top:6px;font-size:11.5px;color:var(--mut)">Resolución interna: <b>${SW}×${SH} px</b> · Pantalla completa: <b>${isFs?'Activa':'Ventana'}</b>${isPwaStandalone?' · <b>📲 App PWA instalada</b>':''}${perf.ultraLow?' · <b>⚡ Perfil Celular Viejo activo</b>':''}</div></div>`;
   show({n:'🖥️ Gráficos y Rendimiento',phone:fromStart?0:1,o:()=>[
+    ...(canInstallPwa?[['📲 Instalar Isla Cero como App (PWA · Más fluido y offline)',()=>{const pr=window._pwaInstallPrompt;if(pr&&pr.prompt){pr.prompt();pr.userChoice.then(ch=>{if(ch&&ch.outcome==='accepted'){window._pwaInstallPrompt=null;toast('📲 ¡Isla Cero instalada como App!')}}).catch(()=>{})}return ''}]] : []),
     [!perf.ultraLow?'⚡ Perfil Celular Viejo / Lento (Máximo Rendimiento)':'✨ Volver a Calidad Estándar (Media)',()=>{
       if(!perf.ultraLow){
         Object.assign(g,{quality:'ultrabaja',display:'movil',fpsCap:24,lowFx:true,crowd:'minima'});

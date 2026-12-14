@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+
+const root = new URL('..', import.meta.url);
+
+test('manifest.webmanifest is valid, GitHub-Pages compatible (relative paths), and references real PNG/SVG icons', () => {
+  const raw = readFileSync(new URL('../manifest.webmanifest', import.meta.url), 'utf8');
+  const manifest = JSON.parse(raw);
+
+  assert.equal(manifest.name, 'Isla Cero');
+  assert.equal(manifest.display, 'standalone');
+  assert.equal(manifest.start_url, './index.html');
+  assert.equal(manifest.scope, './');
+  assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 2);
+
+  for (const ic of manifest.icons) {
+    assert.ok(ic.src.startsWith('./icons/'), `Icon path should be relative: ${ic.src}`);
+    const fileBuf = readFileSync(new URL(`../${ic.src.replace(/^\.\//, '')}`, import.meta.url));
+    assert.ok(fileBuf.length > 100);
+    if (ic.type === 'image/png') {
+      // Valid PNG signature: 89 50 4E 47 0D 0A 1A 0A
+      assert.deepEqual([...fileBuf.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+    }
+  }
+});
+
+test('index.html links manifest, apple-touch-icon, and registers ./sw.js', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /rel="manifest"\s+href="manifest\.webmanifest"/);
+  assert.match(html, /rel="apple-touch-icon"\s+href="icons\/icon-192\.png"/);
+  assert.match(html, /serviceWorker\.register\('\.\/sw\.js'\)/);
+  assert.match(html, /beforeinstallprompt/);
+});
+
+test('sw.js uses relative paths, ignores cross-origin requests, and handles install/activate/fetch', () => {
+  const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(sw, /self\.addEventListener\('install'/);
+  assert.match(sw, /self\.addEventListener\('activate'/);
+  assert.match(sw, /self\.addEventListener\('fetch'/);
+  assert.match(sw, /url\.origin !== self\.location\.origin/);
+  assert.match(sw, /self\.skipWaiting\(\)/);
+  assert.match(sw, /self\.clients\.claim\(\)/);
+});
