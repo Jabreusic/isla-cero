@@ -740,6 +740,7 @@ if(dm.classList){dm.classList.toggle('pop',false);if(m){void dm.offsetWidth;dm.c
 const db=$('dbody');if(db)db.scrollTop=0;
 const dv=$('dv');if(html&&!noSeller&&!enemySeller){dv.innerHTML=formatPCMoneyText(html);dv.hidden=false;dm.hidden=true}else{dv.innerHTML='';dv.hidden=true;dm.hidden=false}
 const b=$('do');b.innerHTML='';b.scrollTop=0;
+if(typeof positionStoreItemCard==='function')requestAnimationFrame(positionStoreItemCard);
 if(!lk&&!o.phone&&!o.hideCloseOption)opts.push(['Cerrar',null]);opts.forEach(([l,f,cls])=>{const x=document.createElement('button');
 if(o.phone){
   const label=formatPCMoneyText(String(l)),emoji=/^(\p{Extended_Pictographic}(?:\uFE0F|\uFE0E)?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\uFE0E)?)*)\s+(.+)$/u.exec(label);

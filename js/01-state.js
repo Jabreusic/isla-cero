@@ -976,7 +976,7 @@ function invDlg(cat){
   if(curCat!=='docs'){
     if(categoryIds.length){
       cardsHtml=`<div class="inv-grid">`+categoryIds.map(id=>{
-        const it=ITEMS[id]||{n:id,w:.5},cnt=counts[id],ic=itemIcon(id,it);
+        const it=ITEMS[id]||{n:id,w:.5},cnt=counts[id],ic=typeof productArt==='function'&&ITEMS[id]?productArt(id):itemIcon(id,it);
         const freshness=it.food&&it.perish?Math.round(S.foodFresh&&S.foodFresh[id]!==undefined?S.foodFresh[id]:100):null;
         const fr=freshness!==null?` · ${freshness<=15?'⚠️ Vencido':`${freshness}% fresco`}`:'';
         const isEq=S.weapon===id||(id==='pasamontanas'&&S.mask);

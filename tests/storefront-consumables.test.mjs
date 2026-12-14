@@ -77,7 +77,7 @@ test('comidas y bebidas de los locales se vinculan a objetos de inventario',()=>
   for(const [label,id] of examples)assert.equal(runInContext(`storeProductKey(${JSON.stringify(label)})`,context),id,label);
 });
 
-test('al elegir un artículo sus acciones aparecen debajo sin ocultar el catálogo',()=>{
+test('al elegir un artículo se crea su tarjeta de acciones sin ocultar el catálogo',()=>{
   let html='',itemButtons=[];
   const context=createContext({
     ITEMS:{funda_agua:{n:'Funda de agua potable',d:'Agua potable',w:.5}},

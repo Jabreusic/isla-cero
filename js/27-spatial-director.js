@@ -97,7 +97,9 @@ const WSD={
       if(this.GRID&&this.GRID.restoreSaved)this.GRID.restoreSaved();
       this.restoreCustomBuildings();
       if(this.GRID&&this.GRID.ensureExistingUtilityBoxes)this.GRID.ensureExistingUtilityBoxes();
+      this._legacyBCount=typeof B!=='undefined'?B.length:0;
     }
+    if(typeof B!=='undefined'&&this._legacyBCount!==B.length)this.refreshLegacyAccess();
     return sp;
   },
 
@@ -306,7 +308,7 @@ const WSD={
   },
 
   // --- FASE 3: Generación de cuadrícula de parcelas urbanas por distrito ---
-  barrioBuildableBounds(box){
+  coreBuildableBounds(box){
     // Conservar el ID de la parcela original y rescatar solo celdas completas de 2 m.
     // Así una franja de calle, acera o parque no inutiliza toda la manzana.
     const obstacles=[...this.roadNetwork(),...this.sidewalks(),...this.PROTECTED];
@@ -330,33 +332,48 @@ const WSD={
   buildParcelGrid(){
     this.parcels={};
     const step=10;
+    const addParcel=(d,box,pid)=>{
+      const hitRoad=this.roadNetwork().some(r=>this.boxesOverlap(box,r,-0.2));
+      const hitSidewalk=this.sidewalks().some(s=>this.boxesOverlap(box,s,0));
+      const hitProt=this.PROTECTED.find(pr=>this.boxesOverlap(box,pr,-0.2));
+      const core=['barrio','ciudad','puerto','playa'].includes(d.id);
+      const usable=core&&(hitRoad||hitSidewalk||hitProt)
+        ?this.coreBuildableBounds(box):null;
+      const parcelBox=usable||box;
+      const restricted=!usable&&!!(hitRoad||hitSidewalk||hitProt);
+      this.parcels[pid]={
+        id:pid,district:d.id,
+        x:(parcelBox.x0+parcelBox.x1)/2,z:(parcelBox.z0+parcelBox.z1)/2,
+        w:parcelBox.x1-parcelBox.x0,d:parcelBox.z1-parcelBox.z0,
+        area:(parcelBox.x1-parcelBox.x0)*(parcelBox.z1-parcelBox.z0),
+        bounds:parcelBox,
+        terrain:restricted?(hitRoad?'vial':hitSidewalk?'acera':hitProt.cat):'urbano',
+        zoning:restricted?(hitRoad||hitSidewalk?'infraestructura':'recreativa'):d.zoningDefault,
+        status:restricted?'protegida':'disponible',
+        restricted,generatedGrid:true,buildingId:''
+      };
+    };
     for(const d of Object.values(this.DISTRICTS)){
       const b=d.bounds;
       let idx=1;
       for(let x=b.x0+step/2;x<=b.x1-step/2;x+=step){
         for(let z=b.z0+step/2;z<=b.z1-step/2;z+=step){
           const box=this.boxFromCenter(x,z,step,step,0);
-          const hitRoad=this.roadNetwork().some(r=>this.boxesOverlap(box,r,-0.2));
-          const hitSidewalk=this.sidewalks().some(s=>this.boxesOverlap(box,s,0));
-          const hitProt=this.PROTECTED.find(pr=>this.boxesOverlap(box,pr,-0.2));
           const pid=`${d.id}_p${String(idx++).padStart(3,'0')}`;
-          const usable=d.id==='barrio'&&(hitRoad||hitSidewalk||hitProt)
-            ?this.barrioBuildableBounds(box):null;
-          const parcelBox=usable||box;
-          const restricted=!usable&&!!(hitRoad||hitSidewalk||hitProt);
-          this.parcels[pid]={
-            id:pid,
-            district:d.id,
-            x:(parcelBox.x0+parcelBox.x1)/2,z:(parcelBox.z0+parcelBox.z1)/2,
-            w:parcelBox.x1-parcelBox.x0,d:parcelBox.z1-parcelBox.z0,
-            area:(parcelBox.x1-parcelBox.x0)*(parcelBox.z1-parcelBox.z0),
-            bounds:parcelBox,
-            terrain:restricted?(hitRoad?'vial':hitSidewalk?'acera':hitProt.cat):'urbano',
-            zoning:restricted?(hitRoad||hitSidewalk?'infraestructura':'recreativa'):d.zoningDefault,
-            status:restricted?'protegida':'disponible',
-            restricted,generatedGrid:true,
-            buildingId:''
-          };
+          addParcel(d,box,pid);
+        }
+      }
+      if(['barrio','ciudad','puerto','playa'].includes(d.id)){
+        // Completar las franjas de borde sin renumerar las parcelas existentes.
+        const xEdge=b.x0+Math.floor((b.x1-b.x0)/step)*step;
+        const zEdge=b.z0+Math.floor((b.z1-b.z0)/step)*step;
+        if(zEdge<b.z1)for(let x=b.x0;x<xEdge;x+=step){
+          addParcel(d,{x0:x,x1:x+step,z0:zEdge,z1:b.z1},
+            `${d.id}_p${String(idx++).padStart(3,'0')}`);
+        }
+        if(xEdge<b.x1)for(let z=b.z0;z<b.z1;z+=step){
+          addParcel(d,{x0:xEdge,x1:b.x1,z0:z,z1:Math.min(z+step,b.z1)},
+            `${d.id}_p${String(idx++).padStart(3,'0')}`);
         }
       }
     }
@@ -371,6 +388,70 @@ const WSD={
       if(x>=p.bounds.x0&&x<=p.bounds.x1&&z>=p.bounds.z0&&z<=p.bounds.z1)return p;
     }
     return null;
+  },
+
+  legacyPedestrianAccess(b,districtId){
+    const district=this.DISTRICTS[districtId];
+    if(!district||!b.int||b.int.openAir||typeof B==='undefined')return null;
+    const side=b.int.entrySide||'north';
+    const door=side==='south'?{x:b.x,z:b.z-b.d/2-0.8}
+      :side==='east'?{x:b.x+b.w/2+0.8,z:b.z}
+      :side==='west'?{x:b.x-b.w/2-0.8,z:b.z}
+      :{x:b.x,z:b.z+b.d/2+0.8};
+    const roads=this.roadNetwork(),sidewalks=this.sidewalks();
+    const buildings=B.filter(other=>other!==b&&!other.bg&&
+      this.boxesOverlap(this.boxFromCenter(other.x,other.z,other.w,other.d,0),
+        district.bounds,0)).map(other=>this.boxFromCenter(other.x,other.z,other.w,other.d,0));
+    const clear=(x,z)=>{
+      if(x<district.bounds.x0||x>district.bounds.x1||
+        z<district.bounds.z0||z>district.bounds.z1)return false;
+      const step={x0:x-0.35,x1:x+0.35,z0:z-0.35,z1:z+0.35};
+      return !roads.some(road=>this.boxesOverlap(step,road,0))&&
+        !buildings.some(box=>this.boxesOverlap(step,box,0));
+    };
+    const starts=[
+      [Math.round(door.x),Math.round(door.z)],
+      [Math.floor(door.x),Math.floor(door.z)],
+      [Math.ceil(door.x),Math.ceil(door.z)]
+    ].filter(([x,z])=>clear(x,z));
+    if(!starts.length)return null;
+    const nodes=[],seen=new Set();
+    for(const [x,z] of starts){const key=`${x},${z}`;if(seen.has(key))continue;seen.add(key);nodes.push({x,z,parent:-1})}
+    for(let i=0;i<nodes.length;i++){
+      const here=nodes[i];
+      const target=sidewalks.find(walk=>here.x>=walk.x0&&here.x<=walk.x1&&here.z>=walk.z0&&here.z<=walk.z1);
+      if(target){
+        const path=[];for(let at=i;at>=0;at=nodes[at].parent)path.push({x:nodes[at].x,z:nodes[at].z});
+        path.reverse();
+        const segments=[];
+        for(let j=0;j<path.length;j++){
+          const a=path[j],next=path[j+1]||a;
+          segments.push({x0:Math.min(a.x,next.x)-0.35,x1:Math.max(a.x,next.x)+0.35,
+            z0:Math.min(a.z,next.z)-0.35,z1:Math.max(a.z,next.z)+0.35});
+        }
+        return{sidewalkId:target.id,entrySide:side,path,segments};
+      }
+      for(const [dx,dz] of [[0,-1],[1,0],[0,1],[-1,0]]){
+        const x=here.x+dx,z=here.z+dz,key=`${x},${z}`;
+        if(seen.has(key)||!clear(x,z))continue;
+        const segment={x0:Math.min(here.x,x)-0.35,x1:Math.max(here.x,x)+0.35,
+          z0:Math.min(here.z,z)-0.35,z1:Math.max(here.z,z)+0.35};
+        if(roads.some(road=>this.boxesOverlap(segment,road,0))||
+          buildings.some(box=>this.boxesOverlap(segment,box,0)))continue;
+        seen.add(key);nodes.push({x,z,parent:i});
+      }
+    }
+    return null;
+  },
+
+  refreshLegacyAccess(){
+    if(typeof B==='undefined')return;
+    for(const ent of Object.values(this.entities)){
+      if(!['barrio','ciudad','puerto','playa'].includes(ent.district)||ent.sitePlan||!ent.ref)continue;
+      ent.legacyAccess=this.legacyPedestrianAccess(ent.ref,ent.district);
+      ent.roadConnected=!!ent.legacyAccess;
+    }
+    this._legacyBCount=B.length;
   },
 
   // --- FASE 1 & 6: Registro espacial de edificios existentes + migración + reparación ---
@@ -388,6 +469,8 @@ const WSD={
     const w=Number(b.w)||6,d=Number(b.d)||5,h=Number(b.h)||3.5;
     const box=this.boxFromCenter(b.x,b.z,w,d,0);
     const parcel=(o.parcelId&&this.parcels[o.parcelId])||this.parcelAt(b.x,b.z);
+    const legacyAccess=!sitePlan&&['barrio','ciudad','puerto','playa'].includes(dist)
+      ?this.legacyPedestrianAccess(b,dist):null;
     const ent={
       id,
       name:b.n||`Estructura ${id}`,
@@ -405,11 +488,12 @@ const WSD={
       bounds:box,
       occupiedCells:sitePlan?sitePlan.occupiedCells:previousCells||this.GRID.cellsForBounds(box),
       sitePlan:sitePlan||null,
+      legacyAccess,
       footprint:{w,d,entryFront:1.4},
       status:o.status||'ocupada',
       owner:o.owner||(b.int&&b.int.ownerNpc)||(b.int&&b.int.id==='casa_barrio'&&S.home&&S.home.ownBarrio?S.playerName||'Alex':'Ciudad'),
       roadDist:this.nearestRoadDist(b.x,b.z),
-      roadConnected:!!(o.sitePlan&&o.sitePlan.accessBounds),
+      roadConnected:!!((sitePlan&&sitePlan.accessBounds)||legacyAccess),
       createdDay:o.createdDay||1,
       ref:b
     };
@@ -541,6 +625,9 @@ const WSD={
       if(!ent||ent.status==='demolicion')continue;
       if(this.boxesOverlap(entryBox,ent.bounds,0.35)){
         return {ok:false,code:'building_overlap',conflictId:eid,reason:`Solapamiento con edificio existente: ${ent.name} (${eid}).`};
+      }
+      if(ent.legacyAccess&&ent.legacyAccess.segments.some(segment=>this.boxesOverlap(box,segment,0))){
+        return {ok:false,code:'access_blocked',conflictId:eid,reason:`La obra bloquearía el acceso peatonal de ${ent.name}.`};
       }
     }
     // 5. Colisión con reservas simultáneas activas (evita doble reserva)
@@ -912,7 +999,8 @@ const WSD={
       for(const sidewalk of this.sidewalks()){
         if(this.boxesOverlap(e.bounds,sidewalk,-0.1))conflicts.push({type:'sidewalk_invasion',id:e.id,name:e.name,sidewalk:sidewalk.name,district:e.district,x:e.x,z:e.z});
       }
-      if(!e.sitePlan||!e.sitePlan.accessBounds){
+      if(e.ref&&e.ref.int&&!e.ref.int.openAir&&
+        (!e.sitePlan||!e.sitePlan.accessBounds)&&!e.legacyAccess){
         conflicts.push({type:'missing_access_route',id:e.id,name:e.name,district:e.district,x:e.x,z:e.z,reason:'Construcción heredada sin ruta peatonal registrada.'});
       }
       if(e.ref&&e.ref.int&&e.ref.int.id){
@@ -2249,6 +2337,8 @@ const WSD={
           if(Math.abs(e.x-pl.x)>rad+10||Math.abs(e.z-pl.z)>rad+10)continue;
           this.drawQuadM7(ctx,e.bounds,'#fbbf24','rgba(251,191,36,0.12)',2);
           if(e.sitePlan&&e.sitePlan.accessBounds)this.drawQuadM7(ctx,e.sitePlan.accessBounds,'#22d3ee','rgba(34,211,238,0.2)',1.8);
+          if(e.legacyAccess)for(const segment of e.legacyAccess.segments)
+            this.drawQuadM7(ctx,segment,'#22d3ee','rgba(34,211,238,0.12)',1);
           if(e.utilityBounds)this.drawQuadM7(ctx,e.utilityBounds,'#c084fc','rgba(192,132,252,0.3)',1.5);
           if(e.utilityClearance)this.drawQuadM7(ctx,e.utilityClearance,'#a78bfa','rgba(167,139,250,0.12)',1);
         }

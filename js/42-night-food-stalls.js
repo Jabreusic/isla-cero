@@ -3,7 +3,7 @@ const NPC_STREET_FOOD_STALLS=[
   {id:'puesto_empanadas',n:'Puesto Las Empanadas',district:'barrio',productId:'empanada',variant:'cart',cost:1.5,x:7.5,z:28,color:'#f97316',counterName:'Mostrador de Empanadas'},
   {id:'puesto_hotdogs',n:'Puesto Hot Dogs',district:'barrio',productId:'hotdog',variant:'cart',cost:2,x:7.5,z:33,color:'#eab308',counterName:'Mostrador de Hot Dogs'},
   {id:'puesto_chimi',n:'Puesto El Chimi',district:'barrio',productId:'chimi',variant:'grill',cost:3,x:7.5,z:38,color:'#dc2626',counterName:'Mostrador de Chimi'},
-  {id:'puesto_cafe_centro',n:'Puesto Café Nocturno Central',district:'ciudad',productId:'empanada',variant:'cart',cost:2.5,x:6.5,z:-56,color:'#0284c7',counterName:'Mostrador Nocturno Central'},
+  {id:'puesto_cafe_centro',n:'Puesto Café Nocturno Central',district:'ciudad',productId:'empanada',variant:'cart',cost:2.5,x:8,z:-56,color:'#0284c7',counterName:'Mostrador Nocturno Central'},
   {id:'puesto_frituras_puerto',n:'Puesto Frituras del Muelle',district:'puerto',productId:'chimi',variant:'grill',cost:2.5,x:56,z:-20,color:'#b45309',counterName:'Mostrador de Frituras'},
   {id:'puesto_yaniqueques_playa',n:'Puesto Yaniqueques del Malecón',district:'playa',productId:'empanada',variant:'cart',cost:3,x:68,z:-56,color:'#06b6d4',counterName:'Mostrador del Malecón'},
   {id:'puesto_empanadas_lomas',n:'Puesto Empanadas de Lomas',district:'lomas_oeste',productId:'empanada',variant:'cart',cost:2,x:-56,z:8,color:'#16a34a',counterName:'Mostrador Lomas'},

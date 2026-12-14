@@ -34,7 +34,7 @@ const GAMEPAD_UI=(()=>{
     selected.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
   }
   function preferred(items){
-    const query=cur?cur._storeView?document.querySelector('[data-store-action], [data-store-item]'):cur.invModal?document.querySelector('#invSelectedActions button,.inv-card'):cur.phoneLauncher?document.querySelector('.app-ic'):!$('pie').hidden?document.querySelector('#pieRing button'):document.querySelector('#do button,#dv button,#dv [role="button"]'):null;
+    const query=cur?cur._storeView?document.querySelector('[data-store-action], [data-store-item]'):cur.invModal?document.querySelector('#invSelectedActions button,.inv-card'):document.querySelector('#dv .storefront')?document.querySelector('#dv .store-entry > .store-inline-detail .store-actions button,#dv .store-product'):cur.phoneLauncher?document.querySelector('.app-ic'):!$('pie').hidden?document.querySelector('#pieRing button'):document.querySelector('#do button,#dv button,#dv [role="button"]'):null;
     return items.includes(query)?query:items.find(el=>el.id!=='dx'&&el.id!=='pieHub'&&!el.classList.contains('store-back'))||items[0];
   }
   function sync(){
@@ -48,6 +48,7 @@ const GAMEPAD_UI=(()=>{
   }
   function back(){
     if(!cur||cur.lock&&cur.lock())return;
+    if(typeof closeStoreItemCard==='function'&&closeStoreItemCard())return;
     if(cur._storeView){const button=document.querySelector('[data-store-back]');if(button){button.click();return}}
     if(cur.invModal&&document.querySelector('#invSelectedActions')){document.querySelector('.inv-card.selected')?.click();return}
     if(cur.phone){phoneBack();return}
@@ -55,7 +56,7 @@ const GAMEPAD_UI=(()=>{
     closeDlg();
   }
   function cycleTab(dir){
-    const selector=cur._storeView?'[data-store-tab]':cur.invModal?'.inv-tab':cur.phone?'#tabs button':'';
+    const selector=cur._storeView?'[data-store-tab]':cur.invModal?'.inv-tab':document.querySelector('#dv .storefront')?'#dv .store-tabs button':cur.phone?'#tabs button':'';
     if(!selector)return false;
     const tabs=Array.from(document.querySelectorAll(selector)).filter(isVisible);
     if(!tabs.length)return false;
