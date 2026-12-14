@@ -77,6 +77,21 @@ test('los 21 diseños 3D pendientes se renderizan en cuatro orientaciones', () =
   }
 });
 
+test('la tragamonedas muestra rodillos y controles y toma el color de cada local', () => {
+  const model = scope.window.ISLA_MODEL_DATA.models['furniture:slot'];
+  for (const id of ['reel-0', 'reel-1', 'reel-2', 'symbol-seven',
+    'symbol-cherry', 'symbol-bar', 'play-button-0', 'coin-slot', 'coin-tray', 'lever-knob']) {
+    assert.ok(model.parts.some(part => part.id === id), `falta ${id}`);
+  }
+  assert.equal(model.parts.find(part => part.id === 'upper-cabinet').faces.front, '@body');
+  drawn.length = 0;
+  assert.equal(scope.window.ISLA_MODEL_RENDER('furniture:slot', { x: 0, z: 0 },
+    { x: .95, y: 1.65, z: .85 }, { ax: 'z', dir: 1 }, '#eab308'), true);
+  assert.ok(drawn.some(face => face[4] === '#eab308'), 'el casino conserva su color dorado');
+  assert.match(mainSrc, /else if\(it\.k==='slot'&&!modelDrawn\)/,
+    'el dibujo plano anterior solo debe usarse cuando falte el modelo');
+});
+
 test('el 100% del catálogo OBJ3D resuelve a un modelo 3D propio', () => {
   const obj3dSrc = fs.readFileSync(path.join(root, 'js/31-objects-3d.js'), 'utf8');
   const entries = [...obj3dSrc.matchAll(/(\w+):\{id:'(\w+)',cat:'(\w+)',n:'([^']+)',k:'([^']+)'/g)];

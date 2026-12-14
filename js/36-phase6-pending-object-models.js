@@ -143,17 +143,43 @@
     part('bass-port', 0, .14, .282, .36, .06, .018, '#020617', '#020617', '#0f172a', { layer: 2 })
   ]);
 
-  // Máquina Tragamonedas del Casino (0.85 x 1.75 x 0.7)
+  // Tragamonedas de barrio y casino. El color del mueble distingue la versión VIP.
   add('slot', .85, 1.75, .7, [
-    part('pedestal', 0, .35, 0, .78, .7, .64, '#7f1d1d', '#450a0a', '#991b1b'),
-    part('upper-cabinet', 0, 1.15, -.02, .82, .94, .56, '#991b1b', '#7f1d1d', '#b91c1c'),
-    part('control-deck', 0, .74, .26, .8, .14, .22, '#eab308', '#ca8a04', '#facc15', { shape: 'wedge', slope: .45, layer: 1 }),
-    part('reel-bezel', 0, 1.14, .25, .68, .48, .04, '#1e293b', '#0f172a', '#334155', { layer: 2 }),
-    part('reel-window', 0, 1.14, .276, .58, .36, .015, '#fef08a', '#eab308', '#fef9c3', { layer: 3 }),
-    part('marquee-box', 0, 1.66, -.02, .8, .22, .48, '#f59e0b', '#d97706', '#fbbf24', { layer: 1 }),
-    part('coin-tray', 0, .2, .33, .56, .12, .1, '#475569', '#334155', '#94a3b8', { layer: 2 }),
-    part('lever-shaft', .46, 1.08, .02, .05, .42, .05, '#cbd5e1', '#94a3b8', '#f8fafc', { tiltX: .25, layer: 2 }),
-    part('lever-knob', .46, 1.3, .08, .11, .11, .11, '#ef4444', '#b91c1c', '#f87171', { shape: 'cylinder', segments: 10, layer: 3 })
+    part('left-foot', -.28, .04, 0, .14, .08, .52, '#172230', '#0f172a', '#334155'),
+    part('right-foot', .28, .04, 0, .14, .08, .52, '#172230', '#0f172a', '#334155'),
+    part('pedestal', 0, .38, -.035, .74, .68, .58, '@body-dark', '#1e293b', '@body'),
+    part('pedestal-front', 0, .37, .264, .66, .53, .025, '@body', '@body-dark', '@body-light', { layer: 1 }),
+    part('waist', 0, .75, .02, .78, .13, .62, '#eab308', '#92400e', '#facc15', { shape: 'wedge', slope: .25, layer: 1 }),
+    part('upper-cabinet', 0, 1.22, -.065, .79, .83, .55, '@body', '@body-dark', '@body-light'),
+    part('left-chrome', -.38, 1.2, .219, .045, .72, .055, '#facc15', '#ca8a04', '#fef08a', { layer: 2 }),
+    part('right-chrome', .38, 1.2, .219, .045, .72, .055, '#facc15', '#ca8a04', '#fef08a', { layer: 2 }),
+    part('reel-bezel', 0, 1.23, .235, .68, .43, .05, '#111827', '#020617', '#334155', { layer: 2 }),
+    part('reel-window', 0, 1.23, .268, .59, .32, .02, '#e2e8f0', '#94a3b8', '#ffffff', { layer: 3 }),
+    ...[-.19, 0, .19].map((x, i) => part(`reel-${i}`, x, 1.23, .282, .17, .29, .015,
+      '#f8fafc', '#cbd5e1', '#ffffff', { layer: 4 })),
+    part('reel-divider-left', -.095, 1.23, .298, .016, .31, .018, '#334155', '#1e293b', '#64748b', { layer: 5 }),
+    part('reel-divider-right', .095, 1.23, .298, .016, .31, .018, '#334155', '#1e293b', '#64748b', { layer: 5 }),
+    part('symbol-seven', -.19, 1.23, .302, .105, .15, .012, '#dc2626', '#991b1b', '#f87171', { layer: 6 }),
+    part('symbol-cherry', 0, 1.21, .303, .11, .11, .014, '#ef4444', '#b91c1c', '#f87171',
+      { shape: 'cylinder', segments: 10, tiltX: Math.PI / 2, layer: 6 }),
+    part('cherry-stem', .025, 1.29, .309, .018, .065, .012, '#15803d', '#166534', '#22c55e', { layer: 7 }),
+    part('symbol-bar', .19, 1.23, .304, .13, .075, .016, '#1e293b', '#020617', '#475569', { layer: 6 }),
+    part('payline', 0, 1.23, .313, .61, .012, .01, '#f59e0b', '#ca8a04', '#fde68a', { layer: 7 }),
+    part('marquee-box', 0, 1.65, -.02, .83, .19, .64, '#eab308', '#a16207', '#fef08a', { layer: 1 }),
+    part('marquee-face', 0, 1.66, .311, .66, .13, .016, '#172554', '#0f172a', '#312e81', { layer: 2 }),
+    ...[-.2, 0, .2].map((x, i) => part(`marquee-light-${i}`, x, 1.66, .326, .09, .075, .012,
+      ['#facc15', '#f8fafc', '#facc15'][i], '#ca8a04', '#fef9c3', { layer: 3 })),
+    part('control-deck', 0, .81, .255, .76, .14, .21, '#eab308', '#ca8a04', '#facc15', { shape: 'wedge', slope: .45, layer: 2 }),
+    ...[-.23, 0, .23].map((x, i) => part(`play-button-${i}`, x, .89, .296, .105, .055, .105,
+      ['#ef4444', '#22c55e', '#38bdf8'][i], '#334155', '#f8fafc', { shape: 'cylinder', segments: 10, layer: 3 })),
+    part('coin-slot', .24, .63, .29, .11, .025, .02, '#020617', '#020617', '#334155', { layer: 2 }),
+    part('credit-display', -.13, .58, .29, .23, .11, .02, '#0f172a', '#020617', '#1e293b', { layer: 2 }),
+    part('credit-digits', -.13, .58, .306, .14, .04, .012, '#4ade80', '#16a34a', '#86efac', { layer: 3 }),
+    part('coin-tray', 0, .19, .285, .5, .12, .08, '#475569', '#1e293b', '#94a3b8', { layer: 2 }),
+    part('tray-opening', 0, .21, .333, .39, .045, .012, '#020617', '#020617', '#334155', { layer: 3 }),
+    part('lever-bracket', .4, 1.09, .025, .11, .16, .12, '#eab308', '#a16207', '#facc15', { layer: 2 }),
+    part('lever-shaft', .46, 1.16, .045, .045, .31, .045, '#cbd5e1', '#94a3b8', '#f8fafc', { tiltX: .25, layer: 3 }),
+    part('lever-knob', .46, 1.34, .07, .12, .12, .12, '#ef4444', '#b91c1c', '#f87171', { shape: 'cylinder', segments: 10, layer: 4 })
   ]);
 
   // Surtidor de Gasolina (0.95 x 1.9 x 0.65)
