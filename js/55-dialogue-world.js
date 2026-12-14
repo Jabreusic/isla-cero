@@ -174,6 +174,8 @@ var DIALOGUE_WORLD={
     const knownFact=(mind.knownFacts||[]).find(f=>f&&f.text&&!String(f.topic).includes('privado'));
 
     if(activeTopic==='general'){
+      const narCue=typeof NARRATIVE_DIRECTOR!=='undefined'&&typeof NARRATIVE_DIRECTOR.getSubtleCue==='function'?NARRATIVE_DIRECTOR.getSubtleCue(npc):'';
+      if(narCue)entries.push(narCue);
       if(action&&action.effect==='benefit')entries.push(`Todavía recuerdo que me ayudaste: ${action.detail} Me dio alivio.`);
       if(action&&(action.effect==='harm'||action.effect==='damage'))entries.push(`Sigo molesto por lo que hiciste: ${action.detail}`);
       if(ctx.low)entries.push(...this.NEEDS[ctx.low[0]]);
