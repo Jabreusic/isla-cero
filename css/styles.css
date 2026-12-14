@@ -645,3 +645,8 @@ body.kids-mode #do button{padding:11px 14px;font-size:14px;border-radius:14px}
   #mo,#bankHud,#illicitHud,#ti,#de,#debt,#ob,#gpsHud,#mpHud{background:rgba(11,18,30,.92)}
   #scrim{background:rgba(6,10,18,.82)}
 }
+/* Modo Rendimiento / Celular Viejo: elimina blur, sombras pesadas y transiciones costosas */
+body.perf-low #mo,body.perf-low #bankHud,body.perf-low #illicitHud,body.perf-low #ti,body.perf-low #de,body.perf-low #debt,body.perf-low #bars,body.perf-low #ob,body.perf-low #gpsHud,body.perf-low #mpHud,body.perf-low #npcPerception,body.perf-low .btn,body.perf-low #scrim,body.perf-low #dlg,body.perf-low #npcRelCard,body.perf-low #sub,body.perf-low #driveHud,body.perf-low #gp,body.perf-low #bDriveMode,body.perf-low #kh{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important;transition:none!important}
+body.perf-low #mo,body.perf-low #bankHud,body.perf-low #illicitHud,body.perf-low #ti,body.perf-low #de,body.perf-low #debt,body.perf-low #ob,body.perf-low #gpsHud,body.perf-low #mpHud{background:rgba(11,18,30,.94)}
+body.perf-ultralow #cv{image-rendering:pixelated;image-rendering:crisp-edges}
+body.perf-ultralow *{animation:none!important}

@@ -764,8 +764,9 @@ var MP_LOCAL = (function () {
       ['give_surprise', '🎁', 'Darle una Sorpresa / Juguete', 'Le regala un juguete nuevo (o mesada) +3 ⭐'],
       ['mini_race', '🏁', 'Jugar a la Carrera hasta Papá', 'Le marca una flecha divertida para correr hasta ti'],
       ...(typeof FAMILY_WORLD !== 'undefined' ? [
+        ['fw_parque', '🎡', `Ir al Gran Parque Isla Mágica con ${r.name}`, '10 atracciones, parque acuático, premios y Bus Mágico'],
         ['fw_ropa', '👗', `Comprarle Ropa Infantil a ${r.name}`, 'Elige un vestidito o traje y se le pone al instante'],
-        ['fw_escuela', '🏫', `Apuntar a ${r.name} en la Escuelita`, 'Inscripción y clases en Isla Mágica'],
+        ['fw_escuela', '🏫', `Escuela con ${r.name} (Escuelita y Escuela Normal)`, 'Inscripción, clases y Bus Escolar a la Escuela Normal'],
         ['fw_playa', '🏖️', `Bañarse y jugar en la Playa con ${r.name}`, 'Chapotear en el mar y hacer castillos de arena']
       ] : [])
     ];
@@ -777,6 +778,7 @@ var MP_LOCAL = (function () {
     document.querySelectorAll('#dv [data-mp-fun]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var k = btn.dataset.mpFun;
+        if (k === 'fw_parque' && typeof FAMILY_WORLD !== 'undefined') { FAMILY_WORLD.openHub('parque', targetId); return; }
         if (k === 'fw_ropa' && typeof FAMILY_WORLD !== 'undefined') { FAMILY_WORLD.openHub('ropa', targetId); return; }
         if (k === 'fw_escuela' && typeof FAMILY_WORLD !== 'undefined') { FAMILY_WORLD.openHub('escuela', targetId); return; }
         if (k === 'fw_playa' && typeof FAMILY_WORLD !== 'undefined') { FAMILY_WORLD.openHub('playa', targetId); return; }

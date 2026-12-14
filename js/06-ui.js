@@ -1084,23 +1084,62 @@ function appInternet(sec){if(S.phone.bat<=0){phoneDeadScreen();return}
   show({n:'Internet',phone:1,o:()=>[]},titles[tab],nav+content)
 }
 function gfxDlg(fromStart,returnToSettings){
-  const g=typeof getGfxCfg==='function'?getGfxCfg():{quality:'media',display:'auto'};
-  const saveG=ng=>{try{localStorage.setItem('islacero_gfx',JSON.stringify(ng))}catch(e){}if(typeof rs==='function')rs()};
-  const qList=['baja','media','alta','ultra'],qLb={baja:'Baja (Máx. FPS)',media:'Media (Estándar)',alta:'Alta (HD)',ultra:'Ultra (Full HD PC)'};
+  const g=typeof getGfxCfg==='function'?getGfxCfg():{quality:'media',display:'auto',fpsCap:0,lowFx:false,crowd:'normal'};
+  const perf=typeof getPerfProfile==='function'?getPerfProfile(g):{fpsCap:0,lowFx:!!g.lowFx,crowd:g.crowd||'normal',ultraLow:g.quality==='ultrabaja'};
+  const saveG=ng=>{try{localStorage.setItem('islacero_gfx',JSON.stringify(ng))}catch(e){}if(typeof rs==='function')rs();if(typeof syncPerfRuntime==='function')syncPerfRuntime()};
+  const qList=['ultrabaja','baja','media','alta','ultra'];
+  const qLb={ultrabaja:'Ultra Baja (Celular Viejo)',baja:'Baja (Celular Lento · Máx. FPS)',media:'Media (Estándar)',alta:'Alta (HD)',ultra:'Ultra (Full HD PC)'};
   const dList=['auto','pc','movil'],dLb={auto:'Automático',pc:'PC / Monitor (Oculta joystick táctil)',movil:'Móvil / Tablet (Controles táctiles)'};
+  const fpsList=[0,30,24],fpsLb={0:'Automático (hasta 60)',30:'30 FPS (Ahorro)',24:'24 FPS (Celular Viejo)'};
+  const crList=['minima','reducida','normal'],crLb={minima:'Mínima (Más fluido)',reducida:'Reducida',normal:'Normal'};
   const isFs=!!(typeof document!=='undefined'&&document.fullscreenElement);
-  const html=`<div class="card"><h4><span>🖥️ Gráficos y Pantalla</span><span>${SW}×${SH}</span></h4><div class="kv">`
+  const estFps=typeof _avgFrameMs==='number'&&_avgFrameMs>0?Math.min(60,Math.round(1000/_avgFrameMs)):60;
+  const html=`<div class="card"><h4><span>🖥️ Gráficos y Rendimiento</span><span>${SW}×${SH} · ~${estFps} FPS</span></h4><div class="kv">`
     +`<div class="kvi"><small>Calidad Gráfica</small><strong>${esc(qLb[g.quality]||g.quality)}</strong></div>`
+    +`<div class="kvi"><small>Límite FPS</small><strong>${esc(fpsLb[Number(g.fpsCap)||0]||`${perf.fpsCap} FPS`)}</strong></div>`
+    +`<div class="kvi"><small>Efectos Visuales</small><strong>${perf.lowFx?'⚡ Reducidos (Rápido)':'✨ Completos'}</strong></div>`
+    +`<div class="kvi"><small>NPCs / Objetos</small><strong>${esc(crLb[perf.crowd]||perf.crowd)}</strong></div>`
     +`<div class="kvi"><small>Modo Dispositivo</small><strong>${esc(dLb[g.display]||g.display)}</strong></div></div>`
-    +`<div style="margin-top:6px;font-size:11.5px;color:var(--mut)">Resolución interna actual: <b>${SW}×${SH} px</b> · Pantalla completa: <b>${isFs?'Activa':'Ventana'}</b></div></div>`;
-  show({n:'🖥️ Calidad Gráfica y Pantalla',phone:fromStart?0:1,o:()=>[
-    [`🎨 Calidad Gráfica: ${qLb[g.quality]} (Cambiar)`,()=>{g.quality=qList[(qList.indexOf(g.quality)+1)%qList.length];saveG(g);toast(`🖥️ Calidad gráfica: ${qLb[g.quality]} (${SW}×${SH})`);gfxDlg(fromStart,returnToSettings);return ''}],
+    +`<div style="margin-top:6px;font-size:11.5px;color:var(--mut)">Resolución interna: <b>${SW}×${SH} px</b> · Pantalla completa: <b>${isFs?'Activa':'Ventana'}</b>${perf.ultraLow?' · <b>⚡ Perfil Celular Viejo activo</b>':''}</div></div>`;
+  show({n:'🖥️ Gráficos y Rendimiento',phone:fromStart?0:1,o:()=>[
+    [!perf.ultraLow?'⚡ Perfil Celular Viejo / Lento (Máximo Rendimiento)':'✨ Volver a Calidad Estándar (Media)',()=>{
+      if(!perf.ultraLow){
+        Object.assign(g,{quality:'ultrabaja',display:'movil',fpsCap:24,lowFx:true,crowd:'minima'});
+        saveG(g);
+        toast(`⚡ Perfil Celular Viejo activado (${SW}×${SH} · 24 FPS · Efectos y NPCs mínimos)`);
+      }else{
+        Object.assign(g,{quality:'media',display:'auto',fpsCap:0,lowFx:false,crowd:'normal'});
+        saveG(g);
+        toast(`✨ Calidad estándar restaurada (${SW}×${SH})`);
+      }
+      gfxDlg(fromStart,returnToSettings);return '';
+    }],
+    [`🎨 Calidad Gráfica: ${qLb[g.quality]||g.quality} (Cambiar)`,()=>{
+      g.quality=qList[(qList.indexOf(g.quality)+1)%qList.length];
+      if(g.quality==='ultrabaja'){g.lowFx=true;g.crowd='minima';if(!g.fpsCap)g.fpsCap=24}
+      else if(g.quality==='baja'){g.lowFx=true;if(g.crowd==='normal')g.crowd='reducida';if(!g.fpsCap)g.fpsCap=30}
+      else if(g.quality==='media'||g.quality==='alta'||g.quality==='ultra'){g.lowFx=false;g.crowd='normal';g.fpsCap=0}
+      saveG(g);toast(`🖥️ Calidad: ${qLb[g.quality]} (${SW}×${SH})`);gfxDlg(fromStart,returnToSettings);return '';
+    }],
+    [`⏱️ Límite FPS: ${fpsLb[Number(g.fpsCap)||0]||'Auto'} (Cambiar)`,()=>{
+      const curF=Number(g.fpsCap)||0;
+      g.fpsCap=fpsList[(fpsList.indexOf(curF)+1)%fpsList.length];
+      saveG(g);toast(`⏱️ Límite de FPS: ${fpsLb[g.fpsCap]}`);gfxDlg(fromStart,returnToSettings);return '';
+    }],
+    [`✨ Efectos Visuales: ${perf.lowFx?'Reducidos (Rápido)':'Completos'} (Cambiar)`,()=>{
+      g.lowFx=!perf.lowFx;
+      saveG(g);toast(g.lowFx?'⚡ Efectos reducidos: sin brillo, niebla extra, cables ni blur':'✨ Efectos visuales completos activados');gfxDlg(fromStart,returnToSettings);return '';
+    }],
+    [`👥 Densidad NPCs/Objetos: ${crLb[perf.crowd]||perf.crowd} (Cambiar)`,()=>{
+      g.crowd=crList[(crList.indexOf(perf.crowd)+1)%crList.length];
+      saveG(g);toast(`👥 Densidad de NPCs y objetos: ${crLb[g.crowd]}`);gfxDlg(fromStart,returnToSettings);return '';
+    }],
     [`💻 Modo Pantalla: ${dLb[g.display]} (Cambiar)`,()=>{g.display=dList[(dList.indexOf(g.display)+1)%dList.length];saveG(g);toast(`💻 Modo: ${dLb[g.display]}`);gfxDlg(fromStart,returnToSettings);return ''}],
     [isFs?'🗗 Salir de Pantalla Completa':'⛶ Activar Pantalla Completa',()=>{try{if(document.fullscreenElement)document.exitFullscreen();else if(document.documentElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen()}catch(e){}setTimeout(()=>{if(typeof rs==='function')rs()},220);gfxDlg(fromStart,returnToSettings);return ''}],
     [`👁️ HUD en Pantalla: ${(typeof PHYS!=='undefined'&&PHYS.hudState.mode==='always')?'Siempre Visible':'Inteligente (estilo RDR2)'}`,()=>{if(typeof PHYS!=='undefined'){const nm=PHYS.setHudMode(PHYS.hudState.mode==='always'?'smart':'always');toast(nm==='smart'?'👁️ HUD Inteligente (RDR2) activado · Pulsa Alt o I para consultar':'👁️ HUD Siempre Visible activado')}gfxDlg(fromStart,returnToSettings);return ''}],
     ['🔊 Activar y Probar Sonido (Audio 3D)',()=>{S.phone.sound=1;if(typeof AUDIO!=='undefined'){AUDIO.unlock();AUDIO.setVolume('master',Math.max(0.75,AUDIO.cfg().master||0.8));AUDIO.play('mission_done');AUDIO.playNpcVoice('Doña Rosa','greet')}toast('🔊 Sonido activado y probado.');gfxDlg(fromStart,returnToSettings);return ''}],
     ['← Volver a Ajustes',()=>{if(fromStart){if(returnToSettings)startSettings();else startScreen()}else appAjustes();return ''}]
-  ]},'Configura calidad gráfica, resolución HD, pantalla completa, modo PC/Móvil y sonido.',html)}
+  ]},'Configura calidad gráfica, modo celular viejo/lento, límite de FPS, efectos, densidad de NPCs y pantalla.',html)}
 const PHONE_APP_STORE_CATALOG=[
   {id:'bank',icon:'🏦',name:'Banco Cero / Coop',color:'#059669',cat:'Finanzas',mb:8,desc:'Consulta saldos, tarjetas y transferencias bancarias.'},
   {id:'consorcio',icon:'🏢',name:'Consorcio Cero',color:'#0f766e',cat:'Servicios',mb:6,desc:'Facturas de luz, agua e internet y estado de red.'},
@@ -1180,7 +1219,7 @@ function appAjustes(allowDead){
   const html=`<div class="card"><h4><span>⚙️ ${isDead?'Ajustes del Juego':'Dispositivo CERO-TEL'}</span><span>🔋 ${Math.round(S.phone.bat||0)}% (${bSt})</span></h4><div class="mbar"><span style="width:${clamp(S.phone.bat||0,2,100)}%;background:${S.phone.bat<15?'#f43f5e':S.phone.bat<30?'#f59e0b':'#34d399'}"></span></div><div style="margin-top:6px">${isDead?'🪫 Teléfono apagado · Ajustes generales activos':`📡 Datos: <b>${Math.round(S.phone.data||0)} MB</b> (${esc(S.phone.plan||'prepago')})`} · 🔊 Sonido: <b>${S.phone.sound?'ON':'OFF'}</b></div></div>`;
   show({n:isDead?'⚙️ Ajustes del Juego':'⚙️ Configuración · CERO-TEL',phone:1,o:()=>[
     ...(typeof AUDIO!=='undefined'?[['🎚️ Mezclador de Audio, Ambiente y Radio',()=>{AUDIO.openAudioCfgDlg();return ''}]]:[]),
-    ['🖥️ Calidad Gráfica, Pantalla Completa y Modo PC/Móvil',()=>{gfxDlg(false);return ''}],
+    ['🖥️ Gráficos, Rendimiento y Modo Celular Viejo',()=>{gfxDlg(false);return ''}],
     [S.phone.sound?'🔇 Silenciar notificaciones':'🔊 Activar notificaciones',()=>{S.phone.sound=S.phone.sound?0:1;appAjustes(allowDead);return ''}],
     [isLight?'🌙 Tema del juego: oscuro':'☀️ Tema del juego: claro',()=>{setTheme(isLight?'dark':'light');appAjustes(allowDead);return ''}],
     ...(!isDead?[['📡 Comprar Paquete de Datos',()=>{dataPackDlg('CERO-TEL',true);return ''}]]:[]),
@@ -1532,7 +1571,7 @@ function startQuickGame(){
 function startSettings(){
   const isLight=!!(document.documentElement&&document.documentElement.getAttribute&&document.documentElement.getAttribute('data-theme')==='light');
   show({n:'⚙️ Ajustes · ISLA CERO',modal:1,o:()=>[
-    ['🖥️ Gráficos y pantalla',()=>{gfxDlg(true,true);return ''}],
+    ['🖥️ Gráficos y rendimiento',()=>{gfxDlg(true,true);return ''}],
     [isLight?'🌙 Tema claro · Cambiar a oscuro':'☀️ Tema oscuro · Cambiar a claro',()=>{setTheme(isLight?'dark':'light');startSettings();return ''}],
     ['🎮 Controles y ayuda',()=>{show({n:'🎮 Controles · ISLA CERO',o:()=>[['← Volver a Ajustes',()=>{startSettings();return ''}]]},'A PIE:\n• Joystick / WASD: Moverse · Correr / Shift: Correr\n• Botón Acción / E: Hablar, entrar, interactuar\n• 📱 / M: Abrir CERO-TEL · 🎒 / I: Mochila\n• En combate: botones 👊💥🛡️💨 o F/G/V/C\n\nEN VEHÍCULO:\n• Modo Simple (Carriles): W/S Acelera/Frena · A/D Indica giro en próxima intersección\n• K / 🔑: Encender motor · E / Bajar: Bajarse');return ''}],
     ['← Volver al Menú Principal',()=>{startScreen();return ''}]

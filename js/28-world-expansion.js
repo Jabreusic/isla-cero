@@ -35,9 +35,9 @@ var WORLD_EXP={
       color:'#4d7c3f'
     },
     reg_norte:{
-      id:'reg_norte',islandId:'isl_cero',name:'Región Norte (Logística y Costa)',kind:'comercial_costera',
-      bounds:{x0:-38,x1:104,z0:-196,z1:-112},
-      districts:['centro_norte','bahia_norte'],
+      id:'reg_norte',islandId:'isl_cero',name:'Región Norte (Isla Mágica, Logística y Costa)',kind:'comercial_costera',
+      bounds:{x0:-136,x1:104,z0:-196,z1:-112},
+      districts:['parque_magico','centro_norte','bahia_norte'],
       color:'#64748b'
     },
     reg_sur:{
@@ -63,10 +63,10 @@ var WORLD_EXP={
       terrainType:'rural',growthStage:'rural'
     },
     parque_magico:{
-      id:'parque_magico',regionId:'reg_norte',name:'Isla Mágica',subtitle:'Parque de Diversiones, Feria Familiar y Escuelita',
+      id:'parque_magico',regionId:'reg_norte',name:'Isla Mágica',subtitle:'Gran Parque de Diversiones, Parque Acuático, Teatro y Escuelita',
       bounds:{x0:-136,x1:-38,z0:-196,z1:-112},ref:{x:-96,z:-154},area:98*84,
       connections:['valle_verde','centro_norte'],zoningDefault:'recreativa',allowedMixed:['comercial','institucional'],
-      terrainType:'recreativa',growthStage:'en_crecimiento'
+      terrainType:'recreativa',growthStage:'consolidado'
     },
     centro_norte:{
       id:'centro_norte',regionId:'reg_norte',name:'Parque Logístico Norte',subtitle:'Autopista, grandes almacenes y terminal',

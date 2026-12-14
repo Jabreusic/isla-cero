@@ -194,9 +194,10 @@ const EDU={
     if(pr.req==='lvl1'&&(e.lvl||0)<1)return{ok:false,msg:'Requisito: título de Bachillerato.'};
     if(pr.req==='lvl1_id'&&((e.lvl||0)<1||!S.idDoc))return{ok:false,msg:'Requisito: Bachillerato y Cédula Insular.'};
     if(pr.req==='lvl3'&&(e.lvl||0)<3)return{ok:false,msg:'Requisito: Carrera Universitaria completada.'};
-    const total=pr.tuition+pr.materials;
+    const kidScholarship=progId==='acad_basica'&&((typeof HOME_LIFE!=='undefined'&&HOME_LIFE.isKidsMode&&HOME_LIFE.isKidsMode())||(typeof FAMILY_WORLD!=='undefined'&&FAMILY_WORLD.ensure&&FAMILY_WORLD.ensure().schoolDiploma));
+    const total=kidScholarship?0:(pr.tuition+pr.materials);
     if(S.m<total)return{ok:false,msg:`Necesitas $${total} ($${pr.tuition} matrícula + $${pr.materials} materiales).`};
-    return{ok:true,cost:total};
+    return{ok:true,cost:total,scholarship:!!kidScholarship};
   },
 
   enrollAcad(progId,modId){
@@ -268,8 +269,9 @@ const EDU={
       if(!pr||!pr.onlineOk)return 'Esta formación exige práctica presencial en el Instituto Técnico Cero (no disponible online).';
     }
     const win=this.isClassWindow(enr);
-    if(!win.dayOk)return `📅 Hoy (${dayN()}) no hay clase para tu horario ${win.mod.short}. Aprovecha para trabajar, practicar tu oficio o descansar.`;
-    if(!win.timeOk)return `⏰ Fuera de horario. Tu clase ${win.mod.short} abre de ${win.mod.start}:00 a ${Math.floor(win.mod.end)}:${win.mod.end%1?'30':'00'}.`;
+    const flexibleKidClass=enr.id==='acad_basica'&&typeof HOME_LIFE!=='undefined'&&HOME_LIFE.isKidsMode&&HOME_LIFE.isKidsMode();
+    if(!flexibleKidClass&&!win.dayOk)return `📅 Hoy (${dayN()}) no hay clase para tu horario ${win.mod.short}. Aprovecha para trabajar, practicar tu oficio o descansar.`;
+    if(!flexibleKidClass&&!win.timeOk)return `⏰ Fuera de horario. Tu clase ${win.mod.short} abre de ${win.mod.start}:00 a ${Math.floor(win.mod.end)}:${win.mod.end%1?'30':'00'}.`;
     if(S.e<16)return 'Estás demasiado agotado para aprovechar la clase (mínimo 16% energía).';
 
     // Registro de asistencia y tardanza
@@ -315,6 +317,7 @@ const EDU={
     }
 
     e.laborRep=Math.min(100,(e.laborRep||0)+0.8);
+    if(flexibleKidClass&&typeof HOME_LIFE!=='undefined'&&HOME_LIFE.ensure)HOME_LIFE.ensure().stars+=2;
     save();
     const ready=enr.classesDone>=enr.classesReq?'\n🎓 ¡Clases completadas! Ya puedes presentar el Examen Final en el Instituto.':'';
     return `📚 Clase ${enr.classesDone}/${enr.classesReq} de ${enr.title}${win.late?' (⚠️ Llegaste tarde · menor rendimiento)':''}.\n📘 Teoría: ${enr.theoryPts}/100 (+${thGain})${socialNote}${evalNote}${ready}`;

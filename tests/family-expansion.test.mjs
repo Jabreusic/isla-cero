@@ -124,14 +124,131 @@ test('Kid outfits can be bought/worn locally or gifted via MP, and kids room ins
   assert.equal(FAMILY_WORLD.ensure().kidsRoom.kidName, 'Sofía');
 });
 
-test('nearPoint detects Ferris Wheel, Escuelita, and Beach shoreline', () => {
+test('nearPoint detects Ferris Wheel, Escuelita, Souvenir Shop, new attractions, and Beach shoreline', () => {
   const { pl, FAMILY_WORLD } = createHarness();
   pl.x = -98; pl.z = -162;
   assert.match(FAMILY_WORLD.nearPoint().n, /Rueda de la Fortuna/);
 
+  pl.x = -54; pl.z = -172;
+  assert.match(FAMILY_WORLD.nearPoint().n, /Parque Acuático/);
+
+  pl.x = -76; pl.z = -124;
+  assert.match(FAMILY_WORLD.nearPoint().n, /Tiendita de Recuerdos/);
+
   pl.x = -66; pl.z = -142;
-  assert.match(FAMILY_WORLD.nearPoint().n, /Escuelita/);
+  const schoolNp = FAMILY_WORLD.nearPoint();
+  assert.match(schoolNp.n, /Escuelita/);
+  assert.ok(schoolNp.o().some(([label]) => /Escuela Normal/.test(label)));
 
   pl.x = 92; pl.z = -76;
   assert.match(FAMILY_WORLD.nearPoint().n, /Costa Dorada/);
+});
+
+test('Expanded Isla Magica has 10 attractions, awards tickets & Explorer Medal, cools at water park, and redeems souvenirs', () => {
+  const { S, homeLifeState, FAMILY_WORLD } = createHarness({ m: 200, e: 50, y: 35, env: { temp: 33 } });
+  assert.equal(Object.keys(FAMILY_WORLD.ATTRACTIONS).length, 10);
+
+  // Parque Acuático refreshes hygiene & cools temperature
+  const wp = FAMILY_WORLD.rideAttraction('parque_acuatico');
+  assert.equal(wp.ok, true);
+  assert.equal(S.y, 100);
+  assert.equal(S.env.temp, 25);
+
+  // Visit 5 more distinct attractions to unlock Explorer Medal (6 total)
+  const more = ['rueda_fortuna', 'carrusel', 'tren_magico', 'feria_premios', 'teatro_magia'];
+  for (const id of more) {
+    assert.equal(FAMILY_WORLD.rideAttraction(id).ok, true);
+  }
+  const fw = FAMILY_WORLD.ensure();
+  assert.equal(fw.parkMedal, true);
+  assert.ok(fw.parkTickets >= 20);
+
+  // Redeem souvenir with tickets
+  const prevTickets = fw.parkTickets;
+  const red = FAMILY_WORLD.redeemSouvenir('globo_magico', true);
+  assert.equal(red.ok, true);
+  assert.equal(fw.parkTickets, prevTickets - 5);
+  assert.ok(fw.ownedSouvenirs.includes('globo_magico'));
+  assert.ok(homeLifeState.stars > 10);
+});
+
+test('Escuelita connects directly to the normal game school (Instituto Tecnico Cero) via travel, GPS, menu, and MP', () => {
+  let eduOpened = false;
+  let exitedFloor = false;
+  const S = {
+    d: 2,
+    t: 600,
+    m: 0,
+    e: 80,
+    y: 80,
+    bank: 0,
+    banks: { cero: 0, coop: 0 },
+    phone: { route: '' },
+    edu: { lvl: 0, basic: 0, prog: 0, courses: {}, enrollments: {}, certs: {}, theory: {}, workExp: {}, instRep: { instituto: 65 }, transcript: [], dropped: [], classmates: [], events: [], laborRep: 0 }
+  };
+  const pl = { x: -66, z: -142 };
+  const sentEvents = [];
+  const homeLifeState = { kidsMode: true, stars: 0 };
+
+  const eduSource = readFileSync(new URL('../js/16-education.js', import.meta.url), 'utf8');
+  const context = createContext({
+    S,
+    pl,
+    upFloor: { id: 'cuarto_p2' },
+    exitFloor: () => { exitedFloor = true; context.upFloor = null; },
+    eduDlg: () => { eduOpened = true; },
+    HOME_LIFE: {
+      ensure: () => homeLifeState,
+      isKidsMode: () => homeLifeState.kidsMode,
+      speakKid: () => {}
+    },
+    MP_LOCAL: {
+      sendFamilyEvent: (targetId, eventKind, payload) => {
+        sentEvents.push({ targetId, eventKind, payload });
+        return true;
+      }
+    },
+    defaultEdu: () => ({ lvl: 0, basic: 0, prog: 0, courses: {}, enrollments: {}, certs: {}, theory: {}, workExp: {}, instRep: { instituto: 65 }, transcript: [], dropped: [], classmates: [], events: [], laborRep: 0 }),
+    dayN: () => 'Martes',
+    adv: () => {},
+    addR: () => {},
+    syncCashState: () => {},
+    save: () => {},
+    news: () => {},
+    toast: () => {},
+    anm: () => {},
+    formatPCAmount: amt => `PC$${Math.round(amt * 100).toLocaleString('es-DO')}`
+  });
+
+  runInContext(`${eduSource}\nglobalThis.EDU = EDU;`, context);
+  runInContext(fwSource, context);
+
+  const { FAMILY_WORLD, EDU } = context;
+
+  // GPS mode routes to academia
+  const rGps = FAMILY_WORLD.goToNormalSchool('gps');
+  assert.equal(rGps.ok, true);
+  assert.equal(S.phone.route, 'academia');
+
+  // Travel mode exits indoors, moves player to Instituto Tecnico Cero entrance, and syncs MP
+  const rTravel = FAMILY_WORLD.goToNormalSchool('travel', 'p_hija');
+  assert.equal(rTravel.ok, true);
+  assert.equal(exitedFloor, true);
+  assert.equal(pl.x, FAMILY_WORLD.NORMAL_SCHOOL.doorX);
+  assert.equal(pl.z, FAMILY_WORLD.NORMAL_SCHOOL.doorZ);
+  assert.equal(sentEvents[0].eventKind, 'go_normal_school');
+
+  // Open menu mode opens normal school dialog
+  const rMenu = FAMILY_WORLD.goToNormalSchool('open_menu');
+  assert.equal(rMenu.ok, true);
+  assert.equal(eduOpened, true);
+
+  // Kids Mode gets free scholarship in normal school (acad_basica) and can attend class flexibly
+  const chk = EDU.canEnrollAcad('acad_basica');
+  assert.equal(chk.ok, true);
+  assert.equal(chk.cost, 0);
+  EDU.enrollAcad('acad_basica', 'diurno');
+  const clsMsg = EDU.attendClass('acad_basica', false);
+  assert.match(clsMsg, /Clase 1\/6/);
+  assert.equal(homeLifeState.stars, 2);
 });

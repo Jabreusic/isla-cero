@@ -1,16 +1,42 @@
 // ISLA CERO — 07: Suelo Mode 7, Cartoon 3D, conducción, física, accidentes, vida NPC, policía y clima
 // ---------- Render: suelo Mode 7 (4 distritos + ciudad perimetral + costa este) ----------
 const cv=$('cv'),ctx=cv.getContext('2d',{alpha:false});let SW=320,SH=560,hy=150,F=288,CH=8,D=9,gc=document.createElement('canvas'),gx=gc.getContext('2d',{alpha:false,willReadFrequently:true}),img,u32;
-function getGfxCfg(){try{const r=localStorage.getItem('islacero_gfx');if(r)return Object.assign({quality:'media',display:'auto'},JSON.parse(r))}catch(e){}return{quality:'media',display:'auto'}}
-function rs(){const g=getGfxCfg(),sc={baja:.85,media:1,alta:1.45,ultra:1.85}[g.quality]||1;const vw=(typeof visualViewport!=='undefined'&&visualViewport&&visualViewport.width)||innerWidth,vh=(typeof visualViewport!=='undefined'&&visualViewport&&visualViewport.height)||innerHeight,ar=vw/Math.max(1,vh);const pc=(g.display==='pc')||(g.display==='auto'&&vw>=960&&ar>=1.25&&(!window.matchMedia||window.matchMedia('(pointer:fine)').matches));if(document.body&&document.body.classList)document.body.classList.toggle('pc-mode',pc);if(ar>=1||pc){SH=Math.round((pc?360:300)*sc);SW=clamp(Math.round(SH*ar),Math.round(320*sc),Math.round(1200*sc));hy=Math.round(SH*.23);F=Math.round(SH*.95)}else{SW=Math.round(320*sc);SH=clamp(Math.round(SW/ar),Math.round(240*sc),Math.round(720*sc));hy=Math.round(SH*.27);F=Math.min(SW,SH)*.9}const isCoarseMobile=!pc&&typeof window!=='undefined'&&window.matchMedia&&window.matchMedia('(pointer:coarse)').matches;const pixelCaps=isCoarseMobile?{baja:110000,media:185000,alta:340000,ultra:560000}:{baja:160000,media:280000,alta:560000,ultra:880000},pixelCap=pixelCaps[g.quality]||(isCoarseMobile?185000:280000),pixels=SW*SH;if(pixels>pixelCap){const k=Math.sqrt(pixelCap/pixels);SW=Math.max(320,Math.round(SW*k));SH=Math.max(240,Math.round(SH*k));if(ar>=1||pc){hy=Math.round(SH*.23);F=Math.round(SH*.95)}else{hy=Math.round(SH*.27);F=Math.min(SW,SH)*.9}}cv.width=SW;cv.height=SH;gc.width=SW;gc.height=SH-hy;img=gx.createImageData(SW,SH-hy);u32=new Uint32Array(img.data.buffer)}addEventListener('resize',rs);addEventListener('orientationchange',()=>{rs();setTimeout(rs,180)});if(typeof visualViewport!=='undefined'&&visualViewport)visualViewport.addEventListener('resize',rs);rs();
+function getGfxCfg(){const base={quality:'media',display:'auto',fpsCap:0,lowFx:false,crowd:'normal'};try{const r=localStorage.getItem('islacero_gfx');if(r)return Object.assign(base,JSON.parse(r))}catch(e){}return base}
+function getPerfProfile(cfgOverride){
+  const g=cfgOverride||getGfxCfg(),q=g.quality||'media',ultraLow=q==='ultrabaja',low=ultraLow||q==='baja';
+  const lowFx=!!(g.lowFx||low),crowd=g.crowd||(ultraLow?'minima':low?'reducida':'normal');
+  const fpsCap=Number(g.fpsCap)||0,effFps=fpsCap>0?fpsCap:(ultraLow?24:low?30:0);
+  return {
+    quality:q,ultraLow,low,lowFx,crowd,fpsCap:effFps,frameMs:effFps>0?(1000/effFps):0,
+    groundStepY:low?2:1,groundStepX:(ultraLow||(low&&g.lowFx))?2:1,
+    maxGroundDist:ultraLow?48:low?62:80,maxDrawDist:ultraLow?46:low?60:82,maxDrawSide:ultraLow?38:low?50:66,
+    npcDrawDist:crowd==='minima'?28:crowd==='reducida'?42:82,
+    trfDrawDist:crowd==='minima'?36:crowd==='reducida'?52:82,
+    propDrawDist:crowd==='minima'?26:crowd==='reducida'?40:82,
+    hudInterval:ultraLow?220:low?160:90,simSkip:(crowd==='minima'||ultraLow)?2:1,
+    groundDirtyEps:ultraLow?.035:low?.018:.006
+  };
+}
+function rs(){const g=getGfxCfg(),perf=getPerfProfile(g),sc={ultrabaja:.62,baja:.8,media:1,alta:1.45,ultra:1.85}[g.quality]||1;const vw=(typeof visualViewport!=='undefined'&&visualViewport&&visualViewport.width)||innerWidth,vh=(typeof visualViewport!=='undefined'&&visualViewport&&visualViewport.height)||innerHeight,ar=vw/Math.max(1,vh);const pc=(g.display==='pc')||(g.display==='auto'&&vw>=960&&ar>=1.25&&(!window.matchMedia||window.matchMedia('(pointer:fine)').matches));if(document.body&&document.body.classList){document.body.classList.toggle('pc-mode',pc);document.body.classList.toggle('perf-low',perf.lowFx);document.body.classList.toggle('perf-ultralow',perf.ultraLow)}const minW=perf.ultraLow?200:perf.low?256:320,minH=perf.ultraLow?150:perf.low?192:240;if(ar>=1||pc){SH=Math.round((pc?360:300)*sc);SW=clamp(Math.round(SH*ar),minW,Math.round(1200*sc));hy=Math.round(SH*.23);F=Math.round(SH*.95)}else{SW=Math.round(320*sc);SH=clamp(Math.round(SW/ar),minH,Math.round(720*sc));hy=Math.round(SH*.27);F=Math.min(SW,SH)*.9}const isCoarseMobile=g.display==='movil'||(!pc&&typeof window!=='undefined'&&window.matchMedia&&window.matchMedia('(pointer:coarse)').matches);const pixelCaps=isCoarseMobile?{ultrabaja:42000,baja:78000,media:185000,alta:340000,ultra:560000}:{ultrabaja:56000,baja:110000,media:280000,alta:560000,ultra:880000},pixelCap=pixelCaps[g.quality]||(isCoarseMobile?185000:280000),pixels=SW*SH;if(pixels>pixelCap){const k=Math.sqrt(pixelCap/pixels);SW=Math.max(minW,Math.round(SW*k));SH=Math.max(minH,Math.round(SH*k));if(ar>=1||pc){hy=Math.round(SH*.23);F=Math.round(SH*.95)}else{hy=Math.round(SH*.27);F=Math.min(SW,SH)*.9}}cv.width=SW;cv.height=SH;gc.width=SW;gc.height=SH-hy;img=gx.createImageData(SW,SH-hy);u32=new Uint32Array(img.data.buffer);if(typeof _groundDirty!=='undefined')_groundDirty=true;if(typeof syncPerfRuntime==='function')syncPerfRuntime()}addEventListener('resize',rs);addEventListener('orientationchange',()=>{rs();setTimeout(rs,180)});if(typeof visualViewport!=='undefined'&&visualViewport)visualViewport.addEventListener('resize',rs);rs();
 const TS=2048,WX0=-160,WZ0=-220,WSIZE=384,PPU=TS/WSIZE,tc=document.createElement('canvas');tc.width=tc.height=TS;const tg=tc.getContext('2d',{alpha:false,willReadFrequently:true}),X=v=>(v-WX0)*PPU,Z=v=>(v-WZ0)*PPU,rr=(x,z,w,h)=>tg.fillRect(X(x),Z(z),w*PPU,h*PPU);
 // Base geográfica expandida de Isla Cero (Núcleo + Regiones Oeste, Norte, Sur y Costa Este)
 tg.fillStyle='#5c7a49';tg.fillRect(0,0,TS,TS);
 tg.fillStyle='#4d7c3f';rr(-160,-112,122,74); // Valle Verde (rural, bosques y granjas)
-tg.fillStyle='#59a14f';rr(-160,-220,122,108); // Isla Mágica (Parque de Diversiones y Escuelita)
-tg.fillStyle='#fde68a';rr(-124,-186,68,52); // Plaza central festiva del Parque de Diversiones
-tg.fillStyle='#f472b6';rr(-105,-168,14,14); // Explanada Rueda de la Fortuna
-tg.fillStyle='#38bdf8';rr(-74,-150,18,16); // Patio Escuelita Infantil Estrellitas
+tg.fillStyle='#59a14f';rr(-160,-220,122,108); // Isla Mágica (Gran Parque de Diversiones, Parque Acuático y Escuelita)
+tg.fillStyle='#fde68a';rr(-132,-190,88,72); // Gran explanada festiva de Isla Mágica
+tg.fillStyle='#fef3c7';rr(-128,-186,34,28); // Cuadrante NO: Rueda, Carrusel y Tren Mágico
+tg.fillStyle='#f472b6';rr(-105,-169,14,14); // Explanada Rueda de la Fortuna
+tg.fillStyle='#c084fc';rr(-123,-168,14,12); // Explanada Carrusel
+tg.strokeStyle='#b45309';tg.lineWidth=2;tg.strokeRect(X(-130),Z(-186),18*PPU,16*PPU); // Vía del Tren Mágico
+tg.fillStyle='#fed7aa';rr(-84,-186,40,28); // Cuadrante NE: Montaña Rusa y Parque Acuático
+tg.fillStyle='#22d3ee';rr(-62,-180,16,16);tg.strokeStyle='#f8fafc';tg.lineWidth=2;tg.strokeRect(X(-62),Z(-180),16*PPU,16*PPU); // Piscina Chapoteadero
+tg.fillStyle='#fbcfe8';rr(-130,-146,36,28); // Cuadrante SO: Dulces, Castillo Inflable y Carritos Chocones
+tg.fillStyle='#a855f7';rr(-122,-130,16,10); // Pista Carritos Chocones
+tg.fillStyle='#dbeafe';rr(-84,-146,40,28); // Cuadrante SE: Escuelita, Feria, Teatro y Tienda
+tg.fillStyle='#38bdf8';rr(-74,-148,16,14); // Patio Escuelita Infantil Estrellitas
+tg.fillStyle='#f59e0b';rr(-64,-132,16,10); // Explanada Anfiteatro de Magia y Títeres
+// Paseos peatonales arcoíris de Isla Mágica
+tg.fillStyle='#f43f5e';rr(-93,-120,10,4); // Entrada festiva desde Valle Verde
 tg.fillStyle='#758f53';rr(-160,-38,122,76); // Lomas del Oeste (colinas residenciales)
 tg.fillStyle='#78828f';rr(-38,-220,76,108); // Parque Logístico Norte
 tg.fillStyle='#dfcfa3';rr(38,-220,50,108); // Bahía Esmeralda (malecón norte)
@@ -190,24 +216,36 @@ function restoreWorldGround(){tg.putImageData(TG_BASE_IMAGE,0,0);for(const b of 
 const nc=document.createElement('canvas');nc.width=nc.height=64;{const g=nc.getContext('2d');for(let i=0;i<500;i++){g.fillStyle=Math.random()<.5?'#000':'#fff';g.fillRect(Math.random()*64,Math.random()*64,1,1)}}const grain=ctx.createPattern(nc,'repeat');
 function ground(cx,cz0){
   const rows=SH-hy;
-  if(!_groundDirty&&_gW===SW&&_gH===rows&&Math.abs(cx-_gCx)<.006&&Math.abs(cz0-_gCz)<.006&&Math.abs(CH-_gCh)<.006)return;
+  const perf=typeof _perfProf!=='undefined'&&_perfProf?_perfProf:getPerfProfile();
+  const eps=perf.groundDirtyEps||.006;
+  if(!_groundDirty&&_gW===SW&&_gH===rows&&Math.abs(cx-_gCx)<eps&&Math.abs(cz0-_gCz)<eps&&Math.abs(CH-_gCh)<eps)return;
   _groundDirty=false;_gCx=cx;_gCz=cz0;_gCh=CH;_gW=SW;_gH=rows;
   const halfW=SW*.5,chF=CH*F,invF=1/F,ts=TS,ppu=PPU,wx0=WX0,wz0=WZ0,sea=SEA,city=CITY,td=TD,buf=u32;
-  const fastStep=(typeof _perfLow!=='undefined'&&_perfLow)||(typeof getGfxCfg==='function'&&getGfxCfg().quality==='baja')?2:1;
-  for(let j=0;j<rows;j+=fastStep){
+  const stepY=(typeof _perfLow!=='undefined'&&_perfLow)?2:(perf.groundStepY||1);
+  const stepX=perf.groundStepX||1;
+  const maxZd=perf.maxGroundDist||80;
+  for(let j=0;j<rows;j+=stepY){
     const zd=chF/(j+1),o=j*SW;
-    if(zd>80){
-      buf.fill(0,o,Math.min(buf.length,o+SW*fastStep));
+    if(zd>maxZd){
+      buf.fill(0,o,Math.min(buf.length,o+SW*stepY));
       continue;
     }
     const tz=(cz0-zd-wz0)*ppu,st=zd*invF*ppu,t0=(cx-halfW*zd*invF-wx0)*ppu;
     if(tz<0||tz>=ts){
-      for(let i=0;i<SW;i++)buf[o+i]=(t0+i*st)>=ts?sea:city;
+      if(stepX===2){
+        for(let i=0;i<SW;i+=2){const c=(t0+i*st)>=ts?sea:city;buf[o+i]=c;if(i+1<SW)buf[o+i+1]=c}
+      }else{
+        for(let i=0;i<SW;i++)buf[o+i]=(t0+i*st)>=ts?sea:city;
+      }
     }else{
       const ro=(tz|0)*ts;
-      for(let i=0;i<SW;i++){const tx=t0+i*st;buf[o+i]=(tx>=0&&tx<ts)?td[ro+(tx|0)]:(tx>=ts?sea:city)}
+      if(stepX===2){
+        for(let i=0;i<SW;i+=2){const tx=t0+i*st,c=(tx>=0&&tx<ts)?td[ro+(tx|0)]:(tx>=ts?sea:city);buf[o+i]=c;if(i+1<SW)buf[o+i+1]=c}
+      }else{
+        for(let i=0;i<SW;i++){const tx=t0+i*st;buf[o+i]=(tx>=0&&tx<ts)?td[ro+(tx|0)]:(tx>=ts?sea:city)}
+      }
     }
-    if(fastStep===2&&j+1<rows)buf.copyWithin(o+SW,o,o+SW);
+    if(stepY===2&&j+1<rows)buf.copyWithin(o+SW,o,o+SW);
   }
   gx.putImageData(img,0,0);
 }
