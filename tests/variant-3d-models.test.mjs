@@ -154,7 +154,9 @@ test('caja fuerte, vitrinas y electrodomesticos usan su modelo propio', () => {
   const models = scope.window.ISLA_MODEL_DATA.models;
   const cases = [
     [{ k: 'vault', n: 'Caja Fuerte Personal' }, 'vault'],
+    [{ k: 'safe', n: 'Caja fuerte', businessSystem: 'safe' }, 'safe'],
     [{ k: 'vitrina', n: 'Vitrina de Empeños' }, 'vitrina'],
+    [{ k: 'vitrine', n: 'Vitrina de mercancía', businessSystem: 'display' }, 'vitrina'],
     [{ k: 'vitrina', n: 'Vitrina', fixtureEqId: 'vitrinas' }, 'vitrina'],
     [{ k: 'stove', homeItemId: 'freidora_aire' }, 'air-fryer'],
     [{ k: 'stove', itemId: 'freidora_aire' }, 'air-fryer'],
@@ -167,6 +169,15 @@ test('caja fuerte, vitrinas y electrodomesticos usan su modelo propio', () => {
   for (const [item, expected] of cases) {
     assert.equal(resolve(item), expected);
     assert.ok(models[`furniture:${expected}`], expected);
+  }
+  for (const [key, bounds] of [
+    ['safe', { x: .75, y: .8, z: .65 }],
+    ['vitrina', { x: .8, y: 1.05, z: .6 }]
+  ]) {
+    drawn.length = 0;
+    assert.equal(scope.window.ISLA_MODEL_RENDER(`furniture:${key}`, { x: 0, z: 0 }, bounds,
+      { ax: 'z', dir: 1 }, '#64748b'), true);
+    assert.ok(drawn.length > 0, `${key} debe dibujar caras en Mode 7`);
   }
 });
 

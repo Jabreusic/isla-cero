@@ -200,6 +200,29 @@
     box('upper-bottle', .33, 1.01, -.06, .16, .3, .16, paint('#38bdf8'), { shape: 'cylinder', segments: 8, layer: 2 })
   ]);
 
+  add('safe', { x: .8, y: .82, z: .65 }, [
+    box('left-foot', -.29, .045, 0, .12, .09, .5, black),
+    box('right-foot', .29, .045, 0, .12, .09, .5, black),
+    box('armored-shell', 0, .44, -.015, .78, .73, .61, metal),
+    box('side-reinforcement-left', -.395, .44, 0, .025, .61, .51, black, { layer: 1 }),
+    box('side-reinforcement-right', .395, .44, 0, .025, .61, .51, black, { layer: 1 }),
+    box('door-frame', 0, .45, .305, .69, .65, .035, light, { layer: 2 }),
+    box('door-recess', 0, .45, .327, .59, .55, .014, black, { layer: 3 }),
+    box('armored-door', 0, .45, .348, .55, .51, .04, metal, { layer: 4 }),
+    box('hinge-upper', -.31, .6, .365, .07, .13, .07, black, { layer: 5 }),
+    box('hinge-lower', -.31, .3, .365, .07, .13, .07, black, { layer: 5 }),
+    box('dial-rim', -.075, .51, .382, .17, .17, .022, light,
+      { shape: 'cylinder', segments: 12, tiltX: Math.PI / 2, layer: 6 }),
+    box('dial-face', -.075, .51, .399, .12, .12, .012, black,
+      { shape: 'cylinder', segments: 12, tiltX: Math.PI / 2, layer: 7 }),
+    box('dial-marker', -.075, .51, .412, .018, .075, .012, paint('#facc15'), { layer: 8 }),
+    box('handle-hub', .155, .39, .386, .085, .085, .03, light, { layer: 6 }),
+    box('handle-grip', .155, .39, .415, .045, .19, .045, black, { layer: 7 }),
+    box('bolt-top', .265, .59, .383, .035, .035, .018, light, { layer: 6 }),
+    box('bolt-bottom', .265, .29, .383, .035, .035, .018, light, { layer: 6 }),
+    box('maker-plate', 0, .72, .377, .22, .045, .012, black, { layer: 6 })
+  ]);
+
   add('vault', { x: 1.45, y: 2.3, z: .45 }, [
     box('armored-body', 0, 1.15, -.025, 1.45, 2.3, .4, black),
     box('outer-rim', 0, 1.15, .19, 1.4, 2.24, .055, metal, { layer: 1 }),

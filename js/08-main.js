@@ -506,6 +506,7 @@ const OBJ3D_MODEL_KIND={laptop_obj:'laptop',caja_reg:'register',tinaco:'tank',pa
   elevador_hid:'hydraulic-lift',montacargas:'warehouse-forklift',
   estanteria:'storage-shelf'};
 const FURN_MODEL_ALIAS={bed:'home-bed',sofa:'home-sofa',table:'dining-table',
+  vitrine:'vitrina',safe:'safe',
   mesa_hogar:'dining-table',mesa_negocio:'prep-table',fridge:'home-fridge',stove:'range-oven',
   washer:'home-washer',toilet:'home-toilet',sink:'home-basin',shower:'home-shower',
   carlift:'hydraulic-lift',vending:'cola-vending',generator:'diesel-generator',
