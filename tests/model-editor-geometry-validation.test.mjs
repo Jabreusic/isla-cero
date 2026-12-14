@@ -9,7 +9,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const files = ['js/36-model-editor-data.js', 'js/36-vehicle-models.js',
   'js/36-detailed-object-models.js', 'js/36-phase1-object-models.js',
   'js/36-phase2-object-models.js', 'js/36-phase3-object-models.js',
-  'js/36-phase4-object-models.js', 'js/36-phase5-object-models.js'];
+  'js/36-phase4-object-models.js', 'js/36-phase5-object-models.js',
+  'js/36-interior-object-models.js'];
 const catalog = { window: {} };
 vm.createContext(catalog);
 for (const file of files) vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), catalog);

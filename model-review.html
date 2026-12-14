@@ -25,11 +25,13 @@
   <script src="js/36-phase3-object-models.js?v=2"></script>
   <script src="js/36-phase4-object-models.js?v=4"></script>
   <script src="js/36-phase5-object-models.js?v=2"></script>
+  <script src="js/36-interior-object-models.js?v=2"></script>
   <script src="js/37-model-editor-runtime.js?v=7"></script>
   <script>
     let ctx,CX,CH,CZ0,F,SW,hy,OL='#162b3b';
     const groups={
       vehiculos:['car|z','car|x','truck|z','truck|x','bus|z','bus|x','moto|z','moto|x','bici|z','bici|x'],
+      interiores:['desk','counter','bench','nightstand','chest','shelf','server','tv','ac_unit','fan','vitrina','vault','tires','hover_parts'],
       inicial:['laptop','register','hydrant','tank','bin'],
       fase1:['chair','mirror','bathtub','microwave','coffeemaker','printer','cctv','streetlamp'],
       fase2:['home-bed','home-sofa','dining-table','wardrobe','home-fridge','range-oven','home-washer','home-toilet','home-basin','home-shower'],
@@ -53,7 +55,7 @@
         hy=190-CH*F/(CZ0-depth/2);
       }
       ctx.strokeStyle=OL;ctx.lineWidth=1.2;
-      window.ISLA_MODEL_RENDER(`${family}:${key}`,{x:0,z:0},bounds,{ax:axis,dir:1},family==='vehicle'?'#d94d48':undefined,1);
+      window.ISLA_MODEL_RENDER(`${family}:${key}`,{x:0,z:0},bounds,{ax:axis,dir:1},family==='vehicle'?'#d94d48':key==='tires'?'#c68642':undefined,1);
     }
     const group=document.getElementById('group'),main=document.getElementById('models');
     for(const name of Object.keys(groups)){const option=document.createElement('option');option.value=name;option.textContent=name;group.appendChild(option)}

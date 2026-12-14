@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Isla Cero · Revisión de interiores</title>
+  <style>
+    html,body{margin:0;height:100%;background:#0f172a;color:#e2e8f0;font:14px system-ui,sans-serif}
+    header{height:48px;box-sizing:border-box;display:flex;align-items:center;gap:12px;padding:6px 12px;background:#172235}
+    select{background:#26374d;color:#fff;padding:5px;border:1px solid #46617b;border-radius:6px}
+    iframe{display:block;width:100%;height:calc(100% - 48px);border:0}
+  </style>
+</head>
+<body>
+  <header><strong>Revisión de interiores</strong><select id="floor">
+    <option value="cuarto_p2">Casa de cuartos · 2.º piso</option>
+    <option value="casa_barrio">Casa propia</option>
+    <option value="apto_ciudad">Apartamento VIP</option>
+    <option value="taller_back">Taller</option>
+    <option value="clinica_p2">Clínica</option>
+  </select><span id="status">Cargando…</span></header>
+  <iframe id="game" src="index.html?model-catalog=1" title="Vista del interior del juego"></iframe>
+  <script>
+    const frame=document.getElementById('game'),floor=document.getElementById('floor'),status=document.getElementById('status');
+    let timer;
+    function show(){
+      const win=frame.contentWindow;
+      try{
+        win.eval(`enterFloor(${JSON.stringify(floor.value)},true);fadeA=0`);
+        clearInterval(timer);
+        timer=setInterval(()=>{
+          try{
+            win.eval('drawFloor(.85,false)');
+          }
+          catch(error){clearInterval(timer);status.textContent=`Error: ${error.message}`}
+        },100);
+        status.textContent='Vista del juego';
+      }catch(error){status.textContent=`Error: ${error.message}`}
+    }
+    frame.addEventListener('load',show);
+    floor.addEventListener('change',show);
+  </script>
+</body>
+</html>
