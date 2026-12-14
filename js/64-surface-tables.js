@@ -489,9 +489,31 @@ var SURFACE_SYS = {
     });
   },
 
+  MODEL_MAP: {
+    caja_registradora: 'register',
+    pos_terminal: 'card-terminal',
+    balanza: 'scale',
+    vitrina_mesa: 'refrigerated-case',
+    cafetera_pro: 'espresso-machine',
+    libreta_cuentas: 'ledger-book',
+    telefono_fijo: 'desk-phone',
+    datafono: 'card-reader',
+    cafetera_hogar: 'coffeemaker',
+    microondas_mesa: 'microwave',
+    licuadora_mesa: 'blender',
+    laptop_mesa: 'laptop',
+    radio_mesa: 'caribbean-radio',
+    plato_frutas: 'fruit-bowl',
+    lampara_mesa: 'desk-lamp',
+    maceta_mesa: 'plant',
+    router_mesa: 'fiber-router',
+    impresora_mesa: 'printer'
+  },
+
   drawMounted(it, box3, quad, PJ, ctx, s, sh, tm, BLK) {
     if (!it || typeof box3 !== 'function') return;
-    if (it.k === 'mesa_negocio' || it.k === 'mesa_hogar') {
+    const has3dModel = typeof window !== 'undefined' && typeof window.ISLA_MODEL_RENDER === 'function';
+    if (!has3dModel && (it.k === 'mesa_negocio' || it.k === 'mesa_hogar')) {
       const topC = it.k === 'mesa_negocio' ? '#e2e8f0' : '#f5e6cc';
       box3(it.x, it.z, it.w * 1.04, it.d * 1.04, it.h - 0.08, 0.08, topC, sh(topC, 1.08), sh(topC, 0.85));
     }
@@ -503,6 +525,20 @@ var SURFACE_SYS = {
       const mx = it.x + this.slotOffsetX(it, entry.slot);
       const mz = it.z;
       const y0 = it.h;
+      const mKey = this.MODEL_MAP[obj.id];
+      const drawn3d = has3dModel && mKey && window.ISLA_MODEL_RENDER(
+        `furniture:${mKey}`, { x: mx, y: y0, z: mz }, { x: obj.w, y: obj.h, z: obj.d }, { ax: 'z', dir: 1 }, obj.c
+      );
+      if (drawn3d) {
+        if (obj.id === 'lampara_mesa' && entry.on && !BLK) {
+          const glow = PJ(mx, y0 + obj.h * 0.72, mz);
+          if (glow) {
+            ctx.fillStyle = 'rgba(254,240,138,.36)';
+            ctx.beginPath(); ctx.arc(glow[0], glow[1], Math.max(3, s * 0.22), 0, 7); ctx.fill();
+          }
+        }
+        return;
+      }
       box3(mx, mz, obj.w, obj.d, y0, obj.h, obj.c, sh(obj.c, 1.15), sh(obj.c, 0.78));
       const zf = mz + obj.d / 2 + 0.02;
       if (obj.id === 'caja_registradora' || obj.id === 'pos_terminal' || obj.id === 'laptop_mesa') {

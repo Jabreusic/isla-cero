@@ -51,13 +51,13 @@
 
   {
     const w = 1.7, l = 3.8, p = [
-      part('chassis', 0, .32, 0, w * .9, .38, l * .95, metal),
+      part('chassis', 0, .27, 0, w * .9, .24, l * .95, metal),
       part('body', 0, .67, 0, w, .56, l, body),
       wedge('hood', 0, .94, 1.27, w * .96, .22, 1.16, body, .58, 1),
       wedge('trunk', 0, .91, -1.43, w * .94, .15, .82, body, .18, 1),
       wedge('cabin', 0, 1.16, -.23, w * .83, .5, 1.9, glass, .22, 1),
       part('roof', 0, 1.44, -.29, w * .75, .09, 1.36, body, 2),
-      tilted(part('windshield', 0, 1.17, .68, w * .69, .4, .055, glass, 3), -.43),
+      tilted(part('windshield', 0, 1.17, .71, w * .69, .4, .055, glass, 3), -.43),
       tilted(part('rear-window', 0, 1.17, -1.13, w * .65, .35, .055, glass, 3), .38),
       part('front-grille', 0, .58, l / 2 + .045, w * .5, .2, .055, metal, 3),
       part('front-bumper', 0, .31, l / 2 + .06, w * .92, .16, .13, metal, 2),
@@ -87,7 +87,7 @@
 
   {
     const w = 2.1, l = 6, p = [
-      part('chassis', 0, .38, 0, w * .88, .34, l * .94, metal),
+      part('chassis', 0, .33, 0, w * .88, .24, l * .94, metal),
       part('cargo-bed', 0, 1.12, -1.22, w, 1.25, 3.55, body),
       part('cargo-roof', 0, 1.83, -1.22, w * .94, .12, 3.42, body, 1),
       wedge('cab', 0, 1.19, 1.66, w * .96, 1.48, 2.5, body, .12),
@@ -121,8 +121,8 @@
 
   {
     const w = 2.3, l = 7, p = [
-      part('underbody', 0, .34, 0, w * .83, .28, l * .92, metal),
-      part('body', 0, 1.47, 0, w, 2.47, l, body),
+      part('underbody', 0, .24, 0, w * .83, .16, l * .92, metal),
+      part('body', 0, 1.52, 0, w, 2.4, l, body),
       part('roof', 0, 2.77, 0, w * .95, .13, l * .94, body, 1),
       tilted(part('windshield', 0, 2.04, l / 2 + .04, w * .78, .85, .07, glass, 3), -.09),
       part('rear-window', 0, 2.07, -l / 2 - .04, w * .7, .7, .07, glass, 3),
@@ -135,16 +135,16 @@
     for (const side of [-1, 1]) {
       for (let i = 0; i < 5; i++) p.push(part(`window-${side}-${i}`, side * (w / 2 + .035),
         2.07, -2.65 + i * 1.12, .07, .72, .9, glass, 3));
-      p.push(part(`route-stripe-${side}`, side * (w / 2 + .055), 1.42,
-        -.28, .045, .11, l * .84, paint('#39b9c9'), 4));
-      p.push(part(`lower-skirt-${side}`, side * (w / 2 + .045), .53,
-        0, .055, .23, l * .79, pod, 3));
-      p.push(part(`door-${side}`, side * (w / 2 + .045), .91, 1.65,
-        .07, 1.14, .83, paint('#d5a929', '#b9871f', '#ebc957'), 3));
-      p.push(part(`door-glass-${side}`, side * (w / 2 + .085), 1.2, 1.65,
-        .045, .48, .64, glass, 4));
-      p.push(part(`door-seam-${side}`, side * (w / 2 + .105), .91, 1.65,
-        .025, 1.14, .035, metal, 5));
+      p.push(part(`route-stripe-${side}`, side * (w / 2 + .028), 1.42,
+        -.28, .038, .11, l * .84, paint('#39b9c9'), 2));
+      p.push(part(`lower-skirt-${side}`, side * (w / 2 + .035), .53,
+        0, .05, .23, l * .79, pod, 2));
+      p.push(part(`door-${side}`, side * (w / 2 + .052), .91, 1.65,
+        .065, 1.14, .83, paint('#d5a929', '#b9871f', '#ebc957'), 3));
+      p.push(part(`door-glass-${side}`, side * (w / 2 + .092), 1.2, 1.65,
+        .04, .48, .64, glass, 4));
+      p.push(part(`door-seam-${side}`, side * (w / 2 + .115), .91, 1.65,
+        .022, 1.14, .035, metal, 5));
     }
     hoverModules(p, w, l, .45, .21); lights(p, w, l, .69, .68);
     set('bus', { x: w, y: 2.85, z: l }, p);

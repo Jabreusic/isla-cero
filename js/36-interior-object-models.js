@@ -26,13 +26,14 @@
 
   add('desk', { x: 1.5, y: .9, z: .85 }, [
     box('desktop', 0, .77, 0, 1.5, .12, .85, wood),
-    box('left-leg', -.65, .36, -.25, .1, .72, .1, darkWood),
-    box('right-leg', .65, .36, -.25, .1, .72, .1, darkWood),
-    box('left-front-leg', -.65, .36, .25, .1, .72, .1, darkWood),
-    box('right-front-leg', .65, .36, .25, .1, .72, .1, darkWood),
-    box('drawer', .38, .62, .32, .48, .17, .04, darkWood, { layer: 2 }),
-    box('drawer-handle', .38, .62, .35, .17, .025, .025, metal, { layer: 3 }),
-    box('keyboard', -.2, .85, .18, .51, .025, .2, black, { layer: 2 })
+    box('left-leg', -.65, .355, -.25, .1, .71, .1, darkWood),
+    box('right-leg', .65, .355, -.25, .1, .71, .1, darkWood),
+    box('left-front-leg', -.65, .355, .25, .1, .71, .1, darkWood),
+    box('right-front-leg', .65, .355, .25, .1, .71, .1, darkWood),
+    box('drawer-box', .36, .6, -.02, .48, .22, .62, darkWood, { layer: 1 }),
+    box('drawer', .36, .6, .3, .44, .16, .025, wood, { layer: 2 }),
+    box('drawer-handle', .36, .6, .325, .16, .025, .02, metal, { layer: 3 }),
+    box('keyboard', -.2, .845, .18, .51, .025, .2, black, { layer: 2 })
   ]);
 
   add('counter', { x: 2.2, y: 1.05, z: .9 }, [
@@ -81,7 +82,7 @@
       parts.push(box(`post-${side < 0 ? 'left' : 'right'}-${z < 0 ? 'back' : 'front'}`,
         side * .46, .85, z, .08, 1.7, .08, wood));
     for (let level = 0; level < 4; level++)
-      parts.push(box(`shelf-${level}`, 0, .18 + level * .47, 0, 1, .08, .65, darkWood, { layer: 1 }));
+      parts.push(box(`shelf-${level}`, 0, .18 + level * .47, 0, .84, .08, .58, darkWood, { layer: 1 }));
     parts.push(box('jar-a', -.23, .33, -.04, .19, .23, .18, paint('#69a5b6'), { layer: 2 }));
     parts.push(box('jar-b', .22, .8, .04, .22, .25, .2, paint('#d6a24b'), { layer: 2 }));
     parts.push(box('box', 0, 1.28, -.08, .48, .31, .3, paint('#be8758'), { layer: 2 }));

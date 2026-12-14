@@ -14,10 +14,11 @@
 
   function modelPoint(center, orientation, x, y, z) {
     const dir = orientation.dir < 0 ? -1 : 1;
+    const wy = (center.y || 0) + y;
     if (orientation.ax === 'x') {
-      return [center.x + z * dir, y, center.z - x * dir];
+      return [center.x + z * dir, wy, center.z - x * dir];
     }
-    return [center.x + x, y, center.z + z * dir];
+    return [center.x + x, wy, center.z + z * dir];
   }
 
   window.ISLA_MODEL_RENDER = function (key, center, bounds, orientation, bodyColor, hoverLevel) {
@@ -26,6 +27,13 @@
 
     const orient = orientation || { ax: 'z', dir: 1 };
     const scale = modelScale(model, bounds);
+    const camDepth = CZ0 - center.z;
+    const maxHoriz = Math.max(bounds.x, bounds.z) * .62;
+    if (camDepth + maxHoriz <= .65) return true;
+    if (camDepth > 1.2 && typeof SW === 'number' && typeof F === 'number') {
+      const screenSpan = (Math.abs(center.x - CX) - maxHoriz) * F / camDepth;
+      if (screenSpan > SW * .54) return true;
+    }
     const faces = [];
     const camera = { x: CX, y: CH, z: CZ0 };
     const color = value => value === '@body' ? (bodyColor || '#64748b')
@@ -61,7 +69,56 @@
       ctx.restore();
     }
 
-    for (const part of model.parts) {
+    const EPS = .008;
+    // Cache unscaled local solid AABBs per model to avoid per-frame allocations.
+    if (!model._solidBase || model._solidLen !== model.parts.length) {
+      const base = [];
+      for (let pi = 0; pi < model.parts.length; pi++) {
+        const p = model.parts[pi];
+        if (!p || !p.size || !p.position || p.shape === 'cylinder' || p.shape === 'wedge' || p.tiltX) continue;
+        const sampleColor = p.faces && (p.faces.front || p.faces.top);
+        if (typeof sampleColor === 'string' && sampleColor.startsWith('rgba(')) continue;
+        const hx = p.size.x / 2, hy = p.size.y / 2, hz = p.size.z / 2;
+        base.push({ pi, x0: p.position.x - hx, x1: p.position.x + hx, y0: p.position.y - hy, y1: p.position.y + hy, z0: p.position.z - hz, z1: p.position.z + hz });
+      }
+      model._solidBase = base;
+      model._solidLen = model.parts.length;
+    }
+    const solidBase = model._solidBase;
+    const yShift = restOffset * (1 - lift);
+    const isBuriedInSolid = (localVerts, ownerIdx) => {
+      const m = .004;
+      const a = localVerts[0], b = localVerts[1], c = localVerts[2], d = localVerts[3];
+      const ux = b[0]-a[0], uy = b[1]-a[1], uz = b[2]-a[2];
+      const vx = c[0]-a[0], vy = c[1]-a[1], vz = c[2]-a[2];
+      let lnx = uy*vz-uz*vy, lny = uz*vx-ux*vz, lnz = ux*vy-uy*vx;
+      const len = Math.hypot(lnx, lny, lnz);
+      if (len <= 1e-7) return true;
+      lnx /= len; lny /= len; lnz /= len;
+      const px = (a[0]+b[0]+c[0]+d[0])/4 + lnx * m;
+      const py = (a[1]+b[1]+c[1]+d[1])/4 + lny * m;
+      const pz = (a[2]+b[2]+c[2]+d[2])/4 + lnz * m;
+      for (let bi = 0; bi < solidBase.length; bi++) {
+        const sb = solidBase[bi];
+        if (sb.pi === ownerIdx) continue;
+        const x0 = sb.x0 * scale.x, x1 = sb.x1 * scale.x;
+        const y0 = sb.y0 * scale.y - yShift, y1 = sb.y1 * scale.y - yShift;
+        const z0 = sb.z0 * scale.z, z1 = sb.z1 * scale.z;
+        if (px <= x0 || px >= x1 || py <= y0 || py >= y1 || pz <= z0 || pz >= z1) continue;
+        let inside = true;
+        for (let k = 0; k < 4; k++) {
+          const v = localVerts[k];
+          if (v[0] < x0 - m || v[0] > x1 + m || v[1] < y0 - m || v[1] > y1 + m || v[2] < z0 - m || v[2] > z1 + m) {
+            inside = false; break;
+          }
+        }
+        if (inside) return true;
+      }
+      return false;
+    };
+
+    for (let partIndex = 0; partIndex < model.parts.length; partIndex++) {
+      const part = model.parts[partIndex];
       if (!part || !part.size || !part.position) continue;
       const hx = part.size.x * scale.x / 2;
       const hy = part.size.y * scale.y / 2;
@@ -98,32 +155,133 @@
       const tilt = Number(part.tiltX) || 0;
       const cosine = tilt ? Math.cos(tilt) : 1, sine = tilt ? Math.sin(tilt) : 0;
       for (const [face, vertices] of localFaces) {
-        const worldVertices = vertices.map(([x,y,z]) => modelPoint(center, orient,
-          px + x, py + y * cosine - z * sine, pz + y * sine + z * cosine));
+        const localTransformed = vertices.map(([x,y,z]) => [
+          px + x, py + y * cosine - z * sine, pz + y * sine + z * cosine
+        ]);
+        if (isBuriedInSolid(localTransformed, partIndex)) continue;
+        const worldVertices = localTransformed.map(([x,y,z]) => modelPoint(center, orient, x, y, z));
         const a = worldVertices[0], b = worldVertices[1], c = worldVertices[2];
         const ux = b[0]-a[0], uy = b[1]-a[1], uz = b[2]-a[2];
         const vx = c[0]-a[0], vy = c[1]-a[1], vz = c[2]-a[2];
         const winding = orient.ax !== 'x' && orient.dir < 0 ? -1 : 1;
-        const nx = (uy*vz-uz*vy)*winding, ny = (uz*vx-ux*vz)*winding,
-          nz = (ux*vy-uy*vx)*winding;
+        const rnx = (uy*vz-uz*vy)*winding, rny = (uz*vx-ux*vz)*winding,
+          rnz = (ux*vy-uy*vx)*winding;
+        const nLen = Math.hypot(rnx, rny, rnz);
+        if (nLen <= 1e-7) continue;
+        const nx = rnx / nLen, ny = rny / nLen, nz = rnz / nLen;
         const d = worldVertices[3];
-        const faceCenter = [(a[0]+b[0]+c[0]+d[0])/4,
-          (a[1]+b[1]+c[1]+d[1])/4,(a[2]+b[2]+c[2]+d[2])/4];
-        if (nx*(camera.x-faceCenter[0])+ny*(camera.y-faceCenter[1])+
-          nz*(camera.z-faceCenter[2]) <= .0001) continue;
+        const fx = (a[0]+b[0]+c[0]+d[0])/4;
+        const fy = (a[1]+b[1]+c[1]+d[1])/4;
+        const fz = (a[2]+b[2]+c[2]+d[2])/4;
+        const dx = camera.x - fx, dy = camera.y - fy, dz = camera.z - fz;
+        if (nx*dx + ny*dy + nz*dz <= .0001) continue;
         const points = worldVertices.map(vertex => PJ(vertex[0], vertex[1], vertex[2]));
         if (points.some(point => !point)) continue;
-        faces.push({ points, color: color(part.faces[face] || part.faces.front || '#94a3b8'),
-          worldDepth: worldVertices.reduce((sum, vertex) => sum + vertex[2], 0) / 4,
-          layer: part.layer || 0 });
+        let minX = points[0][0], maxX = minX, minY = points[0][1], maxY = minY;
+        for (let k = 1; k < 4; k++) {
+          const sx = points[k][0], sy = points[k][1];
+          if (sx < minX) minX = sx; else if (sx > maxX) maxX = sx;
+          if (sy < minY) minY = sy; else if (sy > maxY) maxY = sy;
+        }
+        faces.push({
+          points, worldVertices,
+          fx, fy, fz, nx, ny, nz,
+          minX, maxX, minY, maxY,
+          camDist2: dx*dx + dy*dy + dz*dz,
+          color: color(part.faces[face] || part.faces.front || '#94a3b8'),
+          layer: part.layer || 0,
+          partIndex
+        });
       }
     }
 
-    faces.sort((a, b) => a.worldDepth - b.worldDepth || a.layer - b.layer);
+    faces.sort((a, b) => (b.camDist2 - a.camDist2) || (a.layer - b.layer) || (a.partIndex - b.partIndex));
+
+    const n = faces.length;
+    const topoDist = (typeof _perfProf !== 'undefined' && _perfProf && _perfProf.modelTopoDist) || 34;
+    let ordered = faces;
+    if (n > 1 && camDepth <= topoDist) {
+      const outEdges = Array.from({ length: n }, () => []);
+      const inDegree = new Int32Array(n);
+      const quadsOverlap2D = (pA, pB) => {
+        for (let pass = 0; pass < 2; pass++) {
+          const poly = pass === 0 ? pA : pB;
+          for (let i = 0; i < 4; i++) {
+            const p1 = poly[i], p2 = poly[(i + 1) & 3];
+            const ax = p1[1] - p2[1], ay = p2[0] - p1[0];
+            if (ax * ax + ay * ay <= 1e-6) continue;
+            let minA = Infinity, maxA = -Infinity, minB = Infinity, maxB = -Infinity;
+            for (let k = 0; k < 4; k++) {
+              const vA = pA[k][0] * ax + pA[k][1] * ay;
+              if (vA < minA) minA = vA; if (vA > maxA) maxA = vA;
+              const vB = pB[k][0] * ax + pB[k][1] * ay;
+              if (vB < minB) minB = vB; if (vB > maxB) maxB = vB;
+            }
+            if (maxA <= minB + 1e-3 || maxB <= minA + 1e-3) return false;
+          }
+        }
+        return true;
+      };
+      const planeSide = (verts, plane) => {
+        let minD = Infinity, maxD = -Infinity;
+        for (let k = 0; k < 4; k++) {
+          const v = verts[k];
+          const dist = (v[0] - plane.fx) * plane.nx + (v[1] - plane.fy) * plane.ny + (v[2] - plane.fz) * plane.nz;
+          if (dist < minD) minD = dist;
+          if (dist > maxD) maxD = dist;
+        }
+        if (minD >= -EPS && maxD <= EPS) return 0; // coplanar
+        if (minD >= -EPS && maxD > EPS) return 1;  // strictly in front of plane
+        if (maxD <= EPS && minD < -EPS) return -1; // strictly behind plane
+        return 2; // straddles plane
+      };
+      for (let i = 0; i < n; i++) {
+        const a = faces[i];
+        for (let j = i + 1; j < n; j++) {
+          const b = faces[j];
+          if (a.partIndex === b.partIndex) continue;
+          if (a.maxX <= b.minX || b.maxX <= a.minX || a.maxY <= b.minY || b.maxY <= a.minY) continue;
+          if (!quadsOverlap2D(a.points, b.points)) continue;
+          const bVsA = planeSide(b.worldVertices, a);
+          const aVsB = planeSide(a.worldVertices, b);
+          let dir = 0; // 1 => a before b, -1 => b before a
+          if (bVsA === 0 && aVsB === 0) {
+            if (a.layer !== b.layer) dir = a.layer < b.layer ? 1 : -1;
+            else dir = a.partIndex < b.partIndex ? 1 : -1;
+          } else {
+            const o1 = bVsA === 1 ? 1 : bVsA === -1 ? -1 : 0;
+            const o2 = aVsB === -1 ? 1 : aVsB === 1 ? -1 : 0;
+            if (o1 && (!o2 || o1 === o2)) dir = o1;
+            else if (o2 && !o1) dir = o2;
+          }
+          if (dir === 1) { outEdges[i].push(j); inDegree[j]++; }
+          else if (dir === -1) { outEdges[j].push(i); inDegree[i]++; }
+        }
+      }
+      const visited = new Uint8Array(n);
+      ordered = new Array(n);
+      for (let step = 0; step < n; step++) {
+        let pick = -1;
+        for (let i = 0; i < n; i++) {
+          if (!visited[i] && inDegree[i] === 0) { pick = i; break; }
+        }
+        if (pick < 0) {
+          let bestDeg = Infinity;
+          for (let i = 0; i < n; i++) {
+            if (!visited[i] && inDegree[i] < bestDeg) { bestDeg = inDegree[i]; pick = i; }
+          }
+        }
+        visited[pick] = 1;
+        ordered[step] = faces[pick];
+        const next = outEdges[pick];
+        for (let k = 0; k < next.length; k++) inDegree[next[k]]--;
+      }
+    }
+
     ctx.save();
     ctx.strokeStyle = 'rgba(15,23,42,.48)';
     ctx.lineWidth = Math.min(1.5, Math.max(.6, F / Math.max(1, CZ0 - center.z) * .014));
-    for (const face of faces) quad(face.points[0], face.points[1], face.points[2], face.points[3], face.color);
+    for (const face of ordered) quad(face.points[0], face.points[1], face.points[2], face.points[3], face.color);
     ctx.restore();
     return true;
   };

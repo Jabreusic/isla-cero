@@ -39,3 +39,19 @@ test('los muros laterales de Barrio Sur reciben ventanas y alero sin alterar la 
   assert.ok(fills.includes('#9fc8d8'));
   assert.ok(fills.includes('#9a6d54'), 'el techo lateral tiene volumen');
 });
+
+test('houseRoof dibuja la cubierta/tejado 3D completo en Barrio Sur y Distrito Central y desaparece al entrar', () => {
+  const barrio = { x: 0, z: 0, w: 8, d: 6, h: 3.2, sty: 'barrio', col: '#b0735a', r: 0.3, open: 0 };
+  fills.length = 0;
+  context.houseRoof(barrio);
+  assert.ok(fills.length >= 4, 'tejado 3D a cuatro aguas de Barrio Sur');
+
+  const ciudad = { x: 0, z: 0, w: 10, d: 8, h: 9.5, sty: 'ciudad', col: '#334155', r: 0.8, open: 0 };
+  fills.length = 0;
+  context.houseRoof(ciudad);
+  assert.ok(fills.includes('#1e293b') && fills.includes('#334155'), 'azotea 3D con parapeto de Distrito Central');
+
+  fills.length = 0;
+  context.houseRoof({ ...barrio, open: 0.95 });
+  assert.equal(fills.length, 0, 'la cubierta se oculta al entrar al interior');
+});
