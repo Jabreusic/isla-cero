@@ -79,7 +79,7 @@
         const sampleColor = p.faces && (p.faces.front || p.faces.top);
         if (typeof sampleColor === 'string' && sampleColor.startsWith('rgba(')) continue;
         const hx = p.size.x / 2, hy = p.size.y / 2, hz = p.size.z / 2;
-        base.push({ pi, x0: p.position.x - hx, x1: p.position.x + hx, y0: p.position.y - hy, y1: p.position.y + hy, z0: p.position.z - hz, z1: p.position.z + hz });
+        base.push({ pi, groundFloor: !!p.groundFloor, x0: p.position.x - hx, x1: p.position.x + hx, y0: p.position.y - hy, y1: p.position.y + hy, z0: p.position.z - hz, z1: p.position.z + hz });
       }
       model._solidBase = base;
       model._solidLen = model.parts.length;
@@ -102,7 +102,8 @@
         const sb = solidBase[bi];
         if (sb.pi === ownerIdx) continue;
         const x0 = sb.x0 * scale.x, x1 = sb.x1 * scale.x;
-        const y0 = sb.y0 * scale.y - yShift, y1 = sb.y1 * scale.y - yShift;
+        const solidScaleY = sb.groundFloor ? 1 : scale.y;
+        const y0 = sb.y0 * solidScaleY - yShift, y1 = sb.y1 * solidScaleY - yShift;
         const z0 = sb.z0 * scale.z, z1 = sb.z1 * scale.z;
         if (px <= x0 || px >= x1 || py <= y0 || py >= y1 || pz <= z0 || pz >= z1) continue;
         let inside = true;
@@ -121,10 +122,11 @@
       const part = model.parts[partIndex];
       if (!part || !part.size || !part.position) continue;
       const hx = part.size.x * scale.x / 2;
-      const hy = part.size.y * scale.y / 2;
+      const partScaleY = part.groundFloor ? 1 : scale.y;
+      const hy = part.size.y * partScaleY / 2;
       const hz = part.size.z * scale.z / 2;
       const px = part.position.x * scale.x;
-      const py = part.position.y * scale.y - restOffset * (1 - lift);
+      const py = part.position.y * partScaleY - restOffset * (1 - lift);
       const pz = part.position.z * scale.z;
       const localFaces = [];
       if (part.shape === 'cylinder') {

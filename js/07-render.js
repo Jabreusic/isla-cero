@@ -2278,7 +2278,8 @@ function resolveBuildingModelKey(b){
     banca:'lottery-booth',torres_sur:'residential-tower',pension_palma:'guesthouse',
     consorcio:'corporate-tower',mirador:'residential-tower',banco:'bank',
     clinica:'clinic',dispensario:'clinic',comisaria:'police',
-    academia:'school',ayuntamiento:'city-hall',hotel:'hotel',casino:'casino'
+    academia:'school',ayuntamiento:'city-hall',hotel:'hotel',casino:'casino',
+    cine_centro:'cinema'
   }[id];
   if(landmark)return landmark;
   if(/torre consorcio/i.test(n))return 'corporate-tower';

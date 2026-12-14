@@ -771,7 +771,7 @@ var EXP_LIFE={
       id:'cine_centro',district:'ciudad',cat:'recreativa',sty:'ciudad',ownerNpc:'Proyeccionista Lucas',gen:1,
       x:-12,z:-55,w:7.6,d:5.0,h:5.8,col:'#7c3aed',name:'Cine-Teatro Cero',
       info:'Espacio cultural de Distrito Central: cine caribeño, descanso mental y empleo nocturno.',
-      int:{fl:'marble',wc:'#ede9fe',dw:2.2,st:[
+      int:{fl:'marble',wc:'#ede9fe',dw:2.8,st:[
         {k:'counter',n:'Taquilla Cine-Teatro Cero',seller:'Proyeccionista Lucas',i:'Funciones de cine (+energía/ánimo) y turnos de taquilla.',x:-12,z:-56.3,w:3.4,d:.9,h:1.05,c:'#5b21b6',sol:1,o:()=>[
           [`🎬 Ver función de cine $${p(14)} (+32 energía, +10 salud)`,()=>{const c=p(14);if(S.m<c)return `Necesitas $${c}.`;S.m-=c;S.e=Math.min(100,S.e+32);S.hp=Math.min(100,S.hp+10);adv(110);return 'Disfrutas una película caribeña en pantalla grande con aire frío (+32 energía, +10 salud).'}],
           ['🎟️ Turno Taquilla / Proyección 4h (+$56)',()=>EXP_LIFE.shiftWork('Cine-Teatro Cero',56,15,240,'hosp','m',3)]

@@ -39,6 +39,7 @@ test('edificios y locales con identidad se proyectan en cuatro orientaciones', (
     ['home', 'porch-deck'],
     ['workshop', 'garage-bay'],
     ['ciudad', 'crown-neon'],
+    ['cinema', 'double-door'],
     ['civic', 'portico-top'],
     ['puerto', 'loading-bay'],
     ['playa', 'tropical-canopy'],
@@ -80,6 +81,7 @@ test('resolveBuildingModelKey diferencia casas, colmados, talleres, torres, cív
   assert.equal(resolve({ n: 'Taller de Chino', sty: 'barrio', w: 10, d: 6, h: 4, int: { id: 'taller' } }), 'workshop');
   assert.equal(resolve({ n: 'Casa de cuartos', sty: 'barrio', w: 8, d: 6, h: 5.8, f2: 1, int: { id: 'cuarto' } }), 'barrio-2f');
   assert.equal(resolve({ n: 'Torre Consorcio Cero', sty: 'ciudad', w: 12, d: 8, h: 11, int: { id: 'consorcio' } }), 'corporate-tower');
+  assert.equal(resolve({ n: 'Cine-Teatro Cero', sty: 'ciudad', w: 7.6, d: 5, h: 5.8, int: { id: 'cine_centro' } }), 'cinema');
   assert.equal(resolve({ n: 'Clínica Consorcio Cero', sty: 'ciudad', w: 10, d: 7, h: 6, int: { id: 'clinica' } }), 'clinic');
   assert.equal(resolve({ n: 'Almacén Portuario', sty: 'puerto', w: 10, d: 7, h: 5 }), 'puerto');
   assert.equal(resolve({ n: 'Bar Playa Oasis', sty: 'playa', w: 9, d: 6, h: 4, int: { id: 'oasis' } }), 'playa');
@@ -94,6 +96,38 @@ test('resolveBuildingModelKey diferencia casas, colmados, talleres, torres, cív
   ]) assert.equal(resolve({ n: id, sty: 'barrio', w: 8, d: 6, h: 5, int: { id } }), expected);
   assert.equal(resolve({ n: 'Bomba Cero-Oil', sty: 'barrio', w: 9.4, d: 5.8, h: 3.9, int: { id: 'gas1', openAir: 1 } }), 'fuel-station');
   assert.equal(resolve({ n: 'Planta de Gas', sty: 'barrio', w: 9.2, d: 5.6, h: 3.9, int: { id: 'glp1', openAir: 1, isGasPlant: 1 } }), 'gas-plant');
+});
+
+test('cine y edificios públicos mantienen accesos de altura humana', () => {
+  const models = scope.window.ISLA_MODEL_DATA.models;
+  const cinema = models['building:cinema'];
+  const doorway = cinema.parts.find(part => part.id === 'double-door');
+  assert.ok(doorway.size.x >= 2.8 * .95 && doorway.size.y >= 2.3);
+  const expansion = fs.readFileSync(path.join(root, 'js/29-expansion-life.js'), 'utf8');
+  assert.match(expansion, /id:'cine_centro'[\s\S]*?wc:'#ede9fe',dw:2\.8/);
+
+  for (const [key, id] of [
+    ['ciudad', 'lobby-glass'], ['civic', 'entry-door'],
+    ['hotel', 'hotel-entrance'], ['casino', 'casino-entry']
+  ]) {
+    const model = models[`building:${key}`];
+    const portal = model.parts.find(part => part.id === id);
+    assert.ok(portal.groundFloor, `${key}: entrada independiente de la altura total`);
+    const originalParts = model.parts;
+    model.parts = [portal];
+    drawn.length = 0;
+    scope.window.ISLA_MODEL_RENDER(`building:${key}`, { x: 0, z: 0 },
+      { x: model.bounds.x, y: 5.8, z: model.bounds.z }, { ax: 'z', dir: 1 }, '#7c3aed');
+    const shortY = drawn.flatMap(face => face.slice(0, 4).map(point => point[1]));
+    drawn.length = 0;
+    scope.window.ISLA_MODEL_RENDER(`building:${key}`, { x: 0, z: 0 },
+      { x: model.bounds.x, y: 12, z: model.bounds.z }, { ax: 'z', dir: 1 }, '#7c3aed');
+    const tallY = drawn.flatMap(face => face.slice(0, 4).map(point => point[1]));
+    model.parts = originalParts;
+    assert.ok(shortY.length > 0 && tallY.length > 0, `${key}: entrada visible`);
+    assert.ok(Math.abs(Math.min(...shortY) - Math.min(...tallY)) < .001,
+      `${key}: la puerta se encogió al cambiar la altura del edificio`);
+  }
 });
 
 test('las alturas de edificios de varios pisos conservan su huella', () => {

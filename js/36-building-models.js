@@ -122,12 +122,37 @@
       part(`side-band-l-${i}`, -4.88, y, 0, .07, .95, 6.2, '#0284c7', '#7dd3fc', '#bae6fd', { layer: 2 })),
     ...[3.2, 5.6, 7.4].map((y, i) =>
       part(`side-band-r-${i}`, 4.88, y, 0, .07, .95, 6.2, '#0284c7', '#7dd3fc', '#bae6fd', { layer: 2 })),
-    part('lobby-glass', 0, 1.05, 3.88, 3.4, 1.6, .08, '#0f172a', '#020617', '#38bdf8', { layer: 2 }),
-    part('lobby-canopy', 0, 1.98, 4.28, 4.2, .16, .9, '#0284c7', '#0369a1', '#38bdf8', { layer: 3 }),
+    part('lobby-glass', 0, 1.3, 3.88, 3.4, 2.3, .08, '#0f172a', '#020617', '#38bdf8', { layer: 2, groundFloor: true }),
+    part('lobby-canopy', 0, 2.56, 4.28, 4.2, .16, .9, '#0284c7', '#0369a1', '#38bdf8', { layer: 3, groundFloor: true }),
     part('crown-parapet', 0, 8.62, 0, 9.9, .46, 7.9, '#0f172a', '#020617', '#1e293b', { layer: 1 }),
     part('crown-neon', 0, 8.88, 0, 9.96, .1, 7.96, '#38bdf8', '#0284c7', '#7dd3fc', { layer: 2 }),
     part('roof-penthouse', 0, 9.16, -.4, 5.6, .52, 4.6, '#334155', '#1e293b', '#475569', { layer: 2 }),
     part('solar-panel', -1.2, 9.48, -.4, 2.2, .14, 1.6, '#0369a1', '#075985', '#0ea5e9', { tiltX: .25, layer: 3 })
+  ]);
+
+  // Cine-Teatro Cero: marquesina y acceso de doble hoja a escala humana.
+  add('cinema', 7.6, 5.8, 5, [
+    part('plaza-step', 0, .1, .35, 7.8, .2, 5.2, '#475569', '#334155', '#64748b'),
+    part('auditorium', 0, 2.68, -.06, 7.5, 5.18, 4.72, '@body', '@body-dark', '@body-light'),
+    part('roof-parapet', 0, 5.43, 0, 7.8, .48, 5.15, '#312e81', '#1e1b4b', '#6d28d9', { layer: 1 }),
+    part('roof-band', 0, 5.68, 0, 7.83, .1, 5.2, '#facc15', '#a16207', '#fef08a', { layer: 2 }),
+    part('portal-frame', 0, 1.36, 2.36, 3.18, 2.58, .13, '#facc15', '#a16207', '#fef08a', { layer: 2 }),
+    part('portal-recess', 0, 1.34, 2.44, 2.88, 2.38, .06, '#0f172a', '#020617', '#312e81', { layer: 3 }),
+    part('double-door', 0, 1.31, 2.49, 2.76, 2.32, .05, '#1e1b4b', '#0f172a', '#4338ca', { layer: 4 }),
+    part('door-divider', 0, 1.31, 2.525, .06, 2.28, .055, '#facc15', '#a16207', '#fef08a', { layer: 5 }),
+    ...[-.16, .16].map((x, i) => part(`door-pull-${i}`, x, 1.2, 2.56, .055, .36, .06,
+      '#e2e8f0', '#94a3b8', '#ffffff', { layer: 6 })),
+    part('marquee-canopy', 0, 2.8, 2.76, 5.3, .22, .9, '#facc15', '#a16207', '#fef08a', { layer: 3 }),
+    part('marquee-face', 0, 3.48, 2.48, 6.7, .88, .14, '#1e1b4b', '#0f172a', '#5b21b6', { layer: 3 }),
+    part('marquee-lettering', 0, 3.52, 2.57, 5.65, .2, .03, '#facc15', '#eab308', '#fef9c3', { layer: 4 }),
+    ...[-3.2, 3.2].map((x, i) => part(`poster-frame-${i}`, x, 1.7, 2.41, .85, 1.55, .08,
+      '#facc15', '#a16207', '#fef08a', { layer: 3 })),
+    ...[-3.2, 3.2].map((x, i) => part(`poster-${i}`, x, 1.7, 2.465, .69, 1.35, .025,
+      i ? '#0e7490' : '#be123c', '#1e293b', '#f0abfc', { layer: 4 })),
+    ...[-2.55, 2.55].map((x, i) => part(`ticket-window-${i}`, x, .94, 2.425, .65, .95, .05,
+      '#0f172a', '#020617', '#38bdf8', { layer: 3 })),
+    ...[-2.5, -1.5, 1.5, 2.5].map((x, i) => part(`canopy-bulb-${i}`, x, 2.71, 3.14, .13, .13, .1,
+      '#fde68a', '#eab308', '#fef9c3', { shape: 'cylinder', segments: 8, layer: 4 }))
   ]);
 
   // 7. Edificio Cívico / Clínica / Comisaría / Ayuntamiento / Escuela (10 x 6.2 x 7)
@@ -136,10 +161,10 @@
     part('main-block', 0, 2.96, 0, 9.8, 5.2, 6.8, '@body', '@body-dark', '@body-light'),
     part('cornice', 0, 5.68, 0, 10.2, .26, 7.2, '#e2e8f0', '#cbd5e1', '#f8fafc', { layer: 1 }),
     part('roof-cap', 0, 5.95, 0, 9.4, .3, 6.4, '#475569', '#334155', '#64748b', { layer: 1 }),
-    part('portico-top', 0, 3.25, 3.72, 4.2, .28, .8, '#e2e8f0', '#cbd5e1', '#f8fafc', { layer: 2 }),
-    part('col-l', -1.75, 1.74, 3.92, .34, 2.76, .34, '#f8fafc', '#cbd5e1', '#ffffff', { shape: 'cylinder', segments: 8, layer: 3 }),
-    part('col-r', 1.75, 1.74, 3.92, .34, 2.76, .34, '#f8fafc', '#cbd5e1', '#ffffff', { shape: 'cylinder', segments: 8, layer: 3 }),
-    part('entry-door', 0, 1.45, 3.44, 2.4, 2.2, .08, '#0f172a', '#020617', '#38bdf8', { layer: 2 }),
+    part('portico-top', 0, 3.25, 3.72, 4.2, .28, .8, '#e2e8f0', '#cbd5e1', '#f8fafc', { layer: 2, groundFloor: true }),
+    part('col-l', -1.75, 1.74, 3.92, .34, 2.76, .34, '#f8fafc', '#cbd5e1', '#ffffff', { shape: 'cylinder', segments: 8, layer: 3, groundFloor: true }),
+    part('col-r', 1.75, 1.74, 3.92, .34, 2.76, .34, '#f8fafc', '#cbd5e1', '#ffffff', { shape: 'cylinder', segments: 8, layer: 3, groundFloor: true }),
+    part('entry-door', 0, 1.3, 3.44, 2.4, 2.35, .08, '#0f172a', '#020617', '#38bdf8', { layer: 2, groundFloor: true }),
     ...[-3.3, 3.3].flatMap((x, i) => [1.75, 4.1].map((y, j) =>
       part(`win-${i}-${j}`, x, y, 3.44, 1.5, 1.15, .07, '#bae6fd', '#7dd3fc', '#e0f2fe', { layer: 2 }))),
     part('win-center-top', 0, 4.2, 3.44, 2.6, 1.15, .07, '#bae6fd', '#7dd3fc', '#e0f2fe', { layer: 2 }),
@@ -266,14 +291,14 @@
   variant('hotel', 'ciudad', [
     ...[2.8,4.65,6.5].map((y,i)=>part(`hotel-balcony-${i}`,0,y,4.05,8.7,.18,.42,'#facc15','#b45309','#fef08a',{layer:5})),
     ...[3.1,4.95,6.8].map((y,i)=>part(`hotel-rail-${i}`,0,y,4.27,8.5,.08,.06,'#92400e','#78350f','#d97706',{layer:6})),
-    part('hotel-entrance',0,1.07,3.99,3.6,1.65,.08,'#7c2d12','#451a03','#b45309',{layer:5}),
-    part('hotel-canopy',0,2.12,4.42,5.1,.17,1.05,'#f59e0b','#b45309','#facc15',{layer:6})
+    part('hotel-entrance',0,1.28,3.99,3.6,2.36,.08,'#7c2d12','#451a03','#b45309',{layer:5,groundFloor:true}),
+    part('hotel-canopy',0,2.62,4.42,5.1,.17,1.05,'#f59e0b','#b45309','#facc15',{layer:6,groundFloor:true})
   ]);
   variant('casino', 'ciudad', [
     ...[-4.3,4.3].map((x,i)=>part(`casino-neon-${i}`,x,4.45,3.96,.22,7.5,.1,'#e879f9','#a21caf','#f5d0fe',{layer:5})),
     part('casino-marquee',0,3.22,4.08,7.4,.65,.13,'#a21caf','#701a75','#e879f9',{layer:6}),
     ...[-2.8,-1.4,0,1.4,2.8].map((x,i)=>part(`marquee-bulb-${i}`,x,3.18,4.17,.16,.16,.035,'#fde047','#eab308','#fef08a',{layer:7})),
-    part('casino-entry',0,1.1,4.0,3.6,1.72,.08,'#4a044e','#3b0764','#86198f',{layer:5})
+    part('casino-entry',0,1.28,4.0,3.6,2.36,.08,'#4a044e','#3b0764','#86198f',{layer:5,groundFloor:true})
   ]);
   variant('corner-store', 'barrio-shop', [
     part('store-fascia',0,3.15,3.08,7.15,.48,.08,'#166534','#14532d','#22c55e',{layer:5}),
