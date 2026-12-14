@@ -452,7 +452,7 @@ var ANIMALIA = (function () {
       stateTimer: 1.5 + Math.random() * 2.5,
       temperament: 'calm', // calm | territorial | feisty | skittish
       attackCd: 0,
-      poopCd: 14 + Math.random() * 26,
+      poopCd: (sp.canFly ? 150 + Math.random() * 180 : 45 + Math.random() * 45),
       mode: 'seguir', // para mascota_jugador: seguir | en_casa | esperar
       homeFloor: null,
       inFloor: null, // null = exterior, o id de planta interior (cuarto_p2, casa_barrio, apto_ciudad)
@@ -1331,10 +1331,13 @@ var ANIMALIA = (function () {
     return ids.length;
   }
 
+  var _playerBirdPoopCd = 0;
+
   function triggerBirdPoop(a, targetNpc) {
     if (typeof a === 'string') a = getById(a);
     if (!a) return { ok: false, msg: '' };
-    a.poopCd = 28 + Math.random() * 24;
+    a.poopCd = 240 + Math.random() * 180;
+    if (!targetNpc) _playerBirdPoopCd = 420;
     _say(a, '💩 *plop*', 2.0);
     if (targetNpc) {
       var npcLine = _pick(['¡Ay mi madre, me cagó una paloma encima!', '¡Qué asco, me cayó caca de ave en la camisa!', '¡Malditas aves, justo ahora!']);
@@ -1585,6 +1588,7 @@ var ANIMALIA = (function () {
     });
 
     _tickStreetPoops(now);
+    _playerBirdPoopCd = Math.max(0, _playerBirdPoopCd - dt);
 
     _behaviorAccum += dt;
     var doDecisions = _behaviorAccum >= 0.35;
@@ -1626,15 +1630,20 @@ var ANIMALIA = (function () {
         continue;
       }
 
-      // Ave volando puede cagar encima del jugador o un NPC cercano
+      // Ave volando puede cagar encima del jugador o un NPC cercano (evento poco frecuente)
       if (sp.canFly && !a.inFloor && (a.yOff || 0) > 1.0 && a.poopCd <= 0) {
-        if (plOnFoot && distPl < 2.2 && Math.random() < 0.35) {
-          triggerBirdPoop(a, null);
+        if (plOnFoot && distPl < 1.6 && _playerBirdPoopCd <= 0) {
+          if (Math.random() < 0.08) {
+            triggerBirdPoop(a, null);
+          } else {
+            a.poopCd = 60 + Math.random() * 60;
+          }
         } else if (typeof NP !== 'undefined' && Array.isArray(NP)) {
           for (var bi2 = 0; bi2 < NP.length; bi2++) {
             var np0 = NP[bi2];
-            if (np0 && np0.vis && _dist(a.x, a.z, np0.px, np0.pz) < 1.8) {
-              triggerBirdPoop(a, np0);
+            if (np0 && np0.vis && _dist(a.x, a.z, np0.px, np0.pz) < 1.5) {
+              if (Math.random() < 0.12) triggerBirdPoop(a, np0);
+              else a.poopCd = 60 + Math.random() * 60;
               break;
             }
           }

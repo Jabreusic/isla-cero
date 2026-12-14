@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Isla Cero · Revisión de modelos</title>
+  <style>
+    body{margin:0;background:#101827;color:#e2e8f0;font:14px system-ui,sans-serif}
+    header{position:sticky;top:0;z-index:1;padding:12px 16px;background:#172235;display:flex;gap:12px;align-items:center}
+    h1{font-size:17px;margin:0}select{background:#26374d;color:#fff;padding:6px;border:1px solid #46617b;border-radius:6px}
+    main{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;padding:12px}
+    article{background:#1b2a3c;border:1px solid #38506a;border-radius:9px;overflow:hidden}
+    canvas{width:100%;height:220px;display:block;background:linear-gradient(#668da5,#cbd5cf 75%,#7c927b 75%)}
+    p{margin:0;padding:9px 12px;color:#d8e7f6}
+  </style>
+</head>
+<body>
+  <header><h1>Revisión de modelos · juego normal</h1><select id="group"></select></header>
+  <main id="models"></main>
+  <script src="js/36-model-editor-data.js"></script>
+  <script src="js/36-vehicle-models.js?v=3"></script>
+  <script src="js/36-detailed-object-models.js?v=4"></script>
+  <script src="js/36-phase1-object-models.js?v=3"></script>
+  <script src="js/36-phase2-object-models.js?v=2"></script>
+  <script src="js/36-phase3-object-models.js?v=2"></script>
+  <script src="js/36-phase4-object-models.js?v=4"></script>
+  <script src="js/36-phase5-object-models.js?v=2"></script>
+  <script src="js/37-model-editor-runtime.js?v=7"></script>
+  <script>
+    let ctx,CX,CH,CZ0,F,SW,hy,OL='#162b3b';
+    const groups={
+      vehiculos:['car|z','car|x','truck|z','truck|x','bus|z','bus|x','moto|z','moto|x','bici|z','bici|x'],
+      inicial:['laptop','register','hydrant','tank','bin'],
+      fase1:['chair','mirror','bathtub','microwave','coffeemaker','printer','cctv','streetlamp'],
+      fase2:['home-bed','home-sofa','dining-table','wardrobe','home-fridge','range-oven','home-washer','home-toilet','home-basin','home-shower'],
+      fase3:['desktop-pc','fiber-router','game-console','card-terminal','display-fridge','chest-freezer','refrigerated-case','ice-maker','soda-dispenser','commercial-fryer','cola-vending'],
+      fase4:['diesel-generator','sector-transformer','solar-array','battery-inverter','breaker-panel','air-compressor','arc-welder','heavy-workbench','hydraulic-lift','warehouse-forklift'],
+      fase5:['bench_park','storage-shelf']
+    };
+    function sh(color,factor){const n=parseInt(color.slice(1),16);return `rgb(${[16,8,0].map(shift=>Math.min(255,Math.max(0,Math.round(((n>>shift)&255)*factor)))).join(',')})`}
+    function PJ(x,y,z){const depth=CZ0-z;if(depth<.6)return null;return[SW/2+(x-CX)*F/depth,hy+(CH-y)*F/depth]}
+    function quad(a,b,c,d,color){ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(a[0],a[1]);for(const p of[b,c,d])ctx.lineTo(p[0],p[1]);ctx.closePath();ctx.fill();ctx.stroke()}
+    function draw(key,canvas,family='furniture',axis='z'){
+      const model=window.ISLA_MODEL_DATA.models[`${family}:${key}`];if(!model)return;
+      canvas.width=320;canvas.height=220;ctx=canvas.getContext('2d');
+      const bounds=model.bounds;SW=canvas.width;CX=0;CZ0=Math.max(4,bounds.z*3,bounds.y*1.6);
+      const horizontal=axis==='x'?bounds.z:bounds.x,depth=axis==='x'?bounds.x:bounds.z;
+      if(family==='vehicle'){
+        CH=bounds.y*1.35;F=CZ0*Math.min(110/bounds.y,230/horizontal);
+        hy=187-CH*F/(CZ0-depth/2);
+      }else{
+        CH=Math.max(bounds.y*1.2,bounds.z*1.25);F=CZ0*Math.min(145/bounds.y,220/horizontal);
+        hy=190-CH*F/(CZ0-depth/2);
+      }
+      ctx.strokeStyle=OL;ctx.lineWidth=1.2;
+      window.ISLA_MODEL_RENDER(`${family}:${key}`,{x:0,z:0},bounds,{ax:axis,dir:1},family==='vehicle'?'#d94d48':undefined,1);
+    }
+    const group=document.getElementById('group'),main=document.getElementById('models');
+    for(const name of Object.keys(groups)){const option=document.createElement('option');option.value=name;option.textContent=name;group.appendChild(option)}
+    function render(){main.replaceChildren();for(const entry of groups[group.value]){
+      const [key,axis='z']=entry.split('|');
+      const card=document.createElement('article'),canvas=document.createElement('canvas'),label=document.createElement('p');
+      label.textContent=group.value==='vehiculos'?`${key} · ${axis==='x'?'lateral':'frontal'}`:key;
+      card.append(canvas,label);main.appendChild(card);draw(key,canvas,group.value==='vehiculos'?'vehicle':'furniture',axis)
+    }}
+    group.value=new URLSearchParams(location.search).get('group')||'fase2';
+    if(!groups[group.value])group.value='fase2';group.addEventListener('change',render);render();
+  </script>
+</body>
+</html>

@@ -481,7 +481,14 @@ const HOME={
   floorObjects(propId){
     if(typeof FLOORS==='undefined'||!FLOORS[propId])return[];
     const pr=this.ensure().props[propId],fl=FLOORS[propId];
-    if(!pr||!['owner','tenant'].includes(pr.role))return[];
+    const hasHomeAccess=(pr&&['owner','tenant'].includes(pr.role))
+      ||(propId==='cuarto_p2'&&S.rent>=S.d)
+      ||(propId==='pension_palma_p2'&&S.rent>=S.d)
+      ||(propId==='casa_barrio'&&S.home&&S.home.ownBarrio)
+      ||(propId==='apto_ciudad'&&S.home&&(S.home.ownApto||S.home.aptoRent>=S.d));
+    const botPlacedHere=!!(S.water&&S.water.containers&&S.water.containers.botellon&&S.water.containers.botellon.placedAt===propId);
+    const gasPlacedHere=!!(S.gas&&S.gas.tank&&S.gas.tank.placedAt===propId);
+    if(!hasHomeAccess&&!botPlacedHere&&!gasPlacedHere)return[];
     const zones=fl.zones.filter(z=>z.z<0&&z.w>3);
     const searchZones=zones.length?zones:fl.zones;
     const occupied=fl.st.filter(s=>s.sol).map(s=>({x:s.x,z:s.z,w:s.w,d:s.d}));
@@ -496,7 +503,7 @@ const HOME={
       return{x:+(-fl.w/2+1.2+((objects.length%6)*1.1)).toFixed(2),z:+(fl.d/2-1.8).toFixed(2)};
     };
     let hasBotellon=false,hasGas=false,hasInverter=false;
-    for(const placed of pr.placed){
+    for(const placed of (pr&&Array.isArray(pr.placed)?pr.placed:[])){
       const it=HOME_CATALOG[placed.itemId];if(!it)continue;
       if(placed.itemId==='botellon_3d'){
         hasBotellon=true;

@@ -93,7 +93,7 @@ function envTick(dm,md){
   S.env.comfort=t>=34?'calor':t<=21&&RAIN>.3?'frio':'normal';
   if(t>=34&&!inBld&&!upFloor&&!md){
     S.e=Math.max(0,S.e-.018*dm);
-    S.y=Math.max(0,S.y-.022*dm);
+    S.y=Math.max(0,S.y-.008*dm);
     if(tm>_envWarnCd){_envWarnCd=tm+35;shout(pl,'¡Qué calorón hace hoy! Necesito agua fría o sombra.',2.5)}
   }else if(t<=21&&RAIN>.35&&!inBld&&!upFloor&&!S.inv.includes('paraguas')){
     if(tm>_envWarnCd){_envWarnCd=tm+35;shout(pl,'¡Brrr, qué frío con este aguacero!',2.5)}

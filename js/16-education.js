@@ -505,103 +505,126 @@ const EDU={
     return CERT_TRADES[keys[idx]];
   },
 
-  // Menú interactivo completo del campus / aula virtual / CV
+  // Menú interactivo simplificado del campus / aula virtual / CV
   openMenu(online,tab){
     const e=this.ensure(),curTab=tab||'resumen';
     const act=this.activeEnrollments();
     const offer=this.weeklyOffer();
     const nextAcad=Object.values(ACAD_PROGRAMS).find(p=>(p.setsBasic?!e.basic:(e.lvl||0)<p.lvlTarget));
+    const tabBar=`<div class="inv-tabs">`
+      +`<button type="button" class="inv-tab${curTab==='resumen'?' on':''}" onclick="EDU.openMenu(${online?1:0},'resumen')">🎓 Mis Cursos (${act.length})</button>`
+      +`<button type="button" class="inv-tab${curTab==='acad'?' on':''}" onclick="EDU.openMenu(${online?1:0},'acad')">🏛️ Académico</button>`
+      +`<button type="button" class="inv-tab${curTab==='cert'?' on':''}" onclick="EDU.openMenu(${online?1:0},'cert')">🛠️ Oficios</button>`
+      +`<button type="button" class="inv-tab${curTab==='transcript'?' on':''}" onclick="EDU.openMenu(${online?1:0},'transcript')">📜 Títulos (${e.transcript.length})</button>`
+      +`</div>`;
 
     if(curTab==='resumen'){
-      const certList=Object.keys(CERT_TRADES).filter(k=>(e.certs[k]||0)>0).map(k=>`${CERT_TRADES[k].ic} ${CERT_TRADES[k].n}: ${this.certTierName(e.certs[k])}`);
-      const body=`EDUCACIÓN Y CARRERA (${online?'Aula Virtual Cero-Net':'Instituto Técnico y Facultad Cero'})\n`
-        +`• Nivel Académico: ${this.lvlName()} (Bono salario base: x${this.salaryMult()})\n`
-        +`• Reputación Laboral: ${Math.round(e.laborRep||0)}/100 · Títulos verificados: ${e.transcript.length}\n`
-        +`• Matrículas activas (${act.length}/2): ${act.length?act.map(x=>`${x.title} (${x.classesDone}/${x.classesReq})`).join(' | '):'Ninguna'}\n`
-        +`• Certificaciones técnicas: ${certList.length?certList.join(', '):'Ninguna aún'}\n`
-        +`• Destacado de la semana: ${offer.ic} ${offer.n}`;
-      const html=`<div class="card"><h4><span>🎓 Expediente Académico</span><span>Día ${S.d} (${dayN()})</span></h4>`
-        +`<div class="kv"><div class="kvi"><small>Nivel Oficial</small><strong>${esc(this.lvlName())}</strong></div><div class="kvi"><small>Rep. Laboral</small><strong>${Math.round(e.laborRep||0)}/100</strong></div></div>`
-        +`<div style="margin-top:6px;font-size:11.5px"><b>Matrículas activas (${act.length}/2):</b> ${act.length?act.map(x=>`<div style="margin-top:3px">• <b>${esc(x.title)}</b> — ${x.classesDone}/${x.classesReq} clases · Teoría ${x.theoryPts||0}/100 · Asist. ${this.attendanceRate(x)}% (${EDU_MODALITIES[x.modality]?.short}) ${x.status==='retake'?'<span style="color:#ef4444">[RECUPERACIÓN]</span>':''}</div>`).join(''):'<span style="color:var(--mut)">Inscríbete en educación académica o una certificación técnica.</span>'}</div></div>`
-        +(certList.length?`<div class="card"><h4>🏅 Certificaciones Técnicas</h4>${certList.map(x=>`<span class="pill">${esc(x)}</span>`).join('')}</div>`:'')
-        +`<div class="card" style="font-size:11.5px"><b>📅 Oferta semanal del Instituto:</b> ${offer.ic} ${esc(offer.n)} · <i>${esc(offer.desc)}</i></div>`;
+      const certList=Object.keys(CERT_TRADES).filter(k=>(e.certs[k]||0)>0).map(k=>`${CERT_TRADES[k].ic} ${CERT_TRADES[k].n} Nv.${e.certs[k]}`);
+      const body=`${online?'Aula Virtual Cero-Net':'Instituto Técnico Cero'} · Nivel: ${this.lvlName()} (x${this.salaryMult()}) · Matrículas activas: ${act.length}/2`;
+      const enrCards=act.length?act.map(x=>{
+        const pct=Math.min(100,Math.round((x.classesDone/Math.max(1,x.classesReq))*100));
+        const modShort=EDU_MODALITIES[x.modality]?.short||'Diurno';
+        const statusTag=x.status==='retake'?'<span style="color:#f43f5e;font-weight:800">RECUPERACIÓN</span>':x.classesDone>=x.classesReq?'<span style="color:#34d399;font-weight:800">LISTO PARA EXAMEN</span>':`${x.classesDone}/${x.classesReq} clases`;
+        return `<div class="card" style="border-left:4px solid ${x.status==='retake'?'#f43f5e':x.classesDone>=x.classesReq?'#34d399':'var(--ac)'}">`
+          +`<h4><span>${esc(x.title)}</span><span>${statusTag}</span></h4>`
+          +`<div style="font-size:11.5px;color:var(--mut)">Horario: ${esc(modShort)} · Teoría: ${x.theoryPts||0}/100 · Asistencia: ${this.attendanceRate(x)}%</div>`
+          +`<div class="mbar" style="margin-top:5px"><span style="width:${pct}%;background:${x.classesDone>=x.classesReq?'#34d399':'#38bdf8'}"></span></div></div>`;
+      }).join(''):`<div class="card"><div style="font-size:12px;color:var(--mut)">No tienes cursos activos. Elige <b>Académico</b> u <b>Oficios</b> arriba para inscribirte.</div></div>`;
+      const html=tabBar
+        +`<div class="card"><div class="kv"><div class="kvi"><small>Nivel Oficial</small><strong>${esc(this.lvlName())} (x${this.salaryMult()})</strong></div><div class="kvi"><small>Rep. Laboral</small><strong>${Math.round(e.laborRep||0)}/100</strong></div></div>`
+        +(certList.length?`<div style="margin-top:6px">${certList.map(x=>`<span class="pill">${esc(x)}</span>`).join('')}</div>`:'')
+        +`</div>`
+        +enrCards
+        +`<div class="card" style="font-size:11.5px"><b>⭐ Recomendado esta semana:</b> ${offer.ic} ${esc(offer.n)}</div>`;
 
       const ops=[];
       act.forEach(enr=>{
         if(enr.status==='active'&&enr.classesDone<enr.classesReq){
-          ops.push([`📚 Asistir a clase: ${enr.title} (${enr.classesDone}/${enr.classesReq})`,()=>{const r=this.attendClass(enr.id,online);toast(r);this.openMenu(online,'resumen');return ''}]);
-          ops.push([`📖 Estudiar apuntes teóricos: ${enr.title}`,()=>{const r=this.studyTheory(enr.id);toast(r);this.openMenu(online,'resumen');return ''}]);
+          ops.push([`📚 Ir a clase: ${enr.title} (${enr.classesDone}/${enr.classesReq})`,()=>{const r=this.attendClass(enr.id,online);toast(r);this.openMenu(online,'resumen');return ''},'pri']);
+          if((enr.theoryPts||0)<80)ops.push([`📖 Estudiar apuntes: ${enr.title} (${enr.theoryPts||0}/100)`,()=>{const r=this.studyTheory(enr.id);toast(r);this.openMenu(online,'resumen');return ''}]);
         }else if(enr.status==='active'&&enr.classesDone>=enr.classesReq){
-          ops.push([`📝 Presentar Examen Final: ${enr.title}`,()=>{this.openExamDlg(enr.id,online);return ''}]);
+          ops.push([`📝 Presentar Examen Final: ${enr.title}`,()=>{this.openExamDlg(enr.id,online);return ''},'pri']);
         }else if(enr.status==='retake'){
-          if(!enr.retakePaid)ops.push([`🔁 Pagar Recuperación y Tutoría: ${enr.title}`,()=>{const r=this.payRetake(enr.id);toast(r);this.openMenu(online,'resumen');return ''}]);
-          else ops.push([`📝 Repetir Examen Final (Recuperación): ${enr.title}`,()=>{this.openExamDlg(enr.id,online);return ''}]);
+          if(!enr.retakePaid)ops.push([`🔁 Pagar Recuperación: ${enr.title}`,()=>{const r=this.payRetake(enr.id);toast(r);this.openMenu(online,'resumen');return ''},'pri']);
+          else ops.push([`📝 Repetir Examen Final: ${enr.title}`,()=>{this.openExamDlg(enr.id,online);return ''},'pri']);
         }
-        ops.push([`🚪 Abandonar ${enr.title}`,()=>{const r=this.dropEnrollment(enr.id,'Retiro del estudiante');toast(r);this.openMenu(online,'resumen');return ''}]);
       });
-      ops.push(['🏛️ Inscribirse en Educación Académica (Básica → Maestría)',()=>{this.openMenu(online,'acad');return ''}]);
-      ops.push(['🛠️ Inscribirse en Certificaciones Técnicas (5 Niveles)',()=>{this.openMenu(online,'cert');return ''}]);
-      ops.push(['📜 Ver Títulos Verificados, Teoría y Compañeros',()=>{this.openMenu(online,'transcript');return ''}]);
-      if(nextAcad)ops.push([`ℹ️ Próximo grado sugerido: ${nextAcad.n}`,()=>{this.openMenu(online,'acad');return ''}]);
-      show({n:online?'💻 Aula Virtual Cero-Net':'🎓 Instituto Técnico y Facultad Cero',o:()=>ops},body,html);
+      if(act.length<2){
+        if(nextAcad)ops.push([`🏛️ Inscribirse en ${nextAcad.n} ($${nextAcad.tuition+nextAcad.materials})`,()=>{this.openModalityDlg('acad',nextAcad.id,null,online);return ''},act.length?'':'pri']);
+        ops.push(['🛠️ Explorar Certificaciones de Oficios',()=>{this.openMenu(online,'cert');return ''}]);
+      }
+      if(act.length){
+        ops.push(['⚙️ Gestionar / Abandonar matrícula',()=>{this.openMenu(online,'manage');return ''}]);
+      }
+      show({n:online?'💻 Aula Virtual Cero-Net':'🎓 Instituto Técnico Cero',o:()=>ops},body,html);
+      return;
+    }
+
+    if(curTab==='manage'){
+      const html=tabBar+`<div class="card"><h4>⚙️ Gestionar Matrículas Activas</h4><div style="font-size:11.5px;color:var(--mut)">Solo abandona un curso si necesitas liberar cupo (máximo 2 activos).</div></div>`;
+      const ops=act.map(enr=>[`🚪 Abandonar: ${enr.title} (${enr.classesDone}/${enr.classesReq})`,()=>{const r=this.dropEnrollment(enr.id,'Retiro del estudiante');toast(r);this.openMenu(online,'resumen');return ''},'dng']);
+      ops.push(['← Volver a Mis Cursos',()=>{this.openMenu(online,'resumen');return ''}]);
+      show({n:'⚙️ Gestionar Matrículas',o:()=>ops},'Elige una matrícula solo si deseas retirarte.',html);
       return;
     }
 
     if(curTab==='acad'){
-      const html=`<div class="card"><h4>🏛️ Niveles Educativos Oficiales</h4>${Object.values(ACAD_PROGRAMS).map(p=>{
+      const html=tabBar+`<div class="card"><h4>🏛️ Niveles Académicos</h4>${Object.values(ACAD_PROGRAMS).map(p=>{
         const done=p.setsBasic?!!e.basic:(e.lvl||0)>=p.lvlTarget;
-        return `<div style="padding:5px 0;border-bottom:1px solid var(--bd)"><b>${esc(p.n)}</b> ${done?'✅':`<span style="color:var(--ac)">$${p.tuition+p.materials} · ${p.classes} clases</span>`}<div style="font-size:11px;color:var(--mut)">${esc(p.desc)}</div></div>`;
+        const isNext=nextAcad&&nextAcad.id===p.id;
+        return `<div style="padding:5px 0;border-bottom:1px solid var(--bd)"><b>${esc(p.n)}</b> ${done?'<span style="color:#34d399">✅ Completado</span>':isNext?`<span style="color:var(--ac);font-weight:800">➡ Disponible · $${p.tuition+p.materials} (${p.classes} clases)</span>`:`<span style="color:var(--mut)">🔒 $${p.tuition+p.materials} · ${p.classes} clases</span>`}<div style="font-size:11px;color:var(--mut)">${esc(p.desc)}</div></div>`;
       }).join('')}</div>`;
       const ops=[];
-      Object.values(ACAD_PROGRAMS).forEach(p=>{
-        const done=p.setsBasic?!!e.basic:(e.lvl||0)>=p.lvlTarget;
-        if(!done){
-          ops.push([`📝 ${p.n} ($${p.tuition+p.materials} · ${p.classes} clases)`,()=>{this.openModalityDlg('acad',p.id,null,online);return ''}]);
-        }
-      });
-      ops.push(['← Volver al Expediente',()=>{this.openMenu(online,'resumen');return ''}]);
-      show({n:'🏛️ Matrícula Académica',o:()=>ops},'Elige el nivel académico para seleccionar horario (Diurno, Nocturno o Fin de Semana).',html);
+      if(nextAcad){
+        ops.push([`📝 Inscribirse en ${nextAcad.n} ($${nextAcad.tuition+nextAcad.materials} · ${nextAcad.classes} clases)`,()=>{this.openModalityDlg('acad',nextAcad.id,null,online);return ''},'pri']);
+      }
+      ops.push(['← Volver a Mis Cursos',()=>{this.openMenu(online,'resumen');return ''}]);
+      show({n:'🏛️ Educación Académica',o:()=>ops},nextAcad?`Tu siguiente grado disponible es ${nextAcad.n}.`:'¡Ya completaste todos los grados académicos!',html);
       return;
     }
 
     if(curTab==='cert'){
-      const html=`<div class="card"><h4>🛠️ Certificaciones Profesionales (Niveles 1–5)</h4><div style="font-size:11px;color:var(--mut);margin-bottom:5px">Cada nivel exige clases programadas, práctica real en HUELLA y examen teórico-práctico.</div>${Object.values(CERT_TRADES).map(tr=>{
-        const cur=e.certs[tr.id]||0,prac=Math.round((S.huella&&S.huella.trades[tr.huella])||0);
-        return `<div style="padding:4px 0;border-bottom:1px solid var(--bd);font-size:11.5px"><b>${tr.ic} ${esc(tr.n)}</b> · Cert: <b>${this.certTierName(cur)}</b> · Práctica HUELLA: ${prac}</div>`;
-      }).join('')}</div>`;
-      const ops=[];
-      Object.values(CERT_TRADES).forEach(tr=>{
-        const nextTier=(e.certs[tr.id]||0)+1;
-        if(nextTier<=5){
-          const ti=CERT_TIERS[nextTier];
-          ops.push([`${tr.ic} ${tr.n} → Nv.${nextTier} ${ti.n} ($${ti.tuition+ti.materials} · ${ti.classes}cl · Prác.${ti.minPrac})`,()=>{this.openModalityDlg('cert',tr.id,nextTier,online);return ''}]);
+      const readyOps=[],lockedOps=[];
+      const rows=Object.values(CERT_TRADES).map(tr=>{
+        const cur=e.certs[tr.id]||0,nextTier=cur+1,prac=Math.round((S.huella&&S.huella.trades[tr.huella])||0);
+        const ti=nextTier<=5?CERT_TIERS[nextTier]:null;
+        const canPrac=!ti||prac>=ti.minPrac;
+        if(ti){
+          const label=`${tr.ic} ${tr.n} Nv.${nextTier} · $${ti.tuition+ti.materials} (${ti.classes}cl)${canPrac?'':' · 🔒 Prác.'+prac+'/'+ti.minPrac}`;
+          (canPrac?readyOps:lockedOps).push([label,()=>{this.openModalityDlg('cert',tr.id,nextTier,online);return ''}]);
         }
-      });
-      ops.push(['← Volver al Expediente',()=>{this.openMenu(online,'resumen');return ''}]);
-      show({n:'🛠️ Certificaciones Técnicas',o:()=>ops},'Selecciona una profesión para inscribirte en el siguiente nivel de certificación.',html);
+        return `<div style="padding:4px 0;border-bottom:1px solid var(--bd);font-size:11.5px;display:flex;justify-content:space-between;gap:8px"><span><b>${tr.ic} ${esc(tr.n)}</b> · ${this.certTierName(cur)}</span><span style="color:${canPrac?'#34d399':'var(--mut)'}">Prác. ${prac}${ti?'/'+ti.minPrac:''}</span></div>`;
+      }).join('');
+      const html=tabBar+`<div class="card"><h4>🛠️ Certificaciones de Oficios</h4><div style="font-size:11px;color:var(--mut);margin-bottom:5px">Los oficios listos para inscribir aparecen primero.</div>${rows}</div>`;
+      const ops=readyOps.concat(lockedOps);
+      ops.push(['← Volver a Mis Cursos',()=>{this.openMenu(online,'resumen');return ''}]);
+      show({n:'🛠️ Certificaciones Técnicas',o:()=>ops},'Elige un oficio para seleccionar horario.',html);
       return;
     }
 
     // Tab: transcript
     const thRows=Object.entries(e.theory).map(([k,v])=>`• ${CERT_TRADES[k]?.n||ACAD_PROGRAMS[k]?.n||k}: Teoría ${v}/100`).join('\n');
     const expRows=Object.entries(e.workExp).map(([k,v])=>`• ${CERT_TRADES[k]?.n||k}: ${v} turnos verificados`).join('\n');
-    const html=`<div class="card"><h4>📜 Certificados y Títulos Verificables (${e.transcript.length})</h4>${e.transcript.length?e.transcript.map(t=>`<div style="padding:4px 0;border-bottom:1px solid var(--bd);font-size:11.5px"><b>${esc(t.title)}</b><br><span style="color:var(--mut)">Folio: <code>${esc(t.code)}</code> · Nota: ${t.grade}/100 · Día ${t.day} · ${esc(t.inst)}</span></div>`).join(''):'<span style="color:var(--mut)">Aún no tienes títulos oficiales emitidos.</span>'}</div>`
-      +`<div class="card"><h4>📘 Conocimientos Teóricos vs Experiencia Laboral</h4><div style="font-size:11.5px;white-space:pre-line">${esc(thRows||'Sin materias teóricas cursadas aún.')}\n\n${esc(expRows||'Sin historial de turnos especializados aún.')}</div></div>`
-      +`<div class="card"><h4>🤝 Compañeros de Clase</h4><div style="font-size:11.5px">${e.classmates.length?e.classmates.map(n=>`<span class="pill">${esc(n)}</span>`).join(''):'<span style="color:var(--mut)">Asiste a clases presenciales para conocer compañeros y profesores.</span>'}</div></div>`;
-    show({n:'📜 Títulos Verificables y Kárdex',o:()=>[['← Volver al Expediente',()=>{this.openMenu(online,'resumen');return ''}]]},'Registro oficial verificable de República de Cero.',html);
+    const html=tabBar+`<div class="card"><h4>📜 Títulos Verificables (${e.transcript.length})</h4>${e.transcript.length?e.transcript.map(t=>`<div style="padding:4px 0;border-bottom:1px solid var(--bd);font-size:11.5px"><b>${esc(t.title)}</b><br><span style="color:var(--mut)">Folio: <code>${esc(t.code)}</code> · Nota: ${t.grade}/100 · Día ${t.day} · ${esc(t.inst)}</span></div>`).join(''):'<span style="color:var(--mut)">Aún no tienes títulos oficiales emitidos.</span>'}</div>`
+      +`<div class="card"><h4>📘 Teoría y Experiencia</h4><div style="font-size:11.5px;white-space:pre-line">${esc(thRows||'Sin materias teóricas cursadas aún.')}\n\n${esc(expRows||'Sin historial de turnos especializados aún.')}</div></div>`
+      +`<div class="card"><h4>🤝 Compañeros de Clase</h4><div style="font-size:11.5px">${e.classmates.length?e.classmates.map(n=>`<span class="pill">${esc(n)}</span>`).join(''):'<span style="color:var(--mut)">Asiste a clases presenciales para conocer compañeros.</span>'}</div></div>`;
+    show({n:'📜 Títulos Verificables y Kárdex',o:()=>[['← Volver a Mis Cursos',()=>{this.openMenu(online,'resumen');return ''}]]},'Registro oficial verificable de República de Cero.',html);
   },
 
   openModalityDlg(kind,id,tier,online){
-    const label=kind==='acad'?ACAD_PROGRAMS[id].n:`${CERT_TRADES[id].n} · ${CERT_TIERS[tier].n}`;
+    const label=kind==='acad'?ACAD_PROGRAMS[id].n:`${CERT_TRADES[id].n} · Nv.${tier} ${CERT_TIERS[tier].n}`;
+    const cost=kind==='acad'?(ACAD_PROGRAMS[id].tuition+ACAD_PROGRAMS[id].materials):(CERT_TIERS[tier].tuition+CERT_TIERS[tier].materials);
+    const classes=kind==='acad'?ACAD_PROGRAMS[id].classes:CERT_TIERS[tier].classes;
     const ops=Object.values(EDU_MODALITIES).map(m=>[
-      `📅 ${m.n}`,
+      `📅 ${m.n} — Inscribirse ($${cost})`,
       ()=>{
         const r=kind==='acad'?this.enrollAcad(id,m.id):this.enrollCert(id,tier,m.id);
         toast(r);this.openMenu(online,'resumen');return '';
-      }
+      },
+      m.id==='nocturno'?'pri':''
     ]);
-    ops.push(['← Cancelar',()=>{this.openMenu(online,kind);return ''}]);
-    show({n:`📅 Horario · ${label}`,o:()=>ops},'Elige una modalidad compatible con tu trabajo. Puedes estudiar de noche o los fines de semana sin dejar de trabajar.');
+    ops.push(['← Volver',()=>{this.openMenu(online,kind);return ''}]);
+    show({n:`📅 Horario · ${label}`,o:()=>ops},`Costo total: $${cost} · ${classes} clases.\nElige el horario que mejor encaje con tu trabajo (puedes estudiar de noche o fines de semana).`);
   },
 
   openExamDlg(enrId,online){

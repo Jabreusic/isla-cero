@@ -469,11 +469,87 @@ const PHYS={
         }]);
       }
     });
+    if(!isPantry){
+      const fridgeUsed=(conts.nevera||[]).reduce((a,x)=>a+(x.qty||1),0);
+      const freeSlots=Math.max(0,(caps.nevera||8)-fridgeUsed);
+      if(freeSlots>0){
+        const basicQuote=this.quoteFridgeGroceries(fid,'basic');
+        const fullQuote=this.quoteFridgeGroceries(fid,'full');
+        if(basicQuote.items.length){
+          ops.push([`🛒 Encargar compra rápida (${basicQuote.items.length} prod. · $${basicQuote.total} con envío)`,()=>{
+            const r=this.orderFridgeGroceries(fid,'basic');
+            toast(r.msg);this.openStorageDlg(fid,mode);return '';
+          }]);
+        }
+        if(fullQuote.items.length>basicQuote.items.length){
+          ops.push([`🛒 Mandar a llenar la nevera (${fullQuote.items.length} prod. · $${fullQuote.total} con envío)`,()=>{
+            const r=this.orderFridgeGroceries(fid,'full');
+            toast(r.msg);this.openStorageDlg(fid,mode);return '';
+          },'pri']);
+        }
+      }
+    }
+    const bot=S.water&&S.water.containers&&S.water.containers.botellon;
+    if(S.inv.includes('botellon_agua')&&typeof placeBotellonAtHome==='function'){
+      ops.push(['💧 Colocar Botellón de Agua aquí',()=>{toast(placeBotellonAtHome(fid));this.openStorageDlg(fid,mode);return ''},'pri']);
+    }else if(bot&&bot.placedAt===fid){
+      ops.push([`💧 Beber del Botellón (${(bot.level||0).toFixed(1)}/${bot.capacity||18.9} L)`,()=>{toast(drinkHomeBotellon(fid));this.openStorageDlg(fid,mode);return ''}]);
+      if((bot.level||0)<(bot.capacity||18.9)-0.5){
+        ops.push(['🚚 Pedir recarga de Botellón a domicilio ($8)',()=>{const r=this.orderBotellonRefill(fid);toast(r.msg);this.openStorageDlg(fid,mode);return ''}]);
+      }
+    }
     const dlgTitle=isPantry?'🥫 Despensa / Alacena':isAll?'🧊 Nevera, Congelador y Despensa':'🧊 Nevera y Congelador';
     const dlgDesc=isPantry
       ?'Almacenamiento seco de víveres, granos y enlatados. No depende de la electricidad.'
-      :'Conservación en frío (depende de electricidad). Los productos vencidos no sirven para recetas frescas.';
+      :'Conservación en frío (depende de electricidad). Puedes guardar comida o encargar la compra para que te la llenen.';
     show({n:dlgTitle,o:()=>ops},dlgDesc,html);
+  },
+
+  quoteFridgeGroceries(flId,pack='full'){
+    const ph=this.ensure();
+    const fid=flId||(upFloor&&upFloor.id)||'cuarto_p2';
+    const conts=ph.storages[fid]||ph.storages.cuarto_p2;
+    const caps=STORAGE_CAPS[fid]||STORAGE_CAPS.cuarto_p2;
+    const used=(conts.nevera||[]).reduce((a,x)=>a+(x.qty||1),0);
+    const freeSlots=Math.max(0,(caps.nevera||8)-used);
+    const catalog=['plato_criollo','mangu','empanada','agua','refresco','fritura'].filter(id=>ITEMS[id]);
+    const targetCount=pack==='basic'?Math.min(4,freeSlots):freeSlots;
+    const items=[];
+    for(let i=0;i<targetCount;i++)items.push(catalog[i%catalog.length]);
+    const fee=pack==='basic'?5:8;
+    const subtotal=Math.round(items.reduce((a,id)=>a+(typeof p==='function'?p(ITEMS[id].c||4):(ITEMS[id].c||4)),0)*100)/100;
+    const total=Math.round((subtotal+fee)*100)/100;
+    return{fid,items,subtotal,fee,total,freeSlots};
+  },
+
+  orderFridgeGroceries(flId,pack='full'){
+    const q=this.quoteFridgeGroceries(flId,pack);
+    if(!q.items.length)return{ok:false,msg:'Tu nevera ya está llena.'};
+    if((S.m||0)<q.total)return{ok:false,msg:`Necesitas $${q.total} (compra $${q.subtotal} + mandado $${q.fee}).`};
+    S.m=Math.round(((S.m||0)-q.total)*100)/100;
+    let added=0;
+    q.items.forEach(id=>{
+      const r=this.addFoodToStorage(q.fid,'nevera',id,1);
+      if(r.ok)added++;
+    });
+    if(typeof adv==='function')adv(15);
+    if(typeof save==='function')save();
+    return{ok:true,added,total:q.total,msg:`🛒 ¡Compra recibida! Te llenaron la nevera con ${added} productos frescos (-$${q.total}).`};
+  },
+
+  orderBotellonRefill(flId){
+    if(typeof ensureWaterState==='function')ensureWaterState();
+    const fid=flId||(upFloor&&upFloor.id)||'cuarto_p2';
+    const bot=S.water&&S.water.containers&&S.water.containers.botellon;
+    if(!bot||bot.placedAt!==fid)return{ok:false,msg:'No tienes un botellón colocado en esta vivienda.'};
+    if((bot.level||0)>=(bot.capacity||18.9)-0.5)return{ok:false,msg:'Tu botellón ya está lleno.'};
+    const cost=8;
+    if((S.m||0)<cost)return{ok:false,msg:`Necesitas $${cost} para pedir la recarga del botellón a domicilio.`};
+    S.m=Math.round(((S.m||0)-cost)*100)/100;
+    bot.level=bot.capacity||18.9;
+    if(typeof adv==='function')adv(10);
+    if(typeof save==='function')save();
+    return{ok:true,msg:`🚚 ¡Botellón recargado a domicilio! Ahora tienes ${bot.level.toFixed(1)}/${bot.capacity} L (-$${cost}).`};
   },
 
   // =========================================================================

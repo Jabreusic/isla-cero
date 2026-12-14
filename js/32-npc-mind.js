@@ -949,7 +949,15 @@ var NPC_MIND={
     const profileB=typeof LIFE!=='undefined'?LIFE.profile(npcBName):null;
     const speechA=profileA&&profileA.speech||'directo y callejero';
     const factText=String(shared.text||'').trim();
-    const openerLines={
+    const isCasual=shared.learnable===false;
+    const openerLines=isCasual?{
+      'directo y callejero':[factText,`Oye, ${factText.charAt(0).toLowerCase()+factText.slice(1)}`],
+      'amable y pausado':[factText,`Qué lo qué. ${factText}`],
+      'sarcástico e ingenioso':[factText,`Tú sabes cómo es esto: ${factText.charAt(0).toLowerCase()+factText.slice(1)}`],
+      'formal y medido':[factText,`Buenas. ${factText}`],
+      'expresivo y bromista':[`¡Dime! ${factText}`,factText],
+      'cortante y reservado':[factText]
+    }:{
       'directo y callejero':[`Oye, te paso este dato: ${factText} ¿Tú qué sabes?`,`Mira, ${factText} ¿Has oído algo de eso?`],
       'amable y pausado':[`Dime, qué lo qué. ${factText} ¿Cómo tú lo ves?`,`Oye, quería comentarte algo: ${factText} ¿Qué te parece?`],
       'sarcástico e ingenioso':[`¡Qué lo qué! ${factText} A ver si tú tienes otra versión.`,`Mira la vuelta: ${factText} ¿Tú te lo crees?`],
@@ -961,7 +969,15 @@ var NPC_MIND={
     const dialogueA=this.chooseReaction(npcAName,npcA,`npc_charla_${npcBName}_${shared.topic}`,opener);
     const regard=typeof LIFE!=='undefined'?LIFE.relSide(npcBName,npcAName).aff:0;
     const speechB=profileB&&profileB.speech||'directo y callejero';
-    const replyStyle=speechB==='formal y medido'
+    const replyStyle=isCasual
+      ?(speechB==='formal y medido'
+        ?['Totalmente de acuerdo, eso ayuda a despejar la mente.','Así es, cada quien tiene su forma de pasar el día.','Tiene razón, en esta isla hace falta ese respiro.']
+        :speechB==='cortante y reservado'
+          ?['Sí, está bien.','Puede ser.','Cada quien con lo suyo.']
+          :regard>=20
+            ?['¡Claro que sí! En eso coincidimos totalmente.','Ya tú sabes, así es que se aguanta la semana.','¡Duro! A mí también me cae bien eso.']
+            :['Sí, mano, eso no falla.','Totalmente, por aquí todos pensamos igual.','Así mismo es, qué se le va a hacer.'])
+      :speechB==='formal y medido'
       ?['Gracias por comentármelo; lo tendré presente.','Comprendo. Voy a verificarlo antes de sacar conclusiones.','Es un dato importante; conviene confirmarlo.']
       :speechB==='cortante y reservado'
         ?['Puede ser. Voy a averiguar por mi cuenta.','Ajá. Lo voy a tener en mente.','No me convence del todo; mejor lo confirmo.']

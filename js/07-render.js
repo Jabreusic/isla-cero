@@ -869,7 +869,8 @@ function splitSpeechPages(text){
 function shout(o,t,d,priority){
   if(!o)return;
   if(!priority&&isTalkingToPlayer(o))return;
-  const text=String(t||'').trim();
+  const raw=String(t||'').trim();
+  const text=(typeof formatPCMoneyText==='function'?formatPCMoneyText(raw):raw).trim();
   if(!text)return;
   if(o!==pl&&!o.mv&&!(o.at>tm)&&typeof anm==='function')anm(o,'talk',Math.min(3,Number.isFinite(d)&&d>0?d:2.4));
   const pages=splitSpeechPages(text);
@@ -1048,7 +1049,6 @@ function startHomeSleep(o,g){
   o.sleepTask={elapsed:0,bedName:bed.n||'cama'};
   o.vis=0;
   o.L.gl=null;
-  shout(o,`Entro a casa y me acuesto en ${bed.n||'mi cama'}.`,2.5);
 }
 function npcShopPurchase(o,g,action){
   const L=o.L,tx=g.tx||{},place=tx.placeId?tx:null;
@@ -1086,7 +1086,6 @@ function npcShopPurchase(o,g,action){
       NPC_MIND.recordObjectInteraction(o,{n:tx.counterName||'mostrador'},'elegir',product.name);
     }
     anm(o,'think',1.8);
-    shout(o,`En ${tx.counterName||'el mostrador'} pido ${product.name}.`,2.4);
     return true;
   }
   if(tx.shopStage==='selecting'){
@@ -1094,7 +1093,6 @@ function npcShopPurchase(o,g,action){
     tx.shopStage='paying';
     tx.shopReadyAt=tm+1.4;
     anm(o,'give',1.4);
-    shout(o,`Pago $${cost} por ${tx.product.name}.`,2.2);
     return true;
   }
   if(tm<tx.shopReadyAt)return true;
@@ -1115,16 +1113,13 @@ function npcShopPurchase(o,g,action){
     L.h=Math.min(100,L.h+(tx.product.h||45));L.thirst=Math.min(100,L.thirst+8);L.e=Math.min(100,L.e+(tx.product.e||0));
     const shop=place&&place.shopId&&typeof INFRA!=='undefined'?INFRA.ensure().shops[place.shopId]:null;
     if(shop&&shop.fridgeTemp>=12&&Math.random()<.12){L.ill='intoxicacion';L.illnessRest=0;L.hp=Math.max(0,L.hp-8);shout(o,'La comida estaba mala; me cayó pesado.',2.5)}
-    else shout(o,`Compré ${tx.product.name} y me lo comí.`,2.4);
     anm(o,'eat',2.2);
   }else if(action==='drink'){
     L.thirst=Math.min(100,L.thirst+38);
     L.h=Math.min(100,L.h+4);
-    shout(o,`Compré ${tx.product.name} y lo bebí.`,2.4);
     anm(o,'drink',2.2);
   }else{
     L.y=Math.min(100,L.y+18);L.thirst=Math.min(100,L.thirst+15);
-    shout(o,`Compré ${tx.product.name} y la usé para asearme.`,2.4);
     anm(o,'wash',2.2);
   }
   done(o);
@@ -1314,13 +1309,12 @@ else if(a==='leisure'){
     const use=OBJ3D.npcUseObject(o,'exterior',object.obj3dId);
     if(use.ok){
       L.fun=Math.min(100,L.fun+20);L.social=Math.min(100,L.social+8);
-      shout(o,`Me senté a descansar en ${object.n||'la banca'}.`,2.5);
       done(o);
       return;
     }
   }
   const cost=place&&place.cost||0;
-  if(L.m>=cost){L.m-=cost;L.fun=Math.min(100,L.fun+48);L.social=Math.min(100,L.social+12);L.comfort=Math.min(100,L.comfort+16);shout(o,`Me despejé un rato en ${place&&place.placeName||'el parque'}.`,2.5)}
+  if(L.m>=cost){L.m-=cost;L.fun=Math.min(100,L.fun+48);L.social=Math.min(100,L.social+12);L.comfort=Math.min(100,L.comfort+16)}
   done(o);
 }
 else if(a==='communicate'){
@@ -1330,8 +1324,8 @@ else if(a==='communicate'){
   if(!interactNeedObject(o,g,device||{n:place&&place.placeName||'teléfono'},'conectarse',device&&device.k==='computer'?'use':'phone',2.2))return;
   const district=place&&place.building&&typeof distAt==='function'?distAt(place.building.x,place.building.z):distAt(pp(o)[0],pp(o)[1]);
   const online=typeof INFRA==='undefined'||INFRA.getDistrictNetState(district).status!=='caido';
-  if(online&&L.m>=(place&&place.cost||0)){L.m-=place&&place.cost||0;L.communication=Math.min(100,L.communication+45);L.fun=Math.min(100,L.fun+8);shout(o,'Me conecté un rato y me puse al día.',2.2)}
-  else shout(o,online?'No tengo para conectarme; lo intentaré luego.':'La red sigue caída; intentaré más tarde.',2.2);
+  if(online&&L.m>=(place&&place.cost||0)){L.m-=place&&place.cost||0;L.communication=Math.min(100,L.communication+45);L.fun=Math.min(100,L.fun+8)}
+  else if(!online)shout(o,'La red sigue caída; intentaré más tarde.',2.2);
   done(o);
 }
 else if(a==='work'){
@@ -1340,9 +1334,8 @@ else if(a==='work'){
       ?place.building.int.st.find(item=>item&&['bench','desk','counter','pump'].includes(item.k))
       :null;
     if(!interactNeedObject(o,g,tool||{n:place&&place.placeName||'puesto de trabajo'},'iniciar_turno','use',2.2))return;
-    if(typeof LIFE==='undefined'||!LIFE.beginEconomicShift(o.n)){shout(o,'Ya hice mi turno por hoy; voy a resolver otra cosa.',2.2);done(o);return}
+    if(typeof LIFE==='undefined'||!LIFE.beginEconomicShift(o.n)){done(o);return}
     g.workUntil=tm+60;
-    shout(o,`Agarré un turno temporal en ${g.tx&&g.tx.placeName||'un negocio cercano'}.`,2.5);
     return;
   }
   if(tm>=g.workUntil){
@@ -1350,7 +1343,6 @@ else if(a==='work'){
     const pay=economy?Math.round(20+Math.min(14,economy.income<economy.expenses?8:14)):28;
     if(typeof LIFE!=='undefined')LIFE.finishEconomicShift(o.n,pay);
     else L.m+=pay;
-    shout(o,`Terminé el turno y gané $${pay}.`,2.5);
     done(o);
   }
 }
@@ -1361,14 +1353,13 @@ else if(a==='hygiene'){
   if(!interactNeedObject(o,g,shower||{n:place&&place.placeName||'ducha'},'ducharse','wash',2.8))return;
   if(shower&&shower.obj3dId&&place.building.int.id&&typeof OBJ3D!=='undefined'){
     const use=OBJ3D.npcUseObject(o,place.building.int.id,shower.obj3dId);
-    if(use.ok)shout(o,`Usé ${shower.n||'la ducha'} y quedé más limpio.`,2.2);
-    else shout(o,use.msg||'No pude usar la ducha; buscaré otra opción.',2.2);
+    if(!use.ok&&use.msg)shout(o,use.msg,2.2);
     done(o);
     return;
   }
   const district=place&&place.building&&typeof distAt==='function'?distAt(place.building.x,place.building.z):'barrio';
   const water=typeof INFRA==='undefined'||INFRA.getBuildingWaterState(district,false).hasWater;
-  if(water){const paid=L.m>=3;if(paid)L.m-=3;else if(L.d<200)L.d+=3;L.y=Math.min(100,L.y+(paid?58:24));L.hp=Math.min(100,L.hp+4);shout(o,paid?'Una ducha y quedé como nuevo.':'Me aseé con lo que había.',2.2);done(o)}
+  if(water){const paid=L.m>=3;if(paid)L.m-=3;else if(L.d<200)L.d+=3;L.y=Math.min(100,L.y+(paid?58:24));L.hp=Math.min(100,L.hp+4);done(o)}
   else{if(typeof NPC_MIND!=='undefined')NPC_MIND.remember(NPC_MIND.getMind(o.n,o),'sin_agua','No pude usar la ducha pública porque no había agua.',-1,{placeId:'ducha'});shout(o,'No hay agua en la ducha; compraré agua para asearme.',2.2);L.gl=null;L.nx=tm+3}
 }
 else if(a==='toilet'){
@@ -1378,7 +1369,6 @@ else if(a==='toilet'){
   if(!interactNeedObject(o,g,toilet||{n:place&&place.placeName||'inodoro'},'ir_al_baño','interact',2.4))return;
   L.toiletDueAt=(S.d||1)*1440+(S.t||0)+4320;
   if(typeof NPC_MIND!=='undefined')NPC_MIND.getMind(o.n,o).toiletDueAt=L.toiletDueAt;
-  shout(o,'Ya fui al baño. No tendré que volver hasta dentro de tres días.',2.2);
   done(o);
 }
 else if(a==='laundry'){
@@ -1404,7 +1394,6 @@ else if(a==='laundry'){
     const mind=NPC_MIND.getMind(o.n,o);
     mind.clothes.dirty=0;mind.clothes.daysSame=0;mind.clothes.lastDay=S.d||1;
   }
-  shout(o,'Ropa lavada y lista. Ya puedo seguir con el día.',2.2);
   done(o);
 }
 else if(a==='hygiene_bottle'){
@@ -1877,12 +1866,12 @@ function deployBrigadeCrew(ev){
   t1.cb=()=>{if(!BLK_EV||BLK_EV!==ev)return;ev.st='fix';ev.t=tm+20;anm(t1,'wrench',20);anm(t2,'hammer',20);shout(t1,'Reparando transformador (tarifa reconexión +15%).',3.2)}
 }
 function triggerBlackout(mode){if(BLK_EV||!PO.length)return;let pi=0,bd=1e9;PO.forEach((q,i)=>{const d=Math.hypot(q[0]-pl.x,q[1]-pl.z);if(d<bd){bd=d;pi=i}});
-const px=PO[pi][0],pz=PO[pi][1],dPole=distAt(px,pz);
+const px=PO[pi][0],pz=PO[pi][1],dPole=distAt(px,pz),sec=sectorAt(px,pz),secLabel=(typeof SEC_LABELS!=='undefined'&&SEC_LABELS[sec])||sec;
 const md=mode||((dPole==='barrio'||dPole==='ensanche_sur')&&Math.random()<.35?'loco':'brigade');
-BLK=true;flash=.65;triggerSectorFault(sectorAt(px,pz),'Avería de transformador','outage');toast('⚡ ¡PUM! Explotó un transformador. ¡Se fue la luz!');news('Explotó un transformador y se fue la luz.');
-if(typeof WORLD_NEXUS!=='undefined')WORLD_NEXUS.emit('power_cut',{district:dPole||'barrio',sourceId:'transformer_'+pi,summary:`Explosión de transformador en ${dPole||'barrio'}`,data:{pole:pi,mode:md},cooldown:20});
+flash=.65;triggerSectorFault(sec,'Avería de transformador','outage');toast(`⚡ ¡PUM! Explotó un transformador en ${secLabel}. Apagón solo en este sector.`);news(`Explotó un transformador: apagón sectorial en ${secLabel} (resto de la isla con luz).`);
+if(typeof WORLD_NEXUS!=='undefined')WORLD_NEXUS.emit('power_cut',{district:dPole||'barrio',sourceId:'transformer_'+pi,summary:`Explosión de transformador en ${secLabel}`,data:{pole:pi,mode:md,sec},cooldown:20});
 if(typeof AUDIO!=='undefined')AUDIO.play('power_cut',{x:px,z:pz,volMult:1.15});
-BLK_EV={pi,x:px,z:pz,mode:md,st:'approach',t:tm+36,paid:0,peds:[],truck:null};
+BLK_EV={pi,x:px,z:pz,sec,secLabel,mode:md,st:'approach',t:tm+36,paid:0,peds:[],truck:null};
 if(md==='loco'){
   const loco={x:clamp(px+10.5,-36,102),z:clamp(pz+4.0,-108,35),k:210,c:'#f59e0b',mv:0,fx:-1,tg:{x:px+.95,z:pz+.95},sp:2.1,n:'Tito Voltaje (Loco del Poste)',d:'Tito mira el transformador echando chispas. No sube sin que le paguen.',o:()=>[
     ...(BLK_EV&&!BLK_EV.paid?[['💵 Pagar $10 pa que intente empatar (+4 Barrio)',()=>{if(S.m<10)return 'No tienes $10 encima.';S.m-=10;BLK_EV.paid=1;H('g',4);BLK_EV.st='fix';BLK_EV.t=tm+9;anm(loco,'sweep',9);shout(loco,'¡Ahora sí! Aguántame ahí que subo.',2.8);return 'Le pagas $10 a Tito. Sube al poste a intentar empatar el cable (+4 Barrio).'}]]:[]),
@@ -1918,10 +1907,10 @@ if(ev.st==='wait_pay'&&tm>=ev.t){
 if(ev.st==='fix'&&tm>=ev.t){
   if(ev.mode==='loco'){
     const loco=ev.peds[0],ok=Math.random()<.55;
-    if(ok){BLK=false;if(loco){loco.o=null;anm(loco,'cheer',3);shout(loco,'¡LISTO! ¡Que se haga la luz!',3.5);loco.tg={x:clamp(ev.x+14,-36,102),z:clamp(ev.z+6,-108,35)};loco.cb=()=>{loco.gone=1}}toast('💡 ¡Tito Voltaje empató el cable! Volvió la luz.');news('El Loco del Poste arregló el transformador del barrio.');witAt(ev.x,ev.z,['¡VOLVIÓ LA LUZ!','¡Ese loco resuelve más que el Consorcio!']);BLK_EV=null}
-    else{flash=.85;if(loco){loco.o=null;tumble(loco,3.5);shout(loco,'¡AY MI MADRE, ME DIO CORRIENTE!',3.5)}spawnAmb(ev.x,ev.z,'¡Corrientazo en el poste, abran paso!');toast('⚡ ¡Tito Voltaje falló y recibió un corrientazo! El sector sigue sin luz.');news('Un vecino recibió un corrientazo intentando arreglar un poste.');ev.st='zapped';ev.t=tm+4}
+    if(ok){if(ev.sec&&S.sectors&&S.sectors[ev.sec]){S.sectors[ev.sec].st='restored';S.sectors[ev.sec].stage='idle';S.sectors[ev.sec].cause='';S.sectors[ev.sec].restoredAt=tm}if(S.ev!=='apagon')BLK=false;if(loco){loco.o=null;anm(loco,'cheer',3);shout(loco,'¡LISTO! ¡Que se haga la luz!',3.5);loco.tg={x:clamp(ev.x+14,-36,102),z:clamp(ev.z+6,-108,35)};loco.cb=()=>{loco.gone=1}}toast(`💡 ¡Tito Voltaje empató el cable! Volvió la luz en ${ev.secLabel||'el sector'}.`);news(`El Loco del Poste arregló el transformador en ${ev.secLabel||'el barrio'}.`);witAt(ev.x,ev.z,['¡VOLVIÓ LA LUZ!','¡Ese loco resuelve más que el Consorcio!']);BLK_EV=null}
+    else{flash=.85;if(loco){loco.o=null;tumble(loco,3.5);shout(loco,'¡AY MI MADRE, ME DIO CORRIENTE!',3.5)}spawnAmb(ev.x,ev.z,'¡Corrientazo en el poste, abran paso!');toast(`⚡ ¡Tito Voltaje falló y recibió un corrientazo! ${ev.secLabel||'El sector'} sigue sin luz.`);news('Un vecino recibió un corrientazo intentando arreglar un poste.');ev.st='zapped';ev.t=tm+4}
   }else{
-    BLK=false;PM=Math.max(PM,1.15);toast('💡 La brigada del Consorcio restauró la luz y regresa a su base.');news('Brigada del Consorcio Cero reparó la avería eléctrica.');
+    if(ev.sec&&S.sectors&&S.sectors[ev.sec]){S.sectors[ev.sec].st='restored';S.sectors[ev.sec].stage='idle';S.sectors[ev.sec].cause='';S.sectors[ev.sec].restoredAt=tm}if(S.ev!=='apagon')BLK=false;PM=Math.max(PM,1.15);toast(`💡 La brigada del Consorcio restauró la luz en ${ev.secLabel||'el sector'} y regresa a su base.`);news(`Brigada del Consorcio Cero reparó la avería eléctrica en ${ev.secLabel||'el sector'}.`);
     if(typeof WORLD_NEXUS!=='undefined')WORLD_NEXUS.emit('relief_event',{district:distAt(ev.x,ev.z)||'barrio',sourceId:'transformer_'+ev.pi,summary:'Brigada restauró servicio eléctrico',data:{kind:'power'},cooldown:15});
     ev.st='returning';
     if(ev.serviceCrew&&typeof NPC_SERVICES!=='undefined'){
@@ -2096,6 +2085,38 @@ function palm(x,y,s){ctx.save();ctx.translate(x,y);ctx.fillStyle='rgba(0,0,0,.25
 ctx.fillStyle='#38b000';for(let i=0;i<5;i++){ctx.save();ctx.translate(0,-3.4*s);ctx.rotate(-1.3+i*.65+Math.sin(tm*1.5+i)*.05);ctx.beginPath();ctx.ellipse(0,-.8*s,.28*s,1*s,0,0,7);ctx.fill();ctx.stroke();ctx.restore()}ctx.restore()}
 function houseWall(b,face,xA,zA,xB,zB){const p0=PJ(xA,0,zA),p1=PJ(xB,0,zB),p2=PJ(xB,b.h,zB),p3=PJ(xA,b.h,zA),anchor=PJ(b.x,0,b.z+b.d/2);if(!p0||!p1||!p2||!p3||!anchor)return;const op=Number.isFinite(b.open)?clamp(b.open,0,1):0;ctx.save();ctx.translate(anchor[0],anchor[1]);if(op>0){ctx.globalAlpha=clamp(1-op*1.12,0,1);ctx.scale(1,1-op*.32)}ctx.strokeStyle=OL;ctx.lineWidth=Math.max(1.5,F/Math.max(.6,CZ0-(zA+zB)/2)*.09);ctx.beginPath();ctx.moveTo(p0[0]-anchor[0],p0[1]-anchor[1]);ctx.lineTo(p1[0]-anchor[0],p1[1]-anchor[1]);ctx.lineTo(p2[0]-anchor[0],p2[1]-anchor[1]);ctx.lineTo(p3[0]-anchor[0],p3[1]-anchor[1]);ctx.closePath();ctx.fillStyle=b.sty==='ciudad'?sh(b.col,face==='rear'?.58:.68):sh(b.col,face==='rear'?.72:.82);ctx.fill();ctx.stroke();
 if(b.sty==='ciudad'){ctx.strokeStyle=NT&&!BLK?'rgba(56,189,248,.48)':'rgba(186,230,253,.38)';ctx.lineWidth=Math.max(1,F/Math.max(.6,CZ0-(zA+zB)/2)*.035);const bands=Math.max(2,Math.min(7,Math.floor(b.h/1.8)));for(let bi=1;bi<=bands;bi++){const k=bi/(bands+1);ctx.beginPath();ctx.moveTo(p0[0]+(p3[0]-p0[0])*k-anchor[0],p0[1]+(p3[1]-p0[1])*k-anchor[1]);ctx.lineTo(p1[0]+(p2[0]-p1[0])*k-anchor[0],p1[1]+(p2[1]-p1[1])*k-anchor[1]);ctx.stroke()}}
+if(face==='side'&&b.sty!=='ciudad'&&b.d>=2.8&&b.h>=2.3){
+  const sideX=xA+(CX>=b.x?.018:-.018),span=zB-zA;
+  const windows=Math.max(1,Math.min(3,Math.floor(Math.abs(span)/3.2)));
+  const floors=b.h>=5?2:1,glass=NT&&!BLK?'#f9dfa2':'#9fc8d8';
+  const panel=(x,za,zb,ya,yb,fill)=>{
+    const pts=[[x,ya,za],[x,ya,zb],[x,yb,zb],[x,yb,za]].map(v=>PJ(...v));
+    if(pts.some(v=>!v))return;
+    ctx.fillStyle=fill;ctx.beginPath();
+    pts.forEach((v,i)=>i?ctx.lineTo(v[0]-anchor[0],v[1]-anchor[1]):
+      ctx.moveTo(v[0]-anchor[0],v[1]-anchor[1]));
+    ctx.closePath();ctx.fill();
+  };
+  for(let floor=0;floor<floors;floor++)for(let i=0;i<windows;i++){
+    const z=zA+span*(i+.5)/windows,width=Math.min(.92,Math.abs(span)/(windows*2.5));
+    const low=.92+floor*2.45,high=Math.min(low+1,b.h-.35);
+    panel(sideX,z-width/2,z+width/2,low-.08,high+.08,'#5b4a40');
+    panel(sideX+(CX>=b.x?.012:-.012),z-width*.43,z+width*.43,low,high,glass);
+    panel(sideX+(CX>=b.x?.018:-.018),z-.025,z+.025,low,high,'#e2e8f0');
+    panel(sideX,z-width*.6,z+width*.6,low-.13,low-.08,sh(b.col,.64));
+  }
+  panel(sideX,zA,zB,b.h-.23,b.h-.09,sh(b.col,.64));
+  const outward=CX>=b.x?.23:-.23,zPad=Math.sign(span)*.16;
+  const roof=[[xA,b.h-.05,zA-zPad],[xA,b.h-.05,zB+zPad],
+    [xA+outward,b.h+.17,zB+zPad],[xA+outward,b.h+.17,zA-zPad]]
+    .map(v=>PJ(...v));
+  if(roof.every(v=>v)){
+    ctx.fillStyle=b.sty==='puerto'?'#3f4650':b.sty==='playa'?'#94a3b8':'#9a6d54';
+    ctx.beginPath();roof.forEach((v,i)=>i?ctx.lineTo(v[0]-anchor[0],v[1]-anchor[1]):
+      ctx.moveTo(v[0]-anchor[0],v[1]-anchor[1]));
+    ctx.closePath();ctx.fill();ctx.stroke();
+  }
+}
 ctx.restore()}
 function proceduralSideDoor(b){
  if(!b.proceduralWorld||!b.int||b.int.entrySide==='north'||b.open>.92)return;

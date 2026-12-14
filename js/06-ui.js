@@ -103,7 +103,7 @@ if(typeof NPC_SOCIAL!=='undefined'&&typeof NPC_SOCIAL.dailyLoanTick==='function'
 if(dw===4&&S.debt>0&&S.paidW<20)msg('Mikey','Hoy es viernes. Pasa a abonar al menos $20 antes de las 15:00 o te busco por el barrio.');
 if(S.bet){if(Math.random()<.05){S.prize=(S.prize||0)+S.bet*15;rows.push('¡Salió tu número! Cobra en la banca.');msg('Doña Mireya','¡Mi amor, salió tu número! Ven a cobrar a la banca.')}else rows.push('No salió tu número.');S.bet=0}
 const r=Math.random();PM=1;BLK=false;S.ev='';
-if(r<.2){BLK=true;PM=1.2;S.ev='apagon';rows.push('Apagón del Consorcio. Los precios suben.');blkCd=5}
+if(r<.2){BLK=true;PM=1.2;S.ev='apagon';rows.push('⚡ Apagón GENERAL en toda Isla Cero (Consorcio Cero). Los precios suben.');blkCd=5}
 else if(r<.36){PM=1.3;S.ev='alza';rows.push('Alza de precios: «ajuste del Consorcio».')}
 else if(r<.5){S.ev='huelga';rows.push('Huelga de transporte: las carreras y repartos pagan extra.')}
 else if(r<.62){S.ev='tormenta';rainT=1;rows.push('Tormenta tropical sobre Isla Cero. Abrígate bajo techo.')}
@@ -125,13 +125,13 @@ const bodyBonuses=typeof HUELLA!=='undefined'?HUELLA.bonuses():{fatigue:1,immuni
 if(typeof viceTick==='function')viceTick(dm);
 if(typeof medicalTick==='function')medicalTick(dm);
 if(typeof envTick==='function')envTick(dm,md);
-if(S.wardrobe&&(S.wardrobe.topOn||S.wardrobe.pantsOn)&&md!=='sleep'){S.wardrobe.dirty=Math.min(100,(S.wardrobe.dirty||0)+dm*(md==='work'?.32:rainOut?.22:.04))}
+if(S.wardrobe&&(S.wardrobe.topOn||S.wardrobe.pantsOn)&&md!=='sleep'){S.wardrobe.dirty=Math.min(100,(S.wardrobe.dirty||0)+dm*(md==='work'?.18:rainOut?.14:.022))}
 if(typeof LIFE!=='undefined')LIFE.hourlyTick();
 S.h=Math.max(0,S.h-(md==='sleep'?.02:.06)*dm);
 S.thirst=Math.max(0,(S.thirst===undefined?100:S.thirst)-(md==='sleep'?.025:.045)*dm);
 S.e=Math.min(bodyBonuses.energyMax,S.e);
 if(md==='sleep'&&S.h<=0){S.hp=Math.max(1,S.hp-.25*dm)}
-if(md!=='sleep'&&md!=='work'){const er=((S.h<20?.08:.04)+(rainOut?.025:0)+(S.ill?.022:0))*bodyBonuses.fatigue;S.e=Math.max(0,S.e-er*dm);S.y=Math.max(0,S.y-(.03+(rainOut?.03:0))*dm);
+if(md!=='sleep'&&md!=='work'){const er=((S.h<20?.08:.04)+(rainOut?.025:0)+(S.ill?.022:0))*bodyBonuses.fatigue;S.e=Math.max(0,S.e-er*dm);S.y=Math.max(0,S.y-(.014+(rainOut?.015:0))*dm);
   if(!S.ill&&tm>illCd&&((rainOut&&Math.random()<dm*.0025)||(S.y<18&&Math.random()<dm*.002))){
     if(Math.random()<bodyBonuses.immunity){
     const ill=rainOut&&Math.random()<.45?'gripe_tropical':'fiebre_tropical';
@@ -1674,9 +1674,11 @@ if(phTab==='hoy'){
   }
   const agendaCount=typeof PHYS!=='undefined'&&typeof PHYS.getAgenda==='function'?PHYS.getAgenda().length:0;
   const mbHoy=typeof moneyBreakdown==='function'?moneyBreakdown():{cleanCash:S.m||0,bankTotal:S.bank||0,illicit:0};
-  body=`${chT} · ${upFloor?upFloor.n:dn.n} · Día ${S.d} (${dayN()})\nClima/Evento: ${evName}${RAIN>.25?' · 🌧️ Lloviendo':''}${BLK?' · ⚡ Sin luz':''}\nRED CERO: ${gridTxt}\n\n${trackedMission?'🎯 MISIÓN SEGUIDA:\n'+trackedMission.title+' ('+trackedProgress+')\n'+trackedObjective+'\n\n':''}${S.task?'🎯 ENCARGO ACTIVO:\n'+S.task.t+' — '+S.task.d+'\n\n':''}OBJETIVOS:\n${goals.join('\n')}\n\nSALUD: ${medTxt}\nPOLICÍA: ${polTxt}\n\nCUENTAS:\nEfectivo limpio: $${mbHoy.cleanCash} · Bancos (${openBanksTxt}) · Ilícito por blanquear: $${mbHoy.illicit}${S.sCash?` · Cuarto: $${S.sCash}`:''}${S.gCash?` · Guantera: $${S.gCash}`:''}\nDeuda Mikey: $${S.debt} · Deuda total préstamos: $${totalLoans} · Fiado Rosa: $${S.fiado}\nVivienda: ${homeTxt} · Consorcio: $${S.bill}${vehSt}${socialPromises.length?`\n\nCOMPROMISOS SOCIALES:\n${socialPromises.map(p=>`• ${p.npc}: ${p.concern} (Día ${p.day})`).join('\n')}`:''}${npcLoansOwed.length?`\n\nPRÉSTAMOS POR COBRAR:\n${npcLoansOwed.map(r=>`• ${r.npc} te debe $${r.loanRemaining} (vence día ${r.dueDay})`).join('\n')}`:''}\n\nBOLSILLO (${S.inv.length}/${invCap()} · ${invW().toFixed(1)}/${maxW()}kg): ${bagTxt}`;
+  const blkSt=typeof blackoutStatus==='function'?blackoutStatus():{scope:BLK?'island':'none',label:BLK?'Apagón general (toda la isla)':'',shortLabel:BLK?'Apagón general (isla)':''};
+  const blkTag=blkSt.scope!=='none'?` · ⚡ ${blkSt.shortLabel}`:'';
+  body=`${chT} · ${upFloor?upFloor.n:dn.n} · Día ${S.d} (${dayN()})\nClima/Evento: ${evName}${RAIN>.25?' · 🌧️ Lloviendo':''}${blkTag}\nRED CERO: ${gridTxt}\n\n${trackedMission?'🎯 MISIÓN SEGUIDA:\n'+trackedMission.title+' ('+trackedProgress+')\n'+trackedObjective+'\n\n':''}${S.task?'🎯 ENCARGO ACTIVO:\n'+S.task.t+' — '+S.task.d+'\n\n':''}OBJETIVOS:\n${goals.join('\n')}\n\nSALUD: ${medTxt}\nPOLICÍA: ${polTxt}\n\nCUENTAS:\nEfectivo limpio: $${mbHoy.cleanCash} · Bancos (${openBanksTxt}) · Ilícito por blanquear: $${mbHoy.illicit}${S.sCash?` · Cuarto: $${S.sCash}`:''}${S.gCash?` · Guantera: $${S.gCash}`:''}\nDeuda Mikey: $${S.debt} · Deuda total préstamos: $${totalLoans} · Fiado Rosa: $${S.fiado}\nVivienda: ${homeTxt} · Consorcio: $${S.bill}${vehSt}${socialPromises.length?`\n\nCOMPROMISOS SOCIALES:\n${socialPromises.map(p=>`• ${p.npc}: ${p.concern} (Día ${p.day})`).join('\n')}`:''}${npcLoansOwed.length?`\n\nPRÉSTAMOS POR COBRAR:\n${npcLoansOwed.map(r=>`• ${r.npc} te debe $${r.loanRemaining} (vence día ${r.dueDay})`).join('\n')}`:''}\n\nBOLSILLO (${S.inv.length}/${invCap()} · ${invW().toFixed(1)}/${maxW()}kg): ${bagTxt}`;
   const vCard=(nm,fl,st)=>`<div class="card"><h4><span>${nm}</span><span>⛽ ${Math.round(fl)}%</span></h4><div class="kv"><div class="kvi"><small>Motor</small><strong>${Math.round(st.eng)}%</strong><div class="mbar"><span style="width:${st.eng}%;background:${st.eng<25?'#f43f5e':'#34d399'}"></span></div></div><div class="kvi"><small>Emisores</small><strong>${Math.round(st.tir)}%</strong><div class="mbar"><span style="width:${st.tir}%;background:${st.tir<25?'#f43f5e':'#38bdf8'}"></span></div></div><div class="kvi"><small>Aceite</small><strong>${Math.round(st.oil)}%</strong><div class="mbar"><span style="width:${st.oil}%;background:${st.oil<20?'#f43f5e':'#facc15'}"></span></div></div><div class="kvi"><small>Maletero</small><strong>${st.trunk.length} obj.</strong></div></div></div>`;
-  html=`<div class="card"><h4><span>${esc(chT)}</span><span>Día ${S.d} (${dayN()})</span></h4><div>📍 <b>${esc(upFloor?upFloor.n:dn.n)}</b> · ${esc(evName)}${RAIN>.25?' · 🌧️':''}${BLK?' · ⚡ Apagón':''}</div><div style="margin-top:4px;font-size:11.5px;color:var(--mut)">${esc(gridTxt)}</div></div>`
+  html=`<div class="card"><h4><span>${esc(chT)}</span><span>Día ${S.d} (${dayN()})</span></h4><div>📍 <b>${esc(upFloor?upFloor.n:dn.n)}</b> · ${esc(evName)}${RAIN>.25?' · 🌧️':''}${blkSt.scope!=='none'?` · <span style="color:#f59e0b;font-weight:700">⚡ ${esc(blkSt.shortLabel)}</span>`:''}</div><div style="margin-top:4px;font-size:11.5px;color:var(--mut)">${esc(gridTxt)}</div></div>`
     +(trackedMission?`<div class="card" style="border-left:4px solid var(--ac)"><h4><span>🎯 Misión seguida</span><span>${esc(trackedProgress)}</span></h4><b>${esc(trackedMission.title)}</b><div style="color:var(--mut);font-size:11.5px;margin-top:3px"><b>Siguiente paso:</b> ${esc(trackedObjective)}</div></div>`:'')
     +(S.task?`<div class="card" style="border-left:4px solid var(--ac)"><h4><span>🎯 Encargo activo</span><span>+$${S.task.pay}</span></h4><b>${esc(S.task.t)}</b><div style="color:var(--mut);margin-top:2px">${esc(S.task.d)}</div></div>`:'')
     +`<div class="card" style="${S.wanted?'border-left:4px solid var(--bad)':''}"><h4><span>🚔 Expediente Policial</span><span>${S.wanted?'🚨 Nv.'+S.wanted:S.fines?'⚠️ Multas':'✅ Limpio'}</span></h4><div>${esc(polTxt)}</div></div>`
@@ -1881,7 +1883,7 @@ let tgt=null;function act(){if(cur)return;if(typeof CARIB!=='undefined'&&CARIB.S
 function emoteDlg(){
   const poseName={sit:'Sentado 🪑',lie:'Recostado 🛋️',crouch:'Agachado / Sigilo 🧎'}[pl.pose||'']||'De pie 🧍';
   const body=`Postura actual: ${poseName}\n• Sentarse o recostarse recupera energía suavemente.\n• Agacharse activa paso sigiloso.\n• Siesta rápida disponible con energía menor a 40%.`;
-  const homeId=(upFloor&&['cuarto_p2','casa_barrio','apto_ciudad'].includes(upFloor.id))?upFloor.id:(inBld&&inBld.int&&inBld.int.id==='casa_barrio')?'casa_barrio':'';
+  const homeId=(typeof activeHomeLocationId==='function'?activeHomeLocationId():((upFloor&&['cuarto_p2','pension_palma_p2','casa_barrio','apto_ciudad'].includes(upFloor.id))?upFloor.id:(inBld&&inBld.int&&inBld.int.id==='casa_barrio')?'casa_barrio':''));
   const openPoses=()=>{
     show({n:'🧘 Posturas y Descanso',x:pl.x,z:pl.z,selfActionMenu:1,pieChip:`Postura: ${poseName} · Energía ${Math.round(S.e)}%`,o:()=>[
       [pl.pose==='sit'?'🧍 Ponerse de pie':'🪑 Sentarse',()=>{pl.pose=pl.pose==='sit'?'':'sit';pl.bedSleep=null;if(typeof cancelStationaryAnim==='function')cancelStationaryAnim(pl);toast(pl.pose?'🪑 Te sientas a descansar.':'Te pones de pie.');return ''}],
@@ -1946,10 +1948,15 @@ function emoteDlg(){
       ...(drinkId?[[`🥤 Beber ${ITEMS[drinkId].n}`,()=>{anm(pl,'drink',2.2);return ITEMS[drinkId].vice?useVice(drinkId):eatFood(drinkId,S.inv)},'pri']]:[]),
       ...(smokeId?[[`🚬 Fumar ${ITEMS[smokeId].n}`,()=>{anm(pl,'smoke',2.6);return useVice(smokeId)}]]:[])
     ];
+    const bot=S.water&&S.water.containers&&S.water.containers.botellon;
+    const botHere=!!(homeId&&bot&&bot.placedAt===homeId);
+    const canPlaceBot=!!(homeId&&S.inv.includes('botellon_agua'));
     return [
       ['🧘 Posturas y Descanso',openPoses,'cat'],
       ['🎭 Gestos',openGestures,'cat'],
       ['👕 Prendas y Aseo',openGarments,'cat'],
+      ...(canPlaceBot?[['💧 Colocar Botellón de Agua aquí',()=>placeBotellonAtHome(homeId),'pri']]:[]),
+      ...(botHere?[[`💧 Beber del Botellón (${(bot.level||0).toFixed(1)}/${bot.capacity||18.9} L)`,()=>drinkHomeBotellon(homeId),'pri']]:[]),
       ...(consumables.length===1?consumables:consumables.length>1?[['🍽️ Consumir',()=>openConsumables(consumables),'cat']]:[]),
       ...(homeId&&typeof PHYS!=='undefined'?[['🎨 Decorar Hogar 3D',()=>{PHYS.openHomeDesignDlg(homeId);return ''},'pri']]:[]),
       ['🎒 Arsenal Táctico',()=>{if(typeof COMBAT!=='undefined')COMBAT.openArsenalDlg();return ''}]

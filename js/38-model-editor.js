@@ -107,7 +107,10 @@
       : viewMode === 'game'
       ? 'Geometría personalizada en perspectiva del juego · clic en una cara para inspeccionarla'
       : 'Arrastra para orbitar · rueda para zoom · clic en una cara para seleccionarla';
-    if (!characterMode) updateFaceInfo();
+    if (!characterMode) {
+      updateFaceInfo();
+      if (currentModel) fillShapeFields();
+    }
   }
 
   function updateEditorMode() {
@@ -422,6 +425,10 @@
     }
     const saved = data.models[currentKey];
     currentModel = deepCopy(saved || defaultModel(currentKey));
+    if (saved && viewMode === 'native') {
+      viewMode = 'orbit';
+      $('previewMode').value = 'orbit';
+    }
     selectedKind = 'part';
     selectedIndex = 0;
     updateEditorMode();
@@ -517,12 +524,20 @@
     const shape = shapes[selectedIndex];
     const isPart = selectedKind === 'part';
     $('facesPanel').hidden = !isPart;
+    $('primitivePanel').hidden = !isPart;
     $('shapeName').value = shape ? shape.name || '' : '';
     for (const [inputAxis, axis] of [['X', 'x'], ['Y', 'y'], ['Z', 'z']]) {
       $(`pos${inputAxis}`).value = shape ? shape.position[axis] : '';
       $(`size${inputAxis}`).value = shape ? shape.size[axis] : '';
     }
     if (isPart && shape) $('faceColor').value = resolvedFaceColor(shape.faces[$('faceName').value]);
+    $('primitiveShape').value = isPart && shape ? shape.shape || 'box' : 'box';
+    $('primitiveSlope').value = isPart && shape ? shape.slope ?? 0 : 0;
+    $('primitiveSegments').value = isPart && shape ? shape.segments ?? 8 : 8;
+    $('primitiveTilt').value = isPart && shape ? Math.round((shape.tiltX || 0) * 180 / Math.PI) : 0;
+    $('primitiveSlope').disabled = viewMode === 'native' || !isPart || !shape || shape.shape !== 'wedge';
+    $('primitiveSegments').disabled = viewMode === 'native' || !isPart || !shape || shape.shape !== 'cylinder';
+    $('primitiveTilt').disabled = viewMode === 'native' || !isPart || !shape;
     for (const id of ['deletePart', 'deleteCollider']) $(id).disabled = !shape;
   }
 
@@ -534,7 +549,6 @@
       shape.position[axis] = Number($(`pos${inputAxis}`).value);
       shape.size[axis] = Number($(`size${inputAxis}`).value);
     }
-    if (selectedKind === 'part') shape.faces[$('faceName').value] = $('faceColor').value;
     fillShapeList();
     draw();
   }
@@ -614,10 +628,13 @@
     if (color === '@body') return base;
     if (color === '@body-dark') return colorTint(base, .72, true);
     if (color === '@body-light') return colorTint(base, 1.16, true);
+    const transparent = /^rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(?:0?\.\d+|1(?:\.0+)?)\s*\)$/i.exec(color || '');
+    if (transparent) return `#${transparent.slice(1, 4).map(value => Math.min(255, Number(value)).toString(16).padStart(2, '0')).join('')}`;
     return /^#[0-9a-f]{6}$/i.test(color || '') ? color : '#64748b';
   }
 
   function colorTint(color, amount, hex) {
+    if (/^rgba\(/i.test(color || '')) return color;
     color = resolvedFaceColor(color);
     const value = parseInt(color.slice(1), 16);
     const r = Math.max(0, Math.min(255, ((value >> 16) & 255) * amount));
@@ -643,6 +660,54 @@
       points: vertices.map(vertex => point(...vertex)),
       color: collider ? null : shape.faces[name] || '#64748b'
     }));
+  }
+
+  function primitiveFaces(shape, scale, centerX, centerY) {
+    const { x, y, z } = shape.position;
+    const hx = shape.size.x / 2, hy = shape.size.y / 2, hz = shape.size.z / 2;
+    const definitions = [];
+    if (shape.shape === 'cylinder') {
+      const count = Math.max(6, Math.min(16, Math.round(shape.segments || 8)));
+      for (let i = 0; i < count; i++) {
+        const a = i * 2 * Math.PI / count, b = (i + 1) * 2 * Math.PI / count;
+        const va = [hx * Math.cos(a), hz * Math.sin(a)];
+        const vb = [hx * Math.cos(b), hz * Math.sin(b)];
+        definitions.push(['front', [[vb[0],-hy,vb[1]],[va[0],-hy,va[1]],[va[0],hy,va[1]],[vb[0],hy,vb[1]]]]);
+        definitions.push(['top', [[0,hy,0],[vb[0],hy,vb[1]],[va[0],hy,va[1]],[0,hy,0]]]);
+        definitions.push(['bottom', [[0,-hy,0],[va[0],-hy,va[1]],[vb[0],-hy,vb[1]],[0,-hy,0]]]);
+      }
+    } else {
+      const frontTop = shape.shape === 'wedge' ? hy - Math.max(0, Math.min(1, Number(shape.slope) || 0)) * 2 * hy : hy;
+      definitions.push(
+        ['front', [[-hx,-hy,hz],[hx,-hy,hz],[hx,frontTop,hz],[-hx,frontTop,hz]]],
+        ['back', [[hx,-hy,-hz],[-hx,-hy,-hz],[-hx,hy,-hz],[hx,hy,-hz]]],
+        ['right', [[hx,-hy,hz],[hx,-hy,-hz],[hx,hy,-hz],[hx,frontTop,hz]]],
+        ['left', [[-hx,-hy,-hz],[-hx,-hy,hz],[-hx,frontTop,hz],[-hx,hy,-hz]]],
+        ['top', [[-hx,frontTop,hz],[hx,frontTop,hz],[hx,hy,-hz],[-hx,hy,-hz]]],
+        ['bottom', [[-hx,-hy,-hz],[hx,-hy,-hz],[hx,-hy,hz],[-hx,-hy,hz]]]
+      );
+    }
+    const tilt = Number(shape.tiltX) || 0;
+    const cosine = Math.cos(tilt), sine = Math.sin(tilt);
+    const camera = viewMode === 'game'
+      ? { x: 0, y: .35, z: 1 }
+      : { x: Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: Math.cos(yaw) * Math.cos(pitch) };
+    return definitions.map(([name, vertices]) => {
+      const local = vertices.map(([vx, vy, vz]) => [x + vx, y + vy * cosine - vz * sine, z + vy * sine + vz * cosine]);
+      const world = local.map(([vx, vy, vz]) => { const point = orientPoint(vx, vz); return [point.x, vy, point.z]; });
+      const [a, b, c] = world;
+      const u = [b[0]-a[0], b[1]-a[1], b[2]-a[2]];
+      const v = [c[0]-a[0], c[1]-a[1], c[2]-a[2]];
+      const normal = [u[1]*v[2]-u[2]*v[1], u[2]*v[0]-u[0]*v[2], u[0]*v[1]-u[1]*v[0]];
+      const orientation = modelOrientation();
+      const winding = orientation.ax !== 'x' && orientation.dir < 0 ? -1 : 1;
+      const visible = (normal[0]*camera.x + normal[1]*camera.y + normal[2]*camera.z) * winding > .0001;
+      return {
+        name, visible,
+        points: local.map(vertex => transformPoint(...vertex, scale, centerX, centerY)),
+        color: shape.faces[name] || shape.faces.front || '#64748b'
+      };
+    });
   }
 
   function faceFacesCamera(face) {
@@ -880,8 +945,11 @@
 
     const faces = [];
     for (const [partIndex, part] of currentModel.parts.entries()) {
-      for (const face of boxFaces(part, scale, centerX, centerY, false)) {
-        if (!faceFacesCamera(face.name)) continue;
+      const standardBox = (!part.shape || part.shape === 'box') && !part.tiltX;
+      for (const face of standardBox
+        ? boxFaces(part, scale, centerX, centerY, false)
+        : primitiveFaces(part, scale, centerX, centerY)) {
+        if (standardBox ? !faceFacesCamera(face.name) : !face.visible) continue;
         if (face.points.some(point => !Number.isFinite(point.x) || !Number.isFinite(point.y))) continue;
         const averageDepth = face.points.reduce((sum, point) => sum + point.depth, 0) / 4;
         const tint = face.name === 'top' ? 1.14 : face.name === 'front' ? 1 : .78;
@@ -932,7 +1000,6 @@
       const selectedFace = faces.find(face =>
         face.partIndex === selectedIndex &&
         face.name === $('faceName').value &&
-        faceFacesCamera(face.name) &&
         polygonArea(face.points) > 700
       );
       if (selectedFace) {
@@ -1075,12 +1142,37 @@
   $('deleteCollider').addEventListener('click', () => deleteShape('collider'));
   $('shapeName').addEventListener('input', updateSelectedShape);
   for (const id of ['posX','posY','posZ','sizeX','sizeY','sizeZ']) $(id).addEventListener('input', updateSelectedShape);
+  $('primitiveShape').addEventListener('change', () => {
+    const part = currentModel.parts[selectedIndex];
+    if (selectedKind !== 'part' || !part) return;
+    const type = $('primitiveShape').value;
+    if (type === 'box') delete part.shape;
+    else part.shape = type;
+    fillShapeFields();
+    draw();
+  });
+  for (const id of ['primitiveSlope', 'primitiveSegments', 'primitiveTilt']) $(id).addEventListener('input', () => {
+    const part = currentModel.parts[selectedIndex];
+    if (selectedKind !== 'part' || !part) return;
+    const slope = Number($('primitiveSlope').value);
+    const segments = Number($('primitiveSegments').value);
+    const tilt = Number($('primitiveTilt').value);
+    if (part.shape === 'wedge' && Number.isFinite(slope)) part.slope = Math.max(0, Math.min(1, slope));
+    if (part.shape === 'cylinder' && Number.isFinite(segments)) part.segments = Math.max(6, Math.min(16, Math.round(segments)));
+    if (Number.isFinite(tilt)) part.tiltX = Math.max(-180, Math.min(180, tilt)) * Math.PI / 180;
+    draw();
+  });
   $('faceName').addEventListener('change', () => {
     fillShapeFields();
     updateFaceInfo();
     draw();
   });
-  $('faceColor').addEventListener('input', updateSelectedShape);
+  $('faceColor').addEventListener('input', () => {
+    const part = currentModel.parts[selectedIndex];
+    if (selectedKind !== 'part' || !part) return;
+    part.faces[$('faceName').value] = $('faceColor').value;
+    draw();
+  });
   for (const [id, axis] of [['boundX','x'],['boundY','y'],['boundZ','z']]) {
     $(id).addEventListener('input', () => {
       currentModel.bounds[axis] = Number($(id).value);

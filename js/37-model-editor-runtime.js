@@ -69,21 +69,48 @@
       const px = part.position.x * scale.x;
       const py = part.position.y * scale.y - restOffset * (1 - lift);
       const pz = part.position.z * scale.z;
-      const localFaces = [
-        ['front', 0, 0, 1, [[-hx,-hy,hz],[hx,-hy,hz],[hx,hy,hz],[-hx,hy,hz]]],
-        ['back', 0, 0, -1, [[hx,-hy,-hz],[-hx,-hy,-hz],[-hx,hy,-hz],[hx,hy,-hz]]],
-        ['right', 1, 0, 0, [[hx,-hy,hz],[hx,-hy,-hz],[hx,hy,-hz],[hx,hy,hz]]],
-        ['left', -1, 0, 0, [[-hx,-hy,-hz],[-hx,-hy,hz],[-hx,hy,hz],[-hx,hy,-hz]]],
-        ['top', 0, 1, 0, [[-hx,hy,hz],[hx,hy,hz],[hx,hy,-hz],[-hx,hy,-hz]]],
-        ['bottom', 0, -1, 0, [[-hx,-hy,-hz],[hx,-hy,-hz],[hx,-hy,hz],[-hx,-hy,hz]]]
-      ];
-      for (const [face, nx, ny, nz, vertices] of localFaces) {
-        const faceCenter = modelPoint(center, orient, px + nx * hx, py + ny * hy, pz + nz * hz);
-        const normalPoint = modelPoint({ x: 0, z: 0 }, orient, nx, ny, nz);
-        const dot = normalPoint[0] * (camera.x - faceCenter[0]) +
-          ny * (camera.y - faceCenter[1]) + normalPoint[2] * (camera.z - faceCenter[2]);
-        if (dot <= .0001) continue;
-        const worldVertices = vertices.map(vertex => modelPoint(center, orient, px + vertex[0], py + vertex[1], pz + vertex[2]));
+      const localFaces = [];
+      if (part.shape === 'cylinder') {
+        const count = Math.max(6, Math.min(16, Math.round(part.segments || 8)));
+        for (let i = 0; i < count; i++) {
+          const a = i * 2 * Math.PI / count, b = (i + 1) * 2 * Math.PI / count;
+          const va = [hx * Math.cos(a), hz * Math.sin(a)];
+          const vb = [hx * Math.cos(b), hz * Math.sin(b)];
+          localFaces.push(['front', [[vb[0],-hy,vb[1]],[va[0],-hy,va[1]],
+            [va[0],hy,va[1]],[vb[0],hy,vb[1]]]]);
+          localFaces.push(['top', [[0,hy,0],[vb[0],hy,vb[1]],
+            [va[0],hy,va[1]],[0,hy,0]]]);
+          localFaces.push(['bottom', [[0,-hy,0],[va[0],-hy,va[1]],
+            [vb[0],-hy,vb[1]],[0,-hy,0]]]);
+        }
+      } else {
+        const frontTop = part.shape === 'wedge'
+          ? hy - Math.max(0, Math.min(1, Number(part.slope) || 0)) * 2 * hy : hy;
+        localFaces.push(
+          ['front', [[-hx,-hy,hz],[hx,-hy,hz],[hx,frontTop,hz],[-hx,frontTop,hz]]],
+          ['back', [[hx,-hy,-hz],[-hx,-hy,-hz],[-hx,hy,-hz],[hx,hy,-hz]]],
+          ['right', [[hx,-hy,hz],[hx,-hy,-hz],[hx,hy,-hz],[hx,frontTop,hz]]],
+          ['left', [[-hx,-hy,-hz],[-hx,-hy,hz],[-hx,frontTop,hz],[-hx,hy,-hz]]],
+          ['top', [[-hx,frontTop,hz],[hx,frontTop,hz],[hx,hy,-hz],[-hx,hy,-hz]]],
+          ['bottom', [[-hx,-hy,-hz],[hx,-hy,-hz],[hx,-hy,hz],[-hx,-hy,hz]]]
+        );
+      }
+      const tilt = Number(part.tiltX) || 0;
+      const cosine = tilt ? Math.cos(tilt) : 1, sine = tilt ? Math.sin(tilt) : 0;
+      for (const [face, vertices] of localFaces) {
+        const worldVertices = vertices.map(([x,y,z]) => modelPoint(center, orient,
+          px + x, py + y * cosine - z * sine, pz + y * sine + z * cosine));
+        const a = worldVertices[0], b = worldVertices[1], c = worldVertices[2];
+        const ux = b[0]-a[0], uy = b[1]-a[1], uz = b[2]-a[2];
+        const vx = c[0]-a[0], vy = c[1]-a[1], vz = c[2]-a[2];
+        const winding = orient.ax !== 'x' && orient.dir < 0 ? -1 : 1;
+        const nx = (uy*vz-uz*vy)*winding, ny = (uz*vx-ux*vz)*winding,
+          nz = (ux*vy-uy*vx)*winding;
+        const d = worldVertices[3];
+        const faceCenter = [(a[0]+b[0]+c[0]+d[0])/4,
+          (a[1]+b[1]+c[1]+d[1])/4,(a[2]+b[2]+c[2]+d[2])/4];
+        if (nx*(camera.x-faceCenter[0])+ny*(camera.y-faceCenter[1])+
+          nz*(camera.z-faceCenter[2]) <= .0001) continue;
         const points = worldVertices.map(vertex => PJ(vertex[0], vertex[1], vertex[2]));
         if (points.some(point => !point)) continue;
         faces.push({ points, color: color(part.faces[face] || part.faces.front || '#94a3b8'),
@@ -94,8 +121,8 @@
 
     faces.sort((a, b) => a.worldDepth - b.worldDepth || a.layer - b.layer);
     ctx.save();
-    ctx.strokeStyle = OL;
-    ctx.lineWidth = Math.max(1, F / Math.max(1, CZ0 - center.z) * .035);
+    ctx.strokeStyle = 'rgba(15,23,42,.48)';
+    ctx.lineWidth = Math.min(1.5, Math.max(.6, F / Math.max(1, CZ0 - center.z) * .014));
     for (const face of faces) quad(face.points[0], face.points[1], face.points[2], face.points[3], face.color);
     ctx.restore();
     return true;

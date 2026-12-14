@@ -23,7 +23,7 @@ var OBJ3D={
     nevera:{id:'nevera',cat:'hogar',n:'Nevera Doméstica',k:'fridge',w:0.9,d:0.8,h:1.9,c:'#e0f2fe',powerW:220,waterL:0,needsNet:0,storageCap:12,price:180,repairCost:35,wearRate:0.4,coldTarget:4,npcUsable:1},
     congelador:{id:'congelador',cat:'hogar',n:'Congelador Doméstico',k:'fridge',w:1.0,d:0.8,h:1.1,c:'#bae6fd',powerW:280,waterL:0,needsNet:0,storageCap:14,price:210,repairCost:40,wearRate:0.4,coldTarget:-16,npcUsable:1},
     estufa:{id:'estufa',cat:'hogar',n:'Estufa con Horno',k:'stove',w:0.9,d:0.75,h:0.95,c:'#f8fafc',powerW:120,waterL:0,needsNet:0,storageCap:0,price:145,repairCost:28,wearRate:0.5,npcUsable:1},
-    microondas:{id:'microondas',cat:'hogar',n:'Horno Microondas',k:'stove',w:0.55,d:0.45,h:0.38,c:'#cbd5e1',powerW:950,waterL:0,needsNet:0,storageCap:0,price:65,repairCost:18,wearRate:0.6,npcUsable:1},
+    microondas:{id:'microondas',cat:'hogar',n:'Horno Microondas',k:'microwave',w:0.55,d:0.45,h:0.38,c:'#cbd5e1',powerW:950,waterL:0,needsNet:0,storageCap:0,price:65,repairCost:18,wearRate:0.6,npcUsable:1},
     licuadora:{id:'licuadora',cat:'hogar',n:'Licuadora',k:'counter',w:0.3,d:0.3,h:0.42,c:'#38bdf8',powerW:350,waterL:1,needsNet:0,storageCap:0,price:32,repairCost:10,wearRate:0.7,npcUsable:0},
     lavadora:{id:'lavadora',cat:'hogar',n:'Lavadora Automática',k:'washer',w:0.8,d:0.75,h:0.95,c:'#f1f5f9',powerW:650,waterL:18,needsNet:0,storageCap:0,price:240,repairCost:45,wearRate:0.8,needsDetergent:1,npcUsable:1},
     secadora:{id:'secadora',cat:'hogar',n:'Secadora de Ropa',k:'washer',w:0.8,d:0.75,h:0.95,c:'#e2e8f0',powerW:1400,waterL:0,needsNet:0,storageCap:0,price:230,repairCost:45,wearRate:0.8,npcUsable:0},
@@ -32,7 +32,7 @@ var OBJ3D={
     calentador:{id:'calentador',cat:'hogar',n:'Calentador de Agua',k:'boiler',w:0.55,d:0.5,h:1.0,c:'#e2e8f0',powerW:1100,waterL:0,needsNet:0,storageCap:0,price:120,repairCost:25,wearRate:0.5,hotWater:1,npcUsable:0},
     tv:{id:'tv',cat:'hogar',n:'Televisor LED 42"',k:'tv',w:1.2,d:0.35,h:0.95,c:'#0f172a',powerW:120,waterL:0,needsNet:0,storageCap:0,price:175,repairCost:35,wearRate:0.4,npcUsable:1},
     radio:{id:'radio',cat:'hogar',n:'Radio Caribeño',k:'speaker',w:0.45,d:0.3,h:0.35,c:'#dc2626',powerW:25,waterL:0,needsNet:0,storageCap:0,price:28,repairCost:8,wearRate:0.3,npcUsable:1},
-    cafetera:{id:'cafetera',cat:'hogar',n:'Cafetera Eléctrica',k:'stove',w:0.35,d:0.35,h:0.4,c:'#1e293b',powerW:600,waterL:1,needsNet:0,storageCap:0,price:40,repairCost:12,wearRate:0.5,npcUsable:1},
+    cafetera:{id:'cafetera',cat:'hogar',n:'Cafetera Eléctrica',k:'coffeemaker',w:0.35,d:0.35,h:0.4,c:'#1e293b',powerW:600,waterL:1,needsNet:0,storageCap:0,price:40,repairCost:12,wearRate:0.5,npcUsable:1},
     botellon_3d:{id:'botellon_3d',cat:'hogar',n:'Botellón de Agua 3D (18.9L)',k:'water_jug',w:0.55,d:0.55,h:1.34,c:'#38bdf8',powerW:0,waterL:0,needsNet:0,storageCap:19,price:24,repairCost:6,wearRate:0.1,npcUsable:1},
     tanque_gas_3d:{id:'tanque_gas_3d',cat:'hogar',n:'Tanque de Gas GLP 3D (25 lb)',k:'gas_cylinder',w:0.52,d:0.52,h:1.06,c:'#ea580c',powerW:0,waterL:0,needsNet:0,storageCap:100,price:28,repairCost:8,wearRate:0.1,npcUsable:0},
 
@@ -40,9 +40,9 @@ var OBJ3D={
     inodoro:{id:'inodoro',cat:'bano',n:'Inodoro Sanitario',k:'toilet',w:0.6,d:0.75,h:0.85,c:'#f8fafc',powerW:0,waterL:6,needsNet:0,storageCap:0,price:75,repairCost:18,wearRate:0.3,npcUsable:1},
     lavamanos:{id:'lavamanos',cat:'bano',n:'Lavamanos con Grifo',k:'sink',w:0.75,d:0.55,h:0.9,c:'#f1f5f9',powerW:0,waterL:3,needsNet:0,storageCap:0,price:65,repairCost:15,wearRate:0.3,npcUsable:1},
     ducha:{id:'ducha',cat:'bano',n:'Cabina de Ducha',k:'shower',w:1.2,d:1.1,h:2.15,c:'#38bdf8',powerW:0,waterL:14,needsNet:0,storageCap:0,price:130,repairCost:25,wearRate:0.3,npcUsable:1},
-    banera:{id:'banera',cat:'bano',n:'Bañera Relajante',k:'shower',w:1.7,d:0.85,h:0.65,c:'#e0f2fe',powerW:0,waterL:28,needsNet:0,storageCap:0,price:220,repairCost:35,wearRate:0.2,npcUsable:1},
-    espejo:{id:'espejo',cat:'bano',n:'Espejo de Baño',k:'sink',w:0.7,d:0.12,h:0.9,c:'#bae6fd',powerW:0,waterL:0,needsNet:0,storageCap:0,price:28,repairCost:8,wearRate:0.1,npcUsable:0},
-    tinaco:{id:'tinaco',cat:'bano',n:'Tinaco 1,100L',k:'tires',w:1.1,d:1.1,h:1.4,c:'#0284c7',powerW:0,waterL:0,needsNet:0,storageCap:100,price:95,repairCost:20,wearRate:0.2,npcUsable:0},
+    banera:{id:'banera',cat:'bano',n:'Bañera Relajante',k:'bathtub',w:1.7,d:0.85,h:0.65,c:'#e0f2fe',powerW:0,waterL:28,needsNet:0,storageCap:0,price:220,repairCost:35,wearRate:0.2,npcUsable:1},
+    espejo:{id:'espejo',cat:'bano',n:'Espejo de Baño',k:'mirror',w:0.7,d:0.12,h:0.9,c:'#bae6fd',powerW:0,waterL:0,needsNet:0,storageCap:0,price:28,repairCost:8,wearRate:0.1,npcUsable:0},
+    tinaco:{id:'tinaco',cat:'bano',n:'Tinaco 1,100L',k:'tank',w:1.1,d:1.1,h:1.4,c:'#0284c7',powerW:0,waterL:0,needsNet:0,storageCap:100,price:95,repairCost:20,wearRate:0.2,npcUsable:0},
     cisterna:{id:'cisterna',cat:'bano',n:'Cisterna Subterránea',k:'chest',w:1.4,d:1.2,h:0.7,c:'#0369a1',powerW:0,waterL:0,needsNet:0,storageCap:250,price:190,repairCost:40,wearRate:0.2,npcUsable:0},
     bomba_agua:{id:'bomba_agua',cat:'bano',n:'Bomba de Agua Presurizada',k:'compressor',w:0.55,d:0.45,h:0.55,c:'#0ea5e9',powerW:450,waterL:0,needsNet:0,storageCap:0,price:115,repairCost:25,wearRate:0.6,npcUsable:0},
 
@@ -50,18 +50,18 @@ var OBJ3D={
     cama:{id:'cama',cat:'mobiliario',n:'Cama Matrimonial',k:'bed',w:2.1,d:1.5,h:0.68,c:'#2563eb',powerW:0,waterL:0,needsNet:0,storageCap:0,price:160,repairCost:25,wearRate:0.1,npcUsable:1},
     sofa:{id:'sofa',cat:'mobiliario',n:'Sofá 3 Plazas',k:'sofa',w:2.1,d:0.95,h:0.5,c:'#ea580c',powerW:0,waterL:0,needsNet:0,storageCap:0,price:140,repairCost:20,wearRate:0.1,npcUsable:1},
     mesa:{id:'mesa',cat:'mobiliario',n:'Mesa de Comedor',k:'table',w:1.4,d:0.9,h:0.76,c:'#a47148',powerW:0,waterL:0,needsNet:0,storageCap:0,price:85,repairCost:15,wearRate:0.1,npcUsable:1},
-    silla:{id:'silla',cat:'mobiliario',n:'Silla de Madera',k:'nightstand',w:0.5,d:0.5,h:0.82,c:'#8d5524',powerW:0,waterL:0,needsNet:0,storageCap:0,price:24,repairCost:6,wearRate:0.1,npcUsable:1},
+    silla:{id:'silla',cat:'mobiliario',n:'Silla de Madera',k:'chair',w:0.5,d:0.5,h:0.82,c:'#8d5524',powerW:0,waterL:0,needsNet:0,storageCap:0,price:24,repairCost:6,wearRate:0.1,npcUsable:1},
     escritorio:{id:'escritorio',cat:'mobiliario',n:'Escritorio de Trabajo',k:'desk',w:1.6,d:0.85,h:0.85,c:'#475569',powerW:0,waterL:0,needsNet:0,storageCap:4,price:110,repairCost:18,wearRate:0.1,npcUsable:1},
     armario:{id:'armario',cat:'mobiliario',n:'Armario Guardarropa',k:'chest',w:1.3,d:0.65,h:1.95,c:'#78350f',powerW:0,waterL:0,needsNet:0,storageCap:16,price:135,repairCost:20,wearRate:0.1,npcUsable:0},
     estanteria:{id:'estanteria',cat:'mobiliario',n:'Estantería Multiuso',k:'chest',w:1.2,d:0.45,h:1.75,c:'#92400e',powerW:0,waterL:0,needsNet:0,storageCap:12,price:70,repairCost:12,wearRate:0.1,npcUsable:0},
 
     // --- TECNOLOGÍA ---
     computadora:{id:'computadora',cat:'tecnologia',n:'Computadora de Escritorio',k:'desk',w:0.9,d:0.65,h:0.95,c:'#1e293b',powerW:320,waterL:0,needsNet:1,storageCap:0,price:280,repairCost:50,wearRate:0.4,npcUsable:1},
-    laptop_obj:{id:'laptop_obj',cat:'tecnologia',n:'Portátil CeroBook (Base)',k:'desk',w:0.5,d:0.4,h:0.35,c:'#334155',powerW:65,waterL:0,needsNet:1,storageCap:0,price:165,repairCost:35,wearRate:0.4,npcUsable:1},
+    laptop_obj:{id:'laptop_obj',cat:'tecnologia',n:'Portátil CeroBook (Base)',k:'laptop',w:0.5,d:0.4,h:0.35,c:'#334155',powerW:65,waterL:0,needsNet:1,storageCap:0,price:165,repairCost:35,wearRate:0.4,npcUsable:1},
     router:{id:'router',cat:'tecnologia',n:'Router Fibra CERORED',k:'router',w:0.4,d:0.3,h:0.25,c:'#0f172a',powerW:18,waterL:0,needsNet:1,storageCap:0,price:55,repairCost:15,wearRate:0.3,npcUsable:0},
-    camara_seg:{id:'camara_seg',cat:'tecnologia',n:'Cámara CCTV + DVR',k:'router',w:0.4,d:0.35,h:0.35,c:'#1e293b',powerW:45,waterL:0,needsNet:1,storageCap:0,price:150,repairCost:30,wearRate:0.3,npcUsable:0},
+    camara_seg:{id:'camara_seg',cat:'tecnologia',n:'Cámara CCTV + DVR',k:'cctv',w:0.4,d:0.35,h:0.35,c:'#1e293b',powerW:45,waterL:0,needsNet:1,storageCap:0,price:150,repairCost:30,wearRate:0.3,npcUsable:0},
     consola:{id:'consola',cat:'tecnologia',n:'Consola CeroPlay',k:'tv',w:0.55,d:0.4,h:0.28,c:'#1d4ed8',powerW:140,waterL:0,needsNet:0,storageCap:0,price:195,repairCost:35,wearRate:0.4,npcUsable:1},
-    impresora:{id:'impresora',cat:'tecnologia',n:'Impresora Multifunción',k:'router',w:0.55,d:0.45,h:0.4,c:'#e2e8f0',powerW:220,waterL:0,needsNet:1,storageCap:0,price:115,repairCost:24,wearRate:0.5,npcUsable:0},
+    impresora:{id:'impresora',cat:'tecnologia',n:'Impresora Multifunción',k:'printer',w:0.55,d:0.45,h:0.4,c:'#e2e8f0',powerW:220,waterL:0,needsNet:1,storageCap:0,price:115,repairCost:24,wearRate:0.5,npcUsable:0},
     pos:{id:'pos',cat:'tecnologia',n:'Terminal POS (Tarjeta/Red)',k:'pos',w:0.55,d:0.45,h:0.5,c:'#0f172a',powerW:40,waterL:0,needsNet:1,storageCap:0,price:125,repairCost:25,wearRate:0.4,npcUsable:1},
 
     // --- COMERCIO ---
@@ -71,7 +71,7 @@ var OBJ3D={
     maquina_hielo:{id:'maquina_hielo',cat:'comercio',n:'Máquina de Hielo',k:'washer',w:0.85,d:0.75,h:1.25,c:'#bae6fd',powerW:850,waterL:10,needsNet:0,storageCap:20,price:290,repairCost:55,wearRate:0.6,npcUsable:0},
     dispensador_ref:{id:'dispensador_ref',cat:'comercio',n:'Dispensador de Refrescos',k:'vending',w:0.85,d:0.75,h:1.65,c:'#dc2626',powerW:450,waterL:4,needsNet:0,storageCap:25,price:220,repairCost:40,wearRate:0.5,npcUsable:1},
     freidora:{id:'freidora',cat:'comercio',n:'Freidora Comercial',k:'stove',w:0.85,d:0.75,h:0.95,c:'#94a3b8',powerW:1800,waterL:0,needsNet:0,storageCap:0,price:250,repairCost:45,wearRate:0.7,npcUsable:1},
-    caja_reg:{id:'caja_reg',cat:'comercio',n:'Caja Registradora',k:'pos',w:0.65,d:0.5,h:0.55,c:'#334155',powerW:80,waterL:0,needsNet:0,storageCap:0,price:95,repairCost:20,wearRate:0.4,npcUsable:1},
+    caja_reg:{id:'caja_reg',cat:'comercio',n:'Caja Registradora',k:'register',w:0.65,d:0.5,h:0.55,c:'#334155',powerW:80,waterL:0,needsNet:0,storageCap:0,price:95,repairCost:20,wearRate:0.4,npcUsable:1},
 
     // --- INFRAESTRUCTURA ---
     generador:{id:'generador',cat:'infraestructura',n:'Generador Eléctrico Diésel',k:'generator',w:1.2,d:0.8,h:1.05,c:'#eab308',powerW:-4500,waterL:0,needsNet:0,storageCap:40,price:380,repairCost:65,wearRate:0.8,needsFuel:1,npcUsable:0},
@@ -90,9 +90,9 @@ var OBJ3D={
     // --- CIUDAD ---
     expendedora:{id:'expendedora',cat:'ciudad',n:'Máquina Expendedora Cero-Cola',k:'vending',w:0.95,d:0.8,h:1.9,c:'#dc2626',powerW:380,waterL:0,needsNet:0,storageCap:24,price:320,repairCost:55,wearRate:0.4,npcUsable:1},
     hidrante:{id:'hidrante',cat:'ciudad',n:'Hidrante Urbano CEROAGUA',k:'hydrant',w:0.45,d:0.45,h:0.88,c:'#ef4444',powerW:0,waterL:20,needsNet:0,storageCap:0,price:0,repairCost:25,wearRate:0.2,npcUsable:0},
-    papelera:{id:'papelera',cat:'ciudad',n:'Papelera Urbana',k:'tires',w:0.5,d:0.5,h:0.85,c:'#16a34a',powerW:0,waterL:0,needsNet:0,storageCap:8,price:25,repairCost:8,wearRate:0.1,npcUsable:0},
+    papelera:{id:'papelera',cat:'ciudad',n:'Papelera Urbana',k:'bin',w:0.5,d:0.5,h:0.85,c:'#16a34a',powerW:0,waterL:0,needsNet:0,storageCap:8,price:25,repairCost:8,wearRate:0.1,npcUsable:0},
     banca_urbana:{id:'banca_urbana',cat:'ciudad',n:'Banca de Plaza',k:'bench_park',w:1.8,d:0.65,h:0.55,c:'#78350f',powerW:0,waterL:0,needsNet:0,storageCap:0,price:55,repairCost:12,wearRate:0.1,npcUsable:1},
-    luminaria:{id:'luminaria',cat:'ciudad',n:'Luminaria LED Urbana',k:'server',w:0.35,d:0.35,h:2.4,c:'#334155',powerW:110,waterL:0,needsNet:0,storageCap:0,price:80,repairCost:20,wearRate:0.2,npcUsable:0}
+    luminaria:{id:'luminaria',cat:'ciudad',n:'Luminaria LED Urbana',k:'streetlamp',w:0.35,d:0.35,h:2.4,c:'#334155',powerW:110,waterL:0,needsNet:0,storageCap:0,price:80,repairCost:20,wearRate:0.2,npcUsable:0}
   },
 
   ensure(){

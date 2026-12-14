@@ -174,12 +174,11 @@ const PERSONAL_CARE={
       const chair=barber.int.st.find(item=>item&&item.k==='desk');
       if(chair&&chair.o){
         const oldOptions=chair.o;
-        chair.o=()=>oldOptions().concat([
-          ['💆 Servicios de belleza facial',()=>{show({n:'🌺 Corte Cero · Belleza',o:()=>[
-            ['Tratamiento facial ($14)',()=>{toast(PERSONAL_CARE.beautyService('face'));return''}],
-            ['Lavado, corte y peinado ($18)',()=>{toast(PERSONAL_CARE.beautyService('hair'));return''}]
-          ]});return''}]
-        ]);
+        chair.o=()=>[
+          ['💈 Lo de siempre: Corte + Barba ($12)',()=>applyUsualCut(12),'pri'],
+          ...oldOptions(),
+          ['💆 Tratamiento facial ($14 · +20 higiene)',()=>PERSONAL_CARE.beautyService('face')]
+        ];
       }
     }
     this._inited=true;

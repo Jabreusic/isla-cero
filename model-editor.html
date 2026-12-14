@@ -181,6 +181,16 @@
         <input id="sizeY" type="number" step=".05" min=".05" aria-label="Alto">
         <input id="sizeZ" type="number" step=".05" min=".05" aria-label="Largo">
       </div>
+      <div id="primitivePanel">
+        <h3>Geometría de la pieza</h3>
+        <label for="primitiveShape">Forma</label>
+        <select id="primitiveShape"><option value="box">Caja</option><option value="wedge">Pendiente</option><option value="cylinder">Cilindro</option></select>
+        <div class="xyz">
+          <div><label for="primitiveSlope">Pendiente</label><input id="primitiveSlope" type="number" min="0" max="1" step=".05"></div>
+          <div><label for="primitiveSegments">Lados</label><input id="primitiveSegments" type="number" min="6" max="16" step="1"></div>
+          <div><label for="primitiveTilt">Inclinación X°</label><input id="primitiveTilt" type="number" min="-180" max="180" step="1"></div>
+        </div>
+      </div>
       <div id="facesPanel">
         <h3>Color de cada cara</h3>
         <div class="row"><select id="faceName" aria-label="Cara"><option value="front">Frontal +Z</option><option value="back">Trasera -Z</option><option value="left">Lateral -X</option><option value="right">Lateral +X</option><option value="top">Superior</option><option value="bottom">Inferior</option></select><input id="faceColor" type="color" aria-label="Color de cara"></div>
@@ -199,7 +209,13 @@
   </main>
   <iframe id="catalog" src="index.html?model-catalog=1" title="Catálogo de modelos"></iframe>
   <script src="js/36-model-editor-data.js"></script>
-  <script src="js/36-vehicle-models.js"></script>
-  <script src="js/38-model-editor.js?v=3"></script>
+  <script src="js/36-vehicle-models.js?v=3"></script>
+  <script src="js/36-detailed-object-models.js?v=4"></script>
+  <script src="js/36-phase1-object-models.js?v=3"></script>
+  <script src="js/36-phase2-object-models.js?v=2"></script>
+  <script src="js/36-phase3-object-models.js?v=2"></script>
+  <script src="js/36-phase4-object-models.js?v=4"></script>
+  <script src="js/36-phase5-object-models.js?v=2"></script>
+  <script src="js/38-model-editor.js?v=4"></script>
 </body>
 </html>

@@ -235,6 +235,10 @@ const MD={
       const m=MISSIONS[c.tracked];
       return `🎯 ${m.title}: ${this.objective(c.tracked)}`;
     }
+    if(!c.trackPaused){
+      const firstAct=Object.keys(c.active||{}).find(id=>MISSIONS[id]);
+      if(firstAct)return `🎯 ${MISSIONS[firstAct].title}: ${this.objective(firstAct)}`;
+    }
     const activeEm=(c.emergent||[]).find(e=>e.status==='active');
     if(activeEm)return `🚨 Contrato (${this.districtLabel(activeEm.district)}): ${activeEm.title} (+$${activeEm.pay})`;
     return '';
@@ -303,6 +307,7 @@ const MD={
     const c=this.ensure(),m=MISSIONS[id];
     if(!m||!c.active[id])return false;
     c.tracked=id;
+    c.trackPaused=false;
     const target=this.mapTarget(m.giver);
     if(target&&S.phone)S.phone.route=target;
     save();
@@ -312,6 +317,7 @@ const MD={
   untrack(){
     const c=this.ensure();
     c.tracked=null;
+    c.trackPaused=true;
     if(S.phone)delete S.phone.route;
     save()
   },
@@ -331,14 +337,25 @@ const MD={
     if(id==='ch1_favor'&&S.shifts>=1)this.clue('ch1_favor','shift');
     if(id==='ch1_precio_barrio'&&S.st.sawProt)this.clue('ch1_precio_barrio','libreta');
     if(id==='ch1_oportunidades'&&this.hasStability())this.clue('ch1_oportunidades','stable');
-    toast(`📖 Nueva misión (${m.type==='main'?'Cap. '+m.chapter:'Secundaria'}): ${m.title}`);save();
-    return `📖 Misión iniciada: «${m.title}».\n${m.summary}\n\nPuedes resolverla por distintos caminos o dejarla para después desde el Diario del CERO-TEL.`},
+    if(!c.tracked){
+      c.tracked=id;c.trackPaused=false;
+      const target=this.mapTarget(m.giver);
+      if(target&&S.phone)S.phone.route=target;
+    }
+    toast(`📖 Nueva misión (${m.type==='main'?'Cap. '+m.chapter:'Secundaria'}): ${m.title} · Seguimiento activo en HUD`);save();
+    return `📖 Misión iniciada: «${m.title}».\n${m.summary}\n\nYa quedó fijada en tu HUD y GPS automáticamente (no necesitas entrar al Diario a seguirla).`},
   clue(id,key){const c=this.ensure(),m=MISSIONS[id],st=c.active[id];if(!m||!st)return false;
     if(st.clues.includes(key))return false;
     st.clues.push(key);
     const txt=m.clues[key]||key;
     if(!c.clues.includes(txt))c.clues.unshift(txt);c.clues=c.clues.slice(0,20);
-    toast(`🔎 Pista (${m.title}): ${st.clues.length}/${m.minClues}`);save();return true},
+    if(st.clues.length>=(m.minClues||1)){
+      if(c.tracked===id&&S.phone){const target=this.mapTarget(m.giver);if(target)S.phone.route=target}
+      toast(`✅ ¡Misión lista! Vuelve con ${m.giver} para resolver «${m.title}».`);
+    }else{
+      toast(`🔎 Pista (${m.title}): ${st.clues.length}/${m.minClues}`);
+    }
+    save();return true},
   ready(id){const c=this.ensure(),m=MISSIONS[id],st=c.active[id];
     if(id==='ch1_llegada'&&st&&S.rent>=S.d)this.clue('ch1_llegada','rented');
     if(id==='ch1_favor'&&st&&S.shifts>=1)this.clue('ch1_favor','shift');
@@ -370,7 +387,15 @@ const MD={
       }
     }
     if(typeof MI_CAMINO!=='undefined')MI_CAMINO.onEvent('mission_completed',{id,title:m.title,resolution:res.lb,day:S.d});
-    if(c.tracked===id){c.tracked=null;if(S.phone)delete S.phone.route}
+    if(c.tracked===id){
+      c.tracked=null;if(S.phone)delete S.phone.route;
+      const nextAct=Object.keys(c.active).find(k=>MISSIONS[k]);
+      if(nextAct&&!c.trackPaused){
+        c.tracked=nextAct;
+        const nextTarget=this.mapTarget(MISSIONS[nextAct].giver);
+        if(nextTarget&&S.phone)S.phone.route=nextTarget;
+      }
+    }
     c.decisions.unshift({d:S.d,m:m.title,r:res.lb});c.decisions=c.decisions.slice(0,15);
     toast(`✅ Misión completada: ${m.title}`);save();return res.msg},
   onEvent(ev,payload){const c=this.ensure();
@@ -557,12 +582,12 @@ function journalDlg(tab='activas'){const c=MD.ensure();
   const epTxt=c.epilogue?(epNames[c.epilogue]||c.epilogue):'';
   const typeTag=m=>m.id.startsWith('reg_')?'Regional':m.type==='main'?`Principal · Cap. ${m.chapter}`:'Secundaria';
   const body=`DIARIO NARRATIVO · CAPÍTULO ${S.ch} (Cap. 1: ${ch1Done}/${ch1Main.length} · Principales: ${mainDone}/${mainIds.length} · Total: ${doneIds.length}/${allIds.length})${epTxt?'\n🏁 '+epTxt:''}\n• Activas: ${actIds.length} · Disponibles: ${avail.length} · Contratos emergentes: ${emergent.length} · Completadas: ${doneIds.length}`;
-  const tabBar=`<div style="display:flex;gap:4px;margin-bottom:8px;flex-wrap:wrap">${[
+  const tabBar=`<div class="inv-tabs">${[
     ['activas',`📖 Activas (${actIds.length})`],
     ['disponibles',`🗺️ Disponibles (${avail.length})`],
     ['emergentes',`🚨 Emergentes (${emergent.length})`],
     ['historial',`⚖️ Historial (${doneIds.length})`]
-  ].map(([k,lb])=>`<span class="pill" style="${tab===k?'background:var(--ac);color:#0f172a;font-weight:800':''}">${lb}</span>`).join('')}</div>`;
+  ].map(([k,lb])=>`<button type="button" class="inv-tab${tab===k?' on':''}" onclick="journalDlg('${k}')">${lb}</button>`).join('')}</div>`;
   let sectionHtml='';
   if(tab==='activas'){
     sectionHtml=`<div class="card"><h4><span>📖 Misiones Activas</span><span>Cap. 1: ${ch1Done}/${ch1Main.length} · Total ${doneIds.length}/${allIds.length}</span></h4>`
@@ -582,25 +607,19 @@ function journalDlg(tab='activas'){const c=MD.ensure();
       +(c.pending.length?`<div style="margin-top:5px;color:var(--ac);font-size:11.5px"><b>Pendiente:</b> ${esc(c.pending[0])}</div>`:'')+`</div>`;
   }
   const html=(epTxt?`<div class="card" style="border-left:4px solid var(--ac)"><h4><span>🏁 Epílogo Jugable Activo</span><span>Cap. 4</span></h4><div><b>${esc(epTxt)}</b> — El mundo sigue vivo y reacciona a tu decisión.</div></div>`:'')+tabBar+sectionHtml;
-  const tabOps=[
-    ...(tab!=='activas'?[[`📖 Ver Activas (${actIds.length})`,()=>{journalDlg('activas');return ''}]]:[]),
-    ...(tab!=='disponibles'?[[`🗺️ Ver Disponibles (${avail.length})`,()=>{journalDlg('disponibles');return ''}]]:[]),
-    ...(tab!=='emergentes'?[[`🚨 Ver Emergentes (${emergent.length})`,()=>{journalDlg('emergentes');return ''}]]:[]),
-    ...(tab!=='historial'?[[`⚖️ Ver Historial (${doneIds.length})`,()=>{journalDlg('historial');return ''}]]:[])
-  ];
   const actionOps=tab==='activas'
     ?[
-      ...actIds.map(id=>[c.tracked===id?`⏹️ Dejar de seguir: ${MISSIONS[id].title}`:`🎯 Seguir en mapa y HUD: ${MISSIONS[id].title}`,()=>{if(c.tracked===id){MD.untrack();journalDlg('activas');return ''}MD.track(id);if(typeof menu!=='undefined')menu('map');return ''}])
+      ...actIds.map(id=>[c.tracked===id?`⏹️ Pausar seguimiento: ${MISSIONS[id].title}`:`🎯 Fijar en HUD y GPS: ${MISSIONS[id].title}`,()=>{if(c.tracked===id){MD.untrack();journalDlg('activas');return ''}MD.track(id);journalDlg('activas');return ''},c.tracked===id?'':'pri']),
+      ...(c.tracked&&typeof menu!=='undefined'?[['🗺️ Ver destino en el Mapa',()=>{menu('map');return ''}]]:[])
     ]
     :tab==='disponibles'
-      ?avail.slice(0,6).map(id=>[`📍 Ruta con ${MISSIONS[id].giver} (${MD.districtLabel(MISSIONS[id].district)}): ${MISSIONS[id].title}`,()=>{const target=MD.mapTarget(MISSIONS[id].giver);if(target&&S.phone)S.phone.route=target;if(typeof menu!=='undefined')menu('map');toast(`Habla con ${MISSIONS[id].giver} en ${MD.districtLabel(MISSIONS[id].district)} para iniciar «${MISSIONS[id].title}».`);return ''}])
+      ?avail.slice(0,6).map(id=>[`📍 Marcar ruta a ${MISSIONS[id].giver} (${MD.districtLabel(MISSIONS[id].district)}): ${MISSIONS[id].title}`,()=>{const target=MD.mapTarget(MISSIONS[id].giver);if(target&&S.phone)S.phone.route=target;toast(`📍 Ruta marcada hacia ${MISSIONS[id].giver} para iniciar «${MISSIONS[id].title}».`);if(typeof menu!=='undefined')menu('map');return ''}])
       :tab==='emergentes'
-        ?emergent.map(e=>[e.status==='active'?`✅ Completar contrato: ${e.title} (+$${e.pay})`:`🚨 Aceptar contrato: ${e.title} (+$${e.pay})`,()=>e.status==='active'?MD.completeEmergent(e.id):MD.acceptEmergent(e.id)])
+        ?emergent.map(e=>[e.status==='active'?`✅ Completar contrato: ${e.title} (+$${e.pay})`:`🚨 Aceptar contrato: ${e.title} (+$${e.pay})`,()=>e.status==='active'?MD.completeEmergent(e.id):MD.acceptEmergent(e.id),'pri'])
         :[];
   const o={n:'📖 Diario de Campaña · CERO-TEL',phone:1,o:()=>[
     ...actionOps,
-    ...tabOps,
-    ['👥 Ver los 10 Personajes Clave (estados y opiniones)',()=>{castDlg();return ''}],
+    ['👥 Personajes Clave (opiniones)',()=>{castDlg();return ''}],
     ['← Volver al Diario',()=>{menu('hoy');return ''}],
     ['← Pantalla de Inicio',()=>{menu('home');return ''}]
   ]};

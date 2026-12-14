@@ -35,6 +35,14 @@ function validVector(value, positive) {
       && (positive ? value[axis] > 0 && value[axis] <= 100 : Math.abs(value[axis]) <= 100));
 }
 
+function validFaceColor(value) {
+  if (typeof value !== 'string') return false;
+  if (/^(#[0-9a-f]{6}|@body(?:-dark|-light)?)$/i.test(value)) return true;
+  const rgba = /^rgba\((\d{1,3}),(\d{1,3}),(\d{1,3}),(0|1|0?\.\d+)\)$/i.exec(value);
+  return !!rgba && rgba.slice(1, 4).every(channel => Number(channel) <= 255)
+    && Number(rgba[4]) <= 1;
+}
+
 function validCharacter(value) {
   const outfits = ['casual', 'hoodie', 'guayabera', 'denim', 'sport', 'tank', 'apron', 'overalls', 'chain', 'vest', 'suit', 'press', 'hivis', 'hawaii', 'police', 'captain', 'doctor', 'dress'];
   return isRecord(value)
@@ -70,17 +78,21 @@ function validateModelData(data) {
     for (const [kind, shapes] of [['parts', model.parts], ['colliders', model.colliders]]) {
       for (const shape of shapes) {
         if (!isRecord(shape) || !hasOnlyKeys(shape, kind === 'parts'
-          ? ['id', 'name', 'position', 'size', 'faces', 'layer']
+          ? ['id', 'name', 'position', 'size', 'faces', 'layer', 'shape', 'slope', 'segments', 'tiltX']
           : ['id', 'name', 'position', 'size'])
           || typeof shape.id !== 'string' || !/^[a-z0-9_-]{1,64}$/i.test(shape.id)
           || typeof shape.name !== 'string' || shape.name.length > 60
           || !validVector(shape.position, false) || !validVector(shape.size, true)
-          || (kind === 'parts' && shape.layer !== undefined && (!Number.isInteger(shape.layer) || shape.layer < 0 || shape.layer > 10))) {
+          || (kind === 'parts' && shape.layer !== undefined && (!Number.isInteger(shape.layer) || shape.layer < 0 || shape.layer > 10))
+          || (kind === 'parts' && shape.shape !== undefined && !['wedge', 'cylinder'].includes(shape.shape))
+          || (kind === 'parts' && shape.slope !== undefined && (!Number.isFinite(shape.slope) || shape.slope < 0 || shape.slope > 1))
+          || (kind === 'parts' && shape.segments !== undefined && (!Number.isInteger(shape.segments) || shape.segments < 6 || shape.segments > 16))
+          || (kind === 'parts' && shape.tiltX !== undefined && (!Number.isFinite(shape.tiltX) || Math.abs(shape.tiltX) > Math.PI))) {
           return `Pieza o colisionador inválido en ${key}.`;
         }
         if (kind === 'parts') {
           if (!isRecord(shape.faces) || !hasOnlyKeys(shape.faces, allowedFaces)
-            || allowedFaces.some(face => typeof shape.faces[face] !== 'string' || !/^(#[0-9a-f]{6}|@body(?:-dark|-light)?)$/i.test(shape.faces[face]))) {
+            || allowedFaces.some(face => !validFaceColor(shape.faces[face]))) {
             return `Colores de caras inválidos en ${key}.`;
           }
         }

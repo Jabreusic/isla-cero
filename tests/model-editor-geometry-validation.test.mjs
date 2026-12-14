@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const files = ['js/36-model-editor-data.js', 'js/36-vehicle-models.js',
+  'js/36-detailed-object-models.js', 'js/36-phase1-object-models.js',
+  'js/36-phase2-object-models.js', 'js/36-phase3-object-models.js',
+  'js/36-phase4-object-models.js', 'js/36-phase5-object-models.js'];
+const catalog = { window: {} };
+vm.createContext(catalog);
+for (const file of files) vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), catalog);
+
+const server = fs.readFileSync(path.join(root, 'serve.mjs'), 'utf8');
+const begin = server.indexOf('function isRecord(');
+const end = server.indexOf('function jsonResponse(', begin);
+assert.ok(begin >= 0 && end > begin);
+const validation = { allowedFaces: ['front', 'back', 'left', 'right', 'top', 'bottom'] };
+vm.createContext(validation);
+vm.runInContext(server.slice(begin, end), validation);
+
+test('el editor acepta el catálogo completo con cilindros, pendientes y vidrio', () => {
+  const error = validation.validateModelData(catalog.window.ISLA_MODEL_DATA);
+  assert.equal(error, '');
+  assert.ok(Buffer.byteLength(JSON.stringify(catalog.window.ISLA_MODEL_DATA)) < 512 * 1024,
+    'el catálogo debe caber en el límite de guardado del editor');
+});
+
+test('los modelos guardados por el usuario prevalecen sobre los modelos base', () => {
+  const saved = catalog.window.ISLA_MODEL_DATA.models['furniture:laptop'];
+  saved.name = 'Personalizado';
+  vm.runInContext(fs.readFileSync(path.join(root, 'js/36-detailed-object-models.js'), 'utf8'), catalog);
+  assert.equal(catalog.window.ISLA_MODEL_DATA.models['furniture:laptop'], saved);
+  assert.equal(saved.name, 'Personalizado');
+});
