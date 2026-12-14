@@ -9,7 +9,8 @@ test('manifest.webmanifest is valid, GitHub-Pages compatible (relative paths), a
   const manifest = JSON.parse(raw);
 
   assert.equal(manifest.name, 'Isla Cero');
-  assert.equal(manifest.display, 'standalone');
+  assert.equal(manifest.display, 'fullscreen');
+  assert.deepEqual(manifest.display_override, ['fullscreen', 'standalone']);
   assert.equal(manifest.start_url, './index.html');
   assert.equal(manifest.scope, './');
   assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 2);

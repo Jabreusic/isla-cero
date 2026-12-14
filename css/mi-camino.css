@@ -316,6 +316,18 @@
   #dlg.phone #dv .mi-camino .mi-project-row{flex-direction:column}
   #dlg.phone #dv .mi-camino .mi-project-row .mi-button{width:100%}
 }
+@media (orientation: landscape) and (max-height: 540px){
+  #dlg.phone #dv .mi-camino{gap:8px}
+  #dlg.phone #dv .mi-camino .mi-hero{padding:10px 12px}
+  #dlg.phone #dv .mi-camino .mi-hero h2{font-size:18px;margin:2px 0}
+  #dlg.phone #dv .mi-camino .mi-summary{margin-top:8px;gap:6px}
+  #dlg.phone #dv .mi-camino .mi-summary>span{padding:5px 7px}
+  #dlg.phone #dv .mi-camino .mi-summary b{font-size:12px}
+  #dlg.phone #dv .mi-camino .mi-section{padding:10px 12px}
+  #dlg.phone #dv .mi-camino .mi-goals{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  #dlg.phone #dv .mi-camino .mi-goal{padding:9px}
+  #dlg.phone #dv .mi-camino .mi-fold summary{min-height:36px}
+}
 @media(prefers-reduced-motion:reduce){
   #dlg.phone #dv .mi-camino *,
   #dlg.phone #dv .mi-camino *::before,

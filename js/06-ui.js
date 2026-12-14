@@ -586,13 +586,14 @@ function showPie(o,opts,chipTxt){
   const count=pageItems.length||1;
   const W=typeof innerWidth==='number'?innerWidth:1280,H=typeof innerHeight==='number'?innerHeight:720;
   const compact=W<560;
-  const halfBtnW=compact?Math.min(86,Math.round(W*.24)):104;
-  const rx=compact?Math.min(108,Math.max(74,W*.26)):Math.min(156,Math.max(106,W*.16));
-  const ry=compact?Math.min(88,Math.max(66,H*.14)):Math.min(112,Math.max(82,H*.17));
-  const safeTop=o&&o.deepConversation?176:124;
-  const safeBottom=H-(compact?76:62);
+  const shortLandscape=!compact&&H<=540&&W>H;
+  const halfBtnW=compact?Math.min(86,Math.round(W*.24)):shortLandscape?Math.min(92,Math.round(W*.16)):104;
+  const rx=compact?Math.min(108,Math.max(74,W*.26)):shortLandscape?Math.min(176,Math.max(118,W*.21)):Math.min(156,Math.max(106,W*.16));
+  const ry=compact?Math.min(88,Math.max(66,H*.14)):shortLandscape?Math.min(84,Math.max(52,H*.22)):Math.min(112,Math.max(82,H*.17));
+  const safeTop=shortLandscape?(o&&o.deepConversation?104:58):(o&&o.deepConversation?176:124);
+  const safeBottom=H-(shortLandscape?36:compact?76:62);
   const clampedPx=clamp(px,halfBtnW+14,W-halfBtnW-14);
-  const clampedPy=clamp(py,safeTop+42,safeBottom-42);
+  const clampedPy=clamp(py,safeTop+(shortLandscape?32:42),safeBottom-(shortLandscape?32:42));
   if(pie.style&&pie.style.setProperty){pie.style.setProperty('--px',Math.round(clampedPx)+'px');pie.style.setProperty('--py',Math.round(clampedPy)+'px')}
   pageItems.forEach(([l,f,cls],idx)=>{
     const ang=-Math.PI/2+(idx/count)*Math.PI*2;
@@ -1092,8 +1093,9 @@ function gfxDlg(fromStart,returnToSettings){
   const dList=['auto','pc','movil'],dLb={auto:'Automático',pc:'PC / Monitor (Oculta joystick táctil)',movil:'Móvil / Tablet (Controles táctiles)'};
   const fpsList=[0,30,24],fpsLb={0:'Automático (hasta 60)',30:'30 FPS (Ahorro)',24:'24 FPS (Celular Viejo)'};
   const crList=['minima','reducida','normal'],crLb={minima:'Mínima (Más fluido)',reducida:'Reducida',normal:'Normal'};
-  const isFs=!!(typeof document!=='undefined'&&document.fullscreenElement);
-  const isPwaStandalone=!!(typeof window!=='undefined'&&((window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||window.navigator&&window.navigator.standalone));
+  const isFs=typeof isFullscreenActive==='function'?isFullscreenActive():!!(typeof document!=='undefined'&&(document.fullscreenElement||document.webkitFullscreenElement));
+  const autoFs=g.autoFullscreen!==false;
+  const isPwaStandalone=!!(typeof window!=='undefined'&&((window.matchMedia&&(window.matchMedia('(display-mode: fullscreen)').matches||window.matchMedia('(display-mode: standalone)').matches))||window.navigator&&window.navigator.standalone));
   const canInstallPwa=!!(typeof window!=='undefined'&&window._pwaInstallPrompt&&!isPwaStandalone);
   const estFps=typeof _avgFrameMs==='number'&&_avgFrameMs>0?Math.min(60,Math.round(1000/_avgFrameMs)):60;
   const html=`<div class="card"><h4><span>🖥️ Gráficos y Rendimiento</span><span>${SW}×${SH} · ~${estFps} FPS</span></h4><div class="kv">`
@@ -1138,7 +1140,8 @@ function gfxDlg(fromStart,returnToSettings){
       saveG(g);toast(`👥 Densidad de NPCs y objetos: ${crLb[g.crowd]}`);gfxDlg(fromStart,returnToSettings);return '';
     }],
     [`💻 Modo Pantalla: ${dLb[g.display]} (Cambiar)`,()=>{g.display=dList[(dList.indexOf(g.display)+1)%dList.length];saveG(g);toast(`💻 Modo: ${dLb[g.display]}`);gfxDlg(fromStart,returnToSettings);return ''}],
-    [isFs?'🗗 Salir de Pantalla Completa':'⛶ Activar Pantalla Completa',()=>{try{if(document.fullscreenElement)document.exitFullscreen();else if(document.documentElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen()}catch(e){}setTimeout(()=>{if(typeof rs==='function')rs()},220);gfxDlg(fromStart,returnToSettings);return ''}],
+    [isFs?'🗗 Salir de Pantalla Completa':'⛶ Activar Pantalla Completa',()=>{if(isFs){if(typeof exitGameFullscreen==='function')exitGameFullscreen();else try{document.exitFullscreen()}catch(e){}}else{if(typeof requestGameFullscreen==='function')requestGameFullscreen();else try{if(document.documentElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen({navigationUI:'hide'})}catch(e){}}setTimeout(()=>{if(typeof rs==='function')rs();gfxDlg(fromStart,returnToSettings)},240);return ''}],
+    [`📱 Pantalla Completa Auto (Móvil): ${autoFs?'Activa':'Desactivada'}`,()=>{g.autoFullscreen=!autoFs;if(typeof _userExitedFullscreen!=='undefined')_userExitedFullscreen=!g.autoFullscreen;saveG(g);if(g.autoFullscreen&&typeof requestGameFullscreen==='function')requestGameFullscreen();toast(g.autoFullscreen?'📱 Pantalla completa automática activada en móvil (oculta barras del sistema)':'📱 Pantalla completa automática desactivada');gfxDlg(fromStart,returnToSettings);return ''}],
     [`👁️ HUD en Pantalla: ${(typeof PHYS!=='undefined'&&PHYS.hudState.mode==='always')?'Siempre Visible':'Inteligente (estilo RDR2)'}`,()=>{if(typeof PHYS!=='undefined'){const nm=PHYS.setHudMode(PHYS.hudState.mode==='always'?'smart':'always');toast(nm==='smart'?'👁️ HUD Inteligente (RDR2) activado · Pulsa Alt o I para consultar':'👁️ HUD Siempre Visible activado')}gfxDlg(fromStart,returnToSettings);return ''}],
     ['🔊 Activar y Probar Sonido (Audio 3D)',()=>{S.phone.sound=1;if(typeof AUDIO!=='undefined'){AUDIO.unlock();AUDIO.setVolume('master',Math.max(0.75,AUDIO.cfg().master||0.8));AUDIO.play('mission_done');AUDIO.playNpcVoice('Doña Rosa','greet')}toast('🔊 Sonido activado y probado.');gfxDlg(fromStart,returnToSettings);return ''}],
     ['← Volver a Ajustes',()=>{if(fromStart){if(returnToSettings)startSettings();else startScreen()}else appAjustes();return ''}]

@@ -1,7 +1,53 @@
 // ISLA CERO — 07: Suelo Mode 7, Cartoon 3D, conducción, física, accidentes, vida NPC, policía y clima
 // ---------- Render: suelo Mode 7 (4 distritos + ciudad perimetral + costa este) ----------
 const cv=$('cv'),ctx=cv.getContext('2d',{alpha:false});let SW=320,SH=560,hy=150,F=288,CH=8,D=9,gc=document.createElement('canvas'),gx=gc.getContext('2d',{alpha:false,willReadFrequently:true}),img,u32;var _groundDirty=true;
-function getGfxCfg(){const base={quality:'media',display:'auto',fpsCap:0,lowFx:false,crowd:'normal'};try{const r=localStorage.getItem('islacero_gfx');if(r)return Object.assign(base,JSON.parse(r))}catch(e){}return base}
+function getGfxCfg(){const base={quality:'media',display:'auto',fpsCap:0,lowFx:false,crowd:'normal',autoFullscreen:true};try{const r=localStorage.getItem('islacero_gfx');if(r)return Object.assign(base,JSON.parse(r))}catch(e){}return base}
+var _userExitedFullscreen=false,_wasFullscreenActive=false;
+function isFullscreenActive(){return !!(typeof document!=='undefined'&&(document.fullscreenElement||document.webkitFullscreenElement))}
+function isTouchMobileDevice(cfgOverride){
+  const g=cfgOverride||getGfxCfg();
+  if(g.display==='pc')return false;
+  if(g.display==='movil')return true;
+  if(typeof window==='undefined')return false;
+  const coarse=!!(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches);
+  const touch=('ontouchstart' in window)||(typeof navigator!=='undefined'&&navigator.maxTouchPoints>0);
+  return coarse||touch;
+}
+function requestGameFullscreen(){
+  if(typeof document==='undefined')return Promise.resolve(false);
+  if(isFullscreenActive())return Promise.resolve(true);
+  const el=document.documentElement;
+  if(!el)return Promise.resolve(false);
+  try{
+    if(el.requestFullscreen){
+      _userExitedFullscreen=false;
+      let p;
+      try{p=el.requestFullscreen({navigationUI:'hide'})}catch(e){p=el.requestFullscreen()}
+      if(p&&typeof p.then==='function')return p.then(()=>true).catch(()=>false);
+      return Promise.resolve(true);
+    }
+    if(el.webkitRequestFullscreen){_userExitedFullscreen=false;el.webkitRequestFullscreen();return Promise.resolve(true)}
+  }catch(e){}
+  return Promise.resolve(false);
+}
+function exitGameFullscreen(){
+  if(typeof document==='undefined')return Promise.resolve(false);
+  _userExitedFullscreen=true;
+  try{
+    if(document.fullscreenElement&&document.exitFullscreen)return document.exitFullscreen().then(()=>true).catch(()=>false);
+    if(document.webkitFullscreenElement&&document.webkitExitFullscreen){document.webkitExitFullscreen();return Promise.resolve(true)}
+  }catch(e){}
+  return Promise.resolve(false);
+}
+function tryAutoFullscreenOnGesture(){
+  const g=getGfxCfg();
+  if(g.autoFullscreen===false||_userExitedFullscreen)return false;
+  if(!isTouchMobileDevice(g))return false;
+  if(isFullscreenActive())return true;
+  if(typeof window!=='undefined'&&window.matchMedia&&window.matchMedia('(display-mode: fullscreen)').matches)return true;
+  requestGameFullscreen();
+  return true;
+}
 function getPerfProfile(cfgOverride){
   const g=cfgOverride||getGfxCfg(),q=g.quality||'media',ultraLow=q==='ultrabaja',low=ultraLow||q==='baja';
   const lowFx=!!(g.lowFx||low),crowd=g.crowd||(ultraLow?'minima':low?'reducida':'normal');
@@ -17,7 +63,7 @@ function getPerfProfile(cfgOverride){
     groundDirtyEps:ultraLow?.035:low?.018:.006
   };
 }
-function rs(){const g=getGfxCfg(),perf=getPerfProfile(g),sc={ultrabaja:.62,baja:.8,media:1,alta:1.45,ultra:1.85}[g.quality]||1;const vw=(typeof visualViewport!=='undefined'&&visualViewport&&visualViewport.width)||innerWidth,vh=(typeof visualViewport!=='undefined'&&visualViewport&&visualViewport.height)||innerHeight,ar=vw/Math.max(1,vh);const pc=(g.display==='pc')||(g.display==='auto'&&vw>=960&&ar>=1.25&&(!window.matchMedia||window.matchMedia('(pointer:fine)').matches));if(document.body&&document.body.classList){document.body.classList.toggle('pc-mode',pc);document.body.classList.toggle('perf-low',perf.lowFx);document.body.classList.toggle('perf-ultralow',perf.ultraLow)}const minW=perf.ultraLow?200:perf.low?256:320,minH=perf.ultraLow?150:perf.low?192:240;if(ar>=1||pc){SH=Math.round((pc?360:300)*sc);SW=clamp(Math.round(SH*ar),minW,Math.round(1200*sc));hy=Math.round(SH*.23);F=Math.round(SH*.95)}else{SW=Math.round(320*sc);SH=clamp(Math.round(SW/ar),minH,Math.round(720*sc));hy=Math.round(SH*.27);F=Math.min(SW,SH)*.9}const isCoarseMobile=g.display==='movil'||(!pc&&typeof window!=='undefined'&&window.matchMedia&&window.matchMedia('(pointer:coarse)').matches);const pixelCaps=isCoarseMobile?{ultrabaja:42000,baja:78000,media:185000,alta:340000,ultra:560000}:{ultrabaja:56000,baja:110000,media:280000,alta:560000,ultra:880000},pixelCap=pixelCaps[g.quality]||(isCoarseMobile?185000:280000),pixels=SW*SH;if(pixels>pixelCap){const k=Math.sqrt(pixelCap/pixels);SW=Math.max(minW,Math.round(SW*k));SH=Math.max(minH,Math.round(SH*k));if(ar>=1||pc){hy=Math.round(SH*.23);F=Math.round(SH*.95)}else{hy=Math.round(SH*.27);F=Math.min(SW,SH)*.9}}cv.width=SW;cv.height=SH;gc.width=SW;gc.height=SH-hy;img=gx.createImageData(SW,SH-hy);u32=new Uint32Array(img.data.buffer);if(typeof _groundDirty!=='undefined')_groundDirty=true;if(typeof syncPerfRuntime==='function')syncPerfRuntime()}addEventListener('resize',rs);addEventListener('orientationchange',()=>{rs();setTimeout(rs,180)});if(typeof visualViewport!=='undefined'&&visualViewport)visualViewport.addEventListener('resize',rs);rs();
+function rs(){const g=getGfxCfg(),perf=getPerfProfile(g),sc={ultrabaja:.62,baja:.8,media:1,alta:1.45,ultra:1.85}[g.quality]||1;const vw=(typeof visualViewport!=='undefined'&&visualViewport&&visualViewport.width)||innerWidth,vh=(typeof visualViewport!=='undefined'&&visualViewport&&visualViewport.height)||innerHeight,ar=vw/Math.max(1,vh);const pc=(g.display==='pc')||(g.display==='auto'&&vw>=960&&ar>=1.25&&(!window.matchMedia||window.matchMedia('(pointer:fine)').matches));if(document.body&&document.body.classList){document.body.classList.toggle('pc-mode',pc);document.body.classList.toggle('perf-low',perf.lowFx);document.body.classList.toggle('perf-ultralow',perf.ultraLow);document.body.classList.toggle('mobile-landscape',!pc&&vw>vh&&vh<=540);document.body.classList.toggle('is-fullscreen',isFullscreenActive())}const minW=perf.ultraLow?200:perf.low?256:320,minH=perf.ultraLow?150:perf.low?192:240;if(ar>=1||pc){SH=Math.round((pc?360:300)*sc);SW=clamp(Math.round(SH*ar),minW,Math.round(1200*sc));hy=Math.round(SH*.23);F=Math.round(SH*.95)}else{SW=Math.round(320*sc);SH=clamp(Math.round(SW/ar),minH,Math.round(720*sc));hy=Math.round(SH*.27);F=Math.min(SW,SH)*.9}const isCoarseMobile=g.display==='movil'||(!pc&&typeof window!=='undefined'&&window.matchMedia&&window.matchMedia('(pointer:coarse)').matches);const pixelCaps=isCoarseMobile?{ultrabaja:42000,baja:78000,media:185000,alta:340000,ultra:560000}:{ultrabaja:56000,baja:110000,media:280000,alta:560000,ultra:880000},pixelCap=pixelCaps[g.quality]||(isCoarseMobile?185000:280000),pixels=SW*SH;if(pixels>pixelCap){const k=Math.sqrt(pixelCap/pixels);SW=Math.max(minW,Math.round(SW*k));SH=Math.max(minH,Math.round(SH*k));if(ar>=1||pc){hy=Math.round(SH*.23);F=Math.round(SH*.95)}else{hy=Math.round(SH*.27);F=Math.min(SW,SH)*.9}}cv.width=SW;cv.height=SH;gc.width=SW;gc.height=SH-hy;img=gx.createImageData(SW,SH-hy);u32=new Uint32Array(img.data.buffer);if(typeof _groundDirty!=='undefined')_groundDirty=true;if(typeof syncPerfRuntime==='function')syncPerfRuntime()}addEventListener('resize',rs);addEventListener('orientationchange',()=>{rs();setTimeout(rs,180)});if(typeof visualViewport!=='undefined'&&visualViewport)visualViewport.addEventListener('resize',rs);if(typeof document!=='undefined'&&document.addEventListener){const onFsChange=()=>{const active=isFullscreenActive();if(_wasFullscreenActive&&!active)_userExitedFullscreen=true;_wasFullscreenActive=active;rs();setTimeout(rs,160)};document.addEventListener('fullscreenchange',onFsChange);document.addEventListener('webkitfullscreenchange',onFsChange);const onGesture=()=>{tryAutoFullscreenOnGesture()};document.addEventListener('pointerdown',onGesture,{capture:true,passive:true});document.addEventListener('touchend',onGesture,{capture:true,passive:true});document.addEventListener('click',onGesture,{capture:true,passive:true})}rs();
 const TS=2048,WX0=-160,WZ0=-220,WSIZE=384,PPU=TS/WSIZE,tc=document.createElement('canvas');tc.width=tc.height=TS;const tg=tc.getContext('2d',{alpha:false,willReadFrequently:true}),X=v=>(v-WX0)*PPU,Z=v=>(v-WZ0)*PPU,rr=(x,z,w,h)=>tg.fillRect(X(x),Z(z),w*PPU,h*PPU);
 // Base geográfica expandida de Isla Cero (Núcleo + Regiones Oeste, Norte, Sur y Costa Este)
 tg.fillStyle='#5c7a49';tg.fillRect(0,0,TS,TS);
