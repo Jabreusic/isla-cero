@@ -183,6 +183,7 @@ test('Escuelita connects directly to the normal game school (Instituto Tecnico C
     y: 80,
     bank: 0,
     banks: { cero: 0, coop: 0 },
+    met: {},
     phone: { route: '' },
     edu: { lvl: 0, basic: 0, prog: 0, courses: {}, enrollments: {}, certs: {}, theory: {}, workExp: {}, instRep: { instituto: 65 }, transcript: [], dropped: [], classmates: [], events: [], laborRep: 0 }
   };

@@ -1,6 +1,6 @@
 // ISLA CERO — 07: Suelo Mode 7, Cartoon 3D, conducción, física, accidentes, vida NPC, policía y clima
 // ---------- Render: suelo Mode 7 (4 distritos + ciudad perimetral + costa este) ----------
-const cv=$('cv'),ctx=cv.getContext('2d',{alpha:false});let SW=320,SH=560,hy=150,F=288,CH=8,D=9,gc=document.createElement('canvas'),gx=gc.getContext('2d',{alpha:false,willReadFrequently:true}),img,u32;
+const cv=$('cv'),ctx=cv.getContext('2d',{alpha:false});let SW=320,SH=560,hy=150,F=288,CH=8,D=9,gc=document.createElement('canvas'),gx=gc.getContext('2d',{alpha:false,willReadFrequently:true}),img,u32;var _groundDirty=true;
 function getGfxCfg(){const base={quality:'media',display:'auto',fpsCap:0,lowFx:false,crowd:'normal'};try{const r=localStorage.getItem('islacero_gfx');if(r)return Object.assign(base,JSON.parse(r))}catch(e){}return base}
 function getPerfProfile(cfgOverride){
   const g=cfgOverride||getGfxCfg(),q=g.quality||'media',ultraLow=q==='ultrabaja',low=ultraLow||q==='baja';
@@ -210,7 +210,7 @@ ALY.forEach(a=>{tg.fillStyle='#5f594f';rr(a[0],a[1],a[2]-a[0],a[3]-a[1]);tg.fill
 for(let i=0;i<45;i++){tg.fillStyle='rgba(70,100,130,.4)';tg.beginPath();tg.ellipse(X(-34+Math.random()*68),Z(-34+Math.random()*68),5+Math.random()*8,3+Math.random()*4,0,0,7);tg.fill()}
 for(let i=0;i<500;i++){tg.fillStyle=['#e63946','#fff','#2a9d8f','#ffd166','#222'][i%5];tg.fillRect(X(-34+Math.random()*68),Z(-34+Math.random()*68),2,2)}
 const TG_BASE_IMAGE=tg.getImageData(0,0,TS,TS);let TD=new Uint32Array(TG_BASE_IMAGE.data.buffer);const SEA=0xffa37d2b,CITY=0xff756e6c;
-let _groundDirty=true,_gCx=NaN,_gCz=NaN,_gCh=NaN,_gW=0,_gH=0;
+let _gCx=NaN,_gCz=NaN,_gCh=NaN,_gW=0,_gH=0;
 function rebakeGround(){TD=new Uint32Array(tg.getImageData(0,0,TS,TS).data.buffer);_groundDirty=true}
 function restoreWorldGround(){tg.putImageData(TG_BASE_IMAGE,0,0);for(const b of B)if(!baseGroundBuildings.has(b))paintBldToGround(b);rebakeGround()}
 const nc=document.createElement('canvas');nc.width=nc.height=64;{const g=nc.getContext('2d');for(let i=0;i<500;i++){g.fillStyle=Math.random()<.5?'#000':'#fff';g.fillRect(Math.random()*64,Math.random()*64,1,1)}}const grain=ctx.createPattern(nc,'repeat');

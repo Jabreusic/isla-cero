@@ -89,3 +89,50 @@ test('getPerfProfile enables 2x2 ground stepping when baja + lowFx are combined'
   assert.equal(p.npcDrawDist, 42);
   assert.equal(p.hudInterval, 160);
 });
+
+test('07-render.js startup rs() executes without TDZ ReferenceError on _groundDirty', () => {
+  const make2dCtx = () => ({
+    fillStyle: '',
+    strokeStyle: '',
+    lineWidth: 1,
+    fillRect: () => {},
+    strokeRect: () => {},
+    beginPath: () => {},
+    moveTo: () => {},
+    lineTo: () => {},
+    arc: () => {},
+    ellipse: () => {},
+    bezierCurveTo: () => {},
+    fill: () => {},
+    stroke: () => {},
+    save: () => {},
+    restore: () => {},
+    createImageData: (w, h) => ({ data: new Uint8ClampedArray(Math.max(1, w * h * 4)) }),
+    getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(Math.max(1, w * h * 4)) }),
+    putImageData: () => {},
+    createPattern: () => ({})
+  });
+  const makeCanvas = () => ({ width: 320, height: 240, getContext: () => make2dCtx() });
+  const bootEnd = renderSource.indexOf('const lerpc=');
+  assert.notEqual(bootEnd, -1);
+  const bootSlice = renderSource.slice(0, bootEnd);
+  const ctx = createContext({
+    $: () => makeCanvas(),
+    B: [],
+    ICS: [],
+    PK: [],
+    ALY: [],
+    clamp: (v, a, b) => Math.max(a, Math.min(b, v)),
+    innerWidth: 360,
+    innerHeight: 640,
+    addEventListener: () => {},
+    localStorage: { getItem: () => JSON.stringify({ quality: 'ultrabaja', display: 'movil', fpsCap: 24, lowFx: true, crowd: 'minima' }) },
+    document: {
+      createElement: () => makeCanvas(),
+      body: { classList: { toggle: () => {} } }
+    },
+    window: { matchMedia: () => ({ matches: true }) }
+  });
+  assert.doesNotThrow(() => runInContext(bootSlice, ctx));
+  assert.equal(ctx._groundDirty, true);
+});

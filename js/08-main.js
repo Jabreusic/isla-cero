@@ -1349,7 +1349,7 @@ const _hudTextCache={};
 function setHudText(el,key,val){if(el&&_hudTextCache[key]!==val){_hudTextCache[key]=val;el.textContent=val}}
 var _perfProf=typeof getPerfProfile==='function'?getPerfProfile():{low:false,lowFx:false,ultraLow:false,frameMs:0,hudInterval:90,simSkip:1};
 var _perfLow=!!_perfProf.low;
-let _avgFrameMs=16.7,_simTickIdx=0,_amAccDt=0;
+var _avgFrameMs=16.7;let _simTickIdx=0,_amAccDt=0;
 let last=performance.now(),lastDraw=last,lastHudUpdate=0,drawFrameMs=_perfProf.frameMs||(_perfLow?1000/30:0);
 function syncPerfRuntime(){
   _perfProf=typeof getPerfProfile==='function'?getPerfProfile():_perfProf;
