@@ -362,4 +362,28 @@
     part('pipe',0,1.78,-1.3,5.7,.11,.11,'#64748b','#475569','#94a3b8',{layer:3}),
     part('hazard-panel',0,1.65,2.83,.82,.72,.05,'#ef4444','#991b1b','#f87171',{layer:3})
   ]);
+
+  // Puestos callejeros abiertos: carrito móvil y plancha fija, sin paredes de edificio.
+  add('street-food-cart', 3.8, 2.8, 2.4, [
+    part('cart-body',0,.88,0,2.9,.9,1.38,'@body','@body-dark','@body-light'),
+    part('service-counter',0,1.36,1.0,3.25,.16,.48,'#d6a46c','#92400e','#f5d0a4',{layer:2}),
+    part('glass-case',0,1.68,.69,1.85,.55,.42,'#bae6fd','#64748b','#e0f2fe',{layer:3}),
+    ...[-1.2,1.2].map((x,i)=>part(`wheel-${i}`,x,.37,0,.62,.62,.22,'#1f2937','#0f172a','#64748b',{shape:'cylinder',segments:10,layer:2})),
+    ...[-1.48,1.48].map((x,i)=>part(`awning-post-${i}`,x,1.94,.65,.09,1.45,.09,'#f8fafc','#cbd5e1','#ffffff',{layer:2})),
+    part('striped-awning',0,2.64,.38,3.55,.22,2.06,'@body','#f8fafc','@body-light',{shape:'wedge',slope:.22,layer:3}),
+    part('awning-edge',0,2.45,1.39,3.55,.24,.12,'#fef3c7','#eab308','#fff7ed',{layer:4}),
+    part('handle',-1.72,1.08,-.28,.14,.15,1.0,'#475569','#334155','#94a3b8',{layer:2})
+  ]);
+  add('street-food-grill', 3.8, 2.8, 2.4, [
+    part('floor-mat',0,.06,0,3.45,.12,2.16,'#78716c','#57534e','#a8a29e'),
+    ...[-1.48,1.48].flatMap((x,i)=>[-.8,.8].map((z,j)=>
+      part(`canopy-post-${i}-${j}`,x,1.42,z,.1,2.65,.1,'#475569','#334155','#94a3b8',{layer:1}))),
+    part('canopy',0,2.65,0,3.68,.24,2.3,'@body','@body-dark','@body-light',{shape:'wedge',slope:.2,layer:2}),
+    part('front-valance',0,2.45,1.13,3.68,.3,.09,'@body-dark','@body-dark','@body-light',{layer:3}),
+    part('service-counter',0,1.05,.9,3.15,.25,.48,'#b45309','#78350f','#fbbf24',{layer:2}),
+    part('griddle-base',-.6,.83,-.3,1.45,.82,.96,'#334155','#1e293b','#64748b',{layer:2}),
+    part('griddle-top',-.6,1.29,-.3,1.62,.12,1.12,'#1f2937','#0f172a','#475569',{layer:3}),
+    part('food-tray',.85,1.19,.77,.85,.1,.58,'#f59e0b','#b45309','#fbbf24',{layer:3}),
+    part('gas-bottle',1.05,.48,-.42,.52,.82,.52,'#ef4444','#991b1b','#f87171',{shape:'cylinder',segments:10,layer:2})
+  ]);
 })(window.ISLA_MODEL_DATA.models);

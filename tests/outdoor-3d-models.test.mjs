@@ -21,7 +21,7 @@ const scope = {
   }
 };
 vm.createContext(scope);
-for (const file of ['js/36-model-editor-data.js', 'js/36-outdoor-models.js', 'js/37-model-editor-runtime.js']) {
+for (const file of ['js/36-model-editor-data.js', 'js/36-outdoor-models.js', 'js/36-building-models.js', 'js/37-model-editor-runtime.js']) {
   vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), scope);
 }
 
@@ -60,5 +60,18 @@ test('UBOX, los 15 props callejeros (0-14) y los 4 hitos exteriores se proyectan
       assert.ok(drawn.every(face => face.slice(0, 4).every(pt => pt.every(Number.isFinite))));
       assert.ok(drawn.every(face => typeof face[4] === 'string' && !face[4].startsWith('@')));
     }
+  }
+});
+
+test('carrito y plancha callejera proyectan geometrías distintas sin muros de local', () => {
+  for(const [key,feature] of [['building:street-food-cart','wheel-0'],['building:street-food-grill','griddle-top']]){
+    const model=scope.window.ISLA_MODEL_DATA.models[key];
+    assert.ok(model);
+    assert.ok(model.parts.some(part=>part.id===feature));
+    assert.equal(model.parts.some(part=>part.id==='walls'),false);
+    drawn.length=0;
+    assert.equal(scope.window.ISLA_MODEL_RENDER(key,{x:0,z:0},model.bounds,{ax:'z',dir:1},'#f97316'),true);
+    assert.ok(drawn.length>0);
+    assert.ok(drawn.every(face=>face.slice(0,4).every(point=>point.every(Number.isFinite))));
   }
 });

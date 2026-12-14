@@ -1,14 +1,14 @@
 // ISLA CERO — 42: PUESTOS DE COMIDA NOCTURNOS Y TURNOS ROTATIVOS
 const NPC_STREET_FOOD_STALLS=[
-  {id:'puesto_empanadas',n:'Puesto Las Empanadas',district:'barrio',productId:'empanada',cost:1.5,x:7.5,z:28,color:'#f97316',counterName:'Mostrador de Empanadas'},
-  {id:'puesto_hotdogs',n:'Puesto Hot Dogs',district:'barrio',productId:'hotdog',cost:2,x:7.5,z:33,color:'#eab308',counterName:'Mostrador de Hot Dogs'},
-  {id:'puesto_chimi',n:'Puesto El Chimi',district:'barrio',productId:'chimi',cost:3,x:7.5,z:38,color:'#dc2626',counterName:'Mostrador de Chimi'},
-  {id:'puesto_cafe_centro',n:'Puesto Café Nocturno Central',district:'ciudad',productId:'empanada',cost:2.5,x:6.5,z:-56,color:'#0284c7',counterName:'Mostrador Nocturno Central'},
-  {id:'puesto_frituras_puerto',n:'Puesto Frituras del Muelle',district:'puerto',productId:'chimi',cost:2.5,x:56,z:-20,color:'#b45309',counterName:'Mostrador de Frituras'},
-  {id:'puesto_yaniqueques_playa',n:'Puesto Yaniqueques del Malecón',district:'playa',productId:'empanada',cost:3,x:68,z:-56,color:'#06b6d4',counterName:'Mostrador del Malecón'},
-  {id:'puesto_empanadas_lomas',n:'Puesto Empanadas de Lomas',district:'lomas_oeste',productId:'empanada',cost:2,x:-64,z:6,color:'#16a34a',counterName:'Mostrador Lomas'},
-  {id:'puesto_chimi_ensanche',n:'Puesto Chimi El Ensanche',district:'ensanche_sur',productId:'chimi',cost:2.5,x:-6,z:76,color:'#e11d48',counterName:'Mostrador El Ensanche'},
-  {id:'puesto_pescado_bahia',n:'Puesto Fritura Bahía Esmeralda',district:'bahia_norte',productId:'hotdog',cost:3,x:56,z:-146,color:'#0891b2',counterName:'Mostrador Bahía'}
+  {id:'puesto_empanadas',n:'Puesto Las Empanadas',district:'barrio',productId:'empanada',variant:'cart',cost:1.5,x:7.5,z:28,color:'#f97316',counterName:'Mostrador de Empanadas'},
+  {id:'puesto_hotdogs',n:'Puesto Hot Dogs',district:'barrio',productId:'hotdog',variant:'cart',cost:2,x:7.5,z:33,color:'#eab308',counterName:'Mostrador de Hot Dogs'},
+  {id:'puesto_chimi',n:'Puesto El Chimi',district:'barrio',productId:'chimi',variant:'grill',cost:3,x:7.5,z:38,color:'#dc2626',counterName:'Mostrador de Chimi'},
+  {id:'puesto_cafe_centro',n:'Puesto Café Nocturno Central',district:'ciudad',productId:'empanada',variant:'cart',cost:2.5,x:6.5,z:-56,color:'#0284c7',counterName:'Mostrador Nocturno Central'},
+  {id:'puesto_frituras_puerto',n:'Puesto Frituras del Muelle',district:'puerto',productId:'chimi',variant:'grill',cost:2.5,x:56,z:-20,color:'#b45309',counterName:'Mostrador de Frituras'},
+  {id:'puesto_yaniqueques_playa',n:'Puesto Yaniqueques del Malecón',district:'playa',productId:'empanada',variant:'cart',cost:3,x:68,z:-56,color:'#06b6d4',counterName:'Mostrador del Malecón'},
+  {id:'puesto_empanadas_lomas',n:'Puesto Empanadas de Lomas',district:'lomas_oeste',productId:'empanada',variant:'cart',cost:2,x:-56,z:8,color:'#16a34a',counterName:'Mostrador Lomas'},
+  {id:'puesto_chimi_ensanche',n:'Puesto Chimi El Ensanche',district:'ensanche_sur',productId:'chimi',variant:'grill',cost:2.5,x:-6,z:76,color:'#e11d48',counterName:'Mostrador El Ensanche'},
+  {id:'puesto_pescado_bahia',n:'Puesto Fritura Bahía Esmeralda',district:'bahia_norte',productId:'hotdog',variant:'grill',cost:3,x:50,z:-138,color:'#0891b2',counterName:'Mostrador Bahía'}
 ];
 
 const NPC_STREET_FOOD={
@@ -17,14 +17,16 @@ const NPC_STREET_FOOD={
   ensure(){
     if(this._ready)return;
     NPC_STREET_FOOD_STALLS.forEach(stall=>{
-      let building=B.find(item=>item.int&&item.int.id===stall.id);
+      let building=B.find(item=>item.streetFoodId===stall.id);
       if(!building){
         if(typeof bld!=='function')throw new Error(`NPC_STREET_FOOD: no se pudo construir ${stall.n}.`);
         building=bld(stall.x,stall.z,3.8,2.4,2.8,stall.color,stall.n,
           `${stall.n}: ${ITEMS[stall.productId].n}. Abierto de 18:00 a 02:00 únicamente con vendedor de turno.`,
-          null,{id:stall.id,fl:'tile',wc:'#fef3c7',category:'comercial',dw:1.8,entrySide:'west',st:[]},stall.district||'barrio');
+          null,{id:stall.id,openAir:1,fl:'tile',wc:'#fef3c7',category:'comercial',dw:1.8,entrySide:'west',st:[]},stall.district||'barrio');
       }
       if(!building.int||building.int.id!==stall.id)throw new Error(`NPC_STREET_FOOD: edificio inválido para ${stall.id}.`);
+      building.streetFoodId=stall.id;
+      building.streetFoodVariant=stall.variant;
       building.int.st=building.int.st||[];
       let counter=building.int.st.find(item=>item&&item.k==='counter');
       if(!counter){

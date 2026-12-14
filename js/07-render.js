@@ -2264,6 +2264,8 @@ function proceduralSideDoor(b){
 }
 function resolveBuildingModelKey(b){
   const n=String(b.n||''),id=String(b.int&&b.int.id||'');
+  if(b.streetFoodVariant==='cart')return 'street-food-cart';
+  if(b.streetFoodVariant==='grill')return 'street-food-grill';
   if(b.int&&b.int.openAir){
     if(b.int.isGasPlant||/^glp/.test(id))return 'gas-plant';
     if(/^gas/.test(id)||/bomba|estaci[oó]n.*gas/i.test(n))return 'fuel-station';

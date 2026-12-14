@@ -328,7 +328,7 @@ var WORLD_EXP={
       const [ox,oz]=offsets[st.buildings]||[14+st.buildings*11,12];
       const res=WSD.requestBuild({
         name:names[cat],category:cat,district:d.id,x:d.ref.x+ox,z:d.ref.z+oz,
-        w:7,d:5.5,h:4.2,autoRelocate:true
+        w:4,d:4,h:4.2,autoRelocate:true
       });
       if(res.ok){
         st.buildings++;

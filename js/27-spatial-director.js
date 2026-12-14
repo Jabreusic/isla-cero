@@ -306,6 +306,27 @@ const WSD={
   },
 
   // --- FASE 3: Generación de cuadrícula de parcelas urbanas por distrito ---
+  barrioBuildableBounds(box){
+    // Conservar el ID de la parcela original y rescatar solo celdas completas de 2 m.
+    // Así una franja de calle, acera o parque no inutiliza toda la manzana.
+    const obstacles=[...this.roadNetwork(),...this.sidewalks(),...this.PROTECTED];
+    let best=null;
+    for(let x0=box.x0;x0<=box.x1-4;x0+=2){
+      for(let x1=x0+4;x1<=box.x1;x1+=2){
+        for(let z0=box.z0;z0<=box.z1-4;z0+=2){
+          for(let z1=z0+4;z1<=box.z1;z1+=2){
+            const candidate={x0,x1,z0,z1};
+            const area=(x1-x0)*(z1-z0);
+            if(best&&area<=best.area)continue;
+            if(obstacles.some(obstacle=>this.boxesOverlap(candidate,obstacle,0)))continue;
+            best={bounds:candidate,area};
+          }
+        }
+      }
+    }
+    return best&&best.bounds;
+  },
+
   buildParcelGrid(){
     this.parcels={};
     const step=10;
@@ -319,15 +340,21 @@ const WSD={
           const hitSidewalk=this.sidewalks().some(s=>this.boxesOverlap(box,s,0));
           const hitProt=this.PROTECTED.find(pr=>this.boxesOverlap(box,pr,-0.2));
           const pid=`${d.id}_p${String(idx++).padStart(3,'0')}`;
+          const usable=d.id==='barrio'&&(hitRoad||hitSidewalk||hitProt)
+            ?this.barrioBuildableBounds(box):null;
+          const parcelBox=usable||box;
+          const restricted=!usable&&!!(hitRoad||hitSidewalk||hitProt);
           this.parcels[pid]={
             id:pid,
             district:d.id,
-            x,z,w:step,d:step,area:step*step,
-            bounds:box,
-            terrain:hitRoad?'vial':hitSidewalk?'acera':hitProt?hitProt.cat:'urbano',
-            zoning:hitRoad||hitSidewalk?'infraestructura':hitProt?'recreativa':d.zoningDefault,
-            status:hitRoad||hitSidewalk||hitProt?'protegida':'disponible',
-            restricted:!!(hitRoad||hitSidewalk||hitProt),generatedGrid:true,
+            x:(parcelBox.x0+parcelBox.x1)/2,z:(parcelBox.z0+parcelBox.z1)/2,
+            w:parcelBox.x1-parcelBox.x0,d:parcelBox.z1-parcelBox.z0,
+            area:(parcelBox.x1-parcelBox.x0)*(parcelBox.z1-parcelBox.z0),
+            bounds:parcelBox,
+            terrain:restricted?(hitRoad?'vial':hitSidewalk?'acera':hitProt.cat):'urbano',
+            zoning:restricted?(hitRoad||hitSidewalk?'infraestructura':'recreativa'):d.zoningDefault,
+            status:restricted?'protegida':'disponible',
+            restricted,generatedGrid:true,
             buildingId:''
           };
         }

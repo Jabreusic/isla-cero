@@ -64,6 +64,68 @@ test('el sistema procedural fue retirado limpiamente de index.html', () => {
   assert.equal(html.includes('52-procedural-world.js'), false);
 });
 
+test('ningún edificio inicial ocupa una calzada regional o urbana', () => {
+  const { ctx } = createFullWorldContext();
+  const conflicts = vm.runInContext(`(() => {
+    WORLD_EXP.ensure();
+    const roads = WSD.roadNetwork();
+    return B.flatMap(building => {
+      const box = {x0:building.x-building.w/2,x1:building.x+building.w/2,z0:building.z-building.d/2,z1:building.z+building.d/2};
+      return roads.filter(road =>
+        Math.min(box.x1,road.x1)-Math.max(box.x0,road.x0)>0.01 &&
+        Math.min(box.z1,road.z1)-Math.max(box.z0,road.z0)>0.01
+      ).map(road => ({building:building.n,road:road.name}));
+    });
+  })()`, ctx);
+  assert.equal(conflicts.length, 0, JSON.stringify(conflicts));
+});
+
+test('el crecimiento urbano genera edificios fuera de las calzadas', () => {
+  const { ctx } = createFullWorldContext();
+  const result = vm.runInContext(`(() => {
+    WORLD_EXP.ensure();
+    const before = B.length;
+    const growth = WORLD_EXP.urbanGrowthTick();
+    const roads = WSD.roadNetwork();
+    const conflicts = B.slice(before).flatMap(building => {
+      const box = {x0:building.x-building.w/2,x1:building.x+building.w/2,z0:building.z-building.d/2,z1:building.z+building.d/2};
+      return roads.filter(road =>
+        Math.min(box.x1,road.x1)-Math.max(box.x0,road.x0)>0.01 &&
+        Math.min(box.z1,road.z1)-Math.max(box.z0,road.z0)>0.01
+      ).map(road => ({building:building.n,road:road.name}));
+    });
+    return {growth,conflicts};
+  })()`, ctx);
+  assert.ok(result.growth.built > 0, JSON.stringify(result.growth));
+  assert.equal(result.conflicts.length, 0, JSON.stringify(result.conflicts));
+});
+
+test('los puestos callejeros usan dos modelos propios y estructuras independientes', () => {
+  const { ctx } = createFullWorldContext();
+  const report = vm.runInContext(`(() => {
+    NPC_STREET_FOOD.ensure();
+    return NPC_STREET_FOOD_STALLS.map(stall => {
+      const matches=B.filter(building=>building.streetFoodId===stall.id);
+      const building=matches[0];
+      const key=building&&resolveBuildingModelKey(building);
+      return {id:stall.id,variant:stall.variant,count:matches.length,
+        model:key,hasModel:!!window.ISLA_MODEL_DATA.models['building:'+key],
+        openAir:!!(building&&building.openAir),hasWalls:!!(building&&building._wallCollisionRects&&building._wallCollisionRects.length),
+        ownCounter:!!(building&&stall.counter&&stall.counter.b===building)};
+    });
+  })()`, ctx);
+  assert.equal(report.length, 9);
+  assert.deepEqual([...new Set(report.map(item=>item.variant))].sort(), ['cart','grill']);
+  for(const item of report){
+    assert.equal(item.count,1,item.id);
+    assert.equal(item.model,`street-food-${item.variant}`,item.id);
+    assert.equal(item.hasModel,true,item.id);
+    assert.equal(item.openAir,true,item.id);
+    assert.equal(item.hasWalls,false,item.id);
+    assert.equal(item.ownCounter,true,item.id);
+  }
+});
+
 test('los 10 distritos artesanales tienen edificios entrables con paredes opacas, NPCs, paradas y lotes dinámicos', () => {
   const { ctx } = createFullWorldContext();
   const report = vm.runInContext(`
@@ -105,9 +167,9 @@ test('los 10 distritos artesanales tienen edificios entrables con paredes opacas
         }
       }
     }
-    ({ total: audits.length, failedCount: failed.length, withoutMounted });
+    ({ total: audits.length, failedCount: failed.length, failed, withoutMounted });
   `, ctx);
-  assert.equal(interiorAudit.failedCount, 0, 'todos los edificios deben pasar INTERIOR.auditAllBuildings() con 0 violaciones');
+  assert.equal(interiorAudit.failedCount, 0, `todos los edificios deben pasar INTERIOR.auditAllBuildings() con 0 violaciones: ${JSON.stringify(interiorAudit.failed)}`);
   assert.equal(interiorAudit.withoutMounted, 0, 'todos los mostradores comerciales deben tener objetos montados en mesa');
 });
 
