@@ -17,7 +17,7 @@ const types = {
 };
 
 const savePath = path.join(dir, 'js', '36-model-editor-data.js');
-const maxSaveBytes = 512 * 1024;
+const maxSaveBytes = 1024 * 1024;
 const allowedFaces = ['front', 'back', 'left', 'right', 'top', 'bottom'];
 
 function isRecord(value) {

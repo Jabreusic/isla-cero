@@ -23,7 +23,13 @@ for (const file of ['js/36-model-editor-data.js', 'js/36-interior-object-models.
 
 test('los muebles y equipos nuevos se proyectan desde cuatro orientaciones', () => {
   const kinds = ['desk', 'counter', 'bench', 'nightstand', 'chest', 'shelf', 'server',
-    'tv', 'ac_unit', 'fan', 'vitrina', 'vault', 'tires', 'hover_parts'];
+    'tv', 'ac_unit', 'fan', 'ceiling-fan', 'wall-fan', 'security-camera',
+    'smoke-detector', 'security-lock', 'vitrina', 'vault', 'air-fryer', 'toaster',
+    'extractor-hood', 'steam-iron', 'water-purifier', 'vacuum-cleaner',
+    'kitchen-sink', 'ceiling-light', 'bluetooth-speaker', 'hi-fi-system',
+    'kids-bed', 'drawing-table', 'toy-shelf', 'rainbow-rug', 'play-tent',
+    'moon-lamp', 'lidded-bin', 'bathroom-mirror-cabinet', 'warehouse-pallet',
+    'tires', 'hover_parts'];
   for (const kind of kinds) {
     const key = `furniture:${kind}`;
     const model = scope.window.ISLA_MODEL_DATA.models[key];

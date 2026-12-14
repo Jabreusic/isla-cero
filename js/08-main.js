@@ -511,18 +511,35 @@ const FURN_MODEL_ALIAS={bed:'home-bed',sofa:'home-sofa',table:'dining-table',
   carlift:'hydraulic-lift',vending:'cola-vending',generator:'diesel-generator',
   solar_panel:'solar-array',compressor:'air-compressor',forklift:'warehouse-forklift',
   router:'fiber-router',pos:'card-terminal',boiler:'water-heater',
-  inverter:'battery-inverter',camera:'cctv',fusebox:'breaker-panel',
+  inverter:'battery-inverter',camera:'security-camera',fusebox:'breaker-panel',
   rack:'storage-shelf',files:'filing-cabinet'};
 const HOME_ITEM_MODEL={nevera:'home-fridge',congelador:'domestic-freezer',estufa:'range-oven',
   microondas:'microwave',cafetera:'coffeemaker',licuadora:'blender',lavadora:'home-washer',
-  secadora:'clothes-dryer',consola:'game-console',espejo_bano:'mirror',
+  secadora:'clothes-dryer',consola:'game-console',espejo_bano:'bathroom-mirror-cabinet',
   cama_basica:'home-bed',cama_ortopedica:'vip-bed',sofa:'home-sofa',
   mesa_comedor:'dining-table',mesa_hogar:'dining-table',armario:'wardrobe',
   escritorio:'desk',estanteria:'storage-shelf',calentador_agua:'water-heater',
-  purificador:'water_jug',inversor_hogar:'battery-inverter',tv_smart:'tv',
-  equipo_sonido:'speaker',bocinas_bt:'caribbean-radio'};
+  freidora_aire:'air-fryer',tostadora:'toaster',extractor:'extractor-hood',
+  plancha:'steam-iron',purificador:'water-purifier',aspiradora:'vacuum-cleaner',
+  inversor_hogar:'battery-inverter',abanico_pedestal:'fan',
+  abanico_techo:'ceiling-fan',abanico_pared:'wall-fan',
+  camara_hogar:'security-camera',detector_humo:'smoke-detector',
+  cerradura_ref:'security-lock',tv_smart:'tv',
+  equipo_sonido:'hi-fi-system',bocinas_bt:'bluetooth-speaker',
+  lampara_pie:'lamp',lampara_techo:'ceiling-light',lampara_luna:'moon-lamp',
+  zafacon_hogar:'lidded-bin',fregadero_trastes:'kitchen-sink',
+  cama_infantil:'kids-bed',mesa_dibujo_kids:'drawing-table',
+  estante_peluches:'toy-shelf',alfombra_arcoiris:'rainbow-rug',
+  casita_juegos:'play-tent'};
 const BIZ_FIXTURE_MODEL={nevera_exh:'display-fridge',congelador:'chest-freezer',
-  cuarto_frio:'walkin-cooler',vitrinas:'refrigerated-case',cocina:'commercial-stove',
+  cuarto_frio:'walkin-cooler',vitrinas:'vitrina',cocina:'commercial-stove',
+  inversor_biz:'battery-inverter',camaras:'security-camera',abanico:'fan',
+  puerta_seguridad:'security-lock',
+  campana:'extractor-hood',
+  balanza:'scale',soldadura:'arc-welder',iluminacion_led:'ceiling-light',
+  estacion_limpieza:'cleaning_station',servidores:'server',
+  almacen_basico:'warehouse-pallet',estanterias:'storage-shelf',
+  estanterias_pesadas:'storage-shelf',
   freidora_ind:'commercial-fryer',mesa_prep:'prep-table',herramientas_pro:'heavy-workbench',
   diag_auto:'desktop-pc',diag_tech:'desktop-pc',mesa_negocio:'prep-table'};
 const HOME_FLOOR_IDS=new Set(['cuarto_p2','casa_barrio','casa_bano','casa_extra',
@@ -531,6 +548,7 @@ function resolveFurnitureModelKey(it){
   const kind=it.obj3dId&&typeof OBJ3D!=='undefined'&&OBJ3D.ensure().instances[it.obj3dId]?.kind;
   if(kind&&OBJ3D_MODEL_KIND[kind])return OBJ3D_MODEL_KIND[kind];
   if(it.homeItemId&&HOME_ITEM_MODEL[it.homeItemId])return HOME_ITEM_MODEL[it.homeItemId];
+  if(it.itemId&&HOME_ITEM_MODEL[it.itemId])return HOME_ITEM_MODEL[it.itemId];
   if(it.fixtureEqId&&BIZ_FIXTURE_MODEL[it.fixtureEqId])return BIZ_FIXTURE_MODEL[it.fixtureEqId];
   const name=String(it.n||'');
   const bName=String(it.b&&it.b.n||'');
@@ -547,11 +565,18 @@ function resolveFurnitureModelKey(it){
     return isHome?'home-fridge':'display-fridge';
   }
   if(k==='stove'){
+    if(/freidora de aire/i.test(name))return 'air-fryer';
     if(/freidora/i.test(name))return 'commercial-fryer';
     if(/microondas/i.test(name))return 'microwave';
     if(/cafetera/i.test(name))return 'coffeemaker';
+    if(/tostadora/i.test(name))return 'toaster';
     return isHome?'range-oven':'commercial-stove';
   }
+  if(k==='ac_unit'&&/extractor/i.test(name))return 'extractor-hood';
+  if(k==='table'&&/plancha a vapor/i.test(name))return 'steam-iron';
+  if(k==='water_jug'&&/purificador/i.test(name))return 'water-purifier';
+  if(k==='fan'&&/techo/i.test(name))return 'ceiling-fan';
+  if(k==='fan'&&/pared/i.test(name))return 'wall-fan';
   if(k==='bed'){
     if(/camilla/i.test(name))return 'clinic-gurney';
     if(/camastro|celda/i.test(name))return 'prison-cot';
@@ -622,7 +647,7 @@ else if(it.k==='cleaning_station'){
     box3(it.x+.16,it.z,.08,.08,0,1.22,'#d97706','#f59e0b','#b45309');
     box3(it.x+.16,it.z,.24,.24,0,.16,'#e2e8f0','#f8fafc','#cbd5e1');
   }
-  const lbl=PJ(it.x,it.h+.14,it.z);if(lbl&&s>7){ctx.font=`800 ${Math.max(7,s*.2)}px system-ui`;ctx.textAlign='center';ctx.fillStyle='#7dd3fc';ctx.fillText('🧹',lbl[0],lbl[1])}
+  if(modelKey==='cleaning_station'){const lbl=PJ(it.x,it.h+.14,it.z);if(lbl&&s>7){ctx.font=`800 ${Math.max(7,s*.2)}px system-ui`;ctx.textAlign='center';ctx.fillStyle='#7dd3fc';ctx.fillText('🧹',lbl[0],lbl[1])}}
 }
 else if(it.k==='lamp'){
   if(!modelDrawn){
@@ -646,7 +671,7 @@ else if(it.k==='water_jug'){
     if(lvl>0.03)box3(it.x,it.z,.36,.36,.60,Math.max(.06,.56*lvl),'#0ea5e9','#38bdf8','#0284c7');
     box3(it.x,it.z,.18,.18,1.20,.14,'#0284c7','#38bdf8','#0369a1');
   }
-  const lbl=PJ(it.x,it.h+.16,it.z);if(lbl&&s>8){ctx.font=`800 ${Math.max(7,s*.24)}px system-ui`;ctx.textAlign='center';ctx.fillStyle='#38bdf8';ctx.fillText(`💧 ${Math.round(lvl*100)}%`,lbl[0],lbl[1])}
+  if(modelKey==='water_jug'){const lbl=PJ(it.x,it.h+.16,it.z);if(lbl&&s>8){ctx.font=`800 ${Math.max(7,s*.24)}px system-ui`;ctx.textAlign='center';ctx.fillStyle='#38bdf8';ctx.fillText(`💧 ${Math.round(lvl*100)}%`,lbl[0],lbl[1])}}
 }
 else if(it.k==='gas_cylinder'){
   const lvl=typeof S!=='undefined'&&S.gas&&S.gas.tank?clamp((S.gas.tank.level||0)/(S.gas.tank.capacity||100),0,1):0.9;
@@ -693,8 +718,8 @@ else if(it.k==='shower'){
 else if(it.k==='server'){const zf=it.z+it.d/2+.02;for(let r=0;r<5;r++){const yy=.32+r*.36;if(!modelDrawn)quad(PJ(it.x-it.w*.38,yy,zf),PJ(it.x+it.w*.38,yy,zf),PJ(it.x+it.w*.38,yy+.2,zf),PJ(it.x-it.w*.38,yy+.2,zf),'#1e293b');const led=PJ(it.x+it.w*.22,yy+.1,zf);if(led){ctx.fillStyle=BLK?'#ef4444':((Math.floor(tm*4+r)%2)?'#38bdf8':'#22c55e');ctx.beginPath();ctx.arc(led[0],led[1],Math.max(1.5,s*.055),0,7);ctx.fill()}}}
 else if(it.k==='slot'){const zf=it.z+it.d/2+.02,on=!it.b||hasPower(it.b.int.id,it.b.sty);if(!modelDrawn)quad(PJ(it.x-it.w*.38,.78,zf),PJ(it.x+it.w*.38,.78,zf),PJ(it.x+it.w*.38,it.h-.22,zf),PJ(it.x-it.w*.38,it.h-.22,zf),on?'#fef08a':'#1e293b');if(on){const cols=['#ef4444','#22c55e','#38bdf8'];for(let i=0;i<3;i++){const rx=it.x-it.w*.22+i*it.w*.22;quad(PJ(rx-.07,.86,zf),PJ(rx+.07,.86,zf),PJ(rx+.07,1.2,zf),PJ(rx-.07,1.2,zf),cols[(i+Math.floor(tm*3))%3])}}if(!modelDrawn){const armP=PJ(it.x+it.w*.58,1.15,it.z);if(armP){ctx.fillStyle='#ef4444';ctx.beginPath();ctx.arc(armP[0],armP[1],Math.max(2.2,.09*s),0,7);ctx.fill();ctx.stroke()}}}
 else if(it.k==='tv'){const zf=it.z+it.d/2+.02,on=!it.obj3dId||(typeof OBJ3D!=='undefined'&&OBJ3D.ensure().instances[it.obj3dId]&&OBJ3D.ensure().instances[it.obj3dId].on);quad(PJ(it.x-it.w*.42,.15,zf),PJ(it.x+it.w*.42,.15,zf),PJ(it.x+it.w*.42,it.h-.1,zf),PJ(it.x-it.w*.42,it.h-.1,zf),on?'#38bdf8':'#0f172a')}
-else if(it.k==='vitrina'){const zf=it.z+it.d/2+.02;if(!modelDrawn)quad(PJ(it.x-it.w*.44,.38,zf),PJ(it.x+it.w*.44,.38,zf),PJ(it.x+it.w*.44,it.h-.08,zf),PJ(it.x-it.w*.44,it.h-.08,zf),'rgba(186,230,253,.72)');['#ef4444','#facc15','#22c55e','#fb923c'].forEach((cc,i)=>{const px=it.x-it.w*.3+i*it.w*.2;quad(PJ(px-.08,.5,zf),PJ(px+.08,.5,zf),PJ(px+.08,.78,zf),PJ(px-.08,.78,zf),cc)})}
-else if(it.k==='vault'){const zf=it.z+it.d/2+.03,dl=PJ(it.x,it.h*.52,zf);if(dl){ctx.fillStyle='#94a3b8';ctx.beginPath();ctx.arc(dl[0],dl[1],Math.max(3,.24*s),0,7);ctx.fill();ctx.stroke();ctx.fillStyle='#facc15';ctx.beginPath();ctx.arc(dl[0],dl[1],Math.max(1.5,.09*s),0,7);ctx.fill()}}
+else if(it.k==='vitrina'&&!modelDrawn){const zf=it.z+it.d/2+.02;quad(PJ(it.x-it.w*.44,.38,zf),PJ(it.x+it.w*.44,.38,zf),PJ(it.x+it.w*.44,it.h-.08,zf),PJ(it.x-it.w*.44,it.h-.08,zf),'rgba(186,230,253,.72)');['#ef4444','#facc15','#22c55e','#fb923c'].forEach((cc,i)=>{const px=it.x-it.w*.3+i*it.w*.2;quad(PJ(px-.08,.5,zf),PJ(px+.08,.5,zf),PJ(px+.08,.78,zf),PJ(px-.08,.78,zf),cc)})}
+else if(it.k==='vault'&&!modelDrawn){const zf=it.z+it.d/2+.03,dl=PJ(it.x,it.h*.52,zf);if(dl){ctx.fillStyle='#94a3b8';ctx.beginPath();ctx.arc(dl[0],dl[1],Math.max(3,.24*s),0,7);ctx.fill();ctx.stroke();ctx.fillStyle='#facc15';ctx.beginPath();ctx.arc(dl[0],dl[1],Math.max(1.5,.09*s),0,7);ctx.fill()}}
 else if(it.k==='betta_tank'){const zf=it.z+it.d/2+.02;if(!modelDrawn)quad(PJ(it.x-it.w*.44,.35,zf),PJ(it.x+it.w*.44,.35,zf),PJ(it.x+it.w*.44,it.h-.08,zf),PJ(it.x-it.w*.44,it.h-.08,zf),'rgba(56,189,248,.82)');['#ef4444','#6366f1','#f59e0b'].forEach((fc,i)=>{const fx=it.x+Math.sin(tm*2.2+i*2.1)*it.w*.26,fy=.65+i*.14,fp=PJ(fx,fy,zf);if(fp){ctx.fillStyle=fc;ctx.beginPath();ctx.ellipse(fp[0],fp[1],Math.max(2,.09*s),Math.max(1.5,.055*s),0,0,7);ctx.fill()}})}
 else if(!modelDrawn){
   if(it.k==='glp_pump'){

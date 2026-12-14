@@ -31,7 +31,7 @@ const rEnd = renderSrc.indexOf('function house(b,x,y,s,f,night){', rStart);
 assert.ok(rStart > 0 && rEnd > rStart, 'resolveBuildingModelKey found');
 vm.runInContext(renderSrc.slice(rStart, rEnd), scope);
 
-test('los 10 modelos 3D de edificios, casas y locales se proyectan en cuatro orientaciones', () => {
+test('edificios y locales con identidad se proyectan en cuatro orientaciones', () => {
   const keys = [
     ['barrio', 'roof-ridge'],
     ['barrio-shop', 'store-awning'],
@@ -42,7 +42,20 @@ test('los 10 modelos 3D de edificios, casas y locales se proyectan en cuatro ori
     ['civic', 'portico-top'],
     ['puerto', 'loading-bay'],
     ['playa', 'tropical-canopy'],
-    ['bus-stop', 'shelter-roof']
+    ['bus-stop', 'shelter-roof'],
+    ['bakery', 'bread-sign'], ['pharmacy', 'cross-vertical'],
+    ['barbershop', 'barber-pole'], ['pawnshop', 'gold-medallion'],
+    ['lottery-booth', 'ticket-fascia'], ['guesthouse', 'guesthouse-sign'],
+    ['residential-tower', 'apartment-window-0-0'],
+    ['corporate-tower', 'corporate-crown'], ['bank', 'bank-seal'],
+    ['clinic', 'medical-cross-v'], ['police', 'badge'],
+    ['school', 'school-clock'], ['city-hall', 'city-hall-frieze'],
+    ['hotel', 'hotel-balcony-0'], ['casino', 'casino-marquee'],
+    ['corner-store', 'store-fascia'], ['cafe', 'cafe-fascia'],
+    ['ice-cream-shop', 'cone-sign'], ['tech-store', 'tech-screen-0'],
+    ['boutique', 'mannequin-0'], ['hardware-store', 'rollup-rail'],
+    ['cantina', 'cantina-bar'], ['utility-plant', 'utility-tank-0'],
+    ['fuel-station', 'canopy-post-0-0'], ['gas-plant', 'bulk-tank-0']
   ];
   for (const [key, definingPart] of keys) {
     const model = scope.window.ISLA_MODEL_DATA.models[`building:${key}`];
@@ -62,14 +75,45 @@ test('los 10 modelos 3D de edificios, casas y locales se proyectan en cuatro ori
 
 test('resolveBuildingModelKey diferencia casas, colmados, talleres, torres, cívicos, puerto y playa', () => {
   const resolve = scope.window.resolveBuildingModelKey;
-  assert.equal(resolve({ n: 'Colmado de Rosa', sty: 'barrio', w: 8, d: 6, h: 4, int: { id: 'rosa' } }), 'barrio-shop');
+  assert.equal(resolve({ n: 'Colmado de Rosa', sty: 'barrio', w: 8, d: 6, h: 4, int: { id: 'rosa' } }), 'corner-store');
   assert.equal(resolve({ n: 'Tu Casa Propia', sty: 'barrio', w: 8, d: 6, h: 3.8, int: { id: 'casa_propia' } }), 'home');
   assert.equal(resolve({ n: 'Taller de Chino', sty: 'barrio', w: 10, d: 6, h: 4, int: { id: 'taller' } }), 'workshop');
   assert.equal(resolve({ n: 'Casa de cuartos', sty: 'barrio', w: 8, d: 6, h: 5.8, f2: 1, int: { id: 'cuarto' } }), 'barrio-2f');
-  assert.equal(resolve({ n: 'Torre Consorcio Cero', sty: 'ciudad', w: 12, d: 8, h: 11, int: { id: 'consorcio' } }), 'ciudad');
-  assert.equal(resolve({ n: 'Clínica Consorcio Cero', sty: 'ciudad', w: 10, d: 7, h: 6, int: { id: 'clinica' } }), 'civic');
+  assert.equal(resolve({ n: 'Torre Consorcio Cero', sty: 'ciudad', w: 12, d: 8, h: 11, int: { id: 'consorcio' } }), 'corporate-tower');
+  assert.equal(resolve({ n: 'Clínica Consorcio Cero', sty: 'ciudad', w: 10, d: 7, h: 6, int: { id: 'clinica' } }), 'clinic');
   assert.equal(resolve({ n: 'Almacén Portuario', sty: 'puerto', w: 10, d: 7, h: 5 }), 'puerto');
   assert.equal(resolve({ n: 'Bar Playa Oasis', sty: 'playa', w: 9, d: 6, h: 4, int: { id: 'oasis' } }), 'playa');
   assert.equal(resolve({ n: 'Parada de bus', sty: 'barrio', w: 3, d: 1.5, h: 2.5 }), 'bus-stop');
   assert.equal(resolve({ n: '', sty: 'barrio', w: 7, d: 5, h: 3.4 }), 'barrio');
+  for (const [id, expected] of [
+    ['rosa','corner-store'],['panaderia','bakery'],['botica','pharmacy'],
+    ['barber','barbershop'],['banca','lottery-booth'],['torres_sur','residential-tower'],
+    ['banco','bank'],['academia','school'],['ayuntamiento','city-hall'],
+    ['comisaria','police'],['hotel','hotel'],['casino','casino'],
+    ['ferreteria','hardware-store'],['planta','utility-plant']
+  ]) assert.equal(resolve({ n: id, sty: 'barrio', w: 8, d: 6, h: 5, int: { id } }), expected);
+  assert.equal(resolve({ n: 'Bomba Cero-Oil', sty: 'barrio', w: 9.4, d: 5.8, h: 3.9, int: { id: 'gas1', openAir: 1 } }), 'fuel-station');
+  assert.equal(resolve({ n: 'Planta de Gas', sty: 'barrio', w: 9.2, d: 5.6, h: 3.9, int: { id: 'glp1', openAir: 1, isGasPlant: 1 } }), 'gas-plant');
+});
+
+test('las alturas de edificios de varios pisos conservan su huella', () => {
+  const world = fs.readFileSync(path.join(root, 'js/02-world.js'), 'utf8');
+  const start = world.indexOf('const LANDMARK_HEIGHT=');
+  const fn = world.indexOf('function bld(', start);
+  const end = world.indexOf('if(bg)return b;', fn) + 'if(bg)return b;'.length;
+  assert.ok(start > 0 && fn > start && end > fn);
+  const hScope = { B: [], FP: [], RN: () => .5 };
+  vm.createContext(hScope);
+  vm.runInContext(`${world.slice(start, fn)}${world.slice(fn, end)}}`, hScope);
+  for (const [id, oldHeight, expected] of [
+    ['torres_sur', 6.8, 8.4], ['consorcio', 11.5, 15.2],
+    ['hotel', 9.5, 11.2], ['ayuntamiento', 7.2, 8.2]
+  ]) {
+    const building = hScope.bld(4, 5, 8, 6, oldHeight, '#fff', id, '', null, { id }, 'barrio', true);
+    assert.equal(building.h, expected);
+    assert.equal(building.w, 8);
+    assert.equal(building.d, 6);
+  }
+  const mirador = hScope.bld(4, 5, 8, 6, 9.5, '#fff', 'Residencial Mirador', '', null, null, 'ciudad', true);
+  assert.equal(mirador.h, 12.4);
 });

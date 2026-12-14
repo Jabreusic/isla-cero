@@ -183,4 +183,158 @@
     part('bench-seat', 0, .48, -.28, 2.1, .1, .45, '#92400e', '#78350f', '#b45309', { layer: 1 }),
     part('shelter-roof', 0, 2.4, 0, 3.16, .2, 1.72, '#94a3b8', '#64748b', '#cbd5e1', { shape: 'wedge', slope: .38, layer: 2 })
   ]);
+
+  // Variantes de fachada: conservan el volumen y la puerta del edificio base.
+  function variant(key, base, details) {
+    const source = models[`building:${base}`];
+    if (!source || models[`building:${key}`]) return;
+    add(key, source.bounds.x, source.bounds.y, source.bounds.z, [...source.parts, ...details]);
+  }
+  variant('bakery', 'barrio-shop', [
+    part('bread-sign', 0, 3.18, 3.06, 4.2, .42, .07, '#f59e0b', '#92400e', '#fbbf24', { layer: 5 }),
+    ...[-2.9,-2.2,2.2,2.9].map((x,i)=>part(`awning-stripe-${i}`,x,2.63,3.85,.3,.08,.08,'#fff7ed','#fed7aa','#ffffff',{layer:5})),
+    part('bread-display-left', -2.45, 1.08, 3.09, .45, .24, .08, '#d97706', '#92400e', '#fbbf24', { shape:'cylinder',segments:8,layer:5 }),
+    part('bread-display-right', 2.45, 1.08, 3.09, .45, .24, .08, '#d97706', '#92400e', '#fbbf24', { shape:'cylinder',segments:8,layer:5 })
+  ]);
+  variant('pharmacy', 'barrio-shop', [
+    part('green-fascia',0,3.13,3.05,6.5,.44,.09,'#047857','#065f46','#10b981',{layer:5}),
+    part('cross-vertical',0,3.35,3.13,.25,.7,.04,'#f8fafc','#dcfce7','#ffffff',{layer:6}),
+    part('cross-horizontal',0,3.35,3.15,.68,.24,.04,'#f8fafc','#dcfce7','#ffffff',{layer:7}),
+    ...[-2.45,2.45].map((x,i)=>part(`window-cross-${i}`,x,1.5,3.1,.22,.72,.025,'#22c55e','#16a34a','#86efac',{layer:5}))
+  ]);
+  variant('barbershop', 'barrio-shop', [
+    part('barber-fascia',0,3.12,3.08,6.2,.42,.08,'#be185d','#831843','#f472b6',{layer:5}),
+    ...[-3.25,-2.85,2.85,3.25].map((x,i)=>part(`barber-stripe-${i}`,x,2.64,3.82,.17,.11,.08,i%2?'#e0f2fe':'#e11d48','#1e40af','#f8fafc',{layer:5})),
+    part('barber-pole',3.76,1.78,3.1,.18,1.18,.18,'#f8fafc','#cbd5e1','#ffffff',{shape:'cylinder',segments:8,layer:5}),
+    part('pole-red',3.76,1.95,3.12,.19,.16,.19,'#e11d48','#991b1b','#fb7185',{shape:'cylinder',segments:8,layer:6}),
+    part('pole-blue',3.76,1.57,3.12,.19,.16,.19,'#2563eb','#1e40af','#60a5fa',{shape:'cylinder',segments:8,layer:6})
+  ]);
+  variant('pawnshop', 'barrio-shop', [
+    part('purple-fascia',0,3.12,3.08,6.4,.44,.09,'#6d28d9','#4c1d95','#a78bfa',{layer:5}),
+    ...[-2.45,2.45].map((x,i)=>part(`security-bars-${i}`,x,1.48,3.11,1.55,1.12,.045,'#334155','#1e293b','#64748b',{layer:5})),
+    part('gold-medallion',0,3.34,3.16,.36,.36,.03,'#facc15','#a16207','#fef08a',{shape:'cylinder',segments:10,tiltX:Math.PI/2,layer:6})
+  ]);
+  variant('lottery-booth', 'barrio-shop', [
+    part('ticket-fascia',0,3.14,3.08,6.7,.52,.09,'#facc15','#ca8a04','#fef08a',{layer:5}),
+    ...[-3,-2.5,2.5,3].map((x,i)=>part(`ticket-panel-${i}`,x,1.44,3.11,.27,.75,.035,i%2?'#ef4444':'#2563eb','#1e3a8a','#f8fafc',{layer:5})),
+    part('service-hatch',0,1.18,3.13,1.5,.56,.05,'#0f172a','#020617','#334155',{layer:5})
+  ]);
+  variant('guesthouse', 'barrio-2f', [
+    part('guesthouse-sign',0,5.04,3.04,3.5,.48,.08,'#0f766e','#115e59','#5eead4',{layer:5}),
+    ...[-2.4,2.4].map((x,i)=>part(`shutter-${i}`,x,3.92,3.06,1.5,1.15,.045,'#115e59','#0f766e','#2dd4bf',{layer:4})),
+    part('porch-lamp',1.18,2.28,3.12,.2,.22,.16,'#fde68a','#f59e0b','#fef9c3',{layer:5})
+  ]);
+  variant('residential-tower', 'barrio-2f', [
+    ...[2.78,4.5].map((y,i)=>part(`balcony-floor-${i}`,0,y,3.31,8.0,.15,.72,'#cbd5e1','#94a3b8','#e2e8f0',{layer:5})),
+    ...[3.05,4.76].map((y,i)=>part(`balcony-rail-${i}`,0,y,3.66,7.8,.09,.06,'#334155','#1e293b','#64748b',{layer:6})),
+    ...[-2.4,2.4].flatMap((x,i)=>[2.1,4.0].map((y,j)=>part(`apartment-window-${i}-${j}`,x,y,3.08,1.2,.82,.05,'#bae6fd','#38bdf8','#e0f2fe',{layer:5}))),
+    part('roof-water-tank',2.6,5.55,-1.25,.82,.42,.82,'#0284c7','#0369a1','#38bdf8',{shape:'cylinder',segments:10,layer:4})
+  ]);
+  variant('corporate-tower', 'ciudad', [
+    ...[1.6,3.05,4.5,5.95,7.4].map((y,i)=>part(`corporate-floor-${i}`,0,y,3.96,8.9,.12,.07,'#1e40af','#1e3a8a','#60a5fa',{layer:5})),
+    ...[-2.8,0,2.8].map((x,i)=>part(`corporate-fin-${i}`,x,4.5,4.0,.14,7.8,.12,'#0ea5e9','#0369a1','#67e8f9',{layer:6})),
+    part('corporate-crown',0,9.24,0,7.8,.4,6.1,'#0f172a','#020617','#1e293b',{layer:4}),
+    part('beacon',0,9.48,0,.2,.2,.2,'#f43f5e','#be123c','#fb7185',{shape:'cylinder',segments:8,layer:5})
+  ]);
+  variant('bank', 'civic', [
+    part('bank-fascia',0,4.88,3.53,6.8,.58,.09,'#1e293b','#0f172a','#475569',{layer:5}),
+    ...[-2.5,-.85,.85,2.5].map((x,i)=>part(`bank-column-${i}`,x,2.35,3.9,.32,3.1,.32,'#e2e8f0','#94a3b8','#f8fafc',{shape:'cylinder',segments:8,layer:5})),
+    part('bank-seal',0,5.3,3.62,.46,.46,.04,'#eab308','#a16207','#facc15',{shape:'cylinder',segments:12,tiltX:Math.PI/2,layer:6})
+  ]);
+  variant('clinic', 'civic', [
+    part('clinic-fascia',0,5.1,3.52,6.8,.45,.09,'#0f766e','#115e59','#34d399',{layer:5}),
+    part('medical-cross-v',0,5.32,3.62,.3,.78,.04,'#ef4444','#b91c1c','#f87171',{layer:6}),
+    part('medical-cross-h',0,5.32,3.64,.78,.3,.04,'#ef4444','#b91c1c','#f87171',{layer:7}),
+    part('ambulance-canopy',0,2.85,3.9,4.5,.18,1.05,'#f8fafc','#cbd5e1','#ffffff',{layer:5})
+  ]);
+  variant('police', 'civic', [
+    part('police-fascia',0,5.12,3.51,6.8,.46,.08,'#1e3a8a','#172554','#2563eb',{layer:5}),
+    ...[-3.55,3.55].map((x,i)=>part(`police-stripe-${i}`,x,2.9,3.49,.12,4.5,.08,'#3b82f6','#1d4ed8','#60a5fa',{layer:5})),
+    part('badge',0,5.35,3.6,.48,.48,.035,'#facc15','#a16207','#fef08a',{shape:'cylinder',segments:10,tiltX:Math.PI/2,layer:6})
+  ]);
+  variant('school', 'civic', [
+    part('school-fascia',0,5.05,3.51,7.1,.48,.09,'#4f46e5','#3730a3','#818cf8',{layer:5}),
+    ...[-3.3,3.3].map((x,i)=>part(`school-banner-${i}`,x,3.18,3.54,.45,1.2,.045,i?'#facc15':'#22c55e','#0f172a','#fef08a',{layer:5})),
+    part('school-clock',0,4.18,3.56,.55,.55,.035,'#f8fafc','#cbd5e1','#ffffff',{shape:'cylinder',segments:12,tiltX:Math.PI/2,layer:6})
+  ]);
+  variant('city-hall', 'civic', [
+    part('city-hall-frieze',0,5.46,3.5,8.4,.3,.12,'#d4af37','#a16207','#facc15',{layer:5}),
+    ...[-2.8,-1.4,1.4,2.8].map((x,i)=>part(`civic-column-${i}`,x,2.63,3.9,.34,3.54,.34,'#f8fafc','#cbd5e1','#ffffff',{shape:'cylinder',segments:8,layer:5})),
+    part('flag-pole',0,6.04,-.2,.06,.34,.06,'#94a3b8','#64748b','#cbd5e1',{layer:5}),
+    part('flag',.25,6.13,-.2,.48,.16,.025,'#ef4444','#b91c1c','#f87171',{layer:6})
+  ]);
+  variant('hotel', 'ciudad', [
+    ...[2.8,4.65,6.5].map((y,i)=>part(`hotel-balcony-${i}`,0,y,4.05,8.7,.18,.42,'#facc15','#b45309','#fef08a',{layer:5})),
+    ...[3.1,4.95,6.8].map((y,i)=>part(`hotel-rail-${i}`,0,y,4.27,8.5,.08,.06,'#92400e','#78350f','#d97706',{layer:6})),
+    part('hotel-entrance',0,1.07,3.99,3.6,1.65,.08,'#7c2d12','#451a03','#b45309',{layer:5}),
+    part('hotel-canopy',0,2.12,4.42,5.1,.17,1.05,'#f59e0b','#b45309','#facc15',{layer:6})
+  ]);
+  variant('casino', 'ciudad', [
+    ...[-4.3,4.3].map((x,i)=>part(`casino-neon-${i}`,x,4.45,3.96,.22,7.5,.1,'#e879f9','#a21caf','#f5d0fe',{layer:5})),
+    part('casino-marquee',0,3.22,4.08,7.4,.65,.13,'#a21caf','#701a75','#e879f9',{layer:6}),
+    ...[-2.8,-1.4,0,1.4,2.8].map((x,i)=>part(`marquee-bulb-${i}`,x,3.18,4.17,.16,.16,.035,'#fde047','#eab308','#fef08a',{layer:7})),
+    part('casino-entry',0,1.1,4.0,3.6,1.72,.08,'#4a044e','#3b0764','#86198f',{layer:5})
+  ]);
+  variant('corner-store', 'barrio-shop', [
+    part('store-fascia',0,3.15,3.08,7.15,.48,.08,'#166534','#14532d','#22c55e',{layer:5}),
+    ...[-3.55,-2.4,-1.2,0,1.2,2.4,3.55].map((x,i)=>
+      part(`striped-awning-${i}`,x,2.62,3.83,.3,.09,.08,i%2?'#fef3c7':'#16a34a','#166534','#ffffff',{layer:5})),
+    ...[-2.45,2.45].map((x,i)=>part(`soda-case-${i}`,x,.72,3.12,.65,.65,.06,'#38bdf8','#0284c7','#bae6fd',{layer:5}))
+  ]);
+  variant('cafe', 'barrio-shop', [
+    part('cafe-fascia',0,3.15,3.07,6.4,.42,.08,'#78350f','#451a03','#d97706',{layer:5}),
+    part('cafe-canopy',0,2.53,3.72,6.2,.22,.76,'#92400e','#78350f','#b45309',{shape:'wedge',slope:.45,layer:5}),
+    ...[-2.45,2.45].map((x,i)=>part(`cafe-planter-${i}`,x,.44,3.11,.48,.68,.22,'#16a34a','#166534','#4ade80',{layer:5}))
+  ]);
+  variant('ice-cream-shop', 'playa', [
+    part('ice-cream-fascia',0,3.27,2.7,7.6,.45,.08,'#f472b6','#be185d','#fbcfe8',{layer:5}),
+    ...[-3,-2.2,2.2,3].map((x,i)=>part(`pastel-awning-${i}`,x,2.94,3.19,.34,.13,.09,i%2?'#fef9c3':'#f9a8d4','#be185d','#ffffff',{layer:5})),
+    part('cone-sign',3.7,2.48,2.75,.42,.7,.08,'#f59e0b','#b45309','#fbbf24',{shape:'wedge',slope:.65,layer:6})
+  ]);
+  variant('tech-store', 'barrio-shop', [
+    part('tech-fascia',0,3.16,3.08,7.1,.52,.09,'#0c4a6e','#082f49','#38bdf8',{layer:5}),
+    ...[-2.4,2.4].map((x,i)=>part(`tech-display-${i}`,x,1.55,3.12,1.45,.84,.045,'#1e293b','#0f172a','#475569',{layer:5})),
+    ...[-2.4,2.4].map((x,i)=>part(`tech-screen-${i}`,x,1.58,3.15,1.12,.6,.018,'#38bdf8','#0284c7','#bae6fd',{layer:6})),
+    part('tech-led',0,2.41,3.85,7.0,.07,.05,'#22d3ee','#0891b2','#67e8f9',{layer:6})
+  ]);
+  variant('boutique', 'playa', [
+    part('boutique-fascia',0,3.32,2.68,7.4,.44,.09,'#be185d','#831843','#f9a8d4',{layer:5}),
+    ...[-2.5,2.5].map((x,i)=>part(`display-frame-${i}`,x,1.58,2.7,1.65,1.62,.06,'#f9a8d4','#be185d','#fbcfe8',{layer:5})),
+    ...[-2.5,2.5].map((x,i)=>part(`mannequin-${i}`,x,1.37,2.75,.36,1.08,.08,i?'#a855f7':'#f472b6','#7e22ce','#e9d5ff',{layer:6}))
+  ]);
+  variant('hardware-store', 'barrio-shop', [
+    part('hardware-fascia',0,3.13,3.07,7.2,.48,.09,'#ca8a04','#854d0e','#fde047',{layer:5}),
+    ...[-3.2,3.2].map((x,i)=>part(`steel-post-${i}`,x,1.42,3.1,.16,2.35,.11,'#475569','#334155','#94a3b8',{layer:5})),
+    part('rollup-rail',0,2.3,3.12,6.6,.18,.11,'#64748b','#475569','#94a3b8',{layer:6})
+  ]);
+  variant('cantina', 'playa', [
+    part('cantina-fascia',0,3.3,2.7,7.8,.46,.09,'#92400e','#78350f','#d97706',{layer:5}),
+    ...[-2.7,2.7].map((x,i)=>part(`cantina-post-${i}`,x,1.48,3.2,.22,2.65,.22,'#78350f','#451a03','#b45309',{layer:5})),
+    part('cantina-bar',0,.9,3.04,4.4,.72,.28,'#7c2d12','#451a03','#b45309',{layer:5})
+  ]);
+  variant('utility-plant', 'puerto', [
+    ...[-2.8,2.8].map((x,i)=>part(`utility-tank-${i}`,x,4.5,-1.2,1.2,1.0,1.2,'#0284c7','#0369a1','#38bdf8',{shape:'cylinder',segments:10,layer:5})),
+    part('utility-conduit',0,3.95,3.54,6.7,.2,.18,'#38bdf8','#0284c7','#7dd3fc',{layer:5}),
+    part('utility-warning',2.9,2.35,3.58,.75,.7,.04,'#facc15','#a16207','#fef08a',{layer:6})
+  ]);
+
+  add('fuel-station', 9.4, 3.9, 5.8, [
+    part('forecourt',0,.09,0,9.4,.18,5.8,'#64748b','#475569','#94a3b8'),
+    ...[-4.05,4.05].flatMap((x,i)=>[-2.25,2.25].map((z,j)=>
+      part(`canopy-post-${i}-${j}`,x,1.85,z,.18,3.5,.18,'#e2e8f0','#94a3b8','#f8fafc',{layer:1}))),
+    part('canopy',0,3.62,0,9.55,.35,5.95,'#f8fafc','#cbd5e1','#ffffff',{layer:2}),
+    part('brand-band',0,3.51,3.03,9.5,.42,.08,'#dc2626','#991b1b','#ef4444',{layer:3}),
+    part('brand-stripe',0,3.75,3.04,9.4,.07,.07,'#facc15','#ca8a04','#fef08a',{layer:4}),
+    ...[-2.3,2.3].map((x,i)=>part(`island-${i}`,x,.21,0,1.4,.24,1.9,'#475569','#334155','#64748b',{layer:1}))
+  ]);
+  add('gas-plant', 9.2, 3.9, 5.6, [
+    part('concrete-pad',0,.09,0,9.2,.18,5.6,'#78716c','#57534e','#a8a29e'),
+    ...[-3.9,3.9].flatMap((x,i)=>[-2.2,2.2].map((z,j)=>
+      part(`gas-post-${i}-${j}`,x,1.82,z,.18,3.4,.18,'#475569','#334155','#94a3b8',{layer:1}))),
+    part('gas-canopy',0,3.55,0,9.3,.32,5.7,'#ea580c','#9a3412','#fb923c',{layer:2}),
+    part('gas-sign',0,3.47,2.9,8.9,.42,.08,'#facc15','#a16207','#fef08a',{layer:3}),
+    ...[-2.5,2.5].map((x,i)=>part(`bulk-tank-${i}`,x,1.03,-1.3,1.25,1.85,1.25,'#f8fafc','#cbd5e1','#ffffff',{shape:'cylinder',segments:12,layer:2})),
+    part('pipe',0,1.78,-1.3,5.7,.11,.11,'#64748b','#475569','#94a3b8',{layer:3}),
+    part('hazard-panel',0,1.65,2.83,.82,.72,.05,'#ef4444','#991b1b','#f87171',{layer:3})
+  ]);
 })(window.ISLA_MODEL_DATA.models);

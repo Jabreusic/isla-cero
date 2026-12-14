@@ -148,3 +148,70 @@ test('neveras, estufas, mesas y equipos distinguen hogar vs negocio y locales es
     assert.ok(models[`furniture:${key}`], `modelo faltante: furniture:${key}`);
   }
 });
+
+test('caja fuerte, vitrinas y electrodomesticos usan su modelo propio', () => {
+  const resolve = scope.window.resolveFurnitureModelKey;
+  const models = scope.window.ISLA_MODEL_DATA.models;
+  const cases = [
+    [{ k: 'vault', n: 'Caja Fuerte Personal' }, 'vault'],
+    [{ k: 'vitrina', n: 'Vitrina de Empeños' }, 'vitrina'],
+    [{ k: 'vitrina', n: 'Vitrina', fixtureEqId: 'vitrinas' }, 'vitrina'],
+    [{ k: 'stove', homeItemId: 'freidora_aire' }, 'air-fryer'],
+    [{ k: 'stove', itemId: 'freidora_aire' }, 'air-fryer'],
+    [{ k: 'stove', homeItemId: 'tostadora' }, 'toaster'],
+    [{ k: 'ac_unit', homeItemId: 'extractor' }, 'extractor-hood'],
+    [{ k: 'table', homeItemId: 'plancha' }, 'steam-iron'],
+    [{ k: 'water_jug', homeItemId: 'purificador' }, 'water-purifier'],
+    [{ k: 'cleaning_station', homeItemId: 'aspiradora' }, 'vacuum-cleaner']
+  ];
+  for (const [item, expected] of cases) {
+    assert.equal(resolve(item), expected);
+    assert.ok(models[`furniture:${expected}`], expected);
+  }
+});
+
+test('ventiladores, cámaras y seguridad seleccionan variantes correctas', () => {
+  const resolve = scope.window.resolveFurnitureModelKey;
+  const cases = [
+    [{ k: 'fan', homeItemId: 'abanico_pedestal' }, 'fan'],
+    [{ k: 'fan', homeItemId: 'abanico_techo' }, 'ceiling-fan'],
+    [{ k: 'fan', homeItemId: 'abanico_pared' }, 'wall-fan'],
+    [{ k: 'camera', homeItemId: 'camara_hogar' }, 'security-camera'],
+    [{ k: 'camera', fixtureEqId: 'camaras' }, 'security-camera'],
+    [{ k: 'inverter', homeItemId: 'inversor_hogar' }, 'battery-inverter'],
+    [{ k: 'inverter', fixtureEqId: 'inversor_biz' }, 'battery-inverter'],
+    [{ k: 'alarm', homeItemId: 'detector_humo' }, 'smoke-detector'],
+    [{ k: 'alarm', fixtureEqId: 'puerta_seguridad' }, 'security-lock']
+  ];
+  for (const [item, expected] of cases) {
+    assert.equal(resolve(item), expected);
+    assert.ok(scope.window.ISLA_MODEL_DATA.models[`furniture:${expected}`], expected);
+  }
+});
+
+test('objetos pendientes de casa y negocio dejan de heredar modelos genéricos', () => {
+  const resolve = scope.window.resolveFurnitureModelKey;
+  const cases = [
+    [{ k: 'bin', homeItemId: 'zafacon_hogar' }, 'lidded-bin'],
+    [{ k: 'fridge', homeItemId: 'fregadero_trastes' }, 'kitchen-sink'],
+    [{ k: 'speaker', homeItemId: 'equipo_sonido' }, 'hi-fi-system'],
+    [{ k: 'speaker', homeItemId: 'bocinas_bt' }, 'bluetooth-speaker'],
+    [{ k: 'lamp', homeItemId: 'lampara_techo' }, 'ceiling-light'],
+    [{ k: 'bed', homeItemId: 'cama_infantil' }, 'kids-bed'],
+    [{ k: 'table', homeItemId: 'mesa_dibujo_kids' }, 'drawing-table'],
+    [{ k: 'shelf', homeItemId: 'estante_peluches' }, 'toy-shelf'],
+    [{ k: 'rug', homeItemId: 'alfombra_arcoiris' }, 'rainbow-rug'],
+    [{ k: 'lamp', homeItemId: 'lampara_luna' }, 'moon-lamp'],
+    [{ k: 'sink', homeItemId: 'espejo_bano' }, 'bathroom-mirror-cabinet'],
+    [{ k: 'tent', homeItemId: 'casita_juegos' }, 'play-tent'],
+    [{ k: 'register', fixtureEqId: 'balanza' }, 'scale'],
+    [{ k: 'compressor', fixtureEqId: 'soldadura' }, 'arc-welder'],
+    [{ k: 'lamp', fixtureEqId: 'iluminacion_led' }, 'ceiling-light'],
+    [{ k: 'shelf', fixtureEqId: 'almacen_basico' }, 'warehouse-pallet'],
+    [{ k: 'shelf', fixtureEqId: 'estanterias_pesadas' }, 'storage-shelf']
+  ];
+  for (const [item, expected] of cases) {
+    assert.equal(resolve(item), expected);
+    assert.ok(scope.window.ISLA_MODEL_DATA.models[`furniture:${expected}`], expected);
+  }
+});

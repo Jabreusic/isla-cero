@@ -19,25 +19,27 @@
   <main id="models"></main>
   <script src="js/36-model-editor-data.js"></script>
   <script src="js/36-vehicle-models.js?v=4"></script>
-  <script src="js/36-building-models.js?v=1"></script>
+  <script src="js/36-building-models.js?v=3"></script>
+  <script src="js/36-isla-magica-models.js?v=1"></script>
   <script src="js/36-outdoor-models.js?v=1"></script>
   <script src="js/36-detailed-object-models.js?v=4"></script>
   <script src="js/36-phase1-object-models.js?v=3"></script>
   <script src="js/36-phase2-object-models.js?v=2"></script>
   <script src="js/36-phase3-object-models.js?v=2"></script>
-  <script src="js/36-phase4-object-models.js?v=4"></script>
+  <script src="js/36-phase4-object-models.js?v=5"></script>
   <script src="js/36-phase5-object-models.js?v=2"></script>
   <script src="js/36-phase6-pending-object-models.js?v=1"></script>
   <script src="js/36-phase7-variant-models.js?v=1"></script>
-  <script src="js/36-interior-object-models.js?v=3"></script>
+  <script src="js/36-interior-object-models.js?v=7"></script>
   <script src="js/37-model-editor-runtime.js?v=9"></script>
   <script>
     let ctx,CX,CH,CZ0,F,SW,hy,OL='#162b3b';
     const groups={
       vehiculos:['car|z','car|x','truck|z','truck|x','bus|z','bus|x','moto|z','moto|x','bici|z','bici|x'],
-      edificios:['barrio','barrio-shop','barrio-2f','home','workshop','ciudad','civic','puerto','playa','bus-stop'],
+      edificios:['barrio','barrio-shop','barrio-2f','home','workshop','ciudad','civic','puerto','playa','bus-stop','corner-store','bakery','pharmacy','barbershop','pawnshop','lottery-booth','guesthouse','residential-tower','corporate-tower','bank','clinic','police','school','city-hall','hotel','casino','cafe','ice-cream-shop','tech-store','boutique','hardware-store','cantina','utility-plant','fuel-station','gas-plant'],
+      isla_magica:['building:magic-entrance','building:magic-wheel-support','building:magic-carousel','building:magic-coaster','building:magic-train-track','building:magic-waterpark','building:magic-cotton-stand','building:magic-bounce-castle','building:magic-bumper-arena','building:magic-prize-booth','building:magic-theater','building:magic-souvenir-shop','building:magic-school'],
       exteriores:['furniture:ubox','prop:0','prop:1','prop:2','prop:3','prop:4','prop:5','prop:6','prop:7','prop:8','prop:9','prop:10','prop:11','prop:12','prop:13','prop:14','landmark:watertower','landmark:hoop','landmark:cont','landmark:crane'],
-      interiores:['desk','counter','bench','nightstand','chest','shelf','server','tv','ac_unit','fan','vitrina','vault','tires','hover_parts'],
+      interiores:['desk','counter','bench','nightstand','chest','shelf','server','tv','ac_unit','fan','ceiling-fan','wall-fan','security-camera','smoke-detector','security-lock','battery-inverter','vitrina','vault','air-fryer','toaster','extractor-hood','steam-iron','water-purifier','vacuum-cleaner','kitchen-sink','ceiling-light','bluetooth-speaker','hi-fi-system','kids-bed','drawing-table','toy-shelf','rainbow-rug','play-tent','moon-lamp','lidded-bin','bathroom-mirror-cabinet','warehouse-pallet','tires','hover_parts'],
       inicial:['laptop','register','hydrant','tank','bin'],
       fase1:['chair','mirror','bathtub','microwave','coffeemaker','printer','cctv','streetlamp'],
       fase2:['home-bed','home-sofa','dining-table','wardrobe','home-fridge','range-oven','home-washer','home-toilet','home-basin','home-shower'],

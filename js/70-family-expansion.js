@@ -682,6 +682,12 @@ var FAMILY_WORLD = (() => {
   function drawWorldExtras(L, P, vis, blocked) {
     if (!L || !P || !vis || typeof ctx === 'undefined' || !ctx) return;
     const t = typeof tm === 'number' ? tm : 0;
+    const renderPark = (key, x, z) => {
+      if (typeof window === 'undefined' || typeof window.ISLA_MODEL_RENDER !== 'function') return false;
+      const model = window.ISLA_MODEL_DATA?.models[`building:magic-${key}`];
+      return !!(model && window.ISLA_MODEL_RENDER(`building:magic-${key}`,
+        { x, z }, model.bounds, { ax: 'z', dir: 1 }, '#a855f7'));
+    };
 
     // 0. Arco de Bienvenida «ISLA MÁGICA» en la entrada sur (-88, -118)
     if (vis(-88, -118) && (!blocked || !blocked(-88, -118))) {
@@ -689,6 +695,15 @@ var FAMILY_WORLD = (() => {
         const a = P(-88, -118);
         if (!a || a[2] < 1.8) return;
         const s = a[2], cx = a[0], by = a[1];
+        if (renderPark('entrance', -88, -118)) {
+          if (s > 4.2) {
+            ctx.save(); ctx.font = `900 ${Math.max(8, s * .44)}px system-ui`;
+            ctx.textAlign = 'center'; ctx.fillStyle = '#be185d';
+            ctx.fillText('✨ ISLA MÁGICA ✨', cx, by - s * 3.42);
+            ctx.restore();
+          }
+          return;
+        }
         ctx.save();
         ctx.fillStyle = '#f43f5e'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.4;
         ctx.fillRect(cx - s * 3.8, by - s * 3.1, s * 0.65, s * 3.1); ctx.strokeRect(cx - s * 3.8, by - s * 3.1, s * 0.65, s * 3.1);
@@ -715,9 +730,12 @@ var FAMILY_WORLD = (() => {
         const a = P(rf.x, rf.z);
         if (!a || a[2] < 1.8) return;
         const s = a[2], cx = a[0], cy = a[1] - s * 4.0, rad = s * 2.9;
+        const modeled = renderPark('wheel-support', rf.x, rf.z);
         ctx.save();
-        ctx.strokeStyle = '#334155'; ctx.lineWidth = Math.max(2, s * 0.16);
-        ctx.beginPath(); ctx.moveTo(cx - s * 1.5, a[1]); ctx.lineTo(cx, cy); ctx.lineTo(cx + s * 1.5, a[1]); ctx.stroke();
+        if (!modeled) {
+          ctx.strokeStyle = '#334155'; ctx.lineWidth = Math.max(2, s * 0.16);
+          ctx.beginPath(); ctx.moveTo(cx - s * 1.5, a[1]); ctx.lineTo(cx, cy); ctx.lineTo(cx + s * 1.5, a[1]); ctx.stroke();
+        }
         ctx.strokeStyle = '#f472b6'; ctx.lineWidth = Math.max(2, s * 0.16);
         ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.stroke();
         ctx.strokeStyle = '#fde047'; ctx.lineWidth = Math.max(1.2, s * 0.08);
@@ -744,10 +762,13 @@ var FAMILY_WORLD = (() => {
         const a = P(cr.x, cr.z);
         if (!a || a[2] < 1.8) return;
         const s = a[2], cx = a[0], by = a[1];
+        const modeled = renderPark('carousel', cr.x, cr.z);
         ctx.save();
-        ctx.fillStyle = '#fde047'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.4;
-        ctx.beginPath(); ctx.ellipse(cx, by, s * 2.1, s * 0.65, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#fff'; ctx.fillRect(cx - s * 0.14, by - s * 2.2, s * 0.28, s * 2.2);
+        if (!modeled) {
+          ctx.fillStyle = '#fde047'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.ellipse(cx, by, s * 2.1, s * 0.65, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#fff'; ctx.fillRect(cx - s * 0.14, by - s * 2.2, s * 0.28, s * 2.2);
+        }
         const hCols = ['#f472b6', '#38bdf8', '#a78bfa', '#fb923c'];
         for (let i = 0; i < 4; i++) {
           const ph = t * 1.4 + i * (Math.PI / 2);
@@ -758,10 +779,12 @@ var FAMILY_WORLD = (() => {
           ctx.fillStyle = hCols[i]; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1;
           ctx.fillRect(hx - s * 0.24, hy - s * 0.22, s * 0.48, s * 0.34); ctx.strokeRect(hx - s * 0.24, hy - s * 0.22, s * 0.48, s * 0.34);
         }
-        ctx.fillStyle = '#f43f5e';
-        ctx.beginPath(); ctx.moveTo(cx - s * 2.2, by - s * 2.1); ctx.lineTo(cx, by - s * 3.6); ctx.lineTo(cx + s * 2.2, by - s * 2.1); ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#fef08a';
-        ctx.beginPath(); ctx.moveTo(cx - s * 0.85, by - s * 2.1); ctx.lineTo(cx, by - s * 3.6); ctx.lineTo(cx + s * 0.85, by - s * 2.1); ctx.closePath(); ctx.fill();
+        if (!modeled) {
+          ctx.fillStyle = '#f43f5e';
+          ctx.beginPath(); ctx.moveTo(cx - s * 2.2, by - s * 2.1); ctx.lineTo(cx, by - s * 3.6); ctx.lineTo(cx + s * 2.2, by - s * 2.1); ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath(); ctx.moveTo(cx - s * 0.85, by - s * 2.1); ctx.lineTo(cx, by - s * 3.6); ctx.lineTo(cx + s * 0.85, by - s * 2.1); ctx.closePath(); ctx.fill();
+        }
         ctx.restore();
       }]);
     }
@@ -773,22 +796,25 @@ var FAMILY_WORLD = (() => {
         const a = P(mr.x, mr.z);
         if (!a || a[2] < 1.8) return;
         const s = a[2], cx = a[0], by = a[1];
+        const modeled = renderPark('coaster', mr.x, mr.z);
         ctx.save();
-        ctx.strokeStyle = '#64748b'; ctx.lineWidth = Math.max(1.2, s * 0.09);
-        for (let i = -3; i <= 3; i++) {
-          const px = cx + i * s * 0.95;
-          const py = by - s * (1.7 + Math.sin(i * 1.15) * 1.15);
-          ctx.beginPath(); ctx.moveTo(px, by); ctx.lineTo(px, py); ctx.stroke();
+        if (!modeled) {
+          ctx.strokeStyle = '#64748b'; ctx.lineWidth = Math.max(1.2, s * 0.09);
+          for (let i = -3; i <= 3; i++) {
+            const px = cx + i * s * 0.95;
+            const py = by - s * (1.7 + Math.sin(i * 1.15) * 1.15);
+            ctx.beginPath(); ctx.moveTo(px, by); ctx.lineTo(px, py); ctx.stroke();
+          }
+          ctx.strokeStyle = '#ef4444'; ctx.lineWidth = Math.max(2, s * 0.16);
+          ctx.beginPath();
+          for (let k = -30; k <= 30; k++) {
+            const u = k / 10;
+            const px = cx + u * s * 0.95;
+            const py = by - s * (1.7 + Math.sin(u * 1.15) * 1.15);
+            if (k === -30) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
         }
-        ctx.strokeStyle = '#ef4444'; ctx.lineWidth = Math.max(2, s * 0.16);
-        ctx.beginPath();
-        for (let k = -30; k <= 30; k++) {
-          const u = k / 10;
-          const px = cx + u * s * 0.95;
-          const py = by - s * (1.7 + Math.sin(u * 1.15) * 1.15);
-          if (k === -30) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-        }
-        ctx.stroke();
         const carU = ((t * 1.5) % 6) - 3;
         const carCols = ['#facc15', '#38bdf8', '#a855f7'];
         carCols.forEach((cc, idx) => {
@@ -809,6 +835,7 @@ var FAMILY_WORLD = (() => {
       L.push([tr.z, () => {
         const a = P(tr.x, tr.z);
         if (!a || a[2] < 1.8) return;
+        renderPark('train-track', tr.x, tr.z);
         const s = a[2], cx = a[0] + Math.sin(t * 0.9) * s * 1.3, by = a[1];
         ctx.save();
         ctx.fillStyle = '#dc2626'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.2;
@@ -833,14 +860,17 @@ var FAMILY_WORLD = (() => {
         const a = P(pa.x, pa.z);
         if (!a || a[2] < 1.8) return;
         const s = a[2], cx = a[0], by = a[1];
+        const modeled = renderPark('waterpark', pa.x, pa.z);
         ctx.save();
-        ctx.fillStyle = '#06b6d4'; ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.ellipse(cx, by, s * 2.5, s * 0.8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        // Tobogán arcoíris
-        ctx.strokeStyle = '#f97316'; ctx.lineWidth = Math.max(3, s * 0.35);
-        ctx.beginPath(); ctx.moveTo(cx - s * 1.6, by - s * 2.6); ctx.quadraticCurveTo(cx - s * 0.4, by - s * 1.5, cx + s * 0.8, by - s * 0.2); ctx.stroke();
-        ctx.strokeStyle = '#334155'; ctx.lineWidth = Math.max(1.5, s * 0.12);
-        ctx.beginPath(); ctx.moveTo(cx - s * 1.6, by - s * 2.6); ctx.lineTo(cx - s * 1.6, by - s * 0.1); ctx.stroke();
+        if (!modeled) {
+          ctx.fillStyle = '#06b6d4'; ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.ellipse(cx, by, s * 2.5, s * 0.8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          // Tobogán arcoíris
+          ctx.strokeStyle = '#f97316'; ctx.lineWidth = Math.max(3, s * 0.35);
+          ctx.beginPath(); ctx.moveTo(cx - s * 1.6, by - s * 2.6); ctx.quadraticCurveTo(cx - s * 0.4, by - s * 1.5, cx + s * 0.8, by - s * 0.2); ctx.stroke();
+          ctx.strokeStyle = '#334155'; ctx.lineWidth = Math.max(1.5, s * 0.12);
+          ctx.beginPath(); ctx.moveTo(cx - s * 1.6, by - s * 2.6); ctx.lineTo(cx - s * 1.6, by - s * 0.1); ctx.stroke();
+        }
         // Chorritos brillantes
         const hJet = s * (1.2 + Math.sin(t * 5) * 0.28);
         ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = Math.max(1.5, s * 0.12);
@@ -855,6 +885,7 @@ var FAMILY_WORLD = (() => {
       L.push([al.z, () => {
         const a = P(al.x, al.z);
         if (!a || a[2] < 1.8) return;
+        if (renderPark('cotton-stand', al.x, al.z)) return;
         const s = a[2], cx = a[0], by = a[1];
         ctx.save();
         ctx.fillStyle = '#fbcfe8'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.3;
@@ -873,6 +904,7 @@ var FAMILY_WORLD = (() => {
       L.push([ci.z, () => {
         const a = P(ci.x, ci.z);
         if (!a || a[2] < 1.8) return;
+        if (renderPark('bounce-castle', ci.x, ci.z)) return;
         const s = a[2], cx = a[0], by = a[1], bounce = Math.sin(t * 4) * s * 0.08;
         ctx.save();
         ctx.fillStyle = '#a855f7'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.3;
@@ -893,11 +925,14 @@ var FAMILY_WORLD = (() => {
         const a = P(cc.x, cc.z);
         if (!a || a[2] < 1.8) return;
         const s = a[2], cx = a[0], by = a[1];
+        const modeled = renderPark('bumper-arena', cc.x, cc.z);
         ctx.save();
-        ctx.fillStyle = '#312e81'; ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.6;
-        ctx.fillRect(cx - s * 2.2, by - s * 2.2, s * 4.4, s * 0.6); ctx.strokeRect(cx - s * 2.2, by - s * 2.2, s * 4.4, s * 0.6);
-        ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = Math.max(1.2, s * 0.1);
-        ctx.beginPath(); ctx.moveTo(cx - s * 2.0, by); ctx.lineTo(cx - s * 2.0, by - s * 1.6); ctx.moveTo(cx + s * 2.0, by); ctx.lineTo(cx + s * 2.0, by - s * 1.6); ctx.stroke();
+        if (!modeled) {
+          ctx.fillStyle = '#312e81'; ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.6;
+          ctx.fillRect(cx - s * 2.2, by - s * 2.2, s * 4.4, s * 0.6); ctx.strokeRect(cx - s * 2.2, by - s * 2.2, s * 4.4, s * 0.6);
+          ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = Math.max(1.2, s * 0.1);
+          ctx.beginPath(); ctx.moveTo(cx - s * 2.0, by); ctx.lineTo(cx - s * 2.0, by - s * 1.6); ctx.moveTo(cx + s * 2.0, by); ctx.lineTo(cx + s * 2.0, by - s * 1.6); ctx.stroke();
+        }
         const bCols = ['#f43f5e', '#22c55e', '#facc15'];
         bCols.forEach((col, i) => {
           const bx = cx + Math.sin(t * (1.8 + i * 0.5) + i * 2) * s * 1.35;
@@ -914,6 +949,7 @@ var FAMILY_WORLD = (() => {
       L.push([fp.z, () => {
         const a = P(fp.x, fp.z);
         if (!a || a[2] < 1.8) return;
+        if (renderPark('prize-booth', fp.x, fp.z)) return;
         const s = a[2], cx = a[0], by = a[1];
         ctx.save();
         ctx.fillStyle = '#fef3c7'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.3;
@@ -932,6 +968,7 @@ var FAMILY_WORLD = (() => {
       L.push([tm2.z, () => {
         const a = P(tm2.x, tm2.z);
         if (!a || a[2] < 1.8) return;
+        if (renderPark('theater', tm2.x, tm2.z)) return;
         const s = a[2], cx = a[0], by = a[1];
         ctx.save();
         ctx.fillStyle = '#7c2d12'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.4;
@@ -953,11 +990,14 @@ var FAMILY_WORLD = (() => {
         const a = P(SOUVENIR_SHOP.x, SOUVENIR_SHOP.z);
         if (!a || a[2] < 1.8) return;
         const s = a[2], cx = a[0], by = a[1];
+        const modeled = renderPark('souvenir-shop', SOUVENIR_SHOP.x, SOUVENIR_SHOP.z);
         ctx.save();
-        ctx.fillStyle = '#fde68a'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.3;
-        ctx.fillRect(cx - s * 1.5, by - s * 1.5, s * 3.0, s * 1.5); ctx.strokeRect(cx - s * 1.5, by - s * 1.5, s * 3.0, s * 1.5);
-        ctx.fillStyle = '#8b5cf6';
-        ctx.fillRect(cx - s * 1.7, by - s * 2.15, s * 3.4, s * 0.65); ctx.strokeRect(cx - s * 1.7, by - s * 2.15, s * 3.4, s * 0.65);
+        if (!modeled) {
+          ctx.fillStyle = '#fde68a'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.3;
+          ctx.fillRect(cx - s * 1.5, by - s * 1.5, s * 3.0, s * 1.5); ctx.strokeRect(cx - s * 1.5, by - s * 1.5, s * 3.0, s * 1.5);
+          ctx.fillStyle = '#8b5cf6';
+          ctx.fillRect(cx - s * 1.7, by - s * 2.15, s * 3.4, s * 0.65); ctx.strokeRect(cx - s * 1.7, by - s * 2.15, s * 3.4, s * 0.65);
+        }
         // Globos flotantes
         const gCols = ['#f43f5e', '#38bdf8', '#facc15'];
         gCols.forEach((col, i) => {
@@ -978,6 +1018,15 @@ var FAMILY_WORLD = (() => {
         const a = P(SCHOOL.x, SCHOOL.z);
         if (!a || a[2] < 2) return;
         const s = a[2];
+        if (renderPark('school', SCHOOL.x, SCHOOL.z)) {
+          if (s > 5) {
+            ctx.save(); ctx.font = `900 ${Math.max(8, s * .42)}px system-ui`;
+            ctx.textAlign = 'center'; ctx.fillStyle = '#0f172a';
+            ctx.fillText('ESCUELITA · BUS ESCOLAR', a[0], a[1] - s * 2.72);
+            ctx.restore();
+          }
+          return;
+        }
         ctx.save();
         ctx.fillStyle = '#fef08a'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.5;
         ctx.fillRect(a[0] - s * 2.8, a[1] - s * 2.4, s * 5.6, s * 2.4); ctx.strokeRect(a[0] - s * 2.8, a[1] - s * 2.4, s * 5.6, s * 2.4);

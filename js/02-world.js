@@ -1,7 +1,11 @@
 // ISLA CERO — 02: Edificios, 23 interiores transitables, vehículos y economía base
 // ---------- Mundo (4 Distritos) e Interiores ----------
 const CO=[],FP=[],ST=[],MOBJ=[],B=[],pl={x:0,z:6,fx:1,mv:0};let sd=7,inBld=null,upFloor=null,retPos=null,fadeA=0;const RN=()=>(sd=sd*16807%2147483647)/2147483647;
-function bld(x,z,w,d,h,col,name,info,o,int,sty,bg){const x0=x-w/2,x1=x+w/2,z0=z-d/2,z1=z+d/2,b={x,z,w,d,h,col,n:name,i:info,o,r:RN(),int:int||null,open:0,sty:sty||'barrio',bg:!!bg};B.push(b);if(bg)return b;const footprint=[x0,z0,x1,z1];footprint.modelOwner=b;b._footprintRect=footprint;FP.push(footprint);
+const LANDMARK_HEIGHT={cuarto:5.8,pension_palma:6.1,torres_sur:8.4,
+  academia:6.3,ayuntamiento:8.2,consorcio:15.2,banco:9.2,
+  comisaria:7.1,clinica:7.5,mirador:12.4,galeria:7.1,
+  hotel:11.2,casino:7.6,club_vip:7.4};
+function bld(x,z,w,d,h,col,name,info,o,int,sty,bg){h=Math.max(h,LANDMARK_HEIGHT[int&&int.id]||0,/residencial mirador/i.test(name)?12.4:0);const x0=x-w/2,x1=x+w/2,z0=z-d/2,z1=z+d/2,b={x,z,w,d,h,col,n:name,i:info,o,r:RN(),int:int||null,open:0,sty:sty||'barrio',bg:!!bg};B.push(b);if(bg)return b;const footprint=[x0,z0,x1,z1];footprint.modelOwner=b;b._footprintRect=footprint;FP.push(footprint);
 if(!int){const r=[x0,z0,x1,z1];r.modelOwner=b;b._collisionRect=r;CO.push(r);return b}
 if(int.openAir){
   b.openAir=true;b.open=1;b._wallCollisionRects=[];b._wallEntrySide='open';
