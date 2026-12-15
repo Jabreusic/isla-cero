@@ -34,6 +34,7 @@ function barrioStreetSide(x,z,w,d){
   return faces[0].side;
 }
 function bld(x,z,w,d,h,col,name,info,o,int,sty,bg){
+const entrySideAuthored=!!(int&&['north','south','east','west'].includes(int.entrySide));
 const layout=int&&int.id&&((sty||'barrio')==='barrio')?BARRIO_SITE_LAYOUT[int.id]:null;
 if(layout){
   const from={x,z},dx=layout.x-x,dz=layout.z-z;
@@ -46,7 +47,7 @@ if(layout){
   }
   x=layout.x;z=layout.z;int.siteCellId=layout.cell;
 }
-h=Math.max(h,LANDMARK_HEIGHT[int&&int.id]||0,/residencial mirador/i.test(name)?12.4:0);const x0=x-w/2,x1=x+w/2,z0=z-d/2,z1=z+d/2,b={x,z,w,d,h,col,n:name,i:info,o,r:RN(),int:int||null,open:0,sty:sty||'barrio',bg:!!bg};B.push(b);if(bg)return b;const footprint=[x0,z0,x1,z1];footprint.modelOwner=b;b._footprintRect=footprint;FP.push(footprint);
+h=Math.max(h,LANDMARK_HEIGHT[int&&int.id]||0,/residencial mirador/i.test(name)?12.4:0);const x0=x-w/2,x1=x+w/2,z0=z-d/2,z1=z+d/2,b={x,z,w,d,h,col,n:name,i:info,o,r:RN(),int:int||null,open:0,sty:sty||'barrio',bg:!!bg,_entrySideAuthored:entrySideAuthored};B.push(b);if(bg)return b;const footprint=[x0,z0,x1,z1];footprint.modelOwner=b;b._footprintRect=footprint;FP.push(footprint);
 if(!int){const r=[x0,z0,x1,z1];r.modelOwner=b;b._collisionRect=r;CO.push(r);return b}
 if(int.openAir){
   b.openAir=true;b.open=1;b._wallCollisionRects=[];b._wallEntrySide='open';
@@ -54,19 +55,26 @@ if(int.openAir){
   return b;
 }
 const inBarrio=(sty||'barrio')==='barrio'&&x-w/2>=-38&&x+w/2<=38&&z-d/2>=-38&&z+d/2<=38,
-side=inBarrio?barrioStreetSide(x,z,w,d):['north','south','east','west'].includes(int.entrySide)?int.entrySide:'north',
- t=.28,
-dw=Math.max(.5,Math.min(int.dw||1.9,(side==='north'||side==='south'?w:d)-2*t));
-int.entrySide=side;
-const wallRects=[],pushWall=(a,b0,c,d0)=>{const r=[a,b0,c,d0];r.modelOwner=b;wallRects.push(r);CO.push(r)};
-const splitX=(lo,hi,za,zb)=>{if(x-dw/2>lo)pushWall(lo,za,x-dw/2,zb);if(x+dw/2<hi)pushWall(x+dw/2,za,hi,zb)};
-const splitZ=(lo,hi,xa,xb)=>{if(z-dw/2>lo)pushWall(xa,lo,xb,z-dw/2);if(z+dw/2<hi)pushWall(xa,z+dw/2,xb,hi)};
-if(side==='south')splitX(x0,x1,z0,z0+t);else pushWall(x0,z0,x1,z0+t);
-if(side==='north')splitX(x0,x1,z1-t,z1);else pushWall(x0,z1-t,x1,z1);
-if(side==='west')splitZ(z0,z1,x0,x0+t);else pushWall(x0,z0,x0+t,z1);
-if(side==='east')splitZ(z0,z1,x1-t,x1);else pushWall(x1-t,z0,x1,z1);
-b._wallCollisionRects=wallRects;b._wallEntrySide=side;
+side=inBarrio?barrioStreetSide(x,z,w,d):['north','south','east','west'].includes(int.entrySide)?int.entrySide:'north';
+reorientBuildingEntry(b,side);
 if(int.st)int.st.forEach(s=>{s.b=b;if(s.sol){const r=[s.x-s.w/2,s.z-s.d/2,s.x+s.w/2,s.z+s.d/2];r.modelOwner=s;s._collisionRect=r;CO.push(r);MOBJ.push(s)}if(s.o)ST.push(s)});return b}
+function reorientBuildingEntry(b,side){
+if(!b||!b.int||b.int.openAir||!['north','south','east','west'].includes(side))return false;
+if(b._wallEntrySide===side)return true;
+for(const old of b._wallCollisionRects||[]){const index=CO.indexOf(old);if(index>=0)CO.splice(index,1)}
+const x=b.x,z=b.z,w=b.w,d=b.d,x0=x-w/2,x1=x+w/2,z0=z-d/2,z1=z+d/2,t=.28;
+const dw=Math.max(.5,Math.min(b.int.dw||1.9,(side==='north'||side==='south'?w:d)-2*t));
+b.int.entrySide=side;b.int.dw=dw;
+const walls=[],push=(a,b0,c,d0)=>{const rect=[a,b0,c,d0];rect.modelOwner=b;walls.push(rect);CO.push(rect)};
+const splitX=(lo,hi,za,zb)=>{if(x-dw/2>lo)push(lo,za,x-dw/2,zb);if(x+dw/2<hi)push(x+dw/2,za,hi,zb)};
+const splitZ=(lo,hi,xa,xb)=>{if(z-dw/2>lo)push(xa,lo,xb,z-dw/2);if(z+dw/2<hi)push(xa,z+dw/2,xb,hi)};
+if(side==='south')splitX(x0,x1,z0,z0+t);else push(x0,z0,x1,z0+t);
+if(side==='north')splitX(x0,x1,z1-t,z1);else push(x0,z1-t,x1,z1);
+if(side==='west')splitZ(z0,z1,x0,x0+t);else push(x0,z0,x0+t,z1);
+if(side==='east')splitZ(z0,z1,x1-t,x1);else push(x1-t,z0,x1,z1);
+b._wallCollisionRects=walls;b._wallEntrySide=side;
+return true;
+}
 function bldAt(x,z,pad=0){for(const b of B){if(!b.int)continue;if(x>b.x-b.w/2-pad&&x<b.x+b.w/2+pad&&z>b.z-b.d/2-pad&&z<b.z+b.d/2+pad)return b}return null}
 let _intBldsCache=null,_intBldsLen=-1;
 let _activeOccBlds=null;

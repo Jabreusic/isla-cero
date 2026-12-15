@@ -128,7 +128,7 @@ test('the Three.js pilot reads existing Barrio Sur models and live interior obje
   const floor=source.interiorFloor('shop');
   assert.equal(floor.cx,8);
   assert.equal(floor.cz,9);
-  assert.deepEqual(Array.from(floor.objects,item=>item.k),['counter']);
+  assert.deepEqual(Array.from(floor.objects,item=>item.k),['counter','door']);
 });
 
 test('outdoor model registry covers the Barrio Sur landmark shapes',()=>{
@@ -160,7 +160,7 @@ test('the pilot keeps authored Barrio Sur floors in Three and uses the entry dis
   assert.equal(source.frame().roomId,'taller_back');
   assert.equal(source.frame().insideRoom,true);
   assert.equal(source.frame().npcs[0],upstairs.npcs[0]);
-  assert.deepEqual(Array.from(source.interiorFloor('taller_back').objects,o=>o.k),['shelf']);
+  assert.deepEqual(Array.from(source.interiorFloor('taller_back').objects,o=>o.k),['shelf','stairs']);
   context.retPos={x:75,z:-8};
   assert.equal(source.frame().district,'puerto');
   assert.equal(source.frame().insideRoom,true);

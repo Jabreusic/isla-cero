@@ -1699,6 +1699,8 @@ if(phTab==='hoy'){
   opts.push(['🎓 CV, Estudios, Cursos y Carrera Laboral',()=>{eduDlg(false);return ''}]);
   if(typeof CRIM!=='undefined')opts.push(['⚖️ Seguridad, Investigaciones y Reinserción',()=>{CRIM.openCrimDlg();return ''}]);
   if(typeof HOME!=='undefined')opts.push(['🏠 Mi Vivienda (Muebles, Electrodomésticos, Expansiones y Directorio)',()=>{HOME.openMyHomeDlg();return ''}]);
+  if(typeof INTERIOR_EDITOR!=='undefined'&&(upFloor||inBld&&inBld.int))
+    opts.push(['🗺️ Consultar plano del interior',()=>{INTERIOR_EDITOR.open(upFloor?upFloor.id:inBld.int.id);return ''}]);
   if(typeof VEH_WORLD!=='undefined')opts.push(['🚘 Vehículos, Red Vial y Logística',()=>{VEH_WORLD.openVehWorldDlg();return ''}]);
   if(S.inv.includes('agua'))opts.push(['💧 Tomar Agua fría (+10 hambre, +8 energía)',()=>{toast(eatFood('agua',S.inv));menu('hoy');return ''}]);
   if(S.inv.includes('botiquin'))opts.push(['🩹 Usar Botiquín (+45 salud, lesiones menores)',()=>{const i=S.inv.indexOf('botiquin');if(i>=0){S.inv.splice(i,1);S.hp=Math.min(100,S.hp+45);ensureMedical();['rasguno','hematoma','golpe'].forEach(k=>removeMedicalAilment(k));syncLegacyMedical()}menu('hoy');return ''}]);

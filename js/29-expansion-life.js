@@ -341,6 +341,7 @@ var EXP_LIFE={
     intCfg.wc=intCfg.wc||this.defaultWallColorFor(cat);
     intCfg.entrySide=intCfg.entrySide||'north';
     const b=bld(cfg.x,cfg.z,cfg.w,cfg.d,cfg.h,cfg.col||'#64748b',cfg.name,cfg.info||'',cfg.o||null,intCfg,cfg.district);
+    b._entrySideAuthored=!!(cfg.int&&['north','south','east','west'].includes(cfg.int.entrySide));
     b.expDistrict=cfg.district;
     b.wsdId=`exp_${cfg.id}`;
     if(typeof WSD!=='undefined'&&WSD.registerEntity){
@@ -363,6 +364,34 @@ var EXP_LIFE={
     if(typeof paintPkToGround==='function')paintPkToGround(pk);
   },
 
+  interiorNpcPosition(cfg){
+    if(!cfg.bldId||typeof B==='undefined')return null;
+    const b=B.find(item=>item.int&&item.int.id===cfg.bldId);
+    if(!b||!Array.isArray(b.int.st))return null;
+    const radius=.32,items=b.int.st.filter(item=>item.sol);
+    const overlaps=(x,z,item)=>Math.abs(x-item.x)<(item.w||1)/2+radius+.04&&
+      Math.abs(z-item.z)<(item.d||1)/2+radius+.04;
+    if(!items.some(item=>overlaps(cfg.x,cfg.z,item)))return null;
+    const side=b.int.entrySide||'north';
+    const inward=side==='north'?[0,-1]:side==='south'?[0,1]
+      :side==='east'?[-1,0]:[1,0];
+    const touching=items.find(item=>overlaps(cfg.x,cfg.z,item));
+    const offset=(inward[0]?(touching.w||1):(touching.d||1))/2+radius+.12;
+    const candidates=[];
+    for(const lateral of [0,-.45,.45,-.9,.9]){
+      candidates.push({x:touching.x+inward[0]*offset-inward[1]*lateral,
+        z:touching.z+inward[1]*offset+inward[0]*lateral});
+    }
+    for(let distance=.5;distance<=2.5;distance+=.5)
+      for(const [dx,dz] of [[0,-1],[1,0],[0,1],[-1,0],[-1,-1],[1,-1],[-1,1],[1,1]])
+        candidates.push({x:cfg.x+dx*distance,z:cfg.z+dz*distance});
+    const clear=point=>point.x>b.x-b.w/2+radius+.05&&point.x<b.x+b.w/2-radius-.05&&
+      point.z>b.z-b.d/2+radius+.05&&point.z<b.z+b.d/2-radius-.05&&
+      !items.some(item=>overlaps(point.x,point.z,item))&&
+      !AM.some(n=>n.bldId===cfg.bldId&&Math.hypot(n.x-point.x,n.z-point.z)<.75);
+    return candidates.find(clear)||null;
+  },
+
   addNpc(cfg){
     if(typeof AM==='undefined')return null;
     if(AM.some(a=>a.n===cfg.n))return null;
@@ -372,7 +401,7 @@ var EXP_LIFE={
       k:500+idx,vis:1,mv:0,fx:cfg.fx||1,fm:'f',
       d:`${cfg.n} te mira. «${cfg.say}»`,
       expDistrict:cfg.district
-    },cfg);
+    },cfg,this.interiorNpcPosition(cfg)||{});
     a.o=()=>{
       const base=typeof gen==='function'?gen(a):[];
       const extra=[];
@@ -507,7 +536,7 @@ var EXP_LIFE={
     // ===================== 3. PARQUE LOGÍSTICO NORTE (-38..38, -196..-112) =====================
     this.addBuilding({
       id:'terminal_norte',district:'centro_norte',cat:'infraestructura',sty:'ciudad',ownerNpc:'Despachador Héctor',gen:1,
-      x:-12,z:-142,w:10,d:6,h:5.0,col:'#0284c7',name:'Terminal Regional Norte',
+      x:-12,z:-142,w:8,d:6,h:5.0,col:'#0284c7',name:'Terminal Regional Norte',
       info:'Estación central de guaguas y conchos hacia los 10 distritos de Isla Cero.',
       int:{fl:'marble',wc:'#e0f2fe',dw:2.6,st:[
         {k:'desk',n:'Boletería Terminal Norte',seller:'Despachador Héctor',i:'Rutas a toda la isla, envíos regionales y turnos de despacho.',x:-12,z:-143.5,w:4.0,d:.9,h:1.05,c:'#0369a1',sol:1,o:()=>[
@@ -521,7 +550,7 @@ var EXP_LIFE={
 
     this.addBuilding({
       id:'cerologistica',district:'centro_norte',cat:'industrial',sty:'puerto',ownerNpc:'Sup. Alejandro',gen:1,
-      x:12,z:-142,w:10,d:6.5,h:5.5,col:'#475569',name:'Centro de Distribución CeroLogística',
+      x:12,z:-142,w:8,d:6.5,h:5.5,col:'#475569',name:'Centro de Distribución CeroLogística',
       info:'Gran centro logístico de paquetería, repuestos al por mayor y despachos CeroShop.',
       int:{fl:'cement',wc:'#e2e8f0',dw:2.8,st:[
         {k:'bench',n:'Plataforma CeroLogística',seller:'Sup. Alejandro',i:'Turnos de operador logístico, piezas de crafteo y paquetes regionales.',x:12,z:-143.6,w:4.2,d:1.0,h:1.05,c:'#334155',sol:1,o:()=>[
@@ -551,7 +580,7 @@ var EXP_LIFE={
     // ===================== 4. BAHÍA ESMERALDA (38..104, -196..-112) =====================
     this.addBuilding({
       id:'resort_bahia',district:'bahia_norte',cat:'comercial',sty:'playa',ownerNpc:'Gerente Valentina',gen:1,
-      x:64,z:-142,w:10,d:6.5,h:6.5,col:'#0d9488',name:'Eco-Resort Bahía Esmeralda',
+      x:64,z:-142,w:8,d:6.5,h:6.5,col:'#0d9488',name:'Eco-Resort Bahía Esmeralda',
       info:'Resort ecológico frente a la bahía virgen: suites, turismo y comercio legal premium.',
       int:{fl:'marble',wc:'#ccfbf1',dw:2.6,st:[
         {k:'desk',n:'Recepción Eco-Resort',seller:'Gerente Valentina',i:'Suites ecológicas, turnos de hotelería y compra de café/artesanía local.',x:64,z:-143.6,w:4.0,d:1.0,h:1.05,c:'#0f766e',sol:1,o:()=>[
@@ -608,7 +637,7 @@ var EXP_LIFE={
 
     this.addBuilding({
       id:'condo_ensanche',district:'ensanche_sur',cat:'residencial',sty:'barrio',ownerNpc:'Admin. Patricia',
-      x:12,z:70,w:9,d:6,h:6.2,col:'#6366f1',name:'Condominio Brisas del Sur',
+      x:12,z:70,w:8,d:6,h:6.2,col:'#6366f1',name:'Condominio Brisas del Sur',
       info:'Apartamentos modernos y económicos en el nuevo barrio residencial.',
       int:{fl:'tile',wc:'#eef2ff',dw:2.2,st:[
         {k:'bed',n:'Cama Brisas del Sur',i:'Apartamento cómodo en Ensanche Sur.',x:9.4,z:68.6,w:2.2,d:1.5,h:.68,c:'#4f46e5',sol:1,o:()=>[
@@ -620,13 +649,13 @@ var EXP_LIFE={
           ['💻 Trabajo remoto (req. Portátil)',()=>remoteWork('casa_barrio')],
           ['🎓 Estudiar cursos online',()=>{eduDlg(true);return ''}]
         ]},
-        {k:'stairs',n:'Escalera Apartamentos 2.º Piso',i:'Sube al pasillo residencial con apartamentos y vecinos.',x:8.5,z:71.4,w:1.2,d:1.0,h:1.9,c:'#4338ca',sol:1,o:()=>[['🏢 Subir al 2.º Piso (Brisas del Sur)',()=>{enterFloor('ensanche_apto');return ''}]]}
+        {k:'stairs',n:'Escalera Apartamentos 2.º Piso',i:'Sube al pasillo residencial con apartamentos y vecinos.',x:9.5,z:71.4,w:1.2,d:1.0,h:1.9,c:'#4338ca',sol:1,o:()=>[['🏢 Subir al 2.º Piso (Brisas del Sur)',()=>{enterFloor('ensanche_apto');return ''}]]}
       ]}
     });
 
     this.addBuilding({
       id:'centro_ensanche',district:'ensanche_sur',cat:'institucional',sty:'ciudad',ownerNpc:'Prof. Darío',
-      x:-12,z:94,w:9,d:5.5,h:4.5,col:'#2563eb',name:'Centro Comunitario Ensanche Sur',
+      x:-12,z:94,w:8,d:5.5,h:4.5,col:'#2563eb',name:'Centro Comunitario Ensanche Sur',
       info:'Escuela nocturna, bolsa de empleo vecinal y organización comunitaria.',
       int:{fl:'marble',wc:'#dbeafe',dw:2.2,st:[
         {k:'desk',n:'Coordinación Comunitaria',seller:'Prof. Darío',i:'Inscripción a cursos, tutorías pagadas y resolución de problemas del sector.',x:-12,z:92.6,w:3.8,d:.9,h:1.05,c:'#1d4ed8',sol:1,o:()=>[
@@ -641,7 +670,7 @@ var EXP_LIFE={
     // ===================== 6. COMPLEJO INDUSTRIAL SUR (38..104, 38..124) =====================
     this.addBuilding({
       id:'fabrica_sur',district:'parque_ind_sur',cat:'industrial',sty:'puerto',ownerNpc:'Jefa Mirella',gen:1,
-      x:64,z:70,w:10,d:6.5,h:5.5,col:'#b45309',name:'Fábrica CeroTex Sur',
+      x:64,z:70,w:8,d:6.5,h:5.5,col:'#b45309',name:'Fábrica CeroTex Sur',
       info:'Manufactura textil, ensamblaje industrial y producción a gran escala.',
       int:{fl:'cement',wc:'#fef3c7',dw:2.8,st:[
         {k:'bench',n:'Línea de Producción CeroTex',seller:'Jefa Mirella',i:'Turnos industriales bien pagados, piezas y problemas técnicos.',x:64,z:68.4,w:4.2,d:1.0,h:1.05,c:'#92400e',sol:1,o:()=>[
@@ -655,7 +684,7 @@ var EXP_LIFE={
 
     this.addBuilding({
       id:'taller_sur',district:'parque_ind_sur',cat:'industrial',sty:'puerto',ownerNpc:'Maestro Tito',
-      x:64,z:94,w:9.5,d:6,h:4.8,col:'#334155',name:'Taller Pesado y Grúas del Sur',
+      x:64,z:94,w:8,d:6,h:4.8,col:'#334155',name:'Taller Pesado y Grúas del Sur',
       info:'Diagnóstico de levitación, emisores, mecánica avanzada, soldadura y repuestos.',
       int:{fl:'cement',wc:'#e2e8f0',dw:3.0,st:[
         {k:'bench',n:'Banco Mecánico Pesado',seller:'Maestro Tito',i:'Modificaciones, fabricación de herramientas y turnos de mecánica.',x:62.5,z:92.5,w:3.6,d:1.0,h:1.05,c:'#1e293b',sol:1,o:()=>[
@@ -865,6 +894,7 @@ var EXP_LIFE={
         category:cat,dw:1.8,entrySide:'north',st:this.makeCuratedFurniture(id,sp)
       };
       const b=bld(sp.x,sp.z,sp.w,sp.d,sp.h,sp.col,name,`Edificio vecinal en ${(DINFO[sp.dist]&&DINFO[sp.dist].n)||sp.dist}.`,null,intCfg,sp.dist);
+      b._entrySideAuthored=false;
       if(sp.sg)b.sg=sp.sg;
       b.expDistrict=sp.dist;
       b.wsdId=id;
@@ -1437,5 +1467,7 @@ var EXP_LIFE={
 };
 
 EXP_LIFE.init();
+if(typeof PHYS!=='undefined'&&typeof PHYS.syncRegionalHomeBuildings==='function')PHYS.syncRegionalHomeBuildings();
+if(typeof WSD!=='undefined'&&typeof WSD.alignLegacyEntrances==='function')WSD.alignLegacyEntrances();
 if(typeof BIZ_ECO!=='undefined')BIZ_ECO.syncPlayerLocations();
 if(typeof BIZ_ECO!=='undefined')BIZ_ECO.syncBusinessFixtures();

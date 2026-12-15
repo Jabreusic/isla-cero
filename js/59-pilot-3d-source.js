@@ -119,7 +119,8 @@ window.ISLA_PILOT_SOURCE={
       ?B.find(b=>b.int&&b.int.id===id):null;
     const floor=building?{
       id,w:building.w,d:building.d,h:building.h,cx:building.x,cz:building.z,
-      wc:building.int.wc||'#f5ebd6',zones:[{x:building.x-building.w/2,
+      entrySide:building.int.entrySide||'north',dw:building.int.dw||1.8,
+      wc:building.int.wc||'#f5ebd6',zones:building.int.editorZones||[{x:building.x-building.w/2,
         z:building.z-building.d/2,w:building.w,d:building.d,
         c:building.int.fl==='tile'?'#cbd5e1':building.int.fl==='wood'?'#c28b5b':'#b9a68b'}],
       walls:[],st:building.int.st||[]
@@ -127,10 +128,12 @@ window.ISLA_PILOT_SOURCE={
       ?typeof INTERIOR_EDITOR!=='undefined'&&INTERIOR_EDITOR.ground()
       :authored;
     if(!floor)return null;
-    const placed=floor.st.filter(o=>o.k!=='door'&&o.k!=='stairs'&&!o.customDecor);
+    const placed=floor.st.filter(o=>!o.customDecor);
     const extra=building||ground?[]:typeof HOME!=='undefined'?HOME.floorObjects(id):[];
     const decor=S.phys&&S.phys.homeDecor&&S.phys.homeDecor[ground?'casa_barrio':id];
-    return{...floor,cx:building||ground?floor.cx:0,cz:building||ground?floor.cz:0,
+    return{...floor,entrySide:floor.entrySide||(ground
+      ?B.find(b=>b.int&&b.int.id==='casa_barrio')?.int.entrySide:'north')||'north',
+      dw:floor.dw||1.8,cx:building||ground?floor.cx:0,cz:building||ground?floor.cz:0,
       objects:placed.concat(extra,decor&&Array.isArray(decor.placed)
         ?decor.placed.filter(o=>ground||o.inFloor===id):[])};
   },
@@ -194,7 +197,9 @@ window.ISLA_PILOT_SOURCE={
       vehicleHeading,
       hour:S.t/60,
       blackout:typeof BLK!=='undefined'&&!!BLK,
-      npcs:upFloor&&roomId?upFloor.npcs||[]:NP.concat(PD,AM),
+      npcs:upFloor&&roomId?upFloor.npcs||[]:roomId&&inBld
+        ?NP.concat(AM.filter(n=>n.bldId===inBld.int.id))
+        :NP.concat(PD,AM),
       animals:typeof ANIMALIA!=='undefined'&&typeof ANIMALIA.getAnimals==='function'?ANIMALIA.getAnimals():[],
       poops:typeof ANIMALIA!=='undefined'&&typeof ANIMALIA.getPoops==='function'?ANIMALIA.getPoops():[],
       vehicles

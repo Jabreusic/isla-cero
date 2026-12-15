@@ -1209,6 +1209,40 @@ const PHYS={
         });
       });
     }
+    this.syncRegionalHomeBuildings(ph);
+  },
+
+  syncRegionalHomeBuildings(ph=this.ensure()){
+    if(typeof B==='undefined')return;
+    for(const pid of ['casa_lomas','condo_ensanche']){
+      const b=B.find(item=>item.int&&item.int.id===pid),dec=ph.homeDecor&&ph.homeDecor[pid];
+      if(!b||!dec)continue;
+      if(dec.wc)b.int.wc=dec.wc;
+      if(dec.fl)b.int.fl=dec.fl;
+      const old=b.int.st.filter(item=>item.regionalDecor);
+      for(const item of old){
+        if(typeof ST!=='undefined'){const at=ST.indexOf(item);if(at>=0)ST.splice(at,1)}
+        if(typeof MOBJ!=='undefined'){const at=MOBJ.indexOf(item);if(at>=0)MOBJ.splice(at,1)}
+        if(typeof CO!=='undefined'&&item._collisionRect){const at=CO.indexOf(item._collisionRect);if(at>=0)CO.splice(at,1)}
+      }
+      b.int.st=b.int.st.filter(item=>!item.regionalDecor);
+      for(const item of dec.placed||[]){
+        const o={k:item.k||'table',n:item.name||item.itemId,i:'Mueble de tu propiedad.',
+          x:item.x,z:item.z,w:item.w||1,d:item.d||.8,h:item.h||.9,c:item.c||'#64748b',rot:item.rot||0,
+          sol:1,b,customDecor:1,regionalDecor:1,decorUid:item.uid,
+          o:()=>[[item.on?'Apagar / usar':'Encender / usar',()=>{item.on=item.on?0:1;save();return `${item.name}: ${item.on?'encendido':'apagado'}.`}],
+            ['Guardar mueble',()=>{this.removeDecorItem(pid,item.uid,true);
+              if(typeof HOME!=='undefined')HOME.ensure().storage.push({itemId:item.itemId,propId:pid});
+              save();return `${item.name} guardado.`}]]};
+        b.int.st.push(o);
+        if(typeof ST!=='undefined')ST.push(o);
+        if(typeof MOBJ!=='undefined')MOBJ.push(o);
+        if(typeof CO!=='undefined'){
+          const rect=[o.x-o.w/2,o.z-o.d/2,o.x+o.w/2,o.z+o.d/2];
+          rect.modelOwner=o;o._collisionRect=rect;CO.push(rect);
+        }
+      }
+    }
   },
 
   setHomeTheme(propId,wc,fl){
@@ -1312,7 +1346,11 @@ const PHYS={
       :B.find(b=>b&&b.int&&b.int.id===(this.decorMode.propId||'casa_barrio'))||B.find(b=>b&&b.int&&b.int.id==='casa_barrio')):null;
     if(!targetBld)return {x:px,z:pz,valid:false,reason:'Debes estar dentro del local o vivienda'};
     const inBounds=(px-mw/2>targetBld.x-targetBld.w/2+0.35)&&(px+mw/2<targetBld.x+targetBld.w/2-0.35)&&(pz-md/2>targetBld.z-targetBld.d/2+0.35)&&(pz+md/2<targetBld.z+targetBld.d/2-0.45);
-    const blocksDoor=(Math.abs(px-targetBld.x)<1.25&&pz>targetBld.z+targetBld.d/2-1.45);
+    const localX=px-targetBld.x,localZ=pz-targetBld.z;
+    const doorway=typeof WSD!=='undefined'&&WSD.INT?WSD.INT.doorForBuilding(targetBld).clearanceBox:null;
+    const blocksDoor=doorway
+      ?localX+mw/2>doorway.x0&&localX-mw/2<doorway.x1&&localZ+md/2>doorway.z0&&localZ-md/2<doorway.z1
+      :Math.abs(localX)<1.25&&localZ>targetBld.d/2-1.45;
     const hit=(targetBld.int&&Array.isArray(targetBld.int.st)?targetBld.int.st:[]).some(s=>s.sol&&!isSelf(s)&&Math.abs(px-s.x)<(mw+(s.w||1))*0.46&&Math.abs(pz-s.z)<(md+(s.d||1))*0.46);
     return {x:+px.toFixed(2),z:+pz.toFixed(2),lx:+(px-targetBld.x).toFixed(2),lz:+(pz-targetBld.z).toFixed(2),valid:inBounds&&!blocksDoor&&!hit,reason:!inBounds?'Fuera de los límites interiores':blocksDoor?'No bloquees la puerta de entrada':hit?'Choca con otro mueble':''};
   },
@@ -1324,6 +1362,7 @@ const PHYS={
     const ph=this.ensure();
     const pid=pv.inFloor||this.decorMode.propId||'casa_barrio';
     const rot=this.decorMode.rot||0;
+    const regional=['casa_lomas','condo_ensanche'].includes(pid);
     // 1. Mover libremente un equipo ya instalado en un negocio
     if(this.decorMode.bizId&&this.decorMode.bizEqId&&typeof BIZ_ECO!=='undefined'&&typeof BIZ_ECO.setEquipmentWorldPos==='function'){
       const res=BIZ_ECO.setEquipmentWorldPos(this.decorMode.bizId,this.decorMode.bizEqId,pv.x,pv.z,rot);
@@ -1341,7 +1380,7 @@ const PHYS={
       return Object.assign({x:pv.x,z:pv.z},res);
     }
     // 3. Colocar o mover libremente el Botellón de Agua 3D
-    if(this.decorMode.itemId==='botellon_agua'&&typeof placeBotellonAtHome==='function'){
+    if(!regional&&this.decorMode.itemId==='botellon_agua'&&typeof placeBotellonAtHome==='function'){
       this.decorMode.active=false;
       const msg=placeBotellonAtHome(pid,{x:pv.x,z:pv.z});
       this.syncHomeBuilding();
@@ -1349,7 +1388,7 @@ const PHYS={
       return {ok:true,x:pv.x,z:pv.z,msg};
     }
     // 4. Colocar o mover libremente el Tanque de Gas GLP 3D
-    if(this.decorMode.itemId==='tanque_gas'&&typeof placeGasTankAtHome==='function'){
+    if(!regional&&this.decorMode.itemId==='tanque_gas'&&typeof placeGasTankAtHome==='function'){
       this.decorMode.active=false;
       const msg=placeGasTankAtHome(pid,{x:pv.x,z:pv.z});
       this.syncHomeBuilding();
@@ -1357,7 +1396,7 @@ const PHYS={
       return {ok:true,x:pv.x,z:pv.z,msg};
     }
     // 5. Instalar un objeto guardado en S.homeSys.storage directamente en pr.placed con su coordenada exacta
-    if(Number.isInteger(this.decorMode.storageIdx)&&typeof HOME!=='undefined'&&typeof HOME.placeStoredItemAtWorldPos==='function'&&S.homeSys&&Array.isArray(S.homeSys.storage)&&S.homeSys.storage[this.decorMode.storageIdx]){
+    if(!regional&&Number.isInteger(this.decorMode.storageIdx)&&typeof HOME!=='undefined'&&typeof HOME.placeStoredItemAtWorldPos==='function'&&S.homeSys&&Array.isArray(S.homeSys.storage)&&S.homeSys.storage[this.decorMode.storageIdx]){
       const res=HOME.placeStoredItemAtWorldPos(this.decorMode.storageIdx,pid,pv.x,pv.z,rot);
       if(res.ok){
         this.decorMode.active=false;
@@ -1373,6 +1412,10 @@ const PHYS={
       uid,itemId:this.decorMode.itemId,name:this.decorMode.itemName,inFloor:pv.inFloor||'',
       k:this.decorMode.k,c:this.decorMode.color,x:pv.x,z:pv.z,w:this.decorMode.w,d:this.decorMode.d,h:this.decorMode.h,rot,on:1
     });
+    if(regional&&Number.isInteger(this.decorMode.storageIdx)&&S.homeSys&&Array.isArray(S.homeSys.storage))S.homeSys.storage.splice(this.decorMode.storageIdx,1);
+    if(regional&&this.decorMode.fromInv&&Array.isArray(S.inv)){
+      const at=S.inv.indexOf(this.decorMode.itemId);if(at>=0)S.inv.splice(at,1);
+    }
     this.decorMode.active=false;
     this.syncHomeBuilding();
     if(typeof anm==='function')anm(pl,'hammer',1.2);

@@ -2056,9 +2056,10 @@ const BIZ_ECO={
         names.push(['kitchen','stove','Cocina comercial',-1.15,-1.0,.8,.6]);
       }
       const mainCounter=building.int.st.find(s=>s&&(s.seller||s.k==='counter'||s.k==='grille'||s.k==='mesa_negocio')&&!s.businessFixture);
-      const placeInRoom=(targetList,w,d,candidates)=>{
-        const xMin=building.x-building.w/2+w/2+.3,xMax=building.x+building.w/2-w/2-.3;
-        const zMin=building.z-building.d/2+d/2+.3,zMax=building.z+building.d/2-d/2-.9;
+      const placeInRoom=(targetList,w,d,candidates,area=building)=>{
+        const originX=area===building?building.x:0,originZ=area===building?building.z:0;
+        const xMin=originX-area.w/2+w/2+.3,xMax=originX+area.w/2-w/2-.3;
+        const zMin=originZ-area.d/2+d/2+.3,zMax=originZ+area.d/2-d/2-(area===building?.9:.3);
         const clampP=(px,pz)=>[Math.max(xMin,Math.min(xMax,px)),Math.max(zMin,Math.min(zMax,pz))];
         const valid=(px,pz)=>{
           for(const other of targetList){
@@ -2066,7 +2067,9 @@ const BIZ_ECO={
             const ow=other.w||.8,od=other.d||.8;
             if(Math.abs(px-other.x)<(w+ow)/2+.06&&Math.abs(pz-other.z)<(d+od)/2+.06)return false;
           }
-          if(mainCounter){
+          if(area.walls&&area.walls.some(wall=>px+w/2>wall[0]&&px-w/2<wall[2]&&
+            pz+d/2>wall[1]&&pz-d/2<wall[3]))return false;
+          if(area===building&&mainCounter){
             const cTop=mainCounter.z-(mainCounter.d||.9)/2;
             const cHalf=(mainCounter.w||2.4)/2+.15;
             if(pz+d/2<=cTop+.05&&Math.abs(px-mainCounter.x)<cHalf+w/2)return false;
@@ -2082,7 +2085,7 @@ const BIZ_ECO={
             if(valid(gx,gz))return[gx,gz];
           }
         }
-        return clampP(candidates[0][0],candidates[0][1]);
+        return null;
       };
       for(const [id,k,n,dx,dz,w,d] of names){
         const privateBusinessFixture=['storage','inventory','safe','kitchen'].includes(id);
@@ -2103,6 +2106,9 @@ const BIZ_ECO={
             const zone=room.zones&&room.zones.find(z=>/almac|repuesto|bodega|stock/i.test(z.lb||''));
             fx=zone?zone.x+Math.min(zone.w-1,1.2):-room.w/2+1.2;
             fz=zone?zone.z+Math.min(zone.d-1,1.2):-room.d/2+1.2;
+            const placed=placeInRoom(target,w,d,[[fx,fz],[fx+1.2,fz],[fx,fz+1.2]],room);
+            if(!placed)continue;
+            [fx,fz]=placed;
           }else{
             const lx=building.x-building.w/2+w/2+.35,rx=building.x+building.w/2-w/2-.35;
             const bz=building.z-building.d/2+d/2+.35,fzWall=building.z+building.d/2-d/2-.95;
@@ -2116,7 +2122,9 @@ const BIZ_ECO={
                   :id==='kitchen'
                     ?[[lx,bz],[rx,bz],[lx,bz+.9]]
                     :[[rx,midZ],[lx,midZ],[building.x+ox,building.z+oz]];
-            [fx,fz]=placeInRoom(target,w,d,prefs);
+            const placed=placeInRoom(target,w,d,prefs);
+            if(!placed)continue;
+            [fx,fz]=placed;
           }
           obj={businessFixture:biz.id,businessSystem:id,k,n,
             x:+fx.toFixed(2),z:+fz.toFixed(2),

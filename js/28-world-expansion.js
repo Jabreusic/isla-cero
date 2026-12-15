@@ -485,5 +485,6 @@ var WORLD_EXP={
 };
 
 WORLD_EXP.ensure();
+if(typeof WSD!=='undefined'&&typeof WSD.alignLegacyEntrances==='function')WSD.alignLegacyEntrances();
 distAt=(x,z)=>WORLD_EXP.districtAt(x,z);
 if(typeof PHYS!=='undefined'&&S.intro&&S.playerPos)PHYS.restorePlayerPosition();

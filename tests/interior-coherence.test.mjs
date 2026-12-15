@@ -3,6 +3,23 @@ import { readFileSync } from 'node:fs';
 import { createContext, runInContext } from 'node:vm';
 import test from 'node:test';
 
+test('floor NPCs stand clear of fixed furniture', () => {
+  const source = readFileSync(new URL('../js/04-floors.js', import.meta.url), 'utf8');
+  const block = source.slice(0, source.indexOf('\n//'));
+  const ctx = createContext({S:{rent:5,d:1,inv:[],appliances:{}},
+    sleepHome(){},washHome(){},closetDlg(){},stashDlg(){},craftDlg(){},fridgeDlg(){},
+    homeApplianceDlg(){},utilDlg(){},chargePhone(){},remoteWork(){},eduDlg(){},
+    exitFloor(){},hasWater(){return true},adv(){},H(){},addR(){}});
+  runInContext(`${block}\nglobalThis.FLOORS_OUT=FLOORS;`,ctx);
+  for(const floor of Object.values(ctx.FLOORS_OUT))for(const npc of floor.npcs||[]){
+    for(const item of floor.st||[]){
+      const dx=Math.abs(npc.x-item.x),dz=Math.abs(npc.z-item.z);
+      assert.ok(dx>=(item.w||1)/2+.3||dz>=(item.d||1)/2+.3,
+        `${npc.n} stands inside ${item.n} on ${floor.id}`);
+    }
+  }
+});
+
 const worldSource = readFileSync(new URL('../js/02-world.js', import.meta.url), 'utf8');
 const floorsSource = readFileSync(new URL('../js/04-floors.js', import.meta.url), 'utf8');
 const personalCareSource = readFileSync(new URL('../js/43-personal-care.js', import.meta.url), 'utf8');

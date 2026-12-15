@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as THREE from '../vendor/three/package/build/three.module.js';
 import {
   computeAtmosphereState,
-  computeWorldHorizon
+  computeWorldHorizon,
+  createDistantBackdrop
 } from '../js/60-pilot-3d-atmosphere.mjs';
 
 test('day, twilight, and night lighting transitions smoothly with moonlight at night',()=>{
@@ -23,6 +25,15 @@ test('day, twilight, and night lighting transitions smoothly with moonlight at n
   assert.ok(midnight.starOpacity>.9,'stars should be visible at midnight');
   assert.ok(midnight.keyIntensity>.35,'moonlight should keep night readable');
   assert.ok(midnight.cityLightsFactor>.9,'street/window lights should shine at midnight');
+});
+
+test('distant silhouettes keep their colors beyond the local fog',()=>{
+  const backdrop=createDistantBackdrop(THREE,{x0:-136,x1:104,z0:-196,z1:124});
+  for(const name of ['hillNear','hillFar','skyline']){
+    assert.equal(backdrop.materials[name].fog,false);
+    assert.equal(backdrop.materials[name].toneMapped,false);
+  }
+  assert.ok(computeAtmosphereState(12).cloudColor.every(channel=>channel<.95));
 });
 
 test('blackout dims city artificial lights while preserving moonlight and interior fallback',()=>{

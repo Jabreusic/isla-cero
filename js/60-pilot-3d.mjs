@@ -18,8 +18,10 @@ import {
   createDistantBackdrop,
   createSkyDome
 } from './60-pilot-3d-atmosphere.mjs';
-import {createTerrainGeometry,terrainHeightAt} from './60-pilot-3d-terrain.mjs';
+import {createTerrainTileGeometry,terrainTilesNear,terrainHeightAt,terrainFootprintRange,terrainVehiclePose,planBuildingSteps} from './60-pilot-3d-terrain.mjs';
 import {createVehicleRider} from './60-pilot-3d-vehicles.mjs';
+import {buildingEntryWallSections,interiorWallSections,interiorObjectPose} from './60-pilot-3d-interior.mjs';
+import {createAmbientDetails} from './60-pilot-3d-details.mjs?v=2';
 import {
   createCartoonProtagonist,
   createProtagonistLab
@@ -94,6 +96,7 @@ const state={active:false,legacyInterior:false,top:false,orbitCamera:false,orbit
   protagonistCopies:[],protagonistLastPosition:null,
   vehicles:null,worldGroup:null,houseExterior:null,interiorGroup:null,
   groundCanvas:null,groundTexture:null,groundDetailTexture:null,groundMaterial:null,groundShader:null,groundRevision:-1,missingModelWarnings:new Set(),
+  terrainTiles:new Map(),sceneryGroups:[],ambientDetails:null,streamRadius:155,lastTerrainX:Infinity,lastTerrainZ:Infinity,
   roomId:'',roomFloorInfo:null,roomSignature:'',cameraRoom:'',exploreTargetId:'',explorePlaces:[],exploreMarker:null,lastExploreHud:0,trafficHeads:[],streetLamps:[],
   localLights:[],fillLight:null,skyDome:null,backdrop:null,lampHaloMaterial:null,
   buildingWindowMesh:null,litBuildingWindowMesh:null,buildingWindowSources:[],buildingWindowSignature:''};
@@ -223,11 +226,18 @@ function applyCameraCulling(frame){
     group.visible=!outside&&cameraSees(group);
   if(state.houseExterior)
     state.houseExterior.visible=!outside&&cameraSees(state.houseExterior);
+  if(state.interiorGroup)
+    state.interiorGroup.visible=frame.insideRoom
+      ||(state.roomId==='casa_barrio_ground'&&!!state.houseExterior&&state.houseExterior.visible);
   for(const group of state.objectGroups.values())
     group.visible=!outside&&cameraSees(group);
   for(const group of state.vehicleGroups.values())
     group.visible=!outside&&cameraSees(group);
   for(const group of state.poopObjects.values())
+    group.visible=!outside&&cameraSees(group);
+  for(const group of state.sceneryGroups)
+    group.visible=!outside&&cameraSees(group);
+  if(state.ambientDetails)for(const group of state.ambientDetails.tiles.values())
     group.visible=!outside&&cameraSees(group);
   if(state.vehicles)state.vehicles.visible=!outside;
   if(state.playerCard){
@@ -245,6 +255,31 @@ function applyCameraCulling(frame){
   for(const card of state.animalCards.values()){
     card.sprite.visible=cameraSees(card.sprite);
     card.shadow.visible=cameraSees(card.shadow);
+  }
+}
+
+function updateTerrainTiles(x,z){
+  if(Math.hypot(x-state.lastTerrainX,z-state.lastTerrainZ)<8)return;
+  state.lastTerrainX=x;
+  state.lastTerrainZ=z;
+  const wanted=new Set();
+  const bounds=state.world.bounds;
+  const near=terrainTilesNear(bounds,x,z,state.streamRadius,32);
+  state.ambientDetails?.sync(near);
+  for(const {key,bounds:tile} of near){
+    wanted.add(key);
+    if(state.terrainTiles.has(key))continue;
+    const mesh=new THREE.Mesh(createTerrainTileGeometry(THREE,tile,bounds,2),state.groundMaterial);
+    mesh.rotation.x=-Math.PI/2;
+    mesh.position.set((tile.x0+tile.x1)/2,-.005,(tile.z0+tile.z1)/2);
+    state.worldGroup.add(mesh);
+    state.terrainTiles.set(key,mesh);
+  }
+  for(const [key,mesh] of state.terrainTiles){
+    if(wanted.has(key))continue;
+    state.worldGroup.remove(mesh);
+    mesh.geometry.dispose();
+    state.terrainTiles.delete(key);
   }
 }
 
@@ -281,7 +316,7 @@ function wedgeGeometry(slope){
   }
   return wedges.get(amount);
 }
-function modelParts(parent,model,center,bounds,body,rotationY=0){
+function modelParts(parent,model,center,bounds,body,rotationY=0,entryOpening=null){
   if(!model||!Array.isArray(model.parts)||!model.bounds)return false;
   const group=new THREE.Group();
   group.position.set(center.x,center.y||0,center.z);
@@ -290,10 +325,26 @@ function modelParts(parent,model,center,bounds,body,rotationY=0){
   if(model.keepProportions){const factor=Math.min(sx,sy,sz);sx=sy=sz=factor}
   for(const part of model.parts){
     if(!part||!part.position||!part.size)continue;
+    if(entryOpening&&entryOpening.doorParts.includes(part.id))continue;
     const faces=part.faces||{};
     const colors=[faces.right,faces.left,faces.top,faces.bottom,faces.front,faces.back]
       .map(color=>material(modelColor(color,body)));
     const segments=Math.max(6,part.segments||8);
+    if(entryOpening&&part.id===entryOpening.wallPart){
+      const partY=part.groundFloor?1:sy;
+      const partCenter={x:part.position.x*sx,y:part.position.y*partY,z:part.position.z*sz};
+      const partSize={x:part.size.x*sx,y:part.size.y*partY,z:part.size.z*sz};
+      for(const section of buildingEntryWallSections({
+        center:partCenter,size:partSize,
+        openingWidth:entryOpening.width*sx,openingHeight:entryOpening.height*sy
+      })){
+        const wall=new THREE.Mesh(boxGeometry,colors);
+        wall.position.set(section.x,section.y,section.z);
+        wall.scale.set(section.w,section.h,section.d);
+        group.add(wall);
+      }
+      continue;
+    }
     if(part.shape==='cylinder'&&!cylinders.has(segments))
       cylinders.set(segments,new THREE.CylinderGeometry(.5,.5,1,segments));
     const shape=part.shape==='cylinder'?cylinders.get(segments)
@@ -306,12 +357,76 @@ function modelParts(parent,model,center,bounds,body,rotationY=0){
     mesh.rotation.x=Number(part.tiltX)||0;
     group.add(mesh);
   }
+  if(entryOpening){
+    const wall=model.parts.find(part=>part&&part.id===entryOpening.wallPart);
+    if(wall){
+      const sxDoor=entryOpening.width*sx,syDoor=entryOpening.height*sy;
+      const wallY=wall.groundFloor?1:sy;
+      const wallCenterY=wall.position.y*wallY,wallHeight=wall.size.y*wallY;
+      const wallZ=wall.position.z*sz+wall.size.z*sz/2;
+      const wallBottom=wallCenterY-wallHeight/2;
+      const jambColor=entryOpening.trim||'#5b2d0b';
+      const front=wallZ+.045;
+      box(group,-sxDoor/2-.055,wallBottom+syDoor/2,front,.11,syDoor,.12,jambColor);
+      box(group,sxDoor/2+.055,wallBottom+syDoor/2,front,.11,syDoor,.12,jambColor);
+      box(group,0,wallBottom+syDoor,front,sxDoor+.22,.12,.12,jambColor);
+      box(group,0,wallBottom+.025,front,sxDoor,.05,.22,'#b89b72');
+      const hinge=new THREE.Group();
+      hinge.position.set(-sxDoor/2,wallBottom+syDoor/2,front+.035);
+      hinge.rotation.y=-Math.PI*.42;
+      group.add(hinge);
+      box(hinge,sxDoor/2,0,0,sxDoor,syDoor,.055,entryOpening.doorColor||'#78350f');
+    }
+  }
   parent.add(group);
   return true;
+}
+const HOME_ENTRY_OPENING={
+  wallPart:'walls',doorParts:['front-door'],width:1.5,height:2,trim:'#5b2d0b'
+};
+const TWO_FLOOR_HOME_ENTRY_OPENING={
+  ...HOME_ENTRY_OPENING,doorParts:['door-1f'],width:1.8
+};
+function homeEntryOpening(key){
+  if(key==='home-2f'||key==='home-2f-patio')return TWO_FLOOR_HOME_ENTRY_OPENING;
+  return key==='home'||key==='home-patio'||key==='home-balcony'
+    ?HOME_ENTRY_OPENING:null;
 }
 function buildingHeight(entity,key){
   const height=Math.max(1,Number(entity.h)||3);
   return key==='home-2f'||key==='home-2f-patio'?Math.max(height,5.8):height;
+}
+function buildingGround(entity,rotationY){
+  const w=Math.max(1,Number(entity.w)||4),d=Math.max(1,Number(entity.d)||4);
+  const range=terrainFootprintRange(entity.x,entity.z,w,d,rotationY);
+  return{base:range.max+(Number(entity.elevation)||0),low:range.min};
+}
+function addBuildingFoundation(parent,x,z,w,d,rotationY,base,low){
+  const bottom=low-.12;
+  if(base-bottom<.22)return;
+  const foundation=box(parent,x,(base+bottom)/2,z,w,base-bottom,d,'#817c70');
+  foundation.rotation.y=rotationY;
+}
+function addBuildingSteps(parent,entity,rotationY,base,originX=0,originZ=0,originY=0){
+  const w=Math.max(1,Number(entity.w)||4),d=Math.max(1,Number(entity.d)||4);
+  const plan=planBuildingSteps(entity.x,entity.z,w,d,rotationY,base);
+  if(!plan)return;
+  const stairs=new THREE.Group();
+  stairs.position.set(originX,-originY,originZ);
+  stairs.rotation.y=rotationY;
+  parent.add(stairs);
+  const landingDistance=d/2+plan.landing/2;
+  const landingGround=terrainHeightAt(entity.x+Math.sin(rotationY)*landingDistance,
+    entity.z+Math.cos(rotationY)*landingDistance);
+  if(base>landingGround+.04)
+    box(stairs,0,(base+landingGround)/2,landingDistance,plan.width,
+      base-landingGround+.08,plan.landing,'#aaa79e');
+  for(const step of plan.steps){
+    const height=step.top-step.ground+.08;
+    if(height<=.04)continue;
+    box(stairs,0,(step.top+step.ground)/2,step.distance,plan.width,
+      height,plan.run+.012,'#aaa79e');
+  }
 }
 function syncInterior(room='casa_barrio_ground'){
   const house=source.house();
@@ -327,15 +442,17 @@ function syncInterior(room='casa_barrio_ground'){
     if(!state.houseExterior||state.houseExterior.userData.signature!==signature){
       if(state.houseExterior)state.scene.remove(state.houseExterior);
       state.houseExterior=new THREE.Group();
-      state.houseExterior.position.y=terrainHeightAt(house.x,house.z)
-        +(Number(house.elevation)||0);
+      const ground=buildingGround(house,rotationY);
+      state.houseExterior.position.y=ground.base;
       state.houseExterior.userData.signature=signature;
       setCullBounds(state.houseExterior,house.x,height/2,house.z,
         Math.hypot(house.w/2,height/2,house.d/2)+.35);
       state.scene.add(state.houseExterior);
       const model=source.model(`building:${key}`);
+      addBuildingFoundation(state.houseExterior,house.x,house.z,house.w,house.d,rotationY,0,ground.low-ground.base);
+      addBuildingSteps(state.houseExterior,house,rotationY,ground.base,house.x,house.z,ground.base);
       if(!modelParts(state.houseExterior,model,{x:house.x,z:house.z},
-        {x:house.w,y:height,z:house.d},house.col,rotationY)){
+        {x:house.w,y:height,z:house.d},house.col,rotationY,homeEntryOpening(key))){
         box(state.houseExterior,house.x,height/2,house.z,house.w,height,house.d,house.col);
       }
     }
@@ -343,7 +460,7 @@ function syncInterior(room='casa_barrio_ground'){
   const floor=source.interiorFloor(room);
   if(!floor)return;
   state.roomFloorInfo={cx:floor.cx||0,cz:floor.cz||0,w:floor.w,d:floor.d};
-  const signature=JSON.stringify({room,zones:floor.zones,walls:floor.walls,
+  const signature=JSON.stringify({room,entrySide:floor.entrySide,dw:floor.dw,zones:floor.zones,walls:floor.walls,
     objects:floor.objects.map(o=>[o.k,o.x,o.z,o.w,o.d,o.h,o.rot,o.c,o.placedUid])});
   if(signature===state.roomSignature)return;
   state.roomId=room;
@@ -357,9 +474,35 @@ function syncInterior(room='casa_barrio_ground'){
       zone.floorCol||zone.c||'#c28b5b');
   }
   const wallColor=floor.wc||'#fef3c7';
-  box(g,floor.cx,1.3,floor.cz-floor.d/2,floor.w,2.6,.13,wallColor);
-  box(g,floor.cx-floor.w/2,1.3,floor.cz,.13,2.6,floor.d,wallColor);
-  box(g,floor.cx+floor.w/2,1.3,floor.cz,.13,2.6,floor.d,wallColor);
+  for(const wall of interiorWallSections(floor))
+    box(g,wall.x,wall.y,wall.z,wall.w,wall.h,wall.d,wallColor);
+  const trim=`#${new THREE.Color(wallColor).multiplyScalar(.62).getHexString()}`;
+  const x0=floor.cx-floor.w/2,x1=floor.cx+floor.w/2;
+  const z0=floor.cz-floor.d/2,z1=floor.cz+floor.d/2;
+  for(const z of [z0,z1]){
+    box(g,floor.cx,.14,z,floor.w,.22,.075,trim);
+    box(g,floor.cx,2.54,z,floor.w,.12,.09,trim);
+  }
+  for(const x of [x0,x1]){
+    box(g,x,.14,floor.cz,.075,.22,floor.d,trim);
+    box(g,x,2.54,floor.cz,.09,.12,floor.d,trim);
+  }
+  const entry=floor.entrySide||'north',doorWidth=Math.max(.8,floor.dw||1.8);
+  const horizontal=entry==='north'||entry==='south';
+  const doorX=entry==='east'?x1:entry==='west'?x0:floor.cx;
+  const doorZ=entry==='north'?z1:entry==='south'?z0:floor.cz;
+  for(const sign of [-1,1])box(g,
+    doorX+(horizontal?sign*doorWidth/2:0),1.12,
+    doorZ+(horizontal?0:sign*doorWidth/2),
+    horizontal?.09:.14,2.24,horizontal?.14:.09,trim);
+  box(g,doorX,2.25,doorZ,horizontal?doorWidth:.14,.12,horizontal?.14:doorWidth,trim);
+  box(g,doorX,.018,doorZ,horizontal?doorWidth:.55,.035,horizontal?.55:doorWidth,'#b89b72');
+  const lightColor='#fff2c2';
+  for(const x of [floor.cx-floor.w*.25,floor.cx+floor.w*.25]){
+    if(floor.w<6&&x!==floor.cx-floor.w*.25)continue;
+    box(g,x,2.5,floor.cz,Math.min(1.25,floor.w*.18),.06,.32,lightColor);
+    box(g,x,2.43,floor.cz,Math.min(.85,floor.w*.13),.035,.2,'#fff9e8');
+  }
   for(const wall of floor.walls){
     const wx=(wall[0]+wall[2])/2,wz=(wall[1]+wall[3])/2;
     const ww=Math.max(.08,wall[2]-wall[0]),wd=Math.max(.08,wall[3]-wall[1]),wh=wall[4]||2.4;
@@ -368,12 +511,26 @@ function syncInterior(room='casa_barrio_ground'){
   }
   for(const o of floor.objects){
     if(!Number.isFinite(o.x)||!Number.isFinite(o.z))continue;
-    const turn=((Math.round((o.rot||0)/90)%4)+4)%4;
-    const width=turn%2?o.d:o.w,depth=turn%2?o.w:o.d;
-    const dims={x:Math.max(.1,width||.7),y:Math.max(.1,o.h||1),z:Math.max(.1,depth||.7)};
+    const pose=interiorObjectPose(o),dims=pose.bounds;
+    if(o.k==='stairs'){
+      const steps=new THREE.Group();steps.position.set(o.x,0,o.z);
+      steps.rotation.y=pose.rotationY;g.add(steps);
+      for(let i=0;i<4;i++)box(steps,0,(i+1)*dims.y/8,
+        -dims.z/2+(i+.5)*dims.z/4,dims.x,(i+1)*dims.y/4,dims.z/4,'#8b775c');
+      continue;
+    }
+    if(o.k==='door'){
+      const frame=new THREE.Group();frame.position.set(o.x,0,o.z);
+      frame.rotation.y=pose.rotationY;g.add(frame);
+      for(const sign of [-1,1])box(frame,sign*dims.x/2,dims.y/2,0,.07,dims.y,Math.max(.1,dims.z),o.c||trim);
+      box(frame,0,dims.y-.06,0,dims.x,.12,Math.max(.1,dims.z),o.c||trim);
+      continue;
+    }
     if(!modelParts(g,source.model(`furniture:${source.furnitureKey(o)}`),
-      {x:o.x,z:o.z},dims,o.c||'#64748b',turn*Math.PI/2)){
-      box(g,o.x,dims.y/2,o.z,dims.x,dims.y,dims.z,o.c||'#64748b');
+      {x:o.x,z:o.z},dims,o.c||'#64748b',pose.rotationY)){
+      const fallback=new THREE.Group();fallback.position.set(o.x,0,o.z);
+      fallback.rotation.y=pose.rotationY;g.add(fallback);
+      box(fallback,0,dims.y/2,0,dims.x,dims.y,dims.z,o.c||'#64748b');
     }
   }
 }
@@ -467,10 +624,6 @@ function addGroundSurface(){
     state.groundShader=shader;
   };
   state.groundMaterial.customProgramCacheKey=()=> 'isla-ground-dynamic-light-v2';
-  const surface=new THREE.Mesh(createTerrainGeometry(THREE,b,2),state.groundMaterial);
-  surface.rotation.x=-Math.PI/2;
-  surface.position.set((b.x0+b.x1)/2,-.005,(b.z0+b.z1)/2);
-  state.worldGroup.add(surface);
   refreshGroundTexture(true);
 }
 function addExploreMarker(){
@@ -503,7 +656,9 @@ function addStreetScenery(){
       leaf.rotation.y=angle;
       leaf.rotation.x=-.28;
     }
+    setCullBounds(palm,0,2,0,4);
     group.add(palm);
+    state.sceneryGroups.push(palm);
   }
   const lampBulbGeometry=new THREE.SphereGeometry(.11,8,6);
   for(const [x,z,variant] of world.poles){
@@ -526,7 +681,9 @@ function addStreetScenery(){
       });
     }
     if(variant>.55)box(pole,.43,5.2,0,.5,.7,.3,'#8d99ae');
+    setCullBounds(pole,0,3,0,4);
     group.add(pole);
+    state.sceneryGroups.push(pole);
   }
   const bulbGeometry=new THREE.SphereGeometry(.14,8,6);
   for(const light of world.trafficLights){
@@ -546,6 +703,8 @@ function addStreetScenery(){
         x:light.x+direction*.85,y:groundY+y,z:light.z+.2};
     }
     group.add(signal);
+    setCullBounds(signal,0,2.5,0,4);
+    state.sceneryGroups.push(signal);
     state.trafficHeads.push({light,bulbs});
   }
   updateTrafficLights();
@@ -580,7 +739,9 @@ function addOverheadWires(){
     const curve=new THREE.QuadraticBezierCurve3(start,control,end);
     const cable=new THREE.Mesh(new THREE.TubeGeometry(curve,
       Math.max(8,Math.min(32,Math.ceil(length*2))),.018,3,false),wireMaterial);
+    setCullBounds(cable,(start.x+end.x)/2,(start.y+end.y)/2,(start.z+end.z)/2,length*.65+2);
     state.worldGroup.add(cable);
+    state.sceneryGroups.push(cable);
     if(!wire[7])continue;
     const positions=[],colors=[];
     const dx=end.x-start.x,dz=end.z-start.z;
@@ -600,22 +761,29 @@ function addOverheadWires(){
       vertexColors:true,side:THREE.DoubleSide,toneMapped:false
     }));
     state.worldGroup.add(flags);
+    setCullBounds(flags,(start.x+end.x)/2,(start.y+end.y)/2,(start.z+end.z)/2,length*.65+2);
+    state.sceneryGroups.push(flags);
   }
 }
 function makeBuilding(entity){
   const group=new THREE.Group();
   const w=Math.max(1,Number(entity.w)||4),d=Math.max(1,Number(entity.d)||4);
   const color=entity.ref&&(entity.ref.col||entity.ref.c)||'#c9a66b';
-  const base=terrainHeightAt(entity.x,entity.z)+(Number(entity.elevation)||0);
   const key=entity.ref?source.buildingKey(entity.ref):entity.category||'barrio';
   const h=buildingHeight(entity,key),rotationY=source.buildingRotation(entity);
+  const {base,low}=buildingGround(entity,rotationY);
   if(!modelParts(group,source.model(`building:${key}`),{x:0,y:base,z:0},
     {x:w,y:h,z:d},color,rotationY)){
-    box(group,0,base+h/2,0,w,h,d,color);
-    box(group,0,base+h+.15,0,w+.35,.3,d+.35,'#624f46');
-    const door=box(group,0,base+.95,d/2+.06,.95,1.9,.1,'#483c35');
-    group.rotation.y=rotationY;
+    const shell=new THREE.Group();
+    shell.position.y=base;
+    shell.rotation.y=rotationY;
+    box(shell,0,h/2,0,w,h,d,color);
+    box(shell,0,h+.15,0,w+.35,.3,d+.35,'#624f46');
+    box(shell,0,.95,d/2+.06,.95,1.9,.1,'#483c35');
+    group.add(shell);
   }
+  addBuildingFoundation(group,0,0,w,d,rotationY,base,low);
+  addBuildingSteps(group,entity,rotationY,base);
   group.position.set(entity.x,0,entity.z);
   setCullBounds(group,0,base+h/2,0,Math.hypot(w/2,h/2,d/2)+.35);
   group.userData.signature=[entity.x,entity.z,w,d,h,base,color,key,rotationY].join('|');
@@ -623,7 +791,9 @@ function makeBuilding(entity){
 }
 function syncOutdoorObjects(){
   const seen=new Set();
+  const player=source.frame().player;
   for(const object of source.outdoorObjects()){
+    if(Math.hypot(object.x-player.x,object.z-player.z)>state.streamRadius+16)continue;
     seen.add(object.id);
     const signature=[object.key,object.x,object.z,object.bounds.x,
       object.bounds.y,object.bounds.z,object.color,object.rotation].join('|');
@@ -678,8 +848,8 @@ function syncBuildingWindows(entities,house){
     const depth=Math.max(1,Number(entity.d)||4);
     const key=entity.ref?source.buildingKey(entity.ref):entity.category||'barrio';
     const height=buildingHeight(entity,key);
-    const base=terrainHeightAt(entity.x,entity.z)+(Number(entity.elevation)||0);
     const rotationY=source.buildingRotation(entity);
+    const {base}=buildingGround(entity,rotationY);
     const c=Math.cos(rotationY),s=Math.sin(rotationY);
     const panelWidth=Math.min(.82,width*.3,depth*.3);
     const panelHeight=Math.min(.55,Math.max(.32,height*.17));
@@ -728,7 +898,10 @@ function syncBuildings(){
   const seen=new Set();
   const house=source.house();
   const entities=source.buildings();
-  for(const entity of entities){
+  const player=source.frame().player;
+  const nearby=entities.filter(entity=>Math.hypot(entity.x-player.x,entity.z-player.z)
+    <=state.streamRadius+Math.max(Number(entity.w)||0,Number(entity.d)||0)+16);
+  for(const entity of nearby){
     if(house&&Math.abs(entity.x-house.x)<.01&&Math.abs(entity.z-house.z)<.01)continue;
     seen.add(entity.id);
     const current=state.buildingGroups.get(entity.id);
@@ -751,7 +924,7 @@ function syncBuildings(){
   const colliderList=[];
   const pushCollider=entity=>{
     if(!entity||!Number.isFinite(entity.x)||!Number.isFinite(entity.z))return;
-    const base=terrainHeightAt(entity.x,entity.z)+(Number(entity.elevation)||0);
+    const base=buildingGround(entity,source.buildingRotation(entity)).base;
     const key=entity.ref?source.buildingKey(entity.ref):entity.category||'barrio';
     const h=buildingHeight(entity,key);
     colliderList.push({
@@ -767,7 +940,7 @@ function syncBuildings(){
     pushCollider(house);
   state.buildingColliders=colliderList;
   syncOutdoorObjects();
-  syncBuildingWindows(entities,house);
+  syncBuildingWindows(nearby,house&&Math.hypot(house.x-player.x,house.z-player.z)<state.streamRadius+16?house:null);
   syncInterior(source.frame().roomId||'casa_barrio_ground');
 }
 function resize(){
@@ -815,8 +988,11 @@ function initialize(){
     state.worldGroup.add(state.backdrop.group);
     createLocalLightPool();
     const b=state.world.bounds;
-    box(state.worldGroup,(b.x0+b.x1)/2,-.14,(b.z0+b.z1)/2,b.x1-b.x0,.25,b.z1-b.z0,'#8a9a75');
     addGroundSurface();
+    state.ambientDetails=createAmbientDetails(THREE,state.world,terrainHeightAt,source.buildings());
+    state.worldGroup.add(state.ambientDetails.root);
+    const initial=source.frame().player;
+    updateTerrainTiles(initial.x,initial.z);
     addExploreMarker();
     addStreetScenery();
     addOverheadWires();
@@ -882,7 +1058,7 @@ const matrix=new THREE.Matrix4();
 const position=new THREE.Vector3();
 const scale=new THREE.Vector3();
 const rotation=new THREE.Quaternion();
-const upAxis=new THREE.Vector3(0,1,0);
+const vehicleEuler=new THREE.Euler(0,0,0,'YXZ');
 function fillInstances(mesh,items,kind,ridingVehicle=null,vehicleHeading=null){
   let count=0;
   for(const item of items){
@@ -893,18 +1069,19 @@ function fillInstances(mesh,items,kind,ridingVehicle=null,vehicleHeading=null){
     const w=Math.max(.5,Number(item.wd)||1.5);
     const h=1.2;
     const d=Math.max(.8,Number(item.len)||2.6);
-    const groundY=terrainHeightAt(x,z);
+    const direction=item.dir<0?-1:1;
+    const angle=item===ridingVehicle&&Number.isFinite(vehicleHeading)
+      ?vehicleHeading:(item.ax||'x')==='x'?direction*Math.PI/2:direction<0?Math.PI:0;
+    const pose=terrainVehiclePose(x,z,w,d,angle);
+    const groundY=pose.height;
     if(kind==='vehicle'&&!cameraFrustum.intersectsSphere(
       x,groundY+h/2,z,Math.hypot(w/2,h/2,d/2)
     ))continue;
     position.set(x,groundY+h/2,z);
     scale.set(w,h,d);
     if(kind==='vehicle'){
-      const direction=item.dir<0?-1:1;
-      const angle=item===ridingVehicle&&Number.isFinite(vehicleHeading)
-        ?vehicleHeading
-        :(item.ax||'x')==='x'?direction*Math.PI/2:direction<0?Math.PI:0;
-      rotation.setFromAxisAngle(upAxis,angle);
+      vehicleEuler.set(pose.pitch,angle,pose.roll);
+      rotation.setFromEuler(vehicleEuler);
     }else rotation.identity();
     matrix.compose(position,rotation,scale);
     mesh.setMatrixAt(count++,matrix);
@@ -949,12 +1126,15 @@ function syncVehicleModels(vehicles,ridingVehicle=null,vehicleHeading=null){
     }
     if(group.userData.rider)
       group.userData.rider.rotation.z=Math.max(-.16,Math.min(.16,-(Number(vehicle.lean)||0)*.22));
-    group.position.set(x,terrainHeightAt(x,z)
-      -group.userData.restOffset*(1-(Number(vehicle.hoverLift)||0)),z);
     const direction=vehicle.dir<0?-1:1;
-    group.rotation.y=vehicle===ridingVehicle&&Number.isFinite(vehicleHeading)
+    const angle=vehicle===ridingVehicle&&Number.isFinite(vehicleHeading)
       ?vehicleHeading
       :(vehicle.ax||'x')==='x'?direction*Math.PI/2:direction<0?Math.PI:0;
+    const pose=terrainVehiclePose(x,z,width,length,angle);
+    group.position.set(x,pose.height
+      -group.userData.restOffset*(1-(Number(vehicle.hoverLift)||0)),z);
+    group.rotation.order='YXZ';
+    group.rotation.set(pose.pitch,angle,pose.roll);
   }
   for(const [vehicle,group] of state.vehicleGroups){
     if(seen.has(vehicle))continue;
@@ -1005,7 +1185,7 @@ function updateCharacters(frame,now,daylight,delta){
   const player=state.playerCard;
   const focusX=state.orbitCamera?state.camera.position.x:frame.player.x;
   const focusZ=state.orbitCamera?state.camera.position.z:frame.player.z;
-  const playerGround=terrainHeightAt(frame.player.x,frame.player.z);
+  const playerGround=frame.insideRoom?0:terrainHeightAt(frame.player.x,frame.player.z);
   const characterLight=.5+Math.max(0,Math.min(1,daylight))*.5;
   player.sprite.visible=!frame.riding&&!state.protagonist3dEnabled;
   player.shadow.visible=!frame.riding;
@@ -1048,7 +1228,8 @@ function updateCharacters(frame,now,daylight,delta){
     const x=Number(npc.px??npc.x),z=Number(npc.pz??npc.z);
     if(!Number.isFinite(x)||!Number.isFinite(z))continue;
     if(frame.insideRoom){
-      if(Math.hypot(x-frame.player.x,z-frame.player.z)>22)continue;
+      const room=state.roomFloorInfo;
+      if(!room||Math.abs(x-room.cx)>room.w/2||Math.abs(z-room.cz)>room.d/2)continue;
     }else if(!source.isPilotPoint(x,z)||
       Math.hypot(x-focusX,z-focusZ)>35||
       (!state.top&&!state.orbitCamera&&z>frame.player.z+9))continue;
@@ -1061,7 +1242,7 @@ function updateCharacters(frame,now,daylight,delta){
       state.scene.add(card.shadow);
     }
     card.sprite.position.set(x,1.55,z);
-    const groundY=terrainHeightAt(x,z);
+    const groundY=frame.insideRoom?0:terrainHeightAt(x,z);
     card.sprite.position.y+=groundY;
     card.shadow.position.y=groundY+.17;
     card.shadow.position.x=x;
@@ -1113,7 +1294,7 @@ function updateAnimals(frame,now,daylight){
       state.scene.add(card.shadow);
     }
     const flight=Math.max(0,Number(animal.yOff)||0);
-    const groundY=terrainHeightAt(x,z);
+    const groundY=frame.insideRoom?0:terrainHeightAt(x,z);
     card.sprite.position.set(x,groundY+1.55+flight,z);
     card.shadow.position.y=groundY+.17;
     card.shadow.position.x=x;
@@ -1177,7 +1358,7 @@ function updatePoops(frame){
     state.poopObjects.delete(id);
   }
 }
-function setRgb(color,rgb){color.setRGB(rgb[0],rgb[1],rgb[2])}
+function setRgb(color,rgb){color.setRGB(rgb[0],rgb[1],rgb[2],THREE.SRGBColorSpace)}
 function updateLighting(frame,now){
   const lightingFrame=state.protagonistLightingOverride==='live'?frame:{
     ...frame,hour:state.protagonistLightingOverride==='day'?12:0
@@ -1207,10 +1388,8 @@ function updateLighting(frame,now){
     mat.emissiveIntensity=atmo.blackout?.22:1+atmo.night*.55;
 
   setRgb(state.scene.fog.color,atmo.horizonColor);
-  state.scene.fog.near=frame.insideRoom?atmo.fogNear:
-    Math.max(atmo.fogNear,state.worldHorizon.fogNear);
-  state.scene.fog.far=frame.insideRoom?atmo.fogFar:
-    Math.max(atmo.fogFar,state.worldHorizon.fogFar);
+  state.scene.fog.near=frame.insideRoom?atmo.fogNear:Math.max(65,atmo.fogNear);
+  state.scene.fog.far=frame.insideRoom?atmo.fogFar:Math.min(atmo.fogFar,142+atmo.daylight*13);
   state.renderer.setClearColor(state.scene.fog.color);
 
   if(state.skyDome){
@@ -1808,24 +1987,10 @@ function animate(now){
   state.lastRender=now;
   const frame=source.frame();
   if(!source.isPilotDistrict(frame.district)||(frame.inside&&!frame.insideRoom)){toggle(false);return}
-  if(frame.insideRoom){
-    state.legacyInterior=true;
-    canvas.style.display='none';
-    cameraHelp.style.display='none';
-    cameraStick.style.display='none';
-    resetCameraStick();
-    exploreHud.style.display='none';
-    lastInsideRoom=true;
-    lastPlayerPos={x:frame.player.x,z:frame.player.z};
-    return;
-  }
-  if(state.legacyInterior){
-    state.legacyInterior=false;
-    canvas.style.display='block';
-    updateCameraBar();
-  }
   if(frame.roomId&&state.roomId!==frame.roomId)syncInterior(frame.roomId);
   if(now-state.lastSync>1000){syncBuildings();updateTrafficLights();refreshGroundTexture();state.lastSync=now}
+  updateTerrainTiles(frame.player.x,frame.player.z);
+  state.ambientDetails?.update(now);
   state.worldGroup.visible=!frame.insideRoom;
   if(state.houseExterior)state.houseExterior.visible=!frame.insideRoom;
   if(state.interiorGroup)state.interiorGroup.visible=frame.insideRoom;

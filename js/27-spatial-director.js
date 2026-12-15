@@ -94,6 +94,7 @@ const WSD={
     if(!this._inited){
       this._inited=true;
       this.buildParcelGrid();
+      this.alignLegacyEntrances();
       this.syncExistingWorld();
       if(this.GRID&&this.GRID.restoreSaved)this.GRID.restoreSaved();
       this.restoreCustomBuildings();
@@ -199,6 +200,46 @@ const WSD={
     return best;
   },
 
+  buildingFrontages(building,parcel){
+    if(!parcel)return [];
+    const b=building,p=parcel.bounds;
+    const options=[];
+    for(const walk of this.sidewalks()){
+      const side=walk.frontSide;
+      const parcelGap=side==='north'?walk.z0-p.z1:side==='south'?p.z0-walk.z1
+        :side==='east'?walk.x0-p.x1:p.x0-walk.x1;
+      const gap=side==='north'?walk.z0-b.z1:side==='south'?b.z0-walk.z1
+        :side==='east'?walk.x0-b.x1:b.x0-walk.x1;
+      const span=side==='north'||side==='south'
+        ?Math.min(b.x1,walk.x1)-Math.max(b.x0,walk.x0)
+        :Math.min(b.z1,walk.z1)-Math.max(b.z0,walk.z0);
+      if(parcelGap<-.01||parcelGap>8||gap<2-1e-8||gap>16||span<2)continue;
+      const access=this.siteAccessBounds(b,walk);
+      if(this.roadNetwork().some(road=>this.boxesOverlap(access,road,0)))continue;
+      options.push({...walk,gap});
+    }
+    return options.sort((a,b)=>a.gap-b.gap||a.id.localeCompare(b.id));
+  },
+
+  alignLegacyEntrances(){
+    if(typeof B==='undefined'||typeof reorientBuildingEntry!=='function')return;
+    for(const building of B){
+      if(!building.int||building.int.openAir||building._entrySideAuthored||building.sty==='barrio')continue;
+      const bounds=this.boxFromCenter(building.x,building.z,building.w,building.d,0);
+      const frontage=this.buildingFrontages(bounds,{bounds})[0];
+      if(frontage&&frontage.frontSide!==building.int.entrySide){
+        reorientBuildingEntry(building,frontage.frontSide);
+        const entity=this.entities[building.wsdId];
+        if(entity&&!entity.sitePlan){
+          entity.legacyAccess=this.legacyPedestrianAccess(building,entity.district);
+          entity.roadConnected=!!entity.legacyAccess;
+        }
+        const rec=this.INT&&this.INT.interiors[`int_${building.int.id}`];
+        if(rec){rec.doors=[this.INT.doorForBuilding(building)];this.INT.refreshCellStates(rec)}
+      }
+    }
+  },
+
   siteAccessBounds(building,frontage){
     const b=building,side=frontage.frontSide;
     if(side==='north')return{x0:b.x-1,x1:b.x+1,z0:b.z1,z1:frontage.z0};
@@ -208,7 +249,11 @@ const WSD={
   },
 
   planSite(req,parcel,building){
-    const frontage=this.parcelFrontage(parcel);
+    const options=this.buildingFrontages(building,parcel);
+    const desired=req.entrySide||(req.int&&req.int.entrySide);
+    const frontage=desired?options.find(option=>option.frontSide===desired)
+      ||options[0]||this.parcelFrontage(parcel)
+      :options[0]||this.parcelFrontage(parcel);
     if(!frontage){
       return{
         ok:false,code:'no_sidewalk_frontage',reason:`La parcela ${parcel.id} no tiene frente conectado a una acera registrada.`,
@@ -397,7 +442,7 @@ const WSD={
 
   legacyPedestrianAccess(b,districtId){
     const district=this.DISTRICTS[districtId];
-    if(!district||!b.int||b.int.openAir||typeof B==='undefined')return null;
+    if(!district||!district.bounds||!b.int||b.int.openAir||typeof B==='undefined')return null;
     const side=b.int.entrySide||'north';
     const door=side==='south'?{x:b.x,z:b.z-b.d/2-0.8}
       :side==='east'?{x:b.x+b.w/2+0.8,z:b.z}
@@ -452,7 +497,7 @@ const WSD={
   refreshLegacyAccess(){
     if(typeof B==='undefined')return;
     for(const ent of Object.values(this.entities)){
-      if(!['barrio','ciudad','puerto','playa'].includes(ent.district)||ent.sitePlan||!ent.ref)continue;
+      if(ent.sitePlan||!ent.ref)continue;
       ent.legacyAccess=this.legacyPedestrianAccess(ent.ref,ent.district);
       ent.roadConnected=!!ent.legacyAccess;
     }
@@ -474,7 +519,7 @@ const WSD={
     const w=Number(b.w)||6,d=Number(b.d)||5,h=Number(b.h)||3.5;
     const box=this.boxFromCenter(b.x,b.z,w,d,0);
     const parcel=(o.parcelId&&this.parcels[o.parcelId])||this.parcelAt(b.x,b.z);
-    const legacyAccess=!sitePlan&&['barrio','ciudad','puerto','playa'].includes(dist)
+    const legacyAccess=!sitePlan
       ?this.legacyPedestrianAccess(b,dist):null;
     const ent={
       id,
@@ -1110,7 +1155,7 @@ const WSD={
   INT:{
     interiors:{},
     _inited:false,
-    subCellSize:0.5,
+    subCellSize:0.25,
 
     cellsForBounds(bounds){
       const size=this.subCellSize,eps=1e-8;
@@ -1130,6 +1175,11 @@ const WSD={
         this._inited=true;
         this.syncExistingInteriors();
         this.restoreSavedInteriors();
+      }else if(typeof B!=='undefined'){
+        for(const building of B){
+          if(building.int&&building.int.id&&!this.interiors[`int_${building.int.id}`])
+            this.registerBuildingInterior(building);
+        }
       }
       return sp.interiors;
     },
@@ -1214,14 +1264,19 @@ const WSD={
       return rec;
     },
 
-    registerBuildingInterior(b){
-      if(!b||!b.int||!b.int.id)return null;
+    doorForBuilding(b){
       const side=b.int.entrySide||'north',dw=b.int.dw||1.8,hw=b.w/2,hd=b.d/2;
       let door;
       if(side==='south')door={id:'door_main',x:0,z:-hd,w:dw,clearanceBox:{x0:-dw/2-.25,x1:dw/2+.25,z0:-hd-.2,z1:-hd+1.35}};
       else if(side==='east')door={id:'door_main',x:hw,z:0,w:dw,clearanceBox:{x0:hw-1.35,x1:hw+.2,z0:-dw/2-.25,z1:dw/2+.25}};
       else if(side==='west')door={id:'door_main',x:-hw,z:0,w:dw,clearanceBox:{x0:-hw-.2,x1:-hw+1.35,z0:-dw/2-.25,z1:dw/2+.25}};
       else door={id:'door_main',x:0,z:hd,w:dw,clearanceBox:{x0:-dw/2-.25,x1:dw/2+.25,z0:hd-1.35,z1:hd+.2}};
+      return door;
+    },
+
+    registerBuildingInterior(b){
+      if(!b||!b.int||!b.int.id)return null;
+      const dw=b.int.dw||1.8,door=this.doorForBuilding(b);
       const rec=this.registerInterior({
         id:`int_${b.int.id}`,buildingId:b.wsdId||`bld_${b.int.id}`,
         name:b.n||b.int.id,category:WSD.inferCategory(b).cat,
@@ -1238,7 +1293,7 @@ const WSD={
           id,name:item.n||item.k||'Objeto',category:item.k||'mueble',subcategory:item.k||'general',
           x,z,w,d,h,rotation:0,roomId:'principal',support:'piso',
           interactDist:.6,interactBox:this.makeInteractBox(x,z,w,d,0,.6),
-          bounds,functional:true,reservedBy:''
+          bounds,functional:true,reservedBy:'',_liveSource:true
         };
       });
       this.refreshCellStates(rec);
@@ -1250,28 +1305,7 @@ const WSD={
       if(typeof B!=='undefined'){
         for(const b of B){
           if(!b||!b.int||!b.int.id)continue;
-          const rec=this.registerInterior({
-            id:`int_${b.int.id}`,
-            buildingId:b.wsdId||`bld_${b.int.id}`,
-            name:b.n||b.int.id,
-            category:WSD.inferCategory(b).cat,
-            w:b.w,d:b.d,h:b.h,originX:b.x,originZ:b.z,
-            surface:b.int.fl||'tile',dw:b.int.dw||1.8
-          });
-          (b.int.st||[]).forEach((s,idx)=>{
-            if(s.k==='door'||s.k==='stairs')return;
-            const lx=+(s.x-b.x).toFixed(2),lz=+(s.z-b.z).toFixed(2);
-            const ow=Math.max(0.4,Number(s.w)||1),od=Math.max(0.4,Number(s.d)||0.8),oh=Math.max(0.3,Number(s.h)||0.9);
-            const oid=s.decorUid||`${rec.id}_obj_${idx+1}`;
-            const bounds=WSD.boxFromCenter(lx,lz,ow,od,0);
-            rec.objects[oid]={
-              id:oid,name:s.n||s.k||'Objeto',category:s.k||'mueble',subcategory:s.k||'general',
-              x:lx,z:lz,w:ow,d:od,h:oh,rotation:0,roomId:'principal',support:'piso',
-              interactDist:0.6,interactBox:this.makeInteractBox(lx,lz,ow,od,0,0.6),
-              bounds,functional:true,reservedBy:''
-            };
-          });
-          this.refreshCellStates(rec);
+          this.registerBuildingInterior(b);
         }
       }
       // 2. Plantas interiores en FLOORS
@@ -1293,7 +1327,7 @@ const WSD={
               x:+s.x.toFixed(2),z:+s.z.toFixed(2),w:ow,d:od,h:oh,rotation:0,
               roomId:rm?rm.id:'principal',support:'piso',interactDist:0.6,
               interactBox:this.makeInteractBox(s.x,s.z,ow,od,0,0.6),
-              bounds,functional:true,reservedBy:''
+              bounds,functional:true,reservedBy:'',_liveSource:true
             };
           });
           this.refreshCellStates(rec);
@@ -1555,6 +1589,7 @@ const WSD={
       sp.interiors[intId]={
         id:rec.id,buildingId:rec.buildingId,name:rec.name,category:rec.category,
         w:rec.w,d:rec.d,h:rec.h,surface:rec.surface,
+        originX:rec.originX,originZ:rec.originZ,orientation:rec.orientation,
         rooms:rec.rooms,walls:rec.walls,doors:rec.doors,objects:rec.objects
       };
     },
@@ -1564,6 +1599,13 @@ const WSD={
       for(const [id,data] of Object.entries(saved)){
         const rec=this.registerInterior(data);
         rec.objects=Object.assign({},data.objects||{});
+        if(id.startsWith('int_')&&typeof B!=='undefined'){
+          const building=B.find(b=>b.int&&b.int.id===id.slice(4));
+          if(building){
+            rec.originX=building.x;rec.originZ=building.z;
+            rec.doors=[this.doorForBuilding(building)];
+          }
+        }
         this.refreshCellStates(rec);
       }
     },

@@ -69,3 +69,50 @@ test('the 3D room projection maps pointer movement back to the same floor coordi
   const dragged=editor.snap({x:floor.x+.5,z:floor.z}, {w:1,d:.75});
   assert.ok(Math.abs(dragged.x-editor.snap(floor,{w:1,d:.75}).x-.5)<1e-9);
 });
+
+test('every walk-in building can expose a plan without granting edits',()=>{
+  const {editor,context}=makeEditor();
+  const building={x:12,z:-8,w:8,d:6,h:3.5,n:'Local',int:{id:'local',fl:'tile',st:[
+    {k:'counter',n:'Caja',x:12,z:-9,w:2,d:1,sol:1}
+  ]}};
+  const plan=editor.buildingPlan(building);
+  assert.equal(plan.cx,12);
+  assert.equal(plan.zones[0].w,8);
+  assert.equal(plan.st[0],building.int.st[0]);
+  context.HOME={ensure:()=>({props:{local:{role:'none'},casa_barrio:{role:'owner'}}})};
+  assert.equal(editor.canCustomize('local'),false);
+  assert.equal(editor.canCustomize('casa_barrio'),true);
+  context.HOME={ensure:()=>({props:{cuarto_p2:{role:'tenant'}}})};
+  context.S.rent=2;context.S.d=3;
+  assert.equal(editor.canCustomize('cuarto_p2'),false);
+  context.S.rent=3;
+  assert.equal(editor.canCustomize('cuarto_p2'),true);
+  editor.floor=plan;editor.readOnly=true;editor.zone=0;
+  editor.setZone({floorCol:'#123456'});
+  assert.equal(plan.zones[0].floorCol,undefined);
+});
+
+test('moving a fixed object updates its spatial cells',()=>{
+  const {editor,floor,context}=makeEditor();
+  const rec={id:'fl_casa_barrio',objects:{fl_casa_barrio_obj_1:{id:'fl_casa_barrio_obj_1',interactDist:.6}},cells:{}};
+  let refreshed=0;
+  context.WSD={boxFromCenter:(x,z,w,d)=>({x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2}),
+    INT:{interiors:{fl_casa_barrio:rec},makeInteractBox:()=>({}),refreshCellStates:()=>{refreshed++}}};
+  editor.floor=floor;editor.selected={source:'base',id:0,obj:floor.st[0]};
+  editor.moveSelected(-3,-2);
+  assert.equal(rec.objects.fl_casa_barrio_obj_1.x,-3);
+  assert.equal(rec.objects.fl_casa_barrio_obj_1.bounds.x0,-3.5);
+  assert.equal(refreshed,1);
+});
+
+test('live floor sync retains independent spatial objects',()=>{
+  const {editor,floor,context}=makeEditor();
+  const rec={id:'fl_casa_barrio',objects:{generated:{id:'generated',x:1,z:1,w:.5,d:.5}},cells:{}};
+  let refreshed=0;
+  context.WSD={boxFromCenter:(x,z,w,d)=>({x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2}),
+    INT:{interiors:{fl_casa_barrio:rec},makeInteractBox:()=>({}),refreshCellStates:()=>{refreshed++}}};
+  editor.floor=floor;editor.syncSpatialFloor();
+  assert.ok(rec.objects.generated);
+  assert.equal(rec.objects.fl_casa_barrio_obj_1.x,-2);
+  assert.equal(refreshed,1);
+});

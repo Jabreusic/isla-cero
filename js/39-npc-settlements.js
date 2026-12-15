@@ -427,3 +427,4 @@ if(typeof LIFE!=='undefined'&&!LIFE._npcSettlementsWrapped){
 }
 
 NPC_SETTLEMENTS.sync();
+if(typeof WSD!=='undefined'&&typeof WSD.alignLegacyEntrances==='function')WSD.alignLegacyEntrances();

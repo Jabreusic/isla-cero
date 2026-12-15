@@ -96,7 +96,7 @@ export function computeAtmosphereState(hour,{insideRoom=false,blackout=false}={}
   const horizonColor=mixThree('#172940','#b7d9da','#f2a36b',daylight,twilight,.88);
 
   // Clouds & stars
-  const cloudColor=mixThree('#283a57','#ffffff','#ffc08a',daylight,twilight,.85);
+  const cloudColor=mixThree('#283a57','#d9e6e5','#d6a88e',daylight,twilight,.85);
   const starOpacity=smoothstep(.45,.92,night);
 
   // Distant backdrop tints (hills, sea, distant skyline)
@@ -135,7 +135,7 @@ export function createSkyDome(THREE){
     uSunDir:{value:new THREE.Vector3(0,.6,-1)},
     uMoonDir:{value:new THREE.Vector3(0,-.6,1)},
     uSunColor:{value:new THREE.Color('#fff4db')},
-    uCloudColor:{value:new THREE.Color('#ffffff')},
+    uCloudColor:{value:new THREE.Color('#d9e6e5')},
     uDaylight:{value:1},
     uTwilight:{value:0},
     uStarOpacity:{value:0},
@@ -201,6 +201,19 @@ export function createSkyDome(THREE){
         vec3 sky = mix(uHorizon, uMidSky, smoothstep(0.0, 0.34, h));
         sky = mix(sky, uZenith, smoothstep(0.28, 0.88, h));
 
+        // Two irregular atmospheric ridges keep the skyline from becoming a flat line.
+        float azimuth = atan(dir.z, dir.x);
+        float ridgeFar = 0.027 + 0.012 * sin(azimuth * 5.0 + 0.7)
+          + 0.007 * sin(azimuth * 11.0 - 1.8)
+          + 0.004 * sin(azimuth * 23.0);
+        float ridgeNear = 0.012 + 0.008 * sin(azimuth * 7.0 - 0.4)
+          + 0.005 * sin(azimuth * 17.0 + 1.2);
+        float farMask = 1.0 - smoothstep(ridgeFar - 0.005, ridgeFar + 0.004, dir.y);
+        float nearMask = 1.0 - smoothstep(ridgeNear - 0.003, ridgeNear + 0.003, dir.y);
+        vec3 farRidge = mix(uHorizon, uMidSky, 0.22) * (0.80 + uDaylight * 0.07);
+        sky = mix(sky, farRidge, farMask * 0.38);
+        sky = mix(sky, uHorizon * (0.72 + uDaylight * 0.05), nearMask * 0.27);
+
         // Subtle warm horizon band near the sun during dawn/dusk
         vec3 sunD = normalize(uSunDir);
         float sunDot = max(dot(dir, sunD), 0.0);
@@ -235,10 +248,12 @@ export function createSkyDome(THREE){
           float c = fbm(cloudUv);
           float cloudMask = smoothstep(0.53, 0.78, c) * smoothstep(0.03, 0.22, dir.y) * (1.0 - smoothstep(0.72, 0.98, dir.y) * 0.35);
           float cloudStrength = mix(0.22, 0.62, uDaylight) + uTwilight * 0.16;
-          sky = mix(sky, uCloudColor, cloudMask * cloudStrength);
+          float cloudLight = 0.72 + 0.24 * smoothstep(0.55, 0.78, c);
+          sky = mix(sky, uCloudColor * cloudLight, cloudMask * cloudStrength);
         }
 
         gl_FragColor = vec4(sky, 1.0);
+        #include <colorspace_fragment>
       }
     `
   });
@@ -289,11 +304,13 @@ export function createDistantBackdrop(THREE,bounds={x0:-38,x1:38,z0:-38,z1:38}){
   group.add(coast);
 
   // Layered distant Caribbean hills (primarily west / north-west / south-west)
-  const hillNearMaterial=new THREE.MeshPhongMaterial({
-    color:'#4c7258',specular:'#141414',shininess:3,flatShading:true
+  // These silhouettes sit beyond the local fog limit. Their palette already
+  // carries atmospheric haze, so scene fog must not wash them to white.
+  const hillNearMaterial=new THREE.MeshBasicMaterial({
+    color:'#4c7258',fog:false,toneMapped:false
   });
-  const hillFarMaterial=new THREE.MeshPhongMaterial({
-    color:'#5e8382',specular:'#141414',shininess:3,flatShading:true
+  const hillFarMaterial=new THREE.MeshBasicMaterial({
+    color:'#5e8382',fog:false,toneMapped:false
   });
   const hillSpecs=[
     {x:bounds.x0-92,z:cz-52,r:46,h:24,far:false},
@@ -315,8 +332,8 @@ export function createDistantBackdrop(THREE,bounds={x0:-38,x1:38,z0:-38,z1:38}){
   }
 
   // Distant city and port silhouettes sit beyond the northern and eastern edges.
-  const skylineMaterial=new THREE.MeshPhongMaterial({
-    color:'#6f8794',specular:'#222c33',shininess:8
+  const skylineMaterial=new THREE.MeshBasicMaterial({
+    color:'#6f8794',fog:false,toneMapped:false
   });
   const silhouetteGeo=new THREE.BoxGeometry(1,1,1);
   const skylineSpecs=[
