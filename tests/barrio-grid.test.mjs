@@ -62,7 +62,7 @@ const out=JSON.parse(JSON.stringify(vm.runInContext(`(() => {
     glpInsidePuerto:WSD.insideDistrict(WSD.boxFromCenter(glp.x,glp.z,glp.w,glp.d,0),'puerto'),
     interiorIssues:B.filter(b=>['colmado_esquina','pension_palma'].includes(b.int?.id)).flatMap(b=>INTERIOR.auditBuilding(b).violations)};
 })()`,ctx)));
-assert.equal(out.buildings,60);
+assert.equal(out.buildings,61);
 assert.deepEqual(out.conflicts,[]);
 assert.deepEqual(out.pairs,[]);
 assert.deepEqual(out.parcelConflicts,[]);
@@ -82,4 +82,68 @@ assert.deepEqual(out.interiorIssues,[]);
 assert.ok(out.reclaimed.includes('barrio_p007'));
 assert.deepEqual(Object.keys(out.sectors).sort(),['NE','NO','SE','SO']);
 assert.ok(Object.values(out.sectors).every(count=>count>0),JSON.stringify(out.sectors));
+});
+
+test('las entradas de Barrio Sur quedan en la fachada que mira a la acera cercana',()=>{
+const {ctx}=createFullWorldContext();
+const entrances=JSON.parse(JSON.stringify(vm.runInContext(`(() => {
+  WSD.ensure();
+  return ['rosa','taller','cuarto','casa_barrio','torres_sur'].map(id=>{
+    const building=B.find(item=>item.int&&item.int.id===id);
+    const entity=WSD.entities[building.wsdId];
+    return{id,side:building.int.entrySide,routeSide:entity.legacyAccess&&entity.legacyAccess.entrySide};
+  });
+})()`,ctx)));
+assert.deepEqual(entrances,[
+  {id:'rosa',side:'north',routeSide:'north'},
+  {id:'taller',side:'north',routeSide:'north'},
+  {id:'cuarto',side:'south',routeSide:'south'},
+  {id:'casa_barrio',side:'west',routeSide:'west'},
+  {id:'torres_sur',side:'east',routeSide:'east'}
+]);
+});
+
+test('el nuevo trazado mixto asigna comercios y vivienda a celdas sin perder contenido ni acceso',()=>{
+const {ctx}=createFullWorldContext();
+const out=JSON.parse(JSON.stringify(vm.runInContext(`(()=>{
+  WSD.ensure();
+  const ids=['taller','banca','botica','pawn','coop','mybiz','barber','cerotech','drink_sur','casa_barrio'];
+  const sites=ids.map(id=>{
+    const b=B.find(item=>item.int&&item.int.id===id),entity=WSD.entities[b.wsdId];
+    return{id,x:b.x,z:b.z,cell:b.int.siteCellId,parcel:WSD.parcelAt(b.x,b.z)?.id,
+      route:!!(entity.legacyAccess||entity.sitePlan?.accessBounds),
+      contentsFit:b.int.st.every(item=>Math.abs(item.x-b.x)<=b.w/2&&Math.abs(item.z-b.z)<=b.d/2)};
+  });
+  const parked=PK.filter(item=>ids.includes(item.bId)).map(item=>({
+    id:item.bId,ax:item.ax,lane:item.lane.c,x:item.x,z:item.z,door:item.door
+  }));
+  const staff=BARRIO_LAYOUT_MOVES.map(move=>{
+    const b=B.find(item=>item.int&&item.int.id===move.id),side=b.int.entrySide;
+    const door=side==='north'?[b.x,b.z+b.d/2+.8]:side==='south'?[b.x,b.z-b.d/2-.8]
+      :side==='east'?[b.x+b.w/2+.8,b.z]:[b.x-b.w/2-.8,b.z];
+    const matches=[...AM,...NP].filter(actor=>move.staffNames.includes(actor.n||actor.name));
+    const near=matches.some(actor=>{
+      const points=Number.isFinite(actor.x)&&Number.isFinite(actor.z)?[[actor.x,actor.z]]:actor.pts||[];
+      return points.some(point=>Math.hypot(point[0]-door[0],point[1]-door[1])<2);
+    });
+    return{id:move.id,count:matches.length,near};
+  });
+  return{sites,parked,staff};
+})()`,ctx)));
+assert.deepEqual(out.sites,[
+  {id:'taller',x:17,z:-13,cell:'barrio_p038',parcel:'barrio_p038',route:true,contentsFit:true},
+  {id:'banca',x:16,z:-22,cell:'barrio_p037',parcel:'barrio_p037',route:true,contentsFit:true},
+  {id:'botica',x:-23,z:9,cell:'barrio_p012',parcel:'barrio_p012',route:true,contentsFit:true},
+  {id:'pawn',x:27,z:-13,cell:'barrio_p045',parcel:'barrio_p045',route:true,contentsFit:true},
+  {id:'coop',x:27,z:17,cell:'barrio_p048',parcel:'barrio_p048',route:true,contentsFit:true},
+  {id:'mybiz',x:-33,z:-23,cell:'barrio_p002',parcel:'barrio_p002',route:true,contentsFit:true},
+  {id:'barber',x:17,z:27,cell:'barrio_p042',parcel:'barrio_p042',route:true,contentsFit:true},
+  {id:'cerotech',x:-23,z:-33,cell:'barrio_p008',parcel:'barrio_p008',route:true,contentsFit:true},
+  {id:'drink_sur',x:27,z:34,cell:'barrio_p056',parcel:'barrio_p056',route:true,contentsFit:true},
+  {id:'casa_barrio',x:17,z:17,cell:'barrio_p041',parcel:'barrio_p041',route:true,contentsFit:true}
+]);
+assert.ok(out.parked.length>0);
+assert.ok(out.parked.every(item=>Number.isFinite(item.door[0])&&Number.isFinite(item.door[1])));
+assert.ok(out.parked.every(item=>item.lane===0));
+assert.ok(out.staff.filter(item=>item.count>0).every(item=>item.near),JSON.stringify(out.staff));
 });

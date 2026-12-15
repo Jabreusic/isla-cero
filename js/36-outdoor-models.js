@@ -158,6 +158,17 @@
     part('crown', 0, 1.12, 0, .84, .48, .84, '#10b981', '#059669', '#34d399', { shape: 'cylinder', segments: 10, layer: 2 })
   ]);
 
+  // prop:15 Tótem holográfico del Consorcio Cero
+  add('prop:15', .8, 2.5, .6, [
+    part('base', 0, .08, 0, .68, .16, .5, '#334155', '#1e293b', '#475569'),
+    part('frame', 0, 1.3, 0, .62, 2.28, .42, '#0f172a', '#020617', '#1e293b'),
+    part('screen', 0, 1.47, .23, .48, 1.38, .025, '#0c4a6e', '#075985', '#0e7490', { layer: 1 }),
+    part('status', 0, 2.12, .25, .38, .12, .02, '#38bdf8', '#0284c7', '#7dd3fc', { layer: 2 }),
+    part('line-0', -.04, 1.76, .25, .3, .06, .02, '#7dd3fc', '#38bdf8', '#bae6fd', { layer: 2 }),
+    part('line-1', .02, 1.58, .25, .36, .05, .02, '#7dd3fc', '#38bdf8', '#bae6fd', { layer: 2 }),
+    part('scan', 0, 1.22, .25, .4, .035, .02, '#22d3ee', '#06b6d4', '#67e8f9', { layer: 2 })
+  ]);
+
   // --- 3. HITOS EXTERIORES ESTÁTICOS (landmarks) ---
 
   // landmark:watertower (Torre de agua CERO-AGUA)
@@ -181,6 +192,30 @@
     part('shooter-box', 0, 3.32, .32, .56, .42, .02, '#dc2626', '#991b1b', '#ef4444', { layer: 3 }),
     part('rim', 0, 3.08, .54, .52, .06, .52, '#f97316', '#ea580c', '#fb923c', { shape: 'cylinder', segments: 10, layer: 3 })
   ]);
+
+  const customBillboard=!!models['landmark:billboard'];
+  add('landmark:billboard', 5.6, 5.3, 1.2, [
+    ...[-1, 1].map(side =>
+      part(`post-${side}`, side * 1.8, 1.6, 0, .35, 3.2, .35, '#94a3b8', '#64748b', '#cbd5e1')),
+    part('screen-frame', 0, 4.05, 0, 5.6, 2.5, .4, '#0f172a', '#1e293b', '#334155'),
+    part('display', 0, 4.05, .22, 5.0, 1.8, .035, '#0c4a6e', '#075985', '#0e7490', { layer: 1 }),
+    part('display-line-0', 0, 4.48, .245, 3.8, .1, .02, '#38bdf8', '#0284c7', '#7dd3fc', { layer: 2 }),
+    part('display-line-1', -.3, 4.2, .245, 3.2, .08, .02, '#fde047', '#eab308', '#fef08a', { layer: 2 }),
+    part('display-line-2', .2, 3.92, .245, 3.6, .08, .02, '#7dd3fc', '#38bdf8', '#bae6fd', { layer: 2 })
+  ]);
+
+  const customKiosk=!!models['landmark:kiosk'];
+  add('landmark:kiosk', 2.8, 2.65, 1.8, [
+    part('counter-body', 0, .525, 0, 2.6, 1.05, 1.6, '#dc2626', '#991b1b', '#ef4444'),
+    part('service-window', 0, 1.22, .82, 1.45, .45, .035, '#38bdf8', '#0284c7', '#7dd3fc', { layer: 1 }),
+    part('counter-lip', 0, 1.02, .91, 2.72, .12, .12, '#f8fafc', '#cbd5e1', '#ffffff', { layer: 2 }),
+    part('roof', 0, 2.475, 0, 2.8, .35, 1.8, '#facc15', '#ca8a04', '#fde047', { layer: 1 }),
+    part('roof-trim', 0, 2.28, 0, 2.72, .08, 1.72, '#b45309', '#92400e', '#d97706', { layer: 2 }),
+    ...[-1, 1].map(side =>
+      part(`front-post-${side}`, side * 1.1, 1.675, .6, .14, 1.25, .14, '#cbd5e1', '#94a3b8', '#ffffff', { layer: 2 }))
+  ]);
+  if(!customBillboard)models['landmark:billboard'].pilotOnly=true;
+  if(!customKiosk)models['landmark:kiosk'].pilotOnly=true;
 
   // landmark:cont (Contenedores portuarios apilados)
   add('landmark:cont', 3.2, 4.9, 6.2, [

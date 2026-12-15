@@ -2050,8 +2050,10 @@ var ANIMALIA = (function () {
 
   // --- Renderizado 2.5D procedural para cada especie ---
 
-  function drawAnimal(a, x, y, s) {
+  function drawAnimal(a, x, y, s, options) {
     if (typeof ctx === 'undefined' || !ctx || s < 1.5) return;
+    var drawShadow = !options || options.drawShadow !== false;
+    var drawLabels = !options || options.drawLabels !== false;
     var now = typeof tm === 'number' ? tm : 0;
     var ol = typeof OL !== 'undefined' ? OL : '#1e293b';
     var shade = typeof sh === 'function' ? sh : function (c) { return c; };
@@ -2064,10 +2066,12 @@ var ANIMALIA = (function () {
     ctx.translate(x, y);
 
     // Sombra en el suelo
-    ctx.fillStyle = 'rgba(0,0,0,.26)';
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 0.48 * sc, 0.14 * sc, 0, 0, Math.PI * 2);
-    ctx.fill();
+    if (drawShadow) {
+      ctx.fillStyle = 'rgba(0,0,0,.26)';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 0.48 * sc, 0.14 * sc, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     ctx.translate(0, -lift);
     ctx.scale(a.fx >= 0 ? 1 : -1, 1);
@@ -2246,8 +2250,8 @@ var ANIMALIA = (function () {
     ctx.restore();
 
     // Etiqueta / burbuja de estado o sonido
-    var showSay = a.say && (a.sayUntil || 0) > now && s > 7;
-    var urgent = a.status === 'mascota_jugador' && (a.ailment ? '🩺' : a.hunger < 28 ? '🍖' : a.thirst < 28 ? '💧' : '');
+    var showSay = drawLabels && a.say && (a.sayUntil || 0) > now && s > 7;
+    var urgent = drawLabels && a.status === 'mascota_jugador' && (a.ailment ? '🩺' : a.hunger < 28 ? '🍖' : a.thirst < 28 ? '💧' : '');
     if (showSay || (urgent && s > 7)) {
       var label = showSay ? a.say : `${a.name} ${urgent}`;
       ctx.save();
@@ -2263,7 +2267,7 @@ var ANIMALIA = (function () {
       ctx.fillStyle = ol;
       ctx.fillText(label, x, by - s * 0.06);
       ctx.restore();
-    } else if (a.status === 'mascota_jugador' && s > 10) {
+    } else if (drawLabels && a.status === 'mascota_jugador' && s > 10) {
       ctx.save();
       ctx.font = `700 ${Math.max(8, s * 0.34)}px system-ui`;
       ctx.textAlign = 'center';

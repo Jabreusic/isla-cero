@@ -19,9 +19,14 @@ const WORLD_ACTIVITY={
   },
 
   isInCameraRange(npc){
-    if(typeof CX!=='number'||typeof CZ0!=='number')return false;
     const x=npc.px!==undefined?npc.px:npc.x;
     const z=npc.pz!==undefined?npc.pz:npc.z;
+    const pilot=typeof window!=='undefined'&&window.ISLA_PILOT_3D;
+    if(pilot&&pilot.active&&typeof pilot.isPointInCameraRange==='function'){
+      const visible=pilot.isPointInCameraRange(x,z);
+      if(typeof visible==='boolean')return visible;
+    }
+    if(typeof CX!=='number'||typeof CZ0!=='number')return false;
     return Math.abs(x-CX)<74&&CZ0-z>-14&&CZ0-z<90;
   },
 

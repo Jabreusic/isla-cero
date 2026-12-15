@@ -215,6 +215,31 @@
     if (!source || models[`building:${key}`]) return;
     add(key, source.bounds.x, source.bounds.y, source.bounds.z, [...source.parts, ...details]);
   }
+  const patioParts=[
+    part('patio-floor',0,.1,-3.15,7.3,.16,2.1,'#b9b1a3','#958b7c','#ded8ca',{layer:2}),
+    part('patio-back-wall',0,.68,-4.18,7.35,1.08,.16,'#e7d6b7','#b8a98f','#f3e7d4',{layer:3}),
+    ...[-3.62,3.62].map((x,i)=>part(`patio-side-wall-${i}`,x,.55,-3.15,.16,.82,2.0,
+      '#d9c8a9','#a89981','#ecdfc8',{layer:3})),
+    ...[-2.8,2.8].map((x,i)=>part(`patio-planter-${i}`,x,.42,-3.42,.58,.52,.62,
+      '#a16207','#78350f','#d6a46c',{shape:'cylinder',segments:8,layer:4})),
+    part('patio-laundry-pole-left',-2.2,1.55,-2.62,.08,2.8,.08,'#64748b','#475569','#94a3b8',{layer:4}),
+    part('patio-laundry-pole-right',2.2,1.55,-2.62,.08,2.8,.08,'#64748b','#475569','#94a3b8',{layer:4}),
+    part('patio-laundry-line',0,2.82,-2.62,4.35,.04,.04,'#f8fafc','#cbd5e1','#ffffff',{layer:5}),
+    part('patio-wash-basin',1.45,.62,-3.55,.9,.95,.62,'#e2e8f0','#94a3b8','#f8fafc',{layer:4})
+  ];
+  variant('home-patio','home',patioParts);
+  variant('home-2f','barrio-2f',[
+    part('home-gallery-canopy',0,2.48,3.42,7.6,.18,.72,'#9a3412','#7c2d12','#c2410c',{layer:4}),
+    ...[-3.35,3.35].map((x,i)=>part(`home-gallery-post-${i}`,x,1.45,3.16,.2,2.55,.2,
+      '#f8fafc','#cbd5e1','#ffffff',{layer:4}))
+  ]);
+  variant('home-2f-patio','home-2f',patioParts);
+  variant('home-balcony','home',[
+    part('roof-balcony-slab',0,3.48,3.15,6.6,.18,.88,'#cbd5e1','#94a3b8','#e2e8f0',{layer:4}),
+    part('roof-balcony-rail',0,3.95,3.55,6.5,.1,.08,'#475569','#334155','#64748b',{layer:5}),
+    ...[-3.15,3.15].map((x,i)=>part(`roof-balcony-post-${i}`,x,3.72,3.55,.08,.54,.08,
+      '#475569','#334155','#64748b',{layer:5}))
+  ]);
   variant('bakery', 'barrio-shop', [
     part('bread-sign', 0, 3.18, 3.06, 4.2, .42, .07, '#f59e0b', '#92400e', '#fbbf24', { layer: 5 }),
     ...[-2.9,-2.2,2.2,2.9].map((x,i)=>part(`awning-stripe-${i}`,x,2.63,3.85,.3,.08,.08,'#fff7ed','#fed7aa','#ffffff',{layer:5})),

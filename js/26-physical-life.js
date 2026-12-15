@@ -1174,7 +1174,7 @@ const PHYS={
       (dec.placed||[]).forEach(item=>{
         const stObj={
           k:item.k||'table',n:item.name,i:`Objeto personalizado colocado en tu hogar (${item.itemId}).`,
-          x:item.x,z:item.z,w:item.w||1.1,d:item.d||0.8,h:item.h||0.95,c:item.c||'#38bdf8',
+          x:item.x,z:item.z,w:item.w||1.1,d:item.d||0.8,h:item.h||0.95,c:item.c||'#38bdf8',rot:item.rot||0,
           sol:1,b:hb,customDecor:1,decorUid:item.uid,
           o:()=>[
             [item.on?`🔌 Apagar ${item.name}`:`⚡ Encender / Usar ${item.name}`,()=>{item.on=item.on?0:1;if(typeof anm==='function')anm(pl,'use',1.1);if(typeof AUDIO!=='undefined')AUDIO.play('ui_click');return `${item.name}: ${item.on?'🟢 Encendido y funcionando':'⚫ Apagado'}.`}],
@@ -1199,7 +1199,7 @@ const PHYS={
         (dc.placed||[]).forEach(item=>{
           if(item.inFloor!==fid)return;
           fl.st.push({
-            k:item.k||'table',n:item.name,x:item.x,z:item.z,w:item.w||1.1,d:item.d||0.8,h:item.h||0.95,c:item.c||'#38bdf8',
+            k:item.k||'table',n:item.name,x:item.x,z:item.z,w:item.w||1.1,d:item.d||0.8,h:item.h||0.95,c:item.c||'#38bdf8',rot:item.rot||0,
             sol:1,customDecor:1,decorUid:item.uid,pieChip:'📐 Mueble colocado',
             o:()=>[
               [`📐 Mover ${item.name}`,()=>{this.removeDecorItem(fid,item.uid,true);this.startDecorPlace(fid,item.itemId,item.name,item.c,item.k,item.w,item.d,item.h);return ''},'pri'],
@@ -1371,7 +1371,7 @@ const PHYS={
     const uid=`dec_${ph.nextSeq++}`;
     ph.homeDecor[pid].placed.push({
       uid,itemId:this.decorMode.itemId,name:this.decorMode.itemName,inFloor:pv.inFloor||'',
-      k:this.decorMode.k,c:this.decorMode.color,x:pv.x,z:pv.z,w:this.decorMode.w,d:this.decorMode.d,h:this.decorMode.h,on:1
+      k:this.decorMode.k,c:this.decorMode.color,x:pv.x,z:pv.z,w:this.decorMode.w,d:this.decorMode.d,h:this.decorMode.h,rot,on:1
     });
     this.decorMode.active=false;
     this.syncHomeBuilding();
@@ -1427,10 +1427,12 @@ const PHYS={
     }
     const html=`<div class="storefront"><div class="store-hero"><small>DISEÑO 3D DEL HOGAR · ${esc(pid)}</small><strong>Pisos, Paredes y Mobiliario 3D</strong><span>Posiciona cualquier artículo comprado en 3D y cambia el acabado de tu vivienda.</span><div class="store-balances"><b>💵 Efectivo: $${S.m}</b><b>📐 Listos: ${owned.length}</b><b>🏠 Colocados: ${(dec.placed||[]).length}</b><b>Piso: ${esc(dec.fl)}</b></div>${notice?`<div class="store-notice" role="status">${esc(notice)}</div>`:''}</div>`
       +`<div class="store-tabs" role="tablist"><button type="button" role="tab" aria-selected="${curTab==='colocar'}" class="${curTab==='colocar'?'on':''}" data-dec-tab="colocar">📐 Colocar 3D (${owned.length})</button><button type="button" role="tab" aria-selected="${curTab==='temas'}" class="${curTab==='temas'?'on':''}" data-dec-tab="temas">🎨 Paredes y Pisos</button><button type="button" role="tab" aria-selected="${curTab==='rapido'}" class="${curTab==='rapido'?'on':''}" data-dec-tab="rapido">🛒 Catálogo Rápido</button></div>`
-      +`<div class="store-list">${listHtml}</div>`
+      +`<div class="store-list"><button type="button" class="store-product" data-interior-editor><span class="store-icon">🗺️</span><span class="store-copy"><strong>Editor de interior · vista cenital</strong><small>Selecciona habitaciones, cambia acabados y arrastra o gira muebles en subceldas de 0,25 m.</small></span><span class="store-price">Abrir</span></button>${listHtml}</div>`
       +`<button type="button" class="store-back" data-dec-back>← Volver a Mi Vivienda</button></div>`;
     show({n:'🎨 Personalizar y Amueblar Hogar 3D',modal:1,o:()=>[]},'Personaliza pisos y paredes y posiciona tus artículos en 3D.',html);
     if(typeof document==='undefined')return;
+    const editorButton=document.querySelector('#dv [data-interior-editor]');
+    if(editorButton)editorButton.addEventListener('click',()=>{if(typeof INTERIOR_EDITOR!=='undefined')INTERIOR_EDITOR.open(pid)});
     document.querySelectorAll('#dv [data-dec-tab]').forEach(btn=>btn.addEventListener('click',()=>this.openHomeDesignDlg(pid,btn.dataset.decTab)));
     document.querySelectorAll('#dv [data-dec-place]').forEach(btn=>btn.addEventListener('click',()=>{
       const it=owned[Number(btn.dataset.decPlace)];if(!it)return;

@@ -37,6 +37,10 @@ test('edificios y locales con identidad se proyectan en cuatro orientaciones', (
     ['barrio-shop', 'store-awning'],
     ['barrio-2f', 'balcony-slab'],
     ['home', 'porch-deck'],
+    ['home-patio', 'patio-back-wall'],
+    ['home-2f', 'home-gallery-canopy'],
+    ['home-2f-patio', 'patio-floor'],
+    ['home-balcony', 'roof-balcony-rail'],
     ['workshop', 'garage-bay'],
     ['ciudad', 'crown-neon'],
     ['cinema', 'double-door'],
@@ -96,6 +100,22 @@ test('resolveBuildingModelKey diferencia casas, colmados, talleres, torres, cív
   ]) assert.equal(resolve({ n: id, sty: 'barrio', w: 8, d: 6, h: 5, int: { id } }), expected);
   assert.equal(resolve({ n: 'Bomba Cero-Oil', sty: 'barrio', w: 9.4, d: 5.8, h: 3.9, int: { id: 'gas1', openAir: 1 } }), 'fuel-station');
   assert.equal(resolve({ n: 'Planta de Gas', sty: 'barrio', w: 9.2, d: 5.6, h: 3.9, int: { id: 'glp1', openAir: 1, isGasPlant: 1 } }), 'gas-plant');
+});
+
+test('las ampliaciones de Casa Barrio activan patios, balcones y el segundo nivel',()=>{
+  const resolve=scope.window.resolveBuildingModelKey;
+  const house={n:'Casa en Venta · Barrio Sur',sty:'barrio',w:9,d:6.5,h:4,int:{id:'casa_barrio'}};
+  scope.S={homeSys:{props:{casa_barrio:{expansions:[]}}}};
+  assert.equal(resolve(house),'home');
+  scope.S.homeSys.props.casa_barrio.expansions=['patio_jardin'];
+  assert.equal(resolve(house),'home-patio');
+  scope.S.homeSys.props.casa_barrio.expansions=['balcon'];
+  assert.equal(resolve(house),'home-balcony');
+  scope.S.homeSys.props.casa_barrio.expansions=['segundo_nivel_casa'];
+  assert.equal(resolve(house),'home-2f');
+  scope.S.homeSys.props.casa_barrio.expansions=['segundo_nivel_casa','patio_jardin'];
+  assert.equal(resolve(house),'home-2f-patio');
+  scope.S=undefined;
 });
 
 test('cine y edificios públicos mantienen accesos de altura humana', () => {

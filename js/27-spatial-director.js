@@ -72,6 +72,7 @@ const WSD={
   rejectedBuilds:[],
   _inited:false,
   _utilitiesChecked:false,
+  _barrioLayoutDependentsSynced:false,
 
   recordBuildFailure(req,result){
     const diagnostic=result.diagnostic||this.GRID.diagnostic(req,result.code,result.reason,result.conflictId);
@@ -97,6 +98,10 @@ const WSD={
       if(this.GRID&&this.GRID.restoreSaved)this.GRID.restoreSaved();
       this.restoreCustomBuildings();
       if(this.GRID&&this.GRID.ensureExistingUtilityBoxes)this.GRID.ensureExistingUtilityBoxes();
+      if(!this._barrioLayoutDependentsSynced&&typeof applyBarrioLayoutDependents==='function'){
+        applyBarrioLayoutDependents();
+        this._barrioLayoutDependentsSynced=true;
+      }
       this._legacyBCount=typeof B!=='undefined'?B.length:0;
     }
     if(typeof B!=='undefined'&&this._legacyBCount!==B.length)this.refreshLegacyAccess();
@@ -486,6 +491,7 @@ const WSD={
       area:+(w*d).toFixed(1),
       rotation:0,
       bounds:box,
+      siteCellId:b.int&&b.int.siteCellId||'',
       occupiedCells:sitePlan?sitePlan.occupiedCells:previousCells||this.GRID.cellsForBounds(box),
       sitePlan:sitePlan||null,
       legacyAccess,

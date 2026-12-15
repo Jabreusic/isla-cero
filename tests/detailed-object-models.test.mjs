@@ -39,6 +39,41 @@ test('laptop y caja registradora tienen siluetas y detalles visibles propios', (
   }
 });
 
+test('la PC y la portátil conservan proporciones visuales sin reducir su huella de colisión', () => {
+  const project = scope.PJ;
+  scope.PJ = (x, y, z) => [x, y, z];
+  try {
+    for (const [kind, bounds] of [
+      ['laptop', { x: 1.5, y: .35, z: .4 }],
+      ['desktop-pc', { x: 1.85, y: .92, z: .88 }]
+    ]) {
+      const model = scope.window.ISLA_MODEL_DATA.models[`furniture:${kind}`];
+      drawn.length = 0;
+      scope.window.ISLA_MODEL_RENDER(`furniture:${kind}`, { x: 0, z: 0 }, bounds);
+      const xs = drawn.flatMap(face => face.slice(0, 4).map(point => point[0]));
+      const visibleWidth = Math.max(...xs) - Math.min(...xs);
+      const uniformScale = Math.min(bounds.x / model.bounds.x,
+        bounds.y / model.bounds.y, bounds.z / model.bounds.z);
+      assert.ok(visibleWidth <= model.bounds.x * uniformScale + .01, kind);
+      const [collision] = scope.window.ISLA_MODEL_COLLISION_RECTS(`furniture:${kind}`,
+        { x: 0, z: 0 }, bounds);
+      assert.ok(Math.abs(collision.x1 - collision.x0 - bounds.x) < .001, `${kind}: colisión`);
+    }
+  } finally {
+    scope.PJ = project;
+  }
+});
+
+test('la nevera comercial tiene exhibición y compresor distintos de la doméstica', () => {
+  const models = scope.window.ISLA_MODEL_DATA.models;
+  const home = models['furniture:home-fridge'];
+  const commercial = models['furniture:display-fridge'];
+  assert.ok(home.parts.some(part => part.id === 'freezer-door'));
+  assert.ok(commercial.parts.some(part => part.id === 'glass'));
+  assert.ok(commercial.parts.some(part => part.id === 'compressor-vent'));
+  assert.equal(commercial.parts.filter(part => part.id.startsWith('bottle-')).length, 9);
+});
+
 test('la banca y la estantería tienen estructura abierta y se ven desde cuatro lados', () => {
   for (const [key, definingPart] of [
     ['bench_park', 'back-slat-high'], ['storage-shelf', 'shelf-2']

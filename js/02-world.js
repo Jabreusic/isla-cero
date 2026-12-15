@@ -5,14 +5,57 @@ const LANDMARK_HEIGHT={cuarto:5.8,pension_palma:6.1,torres_sur:8.4,
   academia:6.3,ayuntamiento:8.2,consorcio:15.2,banco:9.2,
   comisaria:7.1,clinica:7.5,mirador:12.4,galeria:7.1,
   hotel:11.2,casino:7.6,club_vip:7.4};
-function bld(x,z,w,d,h,col,name,info,o,int,sty,bg){h=Math.max(h,LANDMARK_HEIGHT[int&&int.id]||0,/residencial mirador/i.test(name)?12.4:0);const x0=x-w/2,x1=x+w/2,z0=z-d/2,z1=z+d/2,b={x,z,w,d,h,col,n:name,i:info,o,r:RN(),int:int||null,open:0,sty:sty||'barrio',bg:!!bg};B.push(b);if(bg)return b;const footprint=[x0,z0,x1,z1];footprint.modelOwner=b;b._footprintRect=footprint;FP.push(footprint);
+const BARRIO_SITE_LAYOUT={
+  rosa:{cell:'barrio_p017',x:-13,z:-10},
+  taller:{cell:'barrio_p038',x:17,z:-13},
+  banca:{cell:'barrio_p037',x:16,z:-22},
+  nuevo:{cell:'barrio_p016',x:-13,z:-23},
+  botica:{cell:'barrio_p012',x:-23,z:9},
+  pawn:{cell:'barrio_p045',x:27,z:-13},
+  coop:{cell:'barrio_p048',x:27,z:17},
+  mybiz:{cell:'barrio_p002',x:-33,z:-23},
+  barber:{cell:'barrio_p042',x:17,z:27},
+  panaderia:{cell:'barrio_p021',x:-13,z:27},
+  colmado_esquina:{cell:'barrio_p007',x:-35,z:27},
+  cerotech:{cell:'barrio_p008',x:-23,z:-33},
+  drink_sur:{cell:'barrio_p056',x:27,z:34},
+  casa_barrio:{cell:'barrio_p041',x:17,z:17}
+};
+const BARRIO_LAYOUT_MOVES=[];
+function barrioStreetSide(x,z,w,d){
+  const distanceToInterval=(value,min,max)=>value<min?min-value:value>max?value-max:0;
+  const faces=[
+    {side:'north',distance:distanceToInterval(z+d/2,-5.6,-3.6)},
+    {side:'south',distance:distanceToInterval(z-d/2,3.6,5.6)},
+    {side:'east',distance:distanceToInterval(x+w/2,-5.6,-3.6)},
+    {side:'west',distance:distanceToInterval(x-w/2,3.6,5.6)}
+  ];
+  faces.sort((a,b)=>a.distance-b.distance);
+  return faces[0].side;
+}
+function bld(x,z,w,d,h,col,name,info,o,int,sty,bg){
+const layout=int&&int.id&&((sty||'barrio')==='barrio')?BARRIO_SITE_LAYOUT[int.id]:null;
+if(layout){
+  const from={x,z},dx=layout.x-x,dz=layout.z-z;
+  if(dx||dz){
+    if(int.st)int.st.forEach(item=>{item.x+=dx;item.z+=dz});
+    BARRIO_LAYOUT_MOVES.push({
+      id:int.id,from,to:{x:layout.x,z:layout.z},dx,dz,w,d,
+      staffNames:[...new Set((int.st||[]).map(item=>item.seller).filter(Boolean))]
+    });
+  }
+  x=layout.x;z=layout.z;int.siteCellId=layout.cell;
+}
+h=Math.max(h,LANDMARK_HEIGHT[int&&int.id]||0,/residencial mirador/i.test(name)?12.4:0);const x0=x-w/2,x1=x+w/2,z0=z-d/2,z1=z+d/2,b={x,z,w,d,h,col,n:name,i:info,o,r:RN(),int:int||null,open:0,sty:sty||'barrio',bg:!!bg};B.push(b);if(bg)return b;const footprint=[x0,z0,x1,z1];footprint.modelOwner=b;b._footprintRect=footprint;FP.push(footprint);
 if(!int){const r=[x0,z0,x1,z1];r.modelOwner=b;b._collisionRect=r;CO.push(r);return b}
 if(int.openAir){
   b.openAir=true;b.open=1;b._wallCollisionRects=[];b._wallEntrySide='open';
   if(int.st)int.st.forEach(s=>{s.b=b;s.outdoor=1;if(s.sol){const r=[s.x-s.w/2,s.z-s.d/2,s.x+s.w/2,s.z+s.d/2];r.modelOwner=s;s._collisionRect=r;CO.push(r);MOBJ.push(s)}if(s.o)ST.push(s)});
   return b;
 }
-const t=.28,side=['north','south','east','west'].includes(int.entrySide)?int.entrySide:'north',
+const inBarrio=(sty||'barrio')==='barrio'&&x-w/2>=-38&&x+w/2<=38&&z-d/2>=-38&&z+d/2<=38,
+side=inBarrio?barrioStreetSide(x,z,w,d):['north','south','east','west'].includes(int.entrySide)?int.entrySide:'north',
+ t=.28,
 dw=Math.max(.5,Math.min(int.dw||1.9,(side==='north'||side==='south'?w:d)-2*t));
 int.entrySide=side;
 const wallRects=[],pushWall=(a,b0,c,d0)=>{const r=[a,b0,c,d0];r.modelOwner=b;wallRects.push(r);CO.push(r)};
@@ -70,14 +113,45 @@ bld(-13,-10,8,6,4,'#f4a261','Colmado de Rosa','El colmado huele a café y fritur
 {k:'speaker',n:'Bocina',i:'Suena música del barrio.',x:-15.9,z:-11.9,w:.85,d:.8,h:1.4,c:'#2b2d42',sol:1},
 {k:'door',n:'Trastienda de Rosa',i:'Almacén trasero y libreta de gastos del colmado.',x:-16.2,z:-8.6,w:.85,d:.85,h:1.85,c:'#7f5539',sol:1,o:()=>[['Entrar a la trastienda',()=>{enterFloor('rosa_back');return ''}]]},
 {k:'table',n:'Mesita',x:-10.2,z:-8.4,w:1.05,d:.85,h:.72,c:'#c68642',sol:1}]});
+const CHINO_CAR_JOBS=[
+  {part:'Diagnóstico y desmontaje',work:'revisar averías y desmontar el capó',detail:'Capó levantado; motor, radiador y cableado quedan a la vista.'},
+  {part:'Motor y refrigeración',work:'cambiar correas, sellar el radiador y ajustar el motor',detail:'Motor reparado; falta montar el sistema de frenos.'},
+  {part:'Frenos y suspensión',work:'renovar frenos y alinear la suspensión',detail:'Frenos y suspensión listos; la batería y el cableado siguen abiertos.'},
+  {part:'Batería y cableado',work:'instalar batería, fusibles y cableado',detail:'Tablero eléctrico encendido; los emisores aún están sin calibrar.'},
+  {part:'Emisores de levitación',work:'montar bobinas y calibrar los emisores',detail:'El campo de levitación ya responde; faltan carrocería y pintura.'},
+  {part:'Carrocería y prueba final',work:'cerrar el capó, pintar paneles y probar el carro',detail:'Paneles instalados; solo falta la prueba de entrega.'}
+];
+function chinoCarStep(){
+  if(!Number.isInteger(S.st.chinoCarStep))S.st.chinoCarStep=Math.max(0,Math.min(CHINO_CAR_JOBS.length-1,Math.floor((S.st.chinoCarProg||0)*CHINO_CAR_JOBS.length/100)));
+  return S.st.chinoCarStep;
+}
+function chinoCarOptions(){
+  const step=chinoCarStep(),job=CHINO_CAR_JOBS[step],progress=Math.round(step*100/CHINO_CAR_JOBS.length);
+  return [
+    [`🔧 ${job.part} (2h · +$24 · ${progress}%)`,()=>{
+      if(S.e<16)return 'Estás muy cansado para trabajar en el carro.';
+      S.e=Math.max(0,S.e-14);S.y=Math.max(0,S.y-8);S.m+=24;
+      anm(pl,'wrench',2.5);
+      if(typeof HUELLA!=='undefined')HUELLA.practice('mec','taller_car',{diff:2,tool:1});
+      adv(120,'work');
+      S.st.chinoCarStep=step+1;
+      S.st.chinoCarProg=Math.round(S.st.chinoCarStep*100/CHINO_CAR_JOBS.length);
+      if(S.st.chinoCarStep>=CHINO_CAR_JOBS.length){
+        S.st.chinoCarStep=0;S.st.chinoCarProg=0;S.st.chinoCarN=(S.st.chinoCarN||0)+1;
+        S.m+=35;addR('Chino, mecánico',6);H('m',3);
+        news('Entregaron un carro reparado en Taller de Chino.');
+        return '🎉 Carro reparado, probado y entregado. Bono de entrega +$35 (total +$59). Chino recibe otro vehículo con averías.';
+      }
+      return `Terminaste de ${job.work} (+$24). Reparación al ${S.st.chinoCarProg}%. Próximo trabajo: ${CHINO_CAR_JOBS[S.st.chinoCarStep].part}.`;
+    }],
+    ['👀 Inspeccionar piezas y estado',()=>`Vehículo de cliente #${(S.st.chinoCarN||0)+1} en plataforma de calibración.\nProgreso: ${progress}%.\nTrabajo actual: ${job.part}.\n${job.detail}\nPendiente: ${CHINO_CAR_JOBS.slice(step).map(j=>j.part).join(', ')}.`]
+  ];
+}
 bld(13,-10,10,6,4,'#457b9d','Taller de Chino','Olor a aceite y radio a todo volumen.',null,{id:'taller',fl:'cement',wc:'#d4dce3',dw:3.4,st:[
 {k:'bench',n:'Banco de taller',i:'Herramientas, llaves y piezas cubiertas de grasa.',x:13,z:-11.8,w:3.4,d:1,h:1,c:'#4a5568',sol:1,o:()=>[[`Trabajar turno 4h (+$${wage()}${S.edu.courses.mec?' · Mecánico Certificado':''})`,work],...(S.st.jobEmployer==='wb_taller_sur'?[['🤝 Volver al taller de Chino',()=>{S.st.jobEmployer='wb_taller';return 'Chino acepta tu regreso al taller.'}]]:[]),['🚗 Modificaciones y Mejoras de Vehículo (Estación Taller)',()=>{craftDlg('veh','taller_mecanico');return ''}],['🛠️ Banco de Fabricación (Herramientas / Armas CQC)',()=>{craftDlg('tool','taller_mecanico');return ''}],...(typeof dismantleDlg==='function'?[['♻️ Desarmar objetos en chatarra / piezas',()=>{dismantleDlg();return ''}]]:[]),...(typeof scavengeScrap==='function'?[['🔩 Buscar chatarra en el patio del taller (1/día)',()=>scavengeScrap('taller','Taller de Chino')]]:[])]},
 {k:'pump',n:'Surtidor y mecánica',seller:'Chino, mecánico',i:'Diagnóstico de motor y emisores, kits de calibración, mejoras de levitación y vehículos usados.',x:16.6,z:-10.6,w:1.1,d:1,h:1.8,c:'#e63946',sol:1,o:()=>[[S.moto?`Gasolina moto $${p(12)} (+50)`:'Comprar moto usada $650',S.moto?refuel:buyMoto],[S.car?`Gasolina carro $${p(18)} (+50)`:'Comprar sedán usado $2400',S.car?refuelC:buyCar],...(S.moto||S.car?[['🎨 Pintura, turbo y levitación',()=>{vehModDlg();return ''}],...workshopServiceOptions()]:[]),[`Comprar bidón gasolina $${p(16)}`,()=>buyItem('bidon')],[`Comprar cuarto aceite $${p(14)}`,()=>buyItem('aceite')],[`Comprar kit de calibración $${p(18)}`,()=>buyItem('parche')],[`🔧 Destornillador aislado $${p(18)}`,()=>buyItem('destornillador')],[`⚡ Alicate electricista $${p(28)}`,()=>buyItem('alicate')],[`Papeles y seguro $${p(45)}`,()=>buyItem('papeles')],['🔩 Piezas de Crafteo y Chatarra',()=>{marketSuppliesDlg('parts');return ''}],...(typeof shopSellOptions==='function'?shopSellOptions('taller','Taller de Chino','Chino, mecánico'):[])]},
 {k:'hover_parts',n:'Módulos antigravedad',i:'Bobinas, emisores y reguladores recuperados.',x:9.4,z:-11.5,w:1.1,d:1.1,h:1.1,c:'#222222',sol:1},
-{k:'carlift',n:'Carro en reparación',i:'Un sedán levitante sobre la plataforma de calibración; Chino revisa motor y emisores por jornadas.',x:13,z:-9.6,w:2.9,d:1.4,h:.9,c:'#b91c1c',sol:1,o:()=>[
-  [`🔧 Trabajar 2h en este carro (progreso ${S.st.chinoCarProg||0}% → +25% · +$24)`,()=>{if(S.e<16)return 'Estás muy cansado para meter mano al motor.';S.e=Math.max(0,S.e-14);S.y=Math.max(0,S.y-8);S.m+=24;S.st.chinoCarProg=(S.st.chinoCarProg||0)+25;anm(pl,'wrench',2.5);if(typeof HUELLA!=='undefined')HUELLA.practice('mec','taller_car',{diff:2,tool:1});adv(120,'work');if(S.st.chinoCarProg>=100){S.st.chinoCarProg=0;S.st.chinoCarN=(S.st.chinoCarN||0)+1;S.m+=35;addR('Chino, mecánico',6);H('m',3);news('Entregaron un carro reparado en Taller de Chino.');return '🎉 ¡Carro 100% reparado y entregado al cliente! Bono de entrega +$35 (total +$59). Chino ya subió otro carro dañado.'}return `Avanzas en el motor, la carrocería y los emisores (+$24). Reparación al ${S.st.chinoCarProg}%.`}],
-  ['👀 Inspeccionar estado del carro',()=>`Vehículo de cliente #${(S.st.chinoCarN||0)+1} en plataforma de calibración.\nProgreso de reparación: ${S.st.chinoCarProg||0}%.\n${(S.st.chinoCarProg||0)<50?'Capó abierto, motor humeando y radiador suelto.':'Motor ensamblado, faltan ajustes finales y pintura.'}`]
-]},
+{k:'carlift',n:'Carro en reparación',i:'Sedán levitante de cliente: motor, frenos, batería, emisores y carrocería requieren trabajo.',x:13,z:-9.6,w:2.9,d:1.4,h:1.95,c:'#b91c1c',sol:1,o:chinoCarOptions},
 {k:'stairs',n:'Altillo de repuestos',i:'Escalera al almacén de piezas y oficina de Chino.',x:9.1,z:-8.8,w:1.2,d:1.1,h:1.9,c:'#64748b',sol:1,o:()=>[['Subir al altillo y almacén',()=>{enterFloor('taller_back');return ''}]]}]});
 bld(-13,11,9,6,5,'#e9c46a','Casa de cuartos','Se alquilan cuartos. Pagar tarde no se perdona.',null,{id:'cuarto',fl:'wood',wc:'#f3e2c3',dw:2,st:[
 {k:'desk',n:'Recepción y Alquiler (Casera)',seller:'Doña Lourdes, casera',i:'Aquí se paga la semana del cuarto y se entregan las llaves del 2.º piso.',x:-10.3,z:9.4,w:2.1,d:.9,h:.95,c:'#8d5524',sol:1,o:()=>[['Alquilar cuarto 7 días $45',rent]]},

@@ -177,6 +177,38 @@ test('en modo direccional WASD mueve directamente hacia Norte, Sur, Este y Oeste
   assert.ok(scope.pl.z > startZ + 6, `Expected +Z movement, got dz=${scope.pl.z - startZ}`);
 });
 
+test('el modo direccional inicia los giros progresivamente y reduce el giro a velocidad alta', () => {
+  const { scope } = createDrivingHarness();
+  const car = { n: 'Carro', veh: 1, t: 'car', c: '#8ecae6', x: 0, z: 0, ax: 'z', dir: -1, g: 'N', on: true };
+  scope.mount2(car);
+  scope.vel = 13.8;
+  const startAng = scope.ang;
+  scope.K.d = 1;
+  scope.ride2(0.05);
+  const firstTurn = Math.abs(scope.ang - startAng);
+  assert.ok(firstTurn > 0 && firstTurn < 0.1, `Expected a gradual initial turn, got ${firstTurn}`);
+
+  for (let i = 0; i < 10; i++) {
+    scope.vel=13.8;
+    scope.ride2(0.05);
+  }
+  const highSpeedTurn=Math.abs(scope.ang-startAng);
+  assert.ok(highSpeedTurn>firstTurn, 'steering should build smoothly after input');
+
+  const lowSpeedScope=createDrivingHarness().scope;
+  const lowSpeedCar={...car,x:0,z:0};
+  lowSpeedScope.mount2(lowSpeedCar);
+  lowSpeedScope.K.d=1;
+  const lowSpeedStart=lowSpeedScope.ang;
+  for(let i=0;i<11;i++){
+    lowSpeedScope.vel=0;
+    lowSpeedScope.ride2(0.05);
+  }
+  const lowSpeedTurn=Math.abs(lowSpeedScope.ang-lowSpeedStart);
+  assert.ok(lowSpeedTurn>highSpeedTurn*1.2,
+    `Expected sharper low-speed steering (${lowSpeedTurn}) than high-speed steering (${highSpeedTurn})`);
+});
+
 test('en modo rotatorio W acelera, D gira a la derecha, S da reversa y la cámara rota con el vehículo', () => {
   const { scope, drawCalls } = createDrivingHarness();
   scope.setDriveMode('rotary', true);

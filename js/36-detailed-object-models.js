@@ -11,6 +11,7 @@
   // Pantalla levantada, bisagra, teclado y touchpad; ocupa la misma huella del catálogo.
   models['furniture:laptop'] ||= {
     bounds: { x: .5, y: .35, z: .4 },
+    keepProportions: true,
     parts: [
       part('base', 0, .035, .055, .49, .07, .33, '#475569', '#334155', '#94a3b8'),
       part('front-lip', 0, .025, .23, .47, .035, .025, '#1e293b'),

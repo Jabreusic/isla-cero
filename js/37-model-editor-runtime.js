@@ -4,7 +4,12 @@
     return data && data.models && data.models[key];
   }
 
-  function modelScale(model, bounds) {
+  function modelScale(model, bounds, visual) {
+    if (visual && model.keepProportions) {
+      const factor = Math.min(bounds.x / model.bounds.x,
+        bounds.y / model.bounds.y, bounds.z / model.bounds.z);
+      return { x: factor, y: factor, z: factor };
+    }
     return {
       x: bounds.x / model.bounds.x,
       y: bounds.y / model.bounds.y,
@@ -13,6 +18,12 @@
   }
 
   function modelPoint(center, orientation, x, y, z) {
+    if (Number.isFinite(orientation.rot)) {
+      const turn = ((Math.round(orientation.rot / 90) % 4) + 4) % 4;
+      const rx = turn === 1 ? z : turn === 2 ? -x : turn === 3 ? -z : x;
+      const rz = turn === 1 ? -x : turn === 2 ? -z : turn === 3 ? x : z;
+      return [center.x + rx, (center.y || 0) + y, center.z + rz];
+    }
     const dir = orientation.dir < 0 ? -1 : 1;
     const wy = (center.y || 0) + y;
     if (orientation.ax === 'x') {
@@ -26,7 +37,7 @@
     if (!model || !model.parts || !model.parts.length) return false;
 
     const orient = orientation || { ax: 'z', dir: 1 };
-    const scale = modelScale(model, bounds);
+    const scale = modelScale(model, bounds, true);
     const camDepth = CZ0 - center.z;
     const maxHoriz = Math.max(bounds.x, bounds.z) * .62;
     if (camDepth + maxHoriz <= .65) return true;
@@ -165,7 +176,7 @@
         const a = worldVertices[0], b = worldVertices[1], c = worldVertices[2];
         const ux = b[0]-a[0], uy = b[1]-a[1], uz = b[2]-a[2];
         const vx = c[0]-a[0], vy = c[1]-a[1], vz = c[2]-a[2];
-        const winding = orient.ax !== 'x' && orient.dir < 0 ? -1 : 1;
+        const winding = Number.isFinite(orient.rot) ? 1 : orient.ax !== 'x' && orient.dir < 0 ? -1 : 1;
         const rnx = (uy*vz-uz*vy)*winding, rny = (uz*vx-ux*vz)*winding,
           rnz = (ux*vy-uy*vx)*winding;
         const nLen = Math.hypot(rnx, rny, rnz);
@@ -429,7 +440,13 @@
       const x = collider.position.x * scale.x;
       const z = collider.position.z * scale.z;
       let worldX, worldZ, halfX, halfZ;
-      if (orient.ax === 'x') {
+      if (Number.isFinite(orient.rot)) {
+        const turn = ((Math.round(orient.rot / 90) % 4) + 4) % 4;
+        worldX = center.x + (turn === 1 ? z : turn === 2 ? -x : turn === 3 ? -z : x);
+        worldZ = center.z + (turn === 1 ? -x : turn === 2 ? -z : turn === 3 ? x : z);
+        halfX = (turn % 2 ? collider.size.z * scale.z : collider.size.x * scale.x) / 2;
+        halfZ = (turn % 2 ? collider.size.x * scale.x : collider.size.z * scale.z) / 2;
+      } else if (orient.ax === 'x') {
         worldX = center.x + z * dir;
         worldZ = center.z - x * dir;
         halfX = collider.size.z * scale.z / 2;

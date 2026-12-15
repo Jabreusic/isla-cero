@@ -198,3 +198,22 @@ test('world integration: nearAnimal, drawWorldExtras, index.html and ITEMS', () 
     assert.ok(stateSource.includes(`${itemId}:`), `01-state.js ITEMS should include ${itemId}`);
   }
 });
+
+test('drawAnimal can omit its ground shadow for a Three.js billboard', () => {
+  const ellipses = [];
+  const canvasContext = {
+    save() {}, restore() {}, translate() {}, scale() {}, rotate() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {},
+    bezierCurveTo() {}, arc() {}, fill() {}, stroke() {}, fillRect() {}, strokeRect() {},
+    ellipse(...args) { ellipses.push(args); }
+  };
+  const { sys } = setup({ globals: { ctx: canvasContext } });
+  const dog = sys.getById('an_sato_barrio');
+  const isGroundShadow = ([x, y, rx, ry]) => x === 0 && y === 0 &&
+    Math.abs(rx - 4.8) < 0.001 && Math.abs(ry - 1.4) < 0.001;
+
+  sys.drawAnimal(dog, 64, 145, 10, { drawShadow: false, drawLabels: false });
+  assert.equal(ellipses.some(isGroundShadow), false);
+  sys.drawAnimal(dog, 64, 145, 10);
+  assert.equal(ellipses.some(isGroundShadow), true);
+});

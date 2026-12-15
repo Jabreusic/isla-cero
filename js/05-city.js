@@ -115,6 +115,65 @@ const PK=[
 {x:2.2,z:22,ax:'z',dir:1,lane:{ax:'z',c:0},bId:'coop',door:[26,25.2],n:'Cooperativa Popular del Sur'},
 {x:-2.2,z:-24,ax:'z',dir:-1,lane:{ax:'z',c:0},bId:'mybiz',door:[-26,-21],n:'Local Emprendimiento'},
 {x:2.2,z:24,ax:'z',dir:1,lane:{ax:'z',c:0},bId:'barber',door:[13,27],n:'Barbería Corte Cero'}];
+function applyBarrioLayoutDependents(){
+  if(typeof WSD!=='undefined'&&WSD._barrioLayoutDependentsSynced)return;
+  const moves=typeof BARRIO_LAYOUT_MOVES==='undefined'?[]:BARRIO_LAYOUT_MOVES;
+  const movedActors=new Set();
+  for(const move of moves){
+    const b=B.find(item=>item.int&&item.int.id===move.id);
+    if(!b)continue;
+    const oldBounds={x0:move.from.x-move.w/2,x1:move.from.x+move.w/2,z0:move.from.z-move.d/2,z1:move.from.z+move.d/2};
+    const staffNames=new Set(move.staffNames);
+    const actors=[...AM,...NP];
+    for(const actor of actors){
+      const actorName=actor.n||actor.name||'';
+      const isStaff=staffNames.has(actorName);
+      if(movedActors.has(actor)&&!isStaff)continue;
+      const nearOldSite=(x,z)=>Number.isFinite(x)&&Number.isFinite(z)&&
+        x>=oldBounds.x0-2.5&&x<=oldBounds.x1+2.5&&z>=oldBounds.z0-2.5&&z<=oldBounds.z1+2.5;
+      const isNearbyClerk=actor.clerk&&nearOldSite(actor.x,actor.z);
+      if(!isStaff&&!isNearbyClerk)continue;
+      const side=b.int.entrySide||'north';
+      const front=side==='north'?{x:b.x,z:b.z+b.d/2+1.6}
+        :side==='south'?{x:b.x,z:b.z-b.d/2-1.6}
+        :side==='east'?{x:b.x+b.w/2+1.6,z:b.z}
+        :{x:b.x-b.w/2-1.6,z:b.z};
+      const anchor=Number.isFinite(actor.x)&&Number.isFinite(actor.z)
+        ?{x:actor.x,z:actor.z}
+        :Array.isArray(actor.pts)&&actor.pts.length?{x:actor.pts[0][0],z:actor.pts[0][1]}:null;
+      const shift=isStaff&&anchor?{x:front.x-anchor.x,z:front.z-anchor.z}:{x:move.dx,z:move.dz};
+      if(Number.isFinite(actor.x))actor.x+=shift.x;
+      if(Number.isFinite(actor.z))actor.z+=shift.z;
+      if(Array.isArray(actor.pts)){
+        for(const point of actor.pts){
+          if(isStaff||nearOldSite(point[0],point[1])){
+            point[0]+=shift.x;point[1]+=shift.z;
+          }
+        }
+      }
+      movedActors.add(actor);
+    }
+    for(const parking of PK.filter(item=>item.bId===move.id)){
+      const side=b.int.entrySide||'north';
+      parking.door=side==='north'?[b.x,b.z+b.d/2+.8]
+        :side==='south'?[b.x,b.z-b.d/2-.8]
+        :side==='east'?[b.x+b.w/2+.8,b.z]
+        :[b.x-b.w/2-.8,b.z];
+      const verticalDistance=Math.max(0,Math.abs(b.x)-3.6);
+      const horizontalDistance=Math.max(0,Math.abs(b.z)-3.6);
+      if(verticalDistance<horizontalDistance){
+        parking.ax='z';parking.lane={ax:'z',c:0};
+        parking.x=b.x<0?-2.2:2.2;parking.z=b.z;
+        parking.dir=b.x<0?1:-1;
+      }else{
+        parking.ax='x';parking.lane={ax:'x',c:0};
+        parking.x=b.x;parking.z=b.z<0?-2.2:2.2;
+        parking.dir=b.z<0?1:-1;
+      }
+    }
+  }
+  if(typeof WSD!=='undefined')WSD._barrioLayoutDependentsSynced=true;
+}
 buildUBoxes();
 function pickPk(v){const pool=v.t==='truck'?PK.filter(q=>q.bId==='puerto'||q.bId==='rosa'||q.bId==='cantina'||!q.bId):v.t==='bus'?PK.filter(q=>q.bId==='hotel'||q.bId==='banco'||q.bId==='cuarto'):PK;const free=pool.filter(q=>!q.occ&&q!==v.lastPk);const list=free.length?free:pool;return list[Math.random()*list.length|0]}
 const TR=[];

@@ -1769,10 +1769,12 @@ let jv={x:0,y:0},jid=null,run=false;const K={},js=$('js'),kn=$('kn');
 let gpMove={x:0,y:0},gpDrive={steer:0,gas:0,brake:0},gpButtons=[];
 function pollGamepad(){
   const pads=typeof navigator!=='undefined'&&navigator.getGamepads?navigator.getGamepads():[],pad=Array.from(pads||[]).find(p=>p&&p.mapping==='standard');
-  if(!pad){gpMove={x:0,y:0};gpDrive={steer:0,gas:0,brake:0};gpButtons=[];document.body.classList.remove('gamepad-mode');if(typeof GAMEPAD_UI!=='undefined')GAMEPAD_UI.disconnect();return}
+  const pilot3d=window.ISLA_PILOT_3D;
+  if(!pad){gpMove={x:0,y:0};gpDrive={steer:0,gas:0,brake:0};gpButtons=[];if(pilot3d){pilot3d.gamepadConnected=false;pilot3d.gamepadLook.x=0;pilot3d.gamepadLook.y=0}document.body.classList.remove('gamepad-mode');if(typeof GAMEPAD_UI!=='undefined')GAMEPAD_UI.disconnect();return}
   document.body.classList.add('gamepad-mode');
   const axis=v=>Math.abs(v||0)>.18?Math.sign(v)*(Math.abs(v)-.18)/.82:0;
   gpMove={x:axis(pad.axes[0]),y:axis(pad.axes[1])};
+  if(pilot3d){pilot3d.gamepadConnected=true;pilot3d.gamepadLook.x=cur?0:axis(pad.axes[2]);pilot3d.gamepadLook.y=cur?0:axis(pad.axes[3])}
   const pressed=i=>!!(pad.buttons[i]&&pad.buttons[i].pressed),edge=i=>pressed(i)&&!gpButtons[i];
   gpDrive={steer:gpMove.x,gas:pad.buttons[7]?.value||0,brake:pad.buttons[6]?.value||0};
   if(cur){
