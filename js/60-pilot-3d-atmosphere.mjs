@@ -68,27 +68,27 @@ export function computeAtmosphereState(hour,{insideRoom=false,blackout=false}={}
     :mixThree('#9bb8ff','#fff4db','#ff9857',daylight,twilight,.86);
   const keyIntensity=insideRoom
     ?(blackout?.22:.58)
-    :(useMoon?.34+night*.18:.24+daylight*2.15+twilight*.35);
+    :(useMoon?.46+night*.22:.24+daylight*2.15+twilight*.35);
 
   // Secondary soft fill/bounce light opposite the key light for readable 3D shading
   const fillDir=[-keyDir[0],Math.max(.35,keyDir[1]*.6+.25),-keyDir[2]];
   const fillColor=insideRoom
     ?(blackout?hexToRgb('#475569'):hexToRgb('#ffe5c2'))
-    :mixThree('#32486c','#9ec9e6','#d98d73',daylight,twilight,.55);
+    :mixThree('#415879','#9ec9e6','#d98d73',daylight,twilight,.55);
   const fillIntensity=insideRoom
     ?(blackout?.28:.72)
-    :(.22+daylight*.42+twilight*.18);
+    :(.36+daylight*.42+twilight*.18);
 
   // Hemisphere ambient light
   const hemiSky=insideRoom
     ?(blackout?hexToRgb('#334155'):hexToRgb('#fff1d6'))
-    :mixThree('#2c3f63','#b9dcf2','#f0aa82',daylight,twilight,.62);
+    :mixThree('#3b5275','#b9dcf2','#f0aa82',daylight,twilight,.62);
   const hemiGround=insideRoom
     ?(blackout?hexToRgb('#1e293b'):hexToRgb('#8c7056'))
-    :mixThree('#1d2638','#6c7a62','#6e564a',daylight,twilight,.48);
+    :mixThree('#2b374b','#6c7a62','#6e564a',daylight,twilight,.48);
   const hemiIntensity=insideRoom
     ?(blackout?.45:1.15)
-    :(.36+daylight*.92+twilight*.15);
+    :(.58+daylight*.92+twilight*.15);
 
   // Sky dome 3-stop gradient (zenith -> mid -> horizon)
   const zenithColor=mixThree('#071022','#2f78b8','#2e3c6b',daylight,twilight,.68);
@@ -111,7 +111,7 @@ export function computeAtmosphereState(hour,{insideRoom=false,blackout=false}={}
   // Fog matches horizon seamlessly so Barrio Sur fades naturally into the distant backdrop
   const fogNear=insideRoom?18:(44+daylight*18-twilight*6);
   const fogFar=insideRoom?55:(148+daylight*58-twilight*14);
-  const exposure=insideRoom?(blackout?.88:1.06):(.95+daylight*.12+twilight*.04);
+  const exposure=insideRoom?(blackout?.88:1.06):(1.04+daylight*.12+twilight*.04);
 
   return{
     solarHour,daylight,twilight,night,blackout:!!blackout,insideRoom:!!insideRoom,

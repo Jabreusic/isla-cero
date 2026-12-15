@@ -24,6 +24,8 @@ test('day, twilight, and night lighting transitions smoothly with moonlight at n
   assert.ok(midnight.night>.95);
   assert.ok(midnight.starOpacity>.9,'stars should be visible at midnight');
   assert.ok(midnight.keyIntensity>.35,'moonlight should keep night readable');
+  assert.ok(midnight.hemiIntensity>=.58,'ambient fill should keep streets visible at night');
+  assert.ok(midnight.fillIntensity>=.36,'secondary fill should soften dark building faces');
   assert.ok(midnight.cityLightsFactor>.9,'street/window lights should shine at midnight');
 });
 

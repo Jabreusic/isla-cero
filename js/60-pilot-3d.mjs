@@ -179,6 +179,14 @@ const lampHaloMaterial=new THREE.SpriteMaterial({
   map:lampHaloTexture,transparent:true,opacity:0,depthWrite:false,
   blending:THREE.AdditiveBlending,toneMapped:false
 });
+const vehicleHeadlampGeometry=new THREE.SphereGeometry(.09,8,6);
+const vehicleHeadlampMaterial=new THREE.MeshBasicMaterial({
+  color:'#fff2c2',transparent:true,opacity:0,toneMapped:false
+});
+const vehicleTaillampGeometry=new THREE.SphereGeometry(.07,8,6);
+const vehicleTaillampMaterial=new THREE.MeshBasicMaterial({
+  color:'#ff3b45',transparent:true,opacity:0,toneMapped:false
+});
 const groundShaderLampLimit=16;
 const buildingWindowDarkMaterial=new THREE.MeshPhongMaterial({
   color:'#24394b',specular:'#334a59',shininess:18
@@ -614,16 +622,16 @@ function addGroundSurface(){
        float groundGrain = texture2D(uGroundDetail, vMapUv * uDetailRepeat).r;
        diffuseColor.rgb *= 1.0 + (groundGrain - 0.5) * 0.18;
        float pilotDayMix = smoothstep(0.04, 0.5, uPilotDaylight);
-       diffuseColor.rgb *= mix(vec3(0.42, 0.53, 0.74), vec3(1.0), pilotDayMix);
+       diffuseColor.rgb *= mix(vec3(0.58, 0.68, 0.86), vec3(1.0), pilotDayMix);
        for (int i = 0; i < 16; i++) {
          if (i >= uPilotLampCount) break;
          float lampDistance = distance(vMapUv, uPilotLampPositions[i]);
          float lampGlow = 1.0 - smoothstep(0.0, 0.065, lampDistance);
-         diffuseColor.rgb += vec3(1.0, 0.48, 0.2) * lampGlow * uPilotNight * 0.18;
+         diffuseColor.rgb += vec3(1.0, 0.52, 0.24) * lampGlow * uPilotNight * 0.24;
        }`);
     state.groundShader=shader;
   };
-  state.groundMaterial.customProgramCacheKey=()=> 'isla-ground-dynamic-light-v2';
+  state.groundMaterial.customProgramCacheKey=()=> 'isla-ground-dynamic-light-v3';
   refreshGroundTexture(true);
 }
 function addExploreMarker(){
@@ -674,10 +682,10 @@ function addStreetScenery(){
       pole.add(bulb);
       const halo=new THREE.Sprite(lampHaloMaterial);
       halo.position.set(.32,5.82,.08);
-      halo.scale.set(2.35,2.35,1);
+      halo.scale.set(3.1,3.1,1);
       pole.add(halo);
       state.streetLamps.push({
-        x:x+.32,y:groundY+5.82,z:z+.08,color:'#ffc987',intensity:4.4,distance:11.5
+        x:x+.32,y:groundY+5.82,z:z+.08,color:'#ffc987',intensity:5.2,distance:15.5
       });
     }
     if(variant>.55)box(pole,.43,5.2,0,.5,.7,.3,'#8d99ae');
@@ -717,8 +725,8 @@ function updateTrafficLights(){
   }
 }
 function createLocalLightPool(){
-  for(let i=0;i<8;i++){
-    const light=new THREE.PointLight('#ffc987',0,10,2);
+  for(let i=0;i<12;i++){
+    const light=new THREE.PointLight('#ffc987',0,16,2);
     state.localLights.push(light);
     state.scene.add(light);
   }
@@ -1106,6 +1114,17 @@ function syncVehicleModels(vehicles,ridingVehicle=null,vehicleHeading=null){
       group=new THREE.Group();
       modelParts(group,model,{x:0,z:0},
         {x:width,y:model.bounds.y,z:length},vehicle.c||'#64748b');
+      const lampY=Math.min(1.05,Math.max(.7,model.bounds.y*.48));
+      for(const side of [-1,1]){
+        const headlamp=new THREE.Mesh(vehicleHeadlampGeometry,vehicleHeadlampMaterial);
+        headlamp.name=`vehicle-headlamp-${side}`;
+        headlamp.position.set(side*width*.32,lampY,length/2+.09);
+        group.add(headlamp);
+        const taillamp=new THREE.Mesh(vehicleTaillampGeometry,vehicleTaillampMaterial);
+        taillamp.name=`vehicle-taillamp-${side}`;
+        taillamp.position.set(side*width*.32,lampY,-length/2-.08);
+        group.add(taillamp);
+      }
       const scaleY=model.keepProportions?Math.min(width/model.bounds.x,length/model.bounds.z,1):1;
       group.userData.restOffset=Math.min(...model.parts.map(part=>
         (part.position.y-part.size.y/2)*scaleY));
@@ -1382,8 +1401,10 @@ function updateLighting(frame,now){
 
   const lightsOn=atmo.cityLightsFactor;
   streetLampBulbMaterial.emissiveIntensity=lightsOn*2.6;
-  if(state.lampHaloMaterial)state.lampHaloMaterial.opacity=lightsOn*.72;
-  buildingWindowLitMaterial.emissiveIntensity=lightsOn*1.05;
+  if(state.lampHaloMaterial)state.lampHaloMaterial.opacity=lightsOn*.9;
+  buildingWindowLitMaterial.emissiveIntensity=lightsOn*1.65;
+  vehicleHeadlampMaterial.opacity=atmo.night*.92;
+  vehicleTaillampMaterial.opacity=atmo.night*.72;
   for(const mat of Object.values(trafficSignalMaterials))
     mat.emissiveIntensity=atmo.blackout?.22:1+atmo.night*.55;
 
@@ -1452,6 +1473,30 @@ function updateLocalLights(frame,atmo){
     }
   }
   for(const window of state.buildingWindowSources)addSource({...window,dayFactor:0});
+  if(atmo.night>.08){
+    for(const vehicle of frame.vehicles){
+      if(vehicle.down||vehicle.out)continue;
+      const x=Number(vehicle.x),z=Number(vehicle.z);
+      if(!Number.isFinite(x)||!Number.isFinite(z))continue;
+      const width=Math.max(.1,Number(vehicle.wd)||1.7);
+      const length=Math.max(.1,Number(vehicle.len)||3.8);
+      const direction=vehicle.dir<0?-1:1;
+      const angle=vehicle===frame.ridingVehicle&&Number.isFinite(frame.vehicleHeading)
+        ?frame.vehicleHeading
+        :(vehicle.ax||'x')==='x'?direction*Math.PI/2:direction<0?Math.PI:0;
+      const front=length/2+.35;
+      for(const side of [-1,1]){
+        const offset=side*width*.32;
+        addSource({
+          x:x+Math.cos(angle)*offset+Math.sin(angle)*front,
+          y:terrainHeightAt(x,z)+.85,
+          z:z-Math.sin(angle)*offset+Math.cos(angle)*front,
+          color:'#fff0bd',intensity:2.6,distance:17,
+          dayFactor:atmo.blackout?.7:0
+        });
+      }
+    }
+  }
   sources.sort((a,b)=>a.distanceSquared-b.distanceSquared);
   for(let i=0;i<state.localLights.length;i++){
     const light=state.localLights[i],source=sources[i];
