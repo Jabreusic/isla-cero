@@ -31,6 +31,17 @@ const rEnd = renderSrc.indexOf('function house(b,x,y,s,f,night){', rStart);
 assert.ok(rStart > 0 && rEnd > rStart, 'resolveBuildingModelKey found');
 vm.runInContext(renderSrc.slice(rStart, rEnd), scope);
 
+test('las marquesinas de combustible llevan paneles LED bajo el techo', () => {
+  for (const key of ['fuel-station', 'gas-plant']) {
+    const model = scope.window.ISLA_MODEL_DATA.models[`building:${key}`];
+    const canopy = model.parts.find(part => part.id === (key === 'gas-plant' ? 'gas-canopy' : 'canopy'));
+    const panels = model.parts.filter(part => /-led-diffuser-/.test(part.id));
+    assert.equal(panels.length, 4, `${key}: cuatro paneles repartidos bajo la marquesina`);
+    assert.ok(panels.every(part => part.position.y < canopy.position.y - canopy.size.y / 2));
+    assert.ok(panels.every(part => part.size.y < .02 && part.size.x > 1));
+  }
+});
+
 test('edificios y locales con identidad se proyectan en cuatro orientaciones', () => {
   const keys = [
     ['barrio', 'roof-ridge'],

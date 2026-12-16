@@ -48,4 +48,10 @@ test('la escena del parque usa los modelos 3D sin quitar las atracciones móvile
   for (const [, draw] of layers) draw();
   for (const kind of kinds) assert.ok(called.includes(`building:magic-${kind}`), kind);
   assert.equal(Object.keys(scope.FAMILY_WORLD.ATTRACTIONS).length, 10);
+  const outdoor = scope.FAMILY_WORLD.outdoorObjects();
+  assert.equal(outdoor.length, kinds.length);
+  assert.deepEqual(Array.from(outdoor, object => object.model).sort(), [...kinds].sort());
+  assert.ok(outdoor.every(object => Number.isFinite(object.x)
+    && Number.isFinite(object.z) && object.lightColor));
+  assert.equal(outdoor.filter(object => object.motion).length, 11);
 });

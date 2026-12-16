@@ -29,6 +29,19 @@
     part('rain-hood', .08, 1.72, .03, .48, .06, .4, '#475569', '#334155', '#64748b', { shape: 'wedge', slope: .35, layer: 2 })
   ]);
 
+  add('sanitation:street-bin', .9, 1.3, .85, [
+    part('bin-body', 0, .53, 0, .7, 1.02, .7, '@body', '@body-dark', '@body-light',
+      { shape: 'cylinder', segments: 12 }),
+    part('bin-rim', 0, 1.03, 0, .76, .12, .76, '#14532d', '#166534', '#22c55e',
+      { shape: 'cylinder', segments: 12, layer: 1 }),
+    part('bin-lid', 0, 1.12, 0, .9, .12, .85, '#14532d', '#166534', '#22c55e',
+      { shape: 'cylinder', segments: 12, layer: 2 }),
+    part('bin-handle', 0, 1.2, .18, .24, .05, .12, '#334155', '#1e293b', '#475569',
+      { layer: 3 }),
+    part('bin-label', 0, .66, .356, .28, .2, .02, '#bbf7d0', '#86efac', '#dcfce7',
+      { layer: 2 })
+  ]);
+
   // --- 2. PROPS EXTERIORES (prop:0 .. prop:14) ---
 
   // prop:0 Bolsa de basura
@@ -237,4 +250,92 @@
     part('cab-glass', -.18, 6.2, 0, .06, .95, 1.3, '#38bdf8', '#7dd3fc', '#bae6fd', { layer: 3 }),
     part('trolley', 2.8, 7.05, 0, 1.2, .45, 1.1, '#334155', '#1e293b', '#475569', { layer: 2 })
   ]);
+
+  add('landmark:fountain', 4.4, 2.2, 4.4, [
+    part('basin-base', 0, .27, 0, 4.2, .54, 4.2, '#1e293b', '#334155', '#0f172a', { shape: 'cylinder', segments: 12 }),
+    part('basin-rim', 0, .62, 0, 3.8, .16, 3.8, '#0284c7', '#38bdf8', '#0369a1', { shape: 'cylinder', segments: 12, layer: 1 }),
+    part('water-surface', 0, .66, 0, 3.3, .08, 3.3, '#0284c7', '#38bdf8', '#0369a1', { shape: 'cylinder', segments: 12, layer: 2 }),
+    part('jet-pedestal', 0, 1.15, 0, .9, .92, .9, '#cbd5e1', '#f8fafc', '#94a3b8', { shape: 'cylinder', segments: 10, layer: 2 }),
+    part('hologram-core', 0, 1.76, 0, .2, .42, .2, '#38bdf8', '#7dd3fc', '#bae6fd', { layer: 3 }),
+    part('hologram-ring-x', 0, 1.8, 0, 1.1, .06, .18, '#7dd3fc', '#38bdf8', '#bae6fd', { layer: 3 }),
+    part('hologram-ring-z', 0, 1.8, 0, .18, .06, 1.1, '#7dd3fc', '#38bdf8', '#bae6fd', { layer: 3 })
+  ]);
+
+  add('landmark:ship', 7.0, 7.2, 18.0, [
+    part('keel', 0, .3, -.2, 5.4, .55, 14.8, '#334155', '#475569', '#1e293b'),
+    part('hull', 0, 1.38, 0, 6.8, 2.2, 17.5, '#991b1b', '#b91c1c', '#7f1d1d', { shape: 'wedge', slope: .42 }),
+    part('main-deck', 0, 2.48, -.1, 6.5, .28, 16.7, '#334155', '#475569', '#1e293b', { layer: 1 }),
+    part('container-blue', -1.45, 3.68, 2.25, 2.35, 2.1, 5.2, '#2563eb', '#3b82f6', '#1d4ed8', { layer: 2 }),
+    part('container-green', 1.25, 3.68, 2.25, 2.35, 2.1, 5.2, '#059669', '#10b981', '#047857', { layer: 2 }),
+    part('container-orange', 0, 4.72, 2.25, 2.55, 1.85, 4.8, '#d97706', '#f59e0b', '#b45309', { layer: 3 }),
+    part('bridge-lower', 0, 3.68, -5.25, 5.6, 2.15, 4.2, '#f8fafc', '#ffffff', '#cbd5e1', { layer: 2 }),
+    part('bridge-upper', 0, 5.46, -5.55, 3.6, 1.25, 2.6, '#f8fafc', '#ffffff', '#cbd5e1', { layer: 3 }),
+    part('bridge-windows', 0, 5.42, -4.2, 2.9, .52, .06, '#38bdf8', '#7dd3fc', '#bae6fd', { layer: 4 }),
+    part('funnel', 0, 6.48, -5.8, .9, .75, .9, '#dc2626', '#ef4444', '#991b1b', { layer: 4 }),
+    part('bow-marker', 0, 2.65, 7.6, .18, .25, .18, '#facc15', '#fde047', '#ca8a04', { layer: 4 })
+  ]);
+
+  add('landmark:yacht', 4.8, 3.2, 11.0, [
+    part('hull', 0, .72, 0, 4.2, 1.3, 10.5, '#f8fafc', '#ffffff', '#cbd5e1', { shape: 'wedge', slope: .48 }),
+    part('waterline', 0, .45, 0, 4.25, .2, 10.2, '#06b6d4', '#22d3ee', '#0891b2', { layer: 1 }),
+    part('deck', 0, 1.35, -.15, 4.0, .22, 8.8, '#f8fafc', '#ffffff', '#cbd5e1', { layer: 1 }),
+    part('cabin', 0, 2.02, -.8, 3.2, 1.25, 5.2, '#ffffff', '#f8fafc', '#cbd5e1', { layer: 2 }),
+    part('cabin-window', 0, 2.1, 1.85, 2.65, .52, .06, '#0284c7', '#38bdf8', '#0369a1', { layer: 3 }),
+    part('upper-deck', 0, 2.78, -1.0, 2.5, .22, 3.4, '#ffffff', '#f8fafc', '#cbd5e1', { layer: 3 }),
+    part('mast', 0, 3.0, -3.2, .08, .5, .08, '#94a3b8', '#64748b', '#cbd5e1', { layer: 3 })
+  ]);
+
+  add('landmark:statue', 2.4, 4.4, 2.4, [
+    part('plinth', 0, .55, 0, 2.4, 1.1, 2.4, '#0f172a', '#334155', '#020617'),
+    part('monument', 0, 2.25, 0, 1.05, 2.3, 1.05, '#eab308', '#fde047', '#ca8a04', { layer: 1 }),
+    part('crown', 0, 3.55, 0, .72, .42, .72, '#facc15', '#fde047', '#ca8a04', { layer: 2 }),
+    part('led-ring-front', 0, 3.28, .68, 1.55, .08, .08, '#38bdf8', '#7dd3fc', '#bae6fd', { layer: 3 }),
+    part('led-ring-back', 0, 3.28, -.68, 1.55, .08, .08, '#38bdf8', '#7dd3fc', '#bae6fd', { layer: 3 }),
+    part('led-ring-left', -.68, 3.28, 0, .08, .08, 1.35, '#38bdf8', '#7dd3fc', '#bae6fd', { layer: 3 }),
+    part('led-ring-right', .68, 3.28, 0, .08, .08, 1.35, '#38bdf8', '#7dd3fc', '#bae6fd', { layer: 3 })
+  ]);
+
+  add('landmark:busstop', 1.8, 2.8, 3.8, [
+    part('glass-panel', -.58, 1.28, 0, .14, 2.56, 3.6, '#0284c7', '#7dd3fc', '#0369a1'),
+    part('roof', .35, 2.55, 0, 1.65, .22, 3.8, '#0f172a', '#334155', '#020617', { layer: 1 }),
+    part('roof-sign', .35, 2.34, 1.4, .85, .12, .48, '#38bdf8', '#7dd3fc', '#bae6fd', { layer: 2 }),
+    part('bench-seat', .35, .48, -.15, 1.3, .12, 1.75, '#92400e', '#78350f', '#b45309', { layer: 1 }),
+    part('bench-back', .35, .88, -.95, 1.3, .68, .12, '#92400e', '#78350f', '#b45309', { layer: 1 }),
+    part('light-bar', .35, 2.2, -.2, 1.2, .06, .12, '#bae6fd', '#7dd3fc', '#ffffff', { layer: 2 })
+  ]);
+
+  add('landmark:silo', 5.4, 8.2, 3.4, [
+    part('silo-left', -1.25, 3.1, 0, 2.1, 6.2, 2.1, '#64748b', '#94a3b8', '#475569', { shape: 'cylinder', segments: 12 }),
+    part('silo-right', 1.3, 3.9, 0, 1.7, 7.8, 1.7, '#475569', '#64748b', '#334155', { shape: 'cylinder', segments: 12 }),
+    part('roof-left', -1.25, 6.35, 0, 2.1, .35, 2.1, '#94a3b8', '#cbd5e1', '#64748b', { shape: 'cylinder', segments: 12, layer: 1 }),
+    part('roof-right', 1.3, 7.9, 0, 1.7, .3, 1.7, '#64748b', '#94a3b8', '#475569', { shape: 'cylinder', segments: 12, layer: 1 }),
+    part('pipe-left', -.15, 1.55, 1.05, .18, 3.1, .18, '#94a3b8', '#64748b', '#cbd5e1', { layer: 2 }),
+    part('pipe-top', .55, 2.95, 1.05, 1.25, .18, .18, '#94a3b8', '#64748b', '#cbd5e1', { layer: 2 }),
+    part('warning-band', 1.3, 5.9, .86, 1.74, .28, .08, '#facc15', '#eab308', '#fef08a', { layer: 2 })
+  ]);
+
+  add('landmark:lifeguard', 2.4, 4.5, 2.4, [
+    ...[-1, 1].flatMap(x => [-1, 1].map(z =>
+      part(`leg-${x}-${z}`, x * .8, 1.2, z * .8, .2, 2.4, .2, '#8d5524', '#a47148', '#6b4a2e'))),
+    part('platform', 0, 2.42, 0, 2.25, .18, 2.25, '#b45309', '#92400e', '#d97706', { layer: 1 }),
+    part('hut', 0, 3.12, 0, 2.2, 1.3, 2.2, '#f8fafc', '#ffffff', '#cbd5e1', { layer: 2 }),
+    part('window-front', 0, 3.25, 1.12, 1.25, .55, .05, '#38bdf8', '#7dd3fc', '#bae6fd', { layer: 3 }),
+    part('roof', 0, 4.05, 0, 2.5, .35, 2.5, '#ef4444', '#f87171', '#dc2626', { layer: 3 }),
+    part('ladder', -.9, 1.2, 1.14, .55, 2.3, .08, '#cbd5e1', '#94a3b8', '#ffffff', { layer: 2 })
+  ]);
+
+  add('landmark:stage', 5.2, 3.4, 3.6, [
+    part('platform', 0, .35, 0, 5.0, .7, 3.4, '#7c3aed', '#a855f7', '#5b21b6'),
+    part('back-wall', 0, 2.05, -1.45, 5.0, 2.7, .25, '#1e1b4b', '#312e81', '#0f172a', { layer: 1 }),
+    part('front-lip', 0, .76, 1.65, 5.2, .12, .18, '#c4b5fd', '#a78bfa', '#ddd6fe', { layer: 2 }),
+    part('speaker-left', -2.05, 1.25, .75, .7, 1.5, .65, '#0f172a', '#1e293b', '#020617', { layer: 2 }),
+    part('speaker-right', 2.05, 1.25, .75, .7, 1.5, .65, '#0f172a', '#1e293b', '#020617', { layer: 2 }),
+    part('light-truss', 0, 3.1, -.95, 4.7, .12, .12, '#94a3b8', '#64748b', '#cbd5e1', { layer: 2 }),
+    part('spotlight-pink', -1.55, 2.95, -.7, .28, .24, .28, '#f472b6', '#ec4899', '#fbcfe8', { layer: 3 }),
+    part('spotlight-blue', 0, 2.95, -.7, .28, .24, .28, '#38bdf8', '#0284c7', '#bae6fd', { layer: 3 }),
+    part('spotlight-yellow', 1.55, 2.95, -.7, .28, .24, .28, '#facc15', '#eab308', '#fef08a', { layer: 3 })
+  ]);
+
+  for (const type of ['fountain', 'ship', 'yacht', 'statue', 'busstop', 'silo', 'lifeguard', 'stage'])
+    models[`landmark:${type}`].pilotOnly = true;
 })(window.ISLA_MODEL_DATA.models);

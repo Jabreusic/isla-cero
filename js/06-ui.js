@@ -647,8 +647,48 @@ function showPie(o,opts,chipTxt){
   return true;
 }
 let phoneCheatTapCount=0,phoneCheatTapHour=null;
+function cheatDebugUi(){
+  if(window.ISLA_PILOT_3D?.debugUi)return window.ISLA_PILOT_3D.debugUi;
+  try{return JSON.parse(localStorage.getItem('islacero_3d_debug_ui')||'{}')||{}}catch{return{}}
+}
+function cheatToggleDebugUi(key){
+  const flags={...cheatDebugUi(),[key]:!cheatDebugUi()[key]};
+  if(window.ISLA_PILOT_3D?.setDebugUi)window.ISLA_PILOT_3D.setDebugUi(key,flags[key]);
+  else try{localStorage.setItem('islacero_3d_debug_ui',JSON.stringify(flags))}catch{}
+  phoneCheatMenu();
+  return '';
+}
+function cheatSetHour(hour){
+  S.t=hour*60;
+  save();
+  return `Hora de prueba: ${String(hour).padStart(2,'0')}:00.`;
+}
+function cheatSpawnVehicle(type){
+  const specs={car:{name:'Carro',len:3.8,wd:1.7,color:'#e63946'},
+    moto:{name:'Motocicleta',len:1.9,wd:.65,color:'#facc15'},
+    truck:{name:'Camión',len:6,wd:2.1,color:'#38bdf8'},
+    bus:{name:'Autobús',len:7,wd:2.3,color:'#22c55e'}};
+  const spec=specs[type];
+  if(!spec||typeof TR==='undefined'||typeof pl==='undefined')return 'El mundo aún no está listo.';
+  const nearby=TR.filter(v=>Math.hypot(v.x-pl.x,v.z-pl.z)<12).length;
+  TR.push({ax:'x',dir:1,t:type,c:spec.color,x:pl.x+3.5+nearby*2,
+    z:pl.z+1.5,len:spec.len,wd:spec.wd,v:0,sp:0,st:'parked',
+    locked:false,keysInside:true,alarm:false,k:10000+Date.now()%1000000});
+  return `${spec.name} de prueba apareció cerca de ti.`;
+}
 function phoneCheatMenu(){
   const o={n:'🔓 Trucos ocultos · CERO-TEL',phone:1,phoneCheatMenu:1,o:()=>[
+    ['🕒 Elegir hora',()=>{show({n:'🕒 Hora de prueba',phone:1,phoneCheatMenu:1,o:()=>[
+      ...[0,6,9,12,17,20,23].map(hour=>[`${String(hour).padStart(2,'0')}:00`,()=>cheatSetHour(hour)]),
+      ['Volver a trucos',()=>{phoneCheatMenu();return ''}]
+    ]},'Cambia la hora sin avanzar días ni misiones.');return ''},'pri'],
+    ['🚘 Aparecer vehículo',()=>{show({n:'🚘 Vehículos de prueba',phone:1,phoneCheatMenu:1,o:()=>[
+      ...['car','moto','truck','bus'].map((type,index)=>[['Carro','Motocicleta','Camión','Autobús'][index],()=>cheatSpawnVehicle(type)]),
+      ['Volver a trucos',()=>{phoneCheatMenu();return ''}]
+    ]},'El vehículo aparece estacionado cerca y sin seguro.');return ''},'pri'],
+    [`🎥 Controles de cámara: ${cheatDebugUi().cameraControls?'ON':'OFF'}`,()=>cheatToggleDebugUi('cameraControls')],
+    [`🕹️ Stick derecho: ${cheatDebugUi().lookStick?'ON':'OFF'}`,()=>cheatToggleDebugUi('lookStick')],
+    [`🧪 Opciones de personaje: ${cheatDebugUi().protagonistLab?'ON':'OFF'}`,()=>cheatToggleDebugUi('protagonistLab')],
     ['💵 Recibir PC$10,000',()=>{S.m=(Number(S.m)||0)+100;save();return 'Recibiste PC$10,000 en efectivo.'}],
     ['❤️ Restaurar salud',()=>{S.hp=100;save();return 'Salud restaurada al 100%.'}],
     ['✨ Rellenar necesidades',()=>{S.h=100;S.thirst=100;S.e=100;S.y=100;save();return 'Hambre, sed, energía e higiene al máximo.'}],

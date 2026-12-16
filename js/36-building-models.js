@@ -373,6 +373,10 @@
     ...[-4.05,4.05].flatMap((x,i)=>[-2.25,2.25].map((z,j)=>
       part(`canopy-post-${i}-${j}`,x,1.85,z,.18,3.5,.18,'#e2e8f0','#94a3b8','#f8fafc',{layer:1}))),
     part('canopy',0,3.62,0,9.55,.35,5.95,'#f8fafc','#cbd5e1','#ffffff',{layer:2}),
+    ...[-2.35,2.35].flatMap((x,i)=>[-1.35,1.35].flatMap((z,j)=>[
+      part(`canopy-led-frame-${i}-${j}`,x,3.432,z,1.52,.045,.62,'#475569','#334155','#64748b',{layer:3}),
+      part(`canopy-led-diffuser-${i}-${j}`,x,3.404,z,1.32,.012,.43,'#fff9df','#fff9df','#fff9df',{layer:4})
+    ])),
     part('brand-band',0,3.51,3.03,9.5,.42,.08,'#dc2626','#991b1b','#ef4444',{layer:3}),
     part('brand-stripe',0,3.75,3.04,9.4,.07,.07,'#facc15','#ca8a04','#fef08a',{layer:4}),
     ...[-2.3,2.3].map((x,i)=>part(`island-${i}`,x,.21,0,1.4,.24,1.9,'#475569','#334155','#64748b',{layer:1}))
@@ -382,6 +386,10 @@
     ...[-3.9,3.9].flatMap((x,i)=>[-2.2,2.2].map((z,j)=>
       part(`gas-post-${i}-${j}`,x,1.82,z,.18,3.4,.18,'#475569','#334155','#94a3b8',{layer:1}))),
     part('gas-canopy',0,3.55,0,9.3,.32,5.7,'#ea580c','#9a3412','#fb923c',{layer:2}),
+    ...[-2.3,2.3].flatMap((x,i)=>[-1.25,1.25].flatMap((z,j)=>[
+      part(`gas-led-frame-${i}-${j}`,x,3.367,z,1.48,.045,.6,'#475569','#334155','#64748b',{layer:3}),
+      part(`gas-led-diffuser-${i}-${j}`,x,3.338,z,1.28,.012,.42,'#fff9df','#fff9df','#fff9df',{layer:4})
+    ])),
     part('gas-sign',0,3.47,2.9,8.9,.42,.08,'#facc15','#a16207','#fef08a',{layer:3}),
     ...[-2.5,2.5].map((x,i)=>part(`bulk-tank-${i}`,x,1.03,-1.3,1.25,1.85,1.25,'#f8fafc','#cbd5e1','#ffffff',{shape:'cylinder',segments:12,layer:2})),
     part('pipe',0,1.78,-1.3,5.7,.11,.11,'#64748b','#475569','#94a3b8',{layer:3}),

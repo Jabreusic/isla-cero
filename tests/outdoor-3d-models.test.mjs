@@ -21,13 +21,15 @@ const scope = {
   }
 };
 vm.createContext(scope);
-for (const file of ['js/36-model-editor-data.js', 'js/36-outdoor-models.js', 'js/36-building-models.js', 'js/37-model-editor-runtime.js']) {
+for (const file of ['js/36-model-editor-data.js', 'js/36-isla-magica-models.js',
+  'js/36-outdoor-models.js', 'js/36-building-models.js', 'js/37-model-editor-runtime.js']) {
   vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), scope);
 }
 
-test('UBOX, los 15 props callejeros (0-14) y los 4 hitos exteriores se proyectan en cuatro orientaciones', () => {
+test('los objetos exteriores y atracciones se proyectan en cuatro orientaciones', () => {
   const keys = [
     ['furniture:ubox', 'meter-glass'],
+    ['sanitation:street-bin', 'bin-body'],
     ['prop:0', 'bag-main'],
     ['prop:1', 'tire-rim'],
     ['prop:2', 'crate-core'],
@@ -46,7 +48,15 @@ test('UBOX, los 15 props callejeros (0-14) y los 4 hitos exteriores se proyectan
     ['landmark:watertower', 'tank-band'],
     ['landmark:hoop', 'rim'],
     ['landmark:cont', 'top-cont'],
-    ['landmark:crane', 'boom']
+    ['landmark:crane', 'boom'],
+    ['landmark:fountain', 'hologram-core'],
+    ['landmark:ship', 'hull'],
+    ['landmark:yacht', 'cabin'],
+    ['landmark:statue', 'led-ring-front'],
+    ['landmark:busstop', 'glass-panel'],
+    ['landmark:silo', 'silo-left'],
+    ['landmark:lifeguard', 'hut'],
+    ['landmark:stage', 'light-truss']
   ];
   for (const [key, definingPart] of keys) {
     const model = scope.window.ISLA_MODEL_DATA.models[key];
@@ -60,7 +70,17 @@ test('UBOX, los 15 props callejeros (0-14) y los 4 hitos exteriores se proyectan
       assert.ok(drawn.every(face => face.slice(0, 4).every(pt => pt.every(Number.isFinite))));
       assert.ok(drawn.every(face => typeof face[4] === 'string' && !face[4].startsWith('@')));
     }
+    for (const kind of ['entrance', 'wheel-support', 'carousel', 'coaster', 'train-track',
+      'waterpark', 'cotton-stand', 'bounce-castle', 'bumper-arena', 'prize-booth',
+      'theater', 'souvenir-shop', 'school']) {
+      const model = scope.window.ISLA_MODEL_DATA.models[`building:magic-${kind}`];
+      assert.ok(model, `falta modelo de Isla Mágica: ${kind}`);
+      assert.ok(model.parts.length > 0, `${kind} no tiene geometría`);
+    }
   }
+  for (const type of ['fountain', 'ship', 'yacht', 'statue', 'busstop', 'silo', 'lifeguard', 'stage'])
+    assert.equal(scope.window.ISLA_MODEL_DATA.models[`landmark:${type}`].pilotOnly,true,
+      `${type} debe conservar su renderizador 2D original`);
 });
 
 test('carrito y plancha callejera proyectan geometrías distintas sin muros de local', () => {

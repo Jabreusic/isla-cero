@@ -678,6 +678,30 @@ var FAMILY_WORLD = (() => {
     return null;
   }
 
+  function outdoorObjects() {
+    const attractionModels = {
+      rueda_fortuna: ['wheel-support', '#f472b6'],
+      carrusel: ['carousel', '#facc15'],
+      tren_magico: ['train-track', '#38bdf8'],
+      montana_rusa: ['coaster', '#ef4444'],
+      parque_acuatico: ['waterpark', '#0ea5e9'],
+      puesto_algodon: ['cotton-stand', '#ec4899'],
+      castillo_inflable: ['bounce-castle', '#a855f7'],
+      carritos_chocones: ['bumper-arena', '#38bdf8'],
+      feria_premios: ['prize-booth', '#facc15'],
+      teatro_magia: ['theater', '#dc2626']
+    };
+    return [
+      { id: 'entrance', model: 'entrance', x: -88, z: -118, lightColor: '#f43f5e' },
+      ...Object.entries(attractionModels).map(([id, [model, lightColor]]) => ({
+        id, model, motion: id, x: ATTRACTIONS[id].x, z: ATTRACTIONS[id].z, lightColor
+      })),
+      { id: SOUVENIR_SHOP.id, model: 'souvenir-shop', x: SOUVENIR_SHOP.x,
+        z: SOUVENIR_SHOP.z, motion: 'souvenir-shop', lightColor: '#a855f7' },
+      { id: SCHOOL.id, model: 'school', x: SCHOOL.x, z: SCHOOL.z, lightColor: '#38bdf8' }
+    ];
+  }
+
   // Dibujo en el mundo de todas las atracciones, arco de entrada, tienda y escuelita de Isla Mágica
   function drawWorldExtras(L, P, vis, blocked) {
     if (!L || !P || !vis || typeof ctx === 'undefined' || !ctx) return;
@@ -1207,6 +1231,7 @@ var FAMILY_WORLD = (() => {
     BEACH_ACTIVITIES,
     KID_OUTFITS,
     KIDS_ROOM_ITEMS,
+    outdoorObjects,
     ensure,
     rideAttraction,
     redeemSouvenir,

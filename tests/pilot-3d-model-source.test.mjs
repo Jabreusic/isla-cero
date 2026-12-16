@@ -38,9 +38,13 @@ test('the Three.js pilot reads existing Barrio Sur models and live interior obje
   const models={
     'building:home':{bounds:{x:8,y:4,z:6}},
     'prop:0':{bounds:{x:.9,y:.7,z:.8}},
+    'sanitation:street-bin':{bounds:{x:.9,y:1.3,z:.85}},
+    'building:magic-entrance':{bounds:{x:8,y:4,z:.9}},
     'landmark:watertower':{bounds:{x:3,y:7,z:3}},
     'landmark:billboard':{bounds:{x:5.6,y:5.3,z:1.2}},
     'landmark:kiosk':{bounds:{x:2.8,y:2.65,z:1.8}},
+    'landmark:ship':{bounds:{x:7,y:7.2,z:18}},
+    'landmark:yacht':{bounds:{x:4.8,y:3.2,z:11}},
     'furniture:ubox':{bounds:{x:.72,y:1.75,z:.52}},
     'furniture:home-bed':{bounds:{x:2,y:.7,z:1.5}}
   };
@@ -49,9 +53,11 @@ test('the Three.js pilot reads existing Barrio Sur models and live interior obje
     window:{ISLA_MODEL_DATA:{models},ISLA_GROUND_TEXTURE_DATA:groundTexture},B:[shop],
     PR:[{x:4,z:5,t:0},{x:5,z:6,t:15},{x:90,z:5,t:0}],
     LM:[{x:10,z:10,t:'watertower'},{t:'billboard',x:6,z:7,w:5.6,d:1.2},
-      {t:'kiosk',x:8,z:8,w:2.8,d:1.8}],
+      {t:'kiosk',x:8,z:8,w:2.8,d:1.8},{t:'ship',x:114,z:-18,w:7,d:18},
+      {t:'yacht',x:114,z:-76,w:4.8,d:11}],
     WR:[[1,5,2,3,4,4,.35,1],[1,5,2,90,4,4,.35]],
-    UBOX:[{bId:'shop',x:11,z:10},{bId:'far',x:88,z:10}],
+    UBOX:[{bId:'shop',sty:'barrio',x:11,z:10,cutUntil:0},
+      {bId:'far',sty:'barrio',x:88,z:10,cutUntil:0}],
     PALM:[[5,6],[90,6]],PO:[[7,8,.2],[90,8,.2]],
     TL:[{x:4,z:4,ix:0,iz:0,ax:'z'},{x:90,z:4,ix:76,iz:0,ax:'x'}],
     tlPhase:()=> 'r',
@@ -62,9 +68,18 @@ test('the Three.js pilot reads existing Barrio Sur models and live interior obje
       entities:Object.fromEntries(['barrio','ciudad','puerto','lomas_oeste','ensanche_sur','valle_verde']
         .map((district,index)=>[String(index),{id:String(index),district}])),
       roadNetwork:()=>[],sidewalks:()=>[],boxesOverlap:()=>true,PROTECTED:[]},
+    CARIB:{ensure:()=>({trash:{bins:[
+      {id:'near-bin',x:2,z:11,fill:56},{id:'full-bin',x:4,z:12,fill:90},
+      {id:'outside-bin',x:120,z:12,fill:95}
+    ]}})},
+    FAMILY_WORLD:{outdoorObjects:()=>[
+      {id:'entrance',model:'entrance',x:-88,z:-118,lightColor:'#f43f5e'}
+    ]},
     resolveBuildingModelKey:()=> 'home',
     resolveFurnitureModelKey:object=>object.k==='bed'?'home-bed':object.k,
-    S:{t:480,phys:{}},pl:{x:8,z:9},inBld:shop,upFloor:null,riding:null,
+    S:{t:480,phys:{}},tm:20,BIZ_UTIL:{shop:{luz:'legal'},illegal:{luz:'ilegal'}},
+    hasPower(id){return id==='shop'||id==='illegal'},homePower(){return false},
+    pl:{x:8,z:9},inBld:shop,upFloor:null,riding:null,
     NP:[],PD:[],AM:[],VH:[{t:'moto',x:2,z:3}],TR:[{t:'car',x:4,z:5}],
     ANIMALIA:{getAnimals:()=>animals,getPoops:()=>poops}
   };
@@ -95,9 +110,23 @@ test('the Three.js pilot reads existing Barrio Sur models and live interior obje
   const outdoorObjects=source.outdoorObjects();
   assert.deepEqual(Array.from(outdoorObjects,item=>item.key),
     ['prop:0','prop:15','prop:0','landmark:watertower','landmark:billboard','landmark:kiosk',
+      'landmark:ship','landmark:yacht',
+      'sanitation:street-bin','sanitation:street-bin','building:magic-entrance',
       'furniture:home-bed','furniture:missing-bench','furniture:ubox','furniture:ubox']);
+  assert.deepEqual(Array.from(outdoorObjects.filter(item=>item.id.startsWith('trash-bin:')),
+    item=>[item.id,item.fillTier,item.color]),
+  [['trash-bin:near-bin',1,'#166534'],['trash-bin:full-bin',2,'#78350f']]);
+  assert.equal(outdoorObjects.find(item=>item.id==='family:entrance').lightColor,'#f43f5e');
   assert.equal(outdoorObjects.find(item=>item.key==='furniture:missing-bench').missingModel,true);
   assert.equal(source.groundTexture(),groundTexture);
+  context.UBOX.push(
+    {bId:'illegal',sty:'barrio',x:12,z:10,cutUntil:0},
+    {bId:'shop',sty:'barrio',x:13,z:10,cutUntil:30},
+    {bId:'far',sty:'barrio',x:14,z:10,cutUntil:0}
+  );
+  assert.deepEqual(Array.from(source.outdoorObjects())
+    .filter(item=>item.key==='furniture:ubox').map(item=>item.indicator),
+  ['green','off','yellow','red','off']);
   const world=source.staticWorld();
   assert.deepEqual(Array.from(world.palms,q=>q[0]),[5,90]);
   assert.deepEqual(Array.from(world.poles,q=>q[0]),[7,90]);
@@ -107,6 +136,16 @@ test('the Three.js pilot reads existing Barrio Sur models and live interior obje
   assert.equal(source.trafficPhase(world.trafficLights[0]),'r');
   assert.equal(source.frame().roomId,'shop');
   assert.equal(source.frame().insideRoom,true);
+  assert.equal(source.frame().upperFloor,false);
+  assert.equal(source.frame().activeBuildingId,'shop');
+  assert.equal(source.frame().interiorBuilding,shop);
+  assert.equal(source.frame().insideBuildingFootprint,true);
+  context.pl.z=12.4;
+  const doorwayFrame=source.frame();
+  assert.equal(doorwayFrame.insideRoom,true);
+  assert.equal(doorwayFrame.insideBuildingFootprint,false);
+  assert.equal(doorwayFrame.interiorBuilding,shop);
+  context.pl.z=9;
   context.riding={t:'car'};
   context.ang=Math.PI/2;
   const drivingFrame=source.frame();
@@ -129,6 +168,17 @@ test('the Three.js pilot reads existing Barrio Sur models and live interior obje
   assert.equal(floor.cx,8);
   assert.equal(floor.cz,9);
   assert.deepEqual(Array.from(floor.objects,item=>item.k),['counter','door']);
+  context.BIZ_HOURS={shop:[6,22]};
+  assert.equal(source.buildingIsOpen(shop),true);
+  assert.equal(source.nearbyOpenInterior({x:8,z:13},5)?.roomId,'shop');
+  assert.equal(source.nearbyOpenInterior({x:8,z:16}),null);
+  assert.equal(source.nearbyOpenInterior({x:30,z:30},5),null);
+  context.S.t=23*60;
+  assert.equal(source.buildingIsOpen(shop),false);
+  assert.equal(source.nearbyOpenInterior({x:8,z:13},5),null);
+  context.S.t=8*60;
+  context.bldClosed=()=>true;
+  assert.equal(source.nearbyOpenInterior({x:8,z:13},5),null);
 });
 
 test('outdoor model registry covers the Barrio Sur landmark shapes',()=>{
@@ -159,6 +209,9 @@ test('the pilot keeps authored Barrio Sur floors in Three and uses the entry dis
   const source=context.window.ISLA_PILOT_SOURCE;
   assert.equal(source.frame().roomId,'taller_back');
   assert.equal(source.frame().insideRoom,true);
+  assert.equal(source.frame().upperFloor,true);
+  assert.equal(source.frame().activeBuildingId,'');
+  assert.equal(source.frame().interiorBuilding,null);
   assert.equal(source.frame().npcs[0],upstairs.npcs[0]);
   assert.deepEqual(Array.from(source.interiorFloor('taller_back').objects,o=>o.k),['shelf','stairs']);
   context.retPos={x:75,z:-8};

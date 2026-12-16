@@ -20,6 +20,80 @@ function homeContext() {
   return { context, views, home: context.HOME };
 }
 
+test('automatic home layout groups appliances by room and keeps the entrance clear', () => {
+  const {context, home} = homeContext();
+  context.FLOORS = {casa_barrio: {
+    w: 12, d: 8, entrySide: 'north', zones: [
+      {x: -6, z: -4, w: 4, d: 6, lb: 'Cocina'},
+      {x: -2, z: -4, w: 4, d: 6, lb: 'Baño'},
+      {x: 2, z: -4, w: 4, d: 6, lb: 'Sala'},
+      {x: -6, z: 2, w: 12, d: 2, lb: 'Pasillo'}
+    ], st: [{k: 'stove', x: -5, z: -3, w: 1, d: .8, sol: 1}]
+  }};
+  const property = home.ensure().props.casa_barrio;
+  property.role = 'owner';
+  property.placed.push(
+    {uid: 'fridge', itemId: 'nevera', roomId: 'sala', rot: 0},
+    {uid: 'washer', itemId: 'lavadora', roomId: 'sala', rot: 0},
+    {uid: 'sofa', itemId: 'sofa', roomId: 'sala', rot: 0}
+  );
+  const objects = home.floorObjects('casa_barrio');
+  assert.equal(objects.length, 3);
+  assert.ok(objects.find(o => o.homeItemId === 'nevera').x < -2);
+  assert.ok(Math.abs(objects.find(o => o.homeItemId === 'lavadora').x) < 2);
+  assert.ok(objects.find(o => o.homeItemId === 'sofa').x > 2);
+  assert.ok(objects.every(o => o.z < 2));
+  const fridge = objects.find(o => o.homeItemId === 'nevera');
+  assert.ok(Math.abs(fridge.x + 5) >= (fridge.w + 1) / 2 ||
+    Math.abs(fridge.z + 3) >= (fridge.d + .8) / 2);
+  for (let i = 0; i < objects.length; i++) for (let j = i + 1; j < objects.length; j++) {
+    const a = objects[i], b = objects[j];
+    assert.ok(Math.abs(a.x - b.x) >= (a.w + b.w) / 2 ||
+      Math.abs(a.z - b.z) >= (a.d + b.d) / 2);
+  }
+  property.placed[0].worldX = 4.2;
+  property.placed[0].worldZ = -1.3;
+  property.placed[0].worldPropId = 'casa_barrio';
+  assert.equal(home.floorObjects('casa_barrio').find(o => o.homeItemId === 'nevera').x, 4.2);
+});
+
+test('beds prefer the bedroom while sofas prefer the living area', () => {
+  const {context} = homeContext();
+  const result = runInContext(`({
+    bed: homeOrganizedSpot([
+      {x:-5,z:-3,w:5,d:6,lb:'Dormitorio'},
+      {x:0,z:-3,w:5,d:6,lb:'Sala'}
+    ],[],1.8,1.3,{category:homeVisualCategory(HOME_CATALOG.cama_basica)}),
+    sofa: homeOrganizedSpot([
+      {x:-5,z:-3,w:5,d:6,lb:'Dormitorio'},
+      {x:0,z:-3,w:5,d:6,lb:'Sala'}
+    ],[],1.8,.9,{category:homeVisualCategory(HOME_CATALOG.sofa)})
+  })`, context);
+  assert.ok(result.bed.x < 0);
+  assert.ok(result.sofa.x > 0);
+});
+
+test('street-level home keeps an open route from its door to grouped furniture', () => {
+  const {context, home} = homeContext();
+  context.B = [{x: 0, z: 0, w: 9, d: 6, int: {id: 'casa_barrio', dw: 2,
+    st: [{k: 'stove', x: -.7, z: -1.5, w: .9, d: .8, sol: 1}]}}];
+  context.ST = [];
+  const property = home.ensure().props.casa_barrio;
+  property.role = 'owner';
+  property.placed.push(
+    {uid: 'bed', itemId: 'cama_basica', roomId: 'sala', rot: 0},
+    {uid: 'fridge', itemId: 'nevera', roomId: 'sala', rot: 0},
+    {uid: 'sofa', itemId: 'sofa', roomId: 'sala', rot: 0}
+  );
+  home.syncGroundHomeObjects('casa_barrio');
+  const placed = context.B[0].int.st.filter(o => o.homeItemId);
+  assert.equal(placed.length, 3);
+  assert.ok(placed.find(o => o.homeItemId === 'cama_basica').x < -1.5);
+  assert.ok(Math.abs(placed.find(o => o.homeItemId === 'nevera').x) < 1.5);
+  assert.ok(placed.find(o => o.homeItemId === 'sofa').x > 1.5);
+  assert.ok(placed.every(o => Math.abs(o.x) >= 1.4 || o.z + o.d / 2 < 1.4));
+});
+
 test('purchased appliances can be moved and each one has a management action', () => {
   const { context, views, home } = homeContext();
   const first = home.buyHomeItem('nevera', 'casa_barrio', false);
@@ -28,8 +102,12 @@ test('purchased appliances can be moved and each one has a management action', (
   assert.equal(second.ok, true);
   const prop = home.ensure().props.casa_barrio;
   assert.equal(prop.placed.length, 2);
+  prop.placed.find(p => p.uid === first.uid).worldX = 3.2;
+  prop.placed.find(p => p.uid === first.uid).worldZ = 1.1;
+  prop.placed.find(p => p.uid === first.uid).worldPropId = 'casa_barrio';
   assert.equal(home.moveItem('casa_barrio', first.uid, 'cocina').ok, true);
   assert.equal(prop.placed.find(p => p.uid === first.uid).roomId, 'cocina');
+  assert.equal(prop.placed.find(p => p.uid === first.uid).worldX, undefined);
   home.openMyHomeDlg('casa_barrio');
   assert.match(views.at(-1).html, /class="storefront"/);
   assert.match(views.at(-1).html, /Nevera Doméstica/);

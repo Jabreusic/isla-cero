@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from '../vendor/three/package/build/three.module.js';
 import {
   computeAtmosphereState,
+  computeStreetLampFlicker,
   computeWorldHorizon,
   createDistantBackdrop
 } from '../js/60-pilot-3d-atmosphere.mjs';
@@ -24,9 +25,19 @@ test('day, twilight, and night lighting transitions smoothly with moonlight at n
   assert.ok(midnight.night>.95);
   assert.ok(midnight.starOpacity>.9,'stars should be visible at midnight');
   assert.ok(midnight.keyIntensity>.35,'moonlight should keep night readable');
-  assert.ok(midnight.hemiIntensity>=.58,'ambient fill should keep streets visible at night');
-  assert.ok(midnight.fillIntensity>=.36,'secondary fill should soften dark building faces');
+  assert.ok(midnight.hemiIntensity>=.82,'ambient fill should keep streets visible at night');
+  assert.ok(midnight.fillIntensity>=.52,'secondary fill should soften dark building faces');
   assert.ok(midnight.cityLightsFactor>.9,'street/window lights should shine at midnight');
+  assert.ok(midnight.exposure>noon.exposure,'night streets receive more exposure than daylight');
+  assert.ok(midnight.hemiIntensity>1,'ambient light should reveal unlit buildings');
+});
+
+test('damaged street lamps flicker irregularly while healthy lamps stay steady',()=>{
+  assert.equal(computeStreetLampFlicker(0,1,12),1);
+  const flicker=Array.from({length:600},(_,i)=>
+    computeStreetLampFlicker(.7,1,i/10));
+  assert.ok(Math.min(...flicker)<.1,'damaged lamps should briefly cut out');
+  assert.ok(Math.max(...flicker)>.7,'damaged lamps should recover between flickers');
 });
 
 test('distant silhouettes keep their colors beyond the local fog',()=>{

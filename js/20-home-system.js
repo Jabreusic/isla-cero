@@ -120,6 +120,57 @@ const HOME_PROPERTIES_DEF={
 
 let homeExitCooldown=0;
 
+function homeVisualCategory(item){
+  if(!item)return'';
+  if(['cama_basica','cama_ortopedica','cama_infantil','armario','estante_peluches',
+    'mesa_dibujo_kids','casita_juegos','lampara_luna'].includes(item.id))return'dormitorio';
+  return item.cat==='clima'||item.cat==='iluminacion'?'mobiliario':item.cat||'mobiliario';
+}
+
+function homeVisualZoneScore(zone,category,roomId){
+  const label=String(zone.lb||zone.n||zone.id||'').toLowerCase();
+  const target=roomId&&roomId!=='sala'?String(roomId).toLowerCase():'';
+  if(target&&label.includes(target))return 80;
+  const terms=category==='cocina'?/cocina|comedor|despensa|alacena/
+    :category==='bano'||category==='limpieza'?/bañ|bano|lavado|servicio/
+    :category==='dormitorio'?/dormitorio|cuarto|suite|habitaci/
+    :category==='seguridad'?/entrada|acceso|sala/
+    :/sala|estar|oficina|estudio/;
+  return terms.test(label)?60:/pasillo|galer[ií]a|entrada|acceso/.test(label)?-30:0;
+}
+function homeOrganizedSpot(zones,occupied,w,d,{category='mobiliario',roomId='',door=null}={}){
+  let best=null;
+  const anchors=occupied.filter(item=>item.category===category||
+    category==='cocina'&&['stove','fridge','shelf','sink'].includes(item.k)||
+    (category==='bano'||category==='limpieza')&&['shower','toilet','washer'].includes(item.k));
+  for(const zone of zones){
+    if(!zone||!Number.isFinite(zone.x)||!Number.isFinite(zone.z)||!Number.isFinite(zone.w)||!Number.isFinite(zone.d))continue;
+    const minX=zone.x+w/2+.18,maxX=zone.x+zone.w-w/2-.18;
+    const minZ=zone.z+d/2+.18,maxZ=zone.z+zone.d-d/2-.18;
+    if(minX>maxX||minZ>maxZ)continue;
+    const priority=homeVisualZoneScore(zone,category,roomId);
+    for(let z=minZ;z<=maxZ+.001;z+=.55)for(let x=minX;x<=maxX+.001;x+=.55){
+      const px=Math.min(x,maxX),pz=Math.min(z,maxZ);
+      if(occupied.some(item=>Math.abs(item.x-px)<(item.w+w)/2+.18&&
+        Math.abs(item.z-pz)<(item.d+d)/2+.18))continue;
+      if(door){
+        const side=door.side||'north',span=Math.max(1.1,(door.width||1.8)/2+.45);
+        if((side==='north'||side==='south')&&Math.abs(px-door.x)<span+w/2&&
+          (side==='north'?pz+d/2>door.z-1.6:pz-d/2<door.z+1.6))continue;
+        if((side==='east'||side==='west')&&Math.abs(pz-door.z)<span+d/2&&
+          (side==='east'?px+w/2>door.x-1.6:px-w/2<door.x+1.6))continue;
+      }
+      const wallGap=Math.min(px-minX,maxX-px,pz-minZ,maxZ-pz);
+      let anchorDistance=anchors.length?Infinity:4;
+      for(const item of anchors)anchorDistance=Math.min(anchorDistance,
+        Math.hypot(item.x-px,item.z-pz));
+      const score=priority*10-Math.min(4,wallGap)*9-Math.min(8,anchorDistance)*3;
+      if(!best||score>best.score)best={x:+px.toFixed(2),z:+pz.toFixed(2),score};
+    }
+  }
+  return best?{x:best.x,z:best.z}:null;
+}
+
 const HOME={
   ensure(){
     if(!S.homeSys)S.homeSys=defaultHomeSys();
@@ -411,21 +462,33 @@ const HOME={
       }
       hb.int.st=hb.int.st.filter(s=>s.homeFixture!==pid);
       if(!['owner','tenant'].includes(pr.role))continue;
-      const occupied=hb.int.st.map(s=>({x:s.x,z:s.z,w:s.w||1,d:s.d||1}));
+      const occupied=hb.int.st.map(s=>({x:s.x,z:s.z,w:s.w||1,d:s.d||1,k:s.k,
+        category:homeVisualCategory(HOME_CATALOG[s.homeItemId])}));
       const x0=hb.x-hb.w/2+.6,x1=hb.x+hb.w/2-.6,z0=hb.z-hb.d/2+.55,z1=hb.z+hb.d/2-.95;
-      const doorX=hb.x,doorZ=hb.z+hb.d/2;
-      const findSpot=(w,d,preferWall)=>{
+      const side=hb.int.entrySide||'north';
+      const door={side,width:hb.int.dw||1.8,
+        x:hb.x+(side==='east'?hb.w/2:side==='west'?-hb.w/2:0),
+        z:hb.z+(side==='north'?hb.d/2:side==='south'?-hb.d/2:0)};
+      const groundZones=hb.int.editorZones||[
+        {x:hb.x-hb.w/2,z:hb.z-hb.d/2,w:hb.w/3,d:hb.d,lb:'Dormitorio'},
+        {x:hb.x-hb.w/6,z:hb.z-hb.d/2,w:hb.w/3,d:hb.d,lb:'Cocina'},
+        {x:hb.x+hb.w/6,z:hb.z-hb.d/2,w:hb.w/3,d:hb.d,lb:'Sala'}
+      ];
+      const findSpot=(w,d,category='mobiliario',roomId='')=>{
+        const organized=homeOrganizedSpot(groundZones,occupied,w,d,{category,roomId,door});
+        if(organized)return organized;
         const zList=[];
-        if(preferWall){zList.push(z0+.15,z0+.85,z1-.25);for(let z=z0+.45;z<=z1;z+=.65)zList.push(z)}
+        if(category==='seguridad'){zList.push(z0+.15,z0+.85,z1-.25);for(let z=z0+.45;z<=z1;z+=.65)zList.push(z)}
         else{for(let z=z0+.35;z<=z1;z+=.65)zList.push(z)}
         for(const z of zList){
           for(let x=x0;x<=x1;x+=.72){
-            if(Math.abs(x-doorX)<1.25&&z>doorZ-1.65)continue;
+            if(Math.abs(x-door.x)<1.25&&z>door.z-1.65)continue;
             if(occupied.some(o=>Math.abs(o.x-x)<(o.w+w)/2+.12&&Math.abs(o.z-z)<(o.d+d)/2+.12))continue;
             return{x:+x.toFixed(2),z:+z.toFixed(2)};
           }
         }
-        return{x:+(x0+((occupied.length%5)*.85)).toFixed(2),z:+(z1-.35).toFixed(2)};
+        return{x:+(hb.x-hb.w/2+w/2+.18).toFixed(2),
+          z:+(hb.z-hb.d/2+d/2+.18).toFixed(2)};
       };
       const pushFixture=(stObj)=>{
         occupied.push(stObj);
@@ -439,14 +502,14 @@ const HOME={
         if(placed.itemId==='botellon_3d'){
           hasBotellon=true;
           const bot=S.water&&S.water.containers&&S.water.containers.botellon;
-          const pos=(bot&&Number.isFinite(bot.x)&&Number.isFinite(bot.z))?{x:bot.x,z:bot.z}:(Number.isFinite(placed.worldX)&&Number.isFinite(placed.worldZ)&&placed.worldPropId===pid)?{x:placed.worldX,z:placed.worldZ}:findSpot(.55,.55,false);
+          const pos=(bot&&Number.isFinite(bot.x)&&Number.isFinite(bot.z))?{x:bot.x,z:bot.z}:(Number.isFinite(placed.worldX)&&Number.isFinite(placed.worldZ)&&placed.worldPropId===pid)?{x:placed.worldX,z:placed.worldZ}:findSpot(.55,.55,'cocina');
           pushFixture(this._buildBotellonStation(pid,pos.x,pos.z,hb));
           continue;
         }
         if(placed.itemId==='tanque_gas_3d'){
           hasGas=true;
           const gt=S.gas&&S.gas.tank;
-          const pos=(gt&&Number.isFinite(gt.x)&&Number.isFinite(gt.z))?{x:gt.x,z:gt.z}:(Number.isFinite(placed.worldX)&&Number.isFinite(placed.worldZ)&&placed.worldPropId===pid)?{x:placed.worldX,z:placed.worldZ}:findSpot(.52,.52,false);
+          const pos=(gt&&Number.isFinite(gt.x)&&Number.isFinite(gt.z))?{x:gt.x,z:gt.z}:(Number.isFinite(placed.worldX)&&Number.isFinite(placed.worldZ)&&placed.worldPropId===pid)?{x:placed.worldX,z:placed.worldZ}:findSpot(.52,.52,'cocina');
           pushFixture(this._buildGasStation(pid,pos.x,pos.z,hb));
           continue;
         }
@@ -454,8 +517,8 @@ const HOME={
         const vis=this.itemVisualMeta(placed.itemId);
         const swapped=placed.rot===90||placed.rot===270;
         const vw=swapped?vis.d:vis.w,vd=swapped?vis.w:vis.d;
-        const preferWall=['camera','alarm','ac_unit','inverter','lamp','boiler'].includes(vis.k);
-        const pos=(Number.isFinite(placed.worldX)&&Number.isFinite(placed.worldZ)&&placed.worldPropId===pid)?{x:placed.worldX,z:placed.worldZ}:findSpot(vw,vd,preferWall);
+        const category=homeVisualCategory(it);
+        const pos=(Number.isFinite(placed.worldX)&&Number.isFinite(placed.worldZ)&&placed.worldPropId===pid)?{x:placed.worldX,z:placed.worldZ}:findSpot(vw,vd,category,placed.roomId);
         const stObj={
           k:vis.k,n:it.n,i:it.desc,x:pos.x,z:pos.z,w:vw,d:vd,h:vis.h,c:vis.c,rot:placed.rot||0,
           sol:vis.k==='camera'||vis.k==='alarm'||['alfombra_arcoiris','lampara_techo','abanico_techo'].includes(placed.itemId)?0:1,b:hb,homeFixture:pid,homeItemId:placed.itemId,placedUid:placed.uid,
@@ -471,16 +534,16 @@ const HOME={
       }
       const bot=S.water&&S.water.containers&&S.water.containers.botellon;
       if(!hasBotellon&&bot&&bot.placedAt===pid){
-        const bp=(Number.isFinite(bot.x)&&Number.isFinite(bot.z))?{x:bot.x,z:bot.z}:findSpot(.55,.55,false);
+        const bp=(Number.isFinite(bot.x)&&Number.isFinite(bot.z))?{x:bot.x,z:bot.z}:findSpot(.55,.55,'cocina');
         pushFixture(this._buildBotellonStation(pid,bp.x,bp.z,hb));
       }
       const gt=S.gas&&S.gas.tank;
       if(!hasGas&&gt&&gt.placedAt===pid){
-        const gp=(Number.isFinite(gt.x)&&Number.isFinite(gt.z))?{x:gt.x,z:gt.z}:findSpot(.52,.52,false);
+        const gp=(Number.isFinite(gt.x)&&Number.isFinite(gt.z))?{x:gt.x,z:gt.z}:findSpot(.52,.52,'cocina');
         pushFixture(this._buildGasStation(pid,gp.x,gp.z,hb));
       }
       if(!hasInverter&&S.util&&S.util.inv){
-        const ip=findSpot(.72,.52,true);
+        const ip=findSpot(.72,.52,'seguridad');
         pushFixture({k:'inverter',n:'🔋 Inversor Residencial',i:'Banco de baterías e inversor activo: mantiene tu vivienda con luz durante apagones.',x:ip.x,z:ip.z,w:.72,d:.52,h:1.08,c:'#0f766e',sol:1,b:hb,homeFixture:pid,o:()=>[
           ['🔌 Ver panel de servicios UBOX',()=>{if(typeof utilDlg==='function')utilDlg(pid);return ''}]
         ]});
@@ -502,16 +565,24 @@ const HOME={
     if(!hasHomeAccess&&!botPlacedHere&&!gasPlacedHere)return[];
     const zones=fl.zones.filter(z=>z.z<0&&z.w>3);
     const searchZones=zones.length?zones:fl.zones;
-    const occupied=fl.st.filter(s=>s.sol).map(s=>({x:s.x,z:s.z,w:s.w,d:s.d}));
+    const occupied=fl.st.filter(s=>s.sol).map(s=>({x:s.x,z:s.z,w:s.w||1,d:s.d||1,k:s.k,
+      category:homeVisualCategory(HOME_CATALOG[s.homeItemId])}));
     const objects=[];
-    const findFreeSpot=(w,d,order)=>{
+    const side=fl.entrySide||'north';
+    const door={side,width:fl.dw||1.8,
+      x:side==='east'?fl.w/2:side==='west'?-fl.w/2:0,
+      z:side==='north'?fl.d/2:side==='south'?-fl.d/2:0};
+    const findFreeSpot=(w,d,order,category='mobiliario',roomId='')=>{
+      const organized=homeOrganizedSpot(fl.zones,occupied,w,d,{category,roomId,door});
+      if(organized)return organized;
       for(const zone of order.filter(Boolean)){
         for(let z=zone.z+.65;z<zone.z+zone.d-.5;z+=.95)for(let x=zone.x+.7;x<zone.x+zone.w-.5;x+=1.0){
           if(occupied.some(o=>Math.abs(o.x-x)<(o.w+w)/2+.12&&Math.abs(o.z-z)<(o.d+d)/2+.12))continue;
           return{x:+x.toFixed(2),z:+z.toFixed(2)};
         }
       }
-      return{x:+(-fl.w/2+1.2+((objects.length%6)*1.1)).toFixed(2),z:+(fl.d/2-1.8).toFixed(2)};
+      return{x:+(-fl.w/2+w/2+.18).toFixed(2),
+        z:+(-fl.d/2+d/2+.18).toFixed(2)};
     };
     let hasBotellon=false,hasGas=false,hasInverter=false;
     for(const placed of (pr&&Array.isArray(pr.placed)?pr.placed:[])){
@@ -519,7 +590,7 @@ const HOME={
       if(placed.itemId==='botellon_3d'){
         hasBotellon=true;
         const bot=S.water&&S.water.containers&&S.water.containers.botellon;
-        const bp=(bot&&Number.isFinite(bot.x)&&Number.isFinite(bot.z))?{x:bot.x,z:bot.z}:(Number.isFinite(placed.worldX)&&Number.isFinite(placed.worldZ)&&placed.worldPropId===propId)?{x:placed.worldX,z:placed.worldZ}:findFreeSpot(.55,.55,[searchZones[0],searchZones[2],searchZones[1]]);
+        const bp=(bot&&Number.isFinite(bot.x)&&Number.isFinite(bot.z))?{x:bot.x,z:bot.z}:(Number.isFinite(placed.worldX)&&Number.isFinite(placed.worldZ)&&placed.worldPropId===propId)?{x:placed.worldX,z:placed.worldZ}:findFreeSpot(.55,.55,[searchZones[0],searchZones[2],searchZones[1]],'cocina');
         const bm=this._buildBotellonStation(propId,bp.x,bp.z,null);
         occupied.push(bm);objects.push(bm);
         continue;
@@ -527,7 +598,7 @@ const HOME={
       if(placed.itemId==='tanque_gas_3d'){
         hasGas=true;
         const gt=S.gas&&S.gas.tank;
-        const gp=(gt&&Number.isFinite(gt.x)&&Number.isFinite(gt.z))?{x:gt.x,z:gt.z}:(Number.isFinite(placed.worldX)&&Number.isFinite(placed.worldZ)&&placed.worldPropId===propId)?{x:placed.worldX,z:placed.worldZ}:findFreeSpot(.52,.52,[searchZones[2],searchZones[0],searchZones[1]]);
+        const gp=(gt&&Number.isFinite(gt.x)&&Number.isFinite(gt.z))?{x:gt.x,z:gt.z}:(Number.isFinite(placed.worldX)&&Number.isFinite(placed.worldZ)&&placed.worldPropId===propId)?{x:placed.worldX,z:placed.worldZ}:findFreeSpot(.52,.52,[searchZones[2],searchZones[0],searchZones[1]],'cocina');
         const gm=this._buildGasStation(propId,gp.x,gp.z,null);
         occupied.push(gm);objects.push(gm);
         continue;
@@ -537,25 +608,26 @@ const HOME={
       const swapped=placed.rot===90||placed.rot===270;
       const vw=swapped?vis.d:vis.w,vd=swapped?vis.w:vis.d;
       const order=it.cat==='cocina'?[searchZones[0],searchZones[2],searchZones[1]]:it.cat==='bano'||it.cat==='limpieza'?[searchZones[1],searchZones[0],searchZones[2]]:[searchZones[2],searchZones[0],searchZones[1]];
-      const pos=(Number.isFinite(placed.worldX)&&Number.isFinite(placed.worldZ)&&placed.worldPropId===propId)?{x:placed.worldX,z:placed.worldZ}:findFreeSpot(vw,vd,order);
+      const category=homeVisualCategory(it);
+      const pos=(Number.isFinite(placed.worldX)&&Number.isFinite(placed.worldZ)&&placed.worldPropId===propId)?{x:placed.worldX,z:placed.worldZ}:findFreeSpot(vw,vd,order,category,placed.roomId);
       const model={k:vis.k,n:it.n,i:it.desc,x:pos.x,z:pos.z,w:vw,d:vd,h:vis.h,c:vis.c,rot:placed.rot||0,sol:vis.k==='camera'||vis.k==='alarm'||['alfombra_arcoiris','lampara_techo','abanico_techo'].includes(placed.itemId)?0:1,homeFixture:propId,homeItemId:placed.itemId,placedUid:placed.uid,surfaceVariant:it.surfaceVariant||undefined,surfaceSlots:it.surfaceSlots||undefined,o:()=>[[`▶ Usar ${it.n}`,()=>{const result=this.useAppliance(propId,placed.uid);save();return result.msg}],...(typeof PHYS!=='undefined'?[[`📐 Mover ${it.n} libremente en 3D`,()=>{PHYS.startDecorPlace(propId,placed.itemId,it.n,vis.c,vis.k,vw,vd,vis.h,{homePlacedUid:placed.uid,ignoreUid:placed.uid});return ''}]]:[]),[`⚙️ Gestionar ${it.n}`,()=>{this.openItemDlg(propId,placed.uid);return ''}]]};
       if(it.surfaceVariant&&typeof SURFACE_SYS!=='undefined')SURFACE_SYS.bindSurface(model,it.surfaceVariant,[]);
       occupied.push(model);objects.push(model);
     }
     const bot=S.water&&S.water.containers&&S.water.containers.botellon;
     if(!hasBotellon&&bot&&bot.placedAt===propId){
-      const bp=(Number.isFinite(bot.x)&&Number.isFinite(bot.z))?{x:bot.x,z:bot.z}:findFreeSpot(.55,.55,[searchZones[0],searchZones[2],searchZones[1]]);
+      const bp=(Number.isFinite(bot.x)&&Number.isFinite(bot.z))?{x:bot.x,z:bot.z}:findFreeSpot(.55,.55,[searchZones[0],searchZones[2],searchZones[1]],'cocina');
       const bm=this._buildBotellonStation(propId,bp.x,bp.z,null);
       occupied.push(bm);objects.push(bm);
     }
     const gt=S.gas&&S.gas.tank;
     if(!hasGas&&gt&&gt.placedAt===propId){
-      const gp=(Number.isFinite(gt.x)&&Number.isFinite(gt.z))?{x:gt.x,z:gt.z}:findFreeSpot(.52,.52,[searchZones[2],searchZones[0],searchZones[1]]);
+      const gp=(Number.isFinite(gt.x)&&Number.isFinite(gt.z))?{x:gt.x,z:gt.z}:findFreeSpot(.52,.52,[searchZones[2],searchZones[0],searchZones[1]],'cocina');
       const gm=this._buildGasStation(propId,gp.x,gp.z,null);
       occupied.push(gm);objects.push(gm);
     }
     if(!hasInverter&&S.util&&S.util.inv){
-      const ip=findFreeSpot(.72,.52,[searchZones[2],searchZones[0],searchZones[1]]);
+      const ip=findFreeSpot(.72,.52,[searchZones[2],searchZones[0],searchZones[1]],'seguridad');
       const im={k:'inverter',n:'🔋 Inversor Residencial',i:'Banco de baterías e inversor activo: mantiene tu vivienda con luz durante apagones.',x:ip.x,z:ip.z,w:.72,d:.52,h:1.08,c:'#0f766e',sol:1,o:()=>[['🔌 Ver panel de servicios UBOX',()=>{if(typeof utilDlg==='function')utilDlg(propId);return ''}]]};
       occupied.push(im);objects.push(im);
     }
@@ -645,7 +717,10 @@ const HOME={
       const w=(rot===90||rot===270)?it.d:it.w,d=(rot===90||rot===270)?it.w:it.d;
       for(let z=0;z<=room.d-d;z++)for(let x=0;x<=room.w-w;x++){
         if(this.checkPlacementCollision(pr,roomId,x,z,w,d,uid).ok){
-          Object.assign(obj,{roomId,x,z,rot});save();
+          Object.assign(obj,{roomId,x,z,rot});
+          delete obj.worldX;delete obj.worldZ;delete obj.worldPropId;
+          this.syncGroundHomeObjects(propId);
+          save();
           return{ok:true,msg:`${it.n} ubicado en ${room.n}.`};
         }
       }

@@ -34,7 +34,7 @@
 <script src="js/03-systems.js?v=59"></script>
 <script src="js/04-floors.js?v=63"></script>
 <script src="js/05-city.js?v=52"></script>
-<script src="js/06-ui.js?v=101"></script>
+<script src="js/06-ui.js?v=102"></script>
 <script src="js/07-render.js?v=96"></script>
 <script src="js/08-main.js?v=109"></script>
 <script src="js/09-missions.js?v=47"></script>
@@ -48,7 +48,7 @@
 <script src="js/17-life-network.js?v=58"></script>
 <script src="js/18-business-ecosystem.js?v=54"></script>
 <script src="js/19-criminal-ecosystem.js?v=47"></script>
-<script src="js/20-home-system.js?v=55"></script>
+<script src="js/20-home-system.js?v=56"></script>
 <script src="js/21-interior-world.js?v=48"></script>
 <script src="js/22-vehicles-world.js?v=49"></script>
 <script src="js/23-audio-world.js?v=52"></script>
@@ -66,9 +66,9 @@
 <script src="js/36-model-editor-data.js?v=1"></script>
 <script src="js/36-vehicle-models.js?v=4"></script>
 <script src="js/36-chino-repair-models.js?v=1"></script>
-<script src="js/36-building-models.js?v=5"></script>
+<script src="js/36-building-models.js?v=6"></script>
 <script src="js/36-isla-magica-models.js?v=1"></script>
-<script src="js/36-outdoor-models.js?v=2"></script>
+<script src="js/36-outdoor-models.js?v=4"></script>
 <script src="js/36-detailed-object-models.js?v=5"></script>
 <script src="js/36-phase1-object-models.js?v=3"></script>
 <script src="js/36-phase2-object-models.js?v=2"></script>
@@ -101,7 +101,7 @@
 <script src="js/67-patrimonio-vivo.js?v=1"></script>
 <script src="js/68-nav-hud.js?v=1"></script>
 <script src="js/69-home-chores-kids.js?v=1"></script>
-<script src="js/70-family-expansion.js?v=3"></script>
+<script src="js/70-family-expansion.js?v=4"></script>
 <script src="js/71-narrative-director.js?v=1"></script>
 <script src="js/72-interior-editor.js?v=2"></script>
 <script>
@@ -113,7 +113,7 @@
     window.addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js').catch(()=>{})});
   }
   const params=new URLSearchParams(location.search),button=document.getElementById('bThreeView');
-  const explorePrefKey='islacero_explore3d';
+  const explorePrefKey='islacero_explore3d_default_v2';
   let preferExplore=params.get('pilot3d')!=='0',loading=null,autoQueued=false;
   try{const stored=localStorage.getItem(explorePrefKey);if(stored!==null&&params.get('pilot3d')!=='1'&&params.get('pilot3d')!=='0')preferExplore=stored==='1'}catch(e){}
   if(params.get('pilot3d')==='1')preferExplore=true;
@@ -126,8 +126,8 @@
   };
   const load=()=>loading||(loading=new Promise((resolve,reject)=>{
     const bridge=document.createElement('script');
-    bridge.src='js/59-pilot-3d-source.js?v=14';
-    bridge.onload=()=>import('./js/60-pilot-3d.mjs?v=23').then(resolve,reject);
+    bridge.src='js/59-pilot-3d-source.js?v=16';
+    bridge.onload=()=>import('./js/60-pilot-3d.mjs?v=35').then(resolve,reject);
     bridge.onerror=()=>reject(new Error('No se pudo cargar el módulo 3D.'));
     document.body.appendChild(bridge);
   }).catch(error=>{loading=null;throw error}));
@@ -156,10 +156,10 @@
     if(!preferExplore||autoQueued||!S.intro||typeof WSD==='undefined'||typeof pl==='undefined'||
        window.ISLA_PILOT_3D&&window.ISLA_PILOT_3D.active)return;
     const entry=upFloor?retPos:pl;
-    if(!entry||WSD.districtForPoint(entry.x,entry.z)!=='barrio')return;
+    if(!entry||!WSD.districtForPoint(entry.x,entry.z))return;
     autoQueued=true;
     load().then(()=>{
-      if(preferExplore&&window.ISLA_PILOT_SOURCE.frame().district==='barrio'&&
+      if(preferExplore&&window.ISLA_PILOT_SOURCE.isPilotDistrict(window.ISLA_PILOT_SOURCE.frame().district)&&
          !window.ISLA_PILOT_3D.toggle(true))throw new Error('El renderer de Three.js no pudo iniciarse.');
       sync();
     }).catch(error=>{

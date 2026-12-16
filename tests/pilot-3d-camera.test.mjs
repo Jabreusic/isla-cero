@@ -76,9 +76,9 @@ test('orbit pitch stays low enough to keep vertical sprite cards legible',()=>{
 test('right camera joystick rotates orbit and respects pitch limits',()=>{
   const rotated=applyOrbitLookInput(0,.3,{x:1,y:-1},.1);
   assert.ok(Math.abs(rotated.yaw+.21)<1e-8);
-  assert.ok(Math.abs(rotated.pitch-.46)<1e-8);
+  assert.ok(Math.abs(rotated.pitch-.14)<1e-8);
   assert.equal(applyOrbitLookInput(0,.3,{x:0,y:0},.1).yaw,0);
-  assert.equal(applyOrbitLookInput(0,.7,{x:0,y:-1},.1).pitch,CAMERA_LIMITS.maxPitch);
+  assert.equal(applyOrbitLookInput(0,.7,{x:0,y:1},.1).pitch,CAMERA_LIMITS.maxPitch);
 });
 
 test('smart blocking pulls camera in front of buildings and respects rotated footprints',()=>{

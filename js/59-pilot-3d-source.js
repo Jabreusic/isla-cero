@@ -55,6 +55,8 @@ window.ISLA_PILOT_SOURCE={
     const models=window.ISLA_MODEL_DATA&&window.ISLA_MODEL_DATA.models||{};
     const within=o=>o&&Number.isFinite(o.x)&&Number.isFinite(o.z)
       &&this.isPilotPoint(o.x,o.z);
+    const area=pilotArea();
+    const marineZone=WSD.PROTECTED.find(zone=>zone.id==='prot_mar_caribe');
     const result=[];
     if(typeof PR!=='undefined')PR.forEach((o,i)=>{
       const key=`prop:${o.t}`,model=models[key];
@@ -64,10 +66,39 @@ window.ISLA_PILOT_SOURCE={
     });
     if(typeof LM!=='undefined')LM.forEach((o,i)=>{
       const key=`landmark:${o.t}`,model=models[key];
-      if(within(o))result.push({id:`landmark:${i}`,key,x:o.x,z:o.z,
+      const extendsIntoSea=(o.t==='ship'||o.t==='yacht')
+        &&Number.isFinite(o.x)&&Number.isFinite(o.z)
+        &&o.x>area.bounds.x1
+        &&o.x<=(marineZone?marineZone.x1:area.bounds.x1+44)
+        &&o.z>=area.bounds.z0&&o.z<=area.bounds.z1;
+      if(within(o)||extendsIntoSea)result.push({id:`landmark:${i}`,key,x:o.x,z:o.z,
         bounds:model&&model.bounds||{x:o.w||1,y:o.h||3,z:o.d||1},
         color:o.c1||'#b8a987',rotation:Number(o.r)||0,missingModel:!model});
     });
+    if(typeof CARIB!=='undefined'&&typeof CARIB.ensure==='function'){
+      const trash=CARIB.ensure().trash;
+      const bins=trash&&trash.bins;
+      if(Array.isArray(bins))bins.forEach((bin,i)=>{
+        if(!within(bin))return;
+        const fill=Math.max(0,Number(bin.fill)||0);
+        const fillTier=fill>=80?2:fill>=55?1:0;
+        const key='sanitation:street-bin',model=models[key];
+        result.push({id:`trash-bin:${bin.id||i}`,key,x:bin.x,z:bin.z,
+          bounds:model&&model.bounds||{x:.9,y:1.3,z:.85},
+          color:fillTier===2?'#78350f':'#166534',rotation:0,fillTier,
+          missingModel:!model});
+      });
+    }
+    if(typeof FAMILY_WORLD!=='undefined'
+      &&typeof FAMILY_WORLD.outdoorObjects==='function'){
+      FAMILY_WORLD.outdoorObjects().forEach(object=>{
+        if(!within(object))return;
+        const key=`building:magic-${object.model}`,model=models[key];
+        result.push({id:`family:${object.id}`,key,x:object.x,z:object.z,
+          bounds:model&&model.bounds||{x:4,y:3,z:3},color:'#a855f7',rotation:0,
+          lightColor:object.lightColor,motion:object.motion,missingModel:!model});
+      });
+    }
     if(typeof ST!=='undefined')ST.forEach((o,i)=>{
       if(!within(o)||!(o.outdoor||!o.b)||!o.k)return;
       const key=`furniture:${this.furnitureKey(o)}`,model=models[key];
@@ -81,13 +112,53 @@ window.ISLA_PILOT_SOURCE={
       result.push({id:`ubox:${o.bId||i}`,key:'furniture:ubox',x:o.x,z:o.z,
         bounds:models['furniture:ubox']&&models['furniture:ubox'].bounds
           ||{x:.72,y:1.75,z:.52},color:'#64748b',rotation:0,
+        indicator:this.uboxIndicatorState(o),
         missingModel:!models['furniture:ubox']});
     });
     return result;
   },
+  uboxIndicatorState(box){
+    const now=typeof tm==='number'?tm:0;
+    if(Number(box.cutUntil)>now)return 'red';
+    const homeIds=['cuarto','casa_barrio','apto_ciudad'];
+    const powered=homeIds.includes(box.bId)&&typeof homePower==='function'
+      ?homePower(box.bId==='cuarto'?'cuarto_p2':box.bId)
+      :typeof hasPower==='function'&&hasPower(box.bId,box.sty);
+    if(!powered)return 'off';
+    const utility=typeof BIZ_UTIL!=='undefined'&&BIZ_UTIL[box.bId];
+    return utility&&utility.luz==='ilegal'?'yellow':'green';
+  },
   trafficPhase(t){return tlPhase(t.ix,t.iz,t.ax)},
   house(){
     return B.find(b=>b.int&&b.int.id==='casa_barrio')||null;
+  },
+  buildingIsOpen(building){
+    const b=building&&building.ref||building;
+    if(!b||!b.int||b.openAir)return false;
+    if(!b.businessId&&!b.int.schedule
+      &&!(typeof BIZ_HOURS!=='undefined'&&BIZ_HOURS[b.int.id]))return false;
+    if(typeof bldClosed==='function')return !bldClosed(b);
+    const hours=b.int.schedule||(typeof BIZ_HOURS!=='undefined'&&BIZ_HOURS[b.int.id]);
+    if(!hours)return false;
+    const hour=(S.t||0)/60;
+    return hours[1]>24
+      ?hour>=hours[0]||hour<hours[1]-24
+      :hour>=hours[0]&&hour<hours[1];
+  },
+  nearbyOpenInterior(player,radius=3.5){
+    let nearest=null,best=radius;
+    for(const b of B){
+      if(!b.int||!this.isPilotPoint(b.x,b.z)||!this.buildingIsOpen(b))continue;
+      const side=b.int.entrySide||'north';
+      const x=b.x+(side==='east'?b.w/2:side==='west'?-b.w/2:0);
+      const z=b.z+(side==='north'?b.d/2:side==='south'?-b.d/2:0);
+      const distance=Math.hypot(player.x-x,player.z-z);
+      if(distance>=best)continue;
+      best=distance;
+      nearest={roomId:b.int.id==='casa_barrio'?'casa_barrio_ground':b.int.id,
+        building:b,distance};
+    }
+    return nearest;
   },
   explorationPlaces(){
     const ids=['cuarto','rosa','taller','botica','banca','nuevo','casa_barrio',
@@ -174,6 +245,9 @@ window.ISLA_PILOT_SOURCE={
       ?upFloor.id
       :inBld&&inBld.int&&this.isPilotDistrict(district)&&!upFloor
         ?inBld.int.id==='casa_barrio'?'casa_barrio_ground':inBld.int.id:'';
+    const insideBuildingFootprint=!!(inBld&&Number.isFinite(inBld.x)&&Number.isFinite(inBld.z)
+      &&pl.x>=inBld.x-inBld.w/2&&pl.x<=inBld.x+inBld.w/2
+      &&pl.z>=inBld.z-inBld.d/2&&pl.z<=inBld.z+inBld.d/2);
     const vehicleHeading=riding&&typeof ang==='number'&&Number.isFinite(ang)?ang:null;
     if(riding){
       const heading=vehicleHeading===null?0:vehicleHeading;
@@ -192,6 +266,10 @@ window.ISLA_PILOT_SOURCE={
       inside:!!inBld||!!upFloor,
       insideRoom:!!roomId,
       roomId,
+      upperFloor:!!upFloor,
+      activeBuildingId:!upFloor&&inBld&&inBld.int?inBld.int.id:'',
+      interiorBuilding:!upFloor&&roomId&&inBld?inBld:null,
+      insideBuildingFootprint,
       riding:!!riding,
       ridingVehicle:riding||null,
       vehicleHeading,

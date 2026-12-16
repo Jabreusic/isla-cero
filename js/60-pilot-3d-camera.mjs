@@ -55,7 +55,7 @@ export function applyOrbitLookInput(yaw,pitch,input,delta,insideRoom=false){
   const y=clamp(Number(input.y)||0,-1,1);
   return{
     yaw:yaw-x*2.1*dt,
-    pitch:clampCameraPitch(pitch-y*1.6*dt,insideRoom)
+    pitch:clampCameraPitch(pitch+y*1.6*dt,insideRoom)
   };
 }
 
