@@ -21,15 +21,16 @@ test('the barber chair footprint matches the reusable 3D chair model',()=>{
   runInNewContext(worldSource.slice(buildingStart,buildingEnd),context);
   const chair=context.interior.st.find(item=>item.n==='Sillón de Barbería');
   assert.deepEqual([chair.w,chair.d,chair.h],[1,1.15,1]);
+  assert.deepEqual([chair.x,chair.z],[13.6,23]);
 });
 
 test('the 3D contextual target source exposes the live barber chair inside its building',()=>{
   const chair={
-    n:'Sillón de Barbería',x:13,z:22.8,w:1,d:1.15,o:()=>[['Servicio',()=>true]]
+    n:'Sillón de Barbería',x:17.6,z:26,w:1,d:1.15,o:()=>[['Servicio',()=>true]]
   };
   const context={
     cur:null,upFloor:null,inBld:{int:{id:'barber',st:[chair]}},
-    pl:{x:13,z:23.1},contextualIdentity:new WeakMap(),
+    pl:{x:16.4,z:26.8},contextualIdentity:new WeakMap(),
     contextualVehicleTargets:new WeakMap(),contextualDoorTargets:new WeakMap(),
     contextualIdentityNext:0,clamp:(value,min,max)=>Math.max(min,Math.min(max,value)),
     WSD:{districtForPoint:()=> 'barrio'},
@@ -51,12 +52,12 @@ test('the 3D contextual target source exposes the live barber chair inside its b
 
 test('furniture interaction points honor authored access points and use a local reach radius',()=>{
   const chair={
-    n:'Sillón de Barbería',x:13,z:22.8,w:1,d:1.15,
-    accessPoint:{x:13,z:23.5},o:()=>[['Servicio',()=>true]]
+    n:'Sillón de Barbería',x:17.6,z:26,w:1,d:1.15,
+    accessPoint:{x:17.1,z:26.6},o:()=>[['Servicio',()=>true]]
   };
   const context={
     cur:null,upFloor:null,inBld:{int:{id:'barber',st:[chair]}},
-    pl:{x:13,z:23.1},contextualIdentity:new WeakMap(),
+    pl:{x:16.4,z:26.8},contextualIdentity:new WeakMap(),
     contextualVehicleTargets:new WeakMap(),contextualDoorTargets:new WeakMap(),
     contextualIdentityNext:0,clamp:(value,min,max)=>Math.max(min,Math.min(max,value)),
     WSD:{districtForPoint:()=> 'barrio'}
@@ -68,7 +69,7 @@ test('furniture interaction points honor authored access points and use a local 
     ${targetSource}
     globalThis.target=contextualWorldTargets()[0];
   `,context);
-  assert.equal(context.target.interactionPoint.x,13);
-  assert.equal(context.target.interactionPoint.z,23.5);
+  assert.equal(context.target.interactionPoint.x,17.1);
+  assert.equal(context.target.interactionPoint.z,26.6);
   assert.equal(context.target.radius,1.35);
 });
