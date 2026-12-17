@@ -38,16 +38,30 @@ const PEDESTRIAN_ZONES=[
 function pedestrianZoneAt(x,z){return PEDESTRIAN_ZONES.find(zone=>x>=zone.x0&&x<=zone.x1&&z>=zone.z0&&z<=zone.z1)||null}
 
 function roadAt(x,z){
-  const pedestrianZone=pedestrianZoneAt(x,z);
-  if(pedestrianZone)return{id:pedestrianZone.id,n:'Zona peatonal',type:'peatonal',speedLimit:0,lanes:0,signals:false,restricted:true};
-
-  const regionalRoads=typeof EXP_LIFE!=='undefined'&&Array.isArray(EXP_LIFE.REGIONAL_ROADS)?EXP_LIFE.REGIONAL_ROADS:[];
-  const regional=regionalRoads.find(road=>x>=road.x0&&x<=road.x1&&z>=road.z0&&z<=road.z1);
+  if(typeof WSD!=='undefined'&&typeof WSD.classifySurfaceAt==='function'){
+    const surface=WSD.classifySurfaceAt(x,z);
+    if(surface.primary==='protected')return{id:'protected_surface',n:'Zona protegida',type:'peatonal',speedLimit:0,lanes:0,signals:false,restricted:true,unified:true};
+    if(surface.road){
+      const type=ROAD_TYPES[surface.road.type]||ROAD_TYPES.avenida;
+      return Object.assign({},type,surface.road,{
+        n:surface.road.name,id:surface.road.id,type:surface.road.type,
+        unified:true,surfaceKind:surface.primary
+      });
+    }
+    return{id:'wsd_surface_unclassified',n:'Exterior sin calzada',type:'exterior',speedLimit:0,lanes:0,signals:false,restricted:true,unified:true,surfaceKind:surface.primary};
+  }
+  console.warn('[roadAt] WSD no disponible; usando catalogo vehicular legado de compatibilidad.');
+  const regional=typeof EXP_LIFE!=='undefined'&&Array.isArray(EXP_LIFE.REGIONAL_ROADS)
+    ?EXP_LIFE.REGIONAL_ROADS.find(road=>x>=road.x0&&x<=road.x1&&z>=road.z0&&z<=road.z1):null;
   if(regional){
     const type=ROAD_TYPES[regional.type]||ROAD_TYPES.avenida;
-    return Object.assign({},type,regional,{n:regional.name,isRegional:true});
+    const road=Object.assign({},type,regional,{n:regional.name,isRegional:true,legacyFallback:true});
+    if(typeof PATRIMONIO!=='undefined'&&PATRIMONIO.hasAsphaltUpgrade&&PATRIMONIO.hasAsphaltUpgrade(road.district||'barrio')){
+      road.surface='asfalto';
+      road.civicAsphalt=true;
+    }
+    return road;
   }
-
   let nearest=null;
   for(const segment of ROAD_SEGMENTS){
     const type=ROAD_TYPES[segment.type];
@@ -55,20 +69,27 @@ function roadAt(x,z){
     const inRange=segment.ax==='z'?z>=segment.min&&z<=segment.max:x>=segment.min&&x<=segment.max;
     const offset=segment.ax==='z'?Math.abs(x-segment.coord):Math.abs(z-segment.coord);
     if(!inRange||offset>type.width/2)continue;
-    if(!nearest||offset<nearest.offset||offset===nearest.offset&&type.speedLimit<nearest.road.speedLimit){
-      nearest={offset,road:Object.assign({},type,segment)};
-    }
+    if(!nearest||offset<nearest.offset)nearest={offset,road:Object.assign({},type,segment,{legacyFallback:true})};
   }
-  const applyCivicAsphalt=(road,dist)=>{
-    if(road&&(road.surface==='deteriorada'||road.surface==='tierra')&&typeof PATRIMONIO!=='undefined'&&PATRIMONIO.hasAsphaltUpgrade(dist)){
-      return Object.assign({},road,{surface:'asfalto',civicAsphalt:true});
+  if(nearest){
+    const road=nearest.road;
+    if(road.surface==='deteriorada'||road.surface==='tierra'){
+      const district=typeof distAt==='function'?distAt(x,z):(road.from||'barrio');
+      if(typeof PATRIMONIO!=='undefined'&&PATRIMONIO.hasAsphaltUpgrade&&PATRIMONIO.hasAsphaltUpgrade(district)){
+        road.surface='asfalto';
+        road.civicAsphalt=true;
+      }
     }
     return road;
-  };
-  if(nearest)return applyCivicAsphalt(nearest.road,typeof distAt==='function'?distAt(x,z):(nearest.road.from||'barrio'));
-
-  const district=distAt(x,z),fallbackType={barrio:'barrio',ciudad:'comercial',puerto:'industrial',playa:'residencial'}[district]||'comercial';
-  return applyCivicAsphalt(Object.assign({},ROAD_TYPES[fallbackType],{district,isFallback:true}),district);
+  }
+  const district=typeof distAt==='function'?distAt(x,z):'barrio';
+  const fallbackType={barrio:'barrio',ciudad:'comercial',puerto:'industrial',playa:'residencial'}[district]||'comercial';
+  const road=Object.assign({},ROAD_TYPES[fallbackType],{district,isFallback:true,legacyFallback:true});
+  if((road.surface==='deteriorada'||road.surface==='tierra')&&typeof PATRIMONIO!=='undefined'&&PATRIMONIO.hasAsphaltUpgrade&&PATRIMONIO.hasAsphaltUpgrade(district)){
+    road.surface='asfalto';
+    road.civicAsphalt=true;
+  }
+  return road;
 }
 
 const SURFACE_MODS={
@@ -234,7 +255,12 @@ const VEH_WORLD={
     }
     const o=opts||{},spec=VEH_CATALOG[u.model]||VEH_CATALOG.sedan;
     // Elegir segmento vial hacia distrito destino (o ruta alternativa)
-    const seg=ROAD_SEGMENTS.find(r=>(r.from===u.pos.dist&&r.to===targetDist)||(r.to===u.pos.dist&&r.from===targetDist))||ROAD_SEGMENTS[0];
+    const wsdRoads=typeof WSD!=='undefined'&&typeof WSD.roadNetwork==='function'?WSD.roadNetwork():[];
+    const seg=wsdRoads.find(r=>WSD.DISTRICTS[targetDist]&&
+      r.x0<=WSD.DISTRICTS[targetDist].bounds.x1&&r.x1>=WSD.DISTRICTS[targetDist].bounds.x0&&
+      r.z0<=WSD.DISTRICTS[targetDist].bounds.z1&&r.z1>=WSD.DISTRICTS[targetDist].bounds.z0)
+      ||wsdRoads.find(r=>r.id==='road_ns_west'||r.id==='road_ew_south')||null;
+    if(!seg)return{ok:false,msg:'WSD no ofrece una via hacia el distrito destino.'};
     const roadT=ROAD_TYPES[seg.type]||ROAD_TYPES.avenida;
     const surfKey=(RAIN>.35)?'mojada':(o.surface||roadT.surface||'asfalto');
     const surf=SURFACE_MODS[surfKey]||SURFACE_MODS.asfalto;

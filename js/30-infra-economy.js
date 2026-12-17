@@ -321,6 +321,15 @@ var INFRA={
   getBuildingPowerState(bId,distId){
     const inf=this.ensure();
     const d=distId||'barrio';
+    if(typeof WSD!=='undefined'){
+      WSD.ensure();
+      const entity=Object.values(WSD.entities||{}).find(item=>item.id===bId||item.ref&&item.ref.int&&item.ref.int.id===bId);
+      const parcelId=entity&&entity.parcelId;
+      if(parcelId&&WSD.infrastructure&&WSD.infrastructure.electricity){
+        const node=WSD.infrastructure.electricity.nodes[`electricity_${parcelId}`];
+        if(node&&!node.available)return {hasPower:false,mode:'wsd_desconectado',kw:0,reason:node.reason||'Conexion espacial cerrada'};
+      }
+    }
     const ub=typeof UBOX!=='undefined'?UBOX.find(u=>u.bId===bId):null;
     if(ub&&ub.cutUntil>(typeof tm==='number'?tm:0))return {hasPower:false,mode:'desconectado',kw:0,reason:'Breaker exterior cortado'};
     const g=inf.power.generators[bId];
@@ -387,6 +396,15 @@ var INFRA={
   getBuildingWaterState(distId,isHome){
     const inf=this.ensure();
     const d=distId||'barrio';
+    if(typeof WSD!=='undefined'){
+      WSD.ensure();
+      const districtParcels=Object.values(WSD.parcels||{}).filter(parcel=>parcel.district===d);
+      const isolated=districtParcels.length&&districtParcels.every(parcel=>{
+        const node=WSD.infrastructure&&WSD.infrastructure.water&&WSD.infrastructure.water.nodes[`water_${parcel.id}`];
+        return node&&!node.available;
+      });
+      if(isolated)return {hasWater:false,pressure:0,quality:0,source:'wsd_sin_conexion',reason:'Conexiones WSD de agua desconectadas'};
+    }
     const r=inf.water.reservoirs[d]||inf.water.reservoirs.barrio;
     if(r.pressure>=20&&!r.contaminated)return {hasWater:true,pressure:r.pressure,quality:r.quality,source:'red',reason:'Red CEROAGUA'};
     if(isHome&&S.util&&S.util.tinaco&&inf.water.homeTank.level>2){
@@ -427,6 +445,17 @@ var INFRA={
 
   getDistrictNetState(distId){
     const inf=this.ensure();
+    if(typeof WSD!=='undefined'){
+      WSD.ensure();
+      const districtParcels=Object.values(WSD.parcels||{}).filter(parcel=>parcel.district===distId);
+      if(districtParcels.length){
+        const connected=districtParcels.some(parcel=>{
+          const node=WSD.infrastructure&&WSD.infrastructure.telecom&&WSD.infrastructure.telecom.nodes[`telecom_${parcel.id}`];
+          return node&&node.available;
+        });
+        if(!connected)return {id:`net_${distId}`,district:distId,status:'caido',health:0,latencyMs:999,coverage:0,backup:0,wsdConnected:false};
+      }
+    }
     return (inf.net.nodes[distId]||inf.net.nodes.barrio);
   },
 

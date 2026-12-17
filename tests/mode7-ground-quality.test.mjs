@@ -7,12 +7,27 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const renderSrc = fs.readFileSync(path.join(root, 'js/07-render.js'), 'utf8');
+const pilot3dSrc = fs.readFileSync(path.join(root, 'js/60-pilot-3d.mjs'), 'utf8');
 
 test('el mapa de suelo Modo 7 usa 4096x4096 en calidad normal y 2048x2048 en modo bajo/móvil lento', () => {
   assert.match(renderSrc, /TS=\(_gInitPerf\.ultraLow\|\|_gInitPerf\.low\)\?2048:4096/);
   assert.match(renderSrc, /_patAsphalt=makeGroundPattern/);
   assert.match(renderSrc, /_patPave=makeGroundPattern/);
   assert.match(renderSrc, /useBilinear=!perf\.low&&!perf\.ultraLow&&stepX===1&&stepY===1/);
+});
+
+test('los patrones procedurales de suelo usan mosaicos detallados de 128 px', () => {
+  assert.match(renderSrc, /makeGroundPattern\(128/);
+  assert.match(renderSrc, /840/);
+  assert.match(renderSrc, /720/);
+  assert.match(renderSrc, /640/);
+});
+
+test('la textura de suelo 3D usa mayor resolución de GPU y anisotropía', () => {
+  assert.match(pilot3dSrc, /getMaxTextureSize/);
+  assert.match(pilot3dSrc, /Math\.min\(4096,deviceTextureLimit\)/);
+  assert.match(pilot3dSrc, /canvas\.width=canvas\.height=256/);
+  assert.match(pilot3dSrc, /Math\.min\(16,state\.renderer\.capabilities\.getMaxAnisotropy\(\)\)/);
 });
 
 test('el filtrado bilineal de ground() suaviza transiciones entre téxeles cercanos y mantiene alfa opaco', () => {

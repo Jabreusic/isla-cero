@@ -1014,10 +1014,10 @@ var MP_LOCAL = (function () {
         } else if (typeof drawM === 'function') {
           drawM(r.ridingType, r.ridingCol || '#3a86ff', r.rx, r.rz, r.ridingAx || 'x', r.ridingDir || 1, 0);
         }
-        sprite(r.shirt || '#3a86ff', a[0], a[1] - (r.ridingType === 'car' ? sc * 0.22 : sc * 0.14), sc * 0.9, slotKey, 0, r.ridingDir || r.fx || 1, 0, false, 'ride', false, 's', false);
+        sprite(r.shirt || '#3a86ff', a[0], a[1] - (r.ridingType === 'car' ? sc * 0.22 : sc * 0.14), sc * 0.9, slotKey, 0, r.ridingDir || r.fx || 1, 0, false, 'ride', false, 's', false, false, { actor: r, id: `remote:${slotKey}` });
       } else {
         var kidSc = r.kidsMode ? sc * 0.72 : sc;
-        sprite(r.shirt || '#3a86ff', a[0], a[1], kidSc, slotKey, r.mv ? 1 : 0, r.fx || 1, r.mv ? Math.abs(Math.sin((typeof tm === 'number' ? tm : 0) * 10)) * 0.1 : 0, false, r.an || 'idle', !!r.bk, r.fm || 'f', false);
+        sprite(r.shirt || '#3a86ff', a[0], a[1], kidSc, slotKey, r.mv ? 1 : 0, r.fx || 1, r.mv ? Math.abs(Math.sin((typeof tm === 'number' ? tm : 0) * 10)) * 0.1 : 0, false, r.an || 'idle', !!r.bk, r.fm || 'f', false, false, { actor: r, id: `remote:${slotKey}` });
       }
     } finally {
       if (typeof LO !== 'undefined') { if (prevLo === undefined) delete LO[slotKey]; else LO[slotKey] = prevLo; }

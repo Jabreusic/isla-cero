@@ -11,6 +11,23 @@ const DEFAULT_COLORS={
 
 const EXPRESSIONS=['neutral','happy','annoyed','sad','surprised','scared','tired','talking'];
 const ANIMATIONS=['idle','walk','run','turn','sit','jump','talk','wave','tpose'];
+const HAIR_STYLES=['short','afro','long','bun'];
+const EYE_STYLES=['round','wide','narrow'];
+const NOSE_STYLES=['small','round','broad'];
+const BROW_STYLES=['natural','thick','angled'];
+const BEARD_STYLES=['none','stubble','mustache','goatee','full'];
+const ACCESSORY_STYLES=['none','glasses','shades','headband'];
+const ACTION_ANIMATIONS={
+  idle:'idle',walk:'walk',run:'run',turn:'turn',sit:'sit',sleep:'sit',lie:'sit',
+  crouch:'sit',tired:'idle',jump:'jump',talk:'talk',talking:'talk',phone:'talk',interact:'talk',
+  wave:'wave',cheer:'wave',dance:'wave',give:'wave',receive:'wave',
+  handshake:'wave',pay:'wave',eat:'talk',drink:'talk',think:'talk',doubt:'talk',
+  aim:'idle',block:'idle',punch:'wave',hit:'wave',dodge:'turn',panic:'wave',
+  argue:'talk',fall:'sit',down:'sit',dazed:'sit',ride:'sit',drive:'sit',
+  work:'wave',wrench:'wave',hammer:'wave',sweep:'walk',laundry:'wave',
+  wash:'wave',cook:'wave',shower:'idle',swim:'walk',smoke:'talk',carry:'walk',
+  counter:'idle',knock:'wave',slam:'wave',use:'wave'
+};
 export const PROTAGONIST_ART_CONTROLS=[
   {group:'Cabeza y rostro',key:'headWidth',label:'Anchura cabeza',min:.7,max:1.3,step:.01,value:1},
   {group:'Cabeza y rostro',key:'headHeight',label:'Altura cabeza',min:.75,max:1.3,step:.01,value:1},
@@ -442,7 +459,10 @@ export function createCartoonProtagonist(THREE){
   const records={
     colors,toon:true,outlineScale:1.025,meshes:[],outlines:[],
     categoryMeshes:new Map(),face:{eye:1,pupil:0,lids:0,brows:0,mouth:0},
-    expression:'neutral',animation:'idle',fixedRotation:null,
+    expression:'neutral',animation:'idle',action:'idle',fixedRotation:null,
+    worldYaw:0,flat2D:false,forcedOrientation:'auto',orientation:'front',
+    styles:{hair:'short',eyes:'round',nose:'small',brows:'natural',
+      beard:'none',accessory:'none'},
     blinkPhase:0,nextBlink:2.1,disposed:false
   };
   records.outlineMaterial=createScreenOutlineMaterial(THREE,colors.outline);
@@ -451,6 +471,7 @@ export function createCartoonProtagonist(THREE){
   const root=new THREE.Group();
   root.name='isla-cero-protagonist-3d';
   root.userData.prototypeOnly=true;
+  root.userData.rendererMode='volumetric';
   const pieces={hair:[],hoodie:[],pants:[],shoes:[]};
   const addPiece=(name,part)=>{pieces[name].push(part);return part};
   const baseShorts=[],baseUpperArms=[],baseShoulders=[],baseLegs=[],baseFeet=[];
@@ -615,6 +636,9 @@ export function createCartoonProtagonist(THREE){
   });
   attachPart(THREE,records,head,headGeo,'skin',[0,0,0],[.67,.7,.58]).name='warm-brown-face';
 
+  const faceFeatures=new THREE.Group();
+  faceFeatures.name='independent-face-features';
+  head.add(faceFeatures);
   const ears=[];
   for(const side of [-1,1]){
     const ear=attachPart(THREE,records,head,sphereGeometry(THREE),'skin',
@@ -626,7 +650,7 @@ export function createCartoonProtagonist(THREE){
       side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1
     }));
     cheek.name='subtle-blush';
-    head.add(cheek);
+    faceFeatures.add(cheek);
   }
 
   const eyeParts=[];
@@ -636,7 +660,7 @@ export function createCartoonProtagonist(THREE){
     eye.name=side<0?'eye-left':'eye-right';
     eye.position.set(side*.225,-.035,.535);
     eye.rotation.y=side*.28;
-    head.add(eye);
+    faceFeatures.add(eye);
     attachPart(THREE,records,eye,sphereGeometry(THREE),'outline',
       [0,0,0],[.14,.18,.015],{outline:false});
     attachPart(THREE,records,eye,sphereGeometry(THREE),'white',
@@ -655,39 +679,39 @@ export function createCartoonProtagonist(THREE){
       [0,.098,.023],[.108,.008,.009],{outline:false});
     lid.name='blink-eyelid';
     eyeParts.push({eye,pupil,lid,side});
-    const brow=attachPart(THREE,records,head,roundedCapsule(THREE,.034,.15),'outline',
+    const brow=attachPart(THREE,records,faceFeatures,roundedCapsule(THREE,.034,.15),'outline',
       [side*.225,.18,.54],[1,.65,1]);
     brow.name='independent-eyebrow';
     brow.rotation.z=Math.PI/2;
     browParts.push(brow);
   }
 
-  const nose=makeMouth(THREE,records,head,'nose',[
+  const nose=makeMouth(THREE,records,faceFeatures,'nose',[
     [-.005,-.11,.556],[.008,-.17,.57],[.04,-.185,.558]
   ],.014);
   nose.name='minimal-nose';
 
   const mouthForms={
-    neutral:makeMouth(THREE,records,head,'neutral',[
+    neutral:makeMouth(THREE,records,faceFeatures,'neutral',[
       [-.12,-.325,.527],[-.04,-.325,.549],[.04,-.325,.549],[.12,-.325,.527]
     ],.025),
-    happy:makeMouth(THREE,records,head,'happy',[
+    happy:makeMouth(THREE,records,faceFeatures,'happy',[
       [-.14,-.305,.51],[-.08,-.355,.533],[0,-.374,.542],[.08,-.355,.533],[.14,-.305,.51]
     ],.025),
-    annoyed:makeMouth(THREE,records,head,'annoyed',[
+    annoyed:makeMouth(THREE,records,faceFeatures,'annoyed',[
       [-.12,-.33,.53],[-.04,-.35,.548],[.04,-.35,.548],[.12,-.33,.53]
     ],.024),
-    sad:makeMouth(THREE,records,head,'sad',[
+    sad:makeMouth(THREE,records,faceFeatures,'sad',[
       [-.13,-.35,.52],[-.06,-.315,.542],[.06,-.315,.542],[.13,-.35,.52]
     ],.024),
-    surprised:attachPart(THREE,records,head,sphereGeometry(THREE),'outline',
+    surprised:attachPart(THREE,records,faceFeatures,sphereGeometry(THREE),'outline',
       [0,-.325,.533],[.075,.1,.036],{outline:false}),
-    scared:attachPart(THREE,records,head,sphereGeometry(THREE),'outline',
+    scared:attachPart(THREE,records,faceFeatures,sphereGeometry(THREE),'outline',
       [0,-.325,.533],[.083,.12,.04],{outline:false}),
-    tired:makeMouth(THREE,records,head,'tired',[
+    tired:makeMouth(THREE,records,faceFeatures,'tired',[
       [-.11,-.33,.535],[0,-.345,.55],[.11,-.33,.535]
     ],.022),
-    talking:attachPart(THREE,records,head,sphereGeometry(THREE),'outline',
+    talking:attachPart(THREE,records,faceFeatures,sphereGeometry(THREE),'outline',
       [0,-.33,.535],[.085,.11,.04],{outline:false})
   };
   for(const [name,form] of Object.entries(mouthForms)){
@@ -700,6 +724,37 @@ export function createCartoonProtagonist(THREE){
   const mouthBaseWidths=Object.fromEntries(Object.entries(mouthForms)
     .map(([name,form])=>[name,form.scale.x]));
   const mouthPupils=eyeParts.map(part=>part.pupil);
+  const beardStyleParts={stubble:[],mustache:[],goatee:[],full:[]};
+  const addBeardPart=(style,name,width,height,x,y)=>{
+    const part=attachPart(THREE,records,faceFeatures,
+      roundedPanelGeometry(THREE,width,height,Math.min(width,height)*.32,.008),
+      'hair',[x,y,.565],[1,1,1],{outline:false});
+    part.name=`beard-${style}-${name}`;
+    part.visible=false;
+    beardStyleParts[style].push(part);
+  };
+  addBeardPart('stubble','jaw',.48,.22,0,-.36);
+  addBeardPart('mustache','left',.17,.07,-.09,-.2);
+  addBeardPart('mustache','right',.17,.07,.09,-.2);
+  addBeardPart('goatee','chin',.2,.22,0,-.405);
+  addBeardPart('full','jaw',.52,.38,0,-.365);
+
+  const accessoryStyleParts={glasses:[],shades:[],headband:[]};
+  const addAccessoryPart=(style,name,width,height,x,y,color='outline')=>{
+    const part=attachPart(THREE,records,faceFeatures,
+      roundedPanelGeometry(THREE,width,height,Math.min(width,height)*.18,.012),
+      color,[x,y,.59],[1,1,1],{outline:false});
+    part.name=`accessory-${style}-${name}`;
+    part.visible=false;
+    accessoryStyleParts[style].push(part);
+  };
+  for(const side of [-1,1]){
+    addAccessoryPart('glasses',`lens-${side}`,.23,.17,side*.225,.015);
+    addAccessoryPart('shades',`lens-${side}`,.23,.17,side*.225,.015,'shoes');
+  }
+  addAccessoryPart('glasses','bridge',.1,.035,0,.015);
+  addAccessoryPart('shades','bridge',.1,.035,0,.015,'shoes');
+  addAccessoryPart('headband','band',.95,.105,0,.355,'shirt');
 
   const cap=addPiece('hair',attachPart(THREE,records,head,hairShellGeometry(THREE),'hair',
     [0,.02,-.025],[.71,.72,.61]));
@@ -716,17 +771,57 @@ export function createCartoonProtagonist(THREE){
     sideburn.name='hair-sideburn';
     sideburns.push(sideburn);
   }
+  const hairStyleParts={
+    short:[cap,fringe,...sideburns],
+    afro:[],
+    long:[cap,fringe,...sideburns],
+    bun:[cap,fringe,...sideburns]
+  };
+  const addHairStylePart=(style,name,position,scale)=>{
+    const part=addPiece('hair',attachPart(THREE,records,head,sphereGeometry(THREE),
+      'hair',position,scale));
+    part.name=`hair-${style}-${name}`;
+    part.visible=false;
+    hairStyleParts[style].push(part);
+  };
+  for(const [index,[x,y,z]] of [
+    [-.44,.32,.04],[-.25,.42,.02],[0,.46,0],[.25,.42,.02],[.44,.32,.04],
+    [-.35,.17,.03],[.35,.17,.03]
+  ].entries())addHairStylePart('afro',`curl-${index}`,[x,y,z],
+    [.22,.22,.2]);
+  for(const side of [-1,1])
+    addHairStylePart('long',`fall-${side}`,[side*.49,-.39,-.06],
+      [.22,.7,.13]);
+  addHairStylePart('bun','knot',[0,.46,-.22],[.23,.22,.2]);
 
   const shoeBaseSizes=pieces.shoes.map(part=>({x:part.scale.x,z:part.scale.z}));
 
   const pieceState={hair:true,hoodie:true,pants:true,shoes:true};
-  const anchors={head,body,arms:armParts,legs:legParts};
+  const anchors={
+    head,body,arms:armParts,legs:legParts,hands,
+    feet:legParts.map(part=>part.footPivot),
+    objects:{leftHand:hands[0],rightHand:hands[1],back:body}
+  };
+  function applyHairStyle(){
+    const active=new Set(hairStyleParts[records.styles.hair]);
+    for(const part of pieces.hair)
+      part.visible=pieceState.hair&&active.has(part);
+  }
+  function applyBeardStyle(){
+    for(const [style,parts] of Object.entries(beardStyleParts))
+      for(const part of parts)part.visible=records.styles.beard===style;
+  }
+  function applyAccessoryStyle(){
+    for(const [style,parts] of Object.entries(accessoryStyleParts))
+      for(const part of parts)part.visible=records.styles.accessory===style;
+  }
   function setPieceVisible(name,visible){
     if(!Object.prototype.hasOwnProperty.call(pieces,name))
       throw new RangeError(`Pieza no admitida: ${name}`);
     const enabled=!!visible;
     pieceState[name]=enabled;
     for(const part of pieces[name])part.visible=enabled;
+    if(name==='hair')applyHairStyle();
     if(name==='hoodie'){
       baseTorso.visible=!enabled;
       for(const part of baseUpperArms)part.visible=!enabled;
@@ -736,9 +831,12 @@ export function createCartoonProtagonist(THREE){
     if(name==='pants')for(const part of baseLegs)part.visible=!enabled;
     if(name==='shoes')for(const part of baseFeet)part.visible=!enabled;
   }
+  setPieceVisible('hair',true);
   setPieceVisible('hoodie',true);
   setPieceVisible('pants',true);
   setPieceVisible('shoes',true);
+  applyBeardStyle();
+  applyAccessoryStyle();
 
   const artValues=Object.fromEntries(PROTAGONIST_ART_CONTROLS.map(item=>[item.key,item.value]));
   const legFactors=()=>({upper:artValues.legLength*artValues.thighLength,
@@ -747,7 +845,8 @@ export function createCartoonProtagonist(THREE){
     return .5*(upper-1)+.51*(lower-1)};
   function applyArt(){
     const a=artValues,{upper,lower}=legFactors(),lift=legLift();
-    root.scale.setScalar(a.overallScale);
+    root.scale.set(a.overallScale,a.overallScale,
+      a.overallScale*(records.flat2D ? .025 : 1));
     baseTorso.scale.set(.43*a.baseTorsoWidth,.59*a.baseTorsoHeight,
       .285*a.baseTorsoDepth);
     for(let i=0;i<baseTorsoPositions.count;i++){
@@ -844,6 +943,7 @@ export function createCartoonProtagonist(THREE){
     return{
       version:1,params:{...artValues},colors:{...colors},
       visiblePieces:{...pieceState},faceControls:{...records.face},
+      styles:{...records.styles},
       expression:records.expression,outlineWidth:records.outlineScale-1,
       toon:records.toon
     };
@@ -867,6 +967,21 @@ export function createCartoonProtagonist(THREE){
     for(const name of Object.keys(pieceState))
       if(typeof data.visiblePieces[name]!=='boolean')
         throw new TypeError(`Pieza inválida: ${name}`);
+    const styleOptions={
+      hair:HAIR_STYLES,eyes:EYE_STYLES,nose:NOSE_STYLES,brows:BROW_STYLES,
+      beard:BEARD_STYLES,accessory:ACCESSORY_STYLES
+    };
+    if(data.styles!==undefined&&(!data.styles||typeof data.styles!=='object'
+        ||Array.isArray(data.styles)))
+      throw new TypeError('Estilos del personaje inválidos.');
+    for(const name of Object.keys(data.styles||{}))
+      if(!Object.prototype.hasOwnProperty.call(styleOptions,name))
+        throw new TypeError(`Estilo desconocido: ${name}`);
+    const styles={hair:'short',eyes:'round',nose:'small',brows:'natural',
+      beard:'none',accessory:'none',...(data.styles||{})};
+    for(const [name,value] of Object.entries(styles))
+      if(!styleOptions[name].includes(value))
+        throw new RangeError(`Valor de estilo inválido: ${name}`);
     const faceLimits={eye:[.35,1.45],pupil:[-1,1],lids:[0,1],brows:[-1,1],mouth:[-1,1]};
     for(const [name,[min,max]] of Object.entries(faceLimits))
       if(!Number.isFinite(data.faceControls[name])
@@ -876,6 +991,7 @@ export function createCartoonProtagonist(THREE){
       artValues[spec.key]=data.params[spec.key]??spec.value;
     applyArt();
     for(const name of Object.keys(DEFAULT_COLORS))setColor(name,data.colors[name]);
+    for(const [name,value] of Object.entries(styles))setStyle(name,value);
     for(const name of Object.keys(pieceState))setPieceVisible(name,data.visiblePieces[name]);
     for(const [name,value] of Object.entries(data.faceControls))setFaceControl(name,value);
     setExpression(data.expression);
@@ -887,6 +1003,8 @@ export function createCartoonProtagonist(THREE){
     return importArtData({version:1,
       params:Object.fromEntries(PROTAGONIST_ART_CONTROLS.map(item=>[item.key,item.value])),
       colors:{...DEFAULT_COLORS},visiblePieces:{hair:true,hoodie:true,pants:true,shoes:true},
+      styles:{hair:'short',eyes:'round',nose:'small',brows:'natural',
+        beard:'none',accessory:'none'},
       faceControls:{eye:1,pupil:0,lids:0,brows:0,mouth:0},
       expression:'neutral',outlineWidth:.025,toon:true});
   }
@@ -933,6 +1051,13 @@ export function createCartoonProtagonist(THREE){
   const smooth=(current,target,rate,delta)=>current+(target-current)*(1-Math.exp(-rate*delta));
   function applyFace(){
     const face=records.face,expression=records.expression;
+    const eyeStyles={round:{width:1,height:1},wide:{width:1.04,height:1.16},
+      narrow:{width:1.04,height:.72}};
+    const eyeStyle=eyeStyles[records.styles.eyes];
+    const noseStyles={small:[.8,.8,.8],round:[1.15,1.15,1],
+      broad:[1.45,.9,1.1]};
+    const browStyles={natural:{width:1,tilt:0},thick:{width:1.45,tilt:0},
+      angled:{width:1.12,tilt:.16}};
     const presets={
       neutral:{eye:1,brow:0,mouth:0,pupil:0},
       happy:{eye:.9,brow:-.08,mouth:1,pupil:0},
@@ -946,25 +1071,32 @@ export function createCartoonProtagonist(THREE){
     const preset=presets[expression]||presets.neutral;
     for(let i=0;i<eyeParts.length;i++){
       const {eye,pupil,lid}=eyeParts[i];
-      eye.scale.x=artValues.eyeSize;
-      eye.scale.y=artValues.eyeSize*face.eye*preset.eye;
+      eye.scale.x=artValues.eyeSize*eyeStyle.width;
+      eye.scale.y=artValues.eyeSize*eyeStyle.height*face.eye*preset.eye;
       pupil.position.x=face.pupil*.045;
       pupil.position.y=-.012+face.pupil*.018;
       lid.scale.y=.008+face.lids*.13;
       lid.position.y=.128-face.lids*.018;
     }
+    nose.scale.set(...noseStyles[records.styles.nose]);
     browParts.forEach((brow,i)=>{
       const side=i===0?-1:1;
-      const tilt=(face.brows+preset.brow)*side*.28;
+      const tilt=(face.brows+preset.brow)*side*.28
+        +browStyles[records.styles.brows].tilt*side;
       brow.rotation.z=Math.PI/2+tilt;
-      brow.scale.y=.65*artValues.browWidth;
+      brow.scale.y=.65*artValues.browWidth*browStyles[records.styles.brows].width;
       brow.position.y=.18+artValues.browY+(face.brows+preset.brow)*.02;
     });
-    Object.entries(mouthForms).forEach(([name,form])=>{form.visible=name===expression});
+    const animatedTalk=expression==='neutral'
+      &&['talk','talking','phone','interact','argue'].includes(records.action);
+    const visibleExpression=animatedTalk?'talking':expression;
+    Object.entries(mouthForms).forEach(([name,form])=>{
+      form.visible=name===visibleExpression
+    });
     for(const [name,form] of Object.entries(mouthForms))
       form.scale.y=mouthBaseScales[name]*(1+face.mouth*.35);
     const talk=mouthForms.talking;
-    if(expression==='talking')talk.scale.y=mouthBaseScales.talking
+    if(expression==='talking'||animatedTalk)talk.scale.y=mouthBaseScales.talking
       *(.75+Math.abs(Math.sin(records.blinkPhase*8))*.5);
   }
 
@@ -987,7 +1119,7 @@ export function createCartoonProtagonist(THREE){
     if(!Object.prototype.hasOwnProperty.call(colors,name)||!/^#[0-9a-f]{6}$/i.test(value))
       throw new TypeError(`Color de prototipo inválido: ${name}`);
     colors[name]=value;
-    const kind=records.toon?'toon':'flat';
+    const kind=activeMaterialKind();
     for(const mesh of records.categoryMeshes.get(name))
       if(!mesh.userData.colorOverride)
         mesh.material=makeMaterial(THREE,value,name==='outline'?'flat':kind);
@@ -1006,7 +1138,7 @@ export function createCartoonProtagonist(THREE){
       if(category==='outline')continue;
       mesh.material=makeMaterial(THREE,mesh.userData.colorOverride
         ||colors[category]||DEFAULT_COLORS[category]||'#111111',
-        records.toon?'toon':'flat');
+        activeMaterialKind());
     }
     applyFace();
   }
@@ -1024,26 +1156,112 @@ export function createCartoonProtagonist(THREE){
   function setAnimation(name){
     if(!ANIMATIONS.includes(name))throw new RangeError(`Animación no admitida: ${name}`);
     records.animation=name;
+    records.action=name;
+    applyFace();
+  }
+
+  function setAction(name){
+    if(typeof name!=='string')throw new TypeError('La acción debe ser texto.');
+    const action=name.trim().toLowerCase()||'idle';
+    const animation=ACTION_ANIMATIONS[action];
+    if(!animation)throw new RangeError(`Acción no admitida: ${name}`);
+    if(records.action===action)return animation;
+    records.action=action;
+    records.animation=animation;
+    applyFace();
+    return animation;
+  }
+
+  function setStyle(name,value){
+    if(!Object.prototype.hasOwnProperty.call(records.styles,name))
+      throw new RangeError(`Estilo no admitido: ${name}`);
+    const values={
+      hair:HAIR_STYLES,eyes:EYE_STYLES,nose:NOSE_STYLES,brows:BROW_STYLES,
+      beard:BEARD_STYLES,accessory:ACCESSORY_STYLES
+    }[name];
+    if(!values.includes(value))
+      throw new RangeError(`Estilo no admitido para ${name}: ${value}`);
+    records.styles[name]=value;
+    if(name==='hair')applyHairStyle();
+    else if(name==='beard')applyBeardStyle();
+    else if(name==='accessory')applyAccessoryStyle();
+    else applyFace();
+    return value;
+  }
+
+  function activeMaterialKind(){
+    return records.flat2D?'flat':records.toon?'toon':'flat';
+  }
+
+  function setFlat2DMode(enabled){
+    records.flat2D=!!enabled;
+    root.userData.rendererMode=records.flat2D?'native-2d':'volumetric';
+    applyArt();
+    const kind=activeMaterialKind();
+    for(const mesh of records.meshes){
+      const category=mesh.userData.colorCategory;
+      if(category==='outline')continue;
+      mesh.material=makeMaterial(THREE,mesh.userData.colorOverride
+        ||colors[category]||DEFAULT_COLORS[category]||'#111111',kind);
+    }
+    return records.flat2D;
+  }
+
+  function setViewOrientation(name){
+    if(!['auto','front','side','back'].includes(name))
+      throw new RangeError(`Orientación no admitida: ${name}`);
+    records.forcedOrientation=name;
+    return name;
   }
 
   function update(player,delta=1/30,time=0){
     if(records.disposed)return;
     const dt=Math.max(0,Math.min(.1,Number(delta)||0));
     const animation=records.animation;
+    const action=records.action;
     const moving=animation==='walk'||animation==='run';
     const speed=animation==='run'?11:animation==='walk'?7:0;
     const phase=time*speed;
     root.position.set(Number(player.x)||0,0,Number(player.z)||0);
     if(records.fixedRotation===null&&moving&&Number.isFinite(player.heading))
-      root.rotation.y=smooth(root.rotation.y,player.heading,9,dt);
+      records.worldYaw=smooth(records.worldYaw,player.heading,9,dt);
     else if(records.fixedRotation===null&&animation==='turn')
-      root.rotation.y=time*2.2;
-    else if(records.fixedRotation!==null)root.rotation.y=records.fixedRotation;
+      records.worldYaw=time*2.2;
+    else if(records.fixedRotation!==null)records.worldYaw=records.fixedRotation;
+    root.rotation.y=records.worldYaw;
     const breath=animation==='tpose'?0:Math.sin(time*2.1)*.012;
     body.scale.y=1+breath;
     body.position.y=1.7+legLift()+breath*.18
       +(animation==='jump'?Math.abs(Math.sin(time*5.2))*.18:0);
-    headPivot.rotation.y=animation==='tpose'?0:Math.sin(time*.7)*.07;
+    const relativeYaw=Number.isFinite(player.cameraYaw)?player.cameraYaw:0;
+    const absoluteYaw=Math.atan2(Math.sin(relativeYaw),Math.cos(relativeYaw));
+    const autoOrientation=Math.abs(absoluteYaw)<.78?'front'
+      :Math.abs(absoluteYaw)>2.35?'back':'side';
+    records.orientation=records.forcedOrientation==='auto'
+      ?autoOrientation:records.forcedOrientation;
+    const back=records.orientation==='back';
+    const side=records.orientation==='side';
+    if(records.flat2D){
+      root.rotation.y=records.worldYaw+relativeYaw;
+      root.scale.x=artValues.overallScale*(side?.52:1);
+      root.scale.y=artValues.overallScale;
+      root.scale.z=artValues.overallScale*.025;
+      const nearSide=absoluteYaw>=0?1:-1;
+      for(const {eye,side:eyeSide} of eyeParts)
+        eye.visible=!side||eyeSide===nearSide;
+      browParts.forEach((brow,index)=>{
+        brow.visible=!side||(index===0?-1:1)===nearSide;
+      });
+      body.rotation.y=back?Math.PI:side?nearSide*Math.PI/2:0;
+      headPivot.rotation.y=back?Math.PI:side?nearSide*Math.PI/2:0;
+    }else{
+      root.scale.set(artValues.overallScale,artValues.overallScale,artValues.overallScale);
+      root.rotation.y=records.worldYaw;
+      body.rotation.y=0;
+      headPivot.rotation.y=animation==='tpose'?0:Math.sin(time*.7)*.07;
+      eyeParts.forEach(({eye})=>{eye.visible=true});
+      browParts.forEach(brow=>{brow.visible=true});
+    }
     headPivot.rotation.z=animation==='tpose'?0:Math.sin(time*1.35)*.025;
     eyeParts.forEach(({eye,side})=>{
       let target=side*.28;
@@ -1056,7 +1274,14 @@ export function createCartoonProtagonist(THREE){
       const side=index===0?-1:1;
       let swing=moving?Math.sin(phase+index*Math.PI)*.34:0;
       if(animation==='wave'&&index===1)swing=-.9+Math.sin(time*6)*.16;
-      if(animation==='talk'||animation==='talking')swing=index===1?-.22+Math.sin(time*4)*.08:0;
+      if(animation==='talk'||animation==='talking')
+        swing=index===1?-.22+Math.sin(time*4)*.08:0;
+      if(['hammer','wrench','work','laundry','wash','cook'].includes(action)
+          &&index===1)swing=-.55+Math.sin(time*7)*.2;
+      if(['aim','block'].includes(action))swing=-.48;
+      if(['ride','drive'].includes(action))swing=-.62;
+      if(['punch','hit','argue','panic'].includes(action)&&index===1)
+        swing=-.75+Math.sin(time*10)*.22;
       arm.rotation.x=animation==='tpose'?0:smooth(arm.rotation.x,swing,12,dt);
       arm.rotation.z=animation==='tpose'?side*artValues.tposeAngle:smooth(arm.rotation.z,
         animation==='wave'&&index===1?-.35*side:0,12,dt);
@@ -1087,7 +1312,10 @@ export function createCartoonProtagonist(THREE){
 
   function setRotation(yaw){
     records.fixedRotation=Number.isFinite(yaw)?yaw:null;
-    if(records.fixedRotation!==null)root.rotation.y=records.fixedRotation;
+    if(records.fixedRotation!==null){
+      records.worldYaw=records.fixedRotation;
+      root.rotation.y=records.fixedRotation;
+    }
   }
 
   function dispose(){
@@ -1100,14 +1328,20 @@ export function createCartoonProtagonist(THREE){
   applyArt();
 
   return{
-    root,anchors,update,setAnimation,setExpression,setFaceControl,setColor,setPieceVisible,
+    root,anchors,update,setAnimation,setAction,setExpression,setFaceControl,setColor,
+    setPieceVisible,setStyle,setFlat2DMode,setViewOrientation,
     setViewport,setArtParameter,exportArtData,importArtData,resetArtData,getProportions,
     setToonEnabled,setOutlineWidth,setRotation,dispose,
     get expression(){return records.expression},
     get animation(){return records.animation},
+    get action(){return records.action},
+    get flat2D(){return records.flat2D},
+    get orientation(){return records.orientation},
+    get worldYaw(){return records.worldYaw},
     get colors(){return{...colors}},
     get visiblePieces(){return{...pieceState}},
     get faceControls(){return{...records.face}},
+    get styles(){return{...records.styles}},
     get outlineWidth(){return records.outlineScale-1}
   };
 }
@@ -1128,7 +1362,9 @@ function selectControl(options){
   return select;
 }
 
-export function createProtagonistLab({actor,studio,onToggle,onOrbit,onZoom,onLighting,onAnimation,onBenchmark}){
+export function createProtagonistLab({
+  actor,studio,onToggle,onFlatMode,onOrbit,onZoom,onLighting,onAnimation,onBenchmark
+}){
   const button=document.createElement('button');
   button.type='button';
   button.textContent='🧪 Protagonista';
@@ -1148,7 +1384,7 @@ export function createProtagonistLab({actor,studio,onToggle,onOrbit,onZoom,onLig
     color:'#f8fafc',font:'12px/1.35 system-ui',boxShadow:'0 16px 48px #0009',
     backdropFilter:'blur(12px)',pointerEvents:'auto'});
   const heading=document.createElement('div');
-  heading.textContent='Prototipo 3D · Solo jugador';
+  heading.textContent='Laboratorio experimental · Protagonista';
   Object.assign(heading.style,{fontWeight:'800',fontSize:'14px',marginBottom:'4px'});
   const subheading=document.createElement('div');
   subheading.textContent='Los NPC y la simulación siguen en 2D.';
@@ -1179,6 +1415,21 @@ export function createProtagonistLab({actor,studio,onToggle,onOrbit,onZoom,onLig
   };
   const modeButton=makeButton('Usar protagonista 3D',onToggle);
   grid.appendChild(modeButton);
+  let modeEnabled=false;
+  let flatMode=false;
+  const updateModeButton=enabled=>{
+    modeEnabled=!!enabled;
+    modeButton.textContent=modeEnabled
+      ?flatMode?'Volver al sprite 2D original':'Usar protagonista 2D'
+      :'Usar protagonista 3D';
+  };
+  const flatModeButton=makeButton('Probar geometría nativa 2D',()=>{
+    flatMode=!flatMode;
+    if(typeof onFlatMode==='function')onFlatMode(flatMode);
+    flatModeButton.textContent=flatMode
+      ?'Volver al sprite 2D original':'Probar geometría nativa 2D';
+  });
+  grid.appendChild(flatModeButton);
   const editButton=makeButton('Editar geometría',()=>{panel.scrollTop=editorSection.offsetTop});
   grid.appendChild(editButton);
   const orbitButton=makeButton('Cámara orbital: OFF',()=>{
@@ -1197,6 +1448,24 @@ export function createProtagonistLab({actor,studio,onToggle,onOrbit,onZoom,onLig
       surprised:'Sorprendido',scared:'Asustado',tired:'Cansado',talking:'Hablando'}[value]
   ])));
   expression.onchange=()=>actor.setExpression(expression.value);
+  const orientation=addLabel('Orientación del actor',selectControl([
+    ['auto','Según cámara y movimiento'],['front','Frontal'],
+    ['side','Lateral'],['back','Trasera']
+  ]));
+  orientation.onchange=()=>actor.setViewOrientation(orientation.value);
+  for(const [name,label,options] of [
+    ['hair','Cabello',[['short','Corto'],['afro','Afro'],['long','Largo'],['bun','Moño']]],
+    ['eyes','Ojos',[['round','Redondos'],['wide','Abiertos'],['narrow','Estrechos']]],
+    ['nose','Nariz',[['small','Pequeña'],['round','Redondeada'],['broad','Ancha']]],
+    ['brows','Cejas',[['natural','Natural'],['thick','Gruesas'],['angled','Anguladas']]],
+    ['beard','Barba',[['none','Sin barba'],['stubble','Sombra'],['mustache','Bigote'],
+      ['goatee','Candado'],['full','Completa']]],
+    ['accessory','Accesorio',[['none','Ninguno'],['glasses','Gafas'],
+      ['shades','Lentes oscuros'],['headband','Cinta']]]
+  ]){
+    const control=addLabel(`Estilo: ${label}`,selectControl(options));
+    control.onchange=()=>actor.setStyle(name,control.value);
+  }
   const slider=(title,min,max,step,value,wide,change)=>{
     const input=styleControl(document.createElement('input'));
     input.type='range';input.min=String(min);input.max=String(max);
@@ -1484,7 +1753,13 @@ export function createProtagonistLab({actor,studio,onToggle,onOrbit,onZoom,onLig
 
   return{
     setActive,setOpen,
-    setMode(enabled){modeButton.textContent=enabled?'Usar protagonista 2D':'Usar protagonista 3D'},
+    setMode:updateModeButton,
+    setFlatMode(enabled){
+      flatMode=!!enabled;
+      flatModeButton.textContent=flatMode
+        ?'Volver al sprite 2D original':'Probar geometría nativa 2D';
+      updateModeButton(modeEnabled);
+    },
     setOrbit(enabled){orbitButton.textContent=`Cámara orbital: ${enabled?'ON':'OFF'}`},
     get isOpen(){return open},button,panel
   };

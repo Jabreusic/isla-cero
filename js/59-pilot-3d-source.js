@@ -210,29 +210,12 @@ window.ISLA_PILOT_SOURCE={
   },
   model(key){return window.ISLA_MODEL_DATA&&window.ISLA_MODEL_DATA.models&&window.ISLA_MODEL_DATA.models[key]},
   furnitureKey(object){return typeof resolveFurnitureModelKey==='function'?resolveFurnitureModelKey(object):object.k},
-  renderAlphaCard(output,width,height,draw){
-    const out=output.getContext('2d');
-    ctx.save();
-    ctx.setTransform(1,0,0,1,0,0);
-    const paint=background=>{
-      ctx.fillStyle=background;
-      ctx.fillRect(0,0,width,height);
-      draw();
-      return ctx.getImageData(0,0,width,height);
-    };
-    const dark=paint('#000000'),light=paint('#ffffff');
-    const pixels=dark.data,white=light.data;
-    for(let i=0;i<pixels.length;i+=4){
-      const alpha=255-((white[i]-pixels[i])+(white[i+1]-pixels[i+1])+(white[i+2]-pixels[i+2]))/3;
-      if(alpha<3){pixels[i]=pixels[i+1]=pixels[i+2]=pixels[i+3]=0;continue}
-      const gain=255/alpha;
-      pixels[i]=Math.min(255,pixels[i]*gain);
-      pixels[i+1]=Math.min(255,pixels[i+1]*gain);
-      pixels[i+2]=Math.min(255,pixels[i+2]*gain);
-      pixels[i+3]=alpha;
-    }
-    out.putImageData(dark,0,0);
-    ctx.restore();
+  prepareCardContext(output){
+    const context=output.getContext('2d');
+    if(!context)throw new Error('No se pudo crear el contexto RGBA de la tarjeta.');
+    context.setTransform(1,0,0,1,0,0);
+    context.clearRect(0,0,output.width,output.height);
+    return context;
   },
   frame(){
     const district=WSD.districtForPoint(pl.x,pl.z);
@@ -260,8 +243,19 @@ window.ISLA_PILOT_SOURCE={
     }
     const vehicles=VH.concat(typeof TR!=='undefined'?TR:[]);
     if(riding&&!vehicles.includes(riding))vehicles.push(riding);
+    const playerTalking=typeof cur!=='undefined'&&!!(cur&&cur.k!==undefined);
+    const playerSprinting=!!((typeof run!=='undefined'&&run)
+      ||(typeof K!=='undefined'&&K.shift)
+      ||(typeof gpButtons!=='undefined'&&(gpButtons[6]||gpButtons[7])))&&!S.inj;
+    const playerAiming=typeof COMBAT!=='undefined'&&!!(COMBAT.live&&COMBAT.live.aiming);
+    const playerActivity=typeof resolveEntityAnim==='function'
+      ?resolveEntityAnim(pl,{mv:pl.mv,talking:playerTalking,riding:!!riding,
+        tired:S.e<20||!!S.inj,sprinting:playerSprinting,aiming:playerAiming})
+      :((typeof tm!=='undefined'&&pl.at>tm)?pl.aa:riding?'ride':pl.pose?pl.pose:(S.e<20||S.inj)?'tired':
+        pl.mv?(playerSprinting?'run':'walk'):'idle');
     return{
       player:pl,
+      playerActivity,
       district:upFloor?floorDistrict:district,
       inside:!!inBld||!!upFloor,
       insideRoom:!!roomId,
@@ -278,6 +272,7 @@ window.ISLA_PILOT_SOURCE={
       npcs:upFloor&&roomId?upFloor.npcs||[]:roomId&&inBld
         ?NP.concat(AM.filter(n=>n.bldId===inBld.int.id))
         :NP.concat(PD,AM),
+      worldTime:typeof tm==='number'?tm:0,
       animals:typeof ANIMALIA!=='undefined'&&typeof ANIMALIA.getAnimals==='function'?ANIMALIA.getAnimals():[],
       poops:typeof ANIMALIA!=='undefined'&&typeof ANIMALIA.getPoops==='function'?ANIMALIA.getPoops():[],
       vehicles
@@ -285,35 +280,41 @@ window.ISLA_PILOT_SOURCE={
   },
   renderCharacterCard(character,output,player=false,view=null){
     const size=128,height=160,unit=43;
-    this.renderAlphaCard(output,size,height,()=>{
-      if(player){
-        const aiming=typeof COMBAT!=='undefined'&&!!(COMBAT.live&&COMBAT.live.aiming);
-        const activity=typeof resolveEntityAnim==='function'
-          ?resolveEntityAnim(pl,{mv:pl.mv,tired:S.e<20||!!S.inj,aiming})
-          :(pl.at>tm?pl.aa:pl.pose?pl.pose:(S.e<20||S.inj)?'tired':pl.mv?'walk':undefined);
-        const fx=view?view.fx:(pl.fx>=0?1:-1);
-        const bk=view?!!view.bk:pl.bk;
-        const fm=view?view.fm:pl.fm;
-        sprite(plColor(),size/2,145,unit,9,pl.mv,fx,0,false,
-          activity,bk,fm,false);
-      }else{
-        const activity=typeof resolveEntityAnim==='function'
-          ?resolveEntityAnim(character,{mv:character.mv,rushing:character.rushing,schedAct:!character.mv?character.sAct:''})
-          :(character.at>tm?character.aa:character.rushing&&character.mv?'run':!character.mv?character.sAct:undefined);
-        const fx=view?view.fx:(character.fx||1);
-        const bk=view?!!view.bk:character.bk;
-        const fm=view?view.fm:character.fm;
-        sprite(character.c||'#8b9aa5',size/2,145,unit,character.k||0,
-          character.mv||0,fx,0,false,activity,bk,fm,false,
-          character.L&&character.L.clothesDirty||0);
-      }
-    });
+    const drawing=window.ISLA_CHARACTER_DRAW;
+    if(!drawing||typeof drawing.drawSprite!=='function')
+      throw new Error('No está disponible el renderizador 2D directo de personajes.');
+    const context=this.prepareCardContext(output);
+    if(player){
+      const aiming=typeof COMBAT!=='undefined'&&!!(COMBAT.live&&COMBAT.live.aiming);
+      const activity=typeof resolveEntityAnim==='function'
+        ?resolveEntityAnim(pl,{mv:pl.mv,tired:S.e<20||!!S.inj,aiming})
+        :(pl.at>tm?pl.aa:pl.pose?pl.pose:(S.e<20||S.inj)?'tired':pl.mv?'walk':undefined);
+      const fx=view?view.fx:(pl.fx>=0?1:-1);
+      const bk=view?!!view.bk:pl.bk;
+      const fm=view?view.fm:pl.fm;
+      drawing.drawSprite(context,plColor(),size/2,145,unit,9,pl.mv,fx,0,false,
+        activity,bk,fm,false);
+    }else{
+      const activity=typeof resolveEntityAnim==='function'
+        ?resolveEntityAnim(character,{mv:character.mv,rushing:character.rushing,schedAct:!character.mv?character.sAct:''})
+        :(character.at>tm?character.aa:character.rushing&&character.mv?'run':!character.mv?character.sAct:undefined);
+      const fx=view?view.fx:(character.fx||1);
+      const bk=view?!!view.bk:character.bk;
+      const fm=view?view.fm:character.fm;
+      drawing.drawSprite(context,character.c||'#8b9aa5',size/2,145,unit,character.k||0,
+        character.mv||0,fx,0,false,activity,bk,fm,false,
+        character.L&&character.L.clothesDirty||0);
+    }
   },
   renderAnimalCard(animal,output,view=null){
     if(typeof ANIMALIA==='undefined'||typeof ANIMALIA.drawAnimal!=='function')
       throw new Error('Animalia draw renderer is not available');
+    const drawing=window.ISLA_CHARACTER_DRAW;
+    if(!drawing||typeof drawing.withContext!=='function')
+      throw new Error('No está disponible el contexto de dibujo directo.');
+    const context=this.prepareCardContext(output);
     const drawTarget=view&&Number.isFinite(view.fx)?{...animal,fx:view.fx}:animal;
-    this.renderAlphaCard(output,128,160,()=>{
+    drawing.withContext(context,()=>{
       ANIMALIA.drawAnimal(drawTarget,64,145,43,{drawShadow:false,drawLabels:false});
     });
   }

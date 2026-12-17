@@ -17,40 +17,40 @@
 
   function makeTexture(type){
     const c=document.createElement('canvas');
-    c.width=c.height=32;
+    c.width=c.height=128;
     const g=c.getContext('2d');
     g.fillStyle=palette[type]||palette.grass;
-    g.fillRect(0,0,32,32);
+    g.fillRect(0,0,128,128);
     let seed=type.split('').reduce((n,ch)=>((n*31+ch.charCodeAt(0))>>>0),17);
-    for(let i=0;i<48;i++){
+    for(let i=0;i<768;i++){
       seed=(seed*1664525+1013904223)>>>0;
-      const x=seed&31,y=(seed>>>8)&31;
+      const x=seed&127,y=(seed>>>8)&127;
       seed=(seed*1664525+1013904223)>>>0;
       if(type==='water'){
         g.fillStyle='rgba(190,238,246,.24)';
-        g.fillRect(x,y,3+(seed%5),1);
+        g.fillRect(x,y,12+(seed%20),2+(seed%2));
       }else if(type==='sand'){
         g.fillStyle=seed%2?'rgba(255,246,194,.30)':'rgba(155,126,76,.16)';
-        g.fillRect(x,y,1+(seed%2),1);
+        g.fillRect(x,y,2+(seed%5),2+(seed%3));
       }else if(type==='road'){
         g.fillStyle=seed%3?'rgba(18,24,32,.18)':'rgba(221,227,235,.12)';
-        g.fillRect(x,y,1+(seed%3),1);
+        g.fillRect(x,y,2+(seed%7),2+(seed%4));
       }else{
         g.fillStyle=seed%3?'rgba(255,255,255,.06)':'rgba(30,38,28,.10)';
-        g.fillRect(x,y,1+(seed%2),1+(seed%2));
+        g.fillRect(x,y,3+(seed%8),3+(seed%8));
       }
     }
     if(type==='road'){
       g.fillStyle='rgba(244,220,132,.38)';
-      g.fillRect(15,0,2,32);
+      g.fillRect(60,0,8,128);
     }
     if(type==='sidewalk'||type==='civic'){
       g.strokeStyle='rgba(70,74,70,.22)';
-      g.strokeRect(.5,.5,31,31);
+      g.strokeRect(.5,.5,127,127);
     }
     if(type==='water'){
       g.strokeStyle='rgba(213,245,249,.35)';
-      g.beginPath();g.moveTo(0,10);g.bezierCurveTo(8,7,24,13,32,9);g.stroke();
+      g.beginPath();g.moveTo(0,40);g.bezierCurveTo(32,28,96,52,128,36);g.stroke();
     }
     textureCache[type]=c;
     return c;

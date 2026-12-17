@@ -20,8 +20,11 @@ var NPC_TRANSIT={
   destinationFor(npc){
     const goal=npc.L&&npc.L.gl;
     if(!goal||!Number.isFinite(goal.x)||!Number.isFinite(goal.z))return null;
-    const from=typeof distAt==='function'?distAt(this.position(npc)[0],this.position(npc)[1]):'';
-    const to=typeof distAt==='function'?distAt(goal.x,goal.z):'';
+    const [x,z]=this.position(npc);
+    const from=typeof WSD!=='undefined'&&WSD.districtForPoint
+      ?WSD.districtForPoint(x,z):(typeof distAt==='function'?distAt(x,z):'');
+    const to=typeof WSD!=='undefined'&&WSD.districtForPoint
+      ?WSD.districtForPoint(goal.x,goal.z):(typeof distAt==='function'?distAt(goal.x,goal.z):'');
     if(!from||!to||from===to||Math.hypot(goal.x-this.position(npc)[0],goal.z-this.position(npc)[1])<32)return null;
     const source=(typeof TRANSIT_STOPS!=='undefined'?TRANSIT_STOPS:[]).find(s=>s.id===from);
     const target=(typeof TRANSIT_STOPS!=='undefined'?TRANSIT_STOPS:[]).find(s=>s.id===to);

@@ -172,7 +172,10 @@ var WORLD_EXP={
     if(typeof WSD==='undefined')return;
     // 2. Registrar carreteras regionales y áreas naturales protegidas en WSD (evitando duplicados)
     for(const rd of this.REGIONAL_ROADS){
-      if(!WSD.ROADS.some(x=>x.id===rd.id))WSD.ROADS.push(rd);
+      if(!WSD.roadNetwork().some(x=>x.id===rd.id)){
+        const registered=WSD.registerRoad(rd);
+        if(!registered.ok)console.warn('[WORLD_EXP] Via regional no registrada:',registered.reason);
+      }
     }
     for(const pr of this.REGIONAL_PROTECTED){
       if(!WSD.PROTECTED.some(x=>x.id===pr.id))WSD.PROTECTED.push(pr);

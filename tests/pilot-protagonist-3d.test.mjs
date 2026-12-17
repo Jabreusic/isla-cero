@@ -179,8 +179,10 @@ test('art comparison controls can be created without changing the game actor',()
     const actor=createCartoonProtagonist(THREE);
     const studio={active:false,setActive(value){this.active=value},setReference(){},
       setMode(){},setPose(){},setYaw(){},setOpacity(){},setReferenceTransform(){}};
+    const nativeModes=[];
     const lab=createProtagonistLab({actor,studio,onToggle(){},onOrbit(){return false},
-      onZoom(){},onLighting(){},onAnimation(){},onBenchmark(){return''}});
+      onZoom(){},onLighting(){},onAnimation(){},onBenchmark(){return''},
+      onFlatMode(value){nativeModes.push(value);actor.setFlat2DMode(value)}});
     lab.setActive(true);
     lab.setOpen(true);
     assert.equal(lab.isOpen,true);
@@ -193,6 +195,15 @@ test('art comparison controls can be created without changing the game actor',()
     const headSlider=headRow.children[1];
     headSlider.value='1.12';headSlider.oninput();
     assert.equal(actor.exportArtData().params.headWidth,1.12);
+    const nativeButton=nodes.find(node=>node.tag==='button'
+      &&node.textContent==='Probar geometría nativa 2D');
+    nativeButton.onclick();
+    assert.deepEqual(nativeModes,[true]);
+    assert.equal(actor.flat2D,true);
+    assert.equal(nativeButton.textContent,'Volver al sprite 2D original');
+    nativeButton.onclick();
+    assert.deepEqual(nativeModes,[true,false]);
+    assert.equal(actor.flat2D,false);
     nodes.find(node=>node.textContent==='Mostrar JSON').onclick();
     const jsonBox=nodes.find(node=>node.tag==='textarea');
     assert.equal(JSON.parse(jsonBox.value).params.headWidth,1.12);
@@ -281,5 +292,72 @@ test('eyebrows remain horizontal and ears and neck can be positioned independent
   assert.ok(actor.root.getObjectByName('base-neck').position.y>.61);
   actor.setArtParameter('chestWidth',1.3);
   assert.equal(actor.exportArtData().params.chestWidth,1.3);
+  actor.dispose();
+});
+
+test('native 2D mode keeps a flat silhouette and supports front, side, and back views',()=>{
+  const actor=createCartoonProtagonist(THREE);
+  actor.setFlat2DMode(true);
+  actor.setViewOrientation('front');
+  actor.update({x:2,z:3,heading:.4,cameraYaw:0},1/30,1);
+  assert.equal(actor.flat2D,true);
+  assert.equal(actor.orientation,'front');
+  assert.equal(actor.root.scale.z,.025);
+  assert.equal(actor.root.position.x,2);
+  assert.equal(actor.root.position.z,3);
+  assert.equal(actor.root.getObjectByName('eye-left').visible,true);
+  assert.equal(actor.root.getObjectByName('eye-right').visible,true);
+
+  actor.setViewOrientation('side');
+  actor.update({x:2,z:3,cameraYaw:1},1/30,1.1);
+  assert.equal(actor.orientation,'side');
+  assert.equal(actor.root.getObjectByName('eye-left').visible,false);
+  assert.equal(actor.root.getObjectByName('eye-right').visible,true);
+  assert.equal(actor.root.scale.x,.52);
+  assert.ok(Math.abs(actor.anchors.body.rotation.y-Math.PI/2)<1e-8);
+
+  actor.setViewOrientation('back');
+  actor.update({x:2,z:3,cameraYaw:Math.PI},1/30,1.2);
+  assert.equal(actor.orientation,'back');
+  assert.ok(Math.abs(actor.anchors.body.rotation.y-Math.PI)<1e-8);
+  actor.setFlat2DMode(false);
+  actor.update({x:2,z:3},1/30,1.3);
+  assert.equal(actor.root.scale.z,1);
+  actor.dispose();
+});
+
+test('native character styles, action mapping, and semantic anchors are independently controllable',()=>{
+  const actor=createCartoonProtagonist(THREE);
+  actor.setStyle('hair','afro');
+  actor.setStyle('eyes','wide');
+  actor.setStyle('nose','broad');
+  actor.setStyle('brows','thick');
+  actor.setStyle('beard','goatee');
+  actor.setStyle('accessory','glasses');
+  actor.setAction('wrench');
+  assert.equal(actor.action,'wrench');
+  assert.equal(actor.animation,'wave');
+  assert.equal(actor.styles.hair,'afro');
+  assert.ok(actor.root.getObjectByName('hair-afro-curl-0').visible);
+  assert.ok(actor.root.getObjectByName('beard-goatee-chin').visible);
+  assert.ok(actor.root.getObjectByName('accessory-glasses-lens--1').visible);
+  assert.equal(actor.anchors.hands.length,2);
+  assert.equal(actor.anchors.feet.length,2);
+  assert.equal(actor.anchors.objects.rightHand,actor.anchors.hands[1]);
+  assert.throws(()=>actor.setStyle('hair','invalid'),RangeError);
+  assert.throws(()=>actor.setAction('not-an-action'),RangeError);
+  actor.dispose();
+});
+
+test('version-one art data without modular styles remains importable',()=>{
+  const actor=createCartoonProtagonist(THREE);
+  const older=actor.exportArtData();
+  delete older.styles;
+  actor.setStyle('hair','long');
+  actor.importArtData(older);
+  assert.deepEqual(actor.styles,{
+    hair:'short',eyes:'round',nose:'small',brows:'natural',
+    beard:'none',accessory:'none'
+  });
   actor.dispose();
 });

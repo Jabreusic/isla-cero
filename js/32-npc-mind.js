@@ -302,7 +302,9 @@ var NPC_MIND={
         x:fixture?fixture.x:counter?counter.x:building.x,
         z:fixture?fixture.z:building.z+building.d/2+1.6,
         placeId:place.id,placeName:place.n,shopId:place.shopId||'',cost:place.cost||0,
-        building,fixture,counterName:counter&&counter.n||'',counterId:counter&&counter.k||''
+        building,fixture,counterName:counter&&counter.n||'',counterId:counter&&counter.k||'',
+        address:typeof WSD!=='undefined'&&typeof WSD.assignAddress==='function'
+          ?(WSD.getAddress(building.wsdId||'')||WSD.assignAddress(building.wsdId||`bld_${place.id}`).address||null):null
       };
     }).filter(Boolean);
     if(category==='ocio'&&typeof ST!=='undefined'&&Array.isArray(ST)){

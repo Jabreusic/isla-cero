@@ -37,8 +37,14 @@ Juego de simulación y supervivencia urbana en navegador ambientado en **Barrio 
 - En tiendas, inventario, teléfono y diálogos: cruceta o stick izquierdo para elegir, `A` para confirmar y `B` para volver. `LB` / `RB` cambia de sección en tiendas e inventario.
 
 ### Móvil / táctil
-- **A pie**: joystick izquierdo para moverte, **Correr** para acelerar, botón amarillo (**Acción**) para interactuar o subir a vehículos, **☰** para abrir estado y noticias.
+- **A pie**: joystick izquierdo para moverte; los gestos sobre el escenario controlan solo la cámara orbital. El selector muestra los objetivos cercanos y los botones contextuales aparecen únicamente cuando hay acciones disponibles.
 - **En vehículo**: **◀ / ▶** dirección, **Acelerar**, **Frenar**, **🔑** encender/apagar motor, **▲ / ▼** subir/bajar marcha, **Bajar** para desmontar.
+
+### Interacciones contextuales
+- En PC, `E` ejecuta la acción principal, `F` la secundaria cuando existe y no está activo el combate, y `Tab` alterna objetivos cercanos. Durante el combate, sus controles conservan prioridad.
+- El objetivo se elige por distancia, orientación del personaje, prioridad, disponibilidad, línea de visión y planta; la rotación de cámara no cambia su orientación. Puertas y vehículos usan puntos de acceso propios.
+- Los sistemas pueden registrar entidades con `id`, `position` o `interactionPoint`, `radius`, `actions.primary` / `actions.secondary`, condiciones, estado, prioridad, animación y `floorId`, `interiorId` y `territoryId`. `window.ISLA_CONTEXTUAL_INTERACTIONS` ofrece `register`, `unregister`, `replaceSource`, `cycle` y `execute`; las acciones existentes siguen delegándose en sus despachadores.
+- Pruebas automatizadas del registro: `node --test tests/contextual-interactions.test.mjs`.
 
 ### Teclado (escritorio)
 - `W A S D` o flechas: moverte / conducir.

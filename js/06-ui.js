@@ -1126,7 +1126,7 @@ function appInternet(sec){if(S.phone.bat<=0){phoneDeadScreen();return}
   show({n:'Internet',phone:1,o:()=>[]},titles[tab],nav+content)
 }
 function gfxDlg(fromStart,returnToSettings){
-  const g=typeof getGfxCfg==='function'?getGfxCfg():{quality:'media',display:'auto',fpsCap:0,lowFx:false,crowd:'normal'};
+  const g=typeof getGfxCfg==='function'?getGfxCfg():{quality:'media',display:'auto',fpsCap:0,lowFx:false,crowd:'normal',characterRenderer:'canvas'};
   const perf=typeof getPerfProfile==='function'?getPerfProfile(g):{fpsCap:0,lowFx:!!g.lowFx,crowd:g.crowd||'normal',ultraLow:g.quality==='ultrabaja'};
   const saveG=ng=>{try{localStorage.setItem('islacero_gfx',JSON.stringify(ng))}catch(e){}if(typeof rs==='function')rs();if(typeof syncPerfRuntime==='function')syncPerfRuntime()};
   const qList=['ultrabaja','baja','media','alta','ultra'];
@@ -1134,6 +1134,10 @@ function gfxDlg(fromStart,returnToSettings){
   const dList=['auto','pc','movil'],dLb={auto:'Automático',pc:'PC / Monitor (Oculta joystick táctil)',movil:'Móvil / Tablet (Controles táctiles)'};
   const fpsList=[0,30,24],fpsLb={0:'Automático (hasta 60)',30:'30 FPS (Ahorro)',24:'24 FPS (Celular Viejo)'};
   const crList=['minima','reducida','normal'],crLb={minima:'Mínima (Más fluido)',reducida:'Reducida',normal:'Normal'};
+  const globalCharacterRenderer=window.ISLA_GLOBAL_CHARACTER_RENDERER;
+  const characterRendererEnabled=!!(globalCharacterRenderer&&globalCharacterRenderer.enabled);
+  const characterRendererLabel=characterRendererEnabled?'Three.js global (experimental)':'Canvas clásico';
+  const characterStats=characterRendererEnabled?globalCharacterRenderer.getStats():null;
   const isFs=typeof isFullscreenActive==='function'?isFullscreenActive():!!(typeof document!=='undefined'&&(document.fullscreenElement||document.webkitFullscreenElement));
   const autoFs=g.autoFullscreen!==false;
   const isPwaStandalone=!!(typeof window!=='undefined'&&((window.matchMedia&&(window.matchMedia('(display-mode: fullscreen)').matches||window.matchMedia('(display-mode: standalone)').matches))||window.navigator&&window.navigator.standalone));
@@ -1144,6 +1148,8 @@ function gfxDlg(fromStart,returnToSettings){
     +`<div class="kvi"><small>Límite FPS</small><strong>${esc(fpsLb[Number(g.fpsCap)||0]||`${perf.fpsCap} FPS`)}</strong></div>`
     +`<div class="kvi"><small>Efectos Visuales</small><strong>${perf.lowFx?'⚡ Reducidos (Rápido)':'✨ Completos'}</strong></div>`
     +`<div class="kvi"><small>NPCs / Objetos</small><strong>${esc(crLb[perf.crowd]||perf.crowd)}</strong></div>`
+    +`<div class="kvi"><small>Motor de personajes 2D</small><strong>${esc(characterRendererLabel)}</strong></div>`
+    +(characterStats?`<div class="kvi"><small>NPC cargados / visibles · FPS / ms · llamadas · texturas · RGBA est.</small><strong>${characterStats.populationTotal??'—'} / ${characterStats.visibleActors} · ${characterStats.fps.toFixed(1)} / ${characterStats.frameMs.toFixed(2)} · ${characterStats.drawCalls} · ${characterStats.textureUpdates} · ${(characterStats.estimatedTextureBytes/1048576).toFixed(1)} MB</strong></div>`:'')
     +`<div class="kvi"><small>Modo Dispositivo</small><strong>${esc(dLb[g.display]||g.display)}</strong></div></div>`
     +`<div style="margin-top:6px;font-size:11.5px;color:var(--mut)">Resolución interna: <b>${SW}×${SH} px</b> · Pantalla completa: <b>${isFs?'Activa':'Ventana'}</b>${isPwaStandalone?' · <b>📲 App PWA instalada</b>':''}${perf.ultraLow?' · <b>⚡ Perfil Celular Viejo activo</b>':''}</div></div>`;
   show({n:'🖥️ Gráficos y Rendimiento',phone:fromStart?0:1,o:()=>[
@@ -1179,6 +1185,17 @@ function gfxDlg(fromStart,returnToSettings){
     [`👥 Densidad NPCs/Objetos: ${crLb[perf.crowd]||perf.crowd} (Cambiar)`,()=>{
       g.crowd=crList[(crList.indexOf(perf.crowd)+1)%crList.length];
       saveG(g);toast(`👥 Densidad de NPCs y objetos: ${crLb[g.crowd]}`);gfxDlg(fromStart,returnToSettings);return '';
+    }],
+    [`🎭 Motor de personajes: ${characterRendererLabel} (Cambiar)`,()=>{
+      const renderer=window.ISLA_GLOBAL_CHARACTER_RENDERER;
+      const next=renderer&&renderer.enabled?'canvas':'three';
+      if(next==='three'&&!renderer){toast('El motor Three.js global todavía no está disponible.');return ''}
+      try{if(renderer)renderer.setEnabled(next==='three')}
+      catch(error){console.error('Motor global de personajes:',error);toast('No se pudo activar Three.js. Se mantiene el renderizador Canvas.');return ''}
+      g.characterRenderer=next;
+      saveG(g);
+      toast(next==='three'?'🎭 Three.js global activo (experimental). Canvas sigue disponible en este ajuste.':'🎭 Renderizador Canvas clásico activado');
+      gfxDlg(fromStart,returnToSettings);return '';
     }],
     [`💻 Modo Pantalla: ${dLb[g.display]} (Cambiar)`,()=>{g.display=dList[(dList.indexOf(g.display)+1)%dList.length];saveG(g);toast(`💻 Modo: ${dLb[g.display]}`);gfxDlg(fromStart,returnToSettings);return ''}],
     [isFs?'🗗 Salir de Pantalla Completa':'⛶ Activar Pantalla Completa',()=>{if(isFs){if(typeof exitGameFullscreen==='function')exitGameFullscreen();else try{document.exitFullscreen()}catch(e){}}else{if(typeof requestGameFullscreen==='function')requestGameFullscreen();else try{if(document.documentElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen({navigationUI:'hide'})}catch(e){}}setTimeout(()=>{if(typeof rs==='function')rs();gfxDlg(fromStart,returnToSettings)},240);return ''}],
@@ -2008,59 +2025,245 @@ function emoteDlg(){
     ];
   }},body)}
 $('bA').addEventListener('click',act);$('bM').addEventListener('click',()=>{if(!cur)menu()});if($('bI'))$('bI').addEventListener('click',()=>{if(!cur)invDlg();else if(cur.invModal)closeDlg()});if($('bP'))$('bP').addEventListener('click',()=>{if(cur&&cur.selfActionMenu){closeDlg();return}if(!cur&&!riding)emoteDlg()});if($('bDriveMode'))$('bDriveMode').addEventListener('click',()=>{if(riding&&typeof toggleDriveMode==='function')toggleDriveMode()});
-if($('cv'))$('cv').addEventListener('click',e=>{
-  if(cur&&$('pie')&&!$('pie').hidden){closeDlg();return}
-  if(cur||riding||typeof PJ!=='function'||!SW||!SH)return;
-  const r=$('cv').getBoundingClientRect();
-  const cx=(e.clientX-r.left)/Math.max(1,r.width)*SW,cy=(e.clientY-r.top)/Math.max(1,r.height)*SH;
-  let pick=null,bestD=54;
-  const tryPick=(o,x,z,yOff,maxDist)=>{
-    if(Math.hypot(x-pl.x,z-pl.z)>maxDist||buildingOccludesSegment(pl.x,pl.z,x,z)||(inBld&&o.ubox))return;
-    const pt=PJ(x,yOff,z);if(!pt)return;
-    const sd=Math.hypot(pt[0]-cx,pt[1]-cy);
-    if(sd<bestD){bestD=sd;pick=o}
-  };
-  if(upFloor){
-    upFloor.npcs.forEach(n=>tryPick(n,n.x,n.z,1.1,5.5));
-    upFloor.st.concat(typeof HOME!=='undefined'?HOME.floorObjects(upFloor.id):[]).forEach(s=>{if(s.o)tryPick(s,s.x,s.z,.8,4.8)});
-  }else{
-    NP.forEach(n=>{if(n.vis)tryPick(n,n.px,n.pz,1.1,6.0)});
-    AM.forEach(a=>{if(a.vis)tryPick(a,a.x,a.z,1.1,5.5)});
-    ST.forEach(s=>{if(s.outdoor||(s.b&&s.b.open>=.2))tryPick(s,s.x,s.z,.8,5.0)});
-    UBOX.forEach(u=>tryPick(u,u.x,u.z,1.0,4.5));
-    VH.forEach(v=>vehicleSections(v).forEach(zone=>tryPick({vehicleRef:v,vehiclePart:zone.id,n:v.n},zone.x,zone.z,zone.y,Math.max(5,(v.len||4)*.6+1))));
-    TR.forEach(v=>{if(v.st==='parked')vehicleSections(v).forEach(zone=>tryPick({parkedTr:v,vehiclePart:zone.id,n:v.t==='moto'?'🏍️ Moto':v.t==='truck'?'🚚 Camión':v.t==='bus'?'🚌 Autobús':'🚗 Carro'},zone.x,zone.z,zone.y,Math.max(5,(v.len||4)*.6+1)))});
-  }
-  if(!pick&&typeof MP_LOCAL!=='undefined')pick=MP_LOCAL.pickAtScreen(cx,cy,7.0);
-  if(!pick&&typeof ANIMALIA!=='undefined')pick=ANIMALIA.pickAtScreen(cx,cy,6.0);
-  if(pick){tgt=pick;act()}
-});
 [['cqcJ','jab'],['cqcH','heavy'],['cqcB','block'],['cqcD','dodge']].forEach(([id,mv])=>{const el=$(id);if(el)el.addEventListener('click',()=>{toast(cqcAction(mv))})});
 if($('cqcAim'))$('cqcAim').addEventListener('click',()=>{if(typeof COMBAT!=='undefined')toast(COMBAT.toggleAim().msg||'')});
 if($('cqcFire'))$('cqcFire').addEventListener('click',()=>{if(typeof COMBAT!=='undefined')toast(COMBAT.fire().msg||'')});
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();K[k]=1;if(k==='f4'){e.preventDefault();if(typeof toggleWorld3D==='function'){const on=toggleWorld3D();toast(on?'🧱 Mundo 3D por coordenadas activado · Mode 7 desactivado':'🌍 Terreno Mode 7 restaurado')}return}if(k==='f3'){e.preventDefault();if(typeof WSD!=='undefined'&&WSD.GRID){const on=WSD.GRID.toggleDebug();toast(on?'📐 Celdas 4×4 activadas (16 subceldas)':'📐 Cuadrícula desactivada')}return}if(k==='f9'){e.preventDefault();if(typeof CARIB!=='undefined'&&CARIB.SANDBOX)CARIB.SANDBOX.active?CARIB.SANDBOX.openTools():CARIB.SANDBOX.openPrompt();return}if(k==='alt'){if(typeof PHYS!=='undefined')PHYS.wakeHud(5.5)}if(k==='escape'&&typeof PHYS!=='undefined'&&PHYS.decorMode&&PHYS.decorMode.active){PHYS.cancelDecorPlace();return}if(k==='r'&&typeof PHYS!=='undefined'&&PHYS.decorMode&&PHYS.decorMode.active){PHYS.rotateDecor();return}if(k==='escape'&&cur&&!(cur.lock&&cur.lock())){closeDlg();return}if(k==='i'&&(!cur||cur.invModal)){if(typeof PHYS!=='undefined')PHYS.wakeHud(5.5);cur?closeDlg():invDlg();return}if(k==='m'&&(!cur||cur.phone)){cur?closeDlg():menu();return}if(cur&&$('pie')&&!$('pie').hidden&&k>='1'&&k<='6'){const btns=$('pieRing')&&$('pieRing').querySelectorAll?$('pieRing').querySelectorAll('button'):[];const bt=btns[Number(k)-1];if(bt){e.preventDefault();bt.click();return}}if(cur&&$('dlg')&&$('dlg').classList&&$('dlg').classList.contains&&$('dlg').classList.contains('live-dock')&&k>='1'&&k<='6'){const btns=$('do')&&$('do').querySelectorAll?$('do').querySelectorAll('button'):[];const bt=btns[Number(k)-1];if(bt){e.preventDefault();bt.click();return}}if(k==='x'&&(!cur||cur.selfActionMenu)&&!riding){cur&&cur.selfActionMenu?closeDlg():emoteDlg();return}if(k==='e'||k==='enter'){if(typeof PHYS!=='undefined'&&PHYS.decorMode&&PHYS.decorMode.active){toast(PHYS.confirmDecorPlace().msg);return}act()}if(!cur&&!riding&&!upFloor&&typeof COMBAT!=='undefined'){if(k==='f'){toast(COMBAT.attack('light').msg)}else if(k==='g'){toast(COMBAT.attack('heavy').msg)}else if(k==='q'){toast(COMBAT.attack('shove').msg)}else if(k==='v'){toast(COMBAT.block().msg)}else if(k==='c'){toast(COMBAT.dodge().msg)}else if(k==='tab'){e.preventDefault();const t=COMBAT.lockTarget(true);toast(t?`🎯 Objetivo fijado: ${t.n}`:'Sin objetivos cercanos.')}else if(k==='t'){const r=COMBAT.toggleAim();if(r.msg)toast(r.msg)}else if(k===' '&&COMBAT.equippedWeapon()){e.preventDefault();toast(COMBAT.fire().msg)}else if(k==='r'&&COMBAT.equippedWeapon()){toast(COMBAT.reloadWeapon().msg)}else if(k==='h'&&COMBAT.equippedWeapon()){toast(COMBAT.toggleHolster().msg)}}if(riding){if(k===' ')e.preventDefault();if(k==='v'&&typeof cycleDriveMode==='function')cycleDriveMode();else if(k==='v'&&typeof toggleDriveMode==='function')toggleDriveMode();if(k==='k')toggleEng();if(k==='r')shift(1);if(k==='q')shift(-1);if(k==='h')honkHorn()}});addEventListener('keyup',e=>{K[e.key.toLowerCase()]=0});
-function near(){let best=null,bd=1e9;
-const canReach=(x,z)=>!buildingOccludesSegment(pl.x,pl.z,x,z);
-if(upFloor){
-  for(const s of upFloor.st.concat(typeof HOME!=='undefined'?HOME.floorObjects(upFloor.id):[])){if(!s.o)continue;const dx=Math.max(Math.abs(pl.x-s.x)-s.w/2,0),dz=Math.max(Math.abs(pl.z-s.z)-s.d/2,0),d=Math.hypot(dx,dz);if(d<1.65&&d<bd){bd=d;best=s}}
-  for(const n of (Array.isArray(upFloor.npcs)?upFloor.npcs:[])){const d=Math.hypot(n.x-pl.x,n.z-pl.z);if(d<2.1&&d<bd){bd=d;best=n}}
-  if(!best&&typeof MP_LOCAL!=='undefined'){const mp=MP_LOCAL.nearPlayer();if(mp)return mp}
-  if(!best&&typeof ANIMALIA!=='undefined'){const an=ANIMALIA.nearAnimal();if(an)return an}
-  return best
+function near(){
+  const selected=window.ISLA_CONTEXTUAL_INTERACTIONS&&window.ISLA_CONTEXTUAL_INTERACTIONS.selected;
+  return selected?selected.entity.target:null;
 }
-for(const s of ST){if(!canReach(s.x,s.z)||!s.outdoor&&(!s.b||s.b.open<.2))continue;const dx=Math.max(Math.abs(pl.x-s.x)-s.w/2,0),dz=Math.max(Math.abs(pl.z-s.z)-s.d/2,0),d=Math.hypot(dx,dz);if(d<(s.outdoor?2.1:1.6)&&d<bd){bd=d;best=s}}
-for(const u of UBOX){if(inBld||!canReach(u.x,u.z))continue;const d=Math.hypot(u.x-pl.x,u.z-pl.z);if(d<1.75&&d<bd){bd=d;best=u}}
-for(const n of NP){if(!n.vis||!canReach(n.px,n.pz))continue;const ib=bldAt(n.px,n.pz);if(ib&&ib.open<.2)continue;const d=Math.hypot(n.px-pl.x,n.pz-pl.z);if(d<2.4&&d<bd){bd=d;best=n}}
-for(const a of AM){if(!a.vis||!canReach(a.x,a.z))continue;const ib=bldAt(a.x,a.z);if(ib&&ib.open<.2)continue;const d=Math.hypot(a.x-pl.x,a.z-pl.z);if(d<2.2&&d<bd){bd=d;best=a}}
-for(const q of PD){if(!q.o||!canReach(q.x,q.z))continue;const d=Math.hypot(q.x-pl.x,q.z-pl.z);if(d<2.4&&d<bd){bd=d;best=q}}
-if(best)return best;
-if(typeof MP_LOCAL!=='undefined'){const mp=MP_LOCAL.nearPlayer();if(mp)return mp}
-if(typeof ANIMALIA!=='undefined'){const an=ANIMALIA.nearAnimal();if(an)return an}
-if(typeof CARIB!=='undefined'){const ce=CARIB.nearExtra();if(ce)return ce}
-for(const v of VH){if(!canReach(v.x,v.z))continue;const zx=v.ax==='z',L=v.len||(v.t==='moto'?2.2:3.8),W=v.wd||(v.t==='moto'?1:1.7),hx=(zx?W:L)/2,hz=(zx?L:W)/2,x=clamp(pl.x,v.x-hx,v.x+hx),z=clamp(pl.z,v.z-hz,v.z+hz),d=Math.hypot(x-pl.x,z-pl.z);if(d<2.4&&d<bd){bd=d;best={vehicleRef:v,vehiclePart:vehicleSectionAt(v,x,z),n:v.n}}}
-for(const v of TR){if(v.st!=='parked'||!canReach(v.x,v.z))continue;const zx=v.ax==='z',L=v.len||(v.t==='moto'?2.2:v.t==='truck'?6:v.t==='bus'?7:3.8),W=v.wd||(v.t==='moto'?1:v.t==='truck'?2.1:v.t==='bus'?2.3:1.7),hx=(zx?W:L)/2,hz=(zx?L:W)/2,x=clamp(pl.x,v.x-hx,v.x+hx),z=clamp(pl.z,v.z-hz,v.z+hz),d=Math.hypot(x-pl.x,z-pl.z);if(d<2.8&&d<bd){bd=d;best={parkedTr:v,vehiclePart:vehicleSectionAt(v,x,z),n:v.t==='moto'?'🏍️ Moto estacionada':v.t==='truck'?'🚚 Camión estacionado':v.t==='bus'?'🚌 Autobús estacionado':'🚗 Carro estacionado'}}}
-if(best)return best;
-for(const b of B){if(b.int&&bldClosed(b)){const side=b.int.entrySide||'north',x=b.x+(side==='east'?b.w/2+.5:side==='west'?-b.w/2-.5:0),z=b.z+(side==='north'?b.d/2+.5:side==='south'?-b.d/2-.5:0);if(Math.hypot(pl.x-x,pl.z-z)<2.3)return{closedBld:b,n:`🔒 ${b.n} (Cerrado)`}}if(!b.o)continue;const dx=Math.max(Math.abs(pl.x-b.x)-b.w/2,0),dz=Math.max(Math.abs(pl.z-b.z)-b.d/2,0);if(Math.hypot(dx,dz)<2.2)return b}return null}
+const contextualIdentity=new WeakMap(),contextualVehicleTargets=new WeakMap(),contextualDoorTargets=new WeakMap();
+let contextualIdentityNext=0;
+function contextualId(object,kind){
+  if(!object||typeof object!=='object')return`${kind}:${String(object)}`;
+  const identity=object._animalia||object._mpRemote||object;
+  if(identity.id!==undefined&&identity.id!==null)return`${kind}:${String(identity.id)}`;
+  let id=contextualIdentity.get(identity);
+  if(!id){id=++contextualIdentityNext;contextualIdentity.set(identity,id)}
+  return`${kind}:${id}`;
+}
+function contextualVehicleTarget(vehicle,part,parked){
+  let parts=contextualVehicleTargets.get(vehicle);
+  if(!parts){parts=new Map();contextualVehicleTargets.set(vehicle,parts)}
+  const key=`${parked?'parked':'moving'}:${part}`;
+  let target=parts.get(key);
+  if(!target){target={};parts.set(key,target)}
+  Object.assign(target,parked?{parkedTr:vehicle,vehiclePart:part,
+    n:vehicle.t==='moto'?'🏍️ Moto estacionada':vehicle.t==='truck'?'🚚 Camión estacionado':
+      vehicle.t==='bus'?'🚌 Autobús estacionado':'🚗 Carro estacionado'}
+    :{vehicleRef:vehicle,vehiclePart:part,n:vehicle.n});
+  return target;
+}
+function contextualWorldTargets(){
+  if(cur)return[];
+  const result=[],floorId=upFloor&&upFloor.id||inBld&&inBld.int&&inBld.int.id||'exterior';
+  const interiorId=upFloor&&upFloor.id||inBld&&inBld.int&&inBld.int.id||'';
+  const addNearbyPlayers=()=>{
+    if(typeof MP_LOCAL==='undefined')return;
+    const player=MP_LOCAL.nearPlayer();
+    if(player)add(player,'player',player.x,player.z,{radius:2.2});
+  };
+  const addNearbyAnimals=()=>{
+    if(typeof ANIMALIA==='undefined')return;
+    const animal=ANIMALIA.nearAnimal();
+    if(animal)add(animal,'animal',animal.x,animal.z,{radius:2.1});
+  };
+  const add=(target,kind,x,z,options={})=>{
+    if(!target||!Number.isFinite(Number(x))||!Number.isFinite(Number(z)))return;
+    const point=options.point||target.interactionPoint||target.accessPoint||{x:Number(x),y:options.y||.8,z:Number(z)};
+    const deepConversationAvailable=(kind==='npc'||kind==='resident')
+      &&typeof LIFE!=='undefined'&&typeof LIFE.conversationAvailability==='function'
+      &&typeof LIFE.openDeepConversation==='function';
+    const secondary=target.contextualActions&&target.contextualActions.secondary
+      ||target.contextualSecondaryAction||target.secondaryAction
+      ||(deepConversationAvailable?{
+        label:'Conversación profunda',buttonLabel:'Conversar',
+        available:()=>LIFE.conversationAvailability(target).ok,
+        run:()=>{LIFE.openDeepConversation(target);return true}
+      }:null);
+    const secondaryAction=typeof secondary==='function'
+      ?{label:target.secondaryActionLabel||'Más acciones',run:()=>secondary(target)}
+      :secondary;
+    const targetFloor=options.floorId!==undefined?options.floorId:
+      target.floorId!==undefined?target.floorId:floorId;
+    const targetInterior=options.interiorId!==undefined?options.interiorId:
+      target.interiorId!==undefined?target.interiorId:interiorId;
+    result.push({
+      id:options.id||contextualId(target,kind),name:options.name||target.n||target.name||kind,
+      target,position:{x:Number(x),y:Number(point.y)||.8,z:Number(z)},interactionPoint:point,
+      radius:options.radius===undefined?1.8:options.radius,priority:options.priority||0,floorId:targetFloor,
+      interiorId:targetInterior,
+      territoryId:typeof WSD!=='undefined'&&typeof WSD.districtForPoint==='function'
+        ?WSD.districtForPoint(Number(x),Number(z)):undefined,
+      revalidate:context=>{
+        const current=contextualWorldTargets().find(candidate=>candidate.id===options.id||candidate.id===contextualId(target,kind));
+        return current||null;
+      },
+      state:target.state,available:target.available,condition:target.interactionCondition,
+      animation:target.interactionAnimation||target.animation,
+      visible:()=>target.vis!==false&&target.visible!==false&&!target.gone,
+      actions:{
+        primary:{label:target.contextualActionLabel||target.primaryActionLabel
+          ||(kind==='npc'||kind==='resident'?'Hablar':kind==='vehicle'||kind==='parked-vehicle'
+            ?'Revisar':kind==='furniture'||kind==='object'?'Usar':
+              kind==='establishment'?'Comerciar':kind==='building'?'Entrar':'Interactuar'),
+          available:()=>!cur,
+          run:()=>{tgt=target;act();return true}},
+        ...(secondaryAction?{secondary:secondaryAction}:{})
+      }
+    });
+  };
+  const addFurniture=(object,kind)=>{
+    const x=Number(object.x),z=Number(object.z);
+    if(!Number.isFinite(x)||!Number.isFinite(z))return;
+    const w=Math.max(.2,Number(object.w)||.8),d=Math.max(.2,Number(object.d)||.8);
+    const access=object.interactBox||object.accessBox;
+    const accessValid=access&&[access.x0,access.x1,access.z0,access.z1].every(Number.isFinite);
+    const authoredPoint=object.interactionPoint||object.accessPoint;
+    const point=authoredPoint&&Number.isFinite(authoredPoint.x)
+      &&Number.isFinite(authoredPoint.z)
+      ?{x:authoredPoint.x,y:Number.isFinite(authoredPoint.y)?authoredPoint.y:.7,z:authoredPoint.z}
+      :accessValid
+        ?{x:clamp(pl.x,Math.min(access.x0,access.x1),Math.max(access.x0,access.x1)),
+          y:.7,z:clamp(pl.z,Math.min(access.z0,access.z1),Math.max(access.z0,access.z1))}
+        :{x:clamp(pl.x,x-w/2,x+w/2),y:.7,z:clamp(pl.z,z-d/2,z+d/2)};
+    add(object,kind,x,z,{point,radius:accessValid?Math.max(.45,Number(object.interactDist)||.6)+.18
+      :1.35,
+      priority:object.outdoor ? .05 : 0});
+  };
+  if(upFloor){
+    const furniture=(upFloor.st||[]).concat(typeof HOME!=='undefined'?HOME.floorObjects(upFloor.id):[]);
+    furniture.forEach(item=>{if(item&&item.o)addFurniture(item,'furniture')});
+    (Array.isArray(upFloor.npcs)?upFloor.npcs:[]).forEach(npc=>
+      add(npc,'npc',Number(npc.px!==undefined?npc.px:npc.x),Number(npc.pz!==undefined?npc.pz:npc.z),
+        {radius:2.1,priority:.1}));
+    addNearbyPlayers();
+    addNearbyAnimals();
+    return result;
+  }
+  if(inBld&&inBld.int){
+    (inBld.int.st||[]).forEach(item=>{if(item&&item.o)addFurniture(item,'furniture')});
+    (Array.isArray(inBld.int.npcs)?inBld.int.npcs:[]).forEach(npc=>
+      add(npc,'npc',Number(npc.px!==undefined?npc.px:npc.x),
+        Number(npc.pz!==undefined?npc.pz:npc.z),{radius:2.1,priority:.1}));
+    addNearbyPlayers();
+    addNearbyAnimals();
+    return result;
+  }
+  for(const shop of typeof ST!=='undefined'?ST:[]){
+    if(!(shop.outdoor||shop.b&&shop.b.open>=.2))continue;
+    const point={x:clamp(pl.x,shop.x-(shop.w||.8)/2,shop.x+(shop.w||.8)/2),y:.8,
+      z:clamp(pl.z,shop.z-(shop.d||.8)/2,shop.z+(shop.d||.8)/2)};
+    add(shop,'establishment',shop.x,shop.z,{point,radius:shop.outdoor?2.1:1.6,priority:.15});
+  }
+  for(const fixture of typeof UBOX!=='undefined'?UBOX:[]){
+    if(inBld||buildingOccludesSegment(pl.x,pl.z,fixture.x,fixture.z))continue;
+    add(fixture,'infrastructure',fixture.x,fixture.z,{radius:1.75,priority:.05});
+  }
+  for(const npc of typeof NP!=='undefined'?NP:[]){
+    if(!npc.vis||buildingOccludesSegment(pl.x,pl.z,npc.px,npc.pz))continue;
+    const building=bldAt(npc.px,npc.pz);
+    if(building&&building.open<.2)continue;
+    add(npc,'npc',npc.px,npc.pz,{radius:2.4,priority:.1});
+  }
+  for(const resident of typeof AM!=='undefined'?AM:[]){
+    if(!resident.vis||buildingOccludesSegment(pl.x,pl.z,resident.x,resident.z))continue;
+    const building=bldAt(resident.x,resident.z);
+    if(building&&building.open<.2)continue;
+    add(resident,'resident',resident.x,resident.z,{radius:2.2,priority:.05});
+  }
+  for(const object of typeof PD!=='undefined'?PD:[]){
+    if(object.o&& !buildingOccludesSegment(pl.x,pl.z,object.x,object.z))
+      addFurniture(object,'object');
+  }
+  addNearbyPlayers();
+  addNearbyAnimals();
+  if(typeof CARIB!=='undefined'){const extra=CARIB.nearExtra();if(extra)add(extra,'world-action',extra.x,extra.z,{radius:2.4})}
+  const addVehicles=(vehicles,parked)=>{
+    for(const vehicle of vehicles||[]){
+      if(parked?vehicle.st!=='parked':vehicle===riding)continue;
+      for(const zone of vehicleSections(vehicle)){
+        const target=contextualVehicleTarget(vehicle,zone.id,parked);
+        const position={x:zone.x,y:zone.y||.7,z:zone.z};
+        add(target,parked?'parked-vehicle':'vehicle',zone.x,zone.z,{
+          id:`vehicle:${contextualId(vehicle,'source')}:${parked?'parked':'moving'}:${zone.id}`,
+          name:`${target.n||'Vehículo'} · ${zone.label||zone.id}`,point:position,
+          radius:1.65,priority:.05
+        });
+      }
+    }
+  };
+  addVehicles(typeof VH!=='undefined'?VH:[],false);
+  addVehicles(typeof TR!=='undefined'?TR:[],true);
+  for(const building of typeof B!=='undefined'?B:[]){
+    if(building.int){
+      const side=building.int.entrySide||'north';
+      const x=building.x+(side==='east'?building.w/2+.52:side==='west'?-building.w/2-.52:0);
+      const z=building.z+(side==='north'?building.d/2+.52:side==='south'?-building.d/2-.52:0);
+      if(bldClosed(building)){
+        const doorKey=`door:${contextualId(building,'building')}`;
+        let wrapper=contextualDoorTargets.get(building);
+        if(!wrapper){wrapper={closedBld:building,n:`🔒 ${building.n} (Cerrado)`};contextualDoorTargets.set(building,wrapper)}
+        add(wrapper,'door',x,z,{id:doorKey,name:wrapper.n,radius:2.3,priority:.12,
+          point:{x,y:.8,z},interiorId:''});
+      }else if(building.o){
+        add(building,'building',x,z,{point:{x,y:.8,z},radius:2.2,priority:.05,
+          interiorId:''});
+      }
+    }else if(building.o){
+      const point={x:clamp(pl.x,building.x-building.w/2,building.x+building.w/2),
+        y:.8,z:clamp(pl.z,building.z-building.d/2,building.z+building.d/2)};
+      add(building,'building',building.x,building.z,{point,radius:2.2,priority:-.1,interiorId:''});
+    }
+  }
+  const special=typeof CARIB!=='undefined'&&CARIB.SANDBOX&&CARIB.SANDBOX.active
+    ||typeof PHYS!=='undefined'&&PHYS.decorMode&&PHYS.decorMode.active
+    ||typeof CARIB!=='undefined'&&CARIB.isRidingTransit()
+    ||typeof MP_LOCAL!=='undefined'&&MP_LOCAL.isPassenger()
+    ||!!riding;
+  if(special){
+    const playerTarget={n:riding?'Bajar del vehículo':'Acción disponible'};
+    add(playerTarget,'player-action',pl.x,pl.z,{id:'player:context-action',
+      name:playerTarget.n,radius:2,priority:100,point:{x:pl.x,y:.6,z:pl.z}});
+  }
+  return result;
+}
+function contextualPlayerState(){
+  const heading=pl.fm==='b'?Math.PI:pl.fm==='s'?(pl.fx<0?-Math.PI/2:Math.PI/2):0;
+  const modalOpen=!!(cur||document.body.classList.contains('dlg-open')
+    ||document.body.classList.contains('deep-conversation'));
+  return{player:{x:pl.x,y:0,z:pl.z,heading},queryRadius:7,
+    interactionEnabled:!modalOpen,
+    floorId:upFloor&&upFloor.id||inBld&&inBld.int&&inBld.int.id||'exterior',
+    interiorId:upFloor&&upFloor.id||inBld&&inBld.int&&inBld.int.id||'',
+    territoryId:typeof WSD!=='undefined'&&typeof WSD.districtForPoint==='function'
+      ?WSD.districtForPoint(pl.x,pl.z):undefined};
+}
+window.ISLA_LEGACY_INTERACTION={getCandidates:contextualWorldTargets,
+  getContext:contextualPlayerState,
+  isBlocked:(player,point)=>{
+    if(upFloor){
+      for(const wall of upFloor.walls||[]){
+        const x0=Array.isArray(wall)?Math.min(wall[0],wall[2]):Math.min(wall.x0,wall.x1);
+        const z0=Array.isArray(wall)?Math.min(wall[1],wall[3]):Math.min(wall.z0,wall.z1);
+        const x1=Array.isArray(wall)?Math.max(wall[0],wall[2]):Math.max(wall.x0,wall.x1);
+        const z1=Array.isArray(wall)?Math.max(wall[1],wall[3]):Math.max(wall.z0,wall.z1);
+        const dx=point.x-player.x,dz=point.z-player.z;
+        let enter=0,exit=1;
+        for(const [origin,delta,min,max] of [[player.x,dx,x0,x1],[player.z,dz,z0,z1]]){
+          if(Math.abs(delta)<1e-8){if(origin<min||origin>max){enter=2;break}}
+          else{
+            const a=(min-origin)/delta,b=(max-origin)/delta;
+            enter=Math.max(enter,Math.min(a,b));exit=Math.min(exit,Math.max(a,b));
+          }
+        }
+        if(enter<=exit&&exit>=.025&&enter<=.975)return true;
+      }
+      return false;
+    }
+    return buildingOccludesSegment(player.x,player.z,point.x,point.z);
+  }};
 const DOOR_OCC={},NAV_LOG=[];
 function navPoints(b){if(!b||!b.int)return null;const side=b.int.entrySide||'north',x0=b.x-b.w/2,x1=b.x+b.w/2,z0=b.z-b.d/2,z1=b.z+b.d/2;
   if(side==='south')return{approach:[b.x,z0-2.35],entry:[b.x,z0-.52],interior:[b.x,z0+1.15],exit:[b.x,z0-.58],street:[b.x,z0-2.25]};

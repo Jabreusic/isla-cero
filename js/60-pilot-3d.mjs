@@ -38,13 +38,20 @@ import {
 } from './60-pilot-3d-interior.mjs?v=8';
 import {createAmbientDetails} from './60-pilot-3d-details.mjs?v=2';
 import {
+  characterRepaintInterval,
+  interpolateCharacterPosition,
+  shouldRepaintCharacter
+} from './60-pilot-3d-character-visuals.mjs?v=1';
+import {activeSpeech,wrapSpeechLines} from './60-pilot-3d-dialogue.mjs?v=1';
+import {
   createCartoonProtagonist,
   createProtagonistLab
-} from './61-pilot-protagonist.mjs?v=3';
+} from './61-pilot-protagonist.mjs?v=4';
 import {createProtagonistStudio} from './61-pilot-protagonist-studio.mjs?v=3';
 
 const source=window.ISLA_PILOT_SOURCE;
 if(!source)throw new Error('Falta el puente territorial del piloto 3D.');
+const CHARACTER_VISUAL_INTERVAL=1000/60;
 const debugUiKey='islacero_3d_debug_ui';
 let savedDebugUi={};
 try{savedDebugUi=JSON.parse(localStorage.getItem(debugUiKey)||'{}')||{}}catch{}
@@ -106,11 +113,11 @@ document.body.appendChild(exploreHud);
 const state={active:false,legacyInterior:false,top:false,orbitCamera:false,orbitFromTop:false,smartLock:true,
   cameraPresetIndex:1,cameraBlocked:false,renderer:null,scene:null,camera:null,world:null,
   worldHorizon:null,
-  buildingGroups:new Map(),objectGroups:new Map(),vehicleGroups:new Map(),characterCards:new Map(),animalCards:new Map(),poopObjects:new Map(),lastSync:0,lastRender:0,
+  buildingGroups:new Map(),objectGroups:new Map(),vehicleGroups:new Map(),characterCards:new Map(),animalCards:new Map(),dialogueCards:new Map(),dialogueCardPool:[],characterCardPool:[],poopObjects:new Map(),lastSync:0,lastRender:0,lastCharacterUpdate:0,lastDaylight:1,lastFpsConfigCheck:-Infinity,targetFps:60,renderInterval:1000/60,
   buildingColliders:[],interiorWallColliders:[],
   interiorWallGroups:new Map(),interiorWallMaterials:new Map(),
   playerCard:null,protagonist3d:null,protagonistLab:null,protagonistStudio:null,
-  protagonist3dEnabled:false,
+  protagonist3dEnabled:false,protagonistFlat2d:false,
   debugUi:{cameraControls:!!savedDebugUi.cameraControls,
     lookStick:!!savedDebugUi.lookStick,protagonistLab:!!savedDebugUi.protagonistLab},
   protagonistAnimationOverride:null,protagonistLightingOverride:'live',
@@ -122,7 +129,7 @@ const state={active:false,legacyInterior:false,top:false,orbitCamera:false,orbit
   roomGroundY:0,visibleInteriorId:'',visibleInteriorBuilding:null,facadeCutawayGroup:null,
   uboxLights:[],parkLights:[],stationLights:[],localLights:[],fillLight:null,skyDome:null,backdrop:null,
   buildingWindowMesh:null,litBuildingWindowMesh:null,buildingWindowSources:[],buildingWindowSignature:'',
-  windowCutawayBuildingId:''};
+  windowCutawayBuildingId:'',contextualIndicator:null};
 window.ISLA_PILOT_3D=state;
 
 const cameraStick=document.createElement('div');
@@ -864,13 +871,13 @@ function refreshGroundTexture(force=false){
 }
 function makeGroundDetailTexture(){
   const canvas=document.createElement('canvas');
-  canvas.width=canvas.height=128;
+  canvas.width=canvas.height=256;
   const context=canvas.getContext('2d');
-  const image=context.createImageData(128,128);
+  const image=context.createImageData(256,256);
   let seed=137;
   for(let i=0;i<image.data.length;i+=4){
     seed=(Math.imul(seed,1664525)+1013904223)>>>0;
-    const grain=92+(seed>>>24)*.28;
+    const grain=88+(seed>>>24)*.34;
     image.data[i]=image.data[i+1]=image.data[i+2]=grain;
     image.data[i+3]=255;
   }
@@ -884,7 +891,9 @@ function makeGroundDetailTexture(){
 }
 function addGroundSurface(){
   const b=state.world.bounds;
-  const width=b.x1-b.x0,depth=b.z1-b.z0,maxTextureSize=1024;
+  const width=b.x1-b.x0,depth=b.z1-b.z0;
+  const deviceTextureLimit=state.renderer.capabilities.getMaxTextureSize?.()||2048;
+  const maxTextureSize=Math.max(1024,Math.min(4096,deviceTextureLimit));
   const aspect=width/depth;
   state.groundCanvas=document.createElement('canvas');
   state.groundCanvas.width=Math.max(1,Math.round(maxTextureSize*Math.min(1,aspect)));
@@ -895,7 +904,7 @@ function addGroundSurface(){
   state.groundTexture.magFilter=THREE.LinearFilter;
   state.groundTexture.generateMipmaps=true;
   state.groundDetailTexture=makeGroundDetailTexture();
-  const anisotropy=Math.min(8,state.renderer.capabilities.getMaxAnisotropy());
+  const anisotropy=Math.min(16,state.renderer.capabilities.getMaxAnisotropy());
   state.groundTexture.anisotropy=anisotropy;
   state.groundDetailTexture.anisotropy=anisotropy;
   state.groundDetailTexture.repeat.set(width/4,depth/4);
@@ -1528,7 +1537,9 @@ function initialize(){
   if(state.renderer)return true;
   try{
     const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
-    renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));
+    const profile=typeof getPerfProfile==='function'?getPerfProfile():null;
+    const maxPixelRatio=profile?.ultraLow?.75:profile?.low?1:1.5;
+    renderer.setPixelRatio(Math.min(devicePixelRatio||1,maxPixelRatio));
     renderer.toneMapping=THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure=1.05;
     renderer.setClearColor('#b7d9da');
@@ -1536,6 +1547,16 @@ function initialize(){
     state.scene=new THREE.Scene();
     state.worldGroup=new THREE.Group();
     state.scene.add(state.worldGroup);
+    state.contextualIndicator=new THREE.Group();
+    const indicatorMaterial=new THREE.MeshBasicMaterial({
+      color:'#7dd3fc',transparent:true,opacity:.72,depthWrite:false
+    });
+    const indicatorRing=new THREE.Mesh(
+      new THREE.TorusGeometry(.56,.018,6,40),indicatorMaterial
+    );
+    indicatorRing.rotation.x=Math.PI/2;
+    state.contextualIndicator.add(indicatorRing);
+    state.scene.add(state.contextualIndicator);
     state.world=source.staticWorld();
     state.worldHorizon=computeWorldHorizon(state.world.bounds);
     state.scene.fog=new THREE.Fog(
@@ -1581,7 +1602,11 @@ function initialize(){
     state.protagonistLab=createProtagonistLab({
       actor:state.protagonist3d,
       studio:state.protagonistStudio,
-      onToggle:()=>setProtagonist3D(!state.protagonist3dEnabled),
+      onToggle:()=>{
+        if(state.protagonistFlat2d)setProtagonistFlat2D(false);
+        else setProtagonist3D(!state.protagonist3dEnabled);
+      },
+      onFlatMode:setProtagonistFlat2D,
       onOrbit:()=>setOrbitCamera(!state.orbitCamera),
       onZoom:value=>{
         if(!state.orbitCamera)setOrbitCamera(true);
@@ -1609,6 +1634,14 @@ function initialize(){
   }catch(error){
     console.error('Vista 3D no disponible:',error);
     if(state.renderer){state.renderer.dispose();state.renderer=null}
+    if(state.contextualIndicator){
+      state.scene?.remove(state.contextualIndicator);
+      state.contextualIndicator.traverse(object=>{
+        object.geometry?.dispose();
+        if(object.material)object.material.dispose();
+      });
+      state.contextualIndicator=null;
+    }
     disposeInteriorWallMaterials();
     state.buildingGroups.clear();
     state.objectGroups.clear();
@@ -1628,6 +1661,24 @@ function initialize(){
     state.groundRevision=-1;
     return false;
   }
+}
+function updateContextualIndicator(frame,now){
+  const selected=window.ISLA_CONTEXTUAL_INTERACTIONS?.selected;
+  const indicator=state.contextualIndicator;
+  if(!indicator)return;
+  if(!state.active||!selected){
+    indicator.visible=false;
+    return;
+  }
+  const point=selected.entity.interactionPoint||selected.entity.position;
+  if(!point||!Number.isFinite(point.x)||!Number.isFinite(point.z)){
+    indicator.visible=false;
+    return;
+  }
+  const y=frame.upperFloor?state.roomGroundY:terrainHeightAt(point.x,point.z);
+  indicator.position.set(point.x,y+.045,point.z);
+  indicator.rotation.y=now*.00035;
+  indicator.visible=true;
 }
 const matrix=new THREE.Matrix4();
 const position=new THREE.Vector3();
@@ -1741,7 +1792,68 @@ function createCharacterCard(){
   sprite.scale.set(2.3,3.1,1);
   setCullBounds(sprite,0,0,0,2);
   return{surface,texture,sprite,shadow:createCharacterShadow(),lastPaint:0,
-    lastViewKey:null,lastWorldPosition:null};
+    lastViewKey:null,lastStateKey:null,lastWorldPosition:null,renderPosition:null,
+    wasVisible:false};
+}
+function acquireCharacterCard(){
+  const card=state.characterCardPool.pop()||createCharacterCard();
+  card.lastPaint=0;
+  card.lastViewKey=null;
+  card.lastStateKey=null;
+  card.lastWorldPosition=null;
+  card.renderPosition=null;
+  card.wasVisible=false;
+  card.sprite.visible=true;
+  card.shadow.visible=true;
+  card.shadow.material.opacity=1;
+  card.shadow.scale.set(1.45,.62,1);
+  return card;
+}
+function releaseCharacterCard(card){
+  state.scene.remove(card.sprite);
+  state.scene.remove(card.shadow);
+  card.sprite.visible=false;
+  card.shadow.visible=false;
+  if(state.characterCardPool.length<150){
+    state.characterCardPool.push(card);
+    return;
+  }
+  card.sprite.material.dispose();
+  card.texture.dispose();
+  card.shadow.material.dispose();
+}
+function characterCardStateKey(character,player=false){
+  const look=character.L||{};
+  const wardrobe=player&&typeof S!=='undefined'&&S.wardrobe||{};
+  const socialMood=typeof S!=='undefined'&&S.hon?S.hon.g:'';
+  const aiming=player&&typeof COMBAT!=='undefined'&&COMBAT.live
+    ?COMBAT.live.aiming:'';
+  return[
+    character.aa,character.at,character.pose,character.sAct,character.mv,
+    character.rushing,character.fx,character.bk,character.fm,character.c,character.k,
+    look.hs,look.hc,look.bd,look.sk,look.pe,look.ot,look.ac,look.pt,look.sh,
+    look.nose,look.eye,look.gender,look.cc,look.pants,look.shoes,
+    look.clothesDirty,look.dirty,
+    wardrobe.topOn,wardrobe.pantsOn,wardrobe.shoesOn,wardrobe.top,
+    wardrobe.pants,wardrobe.shoes,wardrobe.topColor,wardrobe.pantsColor,
+    wardrobe.braCol,wardrobe.underwearCol,socialMood,aiming,
+    player&&typeof S!=='undefined'?S.e:'',player&&typeof S!=='undefined'?S.inj:'',
+    player&&typeof S!=='undefined'?S.h:'',player&&typeof S!=='undefined'?S.m:''
+  ].join('|');
+}
+function refreshRenderProfile(now){
+  if(now-state.lastFpsConfigCheck<1000)return;
+  const profile=typeof getPerfProfile==='function'?getPerfProfile():null;
+  state.targetFps=profile&&Number(profile.fpsCap)>0
+    ?Math.min(60,Number(profile.fpsCap)):60;
+  state.renderInterval=1000/state.targetFps;
+  const maxPixelRatio=profile?.ultraLow?.75:profile?.low?1:1.5;
+  const pixelRatio=Math.min(devicePixelRatio||1,maxPixelRatio);
+  if(state.renderer&&Math.abs(state.renderer.getPixelRatio()-pixelRatio)>.01){
+    state.renderer.setPixelRatio(pixelRatio);
+    resize();
+  }
+  state.lastFpsConfigCheck=now;
 }
 const shadowCanvas=document.createElement('canvas');
 shadowCanvas.width=shadowCanvas.height=64;
@@ -1756,8 +1868,77 @@ const shadowTexture=new THREE.CanvasTexture(shadowCanvas);
 shadowTexture.colorSpace=THREE.SRGBColorSpace;
 const characterCardGeometry=new THREE.PlaneGeometry(1,1);
 const shadowGeometry=new THREE.PlaneGeometry(1,1);
+function createSpeechBubbleGeometry(){
+  const shape=new THREE.Shape();
+  shape.moveTo(-1.15,-.34);
+  shape.lineTo(-.14,-.34);
+  shape.lineTo(0,-.55);
+  shape.lineTo(.14,-.34);
+  shape.lineTo(1.15,-.34);
+  shape.lineTo(1.15,.42);
+  shape.lineTo(-1.15,.42);
+  shape.closePath();
+  return new THREE.ExtrudeGeometry(shape,{depth:.055,bevelEnabled:true,
+    bevelSegments:1,steps:1,bevelSize:.018,bevelThickness:.012});
+}
+const speechBubbleGeometry=createSpeechBubbleGeometry();
+const speechBubbleMaterial=new THREE.MeshStandardMaterial({
+  color:'#fff7dc',roughness:.82,metalness:0
+});
+const speechTextGeometry=new THREE.PlaneGeometry(2.08,.68);
 const shadowMaterial=new THREE.MeshBasicMaterial({map:shadowTexture,transparent:true,
   depthWrite:false,toneMapped:false});
+function createSpeechCard(){
+  const canvas=document.createElement('canvas');
+  canvas.width=320;
+  canvas.height=128;
+  const context=canvas.getContext('2d');
+  if(!context)throw new Error('No se pudo crear el contexto del globo 3D.');
+  const texture=new THREE.CanvasTexture(canvas);
+  texture.colorSpace=THREE.SRGBColorSpace;
+  const material=new THREE.MeshBasicMaterial({map:texture,transparent:true,
+    depthWrite:false,toneMapped:false});
+  const group=new THREE.Group();
+  group.add(new THREE.Mesh(speechBubbleGeometry,speechBubbleMaterial));
+  const text=new THREE.Mesh(speechTextGeometry,material);
+  text.position.set(0,.035,.075);
+  group.add(text);
+  setCullBounds(group,0,0,0,1.8);
+  return{group,canvas,context,texture,material,text:''};
+}
+function acquireSpeechCard(){
+  const card=state.dialogueCardPool.pop()||createSpeechCard();
+  card.text='';
+  card.group.visible=true;
+  return card;
+}
+function releaseSpeechCard(card){
+  state.scene.remove(card.group);
+  card.group.visible=false;
+  if(state.dialogueCardPool.length<32){
+    state.dialogueCardPool.push(card);
+    return;
+  }
+  card.material.dispose();
+  card.texture.dispose();
+}
+function paintSpeechCard(card,text){
+  if(card.text===text)return;
+  const context=card.context;
+  context.clearRect(0,0,card.canvas.width,card.canvas.height);
+  context.font='700 25px system-ui, sans-serif';
+  context.fillStyle='#182331';
+  context.textAlign='center';
+  context.textBaseline='middle';
+  const lines=wrapSpeechLines(text,context,280,3);
+  const lineHeight=29;
+  const startY=card.canvas.height/2-(lines.length-1)*lineHeight/2;
+  lines.forEach((line,index)=>{
+    context.fillText(line,card.canvas.width/2,startY+index*lineHeight,280);
+  });
+  card.texture.needsUpdate=true;
+  card.text=text;
+}
 function createCharacterShadow(){
   const shadow=new THREE.Mesh(shadowGeometry,shadowMaterial.clone());
   shadow.rotation.x=-Math.PI/2;
@@ -1779,14 +1960,14 @@ function updateCharacters(frame,now,daylight,delta){
   const player=state.playerCard;
   const focusX=state.orbitCamera?state.camera.position.x:frame.player.x;
   const focusZ=state.orbitCamera?state.camera.position.z:frame.player.z;
-  const playerGround=groundYForPosition(frame,frame.player.x,frame.player.z);
+  const playerPosition=interpolateCharacterPosition(player,frame.player.x,frame.player.z,delta);
+  const playerGround=groundYForPosition(frame,playerPosition.x,playerPosition.z);
   const characterLight=.5+Math.max(0,Math.min(1,daylight))*.5;
-  player.sprite.visible=!frame.riding&&!state.protagonist3dEnabled;
   player.shadow.visible=!frame.riding;
-  player.sprite.position.set(frame.player.x,playerGround+1.55,frame.player.z);
+  player.sprite.position.set(playerPosition.x,playerGround+1.55,playerPosition.z);
   player.shadow.position.y=playerGround+.17;
-  player.shadow.position.x=frame.player.x;
-  player.shadow.position.z=frame.player.z;
+  player.shadow.position.x=playerPosition.x;
+  player.shadow.position.z=playerPosition.z;
   player.sprite.material.color.setScalar(characterLight);
   const protagonist=state.protagonist3d;
   if(protagonist){
@@ -1796,10 +1977,10 @@ function updateCharacters(frame,now,daylight,delta){
     const heading=Math.hypot(dx,dz)>.001?Math.atan2(dx,dz):undefined;
     const cameraYaw=Math.atan2(
       state.camera.position.x-frame.player.x,state.camera.position.z-frame.player.z
-    )-protagonist.root.rotation.y;
+    )-protagonist.worldYaw;
     if(state.protagonistAnimationOverride===null)
-      protagonist.setAnimation(frame.player.mv||Math.hypot(dx,dz)>.001?'walk':'idle');
-    protagonist.update({...frame.player,heading,cameraYaw},delta,now*.001);
+      protagonist.setAction(frame.playerActivity||'idle');
+    protagonist.update({...frame.player,x:playerPosition.x,z:playerPosition.z,heading,cameraYaw},delta,now*.001);
     protagonist.root.position.y+=playerGround;
     state.protagonistLastPosition={x:frame.player.x,z:frame.player.z};
   }
@@ -1809,12 +1990,23 @@ function updateCharacters(frame,now,daylight,delta){
     camX:state.camera.position.x,camZ:state.camera.position.z
   });
   player.sprite.rotation.y=playerView.billboardYaw;
-  if(!frame.riding&&!state.protagonist3dEnabled&&
-      (playerView.key!==player.lastViewKey||now-player.lastPaint>120)){
+  const playerVisible=!frame.riding&&!state.protagonist3dEnabled
+    &&cameraSees(player.sprite);
+  const playerBecameVisible=playerVisible&&!player.wasVisible;
+  player.sprite.visible=playerVisible;
+  player.wasVisible=playerVisible;
+  const playerStateKey=characterCardStateKey(frame.player,true);
+  if(shouldRepaintCharacter({
+    visible:playerVisible,becameVisible:playerBecameVisible,
+    viewChanged:playerView.key!==player.lastViewKey,
+    stateChanged:playerStateKey!==player.lastStateKey,
+    lastPaint:player.lastPaint,now,interval:state.renderInterval
+  })){
     source.renderCharacterCard(frame.player,player.surface,true,playerView);
     player.texture.needsUpdate=true;
     player.lastPaint=now;
     player.lastViewKey=playerView.key;
+    player.lastStateKey=playerStateKey;
   }
   player.lastWorldPosition={x:frame.player.x,z:frame.player.z};
   const seen=new Set();
@@ -1830,38 +2022,50 @@ function updateCharacters(frame,now,daylight,delta){
     seen.add(npc);
     let card=state.characterCards.get(npc);
     if(!card){
-      card=createCharacterCard();
+      card=acquireCharacterCard();
       state.characterCards.set(npc,card);
       state.scene.add(card.sprite);
       state.scene.add(card.shadow);
     }
-    card.sprite.position.set(x,1.55,z);
-    const groundY=groundYForPosition(frame,x,z);
+    const position=interpolateCharacterPosition(card,x,z,delta);
+    card.sprite.position.set(position.x,1.55,position.z);
+    const groundY=groundYForPosition(frame,position.x,position.z);
     card.sprite.position.y+=groundY;
     card.shadow.position.y=groundY+.17;
-    card.shadow.position.x=x;
-    card.shadow.position.z=z;
+    card.shadow.position.x=position.x;
+    card.shadow.position.z=position.z;
     card.sprite.material.color.setScalar(characterLight);
     const view=resolveCardView({
       x,z,worldYaw:inferWorldFacing(npc,card.lastWorldPosition),
       camX:state.camera.position.x,camZ:state.camera.position.z
     });
     card.sprite.rotation.y=view.billboardYaw;
-    if(view.key!==card.lastViewKey||now-card.lastPaint>(npc.mv?220:1200)){
+    const visible=cameraSees(card.sprite);
+    const becameVisible=visible&&!card.wasVisible;
+    card.sprite.visible=visible;
+    card.wasVisible=visible;
+    const stateKey=characterCardStateKey(npc);
+    const active=!!npc.mv||Number(npc.at)>tm
+      ||!!(npc.sAct&&!['idle','stand','rest'].includes(npc.sAct));
+    const distanceToPlayer=Math.hypot(x-frame.player.x,z-frame.player.z);
+    const repaintInterval=characterRepaintInterval(
+      distanceToPlayer,active,state.renderInterval);
+    if(shouldRepaintCharacter({
+      visible,becameVisible,viewChanged:view.key!==card.lastViewKey,
+      stateChanged:stateKey!==card.lastStateKey,
+      lastPaint:card.lastPaint,now,interval:repaintInterval
+    })){
       source.renderCharacterCard(npc,card.surface,false,view);
       card.texture.needsUpdate=true;
       card.lastPaint=now;
       card.lastViewKey=view.key;
+      card.lastStateKey=stateKey;
     }
     card.lastWorldPosition={x,z};
   }
   for(const [npc,card] of state.characterCards){
     if(seen.has(npc))continue;
-    state.scene.remove(card.sprite);
-    state.scene.remove(card.shadow);
-    card.sprite.material.dispose();
-    card.texture.dispose();
-    card.shadow.material.dispose();
+    releaseCharacterCard(card);
     state.characterCards.delete(npc);
   }
 }
@@ -1884,7 +2088,7 @@ function updateAnimals(frame,now,daylight){
     seen.add(animal);
     let card=state.animalCards.get(animal);
     if(!card){
-      card=createCharacterCard();
+      card=acquireCharacterCard();
       state.animalCards.set(animal,card);
       state.scene.add(card.sprite);
       state.scene.add(card.shadow);
@@ -1903,23 +2107,89 @@ function updateAnimals(frame,now,daylight){
       camX:state.camera.position.x,camZ:state.camera.position.z
     });
     card.sprite.rotation.y=view.billboardYaw;
-    const repaintAfter=flight>.4||animal.state==='fly'?120:animal.mv?220:850;
-    if(!card.lastPaint||view.key!==card.lastViewKey||now-card.lastPaint>repaintAfter){
+    const stateKey=[animal.species,animal.state,animal.c,animal.fx,animal.size,
+      animal.yOff,animal.mv,animal.collar,animal.bond].join('|');
+    const animated=flight>.4||animal.state==='fly'||animal.state==='play'||!!animal.mv;
+    const visible=cameraSees(card.sprite);
+    const becameVisible=visible&&!card.wasVisible;
+    card.sprite.visible=visible;
+    card.wasVisible=visible;
+    const distanceToPlayer=Math.hypot(x-frame.player.x,z-frame.player.z);
+    const repaintAfter=characterRepaintInterval(
+      distanceToPlayer,animated,state.renderInterval);
+    if(shouldRepaintCharacter({
+      visible,becameVisible,viewChanged:view.key!==card.lastViewKey,
+      stateChanged:stateKey!==card.lastStateKey,
+      lastPaint:card.lastPaint,now,interval:repaintAfter
+    })){
       source.renderAnimalCard(animal,card.surface,view);
       card.texture.needsUpdate=true;
       card.lastPaint=now;
       card.lastViewKey=view.key;
+      card.lastStateKey=stateKey;
     }
     card.lastWorldPosition={x,z};
   }
   for(const [animal,card] of state.animalCards){
     if(seen.has(animal))continue;
-    state.scene.remove(card.sprite);
-    state.scene.remove(card.shadow);
-    card.sprite.material.dispose();
-    card.texture.dispose();
-    card.shadow.material.dispose();
+    releaseCharacterCard(card);
     state.animalCards.delete(animal);
+  }
+}
+function updateSpeechCards(frame){
+  const worldTime=Number(frame.worldTime);
+  const participants=[{
+    entity:frame.player,x:Number(frame.player.x),z:Number(frame.player.z),
+    speechText:frame.player.sh,speechExpiresAt:frame.player.sht,flight:0
+  }];
+  for(const npc of frame.npcs){
+    participants.push({
+      entity:npc,x:Number(npc.px??npc.x),z:Number(npc.pz??npc.z),
+      speechText:npc.sh,speechExpiresAt:npc.sht,flight:0
+    });
+  }
+  for(const animal of frame.animals){
+    participants.push({
+      entity:animal,x:Number(animal.x),z:Number(animal.z),
+      speechText:animal.say,speechExpiresAt:animal.sayUntil,
+      flight:Math.max(0,Number(animal.yOff)||0)
+    });
+  }
+  const seen=new Set();
+  for(const participant of participants){
+    const {entity,x,z,flight}=participant;
+    const text=activeSpeech(participant,worldTime);
+    if(!text||!Number.isFinite(x)||!Number.isFinite(z))continue;
+    if(entity!==frame.player&&frame.upperFloor){
+      const room=state.roomFloorInfo;
+      if(!room||Math.abs(x-room.cx)>room.w/2||Math.abs(z-room.cz)>room.d/2)continue;
+    }else if(entity!==frame.player){
+      const animalFloor=entity===frame.player?null:entity.inFloor;
+      const floorMatches=!animalFloor||frame.insideRoom
+        &&(animalFloor==='casa_barrio'?'casa_barrio_ground':animalFloor)===frame.roomId;
+      if(!floorMatches||!source.isPilotPoint(x,z)
+        ||Math.hypot(x-frame.player.x,z-frame.player.z)>35
+        ||(!state.top&&!state.orbitCamera&&z>frame.player.z+9))continue;
+    }
+    seen.add(entity);
+    let card=state.dialogueCards.get(entity);
+    if(!card){
+      card=acquireSpeechCard();
+      state.dialogueCards.set(entity,card);
+      state.scene.add(card.group);
+    }
+    const groundY=groundYForPosition(frame,x,z);
+    card.group.position.set(x,groundY+2.9+flight,z);
+    card.group.rotation.y=Math.atan2(
+      state.camera.position.x-x,state.camera.position.z-z
+    );
+    paintSpeechCard(card,text);
+    card.group.visible=cameraSees(card.group);
+  }
+  for(const [entity,card] of state.dialogueCards){
+    if(seen.has(entity))continue;
+    releaseSpeechCard(card);
+    state.dialogueCards.delete(entity);
   }
 }
 function updatePoops(frame){
@@ -2364,12 +2634,26 @@ function updateOrbitCamera(frame,delta,now){
 
 function setProtagonist3D(enabled){
   state.protagonist3dEnabled=!!enabled;
+  if(!state.protagonist3dEnabled&&state.protagonistFlat2d){
+    state.protagonistFlat2d=false;
+    state.protagonist3d?.setFlat2DMode(false);
+    state.protagonistLab?.setFlatMode(false);
+  }
   if(state.protagonistLab)state.protagonistLab.setMode(state.protagonist3dEnabled);
   if(state.protagonist3d)
     state.protagonist3d.root.visible=state.active&&state.protagonist3dEnabled;
   if(state.playerCard)
     state.playerCard.sprite.visible=state.active&&!state.protagonist3dEnabled;
   return state.protagonist3dEnabled;
+}
+
+function setProtagonistFlat2D(enabled){
+  state.protagonistFlat2d=!!enabled;
+  state.protagonist3d?.setFlat2DMode(state.protagonistFlat2d);
+  state.protagonistLab?.setFlatMode(state.protagonistFlat2d);
+  if(state.protagonistFlat2d)setProtagonist3D(true);
+  else if(state.protagonist3dEnabled)setProtagonist3D(false);
+  return state.protagonistFlat2d;
 }
 
 function measurePrototypeFrames(frameCount=3){
@@ -2397,6 +2681,7 @@ function benchmarkProtagonist(count){
     throw new Error('Activa primero el motor piloto 3D.');
   const total=Math.max(1,Math.min(150,Math.floor(count)));
   const previousMode=state.protagonist3dEnabled;
+  const previousFlatMode=state.protagonistFlat2d;
   const copies=[];
   const flatCopies=[];
   const player=state.playerCard;
@@ -2451,11 +2736,13 @@ function benchmarkProtagonist(count){
     for(const copy of copies)state.scene.remove(copy);
     state.protagonistCopies=[];
     setProtagonist3D(previousMode);
+    if(previousFlatMode)setProtagonistFlat2D(true);
     state.protagonist3d.setAnimation(state.protagonistAnimationOverride||'idle');
   }
 }
 
 state.setProtagonist3D=setProtagonist3D;
+state.setProtagonistFlat2D=setProtagonistFlat2D;
 state.benchmarkProtagonist=benchmarkProtagonist;
 
 function toggle(force){
@@ -2469,6 +2756,8 @@ function toggle(force){
     setOrbitCamera(false);
   }
   state.active=on;
+  if(on)scheduleAnimationFrame();
+  else stopAnimationFrame();
   state.legacyInterior=false;
   canvas.style.display=on?'block':'none';
   if(on)refreshExplorePlaces();
@@ -2613,9 +2902,37 @@ canvas.addEventListener('wheel',event=>{
 },{passive:false});
 addEventListener('blur',()=>{orbitDrag=null;activePointers.clear();pinchDistance=0});
 addEventListener('resize',resize);
+let animationFrameId=null;
+function scheduleAnimationFrame(){
+  if(animationFrameId===null&&state.active&&!document.hidden)
+    animationFrameId=requestAnimationFrame(animate);
+}
+function stopAnimationFrame(){
+  if(animationFrameId===null)return;
+  cancelAnimationFrame(animationFrameId);
+  animationFrameId=null;
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)stopAnimationFrame();
+  else scheduleAnimationFrame();
+});
 function animate(now){
-  requestAnimationFrame(animate);
-  if(!state.active||now-state.lastRender<1000/30)return;
+  animationFrameId=null;
+  if(!state.active||document.hidden)return;
+  scheduleAnimationFrame();
+  refreshRenderProfile(now);
+  if(now-state.lastRender<state.renderInterval){
+    if(now-state.lastCharacterUpdate>=CHARACTER_VISUAL_INTERVAL){
+      const visualFrame=source.frame();
+      const visualDelta=state.lastCharacterUpdate
+        ?Math.min(.1,(now-state.lastCharacterUpdate)/1000):0;
+      updateCharacters(visualFrame,now,state.lastDaylight,visualDelta);
+      updateAnimals(visualFrame,now,state.lastDaylight);
+      updateSpeechCards(visualFrame);
+      state.lastCharacterUpdate=now;
+    }
+    return;
+  }
   const delta=state.lastRender?Math.min(.1,(now-state.lastRender)/1000):0;
   state.lastRender=now;
   const frame=source.frame();
@@ -2645,6 +2962,7 @@ function animate(now){
   if(state.orbitCamera)updateOrbitCamera(frame,delta,now);
   else if(frame.upperFloor)updateInteriorCamera(frame.player,frame.roomId);
   else{state.cameraRoom='';updateCamera(frame.player,delta,frame)}
+  updateContextualIndicator(frame,now);
   updateExteriorCutaway(frame);
   updateStorefrontGlass(frame,delta);
   if(state.visibleInteriorId){
@@ -2656,8 +2974,13 @@ function animate(now){
   }
   cameraFrustum.update(state.camera);
   cameraFrustumReady=true;
-  updateCharacters(frame,now,atmo.daylight,delta);
+  const characterDelta=state.lastCharacterUpdate
+    ?Math.min(.1,(now-state.lastCharacterUpdate)/1000):delta;
+  updateCharacters(frame,now,atmo.daylight,characterDelta);
   updateAnimals(frame,now,atmo.daylight);
+  updateSpeechCards(frame);
+  state.lastCharacterUpdate=now;
+  state.lastDaylight=atmo.daylight;
   updatePoops(frame);
   syncVehicleModels(frame.vehicles,frame.ridingVehicle,frame.vehicleHeading);
   applyCameraCulling(frame);
@@ -2666,4 +2989,3 @@ function animate(now){
   if(!state.protagonistStudio?.render(innerWidth,innerHeight,now*.001))
     state.renderer.render(state.scene,state.camera);
 }
-requestAnimationFrame(animate);

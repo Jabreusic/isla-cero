@@ -7,7 +7,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/styles.css?v=77">
+<link rel="stylesheet" href="css/styles.css?v=80">
 <link rel="stylesheet" href="css/mi-camino.css?v=2">
 </head><body>
 <canvas id="cv"></canvas>
@@ -34,7 +34,7 @@
 <script src="js/03-systems.js?v=59"></script>
 <script src="js/04-floors.js?v=63"></script>
 <script src="js/05-city.js?v=52"></script>
-<script src="js/06-ui.js?v=102"></script>
+<script src="js/06-ui.js?v=104"></script>
 <script src="js/07-render.js?v=96"></script>
 <script src="js/08-main.js?v=109"></script>
 <script src="js/09-missions.js?v=47"></script>
@@ -104,6 +104,12 @@
 <script src="js/70-family-expansion.js?v=4"></script>
 <script src="js/71-narrative-director.js?v=1"></script>
 <script src="js/72-interior-editor.js?v=2"></script>
+<script src="js/73-npc-spatial-mobility.js?v=1"></script>
+<script type="module">
+import {installGlobalCharacterRenderer} from './js/73-global-character-renderer.mjs?v=1';
+try{installGlobalCharacterRenderer()}
+catch(error){console.error('Motor global de personajes:',error);if(typeof toast==='function')toast('No se pudo preparar el motor global de personajes.')}
+</script>
 <script>
 (() => {
   window._pwaInstallPrompt=null;
@@ -126,8 +132,8 @@
   };
   const load=()=>loading||(loading=new Promise((resolve,reject)=>{
     const bridge=document.createElement('script');
-    bridge.src='js/59-pilot-3d-source.js?v=16';
-    bridge.onload=()=>import('./js/60-pilot-3d.mjs?v=35').then(resolve,reject);
+    bridge.src='js/59-pilot-3d-source.js?v=18';
+    bridge.onload=()=>import('./js/60-pilot-3d.mjs?v=42').then(resolve,reject);
     bridge.onerror=()=>reject(new Error('No se pudo cargar el módulo 3D.'));
     document.body.appendChild(bridge);
   }).catch(error=>{loading=null;throw error}));
@@ -181,4 +187,5 @@
   }
 })();
 </script>
+<script type="module" src="js/75-contextual-interaction-runtime.mjs?v=3"></script>
 </body></html>
