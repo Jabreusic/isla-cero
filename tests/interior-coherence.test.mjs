@@ -220,3 +220,34 @@ test('INTERIOR.auditBuilding enforces SELLER_SPACE and COUNTER_PROXIMITY rules',
   assert.ok(bad.violations.some(v => v.rule === 'CUSTOMER_AREA_PROXIMITY' && /detrás de la línea/.test(v.detail)));
   assert.ok(bad.violations.some(v => v.rule === 'CUSTOMER_AREA_PROXIMITY' && /acceso principal/.test(v.detail)));
 });
+
+test('SMART_INTERIOR_ENGINE creates and persists one architectural definition', () => {
+  const interiorSource = readFileSync(new URL('../js/21-interior-world.js', import.meta.url), 'utf8');
+  const building = {
+    id: 'building-test', x: 12, z: 8, w: 8, d: 6, h: 3.2,
+    owner: 'Jugador', occupants: ['Jugador'],
+    int: {
+      id: 'test-room', entrySide: 'north', dw: 1.8, h: 2.6,
+      walls: [], editorZones: [{ id: 'sala', lb: 'Sala', x: 8, z: 5, w: 8, d: 6, zone: 'living' }],
+      st: [{ k: 'sofa', n: 'Sofá', x: 12, z: 8, w: 2.2, d: 0.95, h: 0.72 }]
+    }
+  };
+  const ctx = createContext({
+    S: { d: 1, spatial: { mutations: { version: 0 } }, interiors: {} },
+    tm: 12, FLOORS: {}, B: [building], WSD: {}, console: { warn() {}, log() {} }
+  });
+  runInContext(interiorSource, ctx);
+  const report = runInContext(`(() => {
+    const definition = INTERIOR.SMART_INTERIOR_ENGINE.getOrCreate(B[0]);
+    const validation = INTERIOR.SMART_INTERIOR_ENGINE.validate(definition);
+    const operation = INTERIOR.SMART_INTERIOR_ENGINE.persistModification(definition.id, {
+      kind: 'move-object', objectId: 'sofa', position: { x: 12, z: 9 }
+    });
+    return { definition, validation, operation };
+  })()`, ctx);
+  assert.equal(report.validation.ok, true);
+  assert.equal(report.definition.exterior.width, 8);
+  assert.equal(report.definition.floors[0].objects[0].k, 'sofa');
+  assert.equal(report.operation.ok, true);
+  assert.equal(ctx.S.interiors.customMods['test-room'].length, 1);
+});

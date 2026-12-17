@@ -341,6 +341,95 @@ const INTERIOR={
     return s;
   },
 
+  // Fuente única Three.js para edificios, plantas y mobiliario persistente.
+  // Reutiliza las entidades WSD y los interiores existentes; no crea un mundo paralelo.
+  SMART_INTERIOR_ENGINE:{
+    buildDefinition(building){
+      if(!building)return null;
+      const interior=building.int||(typeof FLOORS!=='undefined'&&FLOORS[building.id])||{};
+      const floorObjects=Array.isArray(interior.st)?interior.st
+        :Array.isArray(interior.objects)?interior.objects:[];
+      const entrySide=interior.entrySide||building.int&&building.int.entrySide||'north';
+      const parcelId=building.parcelId||(typeof WSD!=='undefined'&&WSD.entityParcel
+        ?WSD.entityParcel(building.id||'')?.id:'')||'';
+      return{
+        id:building.int&&building.int.id||building.id||'',
+        parcelId,
+        owner:building.owner||S.owner||'',
+        occupants:Array.isArray(building.occupants)?building.occupants.slice():[],
+        exterior:{
+          x:Number(building.x)||0,z:Number(building.z)||0,
+          width:Number(building.w)||8,depth:Number(building.d)||6,
+          height:Number(building.h)||3,rotation:Number(building.rotation)||0,
+          entrySide
+        },
+        floors:[{
+          id:building.int&&building.int.id||building.id||'',
+          width:Number(building.w)||interior.w||8,
+          depth:Number(building.d)||interior.d||6,
+          height:Number(interior.h)||2.6,
+          rooms:(interior.editorZones||interior.zones||[]).map(zone=>({
+            id:zone.id||zone.lb||'',name:zone.lb||zone.id||'',purpose:zone.zone||zone.purpose||'',
+            x:zone.x,z:zone.z,width:zone.w,height:0,depth:zone.d
+          })),
+          walls:(interior.walls||[]).map(wall=>Array.isArray(wall)?wall.slice():wall),
+          doors:floorObjects.filter(object=>object&&object.k==='door').map(object=>({...object})),
+          windows:floorObjects.filter(object=>object&&object.k==='window').map(object=>({...object})),
+          objects:floorObjects.map(object=>({...object}))
+        }],
+        infrastructure:{ubox:Array.isArray(building.ubox)?building.ubox.slice():[],
+          electric:interior.electric||null,water:interior.water||null,net:interior.net||null},
+        seed:INTERIOR.smarterSeed(building.int&&building.int.id||building.id||building.n||'isla-cero'),
+        migrationVersion:2
+      };
+    },
+
+    getOrCreate(building){
+      if(!S.interiors)S.interiors=defaultInteriors();
+      if(!S.interiors.definitions)S.interiors.definitions={};
+      const id=building&&building.int&&building.int.id||building&&building.id||'';
+      if(!id)return null;
+      const existing=S.interiors.definitions[id];
+      if(existing&&existing.migrationVersion>=2)return existing;
+      const definition=this.buildDefinition(building);
+      if(definition)S.interiors.definitions[id]=definition;
+      return definition||null;
+    },
+
+    validate(definition){
+      const violations=[];
+      if(!definition||!definition.id)violations.push({rule:'ARCHITECTURE_ID',detail:'Falta ID arquitectónico'});
+      if(!Array.isArray(definition&&definition.floors)||!definition.floors.length)
+        violations.push({rule:'ARCHITECTURE_FLOORS',detail:'El edificio no tiene plantas persistentes'});
+      for(const floor of definition&&definition.floors||[]){
+        if(!(Number(floor.width)>0&&Number(floor.depth)>0&&Number(floor.height)>0))
+          violations.push({rule:'ARCHITECTURE_BOUNDS',item:floor.id,detail:'Dimensiones físicas inválidas'});
+      }
+      return{ok:violations.length===0,violations};
+    },
+
+    persistModification(buildingId,operation){
+      if(!buildingId||!operation||typeof operation!=='object')return{ok:false,reason:'invalid-operation'};
+      if(!S.interiors)S.interiors=defaultInteriors();
+      if(!S.interiors.customMods)S.interiors.customMods={};
+      const list=S.interiors.customMods[buildingId]||(S.interiors.customMods[buildingId]=[]);
+      const reversible={...operation,at:typeof tm==='number'?tm:0,
+        id:`${buildingId}:${list.length}:${INTERIOR.smarterSeed(operation.kind||'mod')}`};
+      list.push(reversible);
+      if(typeof S.spatial==='object')S.spatial.mutations&&(S.spatial.mutations.version=(S.spatial.mutations.version||0)+1);
+      return{ok:true,operation:reversible};
+    }
+  },
+
+  smarterSeed(value){
+    let hash=2166136261;
+    for(let i=0;i<String(value||'').length;i++){
+      hash^=String(value).charCodeAt(i);
+      hash=Math.imul(hash,16777619);
+    }
+    return(hash>>>0).toString(36);
+  },
+
   initWorld(){
     const s=S.interiors;
     s.inited=1;
