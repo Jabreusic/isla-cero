@@ -19,40 +19,50 @@ function pilotArea(){
 
 window.ISLA_PILOT_SOURCE={
   districtId:'barrio',
-  electricalAerialWires(){
-    const boxes=typeof UBOX!=='undefined'?UBOX:[];
-    if(!Array.isArray(WR)||!WR.length)return [];
-    return WR.filter(w=>Array.isArray(w)&&w.length>=7).map(w=>{
-      const candidates=boxes.filter(box=>Number.isFinite(box.x)&&Number.isFinite(box.z));
-      const endpointCandidates=[
-        {x:Number(w[0]),z:Number(w[2])},{x:Number(w[3]),z:Number(w[5])}
-      ];
-      const endpoint=endpointCandidates.map(point=>({
-        point,
-        box:candidates.reduce((nearest,box)=>{
-          if(!nearest)return box;
-          return Math.hypot(point.x-box.x,point.z-box.z)
-            <Math.hypot(point.x-nearest.x,point.z-nearest.z)?box:nearest;
-        },null)
-      })).sort((a,b)=>{
-        if(!a.box)return 1;if(!b.box)return -1;
-        return Math.hypot(a.point.x-a.box.x,a.point.z-a.box.z)
-          -Math.hypot(b.point.x-b.box.x,b.point.z-b.box.z);
-      })[0];
-      if(!endpoint||!endpoint.box)return w.slice();
-      const axis=endpoint.point.x===Number(w[0])&&endpoint.point.z===Number(w[2])?'start':'end';
-      const result=w.slice();
-      if(axis==='start'){
-        result[0]=endpoint.box.x;result[1]=2.82;result[2]=endpoint.box.z;
-      }else{
-        result[3]=endpoint.box.x;result[4]=2.82;result[5]=endpoint.box.z;
-      }
-      result[7]=1;
-      return result;
-    });
-  },
   isPilotDistrict(districtId){return pilotArea().districtIds.has(districtId)},
   isPilotPoint(x,z){return this.isPilotDistrict(WSD.districtForPoint(Number(x),Number(z)))},
+  segmentIntersectsBuilding(ax,az,bx,bz){
+    if(typeof B==='undefined')return false;
+    const minX=Math.min(ax,bx),maxX=Math.max(ax,bx);
+    const minZ=Math.min(az,bz),maxZ=Math.max(az,bz);
+    return B.some(building=>{
+      if(!building||building.bg)return false;
+      if(Math.abs(building.x-ax)<(building.w||6)/2+.2
+        &&Math.abs(building.z-az)<(building.d||6)/2+.2)return false;
+      const x0=building.x-(building.w||6)/2-.12,x1=building.x+(building.w||6)/2+.12;
+      const z0=building.z-(building.d||6)/2-.12,z1=building.z+(building.d||6)/2+.12;
+      return maxX>=x0&&minX<=x1&&maxZ>=z0&&minZ<=z1;
+    });
+  },
+  electricalServiceDrops(){
+    if(typeof UBOX==='undefined'||!Array.isArray(UBOX)||typeof PO==='undefined'||!Array.isArray(PO))return [];
+    const drops=[],usedHeads=new Set(),poleLoads=new Map();
+    for(let i=0;i<UBOX.length;i++){
+      const box=UBOX[i];
+      if(!Number.isFinite(box.x)||!Number.isFinite(box.z))continue;
+      const candidates=PO.map((pole,index)=>({
+        pole,index,x:Number(pole[0]),z:Number(pole[1]),
+        distance:Math.hypot(Number(pole[0])-box.x,Number(pole[1])-box.z),
+        load:poleLoads.get(index)||0
+      })).filter(candidate=>Number.isFinite(candidate.x)&&Number.isFinite(candidate.z)
+        &&candidate.load<6&&candidate.distance<28)
+        .sort((a,b)=>a.distance-b.distance);
+      const candidate=candidates.find(item=>!this.segmentIntersectsBuilding(item.x,item.z,box.x,box.z));
+      if(!candidate)continue;
+      const headKey=`${box.x.toFixed(3)}:${box.z.toFixed(3)}:2.82`;
+      if(usedHeads.has(headKey))continue;
+      usedHeads.add(headKey);
+      poleLoads.set(candidate.index,(poleLoads.get(candidate.index)||0)+1);
+      drops.push({
+        id:`service:${box.bId||box.id||i}`,boxId:box.bId||box.id||String(i),
+        parcelId:box.parcelId||box.spatialEntityId||box.bId||box.id||String(i),
+        poleIndex:candidate.index,pole:{x:candidate.x,y:5.4,z:candidate.z},
+        ubox:{x:box.x,y:2.82,z:box.z},state:'connected',
+        capacity:6,load:poleLoads.get(candidate.index)||1
+      });
+    }
+    return drops;
+  },
   staticWorld(){
     WSD.ensure();
     const area=pilotArea(),within=(x,z)=>this.isPilotPoint(x,z);
@@ -62,8 +72,10 @@ window.ISLA_PILOT_SOURCE={
       roads:WSD.roadNetwork().filter(road=>WSD.boxesOverlap(road,area.bounds,0)),
       sidewalks:WSD.sidewalks().filter(side=>WSD.boxesOverlap(side,area.bounds,0)),
       protectedAreas:WSD.PROTECTED.filter(item=>area.districtIds.has(item.district)),
-      wires:this.electricalAerialWires().filter(w=>Array.isArray(w)&&w.length>=7
+      wires:(typeof WR==='undefined'?[]:WR).filter(w=>Array.isArray(w)&&w.length>=7
         &&(within(w[0],w[2])||within(w[3],w[5]))),
+      serviceDrops:this.electricalServiceDrops().filter(drop=>
+        within(drop.pole.x,drop.pole.z)||within(drop.ubox.x,drop.ubox.z)),
       palms:PALM.filter(q=>within(q[0],q[1])),
       poles:PO.filter(q=>within(q[0],q[1])),
       trafficLights:TL.filter(t=>within(t.x,t.z))

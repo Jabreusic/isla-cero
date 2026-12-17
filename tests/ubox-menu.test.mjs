@@ -81,10 +81,20 @@ test('el modelo UBOX incluye tubo y cabezal físico de acometida',()=>{
   assert.match(modelSource,/add\('furniture:ubox', \.72, 2\.95, \.52/);
 });
 
-test('el piloto enruta cables hacia el cabezal UBOX, no a techos',()=>{
+test('el tendido principal permanece independiente y las acometidas salen de postes',()=>{
   const source=readFileSync(new URL('../js/59-pilot-3d-source.js',import.meta.url),'utf8');
-  assert.match(source,/electricalAerialWires\(\)/);
-  assert.match(source,/result\[1\]=2\.82/);
-  assert.match(source,/result\[4\]=2\.82/);
-  assert.doesNotMatch(source,/wires:typeof WR/);
+  assert.match(source,/electricalServiceDrops\(\)/);
+  assert.match(source,/poleIndex:candidate\.index/);
+  assert.match(source,/ubox:\{x:box\.x,y:2\.82,z:box\.z\}/);
+  assert.match(source,/capacity:6/);
+  assert.doesNotMatch(source,/electricalAerialWires/);
+  const citySource=readFileSync(new URL('../js/05-city.js',import.meta.url),'utf8');
+  assert.doesNotMatch(citySource,/WR\.push\(\[q\[0\],5\.3,q\[1\],b\.x/);
+});
+
+test('Three.js renderiza acometidas separadas del tendido principal',()=>{
+  const source=readFileSync(new URL('../js/60-pilot-3d.mjs',import.meta.url),'utf8');
+  assert.match(source,/function addElectricalServiceDrops\(\)/);
+  assert.match(source,/individual electrical service drop/);
+  assert.match(source,/addElectricalServiceDrops\(\)/);
 });

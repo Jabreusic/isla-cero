@@ -283,7 +283,6 @@ for(let z=46;z<=116;z+=22)PO.push([-4.7,z,.2],[4.7,z,.2],[71.3,z,.2],[80.7,z,.2]
 for(let x=-126;x<=-44;x+=22)PO.push([x,-4.7,.2],[x,4.7,.2]);
 for(let x=-32;x<=82;x+=24){PO.push([x,-156.2,.2],[x,88.2,.2])}
 for(let z=-140;z<=72;z+=24){if(Math.abs(z)>8&&Math.abs(z+76)>8)PO.push([-92.2,z,.2])}
-B.forEach(b=>{if(b.bg||b.sty!=='barrio'||b.r<.12)return;let q=null,bd=11;PO.forEach(o=>{const d=Math.hypot(o[0]-b.x,o[1]-b.z);if(d<bd){bd=d;q=o}});if(q)WR.push([q[0],5.3,q[1],b.x,b.h+.5,b.z+b.d/2,.3])});
 for(let i=0;i<110;i++){let x,z;const b=B[RN()*Math.min(57,B.length)|0];if(RN()<.65){x=b.x+(RN()-.5)*(b.w+2);z=b.z+b.d/2+.7+RN()*1.5}else{x=(RN()-.5)*72;z=(RN()-.5)*72}
 if(Math.abs(x)>37||Math.abs(z)>37||FP.some(c=>x>c[0]-.3&&x<c[2]+.3&&z>c[1]-.3&&z<c[3]+.3))continue;if(Math.abs(x)<4.5||Math.abs(z)<4.5)continue;PR.push({x,z,t:RN()*5|0,r:RN()})}
 

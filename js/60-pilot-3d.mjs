@@ -36,7 +36,12 @@ import {
   interiorObjectVerticalLayout,
   interiorObjectPlacement
 } from './60-pilot-3d-interior.mjs?v=8';
-import {createAmbientDetails} from './60-pilot-3d-details.mjs?v=2';
+import {createAmbientDetails} from './60-pilot-3d-details.mjs?v=4';
+import {
+  compileStaticMeshes,
+  getModelCompilerStats,
+  releaseCompiledMeshes
+} from './60-pilot-3d-model-compiler.mjs?v=2';
 import {
   characterRepaintInterval,
   interpolateCharacterPosition,
@@ -113,11 +118,12 @@ document.body.appendChild(exploreHud);
 const state={active:false,legacyInterior:false,top:false,orbitCamera:false,orbitFromTop:false,smartLock:true,
   cameraPresetIndex:1,cameraBlocked:false,renderer:null,scene:null,camera:null,world:null,
   worldHorizon:null,
-  buildingGroups:new Map(),objectGroups:new Map(),vehicleGroups:new Map(),characterCards:new Map(),animalCards:new Map(),dialogueCards:new Map(),dialogueCardPool:[],characterCardPool:[],poopObjects:new Map(),lastSync:0,lastRender:0,lastCharacterUpdate:0,lastDaylight:1,lastFpsConfigCheck:-Infinity,targetFps:60,renderInterval:1000/60,
+  buildingGroups:new Map(),objectGroups:new Map(),vehicleGroups:new Map(),characterCards:new Map(),animalCards:new Map(),dialogueCards:new Map(),dialogueCardPool:[],characterCardPool:[],poopObjects:new Map(),pendingStaticCompiles:[],lastSync:0,lastRender:0,lastCharacterUpdate:0,lastDaylight:1,lastFpsConfigCheck:-Infinity,targetFps:60,renderInterval:1000/60,
   buildingColliders:[],interiorWallColliders:[],
   interiorWallGroups:new Map(),interiorWallMaterials:new Map(),
   playerCard:null,protagonist3d:null,protagonistLab:null,protagonistStudio:null,
   protagonist3dEnabled:false,protagonistFlat2d:false,
+  previousGlobalCharacterRendererEnabled:null,
   debugUi:{cameraControls:!!savedDebugUi.cameraControls,
     lookStick:!!savedDebugUi.lookStick,protagonistLab:!!savedDebugUi.protagonistLab},
   protagonistAnimationOverride:null,protagonistLightingOverride:'live',
@@ -131,6 +137,54 @@ const state={active:false,legacyInterior:false,top:false,orbitCamera:false,orbit
   buildingWindowMesh:null,litBuildingWindowMesh:null,buildingWindowSources:[],buildingWindowSignature:'',
   windowCutawayBuildingId:'',contextualIndicator:null};
 window.ISLA_PILOT_3D=state;
+state.modelCompiler={getStats:getModelCompilerStats};
+state.getPerformanceRoots=()=>{
+  const roots=[];
+  const add=(category,id,root,label,extraRoots=[],metrics)=>{
+    if(root)roots.push({category,id:String(id),root,label,extraRoots,metrics});
+  };
+  for(const [id,group] of state.buildingGroups)
+    add('buildings',id,group,group.userData.performanceLabel||id);
+  for(const [id,group] of state.objectGroups)
+    add(group.userData.performanceCategory||'urban-objects',id,group,
+      group.userData.performanceLabel||id);
+  for(const [vehicle,group] of state.vehicleGroups)
+    add('vehicles',group.userData.performanceId||vehicle.id||vehicle.n||group.uuid,
+      group,`${group.userData.performanceLabel||vehicle.t} · ${
+        group.userData.performanceId||vehicle.id||group.uuid}`);
+  for(const [npc,card] of state.characterCards)
+    add('characters',npc.id||npc.n||card.sprite.uuid,card.sprite,
+      npc.n||npc.name||'NPC',[card.shadow],card.performance);
+  if(state.playerCard)
+    add('characters','player',state.playerCard.sprite,'player',
+      [state.playerCard.shadow],state.playerCard.performance);
+  if(state.protagonist3d)
+    add('characters','protagonist-3d',state.protagonist3d.root,'protagonist 3D');
+  for(const [animal,card] of state.animalCards)
+    add('animals',animal.id||animal.name||card.sprite.uuid,card.sprite,
+      animal.name||animal.species||'animal',[card.shadow],card.performance);
+  for(const [entity,card] of state.dialogueCards)
+    add('characters',entity.id||entity.n||card.group.uuid,card.group,
+      `speech:${entity.n||entity.name||entity.id||''}`,[],card.performance);
+  for(const [id,group] of state.poopObjects)
+    add('environment-effects',id,group,id);
+  add('interiors',state.visibleInteriorId||state.roomId||'interior',
+    state.interiorGroup,state.visibleInteriorId||state.roomId||'interior');
+  if(state.ambientDetails)
+    add('vegetation', 'ambient-details', state.ambientDetails.root, 'vegetation/ambient');
+  if(state.worldGroup){
+    const ambientRoot=state.ambientDetails&&state.ambientDetails.root;
+    for(const child of state.worldGroup.children){
+      if(child===ambientRoot)continue;
+      add(child.userData.performanceCategory||'infrastructure',
+        child.userData.performanceId||child.name||child.uuid,child,
+        child.userData.performanceLabel||child.name||'world component');
+    }
+  }
+  if(state.vehicles)
+    add('vehicles','instanced-traffic',state.vehicles,'instanced traffic');
+  return roots;
+};
 
 const cameraStick=document.createElement('div');
 cameraStick.id='pilot3dLookStick';
@@ -298,23 +352,33 @@ function cameraSees(object){
 
 function applyCameraCulling(frame){
   const outside=frame.upperFloor;
+  const showBuildings=!window.ISLA_PERFORMANCE
+    ||window.ISLA_PERFORMANCE.isEnabled('buildings');
   for(const group of state.buildingGroups.values())
-    group.visible=!outside&&cameraSees(group);
+    group.visible=showBuildings&&!outside&&cameraSees(group);
   if(state.houseExterior)
-    state.houseExterior.visible=!outside&&cameraSees(state.houseExterior);
+    state.houseExterior.visible=showBuildings&&!outside&&cameraSees(state.houseExterior);
   if(state.interiorGroup)
-    state.interiorGroup.visible=!!state.visibleInteriorId;
+    state.interiorGroup.visible=(!!window.ISLA_PERFORMANCE
+      ?window.ISLA_PERFORMANCE.isEnabled('interiors'):true)
+      &&!!state.visibleInteriorId;
   for(const group of state.objectGroups.values())
     group.visible=!outside&&cameraSees(group);
+  const showTraffic=!window.ISLA_PERFORMANCE
+    ||window.ISLA_PERFORMANCE.isEnabled('traffic');
   for(const group of state.vehicleGroups.values())
-    group.visible=!outside&&cameraSees(group);
+    group.visible=showTraffic&&!outside&&cameraSees(group);
+  const showEffects=!window.ISLA_PERFORMANCE
+    ||window.ISLA_PERFORMANCE.isEnabled('effects');
   for(const group of state.poopObjects.values())
-    group.visible=!outside&&cameraSees(group);
+    group.visible=showEffects&&!outside&&cameraSees(group);
+  const showVegetation=!window.ISLA_PERFORMANCE
+    ||window.ISLA_PERFORMANCE.isEnabled('vegetation');
   for(const group of state.sceneryGroups)
-    group.visible=!outside&&cameraSees(group);
+    group.visible=showVegetation&&!outside&&cameraSees(group);
   if(state.ambientDetails)for(const group of state.ambientDetails.tiles.values())
-    group.visible=!outside&&cameraSees(group);
-  if(state.vehicles)state.vehicles.visible=!outside;
+    group.visible=showVegetation&&!outside&&cameraSees(group);
+  if(state.vehicles)state.vehicles.visible=showTraffic&&!outside;
   if(state.playerCard){
     state.playerCard.sprite.visible=!frame.riding&&!state.protagonist3dEnabled
       &&cameraSees(state.playerCard.sprite);
@@ -439,6 +503,9 @@ function updateTerrainTiles(x,z){
     wanted.add(key);
     if(state.terrainTiles.has(key))continue;
     const mesh=new THREE.Mesh(createTerrainTileGeometry(THREE,tile,bounds,2),state.groundMaterial);
+    mesh.userData.performanceCategory='terrain-roads';
+    mesh.userData.performanceId=key;
+    mesh.userData.performanceLabel=`sector ${key}`;
     mesh.rotation.x=-Math.PI/2;
     mesh.position.set((tile.x0+tile.x1)/2,-.005,(tile.z0+tile.z1)/2);
     state.worldGroup.add(mesh);
@@ -868,6 +935,7 @@ function refreshGroundTexture(force=false){
     state.groundCanvas.width,state.groundCanvas.height);
   state.groundRevision=data.revision;
   state.groundTexture.needsUpdate=true;
+  if(window.ISLA_PERFORMANCE)window.ISLA_PERFORMANCE.recordTextureUpdate();
 }
 function makeGroundDetailTexture(){
   const canvas=document.createElement('canvas');
@@ -964,6 +1032,9 @@ function addStreetScenery(){
   const world=state.world,group=state.worldGroup;
   for(const [x,z] of world.palms){
     const palm=new THREE.Group();
+    palm.userData.performanceCategory='vegetation';
+    palm.userData.performanceId=`palm:${x}:${z}`;
+    palm.userData.performanceLabel='palm';
     palm.position.set(x,terrainHeightAt(x,z),z);
     const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.11,.19,3.4,7),material('#a47148'));
     trunk.position.y=1.7;
@@ -982,6 +1053,9 @@ function addStreetScenery(){
   const lampBulbGeometry=new THREE.SphereGeometry(.11,8,6);
   for(const [x,z,variant] of world.poles){
     const pole=new THREE.Group();
+    pole.userData.performanceCategory='infrastructure';
+    pole.userData.performanceId=`pole:${x}:${z}`;
+    pole.userData.performanceLabel=variant<.5?'street lamp':'utility pole';
     const groundY=terrainHeightAt(x,z);
     pole.position.set(x,groundY,z);
     box(pole,0,3,0,.23,6,.23,'#6b4a2e');
@@ -1010,6 +1084,9 @@ function addStreetScenery(){
   const bulbGeometry=new THREE.SphereGeometry(.14,8,6);
   for(const light of world.trafficLights){
     const signal=new THREE.Group();
+    signal.userData.performanceCategory='infrastructure';
+    signal.userData.performanceId=`traffic-light:${light.x}:${light.z}`;
+    signal.userData.performanceLabel='traffic light';
     const groundY=terrainHeightAt(light.x,light.z);
     signal.position.set(light.x,groundY,light.z);
     const direction=light.ax==='z'?1:-1;
@@ -1045,6 +1122,30 @@ function createLocalLightPool(){
     state.scene.add(light);
   }
 }
+function addElectricalServiceDrops(){
+  const wireMaterial=new THREE.MeshBasicMaterial({color:'#1a1410',toneMapped:false});
+  for(const drop of state.world.serviceDrops||[]){
+    const start=new THREE.Vector3(drop.pole.x,drop.pole.y,drop.pole.z);
+    const end=new THREE.Vector3(drop.ubox.x,drop.ubox.y,drop.ubox.z);
+    start.y+=terrainHeightAt(start.x,start.z);
+    end.y+=terrainHeightAt(end.x,end.z);
+    const length=Math.hypot(end.x-start.x,end.z-start.z);
+    if(length<.1)continue;
+    const control=new THREE.Vector3((start.x+end.x)/2,
+      Math.max(start.y,end.y)-length*.16,
+      (start.z+end.z)/2);
+    const curve=new THREE.QuadraticBezierCurve3(start,control,end);
+    const cable=new THREE.Mesh(new THREE.TubeGeometry(curve,
+      Math.max(10,Math.ceil(length*2)),.014,4,false),wireMaterial);
+    cable.name=`service-drop-${drop.boxId}`;
+    cable.userData.performanceCategory='infrastructure';
+    cable.userData.performanceId=drop.id;
+    cable.userData.performanceLabel='individual electrical service drop';
+    setCullBounds(cable,(start.x+end.x)/2,(start.y+end.y)/2,(start.z+end.z)/2,length*.65+1);
+    state.worldGroup.add(cable);
+    state.sceneryGroups.push(cable);
+  }
+}
 function addOverheadWires(){
   const wireMaterial=new THREE.MeshBasicMaterial({color:'#1a1410',toneMapped:false});
   const pennantColors=['#ff006e','#f8fafc','#ffbe0b'];
@@ -1061,6 +1162,9 @@ function addOverheadWires(){
     const curve=new THREE.QuadraticBezierCurve3(start,control,end);
     const cable=new THREE.Mesh(new THREE.TubeGeometry(curve,
       Math.max(8,Math.min(32,Math.ceil(length*2))),.018,3,false),wireMaterial);
+    cable.userData.performanceCategory='infrastructure';
+    cable.userData.performanceId=`wire:${start.x}:${start.z}:${end.x}:${end.z}`;
+    cable.userData.performanceLabel='overhead cable';
     setCullBounds(cable,(start.x+end.x)/2,(start.y+end.y)/2,(start.z+end.z)/2,length*.65+2);
     state.worldGroup.add(cable);
     state.sceneryGroups.push(cable);
@@ -1082,12 +1186,16 @@ function addOverheadWires(){
     const flags=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({
       vertexColors:true,side:THREE.DoubleSide,toneMapped:false
     }));
+    flags.userData.performanceCategory='signage';
+    flags.userData.performanceId=`flags:${start.x}:${start.z}:${end.x}:${end.z}`;
+    flags.userData.performanceLabel='overhead flags';
     state.worldGroup.add(flags);
     setCullBounds(flags,(start.x+end.x)/2,(start.y+end.y)/2,(start.z+end.z)/2,length*.65+2);
     state.sceneryGroups.push(flags);
   }
 }
 function makeBuilding(entity){
+  const buildStarted=performance.now();
   const group=new THREE.Group();
   const w=Math.max(1,Number(entity.w)||4),d=Math.max(1,Number(entity.d)||4);
   const color=entity.ref&&(entity.ref.col||entity.ref.c)||'#c9a66b';
@@ -1126,6 +1234,11 @@ function makeBuilding(entity){
   addBuildingFoundation(group,0,0,w,d,rotationY,base,low);
   addBuildingSteps(group,entity,rotationY,base);
   group.position.set(entity.x,0,entity.z);
+  compileStaticMeshes(group,mesh=>{
+    const data=mesh.userData;
+    return data.exteriorWall===true||data.exteriorRoof===true||!!data.exteriorFacadeSide
+      ||Object.keys(data).some(key=>!['exteriorWall','exteriorRoof','exteriorFacadeSide'].includes(key));
+  });
   setCullBounds(group,0,base+h/2,0,Math.hypot(w/2,h/2,d/2)+.35);
   group.userData.interiorId=entity.ref&&entity.ref.int&&entity.ref.int.id
     ||entity.int&&entity.int.id||'';
@@ -1133,6 +1246,11 @@ function makeBuilding(entity){
   group.userData.facadeRotationY=rotationY;
   group.userData.signature=[entity.x,entity.z,w,d,h,base,color,key,rotationY,
     source.buildingIsOpen(entity.ref||entity)].join('|');
+  group.userData.performance={
+    category:'buildings',id:String(entity.id),buildMs:performance.now()-buildStarted,
+    updateMs:0,rebuilds:1,updates:0,rebuildTimes:[performance.now()]
+  };
+  group.userData.performanceLabel=entity.n||entity.name||key;
   return group;
 }
 function addFamilyMotion(group,object){
@@ -1240,18 +1358,27 @@ function syncOutdoorObjects(){
   for(const object of source.outdoorObjects()){
     if(Math.hypot(object.x-player.x,object.z-player.z)>state.streamRadius+16)continue;
     seen.add(object.id);
+    const updateStarted=performance.now();
     const signature=[object.key,object.x,object.z,object.bounds.x,
       object.bounds.y,object.bounds.z,object.color,object.rotation,object.indicator,
       object.fillTier,object.lightColor,object.motion].join('|');
     const current=state.objectGroups.get(object.id);
     if(current&&current.userData.signature===signature){
+      const metrics=current.userData.performance;
+      if(metrics){
+        metrics.updates++;
+        metrics.updateMs+=performance.now()-updateStarted;
+      }
       if(current.userData.uboxLight)uboxLights.push(current.userData.uboxLight);
       if(current.userData.parkLight)parkLights.push(current.userData.parkLight);
       continue;
     }
+    const previousMetrics=current&&current.userData.performance;
     if(current){
+      releaseCompiledMeshes(current);
       state.scene.remove(current);
     }
+    const buildStarted=performance.now();
     const group=new THREE.Group();
     if(!modelParts(group,source.model(object.key),{x:object.x,z:object.z},
       object.bounds,object.color,(Number(object.rotation)||0)*Math.PI/180)){
@@ -1313,6 +1440,26 @@ function syncOutdoorObjects(){
       Math.hypot(width/2,height/2,depth/2)+.2);
     group.position.y=terrainHeightAt(object.x,object.z);
     group.userData.signature=signature;
+    const objectCategory=object.key.startsWith('furniture:')?'furniture'
+      :object.key.startsWith('building:')?'buildings':'urban-objects';
+    group.userData.performanceCategory=objectCategory;
+    group.userData.performanceLabel=object.key;
+    if(!object.motion&&!group.userData.trashFlyCenter)
+      state.pendingStaticCompiles.push({
+        ownerMap:state.objectGroups,id:object.id,root:group,
+        exclude:mesh=>mesh.name==='ubox-status-indicator'
+      });
+    group.userData.performance={
+      category:objectCategory,id:String(object.id),
+      buildMs:performance.now()-buildStarted,
+      updateMs:previousMetrics?previousMetrics.updateMs+performance.now()-updateStarted:0,
+      rebuilds:previousMetrics?previousMetrics.rebuilds+1:1,
+      updates:previousMetrics?previousMetrics.updates+1:0,
+      rebuildTimes:previousMetrics
+        ?[...(previousMetrics.rebuildTimes||[]).filter(timestamp=>performance.now()-timestamp<60000),
+          performance.now()]
+        :[performance.now()]
+    };
     state.scene.add(group);
     state.objectGroups.set(object.id,group);
   }
@@ -1320,14 +1467,40 @@ function syncOutdoorObjects(){
   state.parkLights=parkLights;
   for(const [id,group] of state.objectGroups){
     if(seen.has(id))continue;
+    releaseCompiledMeshes(group);
     state.scene.remove(group);
     state.objectGroups.delete(id);
   }
+}
+function processPendingStaticCompiles(limit=2){
+  let processed=0;
+  while(state.pendingStaticCompiles.length&&processed<limit){
+    const job=state.pendingStaticCompiles.shift();
+    if(job.ownerMap.get(job.id)!==job.root||!job.root.parent)continue;
+    const started=performance.now();
+    const compile=()=>compileStaticMeshes(job.root,job.exclude);
+    const result=window.ISLA_PERFORMANCE
+      ?window.ISLA_PERFORMANCE.measure('pilot.model-compile',compile):compile();
+    const duration=performance.now()-started;
+    const metrics=job.root.userData.performance;
+    if(metrics){
+      metrics.buildMs+=duration;
+      metrics.compiledMeshes=result.sourceMeshCount;
+      metrics.compiledBatches=result.batchCount;
+    }
+    processed++;
+  }
+}
+function recordGroupUpdate(group,started){
+  if(!started||!group.userData.performance)return;
+  group.userData.performance.updateMs+=performance.now()-started;
+  group.userData.performance.updates++;
 }
 function updateOutdoorAnimations(now){
   const seconds=now*.001;
   for(const group of state.objectGroups.values()){
     const motion=group.userData.familyMotion;
+    const updateStarted=motion||group.userData.trashFlyCenter?performance.now():0;
     if(motion){
       if(motion.kind==='wheel')motion.wheel.rotation.z=seconds*.32;
       if(motion.kind==='carousel'){
@@ -1360,13 +1533,14 @@ function updateOutdoorAnimations(now){
     }
     const center=group.userData.trashFlyCenter;
     const flies=group.userData.trashFlies;
-    if(!center||!flies)continue;
+    if(!center||!flies){recordGroupUpdate(group,updateStarted);continue}
     for(const {mesh,phase} of flies){
       const angle=seconds*6+phase;
       mesh.position.set(center.x+Math.cos(angle)*.42,
         1.28+Math.sin(angle*1.4)*.16,
         center.z+Math.sin(angle)*.42);
     }
+    recordGroupUpdate(group,updateStarted);
   }
 }
 function windowHash(value){
@@ -1447,11 +1621,12 @@ function syncBuildingWindows(entities,house){
 function syncBuildings(){
   const seen=new Set();
   const house=source.house();
-  const entities=source.buildings();
   const player=source.frame().player;
+  const entities=source.buildings(player.x,player.z,state.streamRadius+64);
   const nearby=entities.filter(entity=>Math.hypot(entity.x-player.x,entity.z-player.z)
     <=state.streamRadius+Math.max(Number(entity.w)||0,Number(entity.d)||0)+16);
   for(const entity of nearby){
+    const updateStarted=performance.now();
     if(house&&Math.abs(entity.x-house.x)<.01&&Math.abs(entity.z-house.z)<.01)continue;
     seen.add(entity.id);
     const current=state.buildingGroups.get(entity.id);
@@ -1461,16 +1636,35 @@ function syncBuildings(){
     const base=buildingGround(entity,rotationY).base;
     const signature=[entity.x,entity.z,Math.max(1,Number(entity.w)||4),Math.max(1,Number(entity.d)||4),
       height,base,color,key,rotationY,source.buildingIsOpen(entity.ref||entity)].join('|');
-    if(current&&current.userData.signature===signature)continue;
+    if(current&&current.userData.signature===signature){
+      const metrics=current.userData.performance;
+      if(metrics){
+        metrics.updates++;
+        metrics.updateMs+=performance.now()-updateStarted;
+      }
+      continue;
+    }
+    const previousMetrics=current&&current.userData.performance;
     if(current){
       if(state.facadeCutawayGroup===current){
         restoreExteriorCutaway(current);
         state.facadeCutawayGroup=null;
       }
       disposeStorefrontGlass(current);
+      releaseCompiledMeshes(current);
       state.scene.remove(current);
     }
     const group=makeBuilding(entity);
+    if(previousMetrics){
+      group.userData.performance.rebuilds=previousMetrics.rebuilds+1;
+      group.userData.performance.updates=previousMetrics.updates+1;
+      group.userData.performance.updateMs=previousMetrics.updateMs
+        +performance.now()-updateStarted;
+      group.userData.performance.rebuildTimes=[
+        ...(previousMetrics.rebuildTimes||[]).filter(timestamp=>performance.now()-timestamp<60000),
+        performance.now()
+      ];
+    }
     state.scene.add(group);
     state.buildingGroups.set(entity.id,group);
   }
@@ -1481,6 +1675,7 @@ function syncBuildings(){
       state.facadeCutawayGroup=null;
     }
     disposeStorefrontGlass(group);
+    releaseCompiledMeshes(group);
     state.scene.remove(group);
     state.buildingGroups.delete(id);
   }
@@ -1521,7 +1716,9 @@ function syncBuildings(){
   state.buildingColliders=colliderList;
   syncOutdoorObjects();
   syncBuildingWindows(nearby,house&&Math.hypot(house.x-player.x,house.z-player.z)<state.streamRadius+16?house:null);
-  const frame=source.frame();
+  const performanceLab=window.ISLA_PERFORMANCE;
+  const frame=performanceLab
+    ?performanceLab.measure('pilot.frame-state',()=>source.frame()):source.frame();
   syncInterior(state.visibleInteriorId||frame.roomId||'casa_barrio_ground',
     state.visibleInteriorBuilding||frame.interiorBuilding);
 }
@@ -1578,6 +1775,9 @@ function initialize(){
     state.skyDome=createSkyDome(THREE);
     state.scene.add(state.skyDome.mesh);
     state.backdrop=createDistantBackdrop(THREE,state.world.bounds);
+      state.backdrop.group.userData.performanceCategory='environment';
+      state.backdrop.group.userData.performanceId='distant-backdrop';
+      state.backdrop.group.userData.performanceLabel='distant backdrop';
     state.worldGroup.add(state.backdrop.group);
     createLocalLightPool();
     const b=state.world.bounds;
@@ -1589,6 +1789,7 @@ function initialize(){
     addExploreMarker();
     addStreetScenery();
     addOverheadWires();
+    addElectricalServiceDrops();
     state.playerCard=createCharacterCard();
     state.scene.add(state.playerCard.sprite);
     state.scene.add(state.playerCard.shadow);
@@ -1633,6 +1834,8 @@ function initialize(){
     return true;
   }catch(error){
     console.error('Vista 3D no disponible:',error);
+    for(const groups of [state.buildingGroups,state.objectGroups,state.vehicleGroups])
+      for(const group of groups.values())releaseCompiledMeshes(group);
     if(state.renderer){state.renderer.dispose();state.renderer=null}
     if(state.contextualIndicator){
       state.scene?.remove(state.contextualIndicator);
@@ -1646,6 +1849,7 @@ function initialize(){
     state.buildingGroups.clear();
     state.objectGroups.clear();
     state.vehicleGroups.clear();
+    state.pendingStaticCompiles.length=0;
     state.interiorGroup=null;
     state.houseExterior=null;
     state.trafficHeads=[];
@@ -1720,6 +1924,7 @@ function syncVehicleModels(vehicles,ridingVehicle=null,vehicleHeading=null){
   for(const vehicle of vehicles){
     const x=Number(vehicle.x),z=Number(vehicle.z);
     if(!Number.isFinite(x)||!Number.isFinite(z)||!source.isPilotPoint(x,z))continue;
+    const updateStarted=performance.now();
     const model=source.model(`vehicle:${vehicle.t}`);
     if(!model){fallback.push(vehicle);continue}
     seen.add(vehicle);
@@ -1728,7 +1933,12 @@ function syncVehicleModels(vehicles,ridingVehicle=null,vehicleHeading=null){
     const signature=[vehicle.t,width,length,vehicle.c].join('|');
     let group=state.vehicleGroups.get(vehicle);
     if(!group||group.userData.signature!==signature){
-      if(group)state.scene.remove(group);
+      const previousMetrics=group&&group.userData.performance;
+      if(group){
+        releaseCompiledMeshes(group);
+        state.scene.remove(group);
+      }
+      const buildStarted=performance.now();
       group=new THREE.Group();
       modelParts(group,model,{x:0,z:0},
         {x:width,y:model.bounds.y,z:length},vehicle.c||'#64748b');
@@ -1743,12 +1953,31 @@ function syncVehicleModels(vehicles,ridingVehicle=null,vehicleHeading=null){
         taillamp.position.set(side*width*.32,lampY,-length/2-.08);
         group.add(taillamp);
       }
+      state.pendingStaticCompiles.push({
+        ownerMap:state.vehicleGroups,id:vehicle,root:group,
+        exclude:mesh=>mesh.name.startsWith('vehicle-headlamp-')
+          ||mesh.name.startsWith('vehicle-taillamp-')
+      });
       const scaleY=model.keepProportions?Math.min(width/model.bounds.x,length/model.bounds.z,1):1;
       group.userData.restOffset=Math.min(...model.parts.map(part=>
         (part.position.y-part.size.y/2)*scaleY));
       setCullBounds(group,0,model.bounds.y/2-group.userData.restOffset,0,
         Math.hypot(width/2,model.bounds.y/2,length/2)+1.4);
       group.userData.signature=signature;
+      group.userData.performanceId=String(vehicle.id
+        ||`${vehicle.t}:${x.toFixed(1)}:${z.toFixed(1)}`);
+      group.userData.performanceLabel=vehicle.n||vehicle.t;
+      group.userData.performance={
+        category:'vehicles',id:group.userData.performanceId,
+        buildMs:performance.now()-buildStarted,
+        updateMs:previousMetrics?previousMetrics.updateMs:0,
+        rebuilds:previousMetrics?previousMetrics.rebuilds+1:1,
+        updates:previousMetrics?previousMetrics.updates:0,
+        rebuildTimes:previousMetrics
+          ?[...(previousMetrics.rebuildTimes||[]).filter(timestamp=>performance.now()-timestamp<60000),
+            performance.now()]
+          :[performance.now()]
+      };
       state.scene.add(group);
       state.vehicleGroups.set(vehicle,group);
     }
@@ -1772,15 +2001,21 @@ function syncVehicleModels(vehicles,ridingVehicle=null,vehicleHeading=null){
       -group.userData.restOffset*(1-(Number(vehicle.hoverLift)||0)),z);
     group.rotation.order='YXZ';
     group.rotation.set(pose.pitch,angle,pose.roll);
+    if(group.userData.performance){
+      group.userData.performance.updates++;
+      group.userData.performance.updateMs+=performance.now()-updateStarted;
+    }
   }
   for(const [vehicle,group] of state.vehicleGroups){
     if(seen.has(vehicle))continue;
+    releaseCompiledMeshes(group);
     state.scene.remove(group);
     state.vehicleGroups.delete(vehicle);
   }
   fillInstances(state.vehicles,fallback,'vehicle',ridingVehicle,vehicleHeading);
 }
 function createCharacterCard(){
+  const buildStarted=performance.now();
   const surface=document.createElement('canvas');
   surface.width=128;
   surface.height=160;
@@ -1793,10 +2028,17 @@ function createCharacterCard(){
   setCullBounds(sprite,0,0,0,2);
   return{surface,texture,sprite,shadow:createCharacterShadow(),lastPaint:0,
     lastViewKey:null,lastStateKey:null,lastWorldPosition:null,renderPosition:null,
-    wasVisible:false};
+    wasVisible:false,performance:{buildMs:performance.now()-buildStarted,
+      updateMs:0,rebuilds:1,updates:0,rebuildTimes:[performance.now()]}};
 }
 function acquireCharacterCard(){
-  const card=state.characterCardPool.pop()||createCharacterCard();
+  const pooled=state.characterCardPool.pop();
+  const buildStarted=performance.now();
+  const card=pooled||createCharacterCard();
+  card.performance={
+    buildMs:pooled?0:performance.now()-buildStarted,
+    updateMs:0,rebuilds:1,updates:0,rebuildTimes:[performance.now()]
+  };
   card.lastPaint=0;
   card.lastViewKey=null;
   card.lastStateKey=null;
@@ -1808,6 +2050,14 @@ function acquireCharacterCard(){
   card.shadow.material.opacity=1;
   card.shadow.scale.set(1.45,.62,1);
   return card;
+}
+function recordCharacterPaint(card,paint){
+  const started=performance.now();
+  paint();
+  if(card.performance){
+    card.performance.updateMs+=performance.now()-started;
+    card.performance.updates++;
+  }
 }
 function releaseCharacterCard(card){
   state.scene.remove(card.sprite);
@@ -1847,6 +2097,14 @@ function refreshRenderProfile(now){
   state.targetFps=profile&&Number(profile.fpsCap)>0
     ?Math.min(60,Number(profile.fpsCap)):60;
   state.renderInterval=1000/state.targetFps;
+  const streamRadius=profile&&Number.isFinite(profile.maxDrawDist)
+    ?profile.maxDrawDist:100;
+  if(state.streamRadius!==streamRadius){
+    state.streamRadius=streamRadius;
+    state.lastTerrainX=Infinity;
+    state.lastTerrainZ=Infinity;
+    state.lastSync=0;
+  }
   const maxPixelRatio=profile?.ultraLow?.75:profile?.low?1:1.5;
   const pixelRatio=Math.min(devicePixelRatio||1,maxPixelRatio);
   if(state.renderer&&Math.abs(state.renderer.getPixelRatio()-pixelRatio)>.01){
@@ -1937,6 +2195,7 @@ function paintSpeechCard(card,text){
     context.fillText(line,card.canvas.width/2,startY+index*lineHeight,280);
   });
   card.texture.needsUpdate=true;
+  if(window.ISLA_PERFORMANCE)window.ISLA_PERFORMANCE.recordTextureUpdate();
   card.text=text;
 }
 function createCharacterShadow(){
@@ -2002,8 +2261,10 @@ function updateCharacters(frame,now,daylight,delta){
     stateChanged:playerStateKey!==player.lastStateKey,
     lastPaint:player.lastPaint,now,interval:state.renderInterval
   })){
-    source.renderCharacterCard(frame.player,player.surface,true,playerView);
+    recordCharacterPaint(player,()=>source.renderCharacterCard(
+      frame.player,player.surface,true,playerView));
     player.texture.needsUpdate=true;
+    if(window.ISLA_PERFORMANCE)window.ISLA_PERFORMANCE.recordTextureUpdate();
     player.lastPaint=now;
     player.lastViewKey=playerView.key;
     player.lastStateKey=playerStateKey;
@@ -2055,8 +2316,10 @@ function updateCharacters(frame,now,daylight,delta){
       stateChanged:stateKey!==card.lastStateKey,
       lastPaint:card.lastPaint,now,interval:repaintInterval
     })){
-      source.renderCharacterCard(npc,card.surface,false,view);
+      recordCharacterPaint(card,()=>source.renderCharacterCard(
+        npc,card.surface,false,view));
       card.texture.needsUpdate=true;
+      if(window.ISLA_PERFORMANCE)window.ISLA_PERFORMANCE.recordTextureUpdate();
       card.lastPaint=now;
       card.lastViewKey=view.key;
       card.lastStateKey=stateKey;
@@ -2122,8 +2385,9 @@ function updateAnimals(frame,now,daylight){
       stateChanged:stateKey!==card.lastStateKey,
       lastPaint:card.lastPaint,now,interval:repaintAfter
     })){
-      source.renderAnimalCard(animal,card.surface,view);
+      recordCharacterPaint(card,()=>source.renderAnimalCard(animal,card.surface,view));
       card.texture.needsUpdate=true;
+      if(window.ISLA_PERFORMANCE)window.ISLA_PERFORMANCE.recordTextureUpdate();
       card.lastPaint=now;
       card.lastViewKey=view.key;
       card.lastStateKey=stateKey;
@@ -2752,10 +3016,22 @@ function toggle(force){
     frame=source.frame();
     if(!source.isPilotDistrict(frame.district)||(frame.inside&&!frame.insideRoom))return false;
     if(!initialize())return false;
+    const characterRenderer=window.ISLA_GLOBAL_CHARACTER_RENDERER;
+    if(state.previousGlobalCharacterRendererEnabled===null)
+      state.previousGlobalCharacterRendererEnabled=!!(characterRenderer&&characterRenderer.enabled);
   }else if(state.orbitCamera){
     setOrbitCamera(false);
   }
   state.active=on;
+  const characterRenderer=window.ISLA_GLOBAL_CHARACTER_RENDERER;
+  if(on&&characterRenderer&&characterRenderer.enabled){
+    characterRenderer.setEnabled(false);
+    if(typeof characterRenderer.releaseRenderer==='function')characterRenderer.releaseRenderer();
+  }else if(!on){
+    const restore=state.previousGlobalCharacterRendererEnabled;
+    state.previousGlobalCharacterRendererEnabled=null;
+    if(restore&&characterRenderer&&!characterRenderer.enabled)characterRenderer.setEnabled(true);
+  }
   if(on)scheduleAnimationFrame();
   else stopAnimationFrame();
   state.legacyInterior=false;
@@ -2904,13 +3180,17 @@ addEventListener('blur',()=>{orbitDrag=null;activePointers.clear();pinchDistance
 addEventListener('resize',resize);
 let animationFrameId=null;
 function scheduleAnimationFrame(){
-  if(animationFrameId===null&&state.active&&!document.hidden)
+  if(animationFrameId===null&&state.active&&!document.hidden){
+    if(window.ISLA_PERFORMANCE)window.ISLA_PERFORMANCE.setLoop('pilot-three',true);
     animationFrameId=requestAnimationFrame(animate);
+  }
 }
 function stopAnimationFrame(){
-  if(animationFrameId===null)return;
-  cancelAnimationFrame(animationFrameId);
-  animationFrameId=null;
+  if(animationFrameId!==null){
+    cancelAnimationFrame(animationFrameId);
+    animationFrameId=null;
+  }
+  if(window.ISLA_PERFORMANCE)window.ISLA_PERFORMANCE.setLoop('pilot-three',false);
 }
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden)stopAnimationFrame();
@@ -2920,22 +3200,29 @@ function animate(now){
   animationFrameId=null;
   if(!state.active||document.hidden)return;
   scheduleAnimationFrame();
+  processPendingStaticCompiles();
+  const performanceLab=window.ISLA_PERFORMANCE;
   refreshRenderProfile(now);
   if(now-state.lastRender<state.renderInterval){
-    if(now-state.lastCharacterUpdate>=CHARACTER_VISUAL_INTERVAL){
-      const visualFrame=source.frame();
+    const showCharacters=!performanceLab||performanceLab.isEnabled('characters');
+    if(showCharacters&&now-state.lastCharacterUpdate>=CHARACTER_VISUAL_INTERVAL){
+      const visualFrame=performanceLab
+        ?performanceLab.measure('pilot.frame-state',()=>source.frame()):source.frame();
       const visualDelta=state.lastCharacterUpdate
         ?Math.min(.1,(now-state.lastCharacterUpdate)/1000):0;
       updateCharacters(visualFrame,now,state.lastDaylight,visualDelta);
       updateAnimals(visualFrame,now,state.lastDaylight);
       updateSpeechCards(visualFrame);
       state.lastCharacterUpdate=now;
+    }else if(!showCharacters){
+      hidePilotCharacters();
     }
     return;
   }
   const delta=state.lastRender?Math.min(.1,(now-state.lastRender)/1000):0;
   state.lastRender=now;
-  const frame=source.frame();
+  const frame=performanceLab
+    ?performanceLab.measure('pilot.frame-state',()=>source.frame()):source.frame();
   if(!source.isPilotDistrict(frame.district)||(frame.inside&&!frame.insideRoom)){toggle(false);return}
   const preview=!frame.insideRoom&&!frame.upperFloor
     ?source.nearbyOpenInterior(frame.player):null;
@@ -2950,19 +3237,35 @@ function animate(now){
     syncBuildings();
     state.lastSync=now;
   }
-  if(now-state.lastSync>1000){syncBuildings();updateTrafficLights();refreshGroundTexture();state.lastSync=now}
-  updateTerrainTiles(frame.player.x,frame.player.z);
-  state.ambientDetails?.update(now);
+  if(now-state.lastSync>1000){
+    if(performanceLab)performanceLab.measure('pilot.building-stream',syncBuildings);
+    else syncBuildings();
+    updateTrafficLights();refreshGroundTexture();state.lastSync=now
+  }
+  if(performanceLab)performanceLab.measure('pilot.terrain-stream',()=>updateTerrainTiles(frame.player.x,frame.player.z));
+  else updateTerrainTiles(frame.player.x,frame.player.z);
+  if(!performanceLab||performanceLab.isEnabled('vegetation'))
+    state.ambientDetails?.update(now);
+  else if(state.ambientDetails)
+    for(const tile of state.ambientDetails.tiles.values())tile.visible=false;
+  for(const group of state.sceneryGroups)
+    if(performanceLab&&!performanceLab.isEnabled('vegetation'))group.visible=false;
   updateOutdoorAnimations(now);
   state.worldGroup.visible=!frame.upperFloor;
   if(state.houseExterior)state.houseExterior.visible=!frame.upperFloor;
   if(state.interiorGroup)state.interiorGroup.visible=!!state.visibleInteriorId;
-  const atmo=updateLighting(frame,now);
-  updateLocalLights(frame,atmo,now);
+  const showLighting=!performanceLab||performanceLab.isEnabled('lighting');
+  const atmo=showLighting
+    ?(performanceLab?performanceLab.measure('pilot.lighting',()=>updateLighting(frame,now)):updateLighting(frame,now))
+    :{daylight:1,night:0};
+  if(showLighting)updateLocalLights(frame,atmo,now);
   if(state.orbitCamera)updateOrbitCamera(frame,delta,now);
   else if(frame.upperFloor)updateInteriorCamera(frame.player,frame.roomId);
   else{state.cameraRoom='';updateCamera(frame.player,delta,frame)}
-  updateContextualIndicator(frame,now);
+  if(!performanceLab||performanceLab.isEnabled('effects'))
+    updateContextualIndicator(frame,now);
+  else if(state.contextualIndicator)
+    state.contextualIndicator.visible=false;
   updateExteriorCutaway(frame);
   updateStorefrontGlass(frame,delta);
   if(state.visibleInteriorId){
@@ -2976,16 +3279,39 @@ function animate(now){
   cameraFrustumReady=true;
   const characterDelta=state.lastCharacterUpdate
     ?Math.min(.1,(now-state.lastCharacterUpdate)/1000):delta;
-  updateCharacters(frame,now,atmo.daylight,characterDelta);
-  updateAnimals(frame,now,atmo.daylight);
-  updateSpeechCards(frame);
+  if(!performanceLab||performanceLab.isEnabled('characters')){
+    if(performanceLab)performanceLab.measure('pilot.characters',()=>updateCharacters(frame,now,atmo.daylight,characterDelta));
+    else updateCharacters(frame,now,atmo.daylight,characterDelta);
+    updateAnimals(frame,now,atmo.daylight);
+    updateSpeechCards(frame);
+  }else hidePilotCharacters();
   state.lastCharacterUpdate=now;
   state.lastDaylight=atmo.daylight;
-  updatePoops(frame);
-  syncVehicleModels(frame.vehicles,frame.ridingVehicle,frame.vehicleHeading);
+  if(!performanceLab||performanceLab.isEnabled('effects'))updatePoops(frame);
+  else{
+    for(const group of state.poopObjects.values())group.visible=false;
+  }
+  if(!performanceLab||performanceLab.isEnabled('traffic'))
+    syncVehicleModels(frame.vehicles,frame.ridingVehicle,frame.vehicleHeading);
+  else{
+    if(state.vehicles)state.vehicles.visible=false;
+    for(const group of state.vehicleGroups.values())group.visible=false;
+  }
   applyCameraCulling(frame);
   updateExploreHud(frame,now);
   if(state.skyDome&&!frame.upperFloor)state.skyDome.mesh.position.copy(state.camera.position);
-  if(!state.protagonistStudio?.render(innerWidth,innerHeight,now*.001))
-    state.renderer.render(state.scene,state.camera);
+  if(!state.protagonistStudio?.render(innerWidth,innerHeight,now*.001)
+    &&(!performanceLab||performanceLab.isEnabled('rendering'))){
+    const timer=performanceLab&&performanceLab.beginGpuTimer(state.renderer.getContext(),'three-render');
+    if(performanceLab)performanceLab.measure('pilot.render.cpu',()=>state.renderer.render(state.scene,state.camera));
+    else state.renderer.render(state.scene,state.camera);
+    if(performanceLab){performanceLab.endGpuTimer(timer);performanceLab.recordFrame('three')}
+  }
+  function hidePilotCharacters(){
+    if(state.protagonist3d)state.protagonist3d.root.visible=false;
+    if(state.playerCard)state.playerCard.sprite.visible=state.playerCard.shadow.visible=false;
+    for(const card of state.characterCards.values())card.sprite.visible=card.shadow.visible=false;
+    for(const card of state.animalCards.values())card.sprite.visible=card.shadow.visible=false;
+    for(const card of state.dialogueCards.values())card.group.visible=false;
+  }
 }
