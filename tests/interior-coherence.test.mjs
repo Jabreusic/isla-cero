@@ -297,3 +297,27 @@ test('SMART_INTERIOR_ENGINE validates interior entry navigation clearance', () =
   assert.equal(report.blocked.ok, false);
   assert.ok(report.blocked.violations.some(v => v.rule === 'ENTRY_CLEARANCE'));
 });
+
+test('SMART_INTERIOR_ENGINE supports reversible edits and versioned migrations', () => {
+  const interiorSource = readFileSync(new URL('../js/21-interior-world.js', import.meta.url), 'utf8');
+  const ctx = createContext({
+    S: {
+      d: 1, spatial: { mutations: { version: 0 } },
+      interiors: { customMods: {}, definitions: { legacy: { id: 'legacy', migrationVersion: 1 } } }
+    },
+    tm: 12, console: { warn() {}, log() {} }
+  });
+  runInContext(interiorSource, ctx);
+  const report = runInContext(`(() => {
+    const engine = INTERIOR.SMART_INTERIOR_ENGINE;
+    const added = engine.persistModification('home', { kind: 'wall', wallId: 'w1' });
+    const removed = engine.undoModification('home', added.operation.id);
+    const migration = engine.migrateDefinitions();
+    return { added, removed, migration };
+  })()`, ctx);
+  assert.equal(report.added.ok, true);
+  assert.equal(report.removed.ok, true);
+  assert.equal(report.migration.migrated, 1);
+  assert.equal(ctx.S.interiors.definitions.legacy.migrationVersion, 2);
+  assert.equal(ctx.S.interiors.customMods.home.length, 0);
+});

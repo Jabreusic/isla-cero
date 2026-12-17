@@ -505,6 +505,33 @@ const INTERIOR={
       list.push(reversible);
       if(typeof S.spatial==='object')S.spatial.mutations&&(S.spatial.mutations.version=(S.spatial.mutations.version||0)+1);
       return{ok:true,operation:reversible};
+    },
+
+    undoModification(buildingId,operationId){
+      if(!S.interiors||!S.interiors.customMods)return{ok:false,reason:'no-modifications'};
+      const list=S.interiors.customMods[buildingId];
+      if(!Array.isArray(list))return{ok:false,reason:'no-modifications'};
+      const index=list.findIndex(operation=>operation.id===operationId);
+      if(index<0)return{ok:false,reason:'operation-not-found'};
+      const removed=list.splice(index,1)[0];
+      if(typeof S.spatial==='object')S.spatial.mutations&&(S.spatial.mutations.version=(S.spatial.mutations.version||0)+1);
+      return{ok:true,operation:removed};
+    },
+
+    migrateDefinitions(){
+      if(!S.interiors)S.interiors=defaultInteriors();
+      if(!S.interiors.definitions)S.interiors.definitions={};
+      let migrated=0;
+      for(const [id,definition] of Object.entries(S.interiors.definitions)){
+        if(!definition||typeof definition!=='object')continue;
+        if(Number(definition.migrationVersion||1)<2){
+          definition.migrationVersion=2;
+          definition.source='legacy-interior';
+          if(!Array.isArray(definition.floors))definition.floors=[];
+          migrated++;
+        }
+      }
+      return{ok:true,migrated};
     }
   },
 
