@@ -97,6 +97,7 @@ const WSD={
   _inited:false,
   _utilitiesChecked:false,
   _barrioLayoutDependentsSynced:false,
+  _networksRoadSignature:'',
 
   recordBuildFailure(req,result){
     const diagnostic=result.diagnostic||this.GRID.diagnostic(req,result.code,result.reason,result.conflictId);
@@ -156,6 +157,7 @@ const WSD={
 
   _spatialIndex:{cellSize:16,cells:{},signature:''},
   _routeCache:{},
+  _routeAdjacency:{},
   _mutationListeners:{},
 
   rebuildSpatialIndex(force=false){
@@ -182,6 +184,8 @@ const WSD={
   },
 
   queryNearby(x,z,radius=16,kind){
+    const perf=typeof window!=='undefined'&&window.ISLA_PERFORMANCE;
+    const started=perf?performance.now():0;
     this.rebuildSpatialIndex();
     const size=this._spatialIndex.cellSize||16,cx0=Math.floor((x-radius)/size),cx1=Math.floor((x+radius)/size);
     const cz0=Math.floor((z-radius)/size),cz1=Math.floor((z+radius)/size),found=[],seen=new Set();
@@ -194,6 +198,7 @@ const WSD={
         if(dx*dx+dz*dz<=radius*radius)found.push(item.ref);
       }
     }
+    if(perf)perf.record('spatial.queryNearby',performance.now()-started);
     return found;
   },
 
@@ -211,14 +216,44 @@ const WSD={
     const event=Object.assign({version:sp.mutations.version,day:S.d||1,timestamp:typeof Date!=='undefined'?Date.now():0},change||{});
     sp.mutations.history.unshift(event);if(sp.mutations.history.length>200)sp.mutations.history.length=200;
     if(sp.roadMutations)sp.roadMutations.unshift({op:event.type,roadId:event.roadId||'',event});
-    this._routeCache={};
-    this.rebuildSpatialIndex(true);
+    this.invalidateRouteCache(event);
+    if(['road_added','road_modified','building_added','building_expanded','building_demolished'].includes(event.type)){
+      this.rebuildSpatialIndex(true);
+    }
     for(const listener of Object.values(this._mutationListeners))listener(event);
     if(typeof window!=='undefined'&&typeof window.dispatchEvent==='function'&&typeof CustomEvent==='function'){
       window.dispatchEvent(new CustomEvent('wsd-spatial-mutation',{detail:event}));
     }
-    if(typeof rebakeGround==='function')rebakeGround();
+    if(['road_added','road_modified','building_added','building_expanded','building_demolished'].includes(event.type)&&typeof rebakeGround==='function')rebakeGround();
     return event;
+  },
+
+  invalidateRouteCache(event){
+    const type=event&&event.type,roadId=event&&event.roadId;
+    if(type==='road_closure'&&event.closed&&roadId){
+      for(const [key,entry] of Object.entries(this._routeCache)){
+        if(entry.route.roadIds&&entry.route.roadIds.includes(roadId))delete this._routeCache[key];
+      }
+      return;
+    }
+    if(type==='road_modified'&&roadId){
+      for(const [key,entry] of Object.entries(this._routeCache)){
+        if(!entry.route.ok||entry.route.roadIds&&entry.route.roadIds.includes(roadId))delete this._routeCache[key];
+      }
+      this._routeAdjacency={};
+      return;
+    }
+    if(type==='road_added'){
+      for(const [key,entry] of Object.entries(this._routeCache)){
+        if(!entry.route.ok)delete this._routeCache[key];
+      }
+      this._routeAdjacency={};
+      return;
+    }
+    if(type==='road_closure'&&!event.closed){
+      this._routeCache={};
+      return;
+    }
   },
 
   districtForPoint(x,z){
@@ -288,8 +323,7 @@ const WSD={
     if(!road)return{ok:false,reason:`Via inexistente: ${roadId}`};
     if(closed)S.spatial.roadClosures[roadId]={reason:reason||'Cierre vial',until:Number.isFinite(until)?until:null};
     else delete S.spatial.roadClosures[roadId];
-    this._routeCache={};
-    this.rebuildTopology(true);
+    S.spatial.topology._revision=(Number(S.spatial.topology._revision)||0)+1;
     this.notifySpatialMutation({type:'road_closure',roadId,closed:!!closed,reason});
     return{ok:true,roadId,closed:!!closed};
   },
@@ -372,12 +406,13 @@ const WSD={
     this.ensure();
     const sp=S.spatial;
     const roads=this.roadNetwork();
-    if(!force&&sp.topology._roadSignature===roads.map(r=>r.id).join('|')){
+    const roadSignature=roads.map(r=>r.id).join('|');
+    if(!force&&sp.topology._roadSignature===roadSignature){
       this.topology=sp.topology;
-      this.rebuildNetworks();
-      this.rebuildInfrastructure();
+      if(this._networksRoadSignature!==roadSignature)this.rebuildNetworks();
       return sp.topology;
     }
+    const revision=(Number(sp.topology._revision)||0)+1;
     const nodes={},edges={},crosswalks={},parking=Object.assign({},sp.topology.parking||{}),entrances={};
     const addNode=(x,z,kind,relations)=>{
       const id=`node_${Math.round(x*10)}_${Math.round(z*10)}`;
@@ -389,13 +424,15 @@ const WSD={
       const id=`edge_${a.id}_${b.id}_${kind}`;
       edges[id]={id,a:a.id,b:b.id,kind,distance:+Math.hypot(a.x-b.x,a.z-b.z).toFixed(2),properties:properties||{}};
     };
-    for(const road of roads){
+    const roadEndpoints=road=>{
       const horizontal=(road.x1-road.x0)>=(road.z1-road.z0);
-      const cx=(road.x0+road.x1)/2,cz=(road.z0+road.z1)/2;
-      const start=horizontal?{x:road.x0,z:cz}:{x:cx,z:road.z0};
-      const end=horizontal?{x:road.x1,z:cz}:{x:cx,z:road.z1};
-      const a=addNode(start.x,start.z,'road_endpoint',[road.id]);
-      const b=addNode(end.x,end.z,'road_endpoint',[road.id]);
+      const centerX=(road.x0+road.x1)/2,centerZ=(road.z0+road.z1)/2;
+      return horizontal
+        ?[addNode(road.x0,centerZ,'road_endpoint',[road.id]),addNode(road.x1,centerZ,'road_endpoint',[road.id])]
+        :[addNode(centerX,road.z0,'road_endpoint',[road.id]),addNode(centerX,road.z1,'road_endpoint',[road.id])];
+    };
+    for(const road of roads){
+      const [a,b]=roadEndpoints(road);
       addEdge(a,b,'vehicle',{roadId:road.id,roadType:road.type||'avenida',lanes:road.lanes||2,speedLimit:road.speedLimit||35});
       addEdge(a,b,'emergency',{roadId:road.id,restricted:false});
       addEdge(a,b,'publicTransport',{roadId:road.id,stops:[]});
@@ -406,7 +443,20 @@ const WSD={
         const iz=(Math.max(road.z0,other.z0)+Math.min(road.z1,other.z1))/2;
         const intersection=addNode(ix,iz,'intersection',[road.id,other.id]);
         const across=this.boxesOverlap(road,other,0)?intersection:null;
-        if(across)crosswalks[`cross_${road.id}_${other.id}`]={id:`cross_${road.id}_${other.id}`,kind:'crosswalk',roadIds:[road.id,other.id],geometry:this.boxFromCenter(ix,iz,2,2,0),accessible:true};
+        if(across){
+          const [otherA,otherB]=roadEndpoints(other);
+          for(const [kind,properties] of [
+            ['vehicle',{roadType:road.type||'avenida'}],
+            ['emergency',{restricted:false}],
+            ['publicTransport',{stops:[]}]
+          ]){
+            addEdge(a,intersection,kind,Object.assign({roadId:road.id},properties));
+            addEdge(intersection,b,kind,Object.assign({roadId:road.id},properties));
+            addEdge(otherA,intersection,kind,Object.assign({roadId:other.id},properties));
+            addEdge(intersection,otherB,kind,Object.assign({roadId:other.id},properties));
+          }
+          crosswalks[`cross_${road.id}_${other.id}`]={id:`cross_${road.id}_${other.id}`,kind:'crosswalk',roadIds:[road.id,other.id],geometry:this.boxFromCenter(ix,iz,2,2,0),accessible:true};
+        }
       }
     }
     for(const walk of this.sidewalks()){
@@ -419,6 +469,11 @@ const WSD={
         a.x=cx;a.z=walk.z0;b.x=cx;b.z=walk.z1;
       }
       addEdge(a,b,'pedestrian',{sidewalkId:walk.id,roadId:walk.road.id,accessible:true});
+      for(const node of Object.values(nodes)){
+        if(node.kind!=='road_endpoint'&&node.kind!=='intersection')continue;
+        if(Math.hypot(node.x-a.x,node.z-a.z)<8)addEdge(a,node,'pedestrian',{sidewalkId:walk.id,roadId:walk.road.id,accessible:true});
+        if(Math.hypot(node.x-b.x,node.z-b.z)<8)addEdge(b,node,'pedestrian',{sidewalkId:walk.id,roadId:walk.road.id,accessible:true});
+      }
     }
     for(const parcel of Object.values(this.parcels)){
       if(!parcel||!parcel.bounds)continue;
@@ -428,7 +483,7 @@ const WSD={
         const entrance=entrances[`entr_${parcel.id}`]={id:`entr_${parcel.id}`,kind:'entrance',parcelId:parcel.id,geometry:this.boxFromCenter(x,z,1,1,0),frontageId:frontage.id,roadId:frontage.road.id,accessible:true};
       }
     }
-    sp.topology={nodes,edges,crosswalks,parking,entrances,_roadSignature:roads.map(r=>r.id).join('|')};
+    sp.topology={nodes,edges,crosswalks,parking,entrances,_roadSignature:roadSignature,_revision:revision};
     this.topology=sp.topology;
     this.rebuildNetworks();
     this.rebuildInfrastructure();
@@ -456,6 +511,7 @@ const WSD={
     }
     sp.networks=networks;
     this.networks=networks;
+    this._networksRoadSignature=this.topology._roadSignature||'';
     return sp.networks;
   },
 
@@ -555,45 +611,90 @@ const WSD={
   },
 
   findRoute(from,to,mode='pedestrian'){
+    const request=this.beginRouteSearch(from,to,mode);
+    if(request.done)return request.route;
+    let result;
+    do{result=this.advanceRouteSearch(request.search,256)}while(!result.done);
+    return result.route;
+  },
+
+  beginRouteSearch(from,to,mode='pedestrian'){
     this.ensure();
     this.rebuildTopology();
-    const key=`${mode}:${Math.round(from.x*2)/2}:${Math.round(from.z*2)/2}:${Math.round(to.x*2)/2}:${Math.round(to.z*2)/2}`;
-    if(this._routeCache[key])return this._routeCache[key];
     const network=this.networks&&this.networks[mode];
-    if(!network)return{ok:false,reason:`Red no disponible: ${mode}`,path:[]};
+    if(!network)return{done:true,route:{ok:false,mode,reason:`Red no disponible: ${mode}`,path:[],roadIds:[]}};
     const nodes=Object.values(network.nodes||{});
-    if(!nodes.length){const empty={ok:false,reason:'Red espacial vacia',path:[]};this._routeCache[key]=empty;return empty;}
-    const nearest=(point,nodelist)=>{
-      let best=null;
-      for(const node of nodelist){
-        const distance=Math.hypot(node.x-point.x,node.z-point.z);
-        if(!best||distance<best.distance)best={node,distance};
+    const nearest=point=>{
+      let best=null,bestDistance=Infinity;
+      for(const node of nodes){
+        const dx=node.x-point.x,dz=node.z-point.z,distance=dx*dx+dz*dz;
+        if(distance<bestDistance){best=node;bestDistance=distance}
       }
-      return best&&best.node;
+      return best;
     };
-    const start=nearest(from,nodes),goal=nearest(to,nodes);
-    if(!start||!goal){const empty={ok:false,reason:'No existen nodos navegables',path:[]};this._routeCache[key]=empty;return empty;}
-    const queue=[start.id],visited=new Set([start.id]),previous={};
-    while(queue.length){
-      const id=queue.shift();
-      if(id===goal.id)break;
+    const start=nearest(from),goal=nearest(to);
+    if(!start||!goal)return{done:true,route:{ok:false,mode,reason:'No existen nodos navegables',path:[],roadIds:[]}};
+    const key=`${mode}:${start.id}:${goal.id}`,cached=this._routeCache[key],now=Date.now();
+    if(cached&&cached.expiresAt>now)return{done:true,route:this.routeForRequest(cached.route,from,to)};
+    if(cached)delete this._routeCache[key];
+    let graph=this._routeAdjacency[mode];
+    if(!graph||graph.network!==network){
+      const adjacency=new Map();
+      for(const nodeId of Object.keys(network.nodes||{}))adjacency.set(nodeId,[]);
       for(const edge of Object.values(network.edges||{})){
-        if(edge.properties&&edge.properties.roadId&&this.isRoadClosed(edge.properties.roadId))continue;
-        if(edge.roadId&&this.isRoadClosed(edge.roadId))continue;
-        let next=null;
-        if(edge.a===id&&network.nodes[edge.b])next=edge.b;
-        if(edge.b===id&&network.nodes[edge.a])next=edge.a;
-        if(!next||visited.has(next))continue;
-        visited.add(next);previous[next]=id;queue.push(next);
+        if(!adjacency.has(edge.a)||!adjacency.has(edge.b))continue;
+        const roadId=edge.properties&&edge.properties.roadId||edge.roadId||'';
+        adjacency.get(edge.a).push({id:edge.b,roadId});
+        adjacency.get(edge.b).push({id:edge.a,roadId});
+      }
+      graph=this._routeAdjacency[mode]={network,adjacency};
+    }
+    const search={key,mode,from:{x:from.x,z:from.z},to:{x:to.x,z:to.z},network,adjacency:graph.adjacency,
+      startId:start.id,goalId:goal.id,queue:[start.id],head:0,visited:new Set([start.id]),previous:new Map(),previousRoad:new Map()};
+    return{done:false,search};
+  },
+
+  routeForRequest(route,from,to){
+    return Object.assign({},route,{start:{x:from.x,z:from.z},goal:{x:to.x,z:to.z}});
+  },
+
+  cacheRoute(key,route){
+    this._routeCache[key]={route,expiresAt:Date.now()+(route.ok?30000:5000)};
+    const keys=Object.keys(this._routeCache);
+    while(keys.length>512)delete this._routeCache[keys.shift()];
+    return route;
+  },
+
+  advanceRouteSearch(search,maxExpansions=64){
+    if(!search)return{done:true,route:{ok:false,reason:'Busqueda de ruta invalida.',path:[],roadIds:[]}};
+    let expanded=0;
+    while(search.head<search.queue.length&&expanded<maxExpansions){
+      const id=search.queue[search.head++];
+      expanded++;
+      if(id===search.goalId){
+        const ids=[],roadIds=new Set();let current=id;
+        while(current){
+          ids.unshift(current);
+          if(current===search.startId)break;
+          const roadId=search.previousRoad.get(current);if(roadId)roadIds.add(roadId);
+          current=search.previous.get(current);
+        }
+        const route={ok:true,mode:search.mode,start:search.from,goal:search.to,
+          path:ids.map(nodeId=>search.network.nodes[nodeId]).filter(Boolean),roadIds:Array.from(roadIds)};
+        this.cacheRoute(search.key,route);
+        return{done:true,route:this.routeForRequest(route,search.from,search.to),expanded};
+      }
+      for(const edge of search.adjacency.get(id)||[]){
+        if(edge.roadId&&this.isRoadClosed(edge.roadId)||search.visited.has(edge.id))continue;
+        search.visited.add(edge.id);search.previous.set(edge.id,id);
+        if(edge.roadId)search.previousRoad.set(edge.id,edge.roadId);
+        search.queue.push(edge.id);
       }
     }
-    if(!visited.has(goal.id)){const empty={ok:false,reason:'No existe ruta conectada',path:[]};this._routeCache[key]=empty;return empty;}
-    const ids=[];let id=goal.id;
-    while(id){ids.unshift(id);if(id===start.id)break;id=previous[id]}
-    const path=ids.map(nodeId=>network.nodes[nodeId]).filter(Boolean);
-    const route={ok:true,mode,start:{x:from.x,z:from.z},goal:{x:to.x,z:to.z},path};
-    this._routeCache[key]=route;
-    return route;
+    if(search.head<search.queue.length)return{done:false,expanded};
+    const route={ok:false,mode:search.mode,reason:'No existe ruta conectada',path:[],roadIds:[]};
+    this.cacheRoute(search.key,route);
+    return{done:true,route,expanded};
   },
 
   validateSpatialAction(entityOrKind,action,x,z){
@@ -1251,6 +1352,22 @@ const WSD={
         conflictId:sitePlan.conflictId||'',
         diagnostic
       };
+    }
+    if(typeof window!=='undefined'&&window.SpatialSanitization&&r.utilityBoxId){
+      const context={
+        parcels:this.parcels,
+        buildings:this.entities,
+        roads:this.roadNetwork(),
+        sidewalks:this.sidewalks(),
+        protectedAreas:this.PROTECTED,
+        utilities:typeof UBOX!=='undefined'?UBOX:[],
+        poles:[],wires:[],serviceDrops:[]
+      };
+      const pre=window.SpatialSanitization.preflightBuild(
+        Object.assign({},r,{parcelIds:[parcel.id],ignoreId:r.ignoreId}),
+        Object.assign(context,{options:{requireUtilityBox:true,requireElectrical:false}})
+      );
+      if(!pre.ok)return{ok:false,code:pre.code,reason:pre.reason,diagnostic:pre.diagnostic};
     }
     return {
       ok:true,district:distId,parcelId:parcel.id,bounds:box,

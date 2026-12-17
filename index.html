@@ -28,15 +28,16 @@
 <div id="scrim" hidden></div>
 <div id="dlg" role="dialog" aria-modal="true" hidden><div id="pbar"><span id="pnet">CERO-TEL 4G</span><span id="pclk"></span></div><div id="dh"><div id="dt"></div><button id="dx" type="button" aria-label="Cerrar">✕</button></div><div id="tabs" hidden></div><div id="dbody"><canvas id="mm" width="280" height="280" hidden></canvas><div id="dm"></div><div id="dv" hidden></div></div><div id="do"></div><nav id="phone-nav" hidden aria-label="Navegación del teléfono"><button id="phone-back" type="button" aria-label="Atrás">◁</button><button id="phone-home" type="button" aria-label="Inicio">○</button><button id="phone-recents" type="button" aria-label="Aplicaciones recientes">▢</button></nav></div>
 <div id="pie" hidden><div id="npcRelCard" hidden role="status" aria-live="polite"><div id="npcRelAv" class="npc-rel-av" aria-hidden="true"><span id="npcRelHair"></span><b id="npcRelInit"></b></div><div class="npc-rel-info"><div class="npc-rel-row"><strong id="npcRelName"></strong><span id="npcRelBadge"></span></div><div class="npc-rel-bar"><i id="npcRelFill"></i></div><small id="npcRelNext"></small></div></div><div id="pieChip" hidden></div><button id="pieHub" type="button" aria-label="Cerrar menú"><b id="pieIc"></b><span id="pieNm"></span></button><div id="pieRing"></div><div id="pieDialogue" role="status" aria-live="polite" hidden></div></div><div id="sub" hidden></div>
+<script src="js/00-performance-lab.js?v=9"></script>
 <script src="js/52-product-art.js?v=1"></script>
 <script src="js/01-state.js?v=81"></script>
 <script src="js/02-world.js?v=69"></script>
 <script src="js/03-systems.js?v=59"></script>
 <script src="js/04-floors.js?v=63"></script>
 <script src="js/05-city.js?v=52"></script>
-<script src="js/06-ui.js?v=104"></script>
+<script src="js/06-ui.js?v=105"></script>
 <script src="js/07-render.js?v=96"></script>
-<script src="js/08-main.js?v=109"></script>
+<script src="js/08-main.js?v=111"></script>
 <script src="js/09-missions.js?v=47"></script>
 <script src="js/10-huella.js?v=51"></script>
 <script src="js/11-eco.js?v=47"></script>
@@ -55,7 +56,7 @@
 <script src="js/24-npc-coherence.js?v=49"></script>
 <script src="js/25-combat-weapons.js?v=48"></script>
 <script src="js/26-physical-life.js?v=59"></script>
-<script src="js/27-spatial-director.js?v=59"></script>
+<script src="js/27-spatial-director.js?v=61"></script>
 <script src="js/28-world-expansion.js?v=51"></script>
 <script src="js/29-expansion-life.js?v=59"></script>
 <script src="js/30-infra-economy.js?v=47"></script>
@@ -104,9 +105,13 @@
 <script src="js/70-family-expansion.js?v=4"></script>
 <script src="js/71-narrative-director.js?v=1"></script>
 <script src="js/72-interior-editor.js?v=2"></script>
-<script src="js/73-npc-spatial-mobility.js?v=1"></script>
+<script src="js/73-npc-spatial-mobility.js?v=5"></script>
 <script type="module">
-import {installGlobalCharacterRenderer} from './js/73-global-character-renderer.mjs?v=1';
+import * as SpatialSanitization from './js/74-spatial-sanitization.mjs';
+window.SpatialSanitization=SpatialSanitization;
+</script>
+<script type="module">
+import {installGlobalCharacterRenderer} from './js/73-global-character-renderer.mjs?v=3';
 try{installGlobalCharacterRenderer()}
 catch(error){console.error('Motor global de personajes:',error);if(typeof toast==='function')toast('No se pudo preparar el motor global de personajes.')}
 </script>
@@ -132,8 +137,8 @@ catch(error){console.error('Motor global de personajes:',error);if(typeof toast=
   };
   const load=()=>loading||(loading=new Promise((resolve,reject)=>{
     const bridge=document.createElement('script');
-    bridge.src='js/59-pilot-3d-source.js?v=18';
-    bridge.onload=()=>import('./js/60-pilot-3d.mjs?v=42').then(resolve,reject);
+    bridge.src='js/59-pilot-3d-source.js?v=24';
+    bridge.onload=()=>import('./js/60-pilot-3d.mjs?v=67').then(resolve,reject);
     bridge.onerror=()=>reject(new Error('No se pudo cargar el módulo 3D.'));
     document.body.appendChild(bridge);
   }).catch(error=>{loading=null;throw error}));
@@ -188,4 +193,49 @@ catch(error){console.error('Motor global de personajes:',error);if(typeof toast=
 })();
 </script>
 <script type="module" src="js/75-contextual-interaction-runtime.mjs?v=3"></script>
+<script>
+(()=>{
+  const params=new URLSearchParams(location.search);
+  if(params.get('connectivity-debug')!=='1')return;
+  const s=document.createElement('script');
+  s.src='js/lab-conectividad.js?v=1';
+  document.head.appendChild(s);
+  s.onload=()=>{
+    window.ISLA_CONNECTIVITY_DEBUG={
+      enabled:false,
+      hooksInstalled:false,
+      enable(){if(window.ISLA_LAB_CONECTIVIDAD){window.ISLA_LAB_CONECTIVIDAD.enable();this.enabled=true;}},
+      disable(){if(window.ISLA_LAB_CONECTIVIDAD){window.ISLA_LAB_CONECTIVIDAD.disable();this.enabled=false;}},
+      install(ctx){if(window.ISLA_LAB_CONECTIVIDAD){window.ISLA_LAB_CONECTIVIDAD.installHooks(ctx);this.hooksInstalled=true;}},
+      report(){return window.ISLA_LAB_CONECTIVIDAD?window.ISLA_LAB_CONECTIVIDAD.report():null;},
+      reset(){if(window.ISLA_LAB_CONECTIVIDAD)window.ISLA_LAB_CONECTIVIDAD.reset();},
+      trace(){const r=window.ISLA_LAB_CONECTIVIDAD?window.ISLA_LAB_CONECTIVIDAD.report():null;console.table(r?r.chain:[]);return r;},
+    };
+    const panel=document.createElement('div');
+    panel.id='connectivity-debug-panel';
+    panel.style.cssText='position:fixed;top:10px;right:10px;z-index:99999;background:#0b121e;color:#e2e8f0;border:1px solid #38bdf8;border-radius:8px;padding:12px;font:12px/1.4 system-ui,monospace;min-width:260px;box-shadow:0 4px 24px rgba(0,0,0,.6)';
+    panel.innerHTML=`
+      <div style="font-weight:700;margin-bottom:8px;color:#38bdf8">ISLA CERO — Conectividad Debug</div>
+      <button id="ccb-enable" style="margin:2px 0;padding:4px 8px;background:#166534;color:#fff;border:none;border-radius:4px;cursor:pointer">Habilitar Instrumentación</button>
+      <button id="ccb-disable" style="margin:2px 0;padding:4px 8px;background:#7f1d1d;color:#fff;border:none;border-radius:4px;cursor:pointer">Desactivar</button>
+      <button id="ccb-install" style="margin:2px 0;padding:4px 8px;background:#1e3a8a;color:#fff;border:none;border-radius:4px;cursor:pointer">Instalar Hooks</button>
+      <button id="ccb-report" style="margin:2px 0;padding:4px 8px;background:#4c1d95;color:#fff;border:none;border-radius:4px;cursor:pointer">Ver Reporte</button>
+      <button id="ccb-export" style="margin:2px 0;padding:4px 8px;background:#0f766e;color:#fff;border:none;border-radius:4px;cursor:pointer">Exportar JSON</button>
+      <button id="ccb-reset" style="margin:2px 0;padding:4px 8px;background:#6b7280;color:#fff;border:none;border-radius:4px;cursor:pointer">Reset</button>
+      <div id="ccb-status" style="font-size:11px;margin-top:8px;color:#94a3b8">Listo</div>
+      <div id="ccb-log" style="font-size:10px;margin-top:6px;color:#94a3b8;max-height:120px;overflow-y:auto;font-family:monospace"></div>
+    `;
+    document.body.appendChild(panel);
+    const log=(m)=>{const el=document.getElementById('ccb-log');if(el){el.textContent+='[conectividad] '+m+'\n';el.scrollTop=el.scrollHeight;console.log('[conectividad]',m);}};
+    const st=document.getElementById('ccb-status');
+    document.getElementById('ccb-enable').onclick=()=>{window.ISLA_CONNECTIVITY_DEBUG.enable();st.textContent='Instrumentación: '+window.ISLA_CONNECTIVITY_DEBUG.enabled;log('instrumentación '+window.ISLA_CONNECTIVITY_DEBUG.enabled);};
+    document.getElementById('ccb-disable').onclick=()=>{window.ISLA_CONNECTIVITY_DEBUG.disable();st.textContent='Instrumentación: '+window.ISLA_CONNECTIVITY_DEBUG.enabled;log('instrumentación '+window.ISLA_CONNECTIVITY_DEBUG.enabled);};
+    document.getElementById('ccb-install').onclick=()=>{window.ISLA_CONNECTIVITY_DEBUG.install(window);st.textContent='Hooks: '+window.ISLA_CONNECTIVITY_DEBUG.hooksInstalled;log('hooks '+window.ISLA_CONNECTIVITY_DEBUG.hooksInstalled);};
+    document.getElementById('ccb-report').onclick=()=>{const r=window.ISLA_CONNECTIVITY_DEBUG.report();log('reporte: '+JSON.stringify(r?{chainLength:r.chainLength,experiments:r.experiments}:null));console.table(r?r.chain:[]);};
+    document.getElementById('ccb-export').onclick=()=>{const r=window.ISLA_CONNECTIVITY_DEBUG.report();if(!r){log('sin reporte');return;}const blob=new Blob([JSON.stringify(r,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='isla-cero-conectividad-trace.json';a.click();URL.revokeObjectURL(url);log('trazas exportadas');};
+    document.getElementById('ccb-reset').onclick=()=>{window.ISLA_CONNECTIVITY_DEBUG.reset();st.textContent='Reset';log('reset');};
+    log('panel conectividad listo (usa ?connectivity-debug=1)');
+  };
+})();
+</script>
 </body></html>
