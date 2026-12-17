@@ -40,7 +40,7 @@ window.ISLA_PILOT_SOURCE={
           -Math.hypot(b.point.x-b.box.x,b.point.z-b.box.z);
       })[0];
       if(!endpoint||!endpoint.box)return w.slice();
-      const axis=endpoint.point.x===Number(w[0])&&endpoint.point.z===Number(w[2)]?'start':'end';
+      const axis=endpoint.point.x===Number(w[0])&&endpoint.point.z===Number(w[2])?'start':'end';
       const result=w.slice();
       if(axis==='start'){
         result[0]=endpoint.box.x;result[1]=2.82;result[2]=endpoint.box.z;
