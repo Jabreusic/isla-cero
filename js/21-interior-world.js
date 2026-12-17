@@ -409,6 +409,28 @@ const INTERIOR={
       return{ok:violations.length===0,metadata,violations};
     },
 
+    validateNavigation(floor){
+      const violations=[];
+      if(!floor)return{ok:false,violations:[{rule:'NAVIGATION_FLOOR',detail:'Falta la planta'}]};
+      const entryWidth=Math.max(.8,Number(floor.dw)||1.8);
+      const objects=Array.isArray(floor.objects)?floor.objects:[];
+      const entrySide=floor.entrySide||'north';
+      const cx=floor.cx||0,cz=floor.cz||0;
+      const entryPoint=entrySide==='north'?{x:cx,z:cz+(floor.d||6)/2}
+        :entrySide==='south'?{x:cx,z:cz-(floor.d||6)/2}
+          :entrySide==='east'?{x:cx+(floor.w||10)/2,z:cz}
+            :{x:cx-(floor.w||10)/2,z:cz};
+      for(const object of objects){
+        if(!object||!Number.isFinite(object.x)||!Number.isFinite(object.z))continue;
+        const dx=Math.abs(entryPoint.x-object.x),dz=Math.abs(entryPoint.z-object.z);
+        if(dx<Math.max(.3,(object.w||.7)/2)&&dz<Math.max(.3,(object.d||.7)/2+entryWidth*.25))
+          violations.push({rule:'ENTRY_CLEARANCE',item:object.n||object.k,
+            detail:'Un objeto invade el acceso principal'});
+      }
+      if(entryWidth<.8)violations.push({rule:'ENTRY_WIDTH',detail:'La entrada es inferior a 0.80 m'});
+      return{ok:violations.length===0,entryPoint,entryWidth,violations};
+    },
+
     buildDefinition(building){
       if(!building)return null;
       const interior=building.int||(typeof FLOORS!=='undefined'&&FLOORS[building.id])||{};

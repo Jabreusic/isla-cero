@@ -273,3 +273,27 @@ test('SMART_INTERIOR_ENGINE catalog validates footprints and wall adjacency', ()
   assert.equal(report.overflow.ok, false);
   assert.ok(report.overflow.violations.some(v => v.rule === 'BOUNDS'));
 });
+
+test('SMART_INTERIOR_ENGINE validates interior entry navigation clearance', () => {
+  const interiorSource = readFileSync(new URL('../js/21-interior-world.js', import.meta.url), 'utf8');
+  const ctx = createContext({
+    S: { d: 1, interiors: {} }, tm: 1, FLOORS: {}, B: [],
+    console: { warn() {}, log() {} }
+  });
+  runInContext(interiorSource, ctx);
+  const report = runInContext(`(() => {
+    const engine = INTERIOR.SMART_INTERIOR_ENGINE;
+    const clean = engine.validateNavigation({
+      cx: 0, cz: 0, w: 8, d: 6, entrySide: 'north', dw: 1.8,
+      objects: [{ k: 'sofa', n: 'Sofá', x: -2, z: 0, w: 2.2, d: .95 }]
+    });
+    const blocked = engine.validateNavigation({
+      cx: 0, cz: 0, w: 8, d: 6, entrySide: 'north', dw: 1.8,
+      objects: [{ k: 'wardrobe', n: 'Armario entrada', x: 0, z: 3, w: 1.2, d: .58 }]
+    });
+    return { clean, blocked };
+  })()`, ctx);
+  assert.equal(report.clean.ok, true);
+  assert.equal(report.blocked.ok, false);
+  assert.ok(report.blocked.violations.some(v => v.rule === 'ENTRY_CLEARANCE'));
+});
