@@ -40,6 +40,23 @@ window.ISLA_PILOT_SOURCE={
     for(let i=0;i<UBOX.length;i++){
       const box=UBOX[i];
       if(!Number.isFinite(box.x)||!Number.isFinite(box.z))continue;
+      const central=box.sty==='ciudad'||(box.x<38&&box.z<-38);
+      const persisted=typeof S!=='undefined'&&S.electricalTopology
+        &&S.electricalTopology.connections&&S.electricalTopology.connections[box.bId||box.id];
+      const physicalState=box.physicalState||(persisted&&persisted.physicalState)||'connected';
+      if(central){
+        drops.push({
+          id:`subterranean:${box.bId||box.id||i}`,boxId:box.bId||box.id||String(i),
+          parcelId:box.parcelId||box.spatialEntityId||box.bId||box.id||String(i),
+          poleIndex:-1,pole:{x:box.x,y:0,z:box.z},ubox:{x:box.x,y:0,z:box.z},
+          state:physicalState==='disconnected'?'disconnected':physicalState,
+          infrastructure:'underground',capacity:0,load:0
+        });
+        continue;
+      }
+      if(physicalState==='disconnected'){
+        continue;
+      }
       const candidates=PO.map((pole,index)=>({
         pole,index,x:Number(pole[0]),z:Number(pole[1]),
         distance:Math.hypot(Number(pole[0])-box.x,Number(pole[1])-box.z),
@@ -57,7 +74,7 @@ window.ISLA_PILOT_SOURCE={
         id:`service:${box.bId||box.id||i}`,boxId:box.bId||box.id||String(i),
         parcelId:box.parcelId||box.spatialEntityId||box.bId||box.id||String(i),
         poleIndex:candidate.index,pole:{x:candidate.x,y:5.4,z:candidate.z},
-        ubox:{x:box.x,y:2.82,z:box.z},state:'connected',
+        ubox:{x:box.x,y:2.82,z:box.z},state:physicalState,
         capacity:6,load:poleLoads.get(candidate.index)||1
       });
     }
@@ -72,8 +89,12 @@ window.ISLA_PILOT_SOURCE={
       roads:WSD.roadNetwork().filter(road=>WSD.boxesOverlap(road,area.bounds,0)),
       sidewalks:WSD.sidewalks().filter(side=>WSD.boxesOverlap(side,area.bounds,0)),
       protectedAreas:WSD.PROTECTED.filter(item=>area.districtIds.has(item.district)),
-      wires:(typeof WR==='undefined'?[]:WR).filter(w=>Array.isArray(w)&&w.length>=7
-        &&(within(w[0],w[2])||within(w[3],w[5]))),
+      wires:(typeof WR==='undefined'?[]:WR).filter(w=>{
+        if(!Array.isArray(w)||w.length<7)return false;
+        const mx=(Number(w[0])+Number(w[3]))/2,mz=(Number(w[2])+Number(w[5]))/2;
+        const central=mx<38&&mz<-38;
+        return !central&&(within(w[0],w[2])||within(w[3],w[5]));
+      }),
       serviceDrops:this.electricalServiceDrops().filter(drop=>
         within(drop.pole.x,drop.pole.z)||within(drop.ubox.x,drop.ubox.z)),
       palms:PALM.filter(q=>within(q[0],q[1])),
@@ -158,16 +179,20 @@ window.ISLA_PILOT_SOURCE={
     });
     if(typeof UBOX!=='undefined')UBOX.forEach((o,i)=>{
       if(!within(o))return;
+      const central=o.sty==='ciudad'||(o.x<38&&o.z<-38);
       result.push({id:`ubox:${o.bId||i}`,key:'furniture:ubox',x:o.x,z:o.z,
         bounds:models['furniture:ubox']&&models['furniture:ubox'].bounds
           ||{x:.72,y:1.75,z:.52},color:'#64748b',rotation:0,
         indicator:this.uboxIndicatorState(o),
+        infrastructure:central?'underground':'aerial',
+        physicalState:o.physicalState||'connected',
         missingModel:!models['furniture:ubox']});
     });
     return result;
   },
   uboxIndicatorState(box){
     const now=typeof tm==='number'?tm:0;
+    if(box&&box.physicalState==='disconnected')return 'red';
     if(Number(box.cutUntil)>now)return 'red';
     const homeIds=['cuarto','casa_barrio','apto_ciudad'];
     const powered=homeIds.includes(box.bId)&&typeof homePower==='function'

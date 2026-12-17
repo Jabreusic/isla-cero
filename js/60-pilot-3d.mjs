@@ -653,6 +653,7 @@ function modelParts(parent,model,center,bounds,body,rotationY=0,entryOpening=nul
       :part.shape==='wedge'?wedgeGeometry(part.slope):boxGeometry;
     const mesh=new THREE.Mesh(shape,part.shape==='cylinder'
       ?[colors[4],colors[2],colors[3]]:colors);
+    mesh.name=part.id||'';
     if(/-led-diffuser-/.test(part.id))mesh.material=ledDiffuserMaterial;
     const partY=part.groundFloor?1:sy;
     mesh.position.set(part.position.x*sx,part.position.y*partY,part.position.z*sz);
@@ -1389,6 +1390,13 @@ function syncOutdoorObjects(){
       const {x:width,y:height,z:depth}=object.bounds;
       const fallback=box(group,object.x,height/2,object.z,width,height,depth,object.color||'#64748b');
       fallback.rotation.y=(Number(object.rotation)||0)*Math.PI/180;
+    }
+    if(object.key==='furniture:ubox'&&object.infrastructure==='underground'){
+      group.traverse(child=>{
+        if(child.isMesh&&/^(service-tube|service-head|service-anchor)$/.test(child.name)){
+          child.visible=false;
+        }
+      });
     }
     if(object.motion)addFamilyMotion(group,object);
     if(object.key==='sanitation:street-bin'){

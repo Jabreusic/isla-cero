@@ -356,8 +356,35 @@ function blackoutStatus(x,z){
   return{scope:'none',label:'Red eléctrica normal',shortLabel:'',affectedSectors:[],hereNoPower:false};
 }
 const UBOX=[];
+function ensureElectricalTopologyState(){
+  if(!S.electricalTopology||typeof S.electricalTopology!=='object')
+    S.electricalTopology={inited:0,version:1,connections:{},transitions:{},mutations:[],lastMutationD:0};
+  if(!S.electricalTopology.connections)S.electricalTopology.connections={};
+  S.electricalTopology.inited=1;
+  S.electricalTopology.version=Math.max(1,Number(S.electricalTopology.version)||1);
+  return S.electricalTopology;
+}
+function setUboxPhysicalConnection(id,physicalState,reason=''){
+  const topology=ensureElectricalTopologyState();
+  const ub=UBOX.find(box=>box.bId===id||box.id===id);
+  if(ub)ub.physicalState=physicalState;
+  topology.connections[id]={...(topology.connections[id]||{}),
+    id,physicalState,reason,updatedDay:typeof S!=='undefined'?S.d:1,
+    mode:ub&&ub.sty==='ciudad'?'underground':'aerial'};
+  topology.lastMutationD=typeof S!=='undefined'?S.d:1;
+  if(Array.isArray(topology.mutations)){
+    topology.mutations.push({id,physicalState,reason,day:topology.lastMutationD});
+    if(topology.mutations.length>100)topology.mutations.splice(0,topology.mutations.length-100);
+  }
+  if(typeof save==='function')save();
+  return topology.connections[id];
+}
 function buildUBoxes(){for(const b of B){if(b.bg)continue;const id=b.int?b.int.id:(b.n==='Casa en Venta · Barrio Sur'?'casa_barrio':b.n==='Residencial Mirador'?'apto_ciudad':null);if(!id)continue;
-  UBOX.push({ubox:1,bId:id,b,sty:b.sty,sec:sectorAt(b.x,b.z),n:`🔌 Caja de Conexiones · ${b.n}`,x:b.x+b.w/2+.22,z:b.z+b.d/2-.25,cutUntil:0})}}
+  const topology=ensureElectricalTopologyState();
+  const persisted=topology.connections[id];
+  UBOX.push({ubox:1,bId:id,b,sty:b.sty,sec:sectorAt(b.x,b.z),n:`🔌 Caja de Conexiones · ${b.n}`,x:b.x+b.w/2+.22,z:b.z+b.d/2-.25,cutUntil:0,
+    physicalState:persisted&&persisted.physicalState==='disconnected'?'disconnected':'connected',
+    infrastructure:persisted&&persisted.mode==='underground'||b.sty==='ciudad'?'underground':'aerial'})}}
 function hasPower(bId,dist){const ub=UBOX.find(u=>u.bId===bId);if(ub&&ub.cutUntil>tm)return false;const bizRec=S.bizEco&&S.bizEco.businesses?Object.values(S.bizEco.businesses).find(b=>b&&(b.bId===bId||b.id===bId)):null;if(bizRec&&((bizRec.equipment&&bizRec.equipment.inversor_biz)||(Array.isArray(bizRec.expansions)&&bizRec.expansions.includes('respaldo_inversor'))))return true;if(typeof INFRA!=='undefined'&&INFRA._inited){const st=INFRA.getBuildingPowerState(bId,dist||'barrio');if(!st.hasPower)return false;if(st.mode==='generador'||st.mode==='bateria')return true}const u=BIZ_UTIL[bId];if(u&&u.gen)return true;if(BLK)return false;const sec=ub?ub.sec:sectorOfBld(bId);if(!sectorPower(sec))return false;if(S.grid.eliteCut&&!S.grid.fairMode&&dist==='barrio')return false;return !(u&&u.luz==='none')}
 function hasWater(dist,isHome){if(isHome&&S.utilityDebt?.suspended)return !!S.util.tinaco;if(typeof INFRA!=='undefined'&&INFRA._inited){const ws=INFRA.getBuildingWaterState(dist||'barrio',isHome);if(!ws.hasWater)return false}if(isHome){const fid=upFloor&&upFloor.id;if(fid==='apto_ciudad')return true;if(S.util.agua==='none')return false;if(S.util.tinaco)return true;if(S.grid.watCut&&!S.grid.fairMode&&(dist==='barrio'||dist==='puerto'))return false;return true}
   return !(S.grid.watCut&&!S.grid.fairMode&&(dist==='barrio'||dist==='puerto'))}
@@ -395,16 +422,16 @@ function uboxDlg(ub,notice='',recordVisit=true){const id=ub.bId;
   const o={n:ub.n,x:ub.x,z:ub.z,pieChip:`⚡${pw?'OK':'OFF'} · 💧${wa?'OK':'OFF'} · 📡${nt?'OK':'OFF'}`,o:()=>{const ops=[];
     const reconnectJob=typeof NEIGHBOR_UTILS!=='undefined'&&NEIGHBOR_UTILS.hasReconnectJob(ub);
     if(id==='rosa'&&!S.st.rosaInv)ops.push([`🔋 Instalar inversor ($${S.edu.courses.elec?25:45})`,()=>{const c=S.edu.courses.elec?25:45;if(S.m<c)return `Necesitas $${c}.`;S.m-=c;S.st.rosaInv=1;BIZ_UTIL.rosa.gen=1;addR('Doña Rosa',12);H('g',8);news('Instalaron un inversor en la caja eléctrica del Colmado de Rosa.');return '¡Inversor conectado en la caja exterior de Rosa! Ya no se apaga en los cortes.'}]);
-    if(S.edu.courses.elec&&S.st['fixu_'+id]!==S.d&&!reconnectJob)ops.push(['⚡ Balancear caja (+$32)',()=>{if(S.e<12)return 'Estás cansado.';if(typeof ECO!=='undefined'){const fx=ECO.onUboxFix(ub);if(fx.blocked)return fx.msg}S.st['fixu_'+id]=S.d;ub.cutUntil=0;if(typeof NEIGHBOR_UTILS!=='undefined')NEIGHBOR_UTILS.clearCut(ub);S.e=Math.max(0,S.e-10);S.m+=32;H('m',2);H('g',1);adv(30,'work');return `Ajustas el medidor y los fusibles de ${ub.b.n}. El dueño te paga +$32 por el servicio técnico.`}]);
+    if(S.edu.courses.elec&&S.st['fixu_'+id]!==S.d&&!reconnectJob)ops.push(['⚡ Balancear caja (+$32)',()=>{if(S.e<12)return 'Estás cansado.';if(typeof ECO!=='undefined'){const fx=ECO.onUboxFix(ub);if(fx.blocked)return fx.msg}S.st['fixu_'+id]=S.d;ub.cutUntil=0;setUboxPhysicalConnection(id,'connected','reparacion_balanceada');if(typeof NEIGHBOR_UTILS!=='undefined')NEIGHBOR_UTILS.clearCut(ub);S.e=Math.max(0,S.e-10);S.m+=32;H('m',2);H('g',1);adv(30,'work');return `Ajustas el medidor y los fusibles de ${ub.b.n}. El dueño te paga +$32 por el servicio técnico.`}]);
     if(ub.cutUntil>tm){
       if(reconnectJob)ops.push(['🔧 Reconectar por encargo',()=>NEIGHBOR_UTILS.completeReconnect(ub)]);
-      else ops.push(['🔧 Reconectar luz',()=>{if(!hasElecTool())return '🔒 Necesitas un Alicate o Destornillador aislado para abrir la caja.';ub.cutUntil=0;if(typeof NEIGHBOR_UTILS!=='undefined')NEIGHBOR_UTILS.clearCut(ub);if(typeof WORLD_NEXUS!=='undefined')WORLD_NEXUS.emit('relief_event',{district:ub.sty||'barrio',sourceId:id,playerInvolved:true,summary:`Reconexión eléctrica en ${ub.b.n}`,data:{kind:'power'},cooldown:6});H('g',1);return `Subes el disyuntor de ${ub.b.n}. La luz y las cámaras vuelven a encenderse.`}]);
+      else ops.push(['🔧 Reconectar luz',()=>{if(!hasElecTool())return '🔒 Necesitas un Alicate o Destornillador aislado para abrir la caja.';ub.cutUntil=0;setUboxPhysicalConnection(id,'connected','reparacion_manual');if(typeof NEIGHBOR_UTILS!=='undefined')NEIGHBOR_UTILS.clearCut(ub);if(typeof WORLD_NEXUS!=='undefined')WORLD_NEXUS.emit('relief_event',{district:ub.sty||'barrio',sourceId:id,playerInvolved:true,summary:`Reconexión eléctrica en ${ub.b.n}`,data:{kind:'power'},cooldown:6});H('g',1);return `Subes el disyuntor de ${ub.b.n}. La luz y las cámaras vuelven a encenderse.`}]);
     }else if(!reconnectJob)ops.push(['✂️ Cortar breaker',()=>{
       const bs=typeof ECO!=='undefined'?ECO.biz(id):null;
       if(bs&&bs.lockBox&&!S.inv.includes('ganzua')&&!S.inv.includes('alicate'))return '🔒 Esta caja tiene candado de seguridad: necesitas Ganzúa o Alicate electricista.';
       if(!hasElecTool())return '🔒 Caja sellada: necesitas un Alicate electricista o Destornillador aislado (Taller de Chino / Empeño El Gato) o autorización técnica.';
       if(S.e<10)return 'Estás muy cansado.';
-      S.e=Math.max(0,S.e-8);ub.cutUntil=tm+120;H('c',3);
+      S.e=Math.max(0,S.e-8);ub.cutUntil=tm+120;setUboxPhysicalConnection(id,'disconnected','breaker_fisico_cortado');H('c',3);
       const rx=uboxReact(ub);
       const neighborMsg=typeof NEIGHBOR_UTILS!=='undefined'?NEIGHBOR_UTILS.onCut(ub):'';
       const trapMsg=typeof ECO!=='undefined'?ECO.onUboxCut(ub,rx.witnesses):'';

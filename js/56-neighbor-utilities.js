@@ -119,14 +119,14 @@ const NEIGHBOR_UTILS={
     if(t.cuts>=2&&typeof msg==='function')msg(this.owner(ub),`Ya van ${t.cuts} cortes en ${ub.b.n}. Estoy revisando quién manipula la caja.`);
     return t.cuts>=2?' El dueño empieza a investigar los cortes repetidos.':'';
   },
-  clearCut(ub){if(ub)this.target(ub.bId).cutUntilReal=0},
+  clearCut(ub){if(ub){this.target(ub.bId).cutUntilReal=0;if(typeof setUboxPhysicalConnection==='function')setUboxPhysicalConnection(ub.bId,'connected','reparacion_vecinal')}},
   restoreCuts(){
     const targets=this.state().targets;
     for(const ub of UBOX){
       const t=targets[ub.bId];if(!t||!t.cutUntilReal)continue;
       const remaining=Math.ceil((t.cutUntilReal-Date.now())/1000);
-      if(remaining>0)ub.cutUntil=tm+remaining;
-      else{t.cutUntilReal=0;if(t.reconnect&&t.reconnect.status==='accepted')t.reconnect.status='expired'}
+      if(remaining>0){ub.cutUntil=tm+remaining;if(typeof setUboxPhysicalConnection==='function')setUboxPhysicalConnection(ub.bId,'disconnected','corte_persistido')}
+      else{t.cutUntilReal=0;if(t.reconnect&&t.reconnect.status==='accepted')t.reconnect.status='expired';if(typeof setUboxPhysicalConnection==='function')setUboxPhysicalConnection(ub.bId,'connected','corte_expirado')}
     }
   },
   requestReconnect(ub,npc){

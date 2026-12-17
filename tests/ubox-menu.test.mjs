@@ -98,3 +98,21 @@ test('Three.js renderiza acometidas separadas del tendido principal',()=>{
   assert.match(source,/individual electrical service drop/);
   assert.match(source,/addElectricalServiceDrops\(\)/);
 });
+
+test('Distrito Central usa infraestructura subterránea sin cable aéreo',()=>{
+  const source=readFileSync(new URL('../js/59-pilot-3d-source.js',import.meta.url),'utf8');
+  assert.match(source,/infrastructure:'underground'/);
+  assert.match(source,/central=mx<38&&mz<-38/);
+  assert.match(source,/return !central/);
+  const three=readFileSync(new URL('../js/60-pilot-3d.mjs',import.meta.url),'utf8');
+  assert.match(three,/service-tube\|service-head\|service-anchor/);
+  assert.match(three,/object\.infrastructure==='underground'/);
+});
+
+test('cortes físicos persisten estado y recrean conexión al reparar',()=>{
+  const systems=readFileSync(new URL('../js/03-systems.js',import.meta.url),'utf8');
+  assert.match(systems,/setUboxPhysicalConnection\(id,'disconnected','breaker_fisico_cortado'\)/);
+  assert.match(systems,/setUboxPhysicalConnection\(id,'connected','reparacion_manual'\)/);
+  assert.match(systems,/electricalTopology\.connections/);
+  assert.match(systems,/physicalState:persisted/);
+});
