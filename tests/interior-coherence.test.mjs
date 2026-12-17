@@ -321,3 +321,24 @@ test('SMART_INTERIOR_ENGINE supports reversible edits and versioned migrations',
   assert.equal(ctx.S.interiors.definitions.legacy.migrationVersion, 2);
   assert.equal(ctx.S.interiors.customMods.home.length, 0);
 });
+
+test('SMART_INTERIOR_ENGINE plans only budget-affordable evolution operations', () => {
+  const interiorSource = readFileSync(new URL('../js/21-interior-world.js', import.meta.url), 'utf8');
+  const ctx = createContext({
+    S: { d: 1, interiors: {} }, console: { warn() {}, log() {} }
+  });
+  runInContext(interiorSource, ctx);
+  const report = runInContext(`(() => {
+    const engine = INTERIOR.SMART_INTERIOR_ENGINE;
+    const definition = { id: 'home', cat: 'vivienda' };
+    return {
+      bed: engine.planEvolution(definition, { purpose: 'vivienda', need: 'bed', budget: 150 }),
+      kitchen: engine.planEvolution(definition, { purpose: 'vivienda', need: 'kitchen', budget: 50 }),
+      expansion: engine.planEvolution(definition, { purpose: 'vivienda', need: 'expansion', budget: 500 })
+    };
+  })()`, ctx);
+  assert.equal(report.bed.operations[0].kind, 'replace-object');
+  assert.equal(report.kitchen.operations.length, 0);
+  assert.equal(report.kitchen.rejected, 1);
+  assert.equal(report.expansion.operations[0].kind, 'add-floor');
+});

@@ -532,6 +532,25 @@ const INTERIOR={
         }
       }
       return{ok:true,migrated};
+    },
+
+    planEvolution(definition,context){
+      if(!definition||!context||typeof context!=='object')
+        return{ok:false,reason:'missing-context',operations:[]};
+      const budget=Math.max(0,Number(context.budget)||0);
+      const purpose=String(context.purpose||definition.cat||'');
+      const operations=[];
+      if(context.need==='bed')
+        operations.push({kind:'replace-object',category:'dormitorio',reason:'Necesidad de descanso',cost:120});
+      if(context.need==='kitchen')
+        operations.push({kind:'add-object',category:'cocina',reason:'Capacidad de preparación insuficiente',cost:220});
+      if(context.need==='bathroom')
+        operations.push({kind:'add-object',category:'baño',reason:'Capacidad sanitaria insuficiente',cost:180});
+      if(context.need==='expansion'&&purpose==='vivienda')
+        operations.push({kind:'add-floor',reason:'Ampliación residencial justificada',cost:500});
+      const affordable=operations.filter(operation=>operation.cost<=budget);
+      return{ok:true,definitionId:definition.id||'',operations:affordable,
+        rejected:operations.filter(operation=>operation.cost>budget).length};
     }
   },
 
