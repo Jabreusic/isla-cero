@@ -251,3 +251,25 @@ test('SMART_INTERIOR_ENGINE creates and persists one architectural definition', 
   assert.equal(report.operation.ok, true);
   assert.equal(ctx.S.interiors.customMods['test-room'].length, 1);
 });
+
+test('SMART_INTERIOR_ENGINE catalog validates footprints and wall adjacency', () => {
+  const interiorSource = readFileSync(new URL('../js/21-interior-world.js', import.meta.url), 'utf8');
+  const ctx = createContext({
+    S: { d: 1, interiors: {} }, tm: 1, FLOORS: {}, B: [],
+    console: { warn() {}, log() {} }
+  });
+  runInContext(interiorSource, ctx);
+  const report = runInContext(`(() => {
+    const engine = INTERIOR.SMART_INTERIOR_ENGINE;
+    const floor = { w: 8, d: 6, walls: [[-4, -3, -4, 3]], objects: [] };
+    return {
+      fridge: engine.validatePlacement(floor, { k: 'fridge', n: 'Nevera', x: -3.4, z: 0, w: .9, d: .8, h: 1.72 }),
+      table: engine.validatePlacement(floor, { k: 'table', n: 'Mesa', x: 0, z: 0, w: 1.2, d: .75, h: .75 }),
+      overflow: engine.validatePlacement(floor, { k: 'wardrobe', n: 'Armario', x: 3.9, z: 0, w: 1.2, d: .58, h: 1.95 })
+    };
+  })()`, ctx);
+  assert.equal(report.fridge.ok, true);
+  assert.equal(report.table.ok, true);
+  assert.equal(report.overflow.ok, false);
+  assert.ok(report.overflow.violations.some(v => v.rule === 'BOUNDS'));
+});

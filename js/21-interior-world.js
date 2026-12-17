@@ -344,6 +344,71 @@ const INTERIOR={
   // Fuente única Three.js para edificios, plantas y mobiliario persistente.
   // Reutiliza las entidades WSD y los interiores existentes; no crea un mundo paralelo.
   SMART_INTERIOR_ENGINE:{
+    catalog:{
+      bed:{category:'dormitorio',footprint:{x:.9,z:1.9},interaction:{z:.65},clearance:.3,wallAnchored:true,rotatable:true},
+      sofa:{category:'sala',footprint:{x:2.2,z:.95},interaction:{z:.75},clearance:.45,wallAnchored:true,rotatable:true},
+      fridge:{category:'cocina',footprint:{x:.9,z:.8},interaction:{z:.75},clearance:.6,wallAnchored:true,rotatable:true},
+      stove:{category:'cocina',footprint:{x:.9,z:.75},interaction:{z:.55},clearance:.45,wallAnchored:true,rotatable:true},
+      counter:{category:'comercio',footprint:{x:1.2,z:.8},interaction:{z:.75},clearance:.65,wallAnchored:true,rotatable:true},
+      table:{category:'comedor',footprint:{x:1.2,z:.75},interaction:{x:.45,z:.45},clearance:.45,wallAnchored:false,rotatable:true},
+      chair:{category:'comedor',footprint:{x:.48,z:.48},interaction:{z:.35},clearance:.25,wallAnchored:false,rotatable:true},
+      toilet:{category:'baño',footprint:{x:.42,z:.62},interaction:{z:.55},clearance:.55,wallAnchored:true,rotatable:true},
+      shower:{category:'baño',footprint:{x:.9,z:.9},interaction:{z:.25},clearance:.35,wallAnchored:true,rotatable:true},
+      wardrobe:{category:'dormitorio',footprint:{x:1.2,z:.58},interaction:{z:.75},clearance:.55,wallAnchored:true,rotatable:true},
+      tv:{category:'sala',footprint:{x:1.1,z:.12},interaction:{z:1.8},clearance:.8,wallAnchored:true,rotatable:true}
+    },
+
+    placementMetadata(object){
+      if(!object)return null;
+      const kind=String(object.k||'');
+      const catalogEntry=this.catalog[kind];
+      const width=Number(object.w)||catalogEntry&&catalogEntry.footprint.x||.7;
+      const depth=Number(object.d)||catalogEntry&&catalogEntry.footprint.z||.7;
+      return{
+        kind,category:catalogEntry&&catalogEntry.category||'general',
+        footprint:{x:width,z:depth},
+        interaction:catalogEntry&&catalogEntry.interaction||{x:.35,z:.35},
+        clearance:catalogEntry&&catalogEntry.clearance||.35,
+        wallAnchored:!!(catalogEntry&&catalogEntry.wallAnchored),
+        rotatable:catalogEntry?catalogEntry.rotatable!==false:true
+      };
+    },
+
+    validatePlacement(floor,object){
+      const violations=[];
+      if(!floor||!object)return{ok:false,violations:[{rule:'PLACEMENT_INPUT',detail:'Falta planta o objeto'}]};
+      const metadata=this.placementMetadata(object);
+      const hw=(floor.w||10)/2,hd=(floor.d||8)/2;
+      const x0=object.x-object.w/2,x1=object.x+object.w/2;
+      const z0=object.z-object.d/2,z1=object.z+object.d/2;
+      if(x0<-hw-.02||x1>hw+.02||z0<-hd-.02||z1>hd+.02)
+        violations.push({rule:'BOUNDS',item:object.n||object.k,detail:'El objeto sale de la planta'});
+      for(const wall of floor.walls||[]){
+        if(!Array.isArray(wall)||wall.length<4)continue;
+        const wx0=wall[0],wz0=wall[1],wx1=wall[2],wz1=wall[3];
+        const overlap=x0<wx1+.02&&x1>wx0-.02&&z0<wz1+.02&&z1>wz0-.02;
+        if(overlap)violations.push({rule:'NO_OVERLAP',item:object.n||object.k,detail:'Atraviesa una pared'});
+      }
+      for(const other of floor.objects||[]){
+        if(other===object||!other)continue;
+        const ax0=object.x-(object.w||metadata.footprint.x)/2;
+        const ax1=object.x+(object.w||metadata.footprint.x)/2;
+        const az0=object.z-(object.d||metadata.footprint.z)/2;
+        const az1=object.z+(object.d||metadata.footprint.z)/2;
+        const bx0=other.x-(other.w||1)/2,bx1=other.x+(other.w||1)/2;
+        const bz0=other.z-(other.d||1)/2,bz1=other.z+(other.d||1)/2;
+        if(ax0<bx1-.02&&ax1>bx0+.02&&az0<bz1-.02&&az1>bz0+.02)
+          violations.push({rule:'NO_OVERLAP',item:object.n||object.k,detail:`Solapa con ${other.n||other.k}`});
+      }
+      if(metadata.wallAnchored){
+        const distance=Math.min(hw-Math.abs(object.x),hd-Math.abs(object.z));
+        if(distance>metadata.clearance+.15)
+          violations.push({rule:'WALL_PROXIMITY',item:object.n||object.k,
+            detail:`Requiere proximidad a pared dentro de ${metadata.clearance.toFixed(2)}m`});
+      }
+      return{ok:violations.length===0,metadata,violations};
+    },
+
     buildDefinition(building){
       if(!building)return null;
       const interior=building.int||(typeof FLOORS!=='undefined'&&FLOORS[building.id])||{};
