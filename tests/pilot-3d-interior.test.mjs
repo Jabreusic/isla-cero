@@ -15,7 +15,11 @@ import {
   exteriorFacadeAttachmentSide,
   interiorObjectPose,
   interiorObjectVerticalLayout,
-  interiorObjectPlacement
+  interiorObjectPlacement,
+  THREE_SPATIAL_UNITS,
+  INTERIOR_OBJECT_DIMENSIONS,
+  interiorObjectDimensions,
+  auditThreeSpatialScale
 } from '../js/60-pilot-3d-interior.mjs';
 
 test('a building entry leaves a clear opening while keeping the facade header',()=>{
@@ -190,4 +194,29 @@ test('small appliances use model height and ceiling fixtures meet the ceiling',(
   const lamp=interiorObjectVerticalLayout({k:'lamp'},'ceiling-light',
     {bounds:{y:1.85}},[],interiorObjectPose({k:'lamp',h:1.85}));
   assert.equal(lamp.baseY+lamp.height,2.55);
+});
+
+test('Three.js spatial units provide anthropometric canonical references',()=>{
+  assert.equal(THREE_SPATIAL_UNITS.metersPerWorldUnit,1);
+  assert.equal(THREE_SPATIAL_UNITS.playerHeight,1.70);
+  assert.equal(THREE_SPATIAL_UNITS.doorHeight,2.10);
+  assert.equal(THREE_SPATIAL_UNITS.wallHeight,2.60);
+  assert.equal(INTERIOR_OBJECT_DIMENSIONS.fridge.height,1.72);
+  assert.equal(INTERIOR_OBJECT_DIMENSIONS.toilet.height,.82);
+  assert.deepEqual(interiorObjectDimensions({k:'fridge',w:.9,d:.8,h:1.65}),
+    {width:.9,height:1.72,depth:.8});
+});
+
+test('3D scale audit rejects inherited camera or Mode 7 scale flags',()=>{
+  const clean=auditThreeSpatialScale([
+    {k:'fridge',n:'Nevera',w:.9,d:.8,h:1.72},
+    {k:'table',n:'Mesa',w:1.2,d:.75,h:.75}
+  ]);
+  assert.equal(clean.ok,true);
+  const legacy=auditThreeSpatialScale([
+    {k:'fridge',n:'Nevera heredada',w:.9,d:.8,h:1.72,
+      legacyScale2D:true,mode7Scale:.5,cameraScaled:true}
+  ]);
+  assert.equal(legacy.ok,false);
+  assert.ok(legacy.violations.every(v=>v.rule==='LEGACY_2D_SCALE'));
 });

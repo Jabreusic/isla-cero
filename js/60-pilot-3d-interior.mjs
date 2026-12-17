@@ -137,12 +137,88 @@ export function buildingShellWallSections({center,size,openingWidth=0,openingHei
   ]);
 }
 
+export const THREE_SPATIAL_UNITS=Object.freeze({
+  metersPerWorldUnit:1,
+  playerHeight:1.70,
+  doorHeight:2.10,
+  wallHeight:2.60,
+  ceilingHeight:2.55,
+  counterHeight:.92,
+  tableHeight:.75,
+  bedHeight:.55,
+  fridgeHeight:1.72,
+  stoveHeight:.92,
+  toiletHeight:.82,
+  sofaHeight:.72
+});
+
+export const INTERIOR_OBJECT_DIMENSIONS=Object.freeze({
+  door:{width:.95,height:THREE_SPATIAL_UNITS.doorHeight,depth:.12},
+  stairs:{width:.18,height:THREE_SPATIAL_UNITS.wallHeight,depth:.18},
+  fridge:{width:.9,height:THREE_SPATIAL_UNITS.fridgeHeight,depth:.8},
+  stove:{width:.9,height:THREE_SPATIAL_UNITS.stoveHeight,depth:.75},
+  counter:{width:1.2,height:THREE_SPATIAL_UNITS.counterHeight,depth:.8},
+  kitchenSink:{width:1.2,height:THREE_SPATIAL_UNITS.counterHeight,depth:.65},
+  sink:{width:.55,height:.82,depth:.45},
+  table:{width:1.2,height:THREE_SPATIAL_UNITS.tableHeight,depth:.75},
+  desk:{width:1.25,height:.75,depth:.65},
+  bed:{width:.9,height:THREE_SPATIAL_UNITS.bedHeight,depth:1.9},
+  sofa:{width:2.2,height:THREE_SPATIAL_UNITS.sofaHeight,depth:.95},
+  toilet:{width:.42,height:THREE_SPATIAL_UNITS.toiletHeight,depth:.62},
+  shower:{width:.9,height:THREE_SPATIAL_UNITS.doorHeight,depth:.9},
+  wardrobe:{width:1.2,height:1.95,depth:.58},
+  chair:{width:.48,height:.82,depth:.48},
+  tv:{width:1.1,height:.62,depth:.12},
+  lamp:{width:.35,height:.55,depth:.35},
+  ceilingLight:{width:.35,height:.12,depth:.35}
+});
+
+export function interiorObjectDimensions(object){
+  const kind=String(object&&object.k||'');
+  const catalogKey=kind==='kitchen-sink'?'kitchenSink':kind==='ceiling-light'
+    ?'ceilingLight':kind;
+  const reference=INTERIOR_OBJECT_DIMENSIONS[catalogKey];
+  const authoredWidth=Math.max(.1,Number(object&&object.w)||reference&&reference.width||.7);
+  const authoredDepth=Math.max(.1,Number(object&&object.d)||reference&&reference.depth||.7);
+  const authoredHeight=Math.max(.1,Number(object&&object.h)||0);
+  const minimumKindHeight=kind==='fridge'?THREE_SPATIAL_UNITS.fridgeHeight
+    :kind==='sofa'?THREE_SPATIAL_UNITS.sofaHeight
+      :kind==='door'?THREE_SPATIAL_UNITS.doorHeight
+        :kind==='stairs'?THREE_SPATIAL_UNITS.wallHeight
+          :kind==='toilet'?THREE_SPATIAL_UNITS.toiletHeight
+            :reference&&reference.height||1;
+  return{
+    width:authoredWidth,
+    height:Math.max(minimumKindHeight,authoredHeight||minimumKindHeight),
+    depth:authoredDepth
+  };
+}
+
+export function auditThreeSpatialScale(objects){
+  const violations=[];
+  const items=Array.isArray(objects)?objects:[];
+  for(const object of items){
+    if(!object||typeof object.k!=='string')continue;
+    const dimensions=interiorObjectDimensions(object);
+    if(!Number.isFinite(dimensions.width)||!Number.isFinite(dimensions.height)
+      ||!Number.isFinite(dimensions.depth)||dimensions.width<=0
+      ||dimensions.height<=0||dimensions.depth<=0){
+      violations.push({rule:'INVALID_3D_DIMENSIONS',item:object.n||object.k,
+        detail:'Las dimensiones Three.js deben ser finitas y mayores que cero.'});
+      continue;
+    }
+    if(object.legacyScale2D||object.mode7Scale||object.cameraScaled){
+      violations.push({rule:'LEGACY_2D_SCALE',item:object.n||object.k,
+        detail:'El objeto declara una escala heredada del motor 2D o dependiente de cámara.'});
+    }
+  }
+  return {ok:violations.length===0,violations};
+}
+
 export function interiorObjectPose(object){
   const turns=((Math.round((object.rot||0)/90)%4)+4)%4;
-  const width=Math.max(.1,Number(object.w)||.7),depth=Math.max(.1,Number(object.d)||.7);
-  const authoredHeight=Math.max(.1,Number(object.h)||1);
-  const height=object.k==='sofa'?Math.max(.72,authoredHeight)
-    :object.k==='fridge'?Math.max(1.72,authoredHeight):authoredHeight;
+  const dimensions=interiorObjectDimensions(object);
+  const width=dimensions.width,depth=dimensions.depth,height=dimensions.height;
   return {rotationY:turns*Math.PI/2,
     bounds:{x:turns%2?depth:width,y:height,z:turns%2?width:depth},
     footprint:{x:width,z:depth}};
