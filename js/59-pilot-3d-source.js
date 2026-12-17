@@ -4,23 +4,126 @@ let openBuildingCandidates={key:'',buildings:[]};
 function pilotArea(){
   if(pilotAreaCache)return pilotAreaCache;
   WSD.ensure();
-  const districts=Object.values(WSD.DISTRICTS);
+  const districtMap={...WSD.DISTRICTS};
+  if(typeof WORLD_EXP!=='undefined'&&WORLD_EXP.EXPANSION_DISTRICTS)
+    Object.assign(districtMap,WORLD_EXP.EXPANSION_DISTRICTS);
+  const districts=Object.values(districtMap);
   if(!districts.length)throw new Error('No hay distritos registrados para el piloto 3D.');
   const districtIds=new Set(districts.map(district=>district.id));
+  const waterAreas=WSD.PROTECTED.filter(area=>area.id==='prot_mar_caribe');
   const bounds=districts.reduce((result,district)=>({
     x0:Math.min(result.x0,district.bounds.x0),
     x1:Math.max(result.x1,district.bounds.x1),
     z0:Math.min(result.z0,district.bounds.z0),
     z1:Math.max(result.z1,district.bounds.z1)
-  }),{x0:Infinity,x1:-Infinity,z0:Infinity,z1:-Infinity});
-  pilotAreaCache={districts,districtIds,bounds};
+  }),waterAreas.reduce((result,area)=>({
+    x0:Math.min(result.x0,area.x0),
+    x1:Math.max(result.x1,area.x1),
+    z0:Math.min(result.z0,area.z0),
+    z1:Math.max(result.z1,area.z1)
+  }),{x0:Infinity,x1:-Infinity,z0:Infinity,z1:-Infinity}));
+  pilotAreaCache={districts,districtIds,bounds,waterAreas};
   return pilotAreaCache;
 }
 
 window.ISLA_PILOT_SOURCE={
   districtId:'barrio',
-  isPilotDistrict(districtId){return pilotArea().districtIds.has(districtId)},
-  isPilotPoint(x,z){return this.isPilotDistrict(WSD.districtForPoint(Number(x),Number(z)))},
+  allDistrictBounds(){
+    const districts={};
+    if(typeof WSD!=='undefined'&&WSD.DISTRICTS)
+      Object.assign(districts,WSD.DISTRICTS);
+    if(typeof WORLD_EXP!=='undefined'&&WORLD_EXP.EXPANSION_DISTRICTS)
+      Object.assign(districts,WORLD_EXP.EXPANSION_DISTRICTS);
+    return districts;
+  },
+  electricalDistrictAt(x,z){
+    for(const district of Object.values(this.allDistrictBounds())){
+      const b=district&&district.bounds;
+      if(b&&x>=b.x0&&x<=b.x1&&z>=b.z0&&z<=b.z1)return district.id;
+    }
+    return '';
+  },
+  isSubterraneanDistrict(x,z){
+    return this.electricalDistrictAt(x,z)==='ciudad';
+  },
+  electricalMainInfrastructure(){
+    const wires=[],poles=[],usedPoles=new Set();
+    const addPole=(x,z)=>{
+      const key=`${x.toFixed(2)}:${z.toFixed(2)}`;
+      if(usedPoles.has(key))return;
+      usedPoles.add(key);
+      poles.push([x,z,.2]);
+    };
+    if(typeof WR!=='undefined'&&Array.isArray(WR)){
+      for(const wire of WR){
+        if(!Array.isArray(wire)||wire.length<7)continue;
+        const mx=(Number(wire[0])+Number(wire[3]))/2;
+        const mz=(Number(wire[2])+Number(wire[5]))/2;
+        if(!this.isSubterraneanDistrict(mx,mz)){
+          wires.push(wire.slice());
+          addPole(Number(wire[0]),Number(wire[2]));
+          addPole(Number(wire[3]),Number(wire[5]));
+        }
+      }
+    }
+    if(typeof WORLD_EXP!=='undefined'&&Array.isArray(WORLD_EXP.REGIONAL_ROADS)){
+      for(const road of WORLD_EXP.REGIONAL_ROADS){
+        const width=Number(road.x1)-Number(road.x0);
+        const depth=Number(road.z1)-Number(road.z0);
+        if(width<=.1&&depth<=.1)continue;
+        const horizontal=width>=depth;
+        const cx=(Number(road.x0)+Number(road.x1))/2;
+        const cz=(Number(road.z0)+Number(road.z1))/2;
+        if(this.isSubterraneanDistrict(cx,cz))continue;
+        const line=[];
+        const step=14;
+        if(horizontal){
+          for(let x=Math.ceil((Number(road.x0)+7)/step)*step;
+            x<=Number(road.x1)-7;x+=step){
+            if(!this.isSubterraneanDistrict(x,cz)){line.push([x,5.4,cz]);addPole(x,cz)}
+          }
+        }else{
+          for(let z=Math.ceil((Number(road.z0)+7)/step)*step;
+            z<=Number(road.z1)-7;z+=step){
+            if(!this.isSubterraneanDistrict(cx,z)){line.push([cx,5.4,z]);addPole(cx,z)}
+          }
+        }
+        for(let i=1;i<line.length;i++){
+          const a=line[i-1],b=line[i];
+          wires.push([a[0],a[1],a[2],b[0],b[1],b[2],.32,1]);
+        }
+      }
+    }
+    if(typeof PO!=='undefined'&&Array.isArray(PO)){
+      for(const pole of PO){
+        if(!Array.isArray(pole)||pole.length<2)continue;
+        const x=Number(pole[0]),z=Number(pole[1]);
+        if(Number.isFinite(x)&&Number.isFinite(z)&&!this.isSubterraneanDistrict(x,z))
+          addPole(x,z);
+      }
+    }
+    const uniqueWires=[];
+    const seen=new Set();
+    for(const wire of wires){
+      const values=wire.map(value=>Number(value).toFixed(2));
+      const forward=`${values[0]}:${values[2]}:${values[3]}:${values[5]}`;
+      const reverse=`${values[3]}:${values[5]}:${values[0]}:${values[2]}`;
+      if(seen.has(forward)||seen.has(reverse))continue;
+      seen.add(forward);seen.add(reverse);
+      uniqueWires.push(wire);
+    }
+    return{wires:uniqueWires,poles};
+  },
+  isPilotDistrict(districtId){
+    return !!this.allDistrictBounds()[districtId];
+  },
+  isPilotPoint(x,z){
+    const districts=this.allDistrictBounds();
+    return Object.values(districts).some(district=>{
+      const b=district&&district.bounds;
+      return b&&Number(x)>=b.x0&&Number(x)<=b.x1&&Number(z)>=b.z0&&Number(z)<=b.z1;
+    });
+  },
   segmentIntersectsBuilding(ax,az,bx,bz){
     if(typeof B==='undefined')return false;
     const minX=Math.min(ax,bx),maxX=Math.max(ax,bx);
@@ -35,7 +138,9 @@ window.ISLA_PILOT_SOURCE={
     });
   },
   electricalServiceDrops(){
-    if(typeof UBOX==='undefined'||!Array.isArray(UBOX)||typeof PO==='undefined'||!Array.isArray(PO))return [];
+    if(typeof UBOX==='undefined'||!Array.isArray(UBOX))return [];
+    const electrical=this.electricalMainInfrastructure();
+    const distributionPoles=electrical.poles;
     const drops=[],usedHeads=new Set(),poleLoads=new Map();
     for(let i=0;i<UBOX.length;i++){
       const box=UBOX[i];
@@ -57,7 +162,7 @@ window.ISLA_PILOT_SOURCE={
       if(physicalState==='disconnected'){
         continue;
       }
-      const candidates=PO.map((pole,index)=>({
+      const candidates=distributionPoles.map((pole,index)=>({
         pole,index,x:Number(pole[0]),z:Number(pole[1]),
         distance:Math.hypot(Number(pole[0])-box.x,Number(pole[1])-box.z),
         load:poleLoads.get(index)||0
@@ -83,22 +188,20 @@ window.ISLA_PILOT_SOURCE={
   staticWorld(){
     WSD.ensure();
     const area=pilotArea(),within=(x,z)=>this.isPilotPoint(x,z);
+    const electrical=this.electricalMainInfrastructure();
     return{
       bounds:area.bounds,
       districtIds:Array.from(area.districtIds),
+      waterAreas:area.waterAreas.map(({x0,x1,z0,z1})=>({x0,x1,z0,z1})),
       roads:WSD.roadNetwork().filter(road=>WSD.boxesOverlap(road,area.bounds,0)),
       sidewalks:WSD.sidewalks().filter(side=>WSD.boxesOverlap(side,area.bounds,0)),
       protectedAreas:WSD.PROTECTED.filter(item=>area.districtIds.has(item.district)),
-      wires:(typeof WR==='undefined'?[]:WR).filter(w=>{
-        if(!Array.isArray(w)||w.length<7)return false;
-        const mx=(Number(w[0])+Number(w[3]))/2,mz=(Number(w[2])+Number(w[5]))/2;
-        const central=mx<38&&mz<-38;
-        return !central&&(within(w[0],w[2])||within(w[3],w[5]));
-      }),
+      wires:electrical.wires.filter(w=>Array.isArray(w)&&w.length>=7
+        &&(within(w[0],w[2])||within(w[3],w[5]))),
+      poles:electrical.poles.filter(pole=>within(pole[0],pole[1])),
       serviceDrops:this.electricalServiceDrops().filter(drop=>
         within(drop.pole.x,drop.pole.z)||within(drop.ubox.x,drop.ubox.z)),
       palms:PALM.filter(q=>within(q[0],q[1])),
-      poles:PO.filter(q=>within(q[0],q[1])),
       trafficLights:TL.filter(t=>within(t.x,t.z))
     };
   },
@@ -136,10 +239,11 @@ window.ISLA_PILOT_SOURCE={
     });
     if(typeof LM!=='undefined')LM.forEach((o,i)=>{
       const key=`landmark:${o.t}`,model=models[key];
+      const seaStartX=marineZone?marineZone.x0:area.bounds.x1;
+      const seaEndX=marineZone?marineZone.x1:area.bounds.x1+44;
       const extendsIntoSea=(o.t==='ship'||o.t==='yacht')
         &&Number.isFinite(o.x)&&Number.isFinite(o.z)
-        &&o.x>area.bounds.x1
-        &&o.x<=(marineZone?marineZone.x1:area.bounds.x1+44)
+        &&o.x>seaStartX&&o.x<=seaEndX
         &&o.z>=area.bounds.z0&&o.z<=area.bounds.z1;
       if(within(o)||extendsIntoSea)result.push({id:`landmark:${i}`,key,x:o.x,z:o.z,
         bounds:model&&model.bounds||{x:o.w||1,y:o.h||3,z:o.d||1},

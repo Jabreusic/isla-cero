@@ -102,8 +102,8 @@ test('Three.js renderiza acometidas separadas del tendido principal',()=>{
 test('Distrito Central usa infraestructura subterránea sin cable aéreo',()=>{
   const source=readFileSync(new URL('../js/59-pilot-3d-source.js',import.meta.url),'utf8');
   assert.match(source,/infrastructure:'underground'/);
-  assert.match(source,/central=mx<38&&mz<-38/);
-  assert.match(source,/return !central/);
+  assert.match(source,/electricalDistrictAt\(x,z\)/);
+  assert.match(source,/isSubterraneanDistrict/);
   const three=readFileSync(new URL('../js/60-pilot-3d.mjs',import.meta.url),'utf8');
   assert.match(three,/service-tube\|service-head\|service-anchor/);
   assert.match(three,/object\.infrastructure==='underground'/);
@@ -115,4 +115,13 @@ test('cortes físicos persisten estado y recrean conexión al reparar',()=>{
   assert.match(systems,/setUboxPhysicalConnection\(id,'connected','reparacion_manual'\)/);
   assert.match(systems,/electricalTopology\.connections/);
   assert.match(systems,/physicalState:persisted/);
+});
+
+test('Valle Verde recibe tendido principal generado desde calles regionales',()=>{
+  const source=readFileSync(new URL('../js/59-pilot-3d-source.js',import.meta.url),'utf8');
+  assert.match(source,/REGIONAL_ROADS/);
+  assert.match(source,/electricalMainInfrastructure/);
+  assert.match(source,/const step=14/);
+  assert.match(source,/addPole\(cx,z\)/);
+  assert.match(source,/addPole\(x,cz\)/);
 });
