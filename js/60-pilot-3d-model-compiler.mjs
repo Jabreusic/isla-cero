@@ -1,0 +1,227 @@
+import * as THREE from '../vendor/three/package/build/three.module.js';
+
+const MAX_CACHED_GEOMETRIES = 512;
+const geometryCache = new Map();
+const compiledMaterials = new Map();
+let cacheHits = 0;
+let cacheMisses = 0;
+let sourceMeshesCompiled = 0;
+let batchesCompiled = 0;
+
+function colorKey(color) {
+  return [color.r, color.g, color.b].map(value => value.toFixed(6)).join(',');
+}
+
+function styleKey(material, mesh) {
+  return [
+    material.type, material.side, material.specular && colorKey(material.specular),
+    material.shininess, material.flatShading, material.wireframe, material.toneMapped,
+    material.fog, material.depthTest, material.depthWrite, mesh.renderOrder,
+    mesh.layers.mask, mesh.castShadow, mesh.receiveShadow
+  ].join('|');
+}
+
+function materialCompatible(material) {
+  return material && material.isMeshPhongMaterial && material.color
+    && !material.map && !material.alphaMap && !material.transparent
+    && material.opacity === 1 && !material.alphaTest && !material.vertexColors;
+}
+
+function makeMergedMaterial(source) {
+  const key = [
+    source.type, source.side, source.specular && colorKey(source.specular),
+    source.shininess, source.flatShading, source.wireframe, source.toneMapped,
+    source.fog, source.depthTest, source.depthWrite
+  ].join('|');
+  if (!compiledMaterials.has(key)) {
+    compiledMaterials.set(key, new THREE.MeshPhongMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      specular: source.specular,
+      shininess: source.shininess,
+      side: source.side,
+      flatShading: source.flatShading,
+      wireframe: source.wireframe,
+      toneMapped: source.toneMapped,
+      fog: source.fog,
+      depthTest: source.depthTest,
+      depthWrite: source.depthWrite
+    }));
+  }
+  return compiledMaterials.get(key);
+}
+
+function transformKey(matrix) {
+  return matrix.elements.map(value => value.toFixed(6)).join(',');
+}
+
+function geometryByteLength(geometry) {
+  let bytes = 0;
+  for (const attribute of Object.values(geometry.attributes)) {
+    bytes += attribute.array.byteLength;
+  }
+  if (geometry.index) bytes += geometry.index.array.byteLength;
+  return bytes;
+}
+
+function trimCache() {
+  if (geometryCache.size <= MAX_CACHED_GEOMETRIES) return;
+  for (const [key, entry] of geometryCache) {
+    if (entry.references !== 0) continue;
+    geometryCache.delete(key);
+    entry.geometry.dispose();
+    if (geometryCache.size <= MAX_CACHED_GEOMETRIES) break;
+  }
+}
+
+function acquireGeometry(key, build) {
+  let entry = geometryCache.get(key);
+  if (entry) {
+    cacheHits++;
+    entry.references++;
+    geometryCache.delete(key);
+    geometryCache.set(key, entry);
+    return entry;
+  }
+  const geometry = build();
+  if (!geometry) return null;
+  entry = { geometry, references: 1, bytes: geometryByteLength(geometry) };
+  geometryCache.set(key, entry);
+  cacheMisses++;
+  trimCache();
+  return entry;
+}
+
+function releaseGeometry(key) {
+  const entry = geometryCache.get(key);
+  if (!entry || entry.references === 0) return;
+  entry.references--;
+  trimCache();
+}
+
+function appendGroup(batch, mesh, group, material, matrix) {
+  const geometry = mesh.geometry;
+  const position = geometry.getAttribute('position');
+  const normal = geometry.getAttribute('normal');
+  const index = geometry.getIndex();
+  const start = Math.max(0, group.start);
+  const end = Math.min(group.start + group.count, index ? index.count : position.count);
+  const normalMatrix = new THREE.Matrix3().getNormalMatrix(matrix);
+  const point = new THREE.Vector3();
+  const direction = new THREE.Vector3();
+  const color = material.color;
+  for (let offset = start; offset + 2 < end; offset += 3) {
+    for (let vertex = 0; vertex < 3; vertex++) {
+      const sourceIndex = index ? index.getX(offset + vertex) : offset + vertex;
+      point.fromBufferAttribute(position, sourceIndex).applyMatrix4(matrix);
+      direction.fromBufferAttribute(normal, sourceIndex).applyNormalMatrix(normalMatrix);
+      batch.positions.push(point.x, point.y, point.z);
+      batch.normals.push(direction.x, direction.y, direction.z);
+      batch.colors.push(color.r, color.g, color.b);
+    }
+    batch.triangles++;
+  }
+}
+
+function buildGeometry(records) {
+  const batch = { positions: [], normals: [], colors: [], triangles: 0 };
+  for (const record of records) {
+    appendGroup(batch, record.mesh, record.group, record.material, record.matrix);
+  }
+  if (!batch.triangles) return null;
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(batch.positions, 3));
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(batch.normals, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(batch.colors, 3));
+  geometry.computeBoundingSphere();
+  return geometry;
+}
+
+export function compileStaticMeshes(root, exclude = () => false) {
+  root.updateMatrixWorld(true);
+  const rootInverse = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  const batches = new Map();
+  const sourceMeshes = new Set();
+  const transforms = new WeakMap();
+
+  root.traverse(mesh => {
+    if (!mesh.isMesh || mesh.isInstancedMesh || mesh.isSkinnedMesh || !mesh.visible
+      || mesh.morphTargetInfluences || Object.hasOwn(mesh, 'onBeforeRender') || exclude(mesh)) return;
+    const position = mesh.geometry && mesh.geometry.getAttribute('position');
+    const normal = mesh.geometry && mesh.geometry.getAttribute('normal');
+    if (!position || !normal || mesh.geometry.getAttribute('color')) return;
+    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    if (!materials.length || materials.some(material => !materialCompatible(material))) return;
+    if (!transforms.has(mesh)) {
+      transforms.set(mesh, new THREE.Matrix4().multiplyMatrices(rootInverse, mesh.matrixWorld));
+    }
+    const matrix = transforms.get(mesh);
+    const groups = mesh.geometry.groups.length ? mesh.geometry.groups : [{
+      start: 0,
+      count: mesh.geometry.getIndex() ? mesh.geometry.getIndex().count : position.count,
+      materialIndex: 0
+    }];
+    for (const group of groups) {
+      const material = materials[group.materialIndex];
+      if (!material) continue;
+      const key = `${mesh.renderOrder}|${styleKey(material, mesh)}`;
+      let batch = batches.get(key);
+      if (!batch) {
+        batch = { records: [], style: material, renderOrder: mesh.renderOrder, signature: [] };
+        batches.set(key, batch);
+      }
+      batch.records.push({ mesh, group, material, matrix });
+      batch.signature.push([
+        mesh.geometry.uuid, group.start, group.count, group.materialIndex,
+        colorKey(material.color), transformKey(matrix)
+      ].join(':'));
+      sourceMeshes.add(mesh);
+    }
+  });
+
+  const compiled = [];
+  for (const batch of batches.values()) {
+    const key = `${batch.renderOrder}|${styleKey(batch.style, batch.records[0].mesh)}|${batch.signature.join(';')}`;
+    const entry = acquireGeometry(key, () => buildGeometry(batch.records));
+    if (!entry) continue;
+    const compiledMesh = new THREE.Mesh(entry.geometry, makeMergedMaterial(batch.style));
+    compiledMesh.renderOrder = batch.renderOrder;
+    compiledMesh.layers.mask = batch.records[0].mesh.layers.mask;
+    compiledMesh.castShadow = batch.records[0].mesh.castShadow;
+    compiledMesh.receiveShadow = batch.records[0].mesh.receiveShadow;
+    compiledMesh.userData.modelCompilerCacheKey = key;
+    root.add(compiledMesh);
+    compiled.push(compiledMesh);
+    batchesCompiled++;
+  }
+
+  for (const mesh of sourceMeshes) mesh.parent.remove(mesh);
+  sourceMeshesCompiled += sourceMeshes.size;
+  trimCache();
+  return { sourceMeshCount: sourceMeshes.size, batchCount: compiled.length };
+}
+
+export function releaseCompiledMeshes(root) {
+  root.traverse(object => {
+    const key = object.userData && object.userData.modelCompilerCacheKey;
+    if (key) releaseGeometry(key);
+  });
+}
+
+export function getModelCompilerStats() {
+  let cachedBytes = 0;
+  let activeReferences = 0;
+  for (const entry of geometryCache.values()) {
+    cachedBytes += entry.bytes;
+    activeReferences += entry.references;
+  }
+  return {
+    cachedGeometries: geometryCache.size,
+    cachedBytes,
+    activeReferences,
+    cacheHits,
+    cacheMisses,
+    sourceMeshesCompiled,
+    batchesCompiled
+  };
+}

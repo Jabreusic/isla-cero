@@ -5,6 +5,7 @@
 var NPC_MIND={
   _inited:false,
   _accDt:0,
+  _simulationTime:0,
 
   // 1. Conocimiento semántico estructurado de objetos funcionales (conectado a OBJ3D e INFRA)
   OBJECT_SEMANTICS:{
@@ -176,6 +177,7 @@ var NPC_MIND={
     if(!Array.isArray(mind.knownPlaces))mind.knownPlaces=[];
     if(!Array.isArray(mind.memory))mind.memory=[];
     if(!Array.isArray(mind.knownFacts))mind.knownFacts=[];
+    if(!Array.isArray(mind.commitments))mind.commitments=[];
     if(!Array.isArray(mind.inventory))mind.inventory=[];
     if(!mind.dialogueHistory||typeof mind.dialogueHistory!=='object')mind.dialogueHistory={};
     mind.playerAwareness=Object.assign({benefit:0,harm:0,damage:0,neutral:0,events:[]},mind.playerAwareness||{});
@@ -255,6 +257,22 @@ var NPC_MIND={
     ];
     choices.sort((a,b)=>b.value-a.value);
     return choices[0].value>=10?choices[0].need:null;
+  },
+
+  claimDailyIntent(npcName,intent,family,source,day){
+    const mind=this.getMind(npcName);
+    const currentDay=day||S.d||1;
+    if(mind.dailyIntentDay!==currentDay){
+      mind.dailyIntentDay=currentDay;
+      mind.dailyIntents=[];
+    }
+    if(!Array.isArray(mind.dailyIntents))mind.dailyIntents=[];
+    else mind.dailyIntents=mind.dailyIntents.filter(entry=>entry&&typeof entry==='object').slice(-16);
+    const entries=mind.dailyIntents;
+    if(entries.some(entry=>entry.family===family&&entry.source!==source))return false;
+    if(entries.some(entry=>entry.intent===intent&&entry.source===source))return false;
+    entries.push({intent,family,source});
+    return true;
   },
 
   findNeedDestination(npc,category){
@@ -720,6 +738,17 @@ var NPC_MIND={
     if(mind.knownFacts.some(f=>f.topic===topic&&f.text===text))return;
     mind.knownFacts.unshift(Object.assign({d:S.d||1,topic,text},extra||{}));
     mind.knownFacts=mind.knownFacts.slice(0,10);
+    if(topic==='compromiso'){
+      mind.commitments=mind.commitments||[];
+      if(!mind.commitments.some(commitment=>commitment.text===text)){
+        mind.commitments.unshift(Object.assign({
+          id:`commitment-${(S.d||1)}-${mind.commitments.length+1}`,
+          text,createdDay:S.d||1,completed:false
+        },extra||{}));
+        mind.commitments=mind.commitments.slice(0,12);
+      }
+      this.remember(mind,'compromiso',text,1,extra);
+    }
     if(extra&&extra.placeId&&!mind.knownPlaces.includes(extra.placeId)){
       mind.knownPlaces.push(extra.placeId);
     }
@@ -738,6 +767,40 @@ var NPC_MIND={
 
     // Identificar necesidad más urgente (o forzada en escenario específico)
     const urgent=o.forceNeed||Object.entries(n).sort((a,b)=>a[1]-b[1])[0][0];
+
+    if(urgent==='trabajo'||urgent==='empleo'){
+      if(typeof BIZ_ECO==='undefined'||typeof BIZ_ECO.placeUnemployed!=='function'){
+        mind.lastDecision='buscar_empleo_sin_sistema';
+        return{ok:false,action:'buscar_empleo',msg:`${mind.name} no encontró disponible la bolsa de empleo.`};
+      }
+      const currentDay=S.d||1,eco=BIZ_ECO.ensure();
+      let labor=eco.labor&&eco.labor[npcName];
+      if(!labor){
+        if(!npcObj||!npcObj.L||npcObj.L.job!==0){
+          mind.lastDecision='buscar_empleo_sin_situacion';
+          return{ok:false,action:'buscar_empleo',msg:`${mind.name} no tiene una situación de desempleo confirmada.`};
+        }
+        labor=BIZ_ECO.laborRecord(npcName);
+        labor.unemployedSince=currentDay-1;
+      }
+      if(labor.status==='employed'||npcObj&&npcObj.settlement&&npcObj.settlement.work){
+        mind.lastDecision='empleo_vigente';
+        return{ok:false,action:'empleo_vigente',businessId:labor.businessId||'',msg:`${mind.name} ya tiene un empleo vigente.`};
+      }
+      if(currentDay<=labor.unemployedSince){
+        mind.lastDecision='buscar_empleo_siguiente_dia';
+        return{ok:false,action:'buscar_empleo',msg:`${mind.name} consultará las vacantes en su próximo ciclo diario.`};
+      }
+      BIZ_ECO.placeUnemployed(npcName);
+      labor=eco.labor&&eco.labor[npcName];
+      if(labor&&labor.status==='employed'){
+        mind.lastDecision=`empleo_${labor.businessId}`;
+        this.remember(mind,'empleo',`Conseguí trabajo en ${labor.businessId}.`,1,{businessId:labor.businessId});
+        return{ok:true,action:'buscar_empleo',businessId:labor.businessId,msg:`${mind.name} aceptó una vacante en ${labor.businessId}.`};
+      }
+      mind.lastDecision='buscar_empleo_sin_vacante';
+      return{ok:false,action:'buscar_empleo',msg:`${mind.name} buscó empleo, pero no encontró una vacante adecuada.`};
+    }
 
     // --- A. NECESIDAD DE HAMBRE / SED ---
     if(urgent==='hambre'||urgent==='sed'){
@@ -1056,15 +1119,52 @@ var NPC_MIND={
     return rec.ok?rec.msg:`${npc.n}: «Todo tranquilo hoy por ${DINFO[d]?DINFO[d].n:d}.»`;
   },
 
-  // 7. Persistencia ligera de necesidades y condiciones para todos los NPCs vivos
+  // 7. Persistencia ligera de necesidades y condiciones + motor de decisiones autónomo
   tick(dt){
     if(!this._inited)return;
     this._accDt+=dt;
-    this.updatePerceptionHud();
     if(this._accDt<1.5)return;
+    this._simulationTime+=this._accDt;
     this._accDt=0;
+    this.updatePerceptionHud();
     const pool=(typeof NP!=='undefined'?NP:[]).concat(typeof AM!=='undefined'?AM:[]);
-    pool.forEach(npc=>this.syncLiveNpc(npc));
+    pool.forEach(npc=>{
+      this.syncLiveNpc(npc);
+      if(!npc||!npc.L||npc.t==='dog')return;
+      const mind=this.getMind(npc.n,npc);
+      let urgent=this.priorityFor(npc);
+      const explicitlyUnemployed=npc.L.job===0
+        ||npc.settlement&&npc.settlement.workStatus==='sin empleo';
+      if(!urgent&&explicitlyUnemployed){
+        const economy=typeof BIZ_ECO!=='undefined'&&BIZ_ECO.ensure?BIZ_ECO.ensure():null;
+        const labor=economy&&economy.labor&&economy.labor[npc.n];
+        if(!labor||labor.status==='unemployed')urgent='trabajo';
+      }
+      if(!urgent)return;
+      const lastDecisionDay=mind.lastDecisionDay||0;
+      const currentDay=S.d||1;
+      if(lastDecisionDay===currentDay&&mind.lastDecision&&mind.lastDecision!=='rutina_normal')return;
+      if(mind.money<8&&urgent!=='hambre'&&urgent!=='sed'&&urgent!=='higiene')return;
+      const activity=npc.sAct||(npc.L.gl&&npc.L.gl.act)||'';
+      const emergency=urgent==='lesion'||urgent==='enfermedad'||urgent==='salud'
+        ||urgent==='hambre'&&(npc.L.h||0)<12
+        ||urgent==='sed'&&(npc.L.thirst||0)<12;
+      const activeCommitment=(mind.commitments||[]).some(commitment=>
+        !commitment.completed&&Number.isFinite(commitment.dueAt)
+        &&commitment.dueAt>=((S.d||1)*1440+(S.t||0)));
+      if((npc.sleepTask||activity==='sleep'||npc.transitTrip&&npc.transitTrip.phase==='riding'
+        ||['work','counter','hammer'].includes(activity)||activeCommitment)&&!emergency)return;
+      if(npc.pendingDecision||npc.L.pendingDecision)return;
+      const family={
+        hambre:'food',sed:'water',higiene:'hygiene',ropa:'clothing',salud:'health',
+        lesion:'health',enfermedad:'health'
+      }[urgent]||urgent;
+      if(!this.claimDailyIntent(npc.n,`mind:${urgent}`,family,'npc_mind',currentDay))return;
+      this.decideAndAct(npc.n,npc,{forceNeed:urgent});
+      this.syncLiveNpc(npc,true);
+      mind.lastDecisionDay=currentDay;
+      mind.lastDecisionNeed=urgent;
+    });
   },
 
   init(){

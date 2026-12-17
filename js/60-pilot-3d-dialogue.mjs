@@ -5,6 +5,19 @@ export function activeSpeech(entity,time){
   return text&&Number.isFinite(expiresAt)&&expiresAt>time?text:'';
 }
 
+export function vehicleSpeech(vehicle,time){
+  if(!vehicle||!Number.isFinite(time))return null;
+  const text=String(vehicle.sh??'').trim();
+  const expiresAt=Number(vehicle.sht);
+  if(text&&Number.isFinite(expiresAt)&&expiresAt>time)return{text,expiresAt};
+  const wait=Number(vehicle.wait);
+  if(!Number.isFinite(wait)||wait<=1.8)return null;
+  const horns=['¡PIIIII!','¡Muévete, mano!','¡Otro tapón!'];
+  const stalledText=String((Number(vehicle.hold)>0?vehicle.say
+    :horns[Math.abs(Math.trunc(Number(vehicle.k)||0))%horns.length])||'').trim();
+  return stalledText?{text:stalledText,expiresAt:time+1}:null;
+}
+
 export function wrapSpeechLines(text,context,maxWidth=280,maxLines=3){
   if(typeof text!=='string'||!context||typeof context.measureText!=='function')
     throw new TypeError('Se requiere texto y un contexto de dibujo válido.');

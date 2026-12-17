@@ -1,0 +1,102 @@
+{
+  "format": "isla-cero-performance-comparison-v1",
+  "captureWindow": "2026-12-17 01:32–01:33 -04:00",
+  "captureMethod": "Visible attached VS Code Electron page; 5 s warm-up followed by 8 s capture",
+  "scenario": "Personaje inmóvil; cámara y jugador sin entrada deliberada",
+  "profile": "media",
+  "environment": {
+    "browser": "VS Code Electron 43.8.13 / Chromium 150.0.7871.250",
+    "gpuRenderer": "NVIDIA GeForce GTX 1070, via ANGLE / Direct3D 11",
+    "cpuModel": null,
+    "viewport": {
+      "width": 1046,
+      "height": 626,
+      "devicePixelRatio": 0.800000011920929
+    },
+    "pocoX7ProAvailable": false
+  },
+  "before": {
+    "fps": 18.4,
+    "frameTimeMs": {
+      "average": 54.529347826078855,
+      "p95": 66.70000000018626,
+      "p99": 66.70000000018626
+    },
+    "drawCallsReported": 20621,
+    "trianglesReported": 128844,
+    "geometries": 159,
+    "textures": 33,
+    "streamRadiusMeters": 155,
+    "loadedBuildings": 136,
+    "loadedObjects": 384,
+    "loadedVehicles": 61,
+    "simulatedActors": 184
+  },
+  "after": {
+    "fpsRaf": 27.328853057725993,
+    "fpsThreeRender": 27.562270314476937,
+    "frameTimeMs": {
+      "average": 36.59136363636363,
+      "p95": 50.099999999998545,
+      "p99": 50.10000000000218
+    },
+    "mainThreadThreeRenderMs": {
+      "average": 34.08090909101408,
+      "p95": 35.599999997764826
+    },
+    "gpuThreeRenderMs": {
+      "average": 25.350921394495398,
+      "p95": 34.253856
+    },
+    "drawCallsReported": 14928,
+    "trianglesReported": 97978,
+    "meshes": 8332,
+    "effectivelyVisibleMeshes": 3913,
+    "instancedMeshes": 69,
+    "instancedObjects": 531,
+    "materials": 694,
+    "geometries": 137,
+    "textures": 33,
+    "webglContexts": 1,
+    "streamRadiusMeters": 82,
+    "loadedBuildings": 89,
+    "visibleBuildings": 33,
+    "loadedObjects": 262,
+    "visibleObjects": 98,
+    "loadedVehicles": 61,
+    "loadedCharacterCards": 29,
+    "loadedAnimalCards": 14,
+    "terrainTiles": 31,
+    "simulatedActors": 184,
+    "longTasks": {
+      "count": 0,
+      "totalMs": 0
+    },
+    "gcPauseMeasurement": {
+      "supported": false,
+      "pauses": null
+    }
+  },
+  "change": {
+    "fpsPercent": 48.5,
+    "averageFrameTimePercent": -32.9,
+    "p95FrameTimePercent": -24.9,
+    "reportedDrawCallsPercent": -27.6,
+    "reportedTrianglesPercent": -24.0,
+    "loadedBuildingsPercent": -34.6,
+    "loadedObjectsPercent": -31.8,
+    "simulatedActorsPercent": 0
+  },
+  "interpretation": [
+    "The classic draw path was suppressed while the Three.js pilot remained active; the legacy simulation RAF continued, and the renderer produced 0 classic frames during this capture.",
+    "The 155 m streaming radius was replaced by the active profile's 82 m draw distance. This reduced graphics residency without reducing simulated actors or territorial entities.",
+    "The static ambient-card instancing pass created 69 InstancedMesh objects for 531 instances. Relative to the immediately preceding capture, reported calls moved from 14948 to 14928, only about 0.13%; this does not solve the draw-call bottleneck.",
+    "The render() main-thread timing includes driver and synchronization waits and is not pure CPU execution time. GPU timers are asynchronous and were available for this capture.",
+    "Before/after captures were observed in the same browser/GPU environment but were not a perfectly controlled A/B run: the original capture was a 5 s as-found sample and did not use the new monitor."
+  ],
+  "status": {
+    "gtx1070Goal60Fps": "not met",
+    "pocoX7ProGoal30Fps": "not measured",
+    "remainingDrawCallBottleneck": "14928 reported calls; static building/object batching remains pending"
+  }
+}

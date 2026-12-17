@@ -187,6 +187,8 @@ export function createGlobalCharacterRenderer({
     context.clearRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
     drawSprite(context, ...record.args);
     record.texture.needsUpdate = true;
+    const performanceLab = windowRef.ISLA_PERFORMANCE;
+    if (performanceLab) performanceLab.recordTextureUpdate();
     record.stateKey = stateKey(record.identity, record.args);
     record.lastPaint = now();
     record.dirty = false;
@@ -294,6 +296,8 @@ export function createGlobalCharacterRenderer({
     if (!enabled || !renderer) return;
     const targetInterval = frameRate ? 1000 / frameRate : 1000 / 60;
     if (nowMs - lastRender < targetInterval - 0.5) return;
+    const performanceLab = windowRef.ISLA_PERFORMANCE;
+    if (performanceLab && !performanceLab.isEnabled('rendering')) return;
     const started = now();
     lastRender = nowMs;
     for (const record of records.values()) {
@@ -309,7 +313,8 @@ export function createGlobalCharacterRenderer({
       const animated = moving || talking || ANIMATED_ACTIONS.has(action);
       if (record.dirty || (animated && nowMs - record.lastPaint >= interval)) paint(record);
     }
-    renderer.render(scene, camera);
+    if (performanceLab) performanceLab.measure('characters.overlay-render', () => renderer.render(scene, camera));
+    else renderer.render(scene, camera);
     lastFrameMs = Math.max(0, now() - started);
     fpsFrames++;
     if (nowMs - fpsStarted >= 1000) {
@@ -330,17 +335,33 @@ export function createGlobalCharacterRenderer({
     if (value) {
       ensureRenderer();
       enabled = true;
+      const performanceLab = windowRef.ISLA_PERFORMANCE;
+      if (performanceLab) performanceLab.setLoop('characters-overlay', true);
       overlay.style.display = 'block';
       lastRender = 0;
       if (!rafHandle) rafHandle = requestFrame(animationFrame);
       return;
     }
     enabled = false;
+    const performanceLab = windowRef.ISLA_PERFORMANCE;
+    if (performanceLab) performanceLab.setLoop('characters-overlay', false);
     capturing = false;
     if (rafHandle) cancelFrame(rafHandle);
     rafHandle = 0;
     if (overlay) overlay.style.display = 'none';
     for (const record of records.values()) record.mesh.visible = false;
+  }
+
+  function releaseRenderer() {
+    if (!renderer) return false;
+    renderer.dispose();
+    if (typeof renderer.forceContextLoss === 'function') renderer.forceContextLoss();
+    if (overlay) overlay.remove();
+    renderer = null;
+    overlay = null;
+    width = 0;
+    height = 0;
+    return true;
   }
 
   return Object.freeze({
@@ -350,6 +371,7 @@ export function createGlobalCharacterRenderer({
     endFrame,
     captureSprite,
     setEnabled,
+    releaseRenderer,
     setFrameRate(value) {
       frameRate = Number.isFinite(Number(value)) && Number(value) > 0 ? Number(value) : 0;
     },

@@ -47,7 +47,8 @@ import {
   interpolateCharacterPosition,
   shouldRepaintCharacter
 } from './60-pilot-3d-character-visuals.mjs?v=1';
-import {activeSpeech,wrapSpeechLines} from './60-pilot-3d-dialogue.mjs?v=1';
+import {activeSpeech,vehicleSpeech,wrapSpeechLines} from './60-pilot-3d-dialogue.mjs?v=2';
+import {installSpatialInspector,measureBuildingFootprint} from './60-pilot-spatial-inspector.mjs?v=14';
 import {
   createCartoonProtagonist,
   createProtagonistLab
@@ -116,7 +117,7 @@ exploreHud.append(exploreTitle,exploreSelect,exploreDirection);
 document.body.appendChild(exploreHud);
 
 const state={active:false,legacyInterior:false,top:false,orbitCamera:false,orbitFromTop:false,smartLock:true,
-  cameraPresetIndex:1,cameraBlocked:false,renderer:null,scene:null,camera:null,world:null,
+  cameraPresetIndex:1,cameraBlocked:false,renderer:null,scene:null,camera:null,canvas,world:null,
   worldHorizon:null,
   buildingGroups:new Map(),objectGroups:new Map(),vehicleGroups:new Map(),characterCards:new Map(),animalCards:new Map(),dialogueCards:new Map(),dialogueCardPool:[],characterCardPool:[],poopObjects:new Map(),pendingStaticCompiles:[],lastSync:0,lastRender:0,lastCharacterUpdate:0,lastDaylight:1,lastFpsConfigCheck:-Infinity,targetFps:60,renderInterval:1000/60,
   buildingColliders:[],interiorWallColliders:[],
@@ -760,6 +761,7 @@ function addBuildingSteps(parent,entity,rotationY,base,originX=0,originZ=0,origi
   const plan=planBuildingSteps(entity.x,entity.z,local.w,local.d,rotationY,base);
   if(!plan)return;
   const stairs=new THREE.Group();
+  stairs.userData.spatialRole='entry_access';
   stairs.position.set(originX,-originY,originZ);
   stairs.rotation.y=rotationY;
   parent.add(stairs);
@@ -1195,12 +1197,12 @@ function addOverheadWires(){
     state.sceneryGroups.push(flags);
   }
 }
-function makeBuilding(entity){
+function makeBuilding(entity,preserveEntryAccess=false){
   const buildStarted=performance.now();
   const group=new THREE.Group();
   const w=Math.max(1,Number(entity.w)||4),d=Math.max(1,Number(entity.d)||4);
   const color=entity.ref&&(entity.ref.col||entity.ref.c)||'#c9a66b';
-  const key=entity.ref?source.buildingKey(entity.ref):entity.category||'barrio';
+  const key=source.buildingKey(entity);
   const h=buildingHeight(entity,key),rotationY=source.buildingRotation(entity);
   const local=buildingLocalFootprint(w,d,rotationY);
   const {base,low}=buildingGround(entity,rotationY);
@@ -1236,6 +1238,11 @@ function makeBuilding(entity){
   addBuildingSteps(group,entity,rotationY,base);
   group.position.set(entity.x,0,entity.z);
   compileStaticMeshes(group,mesh=>{
+    if(preserveEntryAccess){
+      for(let parent=mesh.parent;parent&&parent!==group;parent=parent.parent)
+        if(parent.userData.spatialRole==='entry_access')return true;
+      if(mesh.userData.exteriorRoof||mesh.userData.exteriorFacadeSide)return true;
+    }
     const data=mesh.userData;
     return data.exteriorWall===true||data.exteriorRoof===true||!!data.exteriorFacadeSide
       ||Object.keys(data).some(key=>!['exteriorWall','exteriorRoof','exteriorFacadeSide'].includes(key));
@@ -1254,6 +1261,11 @@ function makeBuilding(entity){
   group.userData.performanceLabel=entity.n||entity.name||key;
   return group;
 }
+state.measureBuildingGeometry=entity=>{
+  const group=makeBuilding(entity,true);
+  try{return measureBuildingFootprint(THREE,group)}
+  finally{releaseCompiledMeshes(group)}
+};
 function addFamilyMotion(group,object){
   const {motion,x,z}=object;
   if(motion==='rueda_fortuna'){
@@ -1561,7 +1573,7 @@ function syncBuildingWindows(entities,house){
     ?entities.concat(house):entities;
   const signature=JSON.stringify([state.windowCutawayBuildingId,buildings.map(entity=>[
     entity.id,entity.x,entity.z,entity.w,entity.d,
-    buildingHeight(entity,entity.ref?source.buildingKey(entity.ref):entity.category||'barrio'),
+    buildingHeight(entity,source.buildingKey(entity)),
     entity.elevation,source.buildingRotation(entity)
   ])]);
   if(signature===state.buildingWindowSignature)return;
@@ -1576,7 +1588,7 @@ function syncBuildingWindows(entities,house){
     if((entity.ref?.int?.id||entity.int?.id)===state.windowCutawayBuildingId)continue;
     const worldWidth=Math.max(1,Number(entity.w)||4);
     const worldDepth=Math.max(1,Number(entity.d)||4);
-    const key=entity.ref?source.buildingKey(entity.ref):entity.category||'barrio';
+    const key=source.buildingKey(entity);
     const height=buildingHeight(entity,key);
     const rotationY=source.buildingRotation(entity);
     const local=buildingLocalFootprint(worldWidth,worldDepth,rotationY);
@@ -1639,7 +1651,7 @@ function syncBuildings(){
     seen.add(entity.id);
     const current=state.buildingGroups.get(entity.id);
     const color=entity.ref&&(entity.ref.col||entity.ref.c)||'#c9a66b';
-    const key=entity.ref?source.buildingKey(entity.ref):entity.category||'barrio';
+    const key=source.buildingKey(entity);
     const rotationY=source.buildingRotation(entity),height=buildingHeight(entity,key);
     const base=buildingGround(entity,rotationY).base;
     const signature=[entity.x,entity.z,Math.max(1,Number(entity.w)||4),Math.max(1,Number(entity.d)||4),
@@ -1688,13 +1700,13 @@ function syncBuildings(){
     state.buildingGroups.delete(id);
   }
   state.stationLights=nearby.filter(entity=>{
-    const key=entity.ref?source.buildingKey(entity.ref):entity.category||'barrio';
+    const key=source.buildingKey(entity);
     return key==='fuel-station'||key==='gas-plant';
   }).flatMap(entity=>{
     const rotation=source.buildingRotation(entity);
     const base=buildingGround(entity,rotation).base;
     const width=Math.max(1,Number(entity.w)||9);
-    const height=buildingHeight(entity,entity.ref?source.buildingKey(entity.ref):entity.category);
+    const height=buildingHeight(entity,source.buildingKey(entity));
     return [-.25,.25].map(offset=>({
       x:entity.x+Math.cos(rotation)*width*offset,
       y:base+height*.78,
@@ -1707,7 +1719,7 @@ function syncBuildings(){
     if(!entity||!Number.isFinite(entity.x)||!Number.isFinite(entity.z))return;
     const rotationY=source.buildingRotation(entity);
     const base=buildingGround(entity,rotationY).base;
-    const key=entity.ref?source.buildingKey(entity.ref):entity.category||'barrio';
+    const key=source.buildingKey(entity);
     const h=buildingHeight(entity,key);
     const local=buildingLocalFootprint(Math.max(1,Number(entity.w)||4),
       Math.max(1,Number(entity.d)||4),rotationY);
@@ -1737,6 +1749,7 @@ function resize(){
   state.camera.aspect=width/height;
   state.camera.updateProjectionMatrix();
   state.protagonist3d?.setViewport(width,height);
+  if(state.spatialInspector?.active)state.spatialInspector.update(performance.now());
 }
 function initialize(){
   if(state.renderer)return true;
@@ -1763,6 +1776,7 @@ function initialize(){
     state.contextualIndicator.add(indicatorRing);
     state.scene.add(state.contextualIndicator);
     state.world=source.staticWorld();
+    state.spatialInspector=installSpatialInspector({THREE,state,source});
     state.worldHorizon=computeWorldHorizon(state.world.bounds);
     state.scene.fog=new THREE.Fog(
       '#b7d9da',state.worldHorizon.fogNear,state.worldHorizon.fogFar
@@ -2134,24 +2148,6 @@ const shadowTexture=new THREE.CanvasTexture(shadowCanvas);
 shadowTexture.colorSpace=THREE.SRGBColorSpace;
 const characterCardGeometry=new THREE.PlaneGeometry(1,1);
 const shadowGeometry=new THREE.PlaneGeometry(1,1);
-function createSpeechBubbleGeometry(){
-  const shape=new THREE.Shape();
-  shape.moveTo(-1.15,-.34);
-  shape.lineTo(-.14,-.34);
-  shape.lineTo(0,-.55);
-  shape.lineTo(.14,-.34);
-  shape.lineTo(1.15,-.34);
-  shape.lineTo(1.15,.42);
-  shape.lineTo(-1.15,.42);
-  shape.closePath();
-  return new THREE.ExtrudeGeometry(shape,{depth:.055,bevelEnabled:true,
-    bevelSegments:1,steps:1,bevelSize:.018,bevelThickness:.012});
-}
-const speechBubbleGeometry=createSpeechBubbleGeometry();
-const speechBubbleMaterial=new THREE.MeshStandardMaterial({
-  color:'#fff7dc',roughness:.82,metalness:0
-});
-const speechTextGeometry=new THREE.PlaneGeometry(2.08,.68);
 const shadowMaterial=new THREE.MeshBasicMaterial({map:shadowTexture,transparent:true,
   depthWrite:false,toneMapped:false});
 function createSpeechCard(){
@@ -2164,13 +2160,10 @@ function createSpeechCard(){
   texture.colorSpace=THREE.SRGBColorSpace;
   const material=new THREE.MeshBasicMaterial({map:texture,transparent:true,
     depthWrite:false,toneMapped:false});
-  const group=new THREE.Group();
-  group.add(new THREE.Mesh(speechBubbleGeometry,speechBubbleMaterial));
-  const text=new THREE.Mesh(speechTextGeometry,material);
-  text.position.set(0,.035,.075);
-  group.add(text);
-  setCullBounds(group,0,0,0,1.8);
-  return{group,canvas,context,texture,material,text:''};
+  const sprite=new THREE.Sprite(material);
+  sprite.scale.set(2.45,.98,1);
+  setCullBounds(sprite,0,0,0,1.8);
+  return{group:sprite,canvas,context,texture,material,text:''};
 }
 function acquireSpeechCard(){
   const card=state.dialogueCardPool.pop()||createSpeechCard();
@@ -2192,13 +2185,32 @@ function paintSpeechCard(card,text){
   if(card.text===text)return;
   const context=card.context;
   context.clearRect(0,0,card.canvas.width,card.canvas.height);
+  context.beginPath();
+  context.moveTo(24,7);
+  context.lineTo(296,7);
+  context.quadraticCurveTo(313,7,313,24);
+  context.lineTo(313,84);
+  context.quadraticCurveTo(313,101,296,101);
+  context.lineTo(177,101);
+  context.lineTo(160,121);
+  context.lineTo(143,101);
+  context.lineTo(24,101);
+  context.quadraticCurveTo(7,101,7,84);
+  context.lineTo(7,24);
+  context.quadraticCurveTo(7,7,24,7);
+  context.closePath();
+  context.fillStyle='#fff7dc';
+  context.strokeStyle='rgba(24,35,49,.82)';
+  context.lineWidth=4;
+  context.fill();
+  context.stroke();
   context.font='700 25px system-ui, sans-serif';
   context.fillStyle='#182331';
   context.textAlign='center';
   context.textBaseline='middle';
   const lines=wrapSpeechLines(text,context,280,3);
   const lineHeight=29;
-  const startY=card.canvas.height/2-(lines.length-1)*lineHeight/2;
+  const startY=53-(lines.length-1)*lineHeight/2;
   lines.forEach((line,index)=>{
     context.fillText(line,card.canvas.width/2,startY+index*lineHeight,280);
   });
@@ -2427,6 +2439,14 @@ function updateSpeechCards(frame){
       flight:Math.max(0,Number(animal.yOff)||0)
     });
   }
+  for(const vehicle of frame.vehicles){
+    const speech=vehicleSpeech(vehicle,worldTime);
+    if(!speech)continue;
+    participants.push({
+      entity:vehicle,x:Number(vehicle.x),z:Number(vehicle.z),
+      speechText:speech.text,speechExpiresAt:speech.expiresAt,flight:0
+    });
+  }
   const seen=new Set();
   for(const participant of participants){
     const {entity,x,z,flight}=participant;
@@ -2452,9 +2472,6 @@ function updateSpeechCards(frame){
     }
     const groundY=groundYForPosition(frame,x,z);
     card.group.position.set(x,groundY+2.9+flight,z);
-    card.group.rotation.y=Math.atan2(
-      state.camera.position.x-x,state.camera.position.z-z
-    );
     paintSpeechCard(card,text);
     card.group.visible=cameraSees(card.group);
   }
@@ -3030,7 +3047,9 @@ function toggle(force){
   }else if(state.orbitCamera){
     setOrbitCamera(false);
   }
+  if(!on)state.spatialInspector?.setActive(false);
   state.active=on;
+  if(state.spatialInspector)state.spatialInspector.button.style.display=on?'inline-block':'none';
   const characterRenderer=window.ISLA_GLOBAL_CHARACTER_RENDERER;
   if(on&&characterRenderer&&characterRenderer.enabled){
     characterRenderer.setEnabled(false);
@@ -3083,6 +3102,17 @@ camModeButton.addEventListener('click',event=>{
 
 document.addEventListener('keydown',event=>{
   if(!state.active)return;
+  if(state.spatialInspector?.active){
+    if(event.key==='Escape'){
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      state.spatialInspector.setActive(false);
+    }else if(!/INPUT|TEXTAREA|SELECT/.test((document.activeElement&&document.activeElement.tagName)||'')){
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+    return;
+  }
   if(event.key==='F7'){
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -3113,6 +3143,7 @@ document.addEventListener('keydown',event=>{
 },true);
 
 canvas.addEventListener('pointerdown',event=>{
+  if(state.spatialInspector?.active)return;
   if(!state.active||!state.orbitCamera)return;
   if(event.pointerType==='mouse'&&event.button===1){
     event.preventDefault();
@@ -3135,6 +3166,7 @@ canvas.addEventListener('pointerdown',event=>{
   event.preventDefault();
 });
 canvas.addEventListener('pointermove',event=>{
+  if(state.spatialInspector?.active)return;
   if(!state.orbitCamera||!activePointers.has(event.pointerId))return;
   activePointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
   if(activePointers.size===2){
@@ -3161,6 +3193,7 @@ canvas.addEventListener('pointermove',event=>{
   event.preventDefault();
 });
 const endOrbitDrag=event=>{
+  if(state.spatialInspector?.active)return;
   activePointers.delete(event.pointerId);
   if(activePointers.size<2)pinchDistance=0;
   if(orbitDrag&&orbitDrag.id===event.pointerId){
@@ -3171,12 +3204,17 @@ const endOrbitDrag=event=>{
 canvas.addEventListener('pointerup',endOrbitDrag);
 canvas.addEventListener('pointercancel',endOrbitDrag);
 canvas.addEventListener('dblclick',event=>{
+  if(state.spatialInspector?.active)return;
   if(!state.active||!state.orbitCamera)return;
   event.preventDefault();
   recenterCamera();
 });
-canvas.addEventListener('contextmenu',event=>{if(state.orbitCamera)event.preventDefault()});
+canvas.addEventListener('contextmenu',event=>{
+  if(state.spatialInspector?.active)return;
+  if(state.orbitCamera)event.preventDefault();
+});
 canvas.addEventListener('wheel',event=>{
+  if(state.spatialInspector?.active)return;
   if(!state.active||!state.orbitCamera)return;
   event.preventDefault();
   const minD=lastInsideRoom?CAMERA_LIMITS.indoorMinDistance:CAMERA_LIMITS.minDistance;
@@ -3209,6 +3247,7 @@ function animate(now){
   if(!state.active||document.hidden)return;
   scheduleAnimationFrame();
   processPendingStaticCompiles();
+  if(state.spatialInspector?.update(now))return;
   const performanceLab=window.ISLA_PERFORMANCE;
   refreshRenderProfile(now);
   if(now-state.lastRender<state.renderInterval){

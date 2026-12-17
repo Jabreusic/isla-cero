@@ -1,4 +1,6 @@
 // Lightweight illustrated details streamed with the terrain tiles.
+import {batchStaticMeshes as batchStaticGroupMeshes} from './60-pilot-3d-batching.mjs';
+
 export function createAmbientDetails(THREE,world,heightAt,buildings=[]){
   const root=new THREE.Group();
   const tiles=new Map();
@@ -14,8 +16,9 @@ export function createAmbientDetails(THREE,world,heightAt,buildings=[]){
   const inside=(box,x,z,pad=0)=>x>=box.x0-pad&&x<=box.x1+pad&&z>=box.z0-pad&&z<=box.z1+pad;
   const onRoad=(x,z)=>world.roads.some(box=>inside(box,x,z));
   const onWalk=(x,z)=>world.sidewalks.some(box=>inside(box,x,z));
+  const inWater=(x,z)=>(world.waterAreas||[]).some(area=>inside(area,x,z));
   const blocked=(near,x,z,pad=.7)=>near.some(b=>Math.abs(b.x-x)<(Number(b.w)||4)/2+pad&&Math.abs(b.z-z)<(Number(b.d)||4)/2+pad);
-  const inWorld=(x,z)=>inside(bounds,x,z,1);
+  const inWorld=(x,z)=>inside(bounds,x,z,1)&&!inWater(x,z);
 
   function texture(draw){
     const canvas=document.createElement('canvas');
@@ -124,6 +127,9 @@ export function createAmbientDetails(THREE,world,heightAt,buildings=[]){
     group.add(mesh);
     return mesh;
   }
+  function batchStaticMeshes(group){
+    batchStaticGroupMeshes(group,mesh=>moving.has(mesh));
+  }
   function makeTile(key,tile){
     const group=new THREE.Group();
     const [ix,iz]=key.split(':').map(Number);
@@ -181,6 +187,7 @@ export function createAmbientDetails(THREE,world,heightAt,buildings=[]){
       }
     }
     group.userData.cullBounds={x:centerX,y:heightAt(centerX,centerZ)+2,z:centerZ,radius:27};
+    batchStaticMeshes(group);
     root.add(group);tiles.set(key,group);
   }
   return{

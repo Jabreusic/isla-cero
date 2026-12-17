@@ -2292,7 +2292,7 @@ function segHit(x1,z1,x2,z2,ign,owner){const crowd=owner?NP.concat(AM,PD).filter
     const vh=vehBoxAt(mx,mz,.2);if(vh)return vh;
     const agent=crowd.find(([ax,az])=>Math.abs(mx-ax)<.72&&Math.abs(mz-az)<.72);if(agent)return[agent[0]-.3,agent[1]-.3,agent[0]+.3,agent[1]+.3]}
   return null}
-function ensureNav(o){if(!o._nav)o._nav={dest:[0,0],path:[],moveState:'idle',navState:'idle',goalAct:'',hist:[],lastHistT:0,stuckT:0,maxStuck:5+Math.random()*2,recovers:0};const nv=o._nav;if(!Number.isFinite(nv.maxStuck)||nv.maxStuck<5||nv.maxStuck>7)nv.maxStuck=5+Math.random()*2;return nv}
+function ensureNav(o){if(!o._nav)o._nav={dest:[0,0],path:[],moveState:'idle',navState:'idle',goalAct:'',hist:[],lastHistT:0,stuckT:0,maxStuck:6,recovers:0};const nv=o._nav;if(!Number.isFinite(nv.maxStuck)||nv.maxStuck<5||nv.maxStuck>7)nv.maxStuck=6;return nv}
 function npcYieldTarget(o,px,pz,gx,gz){
   const dx=gx-px,dz=gz-pz,len=Math.hypot(dx,dz);
   if(len<.5)return null;
@@ -2360,7 +2360,6 @@ function navStep(o,gx,gz,sp,dt){const p0=pp(o),px=p0[0],pz=p0[1],nv=ensureNav(o)
     else{tx=pts.approach[0];tz=pts.approach[1];nv.navState='to_bld'}
   }else if(bIn&&bIn===bGo){nv.navState='inside';doorRelease(bIn.int.id,o)}
   else{nv.navState=Math.hypot(gx-px,gz-pz)>.4?'street':'idle'}
-  const phasing=nv.phaseUntil>tm;
   // 2. Planificación de desvío alrededor de edificios y vehículos estacionados
   if(!bIn){
     const bInId=bIn&&bIn.int&&bIn.int.id||'',bGoId=bGo&&bGo.int&&bGo.int.id||'';
@@ -2373,7 +2372,7 @@ function navStep(o,gx,gz,sp,dt){const p0=pp(o),px=p0[0],pz=p0[1],nv=ensureNav(o)
       const inputX=tx,inputZ=tz;
       const targetInside=bGo&&tx>bGo.x-bGo.w/2&&tx<bGo.x+bGo.w/2&&tz>bGo.z-bGo.d/2&&tz<bGo.z+bGo.d/2;
       const ign=targetInside?FP.find(c=>c[0]===bGo.x-bGo.w/2&&c[1]===bGo.z-bGo.d/2):null;
-      const hit=!phasing&&Math.hypot(tx-px,tz-pz)>1.1?segHit(px,pz,tx,tz,ign,o):null;
+      const hit=Math.hypot(tx-px,tz-pz)>1.1?segHit(px,pz,tx,tz,ign,o):null;
       if(hit){
         const cands=[[hit[0]-1.3,hit[1]-1.3],[hit[2]+1.3,hit[1]-1.3],[hit[0]-1.3,hit[3]+1.4],[hit[2]+1.3,hit[3]+1.4],[px,hit[3]+1.45],[px,hit[1]-1.35],[hit[0]-1.35,pz],[hit[2]+1.35,pz]];
         const sideBias=(o.k||0)%2?1:-1;
@@ -2397,15 +2396,15 @@ function navStep(o,gx,gz,sp,dt){const p0=pp(o),px=p0[0],pz=p0[1],nv=ensureNav(o)
     const step=Math.min(d,sp*dt);let ux=dx/d,uz=dz/d;
     if(o._stT>tm){const sg=o._sid||1;ux=-uz*sg*.85+ux*.45;uz=(dx/d)*sg*.85+uz*.45;const rl=Math.hypot(ux,uz)||1;ux/=rl;uz/=rl;nv.moveState='recovering'}
     else nv.moveState='moving';
-    const q={x:px+ux*step,z:pz+uz*step};col(q,.36,false,undefined,undefined,phasing);
+    const q={x:px+ux*step,z:pz+uz*step};col(q,.36);
     const moved=Math.hypot(q.x-px,q.z-pz);
     if(moved<step*.32){
       nv.moveState='blocked';
       const sg=o._stT>tm?(o._sid||1):((Math.abs(px-(bGo?bGo.x:gx))>.1&&px>(bGo?bGo.x:gx))?-1:1);
-      const sx=-dz/d*sg,sz=dx/d*sg,q2={x:px+sx*step,z:pz+sz*step};col(q2,.36,false,undefined,undefined,phasing);
+      const sx=-dz/d*sg,sz=dx/d*sg,q2={x:px+sx*step,z:pz+sz*step};col(q2,.36);
       if(Math.hypot(q2.x-px,q2.z-pz)>moved){q.x=q2.x;q.z=q2.z;o._sid=sg;o._stT=tm+.8}
-      else{const q3={x:px-sx*step,z:pz-sz*step};col(q3,.36,false,undefined,undefined,phasing);if(Math.hypot(q3.x-px,q3.z-pz)>moved){q.x=q3.x;q.z=q3.z;o._sid=-sg;o._stT=tm+.8}
-        else{const q4={x:px-ux*step*.8,z:pz-uz*step*.8};col(q4,.36,false,undefined,undefined,phasing);if(Math.hypot(q4.x-px,q4.z-pz)>moved){q.x=q4.x;q.z=q4.z;o._sid=-sg;o._stT=tm+.9}}}
+      else{const q3={x:px-sx*step,z:pz-sz*step};col(q3,.36);if(Math.hypot(q3.x-px,q3.z-pz)>moved){q.x=q3.x;q.z=q3.z;o._sid=-sg;o._stT=tm+.8}
+        else{const q4={x:px-ux*step*.8,z:pz-uz*step*.8};col(q4,.36);if(Math.hypot(q4.x-px,q4.z-pz)>moved){q.x=q4.x;q.z=q4.z;o._sid=-sg;o._stT=tm+.9}}}
     }
     if(o.px!==undefined){o.px=q.x;o.pz=q.z}else{o.x=q.x;o.z=q.z}
     const vx=q.x-px,vz=q.z-pz;
@@ -2422,19 +2421,13 @@ function navStep(o,gx,gz,sp,dt){const p0=pp(o),px=p0[0],pz=p0[1],nv=ensureNav(o)
       nv.stuckT+=dt;
       if(nv.stuckT>.9&&nv.stuckT<1.05){o._sid=(o._sid||1)*-1;o._stT=tm+.9;nv.planAt=NaN;nv.path.length=0;nv.recovers++}
       else if(nv.stuckT>=nv.maxStuck){
-        if((nv.phaseRecoveries||0)>=2){
-          logNav(o,'stuck_timeout',gx,gz);
-          nv.stuckT=0;nv.hist.length=0;nv.planAt=NaN;nv.path.length=0;nv.phaseRecoveries=0;nv.recovers++;
-          if(o.L&&o.L.gl)abandonGoal(o,'stuck_reassign');
-          else if(o.tg&&o.cb){const f=o.cb;o.tg=null;o.cb=null;f()}
-          else{o._sid=(o._sid||1)*-1;o._stT=tm+1.2}
-        }else{
-          logNav(o,'stuck_phase',gx,gz);
-          nv.stuckT=0;nv.hist.length=0;nv.planAt=NaN;nv.path.length=0;nv.phaseUntil=tm+2.5;nv.phaseRecoveries=(nv.phaseRecoveries||0)+1;nv.maxStuck=5+Math.random()*2;nv.recovers++;
-        }
+        logNav(o,'stuck_replan',gx,gz);
+        nv.stuckT=0;nv.hist.length=0;nv.planAt=NaN;nv.path.length=0;
+        nv.maxStuck=6;nv.recovers++;
+        o._sid=(o._sid||1)*-1;o._stT=tm+1.2;
       }
-    }else{nv.stuckT=Math.max(0,nv.stuckT-dt*1.5);nv.phaseRecoveries=0}
-  }else{o.mv=0;o.bk=false;o.fm='f';nv.moveState='idle';nv.stuckT=0;nv.phaseUntil=0;nv.phaseRecoveries=0;nv.bestGoalDistance=Math.hypot(gx-px,gz-pz);nv.noProgressSince=tm;if(bIn)doorRelease(bIn.int.id,o)}}
+    }else{nv.stuckT=Math.max(0,nv.stuckT-dt*1.5)}
+  }else{o.mv=0;o.bk=false;o.fm='f';nv.moveState='idle';nv.stuckT=0;nv.bestGoalDistance=Math.hypot(gx-px,gz-pz);nv.noProgressSince=tm;if(bIn)doorRelease(bIn.int.id,o)}}
 function schedNP(n,h){if(typeof CAST_SYS!=='undefined'&&!CAST_SYS.isAvailable(n.n))return{vis:0};if(typeof NPC_STREET_FOOD!=='undefined'){const shift=NPC_STREET_FOOD.schedule(n,h);if(shift)return shift}const ph=Math.floor(S.t/90)%2,i=n.idx;
 if(i===0){if(h<6||h>=22)return{vis:0};if(h>=19.5)return{vis:1,x:-12.2,z:-5.8};return{vis:1,x:n.hx,z:n.hz,act:'counter'}}
 if(i===1){if(h<6||h>=22)return{vis:0};if(h>=12.5&&h<13.75)return{vis:1,x:-13,z:-9.1};if(h>=18)return{vis:1,x:-5.1,z:-14.6};return{vis:1,x:ph?12.0:14.2,z:-10.3,act:'hammer'}}

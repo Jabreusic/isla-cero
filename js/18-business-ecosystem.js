@@ -1084,9 +1084,10 @@ const BIZ_ECO={
     }));
   },
 
-  placeUnemployed(){
+  placeUnemployed(targetName){
     const e=this.ensure();
-    Object.values(e.labor||{}).filter(r=>r.status==='unemployed'&&S.d>r.unemployedSince).forEach(rec=>{
+    Object.values(e.labor||{}).filter(r=>r.status==='unemployed'&&S.d>r.unemployedSince
+      &&(!targetName||r.name===targetName)).forEach(rec=>{
       const openings=Object.values(e.businesses).filter(b=>!b.ambientOnly&&b.owner!=='Jugador'&&b.status==='open'&&b.employees.length<2&&b.cash>80&&
         !b.employees.some(em=>em.name===rec.name)&&
         !(S.crim?.npcRecords?.[rec.name]?.offenses?.length&&['farmacia','centro_tech','oficina_adm'].includes(b.type)));
@@ -1687,6 +1688,13 @@ const BIZ_ECO={
           const signature=this.autoServiceDecisionSignature(npc.n);
           if(nd.lastAutoServiceAttempt?.signature===signature)return;
           nd.lastAutoServiceAttempt={day:S.d||1,signature};
+        }
+        if(typeof NPC_MIND!=='undefined'&&typeof NPC_MIND.claimDailyIntent==='function'){
+          const family={
+            alimentos:'food',comida_prep:'food',bebidas:'water',agua:'water',
+            higiene:'hygiene',ropa:'clothing',farmacia:'health'
+          }[nk]||nk;
+          if(!NPC_MIND.claimDailyIntent(npc.n,`biz:${nk}`,family,'biz_eco',S.d||1))return;
         }
         const essential=['alimentos','comida_prep','agua','bebidas'].includes(nk);
         const critical=essential&&(npc.L?.h<25||npc.L?.thirst<25);

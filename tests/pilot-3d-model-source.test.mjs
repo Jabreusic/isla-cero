@@ -168,6 +168,12 @@ test('the Three.js pilot reads existing Barrio Sur models and live interior obje
   assert.equal(floor.cx,8);
   assert.equal(floor.cz,9);
   assert.deepEqual(Array.from(floor.objects,item=>item.k),['counter','door']);
+  delete context.BIZ_HOURS;
+  const unscheduled={x:13,z:-102,w:8.5,d:5.5,int:{id:'armeria',fl:'marble',st:[
+    {k:'counter',x:13,z:-103.4,w:3.8,d:.9,h:1.05}
+  ]}};
+  assert.equal(source.buildingIsOpen(unscheduled),true,
+    'edificios sin horario deben seguir usando el estado real de apertura');
   context.BIZ_HOURS={shop:[6,22]};
   assert.equal(source.buildingIsOpen(shop),true);
   assert.equal(source.nearbyOpenInterior({x:8,z:13},5)?.roomId,'shop');
@@ -179,6 +185,22 @@ test('the Three.js pilot reads existing Barrio Sur models and live interior obje
   context.S.t=8*60;
   context.bldClosed=()=>true;
   assert.equal(source.nearbyOpenInterior({x:8,z:13},5),null);
+});
+
+test('pilot terrain bounds include the protected Caribbean water beyond the districts',()=>{
+  const district={id:'barrio',bounds:{x0:-38,x1:38,z0:-38,z1:38}};
+  const context={
+    window:{},B:[],WR:[],PO:[],PALM:[],TL:[],UBOX:[],
+    WSD:{DISTRICTS:{barrio:district},
+      PROTECTED:[{id:'prot_mar_caribe',district:'barrio',x0:103.5,x1:148,z0:-148,z1:76}],
+      ensure(){},districtForPoint:()=> 'barrio',roadNetwork:()=>[],sidewalks:()=>[],
+      boxesOverlap:()=>true}
+  };
+  vm.runInNewContext(readFileSync(new URL('../js/59-pilot-3d-source.js',import.meta.url),'utf8'),context);
+  const world=context.window.ISLA_PILOT_SOURCE.staticWorld();
+  assert.deepEqual({...world.bounds},{x0:-38,x1:148,z0:-148,z1:76});
+  assert.deepEqual(Array.from(world.waterAreas,area=>({...area})),
+    [{x0:103.5,x1:148,z0:-148,z1:76}]);
 });
 
 test('outdoor model registry covers the Barrio Sur landmark shapes',()=>{

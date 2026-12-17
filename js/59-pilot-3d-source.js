@@ -36,6 +36,33 @@ window.ISLA_PILOT_SOURCE={
       Object.assign(districts,WORLD_EXP.EXPANSION_DISTRICTS);
     return districts;
   },
+  spatialData(){
+    WSD.ensure();
+    return{
+      districts:this.allDistrictBounds(),
+      parcels:Object.values(WSD.parcels),
+      buildings:Object.values(WSD.entities),
+      roads:WSD.roadNetwork(),
+      sidewalks:WSD.sidewalks(),
+      protectedAreas:WSD.PROTECTED,
+      blocks:Object.values(WSD.GRID.blocks||{}),
+      topology:WSD.topology,
+      networks:WSD.networks,
+      infrastructure:WSD.infrastructure,
+      districtStats:WSD.districtStats(),
+      utilities:typeof UBOX!=='undefined'&&Array.isArray(UBOX)
+        ?UBOX.map(box=>({id:box.bId||box.id||'',parcelId:box.parcelId||box.spatialEntityId||'',
+          x:box.x,z:box.z,w:box.w||.72,d:box.d||.52,state:box.physicalState||'connected'}))
+        :[]
+    };
+  },
+  spatialAt(x,z){return WSD.hierarchyAt(x,z)},
+  spatialAudit(){return WSD.auditWorld()},
+  spatialAddress(id){return WSD.getAddress(id)},
+  spatialVersion(){
+    return typeof S!=='undefined'&&S.spatial&&S.spatial.mutations
+      ?Number(S.spatial.mutations.version)||0:0;
+  },
   electricalDistrictAt(x,z){
     for(const district of Object.values(this.allDistrictBounds())){
       const b=district&&district.bounds;
@@ -215,8 +242,31 @@ window.ISLA_PILOT_SOURCE={
     return nearby.filter(entity=>districtIds.has(entity.district));
   },
   groundTexture(){return window.ISLA_GROUND_TEXTURE_DATA||null},
-  buildingKey(building){return typeof resolveBuildingModelKey==='function'
-    ?resolveBuildingModelKey(building):building.sty||'barrio'},
+  buildingKey(building){
+    const ref=building&&building.ref||building||{};
+    const district=building&&building.district||ref.sty||'barrio';
+    const candidate=building&&building.ref?ref:{
+      ...ref,n:ref.n||ref.name||'',sty:ref.sty||district
+    };
+    let key=typeof resolveBuildingModelKey==='function'
+      ?resolveBuildingModelKey(candidate):candidate.sty||'barrio';
+    const models=window.ISLA_MODEL_DATA&&window.ISLA_MODEL_DATA.models||{};
+    const category=String(building&&building.category||'').toLowerCase();
+    const categoryModels={
+      business:'barrio-shop',comercial:'barrio-shop',commercial:'barrio-shop',
+      negocio:'barrio-shop',house:'barrio',residencial:'barrio',
+      residential:'barrio',vivienda:'barrio',public:'civic',
+      institucional:'civic',institutional:'civic',industrial:'puerto',
+      warehouse:'puerto'
+    };
+    const categoryKey=categoryModels[category];
+    const districtKey={barrio:'barrio',ciudad:'ciudad',puerto:'puerto',playa:'playa'}[district];
+    if(!building?.ref&&categoryKey&&(!models[`building:${key}`]||key===districtKey))
+      key=categoryKey;
+    if(models[`building:${key}`])return key;
+    if(categoryKey&&models[`building:${categoryKey}`])return categoryKey;
+    return models['building:barrio']?'barrio':key;
+  },
   buildingRotation(building){
     const side=building.sitePlan&&building.sitePlan.entrySide
       ||building.ref&&building.ref.int&&building.ref.int.entrySide
@@ -313,8 +363,6 @@ window.ISLA_PILOT_SOURCE={
   buildingIsOpen(building){
     const b=building&&building.ref||building;
     if(!b||!b.int||b.openAir)return false;
-    if(!b.businessId&&!b.int.schedule
-      &&!(typeof BIZ_HOURS!=='undefined'&&BIZ_HOURS[b.int.id]))return false;
     if(typeof bldClosed==='function')return !bldClosed(b);
     const hours=b.int.schedule||(typeof BIZ_HOURS!=='undefined'&&BIZ_HOURS[b.int.id]);
     if(!hours)return false;

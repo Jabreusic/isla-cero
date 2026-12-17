@@ -522,6 +522,7 @@ test('una necesidad bloqueada no repite la búsqueda hasta que aparece un taller
   const vehicle = vehicles.ensure().units.npc_v_vargas;
   const workshop = S.bizEco.businesses.wb_taller;
   const needs = business.ensureNpcNeeds(owner);
+  context.Math.random = () => .9;
   owner.L.m = 1000;
   owner.L.h = 100;
   owner.L.thirst = 100;
@@ -541,7 +542,7 @@ test('una necesidad bloqueada no repite la búsqueda hasta que aparece un taller
   let autoServiceSelections = 0;
   const choose = business.chooseBusinessForNeed.bind(business);
   business.chooseBusinessForNeed = (...args) => {
-    if (args[1] === 'auto_serv') autoServiceSelections++;
+    if (args[0] === owner.n && args[1] === 'auto_serv') autoServiceSelections++;
     return choose(...args);
   };
 

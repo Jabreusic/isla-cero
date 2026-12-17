@@ -34,8 +34,10 @@ function makeRenderer() {
   }
   const webgl = {
     info: { render: { calls: 0 } },
-    domElement: { style: {} },
+    domElement: { style: {}, remove() { this.removed = true; } },
     renderCount: 0,
+    dispose() { this.disposed = true; },
+    forceContextLoss() { this.contextLost = true; },
     setPixelRatio() {},
     setClearColor() {},
     setSize() {},
@@ -192,4 +194,18 @@ test('presentation caps are independent from actor collection and can switch bet
   renderer.setFrameRate(0);
   renderer.renderNow(51);
   assert.equal(webgl.renderCount, 2);
+});
+
+test('releases the overlay WebGL renderer and recreates it when re-enabled', () => {
+  const { renderer, webgl } = makeRenderer();
+  renderer.setEnabled(true);
+  renderer.setEnabled(false);
+
+  assert.equal(renderer.releaseRenderer(), true);
+  assert.equal(webgl.disposed, true);
+  assert.equal(webgl.contextLost, true);
+  assert.equal(webgl.domElement.removed, true);
+
+  renderer.setEnabled(true);
+  assert.equal(renderer.enabled, true);
 });
