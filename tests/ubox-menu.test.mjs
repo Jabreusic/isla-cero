@@ -73,3 +73,18 @@ test('el menú del negocio ejecuta y actualiza sus acciones en el mismo panel',(
   buttons[1].listener();
   assert.match(views.at(-1).html,/Necesitas \$20/);
 });
+
+test('el modelo UBOX incluye tubo y cabezal físico de acometida',()=>{
+  const modelSource=readFileSync(new URL('../js/36-outdoor-models.js',import.meta.url),'utf8');
+  assert.match(modelSource,/service-tube/);
+  assert.match(modelSource,/service-head/);
+  assert.match(modelSource,/add\('furniture:ubox', \.72, 2\.95, \.52/);
+});
+
+test('el piloto enruta cables hacia el cabezal UBOX, no a techos',()=>{
+  const source=readFileSync(new URL('../js/59-pilot-3d-source.js',import.meta.url),'utf8');
+  assert.match(source,/electricalAerialWires\(\)/);
+  assert.match(source,/result\[1\]=2\.82/);
+  assert.match(source,/result\[4\]=2\.82/);
+  assert.doesNotMatch(source,/wires:typeof WR/);
+});

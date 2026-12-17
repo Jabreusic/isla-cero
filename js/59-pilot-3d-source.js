@@ -1,5 +1,6 @@
 // Puente de solo lectura: la escena 3D consulta la simulación vigente.
 let pilotAreaCache=null;
+let openBuildingCandidates={key:'',buildings:[]};
 function pilotArea(){
   if(pilotAreaCache)return pilotAreaCache;
   WSD.ensure();
@@ -18,6 +19,38 @@ function pilotArea(){
 
 window.ISLA_PILOT_SOURCE={
   districtId:'barrio',
+  electricalAerialWires(){
+    const boxes=typeof UBOX!=='undefined'?UBOX:[];
+    if(!Array.isArray(WR)||!WR.length)return [];
+    return WR.filter(w=>Array.isArray(w)&&w.length>=7).map(w=>{
+      const candidates=boxes.filter(box=>Number.isFinite(box.x)&&Number.isFinite(box.z));
+      const endpointCandidates=[
+        {x:Number(w[0]),z:Number(w[2])},{x:Number(w[3]),z:Number(w[5])}
+      ];
+      const endpoint=endpointCandidates.map(point=>({
+        point,
+        box:candidates.reduce((nearest,box)=>{
+          if(!nearest)return box;
+          return Math.hypot(point.x-box.x,point.z-box.z)
+            <Math.hypot(point.x-nearest.x,point.z-nearest.z)?box:nearest;
+        },null)
+      })).sort((a,b)=>{
+        if(!a.box)return 1;if(!b.box)return -1;
+        return Math.hypot(a.point.x-a.box.x,a.point.z-a.box.z)
+          -Math.hypot(b.point.x-b.box.x,b.point.z-b.box.z);
+      })[0];
+      if(!endpoint||!endpoint.box)return w.slice();
+      const axis=endpoint.point.x===Number(w[0])&&endpoint.point.z===Number(w[2)]?'start':'end';
+      const result=w.slice();
+      if(axis==='start'){
+        result[0]=endpoint.box.x;result[1]=2.82;result[2]=endpoint.box.z;
+      }else{
+        result[3]=endpoint.box.x;result[4]=2.82;result[5]=endpoint.box.z;
+      }
+      result[7]=1;
+      return result;
+    });
+  },
   isPilotDistrict(districtId){return pilotArea().districtIds.has(districtId)},
   isPilotPoint(x,z){return this.isPilotDistrict(WSD.districtForPoint(Number(x),Number(z)))},
   staticWorld(){
@@ -29,17 +62,21 @@ window.ISLA_PILOT_SOURCE={
       roads:WSD.roadNetwork().filter(road=>WSD.boxesOverlap(road,area.bounds,0)),
       sidewalks:WSD.sidewalks().filter(side=>WSD.boxesOverlap(side,area.bounds,0)),
       protectedAreas:WSD.PROTECTED.filter(item=>area.districtIds.has(item.district)),
-      wires:typeof WR==='undefined'?[]:WR.filter(w=>Array.isArray(w)&&w.length>=7
+      wires:this.electricalAerialWires().filter(w=>Array.isArray(w)&&w.length>=7
         &&(within(w[0],w[2])||within(w[3],w[5]))),
       palms:PALM.filter(q=>within(q[0],q[1])),
       poles:PO.filter(q=>within(q[0],q[1])),
       trafficLights:TL.filter(t=>within(t.x,t.z))
     };
   },
-  buildings(){
+  buildings(x,z,radius){
     WSD.ensure();
     const districtIds=pilotArea().districtIds;
-    return Object.values(WSD.entities).filter(entity=>districtIds.has(entity.district));
+    const nearby=Number.isFinite(x)&&Number.isFinite(z)&&Number.isFinite(radius)
+      &&typeof WSD.queryNearby==='function'
+      ?WSD.queryNearby(x,z,radius,'building')
+      :Object.values(WSD.entities);
+    return nearby.filter(entity=>districtIds.has(entity.district));
   },
   groundTexture(){return window.ISLA_GROUND_TEXTURE_DATA||null},
   buildingKey(building){return typeof resolveBuildingModelKey==='function'
@@ -147,7 +184,19 @@ window.ISLA_PILOT_SOURCE={
   },
   nearbyOpenInterior(player,radius=3.5){
     let nearest=null,best=radius;
-    for(const b of B){
+    const cellX=Math.floor(player.x/8),cellZ=Math.floor(player.z/8);
+    const version=typeof S!=='undefined'&&S.spatial&&S.spatial.mutations
+      ?S.spatial.mutations.version||0:0;
+    const key=`${cellX}:${cellZ}:${version}`;
+    if(openBuildingCandidates.key!==key){
+      openBuildingCandidates={
+        key,
+        buildings:typeof WSD.queryNearby==='function'
+          ?this.buildings((cellX+.5)*8,(cellZ+.5)*8,radius+32)
+          :B.filter(building=>this.isPilotPoint(building.x,building.z))
+      };
+    }
+    for(const b of openBuildingCandidates.buildings){
       if(!b.int||!this.isPilotPoint(b.x,b.z)||!this.buildingIsOpen(b))continue;
       const side=b.int.entrySide||'north';
       const x=b.x+(side==='east'?b.w/2:side==='west'?-b.w/2:0);

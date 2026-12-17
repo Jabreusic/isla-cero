@@ -18,8 +18,11 @@
   };
 
   // --- 1. UBOX (Caja de servicios públicos: medidor eléctrico + tubería de agua + llave) ---
-  add('furniture:ubox', .72, 1.75, .52, [
+  add('furniture:ubox', .72, 2.95, .52, [
     part('conduit-elec', .08, .48, 0, .09, .96, .09, '#475569', '#334155', '#64748b', { shape: 'cylinder', segments: 8 }),
+    part('service-tube', .08, 2.12, 0, .11, 1.55, .11, '#64748b', '#475569', '#94a3b8', { shape: 'cylinder', segments: 10, layer: 2 }),
+    part('service-head', .08, 2.82, 0, .38, .14, .38, '#334155', '#1e293b', '#64748b', { shape: 'cylinder', segments: 10, layer: 3 }),
+    part('service-anchor', .08, 2.69, 0, .18, .12, .18, '#94a3b8', '#64748b', '#cbd5e1', { shape: 'cylinder', segments: 10, layer: 3 }),
     part('water-pipe', -.24, .56, -.04, .1, 1.12, .1, '#0284c7', '#0369a1', '#38bdf8', { shape: 'cylinder', segments: 8 }),
     part('water-valve', -.24, .76, .06, .14, .04, .14, '#dc2626', '#991b1b', '#ef4444', { shape: 'cylinder', tiltX: Math.PI / 2, segments: 8, layer: 2 }),
     part('meter-box', .08, 1.32, 0, .44, .76, .34, '#64748b', '#475569', '#94a3b8'),
