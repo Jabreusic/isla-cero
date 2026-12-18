@@ -48,13 +48,13 @@ function render(){
   if(controls.hidden)return;
   const ids=candidates.map(candidate=>candidate.entity.id);
   const signature=candidates.map(candidate=>
-    `${candidate.entity.id}:${candidate.entity.name}`).join('|');
+    `${candidate.entity.id}:${candidate.entity.name}:${candidate.primaryAvailable?candidate.primary.label:candidate.secondary.label}`).join('|');
   if(signature!==renderedTargetIds){
     const selectedId=registry.selectedId;
     targetSelect.replaceChildren(...candidates.map(candidate=>{
       const option=document.createElement('option');
       option.value=candidate.entity.id;
-      option.textContent=candidate.entity.name;
+      option.textContent=candidate.entity.name+' · '+(candidate.primaryAvailable?candidate.primary.label:candidate.secondary.label);
       return option;
     }));
     targetSelect.value=selectedId||'';

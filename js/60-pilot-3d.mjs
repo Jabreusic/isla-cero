@@ -1,3 +1,4 @@
+import {SEA_LEVEL,landBounds,beachHeight} from './60-pilot-3d-ocean.mjs';
 import * as THREE from '../vendor/three/package/build/three.module.js';
 import {
   CAMERA_LIMITS,
@@ -18,7 +19,7 @@ import {
   computeStreetLampFlicker,
   createDistantBackdrop,
   createSkyDome
-} from './60-pilot-3d-atmosphere.mjs?v=2';
+} from './60-pilot-3d-atmosphere.mjs?v=3';
 import {createTerrainTileGeometry,terrainTilesNear,terrainHeightAt,terrainFootprintRange,terrainVehiclePose,planBuildingSteps} from './60-pilot-3d-terrain.mjs';
 import {createVehicleRider} from './60-pilot-3d-vehicles.mjs';
 import {
@@ -514,7 +515,7 @@ function updateTerrainTiles(x,z){
   state.lastTerrainZ=z;
   const wanted=new Set();
   const bounds=state.world.bounds;
-  const near=terrainTilesNear(bounds,x,z,state.streamRadius,32);
+  const near=terrainTilesNear(state.land,x,z,state.streamRadius,32);
   state.ambientDetails?.sync(near);
   for(const {key,bounds:tile} of near){
     wanted.add(key);
@@ -1064,6 +1065,14 @@ function addGroundSurface(){
   };
   state.groundMaterial.customProgramCacheKey=()=> 'isla-ground-dynamic-light-v5';
   refreshGroundTexture(true);
+  // Keep distant land under the streamed tiles, including in aerial views.
+  const land=state.land;
+  const distant=new THREE.Mesh(createTerrainTileGeometry(THREE,land,b,6),
+    new THREE.MeshBasicMaterial({map:state.groundTexture,toneMapped:false}));
+  distant.name='distant-terrain';
+  distant.rotation.x=-Math.PI/2;
+  distant.position.set((land.x0+land.x1)/2,-.09,(land.z0+land.z1)/2);
+  state.worldGroup.add(distant);
 }
 function addExploreMarker(){
   const marker=new THREE.Group();
@@ -1538,7 +1547,10 @@ function syncOutdoorObjects(player){
     }
     setCullBounds(group,object.x,height/2,object.z,
       Math.hypot(width/2,height/2,depth/2)+.2);
-    group.position.y=terrainHeightAt(object.x,object.z);
+    if(object.key==='landmark:ship'||object.key==='landmark:yacht'){
+      group.userData.draft=object.key==='landmark:ship' ? .72 : .45;
+      group.position.y=SEA_LEVEL-group.userData.draft;
+    }else group.position.y=terrainHeightAt(object.x,object.z);
     group.userData.signature=signature;
     const objectCategory=object.key.startsWith('furniture:')?'furniture'
       :object.key.startsWith('building:')?'buildings':'urban-objects';
@@ -1600,7 +1612,13 @@ function recordGroupUpdate(group,started){
 }
 function updateOutdoorAnimations(now){
   const seconds=now*.001;
+  state.backdrop.ocean.uSeaTime.value=seconds;
   for(const group of state.objectGroups.values()){
+    if(group.userData.draft){
+      const draft=group.userData.draft;
+      group.position.y=SEA_LEVEL-draft+.055*Math.sin(seconds*1.12+draft*9);
+      continue;
+    }
     const motion=group.userData.familyMotion;
     if(!group.visible||(!motion&&!group.userData.trashFlyCenter))continue;
     const updateStarted=motion||group.userData.trashFlyCenter?performance.now():0;
@@ -1856,6 +1874,7 @@ function initialize(){
     state.contextualIndicator.add(indicatorRing);
     state.scene.add(state.contextualIndicator);
     state.world=source.staticWorld();
+    state.land=landBounds(state.world.bounds,state.world.waterAreas);
     state.spatialInspector=installSpatialInspector({THREE,state,source});
     state.worldHorizon=computeWorldHorizon(state.world.bounds);
     state.scene.fog=new THREE.Fog(
@@ -1876,7 +1895,7 @@ function initialize(){
     state.ambient=ambient;
     state.skyDome=createSkyDome(THREE);
     state.scene.add(state.skyDome.mesh);
-    state.backdrop=createDistantBackdrop(THREE,state.world.bounds);
+    state.backdrop=createDistantBackdrop(THREE,state.world.bounds,state.land);
       state.backdrop.group.userData.performanceCategory='environment';
       state.backdrop.group.userData.performanceId='distant-backdrop';
       state.backdrop.group.userData.performanceLabel='distant backdrop';
@@ -2016,7 +2035,7 @@ function fillInstances(mesh,items,kind,ridingVehicle=null,vehicleHeading=null){
     const d=Math.max(.8,Number(item.len)||2.6);
     const direction=item.dir<0?-1:1;
     const angle=item===ridingVehicle&&Number.isFinite(vehicleHeading)
-      ?vehicleHeading:(item.ax||'x')==='x'?direction*Math.PI/2:direction<0?Math.PI:0;
+      ?vehicleHeading:Number.isFinite(item.trafficYaw)?item.trafficYaw:(item.ax||'x')==='x'?direction*Math.PI/2:direction<0?Math.PI:0;
     const pose=terrainVehiclePose(x,z,w,d,angle);
     const groundY=pose.height;
     if(kind==='vehicle'&&!cameraFrustum.intersectsSphere(
@@ -2110,7 +2129,7 @@ function syncVehicleModels(vehicles,ridingVehicle=null,vehicleHeading=null){
     const direction=vehicle.dir<0?-1:1;
     const angle=vehicle===ridingVehicle&&Number.isFinite(vehicleHeading)
       ?vehicleHeading
-      :(vehicle.ax||'x')==='x'?direction*Math.PI/2:direction<0?Math.PI:0;
+      :Number.isFinite(vehicle.trafficYaw)?vehicle.trafficYaw:(vehicle.ax||'x')==='x'?direction*Math.PI/2:direction<0?Math.PI:0;
     const pose=terrainVehiclePose(x,z,width,length,angle);
     group.position.set(x,pose.height
       -group.userData.restOffset*(1-(Number(vehicle.hoverLift)||0)),z);
@@ -2269,9 +2288,11 @@ function createSpeechCard(){
   if(!context)throw new Error('No se pudo crear el contexto del globo 3D.');
   const texture=new THREE.CanvasTexture(canvas);
   texture.colorSpace=THREE.SRGBColorSpace;
-  const material=new THREE.MeshBasicMaterial({map:texture,transparent:true,
+  const material=new THREE.SpriteMaterial({map:texture,transparent:true,
     depthWrite:false,toneMapped:false});
   const sprite=new THREE.Sprite(material);
+  // Anchor the painted tail (160,121) as the camera tilts.
+  sprite.center.set(.5,1-121/canvas.height);
   sprite.scale.set(2.45,.98,1);
   setCullBounds(sprite,0,0,0,1.8);
   return{group:sprite,canvas,context,texture,material,text:''};
@@ -2344,6 +2365,7 @@ function groundYForPosition(frame,x,z){
   if(frame.insideRoom&&building&&Number.isFinite(building.w)&&Number.isFinite(building.d)
     &&Math.abs(x-building.x)<=building.w/2&&Math.abs(z-building.z)<=building.d/2)
     return state.roomGroundY;
+  if(x>state.land.x1)return beachHeight(x,z,state.land);
   return terrainHeightAt(x,z);
 }
 function updateCharacters(frame,now,daylight,delta){
@@ -2410,14 +2432,18 @@ function updateCharacters(frame,now,daylight,delta){
   player.lastWorldPosition={x:frame.player.x,z:frame.player.z};
   const seen=new Set();
   for(const npc of frame.npcs){
-    if(npc.dead||npc.vis===0||npc.vis===false)continue;
+    if(npc.gone||npc.dead||npc.vis===0||npc.vis===false)continue;
     const x=Number(npc.px??npc.x),z=Number(npc.pz??npc.z);
     if(!Number.isFinite(x)||!Number.isFinite(z))continue;
     if(frame.upperFloor){
       const room=state.roomFloorInfo;
       if(!room||Math.abs(x-room.cx)>room.w/2||Math.abs(z-room.cz)>room.d/2)continue;
-    }else if(Math.hypot(x-focusX,z-focusZ)>35||!source.isPilotPoint(x,z)||
-      (!state.top&&!state.orbitCamera&&z>frame.player.z+9))continue;
+    }else{
+      if(Math.hypot(x-focusX,z-focusZ)>35)continue;
+      const atSea=npc.t==='swim'&&state.world.waterAreas.some(a=>
+        x>=a.x0&&x<=a.x1&&z>=a.z0&&z<=a.z1);
+      if(!atSea&&!source.isPilotPoint(x,z))continue;
+    }
     seen.add(npc);
     let card=state.characterCards.get(npc);
     if(!card){
@@ -2428,14 +2454,20 @@ function updateCharacters(frame,now,daylight,delta){
     }
     const position=interpolateCharacterPosition(card,x,z,delta);
     card.sprite.position.set(position.x,.91,position.z);
-    const groundY=groundYForPosition(frame,position.x,position.z);
+    const swimming=!frame.upperFloor&&npc.t==='swim'&&position.x>state.land.x1;
+    const groundY=swimming?SEA_LEVEL-.83+.055*Math.sin(now*.00148+position.z)
+      :groundYForPosition(frame,position.x,position.z);
     card.sprite.position.y+=groundY;
     card.shadow.position.y=groundY+.17;
     card.shadow.position.x=position.x;
     card.shadow.position.z=position.z;
     card.sprite.material.color.setScalar(characterLight);
+    // Simulation can skip a tick while the camera still renders.
+    const last=card.lastWorldPosition;
+    if(!last||!npc.mv||Math.hypot(x-last.x,z-last.z)>.008)
+      card.travelYaw=inferWorldFacing(npc,last);
     const view=resolveCardView({
-      x,z,worldYaw:inferWorldFacing(npc,card.lastWorldPosition),
+      x,z,eightWay:true,worldYaw:card.travelYaw,
       camX:state.camera.position.x,camZ:state.camera.position.z
     });
     card.sprite.rotation.y=view.billboardYaw;
@@ -2484,8 +2516,7 @@ function updateAnimals(frame,now,daylight){
     }else if((animal.inFloor&&(!frame.insideRoom
       ||(animal.inFloor==='casa_barrio'?'casa_barrio_ground':animal.inFloor)!==frame.roomId))
       ||!source.isPilotPoint(x,z)||
-      Math.hypot(x-focusX,z-focusZ)>35||
-      (!state.top&&!state.orbitCamera&&z>frame.player.z+9))continue;
+      Math.hypot(x-focusX,z-focusZ)>35)continue;
     seen.add(animal);
     let card=state.animalCards.get(animal);
     if(!card){
@@ -2540,47 +2571,9 @@ function updateAnimals(frame,now,daylight){
 }
 function updateSpeechCards(frame){
   const worldTime=Number(frame.worldTime);
-  const participants=[{
-    entity:frame.player,x:Number(frame.player.x),z:Number(frame.player.z),
-    speechText:frame.player.sh,speechExpiresAt:frame.player.sht,flight:0
-  }];
-  for(const npc of frame.npcs){
-    participants.push({
-      entity:npc,x:Number(npc.px??npc.x),z:Number(npc.pz??npc.z),
-      speechText:npc.sh,speechExpiresAt:npc.sht,flight:0
-    });
-  }
-  for(const animal of frame.animals){
-    participants.push({
-      entity:animal,x:Number(animal.x),z:Number(animal.z),
-      speechText:animal.say,speechExpiresAt:animal.sayUntil,
-      flight:Math.max(0,Number(animal.yOff)||0)
-    });
-  }
-  for(const vehicle of frame.vehicles){
-    const speech=vehicleSpeech(vehicle,worldTime);
-    if(!speech)continue;
-    participants.push({
-      entity:vehicle,x:Number(vehicle.x),z:Number(vehicle.z),
-      speechText:speech.text,speechExpiresAt:speech.expiresAt,flight:0
-    });
-  }
   const seen=new Set();
-  for(const participant of participants){
-    const {entity,x,z,flight}=participant;
-    const text=activeSpeech(participant,worldTime);
-    if(!text||!Number.isFinite(x)||!Number.isFinite(z))continue;
-    if(entity!==frame.player&&frame.upperFloor){
-      const room=state.roomFloorInfo;
-      if(!room||Math.abs(x-room.cx)>room.w/2||Math.abs(z-room.cz)>room.d/2)continue;
-    }else if(entity!==frame.player){
-      const animalFloor=entity===frame.player?null:entity.inFloor;
-      const floorMatches=!animalFloor||frame.insideRoom
-        &&(animalFloor==='casa_barrio'?'casa_barrio_ground':animalFloor)===frame.roomId;
-      if(!floorMatches||!source.isPilotPoint(x,z)
-        ||Math.hypot(x-frame.player.x,z-frame.player.z)>35
-        ||(!state.top&&!state.orbitCamera&&z>frame.player.z+9))continue;
-    }
+  function show(entity,text,position,offset){
+    const {x,y,z}=position;
     seen.add(entity);
     let card=state.dialogueCards.get(entity);
     if(!card){
@@ -2588,10 +2581,29 @@ function updateSpeechCards(frame){
       state.dialogueCards.set(entity,card);
       state.scene.add(card.group);
     }
-    const groundY=groundYForPosition(frame,x,z);
-    card.group.position.set(x,groundY+2.9+flight,z);
+    card.group.position.set(x,y+offset,z);
     paintSpeechCard(card,text);
     card.group.visible=cameraSees(card.group);
+  }
+  // Follow the rendered positions, including interpolation, terrain and flight.
+  function speak(entity,card,speechText,speechExpiresAt,offset){
+    if(!speechText)return;
+    const text=activeSpeech({speechText,speechExpiresAt},worldTime);
+    if(text)show(entity,text,card.sprite.position,offset);
+  }
+  speak(frame.player,state.playerCard,frame.player.sh,frame.player.sht,1.55);
+  for(const [npc,card] of state.characterCards)
+    speak(npc,card,npc.sh,npc.sht,1.55);
+  for(const [animal,card] of state.animalCards)
+    speak(animal,card,animal.say,animal.sayUntil,.91);
+  const focus=state.orbitCamera?state.camera.position:frame.player;
+  for(const vehicle of frame.vehicles){
+    const speech=vehicleSpeech(vehicle,worldTime);
+    if(!speech)continue;
+    const x=Number(vehicle.x),z=Number(vehicle.z);
+    if(!Number.isFinite(x)||!Number.isFinite(z)||frame.upperFloor
+      ||!source.isPilotPoint(x,z)||Math.hypot(x-focus.x,z-focus.z)>35)continue;
+    show(vehicle,speech.text,{x,y:groundYForPosition(frame,x,z),z},2.46);
   }
   for(const [entity,card] of state.dialogueCards){
     if(seen.has(entity))continue;
@@ -2729,7 +2741,10 @@ function updateLighting(frame,now){
     setRgb(bm.hillNear.color,atmo.hillNearColor);
     setRgb(bm.hillFar.color,atmo.hillFarColor);
     setRgb(bm.skyline.color,atmo.skylineColor);
-    setRgb(bm.shelf.color,atmo.hemiGround);
+    const ocean=state.backdrop.ocean;
+    ocean.uSeaDay.value=atmo.daylight;
+    ocean.uSeaSun.value.fromArray(atmo.sunDir).normalize();
+    ocean.uSeaSky.value.copy(state.scene.fog.color);
     bm.beacon.opacity=lightsOn*.82;
   }
   if(state.groundShader){
@@ -2791,7 +2806,7 @@ function updateLocalLights(frame,atmo,now){
       const direction=vehicle.dir<0?-1:1;
       const angle=vehicle===frame.ridingVehicle&&Number.isFinite(frame.vehicleHeading)
         ?frame.vehicleHeading
-        :(vehicle.ax||'x')==='x'?direction*Math.PI/2:direction<0?Math.PI:0;
+        :Number.isFinite(vehicle.trafficYaw)?vehicle.trafficYaw:(vehicle.ax||'x')==='x'?direction*Math.PI/2:direction<0?Math.PI:0;
       const front=length/2+.35;
       for(const side of [-1,1]){
         const offset=side*width*.32;
@@ -3195,7 +3210,7 @@ function toggle(force){
   let frame=null;
   if(on){
     frame=source.frame();
-    if(!source.isPilotDistrict(frame.district)||(frame.inside&&!frame.insideRoom))return false;
+    if(!frame.canRender3D)return false;
     if(!initialize())return false;
     const characterRenderer=window.ISLA_GLOBAL_CHARACTER_RENDERER;
     if(state.previousGlobalCharacterRendererEnabled===null)
@@ -3414,7 +3429,7 @@ function animate(now){
   state.lastRender=now;
   const frame=performanceLab
     ?performanceLab.measure('pilot.frame-state',()=>source.frame()):source.frame();
-  if(!source.isPilotDistrict(frame.district)||(frame.inside&&!frame.insideRoom)){toggle(false);return}
+  if(!frame.canRender3D){toggle(false);return}
   const preview=!frame.insideRoom&&!frame.upperFloor
     ?source.nearbyOpenInterior(frame.player):null;
   state.visibleInteriorId=frame.roomId||preview?.roomId||'';

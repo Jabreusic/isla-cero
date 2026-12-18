@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+import * as THREE from '../vendor/three/package/build/three.module.js';
 import {activeSpeech,vehicleSpeech,wrapSpeechLines} from '../js/60-pilot-3d-dialogue.mjs';
 
 test('active speech requires non-empty text and an unexpired game-time deadline',()=>{
@@ -34,8 +36,37 @@ test('speech layout rejects invalid drawing inputs and dimensions',()=>{
   assert.throws(()=>wrapSpeechLines('texto',{measureText(){}},0),RangeError);
 });
 
-test('world dialogue uses a flat camera-facing 2D card rather than 3D geometry',()=>{
-  const renderer=readFileSync(new URL('../js/60-pilot-3d.mjs',import.meta.url),'utf8');
-  assert.match(renderer,/new THREE\.Sprite\(material\)/);
-  assert.doesNotMatch(renderer,/THREE\.ExtrudeGeometry/);
+const renderer=readFileSync(new URL('../js/60-pilot-3d.mjs',import.meta.url),'utf8');
+test('speech uses the camera-facing sprite shader and pivots at the painted tail',()=>{
+  const factory=renderer.slice(renderer.indexOf('function createSpeechCard('),
+    renderer.indexOf('function acquireSpeechCard('));
+  const {group}=runInNewContext(factory+';createSpeechCard()',{
+    THREE,document:{createElement:()=>({getContext:()=>({})})},setCullBounds(){}
+  });
+  assert.ok(group.isSprite && group.material.isSpriteMaterial);
+  assert.equal(group.material.depthTest,true);
+  assert.equal(group.material.depthWrite,false);
+  assert.deepEqual(group.center.toArray(),[.5,7/128]);
+});
+
+test('speech follows the rendered speaker and disappears when the speaker leaves',()=>{
+  const npc={sh:'Hola',sht:8,x:4,z:18};
+  const position=new THREE.Vector3(3,.91,16);
+  const state={characterCards:new Map([[npc,{sprite:{position}}]]),
+    animalCards:new Map(),dialogueCards:new Map(),scene:new THREE.Scene()};
+  const update=runInNewContext(renderer.slice(renderer.indexOf('function updateSpeechCards('),
+    renderer.indexOf('function updatePoops('))+';updateSpeechCards',{
+    state,activeSpeech,acquireSpeechCard:()=>({group:new THREE.Sprite()}),
+    cameraSees:()=>true,paintSpeechCard(){},releaseSpeechCard(){}
+  });
+  const frame={worldTime:7,player:{x:0,z:0},vehicles:[],npcs:[npc],animals:[]};
+  update(frame);
+  const bubble=state.dialogueCards.get(npc).group;
+  assert.equal(bubble.position.x,3);
+  position.z=17;
+  update(frame);
+  assert.equal(bubble.position.z,17);
+  state.characterCards.clear();
+  update(frame);
+  assert.equal(state.dialogueCards.size,0);
 });

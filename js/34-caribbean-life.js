@@ -428,7 +428,7 @@ const CARIB = (() => {
       lanes.forEach((ln, i) => {
         const v = {
           ax:ln.ax, dir:ln.dir, t:'truck', garbage:1, c:'#15803d',
-          laneC:ln.laneC, off:ln.laneC + trafficLaneOffset({t:'truck'},ln.dir), pos:ln.pos, mn:ln.mn, mx:ln.mx,
+          laneC:ln.laneC, off:ln.laneC + trafficLaneOffset({ax:ln.ax,t:'truck'},ln.dir), pos:ln.pos, mn:ln.mn, mx:ln.mx,
           v:0, sp:4.8, len:6.4, wd:2.2, hold:0, wait:0, st:'drive', k:300 + i,
           n:'🚛 Camión de Basura (Aseo Urbano)'
         };
@@ -451,7 +451,7 @@ const CARIB = (() => {
         const isBus = !!sp.guagua;
         const v = {
           ax:sp.ax, dir:sp.dir, t:isBus ? 'bus' : 'car', guagua:sp.guagua || 0, concho:sp.concho || 0,
-          union:sp.union, c:sp.c, laneC:sp.laneC, off:sp.laneC + trafficLaneOffset({t:isBus?'bus':'car'},sp.dir), pos:sp.pos,
+          union:sp.union, c:sp.c, laneC:sp.laneC, off:sp.laneC + trafficLaneOffset({ax:sp.ax,t:isBus?'bus':'car'},sp.dir), pos:sp.pos,
           mn:sp.ax === 'z' ? -110 : -36, mx:sp.ax === 'z' ? 36 : 102,
           v:0, sp:isBus ? 5.8 : 6.8, len:isBus ? 6.8 : 3.9, wd:isBus ? 2.25 : 1.7,
           hold:0, wait:0, st:'drive', k:320 + i, n:sp.n, shoutCd:0
@@ -470,7 +470,7 @@ const CARIB = (() => {
       supSpecs.forEach((sp, i) => {
         const v = {
           ax:sp.ax, dir:sp.dir, t:'truck', supplier:1, c:sp.c,
-          laneC:sp.laneC, off:sp.laneC + trafficLaneOffset({t:'truck'},sp.dir), pos:sp.pos,
+          laneC:sp.laneC, off:sp.laneC + trafficLaneOffset({ax:sp.ax,t:'truck'},sp.dir), pos:sp.pos,
           mn:sp.ax === 'z' ? -110 : -36, mx:sp.ax === 'z' ? 36 : 102,
           v:0, sp:5.6, len:6.0, wd:2.15, hold:0, wait:0, st:'drive', k:340 + i, n:sp.n
         };

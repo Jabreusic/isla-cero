@@ -6,6 +6,23 @@ const root = new URL('../', import.meta.url);
 const src = readFileSync(new URL('districts-integration.test.mjs', import.meta.url), 'utf8');
 const setup = src.slice(src.indexOf('function createFullWorldContext()'), src.indexOf("test('el sistema procedural"));
 const createFullWorldContext = new Function('readFileSync', 'vm', 'root', `${setup}; return createFullWorldContext;`)(readFileSync, vm, root);
+test('las bahías urbanas y regionales dejan libres calzadas y pasos peatonales',()=>{
+  const {ctx}=createFullWorldContext();
+  const issues=vm.runInContext(`(()=>{
+    const blocked=[...WSD.roadNetwork(),...WSD.sidewalks(),...WSD.PROTECTED];
+    const issues=[];
+    if(!PK.some(p=>p.lane.c===84)||!PK.some(p=>p.len>=7))issues.push('faltan bahías');
+    for(const p of PK){
+      const box=WSD.boxFromCenter(p.x,p.z,p.ax==='x'?p.len:p.wd,p.ax==='x'?p.wd:p.len,0);
+      if(blocked.some(r=>WSD.boxesOverlap(box,r,0)))issues.push(p.n);
+      const side=(p.ax==='x'?p.z:p.x)-p.lane.c;
+      if(side*trafficLaneOffset(p)<=0)issues.push('contravía '+p.n);
+      blocked.push(box);
+    }
+    return issues;
+  })()`,ctx);
+  assert.deepEqual([...issues],[]);
+});
 test('Barrio Sur mantiene edificios y parcelas fuera de calles, aceras y parques por sector',()=>{
 const {ctx}=createFullWorldContext();
 const out=JSON.parse(JSON.stringify(vm.runInContext(`(() => {

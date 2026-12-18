@@ -261,7 +261,7 @@ var EXP_LIFE={
           }]]}
       );
     }else if(cat==='comercial'||cat==='recreativa'){
-      const cD=0.85,cZ=z-d/2+0.78+cD/2;
+      const cD=0.85,cZ=z-d/2+1.32+cD/2;
       items.push(
         {k:'counter',n:`Mostrador · ${label}`,surfaceVariant:'negocio',surfaceSlots:3,x:x,z:cZ,w:Math.min(2.6,w*.48),d:cD,h:.98,c:cat==='recreativa'?'#b45309':'#92400e',sol:1,
           o:()=>[
@@ -359,9 +359,7 @@ var EXP_LIFE={
 
   addParkingBay(pk){
     if(typeof PK==='undefined')return;
-    if(PK.some(q=>Math.abs(q.x-pk.x)<1&&Math.abs(q.z-pk.z)<1))return;
     PK.push(pk);
-    if(typeof paintPkToGround==='function')paintPkToGround(pk);
   },
 
   interiorNpcPosition(cfg){
@@ -412,7 +410,11 @@ var EXP_LIFE={
       if(cfg.customOpts)extra.push(...cfg.customOpts());
       return extra.concat(base);
     };
-    if(a.clerk){a.hx=a.x;a.hz=a.z}
+    if(a.clerk){
+      const station=typeof shopkeeperCounterPosition==='function'&&shopkeeperCounterPosition(a);
+      if(station)Object.assign(a,station);
+      a.hx=a.x;a.hz=a.z;
+    }
     AM.push(a);
     this.npcs.push(a);
     return a;
@@ -1041,7 +1043,7 @@ var EXP_LIFE={
         const dir=(j%2===0)?1:-1;
         const mo=t==='moto';
         const pos=ln.mn+20+j*Math.floor((ln.mx-ln.mn-40)/ln.types.length);
-        const off=ln.c+trafficLaneOffset({t},dir);
+        const off=ln.c+trafficLaneOffset({t,ax:ln.ax},dir);
         const v={
           reg:1,ax:ln.ax,dir,t,c:cols[(li*4+j)%cols.length],
           laneC:ln.c,off,pos,mn:ln.mn,mx:ln.mx,v:0,

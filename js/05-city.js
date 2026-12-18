@@ -78,8 +78,9 @@ const AM=[{t:'sit',x:-6.3,z:-16,c:'#8338ec',fx:1,say:'¡Cierro! Dominó.',night:
 {t:'stand',x:-15.4,z:-44.0,pts:[[-15.4,-44.0],[-19.8,-44.2],[-17.2,-47.2]],sp:1.4,int:55,c:'#7c3aed',fx:1,say:'Con mi certificación de Electricidad por fin me pagan decente en la Planta.',h0:9,h1:21},
 {t:'stand',x:-21.2,z:-49.2,c:'#334155',fx:1,say:'La Facultad Universitaria Cero exige asistencia y exámenes reales. Aquí no se regalan títulos.',h0:8,h1:20},
 {t:'stand',x:38.5,z:-13.6,c:'#ea580c',fx:1,say:'¡Gas GLP bien pesado! Tanques de estufa y vehículos a gas.',clerk:1,h0:6,h1:22},
-{t:'stand',x:-29.5,z:-101.6,c:'#d97706',fx:1,say:'Envasadora Caribe-Gas: recarga tu tanque de 25 lb o llena con GLP.',clerk:1,h0:6,h1:22}];
-const AMN=['Don Pancho','Nando','Tía Nena','Compay Luis','Doña Ñeña','Heladero','Junior','Doña Mireya','El Flaco','Pelao','Abuela Chela','Perro callejero','Doña Lourdes, casera','Tito, colmadero','Don Félix','Elena, recepción','Rubén, cajero','Nico, barista','Capataz Ramón','Doña Clara','Beto, bartender','Don Nico, bombero','Jairo, bombero','Lic. Méndez','Guardia Consorcio','Valeria, ejecutiva','Braulio, mensajero','Activista Marisol','Estibador Cheo','Estibador Kiko','Camionero Papo','Mecánico Naval','Inspector Aduana','Turista Sarah','Turista Hans','Coquero Chicho','Mesero Ricky','DJ Sammy','Sargento Ortiz','Dra. Salcedo','Doña Milagros','El Gato, empeñero','Crupier Renata','Ing. Valdés','Prof. Elena Ríos','Secretaria Magaly','Chimi-Man Wilkin','Doña Mela','Brayan','Manifestante Lucía','Don Chucho, lustrabotas','Vigilante Portuario','Salvavidas Karla','Doña Elsa, cajera','Barbero Eddy','Júnior, tu empleado','Chef Marcos','Vendedora Sofi','Don Ernesto','Enf. Carla','Estilista Valeria','Heladero Nico','Coro: Braulio DJ','Coro: Nati','Coro: Yandel','Coro: Kenia','Bañista Carlos','Bañista Sofía','Bañista Diego','Bañista Lucía','Guardia Planta CERO','Lil Jey, rapero','Yei-B, dembow','DJ Menor','Kobe del Sur','El Pivot','Vendedora Yaniqueques','Pescador Don Polo','Estibador Junior','Turista Maya','Turista Marco','DJ Chulo','Hostess Luna','Prof. Morales','Estudiante Karla','Estudiante Mateo','Estudiante Raysa','Decano Vargas','Don Cheo, despachador GLP','Ramón, despachador GLP'];
+{t:'stand',x:-29.5,z:-101.6,c:'#d97706',fx:1,say:'Envasadora Caribe-Gas: recarga tu tanque de 25 lb o llena con GLP.',clerk:1,h0:6,h1:22},
+{t:'stand',x:13,z:-104.3,c:'#475569',fx:1,say:'Te ayudo con la licencia y el catálogo civil.',clerk:1,h0:9,h1:18}];
+const AMN=['Don Pancho','Nando','Tía Nena','Compay Luis','Doña Ñeña','Heladero','Junior','Doña Mireya','El Flaco','Pelao','Abuela Chela','Perro callejero','Doña Lourdes, casera','Tito, colmadero','Don Félix','Elena, recepción','Rubén, cajero','Nico, barista','Capataz Ramón','Doña Clara','Beto, bartender','Don Nico, bombero','Jairo, bombero','Lic. Méndez','Guardia Consorcio','Valeria, ejecutiva','Braulio, mensajero','Activista Marisol','Estibador Cheo','Estibador Kiko','Camionero Papo','Mecánico Naval','Inspector Aduana','Turista Sarah','Turista Hans','Coquero Chicho','Mesero Ricky','DJ Sammy','Sargento Ortiz','Dra. Salcedo','Doña Milagros','El Gato, empeñero','Crupier Renata','Ing. Valdés','Prof. Elena Ríos','Secretaria Magaly','Chimi-Man Wilkin','Doña Mela','Brayan','Manifestante Lucía','Don Chucho, lustrabotas','Vigilante Portuario','Salvavidas Karla','Doña Elsa, cajera','Barbero Eddy','Júnior, tu empleado','Chef Marcos','Vendedora Sofi','Don Ernesto','Enf. Carla','Estilista Valeria','Heladero Nico','Coro: Braulio DJ','Coro: Nati','Coro: Yandel','Coro: Kenia','Bañista Carlos','Bañista Sofía','Bañista Diego','Bañista Lucía','Guardia Planta CERO','Lil Jey, rapero','Yei-B, dembow','DJ Menor','Kobe del Sur','El Pivot','Vendedora Yaniqueques','Pescador Don Polo','Estibador Junior','Turista Maya','Turista Marco','DJ Chulo','Hostess Luna','Prof. Morales','Estudiante Karla','Estudiante Mateo','Estudiante Raysa','Decano Vargas','Don Cheo, despachador GLP','Ramón, despachador GLP','Inspector Vega'];
 AM.forEach((a,i)=>{a.k=i<21?i+20:300+i;a.vis=1;a.mv=0;a.fx=a.fx||1;a.fm='f';a.n=AMN[i]||'Vecino';a.d=a.t==='dog'?'Un perro flaco te olfatea.':`${a.n} te mira. «${a.say}»`;a.o=a.t==='dog'?()=>[['Acariciar',()=>{H('g',1);return 'El perro mueve la cola. Hoy tiene un amigo.'}]]:()=>gen(a)});
 const KC=[[-4,7],[9,-5]],PR=[{x:-5.1,z:-16,t:5,r:0}],PO=[],WR=[];
 NP.forEach(n=>n.pts.forEach(q=>KC.push(q)));AM.forEach(a=>{KC.push([a.x,a.z]);(a.pts||[]).forEach(q=>KC.push(q))});PALM.forEach(q=>KC.push(q));
@@ -153,37 +154,69 @@ function applyBarrioLayoutDependents(){
       }
       movedActors.add(actor);
     }
-    for(const parking of PK.filter(item=>item.bId===move.id)){
-      const side=b.int.entrySide||'north';
-      parking.door=side==='north'?[b.x,b.z+b.d/2+.8]
-        :side==='south'?[b.x,b.z-b.d/2-.8]
-        :side==='east'?[b.x+b.w/2+.8,b.z]
-        :[b.x-b.w/2-.8,b.z];
-      const verticalDistance=Math.max(0,Math.abs(b.x)-3.6);
-      const horizontalDistance=Math.max(0,Math.abs(b.z)-3.6);
-      if(verticalDistance<horizontalDistance){
-        parking.ax='z';parking.lane={ax:'z',c:0};
-        parking.x=b.x<0?-2.2:2.2;parking.z=b.z;
-        parking.dir=b.x<0?1:-1;
-      }else{
-        parking.ax='x';parking.lane={ax:'x',c:0};
-        parking.x=b.x;parking.z=b.z<0?-2.2:2.2;
-        parking.dir=b.z<0?1:-1;
-      }
-    }
   }
   if(typeof WSD!=='undefined')WSD._barrioLayoutDependentsSynced=true;
 }
 buildUBoxes();
-function pickPk(v){const pool=v.t==='truck'?PK.filter(q=>q.bId==='puerto'||q.bId==='rosa'||q.bId==='cantina'||!q.bId):v.t==='bus'?PK.filter(q=>q.bId==='hotel'||q.bId==='banco'||q.bId==='cuarto'):PK;const free=pool.filter(q=>!q.occ&&q!==v.lastPk);const list=free.length?free:pool;return list[Math.random()*list.length|0]}
+function placeParkingBay(pk,placed,obstacles,alternate=false){
+  const b=B.find(b=>b.int&&b.int.id===pk.bId);
+  if(!alternate&&b&&BARRIO_LAYOUT_MOVES.some(m=>m.id===pk.bId)){
+    const {x,z,w,d,int}=b,side=int.entrySide||'north';
+    pk.door=side==='north'?[x,z+d/2+.8]:side==='south'?[x,z-d/2-.8]:side==='east'?[x+w/2+.8,z]:[x-w/2-.8,z];
+    pk.ax=Math.abs(x)<Math.abs(z)?'z':'x';
+    pk.lane={ax:pk.ax,c:0};pk.x=x;pk.z=z;
+  }
+  const vertical=pk.ax==='z',cross=vertical?'x':'z',side=Math.sign(pk[cross]-pk.lane.c)||1;
+  pk.dir=vertical?-side:side;
+  pk.len=['hotel','banco','cuarto'].includes(pk.bId)?7.6:
+    ['puerto','rosa','cantina',null].includes(pk.bId)?6.6:4.8;
+  pk.wd=2.6;
+  // Bahía al borde exterior de la acera. Conservar el paso peatonal.
+  pk[cross]=pk.lane.c+side*7.05;
+  const origin=pk[pk.ax],hx=(vertical?pk.wd:pk.len)/2,hz=(vertical?pk.len:pk.wd)/2;
+  const limit=({'-152':87.5,'-76':89,84:100})[pk.lane.c]||104;
+  for(let i=0;i<=40;i++){
+    const p=origin+(i%2?1:-1)*Math.ceil(i/2);
+    if((vertical?[-152,-76,0,84]:[-88,0,76]).some(c=>Math.abs(p-c)<5+pk.len/2))continue;
+    if(!vertical&&(p+hx>limit||p-hx< -136))continue;
+    pk[pk.ax]=p;
+    const hits=(b,w,d)=>Math.abs(b.x-pk.x)<hx+w/2+.25&&Math.abs(b.z-pk.z)<hz+d/2+.25;
+    if(B.some(b=>hits(b,b.w,b.d))||placed.some(b=>hits(b,b.ax==='x'?b.len:b.wd,b.ax==='z'?b.len:b.wd)))continue;
+    if(obstacles.some(r=>pk.x+hx>r.x0&&pk.x-hx<r.x1&&pk.z+hz>r.z0&&pk.z-hz<r.z1))continue;
+    return true;
+  }
+  if(!alternate&&b&&Math.abs(b.x)<36&&Math.abs(b.z)<36){
+    pk.ax=vertical?'x':'z';pk.lane={ax:pk.ax,c:0};pk.x=b.x;pk.z=b.z;
+    return placeParkingBay(pk,placed,obstacles,true);
+  }
+  return false;
+}
+function finalizeParkingBays(){
+  const candidates=PK.splice(0),obstacles=[...WSD.roadNetwork(),...WSD.sidewalks(),...WSD.PROTECTED];
+  for(const pk of candidates)if(placeParkingBay(pk,PK,obstacles))PK.push(pk);
+  for(const v of TR)if(v.pkGoal)v.pkGoal=pickPk(v);
+  for(const pk of PK)paintPkToGround(pk);
+  rebakeGround();
+}
+function pickPk(v){
+  const free=PK.filter(q=>!q.occ&&q!==v.lastPk&&(q.len||7.6)>=v.len&&
+    (v.reg||(q.ax==='z'?q.z>=-110&&q.z<=36:[0,-76].includes(q.lane.c)&&q.x>=-36&&q.x<=100)));
+  return free[Math.random()*free.length|0]
+}
 const TR=[];
-function trafficLaneOffset(v,dir=v.dir){return dir*(v.t==='moto'?2.4:1.5)}
+// +Z apunta al sur. La derecha cambia de signo al cambiar de eje.
+function trafficLaneOffset(v,dir=v.dir,ax=v.ax){
+  return (ax==='z'?-dir:dir)*(v.t==='moto'?2.25:1.65)
+}
 // Busca un hueco libre antes de incorporar un vehículo a la circulación.
 function addTrafficVehicle(v){
+  if(v.ax==='x'){
+    const edge=({'-152':87.5,'-76':89,84:100})[v.laneC]||104;
+    v.mx=Math.min(v.mx,edge-v.len/2-.25);
+  }
   const along=v.ax==='z'?'z':'x',across=v.ax==='z'?'x':'z';
   const half=q=>(q.len||3.8)/2;
   const clear=pos=>TR.every(q=>{
-    if(q.st==='parked')return true;
     const x=v.ax==='z'?v.off:pos,z=v.ax==='z'?pos:v.off;
     if(q.ax!==v.ax)return Math.abs(x-q.x)>(v.len+q.len)/2+2||Math.abs(z-q.z)>(v.len+q.len)/2+2;
     if(Math.abs(v.off-q[across])>=(v.wd+q.wd)/2+.35)return true;
@@ -198,8 +231,8 @@ function addTrafficVehicle(v){
   if(spot===null)return false;
   v.pos=spot;v[along]=spot;v[across]=v.off;TR.push(v);return true;
 }
-[[0,1,-108,36],[0,-1,-108,36],[76,1,-108,36],[76,-1,-108,36]].forEach(([laneX,dir],k)=>{for(let j=0;j<4;j++){const mo=j%2===1,t=mo?'moto':k===0&&j===2?'bus':k===2&&j===2?'truck':'car',v={ax:'z',dir,t,c:['#e63946','#ffbe0b','#06d6a0','#3a86ff','#fb5607','#8338ec','#f8fafc'][RN()*7|0],laneC:laneX,off:laneX+trafficLaneOffset({t},dir),pos:-104+j*36+RN()*8,mn:-110,mx:36,v:0,sp:mo?9.5:7,len:t==='bus'?7:t==='truck'?6:mo?1.9:3.8,wd:t==='bus'?2.3:t==='truck'?2.1:mo?.6:1.7,hold:0,wait:0,st:'drive',k:60+TR.length};v.x=v.off;v.z=v.pos;v.pkGoal=pickPk(v);addTrafficVehicle(v)}});
-[[0,1,-36,102],[0,-1,-36,102],[-76,1,-36,102],[-76,-1,-36,102]].forEach(([laneZ,dir],k)=>{for(let j=0;j<4;j++){const mo=j%2===1,t=mo?'moto':k===1&&j===2?'truck':k===2&&j===2?'bus':'car',v={ax:'x',dir,t,c:['#e63946','#ffbe0b','#06d6a0','#3a86ff','#fb5607','#0284c7','#e2e8f0'][RN()*7|0],laneC:laneZ,off:laneZ+trafficLaneOffset({t},dir),pos:-32+j*34+RN()*8,mn:-36,mx:102,v:0,sp:mo?9.5:7,len:t==='bus'?7:t==='truck'?6:mo?1.9:3.8,wd:t==='bus'?2.3:t==='truck'?2.1:mo?.6:1.7,hold:0,wait:0,st:'drive',k:60+TR.length};v.z=v.off;v.x=v.pos;v.pkGoal=pickPk(v);addTrafficVehicle(v)}});
+[[0,1,-108,36],[0,-1,-108,36],[76,1,-108,36],[76,-1,-108,36]].forEach(([laneX,dir],k)=>{for(let j=0;j<4;j++){const mo=j%2===1,t=mo?'moto':k===0&&j===2?'bus':k===2&&j===2?'truck':'car',v={ax:'z',dir,t,c:['#e63946','#ffbe0b','#06d6a0','#3a86ff','#fb5607','#8338ec','#f8fafc'][RN()*7|0],laneC:laneX,off:laneX+trafficLaneOffset({t,ax:'z'},dir),pos:-104+j*36+RN()*8,mn:-110,mx:36,v:0,sp:mo?9.5:7,len:t==='bus'?7:t==='truck'?6:mo?1.9:3.8,wd:t==='bus'?2.3:t==='truck'?2.1:mo?.6:1.7,hold:0,wait:0,st:'drive',k:60+TR.length};v.x=v.off;v.z=v.pos;v.pkGoal=pickPk(v);addTrafficVehicle(v)}});
+[[0,1,-36,102],[0,-1,-36,102],[-76,1,-36,102],[-76,-1,-36,102]].forEach(([laneZ,dir],k)=>{for(let j=0;j<4;j++){const mo=j%2===1,t=mo?'moto':k===1&&j===2?'truck':k===2&&j===2?'bus':'car',v={ax:'x',dir,t,c:['#e63946','#ffbe0b','#06d6a0','#3a86ff','#fb5607','#0284c7','#e2e8f0'][RN()*7|0],laneC:laneZ,off:laneZ+trafficLaneOffset({t,ax:'x'},dir),pos:-32+j*34+RN()*8,mn:-36,mx:102,v:0,sp:mo?9.5:7,len:t==='bus'?7:t==='truck'?6:mo?1.9:3.8,wd:t==='bus'?2.3:t==='truck'?2.1:mo?.6:1.7,hold:0,wait:0,st:'drive',k:60+TR.length};v.z=v.off;v.x=v.pos;v.pkGoal=pickPk(v);addTrafficVehicle(v)}});
 // Patrullas de la Policía Metropolitana y Ambulancia Consorcio en circulación + conductores locos (~12%)
 TR.forEach(v=>{v.loco=(v.t==='moto'?RN()<.22:RN()<.08)?1:0});
 [TR[0],TR[8],TR[24]].forEach(v=>{if(v){v.cop=1;v.loco=0;v.t='car';v.len=3.9;v.wd=1.75;v.c='#f8fafc';v.sp=8}});

@@ -535,9 +535,7 @@ const LIFE={
       .find(({s})=>!workers.some(worker=>{const g=worker.L&&worker.L.gl;return worker.vis&&g&&g.act==='work'&&g.tx&&g.tx.coverSeller===s.seller}));
     if(uncovered){
       const {b,s}=uncovered;
-      const side=b.int.entrySide||'north',horizontal=side==='north'||side==='south',offset=(horizontal?s.d:s.w)/2+.45;
-      const x=s.x+(side==='west'?offset:side==='east'?-offset:0);
-      const z=s.z+(side==='south'?offset:side==='north'?-offset:0);
+      const {x,z}=sellerStation(b,s);
       return {x,z,building:b,placeName:b.n,coverSeller:s.seller,counterX:s.x,counterZ:s.z};
     }
     const b=candidates[0]||buildings[0];

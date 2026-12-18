@@ -34,10 +34,10 @@
 <script src="js/02-world.js?v=71"></script>
 <script src="js/03-systems.js?v=59"></script>
 <script src="js/04-floors.js?v=63"></script>
-<script src="js/05-city.js?v=53"></script>
+<script src="js/05-city.js?v=54"></script>
 <script src="js/06-ui.js?v=106"></script>
-<script src="js/07-render.js?v=98"></script>
-<script src="js/08-main.js?v=113"></script>
+<script src="js/07-render.js?v=99"></script>
+<script src="js/08-main.js?v=115"></script>
 <script src="js/09-missions.js?v=47"></script>
 <script src="js/10-huella.js?v=51"></script>
 <script src="js/11-eco.js?v=47"></script>
@@ -58,12 +58,12 @@
 <script src="js/26-physical-life.js?v=60"></script>
 <script src="js/27-spatial-director.js?v=63"></script>
 <script src="js/28-world-expansion.js?v=53"></script>
-<script src="js/29-expansion-life.js?v=61"></script>
+<script src="js/29-expansion-life.js?v=62"></script>
 <script src="js/30-infra-economy.js?v=47"></script>
 <script src="js/31-objects-3d.js?v=50"></script>
 <script src="js/32-npc-mind.js?v=57"></script>
 <script src="js/33-info-institutions.js?v=48"></script>
-<script src="js/34-caribbean-life.js?v=49"></script>
+<script src="js/34-caribbean-life.js?v=50"></script>
 <script src="js/36-model-editor-data.js?v=1"></script>
 <script src="js/36-vehicle-models.js?v=4"></script>
 <script src="js/36-chino-repair-models.js?v=1"></script>
@@ -86,6 +86,7 @@
 <script src="js/42-night-food-stalls.js?v=7"></script>
 <script src="js/43-personal-care.js?v=4"></script>
 <script src="js/44-world-activity.js?v=2"></script>
+<script src="js/45-traffic-layout.js?v=1"></script>
 <script src="js/48-world-3d-grid-textures.js?v=1"></script>
 <script src="js/53-storefront.js?v=6"></script>
 <script src="js/54-gamepad-ui.js?v=3"></script>
@@ -137,8 +138,8 @@ catch(error){console.error('Motor global de personajes:',error);if(typeof toast=
   };
   const load=()=>loading||(loading=new Promise((resolve,reject)=>{
     const bridge=document.createElement('script');
-    bridge.src='js/59-pilot-3d-source.js?v=27';
-    bridge.onload=()=>import('./js/60-pilot-3d.mjs?v=72').then(resolve,reject);
+    bridge.src='js/59-pilot-3d-source.js?v=28';
+    bridge.onload=()=>import('./js/60-pilot-3d.mjs?v=76').then(resolve,reject);
     bridge.onerror=()=>reject(new Error('No se pudo cargar el módulo 3D.'));
     document.body.appendChild(bridge);
   }).catch(error=>{loading=null;throw error}));
@@ -167,10 +168,10 @@ catch(error){console.error('Motor global de personajes:',error);if(typeof toast=
     if(!preferExplore||autoQueued||!S.intro||typeof WSD==='undefined'||typeof pl==='undefined'||
        window.ISLA_PILOT_3D&&window.ISLA_PILOT_3D.active)return;
     const entry=upFloor?retPos:pl;
-    if(!entry||!WSD.districtForPoint(entry.x,entry.z))return;
+    if(!entry||!Number.isFinite(entry.x)||!Number.isFinite(entry.z))return;
     autoQueued=true;
     load().then(()=>{
-      if(preferExplore&&window.ISLA_PILOT_SOURCE.isPilotDistrict(window.ISLA_PILOT_SOURCE.frame().district)&&
+      if(preferExplore&&window.ISLA_PILOT_SOURCE.frame().canRender3D&&
          !window.ISLA_PILOT_3D.toggle(true))throw new Error('El renderer de Three.js no pudo iniciarse.');
       sync();
     }).catch(error=>{

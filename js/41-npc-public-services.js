@@ -153,10 +153,11 @@ const NPC_SERVICES={
   },
 
   ridePosition(vehicle){
-    return{
-      x:vehicle.x+(vehicle.ax==='z'?2.0:0),
-      z:vehicle.z+(vehicle.ax==='x'?2.0:0)
-    };
+    const side=vehicle.garbageState?.side||1;
+    const box=typeof vehicleFootprint==='function'?vehicleFootprint(vehicle):null;
+    const x=vehicle.x,z=vehicle.z;
+    if(vehicle.ax==='z')return{x:box?(side>0?box.x1:box.x0)+side*.58:x+side*2,z};
+    return{x,z:box?(side>0?box.z1:box.z0)+side*.58:z+side*2};
   },
 
   setRideState(npc,vehicle){
@@ -180,10 +181,15 @@ const NPC_SERVICES={
 
   startGarbageCollection(vehicle,bin){
     if(!this._inited||!vehicle||!bin||vehicle.garbageState)return false;
+    if(vehicle.retryBinId===bin.id&&vehicle.retryBinTime>0)return false;
     const collector=this.actor(vehicle.collectorNpc);
-    if(!collector)return false;
+    if(!collector||collector.sleepTask||collector.transitTrip?.phase==='riding')return false;
     const state={phase:'walking',binId:bin.id,collectorNpc:collector.n,timer:0};
+    state.side=Math.sign(vehicle.ax==='z'?bin.x-vehicle.x:bin.z-vehicle.z)||1;
     vehicle.garbageState=state;
+    vehicle.ridingCollector='';
+    const door=this.ridePosition(vehicle);
+    this.setPosition(collector,door.x,door.z);
     vehicle.hold=1;
     vehicle.v=0;
     collector.publicServiceTask={type:'garbage',truckKey:vehicle.k};
@@ -284,12 +290,23 @@ const NPC_SERVICES={
         const cleaned=this.sweepStreetNear(vehicle.x,vehicle.z,vehicle.ridingCollector||vehicle.driverNpc||'Aseo Urbano',8.5);
         if(cleaned>0)vehicle.say='🧹 Aseo Urbano limpió la acera.';
       }
+      if(vehicle.retryBinTime>0)vehicle.retryBinTime-=dt;
       const state=vehicle.garbageState;
       if(state){
         vehicle.hold=1;
         vehicle.v=0;
         const actor=this.actor(state.collectorNpc);
-        if(!actor)return;
+        state.elapsed=(state.elapsed||0)+dt;
+        if(!actor||state.elapsed>32){
+          // Unreachable stop or interrupted shift. Never credit an uncollected bin.
+          vehicle.retryBinId=state.binId;
+          vehicle.retryBinTime=20;
+          vehicle.garbageState=null;
+          vehicle.hold=0;
+          vehicle.ridingCollector=actor?actor.n:'';
+          if(actor)this.setRideState(actor,vehicle);
+          return;
+        }
         actor.vis=1;
         const ap=typeof pp==='function'?pp(actor):[actor.x||0,actor.z||0];
         if(this.sweepStreetNear(ap[0],ap[1],actor.n,6.5)>0&&typeof shout==='function'){

@@ -128,11 +128,68 @@ test('el dibujo 2D del jugador distingue ocho orientaciones en reposo, marcha y 
   assert.deepEqual(Array.from(counts),[8,8,8]);
 });
 
+test('Vega rodea el mostrador y el catálogo registra una sola venta con licencia',()=>{
+  const {ctx}=createFullWorldContext();
+  vm.runInContext(readFileSync(new URL('js/59-pilot-3d-source.js',root),'utf8'),ctx);
+  const check=vm.runInContext(`(()=>{
+    const b=B.find(b=>b.int?.id==='armeria'),v=findNpc('Inspector Vega');
+    const desk=b.int.st.find(s=>s.seller===v.n);
+    cur=null;inBld=b;pl.x=b.x;pl.z=b.z;
+    S.t=600;S.m=1200;S.idDoc=1;
+    v.x=b.x-3;v.z=b.z;
+    for(let i=0;i<160;i++){
+      tm+=.04;navStep(v,v.hx,v.hz,1.55,.04);
+      if(Math.abs(v.x-desk.x)<desk.w/2&&Math.abs(v.z-desk.z)<desk.d/2)throw Error('cruzó el mostrador');
+    }
+    const option=contextualWorldTargets().find(t=>t.target===desk);
+    const visible=window.ISLA_PILOT_SOURCE.frame().npcs.includes(v);
+    const cs=COMBAT.ensure(),stock=cs.armory.stock.p_isla9;
+    const denied=!COMBAT.buyFromArmory('p_isla9').ok&&S.m===1200;
+    cs.license.status='approved';cs.license.expiresDay=S.d+1;
+    option.actions.primary.run();
+    cur.o().find(([text])=>text.includes('Isla-9'))[1]();
+    const sale=COMBAT.playerWeapons().find(w=>w.model==='p_isla9');
+    S.t=1080;
+    return [Math.hypot(v.x-v.hx,v.z-v.hz)<.3,visible,
+      option.actions.primary.label==='Catálogo',option.actions.secondary.label==='Hablar',
+      denied,sale.serial===cs.armory.salesLog[0].serial&&!cur.o().some(([text])=>text.includes('Isla-9')),
+      S.m===260&&cs.armory.stock.p_isla9===stock-1,
+      !schedAM(v,18,AM.indexOf(v)).vis&&bldClosed(b)&&!COMBAT.isArmoryOpen()];
+  })()`,ctx);
+  assert.deepEqual(Array.from(check),Array(8).fill(true));
+});
+
+test('el recolector sale del lado del zafacón, regresa y libera el vehículo',()=>{
+  const {ctx}=createFullWorldContext();
+  const result=vm.runInContext(`(()=>{
+    const truck=TR.find(t=>t.garbage),n=findNpc(truck.collectorNpc);
+    const garbage=CARIB.ensure().trash,bin=garbage.bins[0];
+    const axis=truck.ax==='z'?'x':'z';
+    bin.x=truck.x;bin.z=truck.z;bin[axis]-=3;bin.fill=60;
+    const start=NPC_SERVICES.startGarbageCollection(truck,bin);
+    const outside=n[axis]<vehicleFootprint(truck)[axis+'0']&&n.vis===1;
+    NPC_SERVICES.setPosition(n,bin.x,bin.z);
+    arrive(n,n.L.gl,.1);NPC_SERVICES.tickGarbage(2);
+    const returning=n.L.gl.act==='service_garbage_return'&&truck.hold>0;
+    NPC_SERVICES.setPosition(n,n.L.gl.x,n.L.gl.z);
+    arrive(n,n.L.gl,.1);NPC_SERVICES.tickGarbage(1);
+    const boarded=!n.vis&&!truck.garbageState&&!truck.hold&&truck.ridingCollector===n.n;
+    bin.fill=60;NPC_SERVICES.startGarbageCollection(truck,bin);
+    NPC_SERVICES.tickGarbage(33);
+    return [start,outside,returning,boarded,bin.fill===60&&!truck.hold&&!truck.garbageState];
+  })()`,ctx);
+  assert.deepEqual(Array.from(result),Array(5).fill(true));
+});
+
 test('el piloto integra la armería, los puestos, la costa y la vivienda regional',()=>{
   const {ctx}=createFullWorldContext();
   vm.runInContext(readFileSync(new URL('js/59-pilot-3d-source.js',root),'utf8'),ctx);
   const result=vm.runInContext(`(()=>{
     const src=window.ISLA_PILOT_SOURCE,world=src.staticWorld();
+    for(const [i,[x,z]] of world.poles.entries()){
+      if(ALY.some(([a,b,c,d])=>x>a&&x<c&&z>b&&z<d))throw Error('poste en callejón');
+      if(world.poles.slice(i+1).some(([a,b])=>Math.hypot(x-a,z-b)<6))throw Error('postes agrupados');
+    }
     const shop=B.find(b=>b.int?.id==='armeria');
     inBld=shop;pl.x=shop.x;pl.z=shop.z;
     const frame=src.frame(),room=src.interiorFloor(frame.roomId);

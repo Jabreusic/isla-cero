@@ -25,6 +25,33 @@ function districtAt(districts,x,z){
     &&z>=bounds.z0&&z<=bounds.z1)?.id||null;
 }
 
+test('Three stays active across the playable perimeter even where district lookup returns null',()=>{
+  const districts=worldDistricts();
+  const bounds={x0:-136,x1:105.5,z0:-196,z1:124};
+  const context={window:{},WSD:{DISTRICTS:districts,ensure(){},
+    districtForPoint:(x,z)=>districtAt(districts,x,z)},
+    WORLD_EXP:{getPlayableBounds:()=>bounds},S:{t:480},pl:{x:0,z:0},
+    inBld:null,upFloor:null,riding:null,NP:[],PD:[],AM:[],VH:[],TR:[]};
+  vm.runInNewContext(readFileSync(new URL('../js/59-pilot-3d-source.js',import.meta.url),'utf8'),context);
+  const source=context.window.ISLA_PILOT_SOURCE;
+  for(const x of [-136,-100,-38,0,38,104,104.01,105,105.5]){
+    for(const z of [-196,-112,-38,0,38,100,124]){
+      context.pl={x,z};
+      assert.equal(source.frame().canRender3D,true,`x=${x} z=${z}`);
+    }
+  }
+  assert.equal(source.frame().district,null);
+  context.pl.x=150;
+  assert.equal(source.frame().canRender3D,false);
+  context.retPos={x:105,z:-80};
+  context.upFloor={id:'room'};
+  context.FLOORS={room:context.upFloor};
+  context.pl={x:0,z:0};
+  assert.equal(source.frame().canRender3D,true);
+  context.retPos=null;
+  assert.equal(source.frame().canRender3D,false);
+});
+
 test('the Three.js pilot reads existing Barrio Sur models and live interior objects',()=>{
   const shop={x:8,z:9,w:6,d:5,h:3,col:'#e07a5f',sty:'barrio',
     int:{id:'shop',wc:'#fef3c7',fl:'tile',st:[
@@ -129,10 +156,11 @@ test('the Three.js pilot reads existing Barrio Sur models and live interior obje
   ['green','off','yellow','red','off']);
   const world=source.staticWorld();
   assert.deepEqual(Array.from(world.palms,q=>q[0]),[5,90]);
-  // Shared wire endpoints are poles too. Two distinct poles share x=90.
-  assert.deepEqual(Array.from(world.poles,q=>[q[0],q[1]]),[[1,2],[3,4],[90,4],[7,8],[90,8]]);
-  assert.equal(world.wires.length,2);
-  assert.equal(world.wires[0][7],1);
+  // Short spans collapse onto a shared support without dangling cables.
+  assert.deepEqual(Array.from(world.poles,q=>[q[0],q[1]]),[[1,2],[90,4],[7,8]]);
+  assert.equal(world.wires.length,1);
+  assert.deepEqual(Array.from(world.wires[0].slice(0,6)),[1,5,2,90,4,4]);
+  assert.equal(world.wires[0][6],.35);
   assert.deepEqual(Array.from(world.trafficLights,t=>t.x),[4,90]);
   assert.equal(source.trafficPhase(world.trafficLights[0]),'r');
   assert.equal(source.frame().roomId,'shop');

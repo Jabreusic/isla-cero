@@ -57,6 +57,18 @@ if(int.openAir){
 const inBarrio=(sty||'barrio')==='barrio'&&x-w/2>=-38&&x+w/2<=38&&z-d/2>=-38&&z+d/2<=38,
 side=inBarrio?barrioStreetSide(x,z,w,d):['north','south','east','west'].includes(int.entrySide)?int.entrySide:'north';
 reorientBuildingEntry(b,side);
+// Reserve the back aisle before registering the counter's collision rectangle.
+for(const item of int.st||[]){
+  if(!item.sol||!item.seller||!['counter','desk','grille','pump','bench'].includes(item.k))continue;
+  const axis=item.w>=item.d?'z':'x',half=axis==='z'?item.d/2:item.w/2;
+  const limit=(axis==='z'?d:w)/2-half-1.32;
+  if(limit<=0||int.id==='clinica')continue;
+  const target=b[axis]+Math.max(-limit,Math.min(limit,item[axis]-b[axis]));
+  const next={...item,[axis]:target};
+  if(!int.st.some(other=>other!==item&&other.sol&&
+    Math.abs(other.x-next.x)<(next.w+other.w)/2&&Math.abs(other.z-next.z)<(next.d+other.d)/2))
+    item[axis]=target;
+}
 if(int.st)int.st.forEach(s=>{s.b=b;if(s.sol){const r=[s.x-s.w/2,s.z-s.d/2,s.x+s.w/2,s.z+s.d/2];r.modelOwner=s;s._collisionRect=r;CO.push(r);MOBJ.push(s)}if(s.o)ST.push(s)});return b}
 function reorientBuildingEntry(b,side){
 if(!b||!b.int||b.int.openAir||!['north','south','east','west'].includes(side))return false;
@@ -267,8 +279,8 @@ bld(15,-64,9,6,6.2,'#1e293b','Comisaría Metropolitana','Orden, vigilancia y tar
   ...(S.inv.some(id=>ITEMS[id]&&ITEMS[id].ill)?[['🛡️ Entregar objeto robado (recompensa cívica +$20)',turnInLoot]]:[]),
   ['Pagar «colaboración ciudadana» $40 (+12 Policía)',()=>{if(S.m<40)return 'Sin $40 nadie te atiende.';S.m-=40;H('p',12);news('Alguien arregló sus papeles en la Comisaría.');return 'El sargento guarda el billete: «Todo en orden, ciudadano.»'}]]},
 {k:'door',n:'Celdas y Depósito',i:'Acceso a los calabozos y al depósito de vehículos incautados.',x:18.2,z:-62.7,w:1,d:.9,h:2,c:'#334155',sol:1,o:()=>[['Entrar a Celdas y Depósito Policial',()=>{enterFloor('comisaria_p2');return ''}]]}]},'ciudad');
-bld(13,-102,8.5,5.5,5.0,'#334155','Armería Oficial Isla Cero','Comercio regulado de armas deportivas y de defensa. Horario: 09:00–18:00. Requiere licencia aprobada.',null,{id:'armeria',category:'comercial',fl:'marble',wc:'#cbd5e1',dw:2,st:[
-{k:'counter',n:'Mostrador Armería Oficial',seller:'Inspector Vega',i:'Control estricto de licencias, registro de series e inventario limitado.',x:13,z:-103.4,w:3.8,d:.9,h:1.05,c:'#0f172a',sol:1,o:()=>[['🏛️ Abrir Catálogo y Registro de Armería',()=>{if(typeof COMBAT!=='undefined')COMBAT.openArmoryDlg();return ''}],['📋 Consultar / Tramitar Licencia Civil',()=>{if(typeof COMBAT!=='undefined')COMBAT.openLicenseDlg();return ''}]]}]},'ciudad');
+bld(13,-102,8.5,5.5,5.0,'#334155','Armería Oficial Isla Cero','Comercio regulado de armas deportivas y de defensa. Horario: 09:00–18:00. Requiere licencia aprobada.',null,{id:'armeria',schedule:[9,18],category:'comercial',fl:'marble',wc:'#cbd5e1',dw:2,st:[
+{k:'counter',n:'Mostrador Armería Oficial',noStorefront:true,seller:'Inspector Vega',i:'Control estricto de licencias, registro de series e inventario limitado.',x:13,z:-103.4,w:3.8,d:.9,h:1.05,c:'#0f172a',sol:1,o:()=>[['🏛️ Abrir Catálogo y Registro de Armería',()=>{if(typeof COMBAT!=='undefined')COMBAT.openArmoryDlg();return ''}],['📋 Consultar / Tramitar Licencia Civil',()=>{if(typeof COMBAT!=='undefined')COMBAT.openLicenseDlg();return ''}]]}]},'ciudad');
 bld(31,-64,10,6,6.5,'#f8fafc','Clínica Consorcio Cero','Salud privatizada de primer nivel... mientras puedas pagarla.',null,{id:'clinica',fl:'marble',wc:'#f0fdfa',dw:2.4,st:[
 {k:'desk',n:'Admisión Clínica',seller:'Dra. Salcedo',i:'Dra. Salcedo: «Antes de revisar el pulso, confirme su método de pago.»',x:30.2,z:-65.5,w:3.8,d:.9,h:1.05,c:'#0d9488',sol:1,o:()=>[
   [`Tratamiento completo $${S.ins>=S.d?8:p(55+(BLK?15:0))}${S.ins>=S.d?' (con Seguro)':''}`,treatClinic],

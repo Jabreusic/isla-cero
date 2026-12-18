@@ -25,7 +25,8 @@ function pilotArea(){
     z0:Math.min(result.z0,area.z0),
     z1:Math.max(result.z1,area.z1)
   }),{x0:Infinity,x1:-Infinity,z0:Infinity,z1:-Infinity}));
-  pilotAreaCache={districts,districtIds,bounds,waterAreas};
+  const playable=typeof WORLD_EXP!=='undefined'&&WORLD_EXP.getPlayableBounds?.();
+  pilotAreaCache={districts,districtIds,bounds,waterAreas,playable};
   return pilotAreaCache;
 }
 
@@ -85,7 +86,9 @@ window.ISLA_PILOT_SOURCE={
     const support=(x,z)=>{
       const key=x+','+z;
       if(positions.has(key))return positions.get(key);
-      const clear=(a,b)=>!roads.some(r=>a>r.x0-.25&&a<r.x1+.25&&b>r.z0-.25&&b<r.z1+.25)
+      const clear=(a,b)=>!(typeof ALY!=='undefined'&&ALY.some(([x0,z0,x1,z1])=>
+        a>x0-.55&&a<x1+.55&&b>z0-.55&&b<z1+.55))
+        &&!roads.some(r=>a>r.x0-.25&&a<r.x1+.25&&b>r.z0-.25&&b<r.z1+.25)
         &&!buildings.some(e=>Math.abs(a-e.x)<e.w/2+.3&&Math.abs(b-e.z)<e.d/2+.3)
         &&!(typeof WSD!=='undefined'&&WSD.PROTECTED?.some(r=>r.id==='prot_mar_caribe'&&a>=r.x0));
       let point=null;
@@ -94,6 +97,11 @@ window.ISLA_PILOT_SOURCE={
           const a=x+radius*dx,b=z+radius*dz;
           if(clear(a,b)){point=[a,b];break}
         }
+      }
+      // Share the same support for nearby spans, including their cable endpoints.
+      if(point){
+        const shared=poles.find(([a,b])=>Math.hypot(a-point[0],b-point[1])<6);
+        if(shared)point=shared.slice(0,2);
       }
       positions.set(key,point);
       return point;
@@ -175,7 +183,11 @@ window.ISLA_PILOT_SOURCE={
     return pilotArea().districtIds.has(districtId);
   },
   isPilotPoint(x,z){
-    return pilotArea().districts.some(district=>{
+    if(!Number.isFinite(x)||!Number.isFinite(z))return false;
+    const {playable,districts}=pilotArea();
+    // The playable beach extends past the district polygons.
+    if(playable&&x>=playable.x0&&x<=playable.x1&&z>=playable.z0&&z<=playable.z1)return true;
+    return districts.some(district=>{
       const b=district&&district.bounds;
       return b&&Number(x)>=b.x0&&Number(x)<=b.x1&&Number(z)>=b.z0&&Number(z)<=b.z1;
     });
@@ -505,15 +517,13 @@ window.ISLA_PILOT_SOURCE={
     return context;
   },
   frame(){
-    const district=WSD.districtForPoint(pl.x,pl.z);
-    const floorDistrict=upFloor
-      ?retPos&&Number.isFinite(retPos.x)&&Number.isFinite(retPos.z)
-        ?WSD.districtForPoint(retPos.x,retPos.z):null
-      :district;
-    const roomId=upFloor&&this.isPilotDistrict(floorDistrict)
+    const entry=upFloor?retPos:pl;
+    const covered=!!entry&&this.isPilotPoint(entry.x,entry.z);
+    const district=covered?WSD.districtForPoint(entry.x,entry.z):null;
+    const roomId=upFloor&&covered
       &&typeof FLOORS!=='undefined'&&FLOORS[upFloor.id]
       ?upFloor.id
-      :inBld&&inBld.int&&this.isPilotDistrict(district)&&!upFloor
+      :inBld&&inBld.int&&covered&&!upFloor
         ?inBld.int.id==='casa_barrio'?'casa_barrio_ground':inBld.int.id:'';
     const insideBuildingFootprint=!!(inBld&&Number.isFinite(inBld.x)&&Number.isFinite(inBld.z)
       &&pl.x>=inBld.x-inBld.w/2&&pl.x<=inBld.x+inBld.w/2
@@ -543,7 +553,8 @@ window.ISLA_PILOT_SOURCE={
     return{
       player:pl,
       playerActivity,
-      district:upFloor?floorDistrict:district,
+      district,
+      canRender3D:covered&&(!upFloor||!!roomId),
       inside:!!inBld||!!upFloor,
       insideRoom:!!roomId,
       roomId,
@@ -559,7 +570,8 @@ window.ISLA_PILOT_SOURCE={
       roomPowered:inBld?.int&&typeof hasPower==='function'?hasPower(inBld.int.id,inBld.sty):!(typeof BLK!=='undefined'&&BLK),
       blackout:typeof BLK!=='undefined'&&!!BLK,
       npcs:upFloor&&roomId?upFloor.npcs||[]:roomId&&inBld
-        ?NP.concat(AM.filter(n=>n.bldId===inBld.int.id))
+        ?Array.from(new Set([...NP,...AM,...(inBld.int.npcs||[])])).filter(n=>
+          Math.abs((n.px??n.x)-inBld.x)<inBld.w/2&&Math.abs((n.pz??n.z)-inBld.z)<inBld.d/2)
         :NP.concat(PD,AM),
       worldTime:typeof tm==='number'?tm:0,
       animals:typeof ANIMALIA!=='undefined'&&typeof ANIMALIA.getAnimals==='function'?ANIMALIA.getAnimals():[],

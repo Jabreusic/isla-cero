@@ -626,6 +626,10 @@ if(typeof navStep==='function'){
     if(typeof WSD==='undefined'||!npc||npc.transitTrip&&npc.transitTrip.phase==='riding'){
       return _npcSpatialOriginalNavStep(npc,gx,gz,speed,dt);
     }
+    if((npc.clerk||npc.L?.gl?.tx?.coverSeller)&&typeof bldAt==='function'){
+      const [x,z]=NPC_SPATIAL_MOBILITY.position(npc),b=bldAt(x,z,.08);
+      if(b&&b===bldAt(gx,gz,-.05))return _npcSpatialOriginalNavStep(npc,gx,gz,speed,dt);
+    }
     const state=NPC_SPATIAL_MOBILITY.ensureNpc(npc);
     const goalChanged=!Number.isFinite(state.destinationX)||!Number.isFinite(state.destinationZ)
       ||Math.hypot(gx-state.destinationX,gz-state.destinationZ)>.5;

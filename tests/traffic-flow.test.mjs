@@ -22,6 +22,41 @@ vm.runInContext(extract(main,'function trafficRecovery(v,dt,stoppedAtSignal,lead
 
 const car=(pos,dir=1)=>({ax:'z',dir,t:'car',laneC:0,off:dir*1.2,pos,x:dir*1.2,z:pos,mn:-50,mx:50,len:3.8,wd:1.7,v:0,st:'drive'});
 
+test('se circula por la derecha en ambos ejes y en ambos sentidos',()=>{
+  for(const dir of [-1,1])for(const t of ['moto','car','bus']){
+    assert.ok(scope.trafficLaneOffset({ax:'z',dir,t})*dir<0);
+    assert.ok(scope.trafficLaneOffset({ax:'x',dir,t})*dir>0);
+  }
+});
+
+test('el giro sigue una curva y cede ante un peatón en la trayectoria',()=>{
+  vm.runInContext(extract(main,'function trafficPoseClear','function parkVeh'),scope);
+  const v={...car(-4.5),x:-1.65,off:-1.65,pkGoal:{ax:'x',lane:{c:0},x:20}};
+  v.turn=scope.trafficTurnPlan(v,0);
+  assert.equal(scope.trafficTurnClear(v,v.turn,[v],[{x:0,z:0}]),false);
+  assert.ok(scope.trafficTurnClear(v,v.turn,[v],[]));
+  let diagonal=false;
+  for(let i=0;v.turn&&i<100;i++){
+    const {x,z}=v;
+    scope.trafficTurnStep(v,[v],[],.05);
+    assert.ok(Math.hypot(x-v.x,z-v.z)<.25);
+    if(v.trafficYaw>0&&v.trafficYaw<Math.PI/2)diagonal=true;
+  }
+  assert.ok(diagonal);
+  assert.equal(v.ax,'x');
+  assert.equal(v.z,1.65);
+});
+
+test('la salida del parqueo espera un hueco detrás y el paso libre en la acera',()=>{
+  vm.runInContext(extract(main,'function trafficPoseClear','function parkVeh'),scope);
+  const pk={ax:'z',x:-7.05,z:0,lane:{c:0},dir:1};
+  const v={...car(0),x:pk.x,off:pk.x,st:'parked',pk};
+  const behind={...car(-12),x:-1.65,v:8};
+  assert.equal(scope.trafficMergeClear(v,pk,[v,behind],[]),false);
+  assert.equal(scope.trafficMergeClear(v,pk,[v],[{x:-4,z:0}]),false);
+  assert.equal(scope.trafficMergeClear(v,pk,[v],[]),true);
+});
+
 test('los vehículos nuevos guardan distancia aun si solicitan el mismo punto',()=>{
   const a=car(0),b=car(0),c=car(0);
   assert.equal(scope.addTrafficVehicle(a),true);

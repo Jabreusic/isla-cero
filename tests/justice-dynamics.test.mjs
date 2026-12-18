@@ -50,3 +50,16 @@ test('un policía desconfiado rechaza sobornos mientras otro los acepta',()=>{
   assert.ok(S.m<200);
   assert.equal(cleared,1);
 });
+test('la patrulla pierde contacto tras paredes, en interiores y a distancia en callejones',()=>{
+  const src=readFileSync(new URL('../js/07-render.js',import.meta.url),'utf8');
+  const sees=new Function('pl','inBld','buildingOccludesSegment',
+    src.slice(src.indexOf('function patrolSees('),src.indexOf('function copTick('))+';return patrolSees');
+  const cop={x:0,z:0,fm:'f',trackingUntil:0};
+  const canSee=(distance,wall=false,inside=false,alley=false)=>
+    sees({x:0,z:distance},inside,()=>wall)(cop,distance,alley);
+  assert.equal(canSee(8),true);
+  assert.equal(canSee(1,true),false);
+  assert.equal(canSee(1,false,true),false);
+  assert.equal(canSee(8,false,false,true),false);
+  assert.equal(canSee(2,false,false,true),true);
+});

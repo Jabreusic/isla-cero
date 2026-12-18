@@ -1,3 +1,4 @@
+import {createCoast,createOcean} from './60-pilot-3d-ocean.mjs';
 function clamp(v,min,max){return Math.max(min,Math.min(max,v))}
 function smoothstep(edge0,edge1,x){
   const t=clamp((x-edge0)/(edge1-edge0),0,1);
@@ -280,41 +281,14 @@ export function createSkyDome(THREE){
 /**
  * Create scenic terrain beyond the complete pilot area, scaled to its world bounds.
  */
-export function createDistantBackdrop(THREE,bounds={x0:-38,x1:38,z0:-38,z1:38}){
+export function createDistantBackdrop(THREE,bounds={x0:-38,x1:38,z0:-38,z1:38},land=bounds){
   const group=new THREE.Group();
   const horizon=computeWorldHorizon(bounds);
   const {centerX:cx,centerZ:cz}=horizon;
 
-  // Extend the ocean beyond the camera range so it never ends inside the world.
-  const seaMaterial=new THREE.MeshPhongMaterial({
-    color:'#2d7894',specular:'#7cc4d9',shininess:28
-  });
-  const sea=new THREE.Mesh(new THREE.CircleGeometry(horizon.seaRadius,48),seaMaterial);
-  sea.rotation.x=-Math.PI/2;
-  sea.position.set(cx,-.42,cz);
-  group.add(sea);
-
-  // Keep the coastal shelf outside every district rather than around the original barrio.
-  const shelfMaterial=new THREE.MeshPhongMaterial({
-    color:'#65785d',specular:'#181818',shininess:4
-  });
-  const shelf=new THREE.Mesh(new THREE.RingGeometry(
-    horizon.shelfInner,horizon.shelfOuter,48
-  ),shelfMaterial);
-  shelf.rotation.x=-Math.PI/2;
-  shelf.position.set(cx,-.24,cz);
-  group.add(shelf);
-
-  // Subtle sandy rim beyond the outer shelf.
-  const coastMaterial=new THREE.MeshPhongMaterial({
-    color:'#b9a67d',specular:'#181818',shininess:4
-  });
-  const coast=new THREE.Mesh(new THREE.RingGeometry(
-    horizon.shelfOuter,horizon.coastOuter,48
-  ),coastMaterial);
-  coast.rotation.x=-Math.PI/2;
-  coast.position.set(cx,-.28,cz);
-  group.add(coast);
+  const ocean=createOcean(THREE,land,horizon.seaRadius);
+  const coast=createCoast(THREE,land);
+  group.add(ocean.mesh,coast);
 
   // Layered distant Caribbean hills (primarily west / north-west / south-west)
   // These silhouettes sit beyond the local fog limit. Their palette already
@@ -344,7 +318,7 @@ export function createDistantBackdrop(THREE,bounds={x0:-38,x1:38,z0:-38,z1:38}){
     group.add(mesh);
   }
 
-  // Distant city and port silhouettes sit beyond the northern and eastern edges.
+  // Distant city and port silhouettes sit beyond the northern edge.
   const skylineMaterial=new THREE.MeshBasicMaterial({
     color:'#6f8794',fog:false,toneMapped:false
   });
@@ -358,10 +332,6 @@ export function createDistantBackdrop(THREE,bounds={x0:-38,x1:38,z0:-38,z1:38}){
     {x:cx-52,z:bounds.z0-104,w:9,h:16,d:9},
     {x:cx+46,z:bounds.z0-106,w:11,h:19,d:10},
     {x:cx+64,z:bounds.z0-98,w:12,h:17,d:9},
-    {x:bounds.x1+108,z:cz-24,w:14,h:10,d:18},
-    {x:bounds.x1+112,z:cz+6,w:16,h:12,d:20},
-    {x:bounds.x1+106,z:cz+34,w:12,h:9,d:16},
-    {x:bounds.x1+120,z:cz-48,w:10,h:15,d:10}
   ];
   const beaconPositions=[];
   for(const b of skylineSpecs){
@@ -391,10 +361,10 @@ export function createDistantBackdrop(THREE,bounds={x0:-38,x1:38,z0:-38,z1:38}){
 
   return{
     group,
+    ocean:ocean.uniforms,
     materials:{
-      sea:seaMaterial,
-      shelf:shelfMaterial,
-      coast:coastMaterial,
+      sea:ocean.mesh.material,
+      coast:coast.material,
       hillNear:hillNearMaterial,
       hillFar:hillFarMaterial,
       skyline:skylineMaterial,

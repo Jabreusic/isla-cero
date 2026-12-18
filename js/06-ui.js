@@ -704,7 +704,8 @@ function phoneCheatTap(){
   phoneCheatTapCount++;
   if(phoneCheatTapCount>=6){phoneCheatTapCount=0;phoneCheatMenu()}
 }
-function show(o,m,html){const attendant=o.seller?servingSeller(o.seller,o.x,o.z):null;if(!m&&!html&&!o._storeView&&typeof isStorefrontTarget==='function'&&isStorefrontTarget(o)&&(!o.seller||(attendant&&!isEnemy(attendant))))return openStorefront(o);if(phoneFlowDepth&&o.phone===undefined)o={...o,phone:1};const invPopup=$('invSelectedActions');if(invPopup)invPopup.remove();const sameDeepNpc=!!(o&&dlgObj&&o.deepConversation&&dlgObj.deepConversation&&o.n===dlgObj.n);const isNewObj=o!==dlgObj&&!sameDeepNpc;if(isNewObj){dlgObj=o;dlgCat=null;piePage=0;pieDialogueText=''}else if(sameDeepNpc){dlgObj=o;piePage=0}
+function show(o,m,html){const attendant=o.seller?servingSeller(o.seller,o.x,o.z):null;if(!m&&!html&&o.b?.int?.id==='armeria'&&o.k==='counter'&&attendant&&!isEnemy(attendant)&&typeof COMBAT!=='undefined')return COMBAT.openArmoryDlg('',o);
+if(!m&&!html&&!o._storeView&&typeof isStorefrontTarget==='function'&&isStorefrontTarget(o)&&(!o.seller||(attendant&&!isEnemy(attendant))))return openStorefront(o);if(phoneFlowDepth&&o.phone===undefined)o={...o,phone:1};const invPopup=$('invSelectedActions');if(invPopup)invPopup.remove();const sameDeepNpc=!!(o&&dlgObj&&o.deepConversation&&dlgObj.deepConversation&&o.n===dlgObj.n);const isNewObj=o!==dlgObj&&!sameDeepNpc;if(isNewObj){dlgObj=o;dlgCat=null;piePage=0;pieDialogueText=''}else if(sameDeepNpc){dlgObj=o;piePage=0}
 cur=o;const d=$('dlg'),lk=!!(o.lock&&o.lock());
 const isModal=!!(o.phone||o.invModal||lk||typeof o.lock==='function'||o.modal||(o.n&&/Menú Principal|Crear personaje|Gráficos|Controles|CERO-TEL/i.test(o.n)));
 const isLiveDock=!isModal;
@@ -1857,17 +1858,23 @@ js.addEventListener('pointerdown',e=>{jid=e.pointerId;js.setPointerCapture(jid);
 const up=e=>{if(e.pointerId===jid){jid=null;jv={x:0,y:0};kn.style.transform=''}};js.addEventListener('pointerup',up);js.addEventListener('pointercancel',up);
 $('bR').addEventListener('pointerdown',()=>run=true);$('bR').addEventListener('pointerup',()=>run=false);$('bR').addEventListener('pointercancel',()=>run=false);
 const BIZ_HOURS={rosa:[6,22],nuevo:[6,22],botica:[7,22],cafe:[7,22],cantina:[10,26],oasis:[8,26],heladeria:[8,22],comedor:[7,21],boutique:[8,21],barber:[8,21],mybiz:[7,22],casino:[12,28],drink_sur:[18,28],club_vip:[19,28],puesto_empanadas:[18,26],puesto_hotdogs:[18,26],puesto_chimi:[18,26],taller:[6,19],ferreteria:[6,19],puerto:[5,19],planta:[6,20],banco:[7.5,18.5],coop:[7.5,18.5],ayuntamiento:[8,18],consorcio:[7,19],pawn:[8,21],academia:[7,21],galeria:[8,20]};
+function sellerStation(b,s){
+  // Door orientation can change independently of the furniture.
+  const alongX=s.w>=s.d,axis=alongX?'z':'x';
+  const sign=s[axis]<b[axis]?-1:s[axis]>b[axis]?1:
+    (['south','west'].includes(b.int.entrySide)?1:-1);
+  const point={x:s.x,z:s.z};
+  point[axis]+=sign*((alongX?s.d:s.w)/2+.49);
+  return point;
+}
 function shopkeeperCounterPosition(o){
   if(!o||!o.n)return null;
   const p=pp(o);let best=null,bestD=Infinity;
   for(const b of B){
     if(!b.int||!Array.isArray(b.int.st))continue;
-    const side=b.int.entrySide||'north';
     for(const s of b.int.st){
       if(s.seller!==o.n)continue;
-      const horizontal=side==='north'||side==='south',offset=(horizontal?s.d:s.w)/2+.45;
-      const x=s.x+(side==='west'?offset:side==='east'?-offset:0);
-      const z=s.z+(side==='south'?offset:side==='north'?-offset:0);
+      const {x,z}=sellerStation(b,s);
       if(x<=b.x-b.w/2+.1||x>=b.x+b.w/2-.1||z<=b.z-b.d/2+.1||z>=b.z+b.d/2-.1)continue;
       const d=Math.hypot(p[0]-s.x,p[1]-s.z);
       if(d<bestD){bestD=d;best={x,z}}
@@ -2075,7 +2082,7 @@ function contextualWorldTargets(){
     const deepConversationAvailable=(kind==='npc'||kind==='resident')
       &&typeof LIFE!=='undefined'&&typeof LIFE.conversationAvailability==='function'
       &&typeof LIFE.openDeepConversation==='function';
-    const secondary=target.contextualActions&&target.contextualActions.secondary
+    const secondary=options.secondary||target.contextualActions&&target.contextualActions.secondary
       ||target.contextualSecondaryAction||target.secondaryAction
       ||(deepConversationAvailable?{
         label:'Conversación profunda',buttonLabel:'Conversar',
@@ -2104,7 +2111,7 @@ function contextualWorldTargets(){
       animation:target.interactionAnimation||target.animation,
       visible:()=>target.vis!==false&&target.visible!==false&&!target.gone,
       actions:{
-        primary:{label:target.contextualActionLabel||target.primaryActionLabel
+        primary:{label:options.label||target.contextualActionLabel||target.primaryActionLabel
           ||(kind==='npc'||kind==='resident'?'Hablar':kind==='vehicle'||kind==='parked-vehicle'
             ?'Revisar':kind==='furniture'||kind==='object'?'Usar':
               kind==='establishment'?'Comerciar':kind==='building'?'Entrar':'Interactuar'),
@@ -2118,6 +2125,18 @@ function contextualWorldTargets(){
     const x=Number(object.x),z=Number(object.z);
     if(!Number.isFinite(x)||!Number.isFinite(z))return;
     const w=Math.max(.2,Number(object.w)||.8),d=Math.max(.2,Number(object.d)||.8);
+    if(object.seller){
+      const point={x:clamp(pl.x,x-w/2,x+w/2),y:.65,z:clamp(pl.z,z-d/2,z+d/2)};
+      const attendant=servingSeller(object.seller,x,z);
+      add(object,kind,x,z,{point,radius:1.95,priority:attendant ? .62 : .12,
+        name:attendant||object.n,label:attendant?(object.b?.int?.id==='armeria'?'Catálogo':'Atención'):'Consultar',
+        secondary:attendant?{label:'Hablar',run:()=>{
+          const seller=findNpc(servingSeller(object.seller,x,z));
+          if(!seller||cur)return false;
+          tgt=seller;act();return true;
+        }}:null});
+      return;
+    }
     const access=object.interactBox||object.accessBox;
     const accessValid=access&&[access.x0,access.x1,access.z0,access.z1].every(Number.isFinite);
     const authoredPoint=object.interactionPoint||object.accessPoint;
@@ -2144,9 +2163,20 @@ function contextualWorldTargets(){
   }
   if(inBld&&inBld.int){
     (inBld.int.st||[]).forEach(item=>{if(item&&item.o)addFurniture(item,'furniture')});
-    (Array.isArray(inBld.int.npcs)?inBld.int.npcs:[]).forEach(npc=>
-      add(npc,'npc',Number(npc.px!==undefined?npc.px:npc.x),
-        Number(npc.pz!==undefined?npc.pz:npc.z),{radius:2.1,priority:.1}));
+    const people=new Set(inBld.int.npcs||[]);
+    for(const group of [typeof NP==='undefined'?[]:NP,typeof AM==='undefined'?[]:AM]){
+      for(const npc of group){
+        if(!npc.vis||Math.abs((npc.px??npc.x)-inBld.x)>=inBld.w/2||
+          Math.abs((npc.pz??npc.z)-inBld.z)>=inBld.d/2)continue;
+        people.add(npc);
+      }
+    }
+    for(const npc of people){
+      if(npc.vis===0||npc.gone)continue;
+      const x=npc.px??npc.x,z=npc.pz??npc.z;
+      const desk=inBld.int.st?.find(s=>s.seller===npc.n&&Math.hypot(x-s.x,z-s.z)<2.6);
+      add(npc,'npc',x,z,{radius:desk?3.35:2.1,priority:.1});
+    }
     addNearbyPlayers();
     addNearbyAnimals();
     return result;
@@ -2230,7 +2260,7 @@ function contextualWorldTargets(){
   return result;
 }
 function contextualPlayerState(){
-  const heading=pl.fm==='b'?Math.PI:pl.fm==='s'?(pl.fx<0?-Math.PI/2:Math.PI/2):0;
+  const heading=Number.isFinite(pl.facingYaw)?pl.facingYaw:pl.fm==='b'?Math.PI:pl.fm==='s'?(pl.fx<0?-Math.PI/2:Math.PI/2):0;
   const modalOpen=!!(cur||document.body.classList.contains('dlg-open')
     ||document.body.classList.contains('deep-conversation'));
   return{player:{x:pl.x,y:0,z:pl.z,heading},queryRadius:7,
@@ -2307,6 +2337,44 @@ function npcYieldTarget(o,px,pz,gx,gz){
   }
   return null;
 }
+// Local routes use the same clearance as the walking collision solver.
+function counterWaypoint(o,b,x,z,gx,gz){
+  const nav=ensureNav(o),step=.24;
+  const clear=(x,z)=>{
+    if(Math.abs(x-b.x)>b.w/2-.36||Math.abs(z-b.z)>b.d/2-.36)return false;
+    const q={x,z};
+    col(q,.36,true);
+    return Math.hypot(q.x-x,q.z-z)<.001;
+  };
+  let plan=nav.counterRoute;
+  if(!plan||plan.gx!==gx||plan.gz!==gz||plan.until<tm){
+    const queue=[{x,z,i:0,j:0}],visited=new Set(['0,0']);
+    let end=null;
+    for(let k=0;k<queue.length&&k<2500;k++){
+      const p=queue[k];
+      if(Math.hypot(p.x-gx,p.z-gz)<.24){end=p;break}
+      for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]]){
+        const i=p.i+di,j=p.j+dj,key=i+','+j;
+        if(visited.has(key))continue;
+        visited.add(key);
+        const a=x+i*step,c=z+j*step;
+        if(clear(a,c))queue.push({x:a,z:c,i,j,prev:p});
+      }
+    }
+    const path=[];
+    for(let p=end;p?.prev;p=p.prev)path.push([p.x,p.z]);
+    plan=nav.counterRoute={gx,gz,until:tm+(end?8:1),path};
+  }
+  // Skip intermediate cells only when the whole segment is clear.
+  for(let i=0;i<plan.path.length;i++){
+    const [a,c]=plan.path[i],n=Math.ceil(Math.hypot(a-x,c-z)/.12);
+    if(n<=2)continue;
+    let visible=true;
+    for(let j=1;j<=n;j++)if(!clear(x+(a-x)*j/n,z+(c-z)*j/n)){visible=false;break}
+    if(visible){plan.path.length=i+1;return [a,c]}
+  }
+  return [gx,gz];
+}
 function navStep(o,gx,gz,sp,dt){const p0=pp(o),px=p0[0],pz=p0[1],nv=ensureNav(o);
   if(!Number.isFinite(gx)||!Number.isFinite(gz)||!Number.isFinite(sp)||!Number.isFinite(dt)||dt<=0){o.mv=0;return}
   if(!nv.dest||nv.dest[0]!==gx||nv.dest[1]!==gz||!Number.isFinite(nv.bestGoalDistance)||!Number.isFinite(nv.noProgressSince)){nv.dest=[gx,gz];nv.bestGoalDistance=Math.hypot(gx-px,gz-pz);nv.noProgressSince=tm}nv.goalAct=(o.L&&o.L.gl&&o.L.gl.act)||'';
@@ -2358,7 +2426,11 @@ function navStep(o,gx,gz,sp,dt){const p0=pp(o),px=p0[0],pz=p0[1],nv=ensureNav(o)
       else{tx=pts.interior[0];tz=pts.interior[1];nv.navState='entering'}
     }else if(nearApp){tx=pts.entry[0];tz=pts.entry[1];nv.navState='to_bld'}
     else{tx=pts.approach[0];tz=pts.approach[1];nv.navState='to_bld'}
-  }else if(bIn&&bIn===bGo){nv.navState='inside';doorRelease(bIn.int.id,o)}
+  }else if(bIn&&bIn===bGo){nv.navState='inside';doorRelease(bIn.int.id,o);
+    if((o.clerk||o.L?.gl?.tx?.coverSeller)&&Math.hypot(gx-px,gz-pz)>.3){
+      [tx,tz]=counterWaypoint(o,bIn,px,pz,gx,gz);
+    }
+  }
   else{nv.navState=Math.hypot(gx-px,gz-pz)>.4?'street':'idle'}
   // 2. Planificación de desvío alrededor de edificios y vehículos estacionados
   if(!bIn){
@@ -2427,7 +2499,18 @@ function navStep(o,gx,gz,sp,dt){const p0=pp(o),px=p0[0],pz=p0[1],nv=ensureNav(o)
         o._sid=(o._sid||1)*-1;o._stT=tm+1.2;
       }
     }else{nv.stuckT=Math.max(0,nv.stuckT-dt*1.5)}
-  }else{o.mv=0;o.bk=false;o.fm='f';nv.moveState='idle';nv.stuckT=0;nv.bestGoalDistance=Math.hypot(gx-px,gz-pz);nv.noProgressSince=tm;if(bIn)doorRelease(bIn.int.id,o)}}
+  }else{
+    o.mv=0;o.bk=false;o.fm='f';
+    if(bIn&&(o.clerk||o.L?.gl?.tx?.coverSeller)){
+      const desk=bIn.int.st?.find(s=>s.seller===(o.L?.gl?.tx?.coverSeller||o.n));
+      if(desk){
+        const dx=desk.x-px,dz=desk.z-pz;
+        o.bk=dz<0&&Math.abs(dz)>=Math.abs(dx);
+        o.fm=Math.abs(dx)>Math.abs(dz)?'s':o.bk?'b':'f';
+        if(o.fm==='s')o.fx=Math.sign(dx);
+      }
+    }
+    nv.moveState='idle';nv.stuckT=0;nv.bestGoalDistance=Math.hypot(gx-px,gz-pz);nv.noProgressSince=tm;if(bIn)doorRelease(bIn.int.id,o)}}
 function schedNP(n,h){if(typeof CAST_SYS!=='undefined'&&!CAST_SYS.isAvailable(n.n))return{vis:0};if(typeof NPC_STREET_FOOD!=='undefined'){const shift=NPC_STREET_FOOD.schedule(n,h);if(shift)return shift}const ph=Math.floor(S.t/90)%2,i=n.idx;
 if(i===0){if(h<6||h>=22)return{vis:0};if(h>=19.5)return{vis:1,x:-12.2,z:-5.8};return{vis:1,x:n.hx,z:n.hz,act:'counter'}}
 if(i===1){if(h<6||h>=22)return{vis:0};if(h>=12.5&&h<13.75)return{vis:1,x:-13,z:-9.1};if(h>=18)return{vis:1,x:-5.1,z:-14.6};return{vis:1,x:ph?12.0:14.2,z:-10.3,act:'hammer'}}
@@ -2441,7 +2524,10 @@ if(i===8){if(h<9||h>=23)return{vis:0};return{vis:1,x:97,z:ph?-6:8}}
 if(i===9){if(h<7||h>=22)return{vis:0};return{vis:1,x:h<17?60:68,z:h<17?-91.8:-79}}
 if(i===10){if(h<8||h>=23)return{vis:0};return{vis:1,x:95.5,z:ph?-64:-82}}
 return{vis:1,x:n.px,z:n.pz}}
-function schedAM(a,h,i){if(a.t==='dog')return{vis:1};if(typeof NPC_STREET_FOOD!=='undefined'){const shift=NPC_STREET_FOOD.schedule(a,h);if(shift)return shift}
+function schedAM(a,h,i){
+if(a.L?.gl?.act==='service_garbage_ride')return{vis:0};
+if(a.publicServiceTask?.type==='garbage')return{vis:1};
+if(a.t==='dog')return{vis:1};if(typeof NPC_STREET_FOOD!=='undefined'){const shift=NPC_STREET_FOOD.schedule(a,h);if(shift)return shift}
 if(a.bizEmp){a.say=S.biz&&S.biz.type&&S.biz.emp?'¡Aquí cuidando tu negocio, jefe!':'¿Quieres abrir tu propio negocio? ¡Aquí se alquila!';return{vis:h>=a.h0&&h<a.h1,x:a.hx,z:a.hz}}
 if(a.clerk){const ok=a.h1>24?(h>=a.h0||h<(a.h1-24)):(h>=a.h0&&h<a.h1);return{vis:ok,x:a.hx,z:a.hz}}
 if(i===0||i===1){if(h<6.5||h>=23)return{vis:0};if(h<10.5)return{vis:1,x:i===0?-12.2:-10.8,z:-6.1,sit:0};return{vis:1,x:a.hx,z:a.hz,sit:1}}

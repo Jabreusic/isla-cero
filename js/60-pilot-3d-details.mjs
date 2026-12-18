@@ -108,6 +108,37 @@ export function createAmbientDetails(THREE,world,heightAt,buildings=[]){
     c.strokeStyle='#271c18';c.lineWidth=3;
     for(let i=0;i<3;i++){const y=47+i*19;c.beginPath();c.moveTo(58,y);c.lineTo(28,y-16);c.moveTo(70,y);c.lineTo(100,y-16);c.stroke()}
   });
+  addMat('hibiscus',c=>{
+    c.fillStyle='#993d2d';c.fillRect(40,89,48,37);
+    c.fillStyle='#ed8952';c.fillRect(34,83,60,12);c.fillRect(43,96,10,28);
+    for(let i=0;i<11;i++){
+      const a=i*2.4,x=64+Math.sin(a)*36,y=50+Math.cos(a)*24;
+      c.fillStyle=i%2?'#267149':'#52993d';
+      c.beginPath();c.ellipse(x,y,13,25,a,0,7);c.fill();
+      if(i%3)continue;
+      for(let j=0;j<5;j++){
+        c.fillStyle='#fb4753';c.beginPath();c.arc(x+8*Math.sin(j*1.257),y+8*Math.cos(j*1.257),7,0,7);c.fill();
+      }
+      c.fillStyle='#ffdc67';c.beginPath();c.arc(x,y,4,0,7);c.fill();
+    }
+  });
+  addMat('fruitCrate',c=>{
+    c.fillStyle='#58341e';c.fillRect(6,50,116,76);
+    for(let i=0;i<12;i++){
+      c.fillStyle=['#f4ab33','#9bbf38','#e46a25'][i%3];
+      c.beginPath();c.arc(19+i%4*29,34+Math.floor(i/4)*18+Math.sin(i)*7,14,0,7);c.fill();
+    }
+    for(let y=64;y<124;y+=22){
+      c.fillStyle='#c98348';c.fillRect(2,y,124,17);
+      c.fillStyle='#f6bd74';c.fillRect(2,y,124,3);
+      c.fillStyle='#4e3827';for(const x of [9,115])c.fillRect(x,y+6,4,4);
+    }
+  });
+  addMat('drain',c=>{
+    c.fillStyle='#55616a';c.fillRect(4,10,120,108);
+    c.fillStyle='#242b34';for(let x=12;x<119;x+=14)c.fillRect(x,17,8,94);
+    c.fillStyle='#778087';c.fillRect(5,60,118,7);
+  });
   addMat('rat',c=>{
     c.strokeStyle='#956f66';c.lineWidth=6;c.beginPath();c.moveTo(91,85);c.bezierCurveTo(115,67,121,36,103,22);c.stroke();
     c.fillStyle='#665854';c.beginPath();c.ellipse(62,75,43,24,-.25,0,Math.PI*2);c.fill();
@@ -155,6 +186,15 @@ export function createAmbientDetails(THREE,world,heightAt,buildings=[]){
         const other=plane(group,tree?'tree':'bush',x,z,size,size,mesh.rotation.y+Math.PI/2,true);
         other.position.y=mesh.position.y;
       }else if(i<6){
+        if(walk&&i===3){
+          plane(group,'drain',x,z,.75,.54);
+          continue;
+        }
+        if(!road&&!walk&&i===4&&blocked(nearbyBuildings,x,z,2)){
+          const size=pick<.5 ? .94 : .67;
+          plane(group,pick<.5?'hibiscus':'fruitCrate',x,z,size,size,hash(ix,iz,44)*Math.PI,true);
+          continue;
+        }
         const kind=pick<.25?'puddle':pick<.6?'crack':'stain';
         plane(group,kind,x,z,kind==='crack'?2:1.4,kind==='crack'?1.1:.9,pick*6);
       }else if(i<10){

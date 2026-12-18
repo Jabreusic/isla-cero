@@ -1180,7 +1180,7 @@ const COMBAT={
   },
 
   // --- Interfaz de Armería, Licencias y Arsenal Personal ---
-  openArmoryDlg(){
+  openArmoryDlg(feedback='',counter=null){
     const cs=this.ensure();
     const open=this.isArmoryOpen();
     const lic=cs.license;
@@ -1191,15 +1191,19 @@ const COMBAT={
     const html=`<div class="card"><h4><span>🏛️ Armería Oficial Isla Cero</span><span>${open?'🟢 Abierta (09-18h)':'🔴 Cerrada'}</span></h4>`
       +`<div style="font-size:11.5px;margin-bottom:6px">Licencia civil: <b>${esc(lic.status.toUpperCase())}</b>${lic.status==='pending'?` (resolución día ${lic.reviewDay})`:lic.status==='approved'?` (vence día ${lic.expiresDay})`:''}</div>${rows}</div>`;
     const ops=[];
-    Object.values(WEAPON_CATALOG).filter(w=>w.armoryEligible).forEach(w=>{
+    const reason=!open?'Abre de 09:00 a 18:00.':!S.idDoc?'Obtén tu cédula en el Ayuntamiento.':
+      lic.status!=='approved'?'Consulta o solicita tu licencia civil.':S.wanted?'Resuelve la alerta policial en Comisaría.':'';
+    const purchase=result=>{this.openArmoryDlg(result.msg,counter);return ''};
+    if(!reason)Object.values(WEAPON_CATALOG).filter(w=>w.armoryEligible).forEach(w=>{
       const stk=cs.armory.stock[w.id]||0;
-      ops.push([`🔫 Comprar ${w.name} ($${w.price} · stock ${stk})`,()=>this.buyFromArmory(w.id).msg]);
+      if(stk>0)ops.push([`🔫 Comprar ${w.name} ($${w.price} · stock ${stk})`,()=>purchase(this.buyFromArmory(w.id))]);
     });
-    ['22lr','9mm','38sp','12ga'].forEach(cal=>{
-      ops.push([`📦 Munición ${cal} (stock propio: ${cs.ammoStock[cal]||0})`,()=>this.buyAmmoFromArmory(cal).msg]);
+    if(!reason)['22lr','9mm','38sp','12ga'].forEach(cal=>{
+      ops.push([`📦 Munición ${cal} (stock propio: ${cs.ammoStock[cal]||0})`,()=>purchase(this.buyAmmoFromArmory(cal))]);
     });
     ops.push(['📋 Consultar / Tramitar Licencia Civil',()=>{this.openLicenseDlg();return ''}]);
-    show({n:'🏛️ Armería Oficial Isla Cero',o:()=>ops},'Venta estrictamente regulada. Se exige Cédula, Licencia Aprobada y stock disponible.',html);
+    if(counter)ops.push(['Más opciones del mostrador',()=>{show(counter,'Servicios y objetos del mostrador');return ''}]);
+    show({n:'🏛️ Armería Oficial Isla Cero',o:()=>ops},feedback||reason||`Saldo ${S.m} · Elige un modelo disponible o compra munición.`,html);
   },
 
   openLicenseDlg(){
