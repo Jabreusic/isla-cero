@@ -211,7 +211,29 @@ p.cb=()=>{
   };
 }}
 function vehicleCollisionBoxes(v,x=v.x,z=v.z,pad=0){const L=v.len||(v.t==='moto'?1.9:v.t==='bici'?1.8:v.t==='truck'?6:v.t==='bus'?7:3.8),W=v.wd||(v.t==='moto'?.6:v.t==='bici'?.8:v.t==='truck'?2.1:v.t==='bus'?2.3:1.7),model=window.ISLA_MODEL_DATA&&window.ISLA_MODEL_DATA.models&&window.ISLA_MODEL_DATA.models[`vehicle:${v.t}`],custom=model&&typeof window.ISLA_MODEL_COLLISION_RECTS==='function'?window.ISLA_MODEL_COLLISION_RECTS(`vehicle:${v.t}`,{x,z},{x:W,y:model.bounds.y,z:L},{ax:v.ax,dir:v.dir}):null;if(custom)return custom.map(box=>({x0:box.x0-pad,z0:box.z0-pad,x1:box.x1+pad,z1:box.z1+pad}));const zx=v.ax==='z',hx=(zx?W:L)/2+pad,hz=(zx?L:W)/2+pad;return[{x0:x-hx,z0:z-hz,x1:x+hx,z1:z+hz}]}
-function vehicleFootprint(v,x=v.x,z=v.z,pad=0){const boxes=vehicleCollisionBoxes(v,x,z,pad),x0=Math.min(...boxes.map(box=>box.x0)),z0=Math.min(...boxes.map(box=>box.z0)),x1=Math.max(...boxes.map(box=>box.x1)),z1=Math.max(...boxes.map(box=>box.z1));return{x0,z0,x1,z1,hx:(x1-x0)/2,hz:(z1-z0)/2}}
+// The same vehicle is queried by traffic and many pedestrians in one tick.
+function vehicleFootprint(v,x=v.x,z=v.z,pad=0){
+  const cache=vehicleFootprint.cache||(vehicleFootprint.cache=new WeakMap());
+  const model=window.ISLA_MODEL_DATA?.models?.[`vehicle:${v.t}`];
+  let entry=cache.get(v);
+  const time=typeof tm==='number'?tm:undefined;
+  if(!entry||entry.time!==time||entry.model!==model||entry.type!==v.t||
+      entry.ax!==v.ax||entry.dir!==v.dir||entry.len!==v.len||entry.wd!==v.wd||
+      entry.x!==x||entry.z!==z){
+    const boxes=vehicleCollisionBoxes(v,x,z,0);
+    let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;
+    for(const b of boxes){
+      x0=Math.min(x0,b.x0);z0=Math.min(z0,b.z0);
+      x1=Math.max(x1,b.x1);z1=Math.max(z1,b.z1);
+    }
+    entry={time,model,type:v.t,ax:v.ax,dir:v.dir,len:v.len,wd:v.wd,x,z,
+      box:{x0,z0,x1,z1,hx:(x1-x0)/2,hz:(z1-z0)/2}};
+    cache.set(v,entry);
+  }
+  const b=entry.box;
+  if(!pad)return b;
+  return {x0:b.x0-pad,z0:b.z0-pad,x1:b.x1+pad,z1:b.z1+pad,hx:b.hx+pad,hz:b.hz+pad};
+}
 function vehiclesOverlapAt(a,ax,az,b,bx=b.x,bz=b.z,pad=.08){const A=vehicleCollisionBoxes(a,ax,az,pad/2),B=vehicleCollisionBoxes(b,bx,bz,pad/2);return A.some(aa=>B.some(bb=>aa.x0<bb.x1&&aa.x1>bb.x0&&aa.z0<bb.z1&&aa.z1>bb.z0))}
 function vehicleBlocksAhead(v,q,lookAhead,qx=q.x,qz=q.z){const A=vehicleFootprint(v),B=vehicleFootprint(q,qx,qz),zx=v.ax==='z',dir=v.dir<0?-1:1,along=(zx?qz-v.z:qx-v.x)*dir,lateral=Math.abs(zx?qx-v.x:qz-v.z),vAlong=zx?A.hz:A.hx,vAcross=zx?A.hx:A.hz,qAlong=zx?B.hz:B.hx,qAcross=zx?B.hx:B.hz;return lateral<vAcross+qAcross+.12&&along>-(vAlong+qAlong)&&along<vAlong+qAlong+lookAhead}
 function trafficClearance(v,vehicles){let best=Infinity,leader=null;const A=vehicleFootprint(v),zx=v.ax==='z',dir=v.dir<0?-1:1;

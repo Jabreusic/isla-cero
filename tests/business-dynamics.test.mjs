@@ -35,7 +35,7 @@ test('un comercio de servicios existente recibe equipo visible e interactivo',()
   const building={x:4,z:3,w:6,d:5,n:'Panadería de Luis',int:{id:'panaderia',st:[{k:'counter',seller:'Luis',o:()=>[]}]}};
   context.B=[building];context.ST=[];context.CRIM={playerBusinessTheft(){return{msg:'robo'}}};
   eco.syncBusinessFixtures();
-  const biz=S.bizEco.businesses.local_panaderia;
+  const biz=S.bizEco.businesses.wb_panaderia;
   assert.ok(biz);
   assert.ok(['caja_reg','computadora','caja_fuerte','cocina'].every(id=>biz.equipment[id]));
   assert.deepEqual([...new Set(building.int.st.filter(s=>s.businessSystem).map(s=>s.businessSystem))].sort(),
@@ -79,7 +79,8 @@ test('una sucursal nueva queda anclada a una parcela, al mapa y a su mostrador',
   assert.equal(biz.bId,`biz_${biz.id}`);
   assert.equal(context.B[0].int.st.filter(item=>item.businessId===biz.id).length,1);
   assert.ok(context.B[0].int.st.some(item=>item.businessFixture===biz.id));
-  assert.equal(context.ST.length,1);
+  assert.equal(context.ST.filter(item=>item.businessId===biz.id).length,1);
+  assert.ok(context.ST.every(item=>context.B[0].int.st.includes(item)));
   assert.equal(context.B[0].x,13);
   const fixturesBefore= context.B[0].int.st.filter(item=>item.businessFixture===biz.id).length;
   eco.attachPlayerCounter(biz);
@@ -121,6 +122,9 @@ test('la promoción social atrae clientes reales y la segunda caja amplía atenc
   const mine=eco.createBusinessRecord('mine','colmado','Colmado Jugador','Jugador','barrio',true);
   const rival=eco.createBusinessRecord('rival','colmado','Colmado Rival','Vecino','barrio',true);
   for(const biz of [mine,rival]){biz.invDisplayed=60;biz.displayCap=70;biz.invStored=0;biz.rep=60;biz._servedToday=0;S.bizEco.businesses[biz.id]=biz}
+  for(const biz of Object.values(S.bizEco.businesses))if(biz!==mine&&biz!==rival)biz.status='closed';
+  rival.rep=65;
+  assert.equal(eco.chooseBusinessForNeed('Cliente','alimentos','barrio',100).bz.id,rival.id);
   context.useData=mb=>mb===3;
   assert.match(eco.promoteBusiness(mine.id),/Anuncio publicado/);
   assert.equal(eco.chooseBusinessForNeed('Cliente','alimentos','barrio',100).bz.id,mine.id);
@@ -339,7 +343,11 @@ test('un trabajador con experiencia y ahorros puede fundar su propia empresa',()
   S.d=30;
   eco.npcMobility();
   assert.equal(rec.status,'owner');
-  assert.ok(Object.values(S.bizEco.businesses).some(b=>b.owner===worker.name&&b.type==='taller_mec'));
+  const founded=Object.values(S.bizEco.businesses).find(b=>b.owner===worker.name&&b.type==='taller_mec');
+  assert.ok(founded);
+  assert.equal(rec.savings,0);
+  assert.equal(founded.initialCapital,founded.cash);
+  assert.ok(founded.cash>0&&founded.cash<10000);
   assert.ok(!owner.employees.some(em=>em.name===worker.name));
 });
 
@@ -412,6 +420,7 @@ test('el NPC recuerda su comercio y cambia cuando otro ofrece mejor precio',()=>
   const npc={n:'Compradora con memoria',x:0,z:0,L:{m:1000,h:55,thirst:70}};
   const {S,eco}=setup([npc]);eco.ensure();
   const rosa=S.bizEco.businesses.wb_rosa,nuevo=S.bizEco.businesses.wb_nuevo;
+  rosa.priceMult=.96;
   S.d=2;eco.dailyTick();
   const needs=eco.ensureNpcNeeds(npc);
   assert.equal(needs.preferredBiz.alimentos,rosa.id);
@@ -540,6 +549,37 @@ test('el auditor identifica conexiones parciales y faltantes sin estados paralel
   assert.ok(audit.stages.some(stage=>stage.stage==='averias'));
   assert.ok(audit.stages.some(stage=>stage.stage==='repuestos'));
   assert.equal(S.bizEco.businesses.wb_taller.cycleAudit.stages.length,audit.stages.length);
+});
+
+test('la suspensión conserva caja e inventario hasta el último día incluido',()=>{
+  const {S,eco}=setup();
+  const shop=eco.ensure().businesses.wb_rosa;
+  shop.tempClosedUntil=3;
+  const cash=shop.cash,stock=shop.invDisplayed;
+  for(S.d=1;S.d<=3;S.d++){
+    eco.dailyTick();
+    assert.equal(eco.canOperate(shop).ok,false);
+    assert.equal(eco.executeNpcPurchase('Visitante','alimentos',{bz:shop,price:10}).ok,false);
+    assert.equal(shop.invDisplayed,stock);
+    assert.equal(shop.cash,cash);
+  }
+  assert.equal(eco.canOperate(shop).ok,true);
+});
+
+test('el ciclo diario descuenta una sola vez la reparación del vehículo',()=>{
+  const npc={n:'Cliente taller',x:0,z:0,L:{m:100,h:100,thirst:100,hp:100}};
+  const {eco,context}=setup([npc]);
+  const shops=eco.ensure().businesses;
+  for(const b of Object.values(shops))if(b.id!=='wb_taller')b.status='closed';
+  const car={id:'auto',owner:npc.n,damages:['motor_recalentado'],components:{motor:30},workOrders:[]};
+  context.VEH_WORLD={
+    ensure:()=>({units:{auto:car},logistics:[]}),
+    quoteRepair:()=>({ok:true,cost:35}),
+    repairUnit:()=>({ok:true,cost:35})
+  };
+  eco.dailyTick();
+  assert.equal(car.workOrders.length,1);
+  assert.equal(npc.L.m,65);
 });
 
 test('una avería real genera diagnóstico, reparación pagada y cierre de la orden',()=>{

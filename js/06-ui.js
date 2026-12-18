@@ -2481,16 +2481,63 @@ function playerNpcCollision(q,R,prevX,prevZ){
     q.x+=awayX*push;q.z+=awayZ*push;
   }
 }
-function col(q,R=.5,skipVeh,prevX,prevZ,bypassObstacles){if(!bypassObstacles){const modelKeys=window.ISLA_MODEL_DATA&&window.ISLA_MODEL_DATA.models?Object.keys(window.ISLA_MODEL_DATA.models):[],hasStaticModels=modelKeys.some(key=>/^(building|furniture|landmark):/i.test(key)),hasPropModels=modelKeys.some(key=>key.startsWith('prop:'));for(const rect of CO){const owner=rect.modelOwner;if(hasStaticModels&&owner&&modelStaticCollisionRects(owner))continue;const[a,b,c,d]=rect;pushCircleOutOfRect(q,R,{x0:a,z0:b,x1:c,z1:d})}
-if(hasStaticModels)for(const owner of MOBJ.concat(B)){if(!owner._collisionRect)continue;const boxes=modelStaticCollisionRects(owner);if(boxes)for(const box of boxes)pushCircleOutOfRect(q,R,box)}
-if(hasPropModels)for(const owner of PR){const boxes=modelStaticCollisionRects(owner);if(boxes)for(const box of boxes)pushCircleOutOfRect(q,R,box)}
+function col(q,R=.5,skipVeh,prevX,prevZ,bypassObstacles){if(!bypassObstacles){
+  // Reuse the ordered static obstacles for all movement attempts in this tick.
+  const models=window.ISLA_MODEL_DATA?.models;
+  const time=typeof tm==='number'?tm:undefined;
+  let grid=col.grid;
+  if(!grid||time===undefined||grid.time!==time||grid.models!==models||
+     grid.co!==CO||grid.count!==CO.length||grid.props!==PR.length||
+     grid.objects!==MOBJ.length||grid.buildings!==B.length){
+    grid=col.grid={time,models,co:CO,count:CO.length,props:PR.length,
+      objects:MOBJ.length,buildings:B.length,cells:new Map(),all:[]};
+    const add=box=>{
+      const {x0,z0,x1,z1}=box;
+      if(![x0,z0,x1,z1].every(Number.isFinite))return;
+      const index=grid.all.push(box)-1;
+      // Expand by one metre for the usual walking and bicycle radii.
+      for(let x=Math.floor((x0-1)/8);x<=Math.floor((x1+1)/8);x++)
+        for(let z=Math.floor((z0-1)/8);z<=Math.floor((z1+1)/8);z++){
+          const key=x*65536+z;
+          let cell=grid.cells.get(key);
+          if(!cell)grid.cells.set(key,cell=[]);
+          cell.push(index);
+        }
+    };
+    const keys=Object.keys(models||{});
+    const hasStatic=keys.some(key=>/^(building|furniture|landmark):/i.test(key));
+    for(const rect of CO){
+      if(hasStatic&&rect.modelOwner&&modelStaticCollisionRects(rect.modelOwner))continue;
+      add({x0:rect[0],z0:rect[1],x1:rect[2],z1:rect[3]});
+    }
+    if(hasStatic)for(const owner of MOBJ.concat(B)){
+      if(owner._collisionRect)for(const box of modelStaticCollisionRects(owner)||[])add(box);
+    }
+    if(keys.some(key=>key.startsWith('prop:')))
+      for(const owner of PR)for(const box of modelStaticCollisionRects(owner)||[])add(box);
+  }
+  const key=Math.floor(q.x/8)*65536+Math.floor(q.z/8);
+  const nearby=R<=1?grid.cells.get(key):null;
+  let resume=R>1?0:grid.all.length;
+  if(nearby)for(const i of nearby){
+    const box=grid.all[i];
+    if(q.x+R<=box.x0||q.x-R>=box.x1||q.z+R<=box.z0||q.z-R>=box.z1)continue;
+    pushCircleOutOfRect(q,R,box);
+    // A large correction can move us to another cell. Preserve collision order.
+    if(Math.floor(q.x/8)*65536+Math.floor(q.z/8)!==key){resume=i+1;break}
+  }
+  for(let i=resume;i<grid.all.length;i++)pushCircleOutOfRect(q,R,grid.all[i]);
 if(q===pl&&riding&&riding.t!=='bici'&&typeof PEDESTRIAN_ZONES!=='undefined'){
   const clearance=R+(riding.t==='car'?1.9:1.2);
   for(const zone of PEDESTRIAN_ZONES)pushCircleOutOfRect(q,clearance,zone);
 }
 if(!skipVeh&&!q.veh){
-  for(const v of VH){if(v===riding||v.down)continue;const box=vehicleFootprint(v),nx=clamp(q.x,box.x0,box.x1),nz=clamp(q.z,box.z0,box.z1),dx=q.x-nx,dz=q.z-nz,l=Math.hypot(dx,dz);if(l<R){if(l>1e-4){q.x+=dx/l*(R-l);q.z+=dz/l*(R-l)}else q.z=box.z1+R}}
-  for(const v of TR){const box=vehicleFootprint(v),nx=clamp(q.x,box.x0,box.x1),nz=clamp(q.z,box.z0,box.z1),dx=q.x-nx,dz=q.z-nz,l=Math.hypot(dx,dz);if(l<R){if(l>1e-4){q.x+=dx/l*(R-l);q.z+=dz/l*(R-l)}else q.z=box.z1+R}}
+  for(const v of VH){if(v===riding||v.down)continue;const box=vehicleFootprint(v);
+    if(q.x+R<=box.x0||q.x-R>=box.x1||q.z+R<=box.z0||q.z-R>=box.z1)continue;
+    const nx=clamp(q.x,box.x0,box.x1),nz=clamp(q.z,box.z0,box.z1),dx=q.x-nx,dz=q.z-nz,l=Math.hypot(dx,dz);if(l<R){if(l>1e-4){q.x+=dx/l*(R-l);q.z+=dz/l*(R-l)}else q.z=box.z1+R}}
+  for(const v of TR){const box=vehicleFootprint(v);
+    if(q.x+R<=box.x0||q.x-R>=box.x1||q.z+R<=box.z0||q.z-R>=box.z1)continue;
+    const nx=clamp(q.x,box.x0,box.x1),nz=clamp(q.z,box.z0,box.z1),dx=q.x-nx,dz=q.z-nz,l=Math.hypot(dx,dz);if(l<R){if(l>1e-4){q.x+=dx/l*(R-l);q.z+=dz/l*(R-l)}else q.z=box.z1+R}}
 }}
 if(q===pl){for(const b of B){
   if(!b.int||!bldClosed(b))continue;

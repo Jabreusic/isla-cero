@@ -137,7 +137,7 @@ function buildGeometry(records) {
   return geometry;
 }
 
-export function compileStaticMeshes(root, exclude = () => false) {
+export function compileStaticMeshes(root, exclude = () => false, facade = false) {
   root.updateMatrixWorld(true);
   const rootInverse = new THREE.Matrix4().copy(root.matrixWorld).invert();
   const batches = new Map();
@@ -156,24 +156,28 @@ export function compileStaticMeshes(root, exclude = () => false) {
       transforms.set(mesh, new THREE.Matrix4().multiplyMatrices(rootInverse, mesh.matrixWorld));
     }
     const matrix = transforms.get(mesh);
-    const groups = mesh.geometry.groups.length ? mesh.geometry.groups : [{
+    // Three draws the entire geometry when the mesh has a single material.
+    const groups = Array.isArray(mesh.material) && mesh.geometry.groups.length ? mesh.geometry.groups : [{
       start: 0,
       count: mesh.geometry.getIndex() ? mesh.geometry.getIndex().count : position.count,
       materialIndex: 0
     }];
+    const data = mesh.userData;
+    const side = facade && (data.exteriorShellSide || (data.exteriorRoof ? 'roof' : data.exteriorFacadeSide));
+    const transform = transformKey(matrix);
     for (const group of groups) {
       const material = materials[group.materialIndex];
       if (!material) continue;
-      const key = `${mesh.renderOrder}|${styleKey(material, mesh)}`;
+      const key = `${side || ''}|${styleKey(material, mesh)}`;
       let batch = batches.get(key);
       if (!batch) {
-        batch = { records: [], style: material, renderOrder: mesh.renderOrder, signature: [] };
+        batch = { records: [], style: material, side, renderOrder: mesh.renderOrder, signature: [] };
         batches.set(key, batch);
       }
       batch.records.push({ mesh, group, material, matrix });
       batch.signature.push([
         mesh.geometry.uuid, group.start, group.count, group.materialIndex,
-        colorKey(material.color), transformKey(matrix)
+        colorKey(material.color), transform
       ].join(':'));
       sourceMeshes.add(mesh);
     }
@@ -190,6 +194,8 @@ export function compileStaticMeshes(root, exclude = () => false) {
     compiledMesh.castShadow = batch.records[0].mesh.castShadow;
     compiledMesh.receiveShadow = batch.records[0].mesh.receiveShadow;
     compiledMesh.userData.modelCompilerCacheKey = key;
+    if (batch.side === 'roof') compiledMesh.userData.exteriorRoof = true;
+    else if (batch.side) compiledMesh.userData.exteriorShellSide = batch.side;
     root.add(compiledMesh);
     compiled.push(compiledMesh);
     batchesCompiled++;

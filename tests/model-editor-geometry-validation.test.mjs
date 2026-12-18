@@ -31,6 +31,17 @@ test('el editor acepta el catálogo completo con cilindros, pendientes y vidrio'
     'el catálogo debe caber en el límite de guardado del editor');
 });
 
+test('los indicadores del catálogo solo aceptan booleanos', () => {
+  const model = structuredClone(catalog.window.ISLA_MODEL_DATA.models['building:ciudad']);
+  const payload = { version: 1, models: { 'building:ciudad': model } };
+  for (const [target, key] of [[model,'pilotOnly'], [model,'keepProportions'], [model.parts[0],'groundFloor']]) {
+    target[key] = 'false';
+    assert.ok(validation.validateModelData(payload));
+    target[key] = false;
+    assert.equal(validation.validateModelData(payload), '');
+  }
+});
+
 test('los modelos guardados por el usuario prevalecen sobre los modelos base', () => {
   const saved = catalog.window.ISLA_MODEL_DATA.models['furniture:laptop'];
   saved.name = 'Personalizado';

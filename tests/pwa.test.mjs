@@ -1,6 +1,34 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
+
+test('offline fallback serves HTML only for navigation and preserves unrelated caches', async () => {
+  const handlers = {}, removed = [];
+  const self = {
+    location: { origin: 'https://example.test' }, clients: { claim() {} },
+    addEventListener(name, callback) { handlers[name] = callback; }
+  };
+  const caches = {
+    keys: async () => ['another-app', 'isla-cero-pwa-v1'],
+    delete: key => removed.push(key),
+    match: async key => key === './index.html' ? 'shell' : undefined
+  };
+  runInNewContext(readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), {
+    self, caches, URL, Response, fetch: async () => { throw Error('offline'); }
+  });
+  let result;
+  handlers.activate({waitUntil(p) { result=p; }});
+  await result;
+  assert.deepEqual(removed, ['isla-cero-pwa-v1']);
+  for (const mode of ['navigate', 'cors']) {
+    handlers.fetch({request: {mode, method:'GET', url:self.location.origin+'/missing'},
+      respondWith(p) { result=p; }});
+    const response=await result;
+    if(mode==='navigate')assert.equal(response,'shell');
+    else assert.equal(response.type,'error');
+  }
+});
 
 const root = new URL('..', import.meta.url);
 

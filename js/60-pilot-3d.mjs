@@ -42,7 +42,7 @@ import {
   compileStaticMeshes,
   getModelCompilerStats,
   releaseCompiledMeshes
-} from './60-pilot-3d-model-compiler.mjs?v=2';
+} from './60-pilot-3d-model-compiler.mjs?v=3';
 import {
   characterRepaintInterval,
   interpolateCharacterPosition,
@@ -58,7 +58,6 @@ import {createProtagonistStudio} from './61-pilot-protagonist-studio.mjs?v=3';
 
 const source=window.ISLA_PILOT_SOURCE;
 if(!source)throw new Error('Falta el puente territorial del piloto 3D.');
-const CHARACTER_VISUAL_INTERVAL=1000/60;
 const debugUiKey='islacero_3d_debug_ui';
 let savedDebugUi={};
 try{savedDebugUi=JSON.parse(localStorage.getItem(debugUiKey)||'{}')||{}}catch{}
@@ -343,9 +342,14 @@ function setCullBounds(object,x,y,z,radius){
   object.userData.cullBounds={x,y,z,radius};
 }
 
-function cameraSees(object){
+function cameraSees(object,range=Infinity){
   const bounds=object.userData.cullBounds;
   if(!bounds)return true;
+  if(range!==Infinity){
+    const dx=object.position.x+bounds.x-state.camera.position.x;
+    const dz=object.position.z+bounds.z-state.camera.position.z;
+    if(dx*dx+dz*dz>(range+bounds.radius)**2)return false;
+  }
   return cameraFrustum.intersectsSphere(
     object.position.x+bounds.x,object.position.y+bounds.y,
     object.position.z+bounds.z,bounds.radius
@@ -354,6 +358,7 @@ function cameraSees(object){
 
 function applyCameraCulling(frame){
   const outside=frame.upperFloor;
+  const detailRange=state.top?Infinity:state.detailRange;
   const occupied=insideGroundFloorStructure(frame)?frame.activeBuildingId:null;
   const blocksRoom=group=>{
     if(!occupied)return false;
@@ -375,11 +380,11 @@ function applyCameraCulling(frame){
       ?window.ISLA_PERFORMANCE.isEnabled('interiors'):true)
       &&!!state.visibleInteriorId;
   for(const group of state.objectGroups.values())
-    group.visible=!outside&&cameraSees(group)&&!blocksRoom(group);
+    group.visible=!outside&&cameraSees(group,detailRange)&&!blocksRoom(group);
   const showTraffic=!window.ISLA_PERFORMANCE
     ||window.ISLA_PERFORMANCE.isEnabled('traffic');
   for(const group of state.vehicleGroups.values())
-    group.visible=showTraffic&&!outside&&cameraSees(group);
+    group.visible=showTraffic&&!outside&&cameraSees(group,state.top?Infinity:state.trafficRange);
   const showEffects=!window.ISLA_PERFORMANCE
     ||window.ISLA_PERFORMANCE.isEnabled('effects');
   for(const group of state.poopObjects.values())
@@ -387,9 +392,9 @@ function applyCameraCulling(frame){
   const showVegetation=!window.ISLA_PERFORMANCE
     ||window.ISLA_PERFORMANCE.isEnabled('vegetation');
   for(const group of state.sceneryGroups)
-    group.visible=showVegetation&&!outside&&cameraSees(group)&&!blocksRoom(group);
+    group.visible=showVegetation&&!outside&&cameraSees(group,detailRange)&&!blocksRoom(group);
   if(state.ambientDetails)for(const group of state.ambientDetails.tiles.values())
-    group.visible=showVegetation&&!outside&&!occupied&&cameraSees(group);
+    group.visible=showVegetation&&!outside&&!occupied&&cameraSees(group,detailRange);
   if(state.vehicles)state.vehicles.visible=showTraffic&&!outside;
   if(state.playerCard){
     state.playerCard.sprite.visible=!frame.riding&&!state.protagonist3dEnabled
@@ -1163,7 +1168,7 @@ function updateTrafficLights(){
   }
 }
 function createLocalLightPool(){
-  for(let i=0;i<12;i++){
+  for(let i=0;i<4;i++){
     const light=new THREE.PointLight('#ffc987',0,16,2);
     state.localLights.push(light);
     state.scene.add(light);
@@ -1288,9 +1293,9 @@ function makeBuilding(entity,preserveEntryAccess=false){
       if(mesh.userData.exteriorRoof||mesh.userData.exteriorFacadeSide)return true;
     }
     const data=mesh.userData;
-    return data.exteriorWall===true||data.exteriorRoof===true||!!data.exteriorFacadeSide
-      ||Object.keys(data).some(key=>!['exteriorWall','exteriorRoof','exteriorFacadeSide'].includes(key));
-  });
+    if(data.exteriorWall&&!data.exteriorShellSide&&!data.exteriorFacadeSide)return true;
+    return Object.keys(data).some(key=>!['exteriorWall','exteriorRoof','exteriorFacadeSide','exteriorShellSide'].includes(key));
+  },true);
   setCullBounds(group,0,base+h/2,0,Math.hypot(w/2,h/2,d/2)+.35);
   group.userData.interiorId=entity.ref&&entity.ref.int&&entity.ref.int.id
     ||entity.int&&entity.int.id||'';
@@ -1567,9 +1572,11 @@ function syncOutdoorObjects(player){
     state.objectGroups.delete(id);
   }
 }
-function processPendingStaticCompiles(limit=2){
+function processPendingStaticCompiles(limit=12){
+  if(!state.pendingStaticCompiles.length)return;
+  const deadline=performance.now()+4;
   let processed=0;
-  while(state.pendingStaticCompiles.length&&processed<limit){
+  while(state.pendingStaticCompiles.length&&processed<limit&&(!processed||performance.now()<deadline)){
     const job=state.pendingStaticCompiles.shift();
     if(job.ownerMap.get(job.id)!==job.root||!job.root.parent)continue;
     const started=performance.now();
@@ -1827,8 +1834,8 @@ function resize(){
 function initialize(){
   if(state.renderer)return true;
   try{
-    const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
     const profile=typeof getPerfProfile==='function'?getPerfProfile():null;
+    const renderer=new THREE.WebGLRenderer({canvas,antialias:!profile?.low,powerPreference:'high-performance'});
     const maxPixelRatio=profile?.ultraLow?.75:profile?.low?1:1.5;
     renderer.setPixelRatio(Math.min(devicePixelRatio||1,maxPixelRatio));
     renderer.toneMapping=THREE.ACESFilmicToneMapping;
@@ -2061,7 +2068,7 @@ function syncVehicleModels(vehicles,ridingVehicle=null,vehicleHeading=null){
         taillamp.position.set(side*width*.32,lampY,-length/2-.08);
         group.add(taillamp);
       }
-      state.pendingStaticCompiles.push({
+      state.pendingStaticCompiles.unshift({
         ownerMap:state.vehicleGroups,id:vehicle,root:group,
         exclude:mesh=>mesh.name.startsWith('vehicle-headlamp-')
           ||mesh.name.startsWith('vehicle-taillamp-')
@@ -2214,7 +2221,25 @@ function refreshRenderProfile(now){
     state.lastSync=0;
   }
   const maxPixelRatio=profile?.ultraLow?.75:profile?.low?1:1.5;
-  const pixelRatio=Math.min(devicePixelRatio||1,maxPixelRatio);
+  const elapsed=now-state.lastFpsConfigCheck;
+  // Ignore loading, tab switches and editor pauses. Recover more slowly than
+  // we downshift so the drawing buffer isn't reallocated every second.
+  const fps=(state.drawnFrames||0)*1000/elapsed;
+  state.drawnFrames=0;
+  if(elapsed<1600&&fps>0&&!state.pendingStaticCompiles.length){
+    const slow=fps<Math.min(30,state.targetFps*.83);
+    const fast=fps>=Math.min(47,state.targetFps*.94);
+    state.slowWindows=slow?(state.slowWindows||0)+1:0;
+    state.fastWindows=fast?(state.fastWindows||0)+1:0;
+    if(state.slowWindows>=2||state.fastWindows>=6){
+      state.detailStep=clamp((state.detailStep||0)+(slow?1:-1),0,2);
+      state.slowWindows=state.fastWindows=0;
+    }
+  }else state.slowWindows=state.fastWindows=0;
+  const step=state.detailStep||0;
+  state.detailRange=Math.min(profile?.propDrawDist||streamRadius,[Infinity,61,44][step]);
+  state.trafficRange=Math.min(profile?.trfDrawDist||streamRadius,[Infinity,75,58][step]);
+  const pixelRatio=Math.min(devicePixelRatio||1,maxPixelRatio)*[1,.88,.76][step];
   if(state.renderer&&Math.abs(state.renderer.getPixelRatio()-pixelRatio)>.01){
     state.renderer.setPixelRatio(pixelRatio);
     resize();
@@ -2667,17 +2692,20 @@ function updateLighting(frame,now){
     lamp.flicker=computeStreetLampFlicker(lamp.wear,lamp.phase,now*.001);
     lamp.bulb.material.emissiveIntensity=lightsOn*3.8*lamp.flicker;
     lamp.halo.material.opacity=lightsOn*1.15*lamp.flicker;
+    lamp.halo.visible=lamp.halo.material.opacity>.005;
   }
   buildingWindowLitMaterial.emissiveIntensity=lightsOn*2.2;
   ledDiffuserMaterial.emissiveIntensity=frame.roomPowered?1.7:.04;
   vehicleHeadlampMaterial.opacity=atmo.night*.92;
   vehicleTaillampMaterial.opacity=atmo.night*.72;
+  vehicleHeadlampMaterial.visible=vehicleTaillampMaterial.visible=atmo.night>.005;
   for(const mat of Object.values(trafficSignalMaterials))
     mat.emissiveIntensity=atmo.blackout?.22:1+atmo.night*.55;
 
   setRgb(state.scene.fog.color,atmo.horizonColor);
-  state.scene.fog.near=atmo.insideRoom?atmo.fogNear:Math.max(65,atmo.fogNear);
-  state.scene.fog.far=atmo.insideRoom?atmo.fogFar:Math.min(atmo.fogFar,142+atmo.daylight*13);
+  const fogLimit=state.top?Infinity:state.trafficRange+14;
+  state.scene.fog.far=atmo.insideRoom?atmo.fogFar:Math.min(atmo.fogFar,142+atmo.daylight*13,fogLimit);
+  state.scene.fog.near=atmo.insideRoom?atmo.fogNear:Math.min(Math.max(65,atmo.fogNear),state.scene.fog.far*.52);
   state.renderer.setClearColor(state.scene.fog.color);
 
   if(state.skyDome){
@@ -2738,7 +2766,7 @@ function updateLocalLights(frame,atmo,now){
       color:atmo.blackout?'#94a3b8':'#ffdfad',
       intensity:atmo.blackout?.55:2.1,distance:13,dayFactor:1});
   }
-  for(const lamp of state.streetLamps)
+  if(lightsOn>=.02)for(const lamp of state.streetLamps)
     addSource({...lamp,intensity:lamp.intensity*lamp.flicker,dayFactor:0});
   for(const light of state.uboxLights)addSource({...light,dayFactor:.35});
   for(const light of state.parkLights)
@@ -2751,7 +2779,7 @@ function updateLocalLights(frame,atmo,now){
         intensity:1.9,distance:7.5,dayFactor:.28});
     }
   }
-  for(const window of state.buildingWindowSources)
+  if(lightsOn>=.02)for(const window of state.buildingWindowSources)
     addSource({...window,intensity:2.2,distance:10,dayFactor:0});
   if(atmo.night>.08){
     for(const vehicle of frame.vehicles){
@@ -3378,22 +3406,10 @@ function animate(now){
   if(state.spatialInspector?.update(now))return;
   const performanceLab=window.ISLA_PERFORMANCE;
   refreshRenderProfile(now);
-  if(now-state.lastRender<state.renderInterval){
-    const showCharacters=!performanceLab||performanceLab.isEnabled('characters');
-    if(showCharacters&&now-state.lastCharacterUpdate>=CHARACTER_VISUAL_INTERVAL){
-      const visualFrame=performanceLab
-        ?performanceLab.measure('pilot.frame-state',()=>source.frame()):source.frame();
-      const visualDelta=state.lastCharacterUpdate
-        ?Math.min(.1,(now-state.lastCharacterUpdate)/1000):0;
-      updateCharacters(visualFrame,now,state.lastDaylight,visualDelta);
-      updateAnimals(visualFrame,now,state.lastDaylight);
-      updateSpeechCards(visualFrame);
-      state.lastCharacterUpdate=now;
-    }else if(!showCharacters){
-      hidePilotCharacters();
-    }
-    return;
-  }
+  // RAF timestamps round to tenths of a millisecond. Keep the deadline across
+  // refreshes so 16.6 ms is not mistaken for a frame that should be skipped.
+  if(now+.5<state.nextRender)return;
+  state.nextRender=(now-(state.nextRender||0)>=state.renderInterval?now:state.nextRender||now)+state.renderInterval;
   const delta=state.lastRender?Math.min(.1,(now-state.lastRender)/1000):0;
   state.lastRender=now;
   const frame=performanceLab
@@ -3481,6 +3497,7 @@ function animate(now){
     const timer=performanceLab&&performanceLab.beginGpuTimer(state.renderer.getContext(),'three-render');
     if(performanceLab)performanceLab.measure('pilot.render.cpu',()=>state.renderer.render(state.scene,state.camera));
     else state.renderer.render(state.scene,state.camera);
+    state.drawnFrames=(state.drawnFrames||0)+1;
     if(performanceLab){performanceLab.endGpuTimer(timer);performanceLab.recordFrame('three')}
   }
   function hidePilotCharacters(){

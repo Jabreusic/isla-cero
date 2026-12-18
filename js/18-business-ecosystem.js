@@ -535,7 +535,7 @@ const BIZ_ECO={
   // Verifica si el establecimiento cumple con todo su equipamiento obligatorio
   canOperate(biz){
     if(biz.status!=='open')return{ok:false,missing:[],reason:'Establecimiento cerrado.'};
-    if(biz.tempClosedUntil===S.d)return{ok:false,missing:[],reason:'El comerciante está enfermo y no hay sustituto.'};
+    if(biz.tempClosedUntil>=S.d)return{ok:false,missing:[],reason:'Servicio suspendido temporalmente.'};
     const cat=BIZ_CATALOG[biz.type];
     const missing=cat.reqEquip.filter(id=>!biz.equipment[id]);
     if(missing.length){
@@ -1088,7 +1088,7 @@ const BIZ_ECO={
     const e=this.ensure();
     Object.values(e.labor||{}).filter(r=>r.status==='unemployed'&&S.d>r.unemployedSince
       &&(!targetName||r.name===targetName)).forEach(rec=>{
-      const openings=Object.values(e.businesses).filter(b=>!b.ambientOnly&&b.owner!=='Jugador'&&b.status==='open'&&b.employees.length<2&&b.cash>80&&
+      const openings=Object.values(e.businesses).filter(b=>!b.ambientOnly&&b.owner!=='Jugador'&&b.status==='open'&&b.employees.length<2&&b.cash>80&&!(b.tempClosedUntil>=S.d)&&
         !b.employees.some(em=>em.name===rec.name)&&
         !(S.crim?.npcRecords?.[rec.name]?.offenses?.length&&['farmacia','centro_tech','oficina_adm'].includes(b.type)));
       const worker=this.allRealNpcs().find(n=>n.n===rec.name);
@@ -1098,7 +1098,7 @@ const BIZ_ECO={
         const score=biz=>{
           const role=BIZ_CATALOG[biz.type]?.rolesNeeded?.[0];
           const wage=BIZ_EMP_ROLES[role]?.wage||0;
-          return wage-(biz.dist===homeDistrict?0:Math.round(wage*.18))+
+          return Math.min(30,biz.cash/15)+wage-(biz.dist===homeDistrict?0:Math.round(wage*.18))+
             (rec.qualified&&['tecnico','administrador','encargado'].includes(role)?4:0);
         };
         return score(b)-score(a);
@@ -1114,6 +1114,15 @@ const BIZ_ECO={
       if(!proposal.ok)return;
       const accepted=this.acceptContract(proposal.contract.id,rec.name);
       if(!accepted.ok){this.rejectContract(proposal.contract.id,rec.name,accepted.msg);return}
+      const placeholder=opening.employees.findIndex(em=>em.role===role&&em.name?.startsWith('Personal '));
+      if(worker&&placeholder>=0){
+        const [removed]=opening.employees.splice(placeholder,1);
+        const previous=this.laborRecord(removed.name);
+        if(previous.businessId===opening.id){
+          previous.status='inactive';
+          previous.businessId='';
+        }
+      }
       opening.employees.push({name:rec.name,role,wage,exp:rec.experience,productivity:1+rec.experience/300,morale:70,absentToday:0});
       rec.status='employed';rec.businessId=opening.id;
       this.syncNpcWork(rec.name,opening);
@@ -1125,7 +1134,7 @@ const BIZ_ECO={
   },
 
   tradeBetweenBusinesses(){
-    const e=this.ensure(),open=Object.values(e.businesses).filter(b=>!b.ambientOnly&&b.status==='open');
+    const e=this.ensure(),open=Object.values(e.businesses).filter(b=>!b.ambientOnly&&b.status==='open'&&!(b.tempClosedUntil>=S.d));
     open.filter(b=>b.owner!=='Jugador'&&b.invStored+b.invDisplayed<8&&b.cash>=25).forEach(buyer=>{
       const seller=open.find(b=>b!==buyer&&b.type===buyer.type&&b.invStored>=16&&b.owner!=='Jugador');
       if(!seller)return;
@@ -1144,7 +1153,7 @@ const BIZ_ECO={
     const day=S.d||1;
     Object.values(e.businesses).filter(bz=>!bz.ambientOnly&&bz.status==='open'&&bz.owner!=='Jugador').forEach(bz=>{
       const cat=BIZ_CATALOG[bz.type],supplier=e.suppliers[cat?.supplier];
-      if(!cat||!supplier||!supplier.active||bz.pendingOrders?.length)return;
+      if(bz.tempClosedUntil>=S.d||!cat||!supplier||!supplier.active||bz.pendingOrders?.length)return;
       const stock=(bz.invStored||0)+(bz.invDisplayed||0);
       if(stock>=12)return;
       const qty=Math.max(5,Math.min(bz.autoOrderLimit||18,18-stock));
@@ -1185,7 +1194,9 @@ const BIZ_ECO={
     if(previous)previous.employees=previous.employees.filter(em=>em.name!==candidate.name);
     const id=`nb_${S.d}_${Object.keys(e.businesses).length}`;
     const newBiz=this.createBusinessRecord(id,type,`${cat.n} de ${candidate.name}`,candidate.name,previous?.dist||'barrio',true);
-    newBiz.cash=Math.max(100,candidate.savings);
+    newBiz.cash=candidate.savings;
+    newBiz.initialCapital=newBiz.cash;
+    candidate.savings=0;
     e.businesses[id]=newBiz;
     candidate.status='owner';candidate.businessId=id;
     this.syncNpcWork(candidate.name,newBiz);
@@ -1386,7 +1397,7 @@ const BIZ_ECO={
       const cat=BIZ_CATALOG[bz.type];
       if(!cat)return false;
       if(needKey==='auto_serv'&&bz.type!=='taller_mec')return false;
-      if(needKey==='auto_serv'&&bz.invStored+bz.invDisplayed<1)return false;
+      if(bz.invStored+bz.invDisplayed<1)return false;
       if(needKey==='agua'||needKey==='bebidas')return cat.needsServed.includes('bebidas')&&(bz.waterStock||0)>0;
       return cat.needsServed.includes(needKey);
     });
@@ -1422,6 +1433,7 @@ const BIZ_ECO={
   // Procesa una compra real de un NPC en un negocio elegido
   executeNpcPurchase(npcName,needKey,chosen){
     const {bz,price}=chosen;
+    if(bz.tempClosedUntil>=S.d)return{ok:false,reason:'suspendido'};
     if(needKey==='auto_serv'&&bz.type==='taller_mec'){
       const vehicles=typeof VEH_WORLD!=='undefined'?Object.values(VEH_WORLD.ensure().units).filter(unit=>unit.owner===npcName):[];
       const vehicle=vehicles.find(unit=>this.vehicleNeedsRepair(unit));
@@ -1561,7 +1573,7 @@ const BIZ_ECO={
       bz._daySalaries=0;
       bz._potentialDemand=0;
       bz.queue=bz.queue.filter(entry=>S.d-entry.sinceD<=2);
-      if(bz.status!=='open')return;
+      if(bz.status!=='open'||bz.tempClosedUntil>=S.d)return;
       if(bz.owner!=='Jugador'&&typeof INFRA!=='undefined'&&INFRA._inited){
         const sup=e.suppliers[BIZ_CATALOG[bz.type].supplier];
         if(sup){
@@ -1700,7 +1712,8 @@ const BIZ_ECO={
         const critical=essential&&(npc.L?.h<25||npc.L?.thirst<25);
         const housingDue=npc.settlement?.home?10+
           Math.min(5,typeof LIFE!=='undefined'?(LIFE.economicRecord(npc.n).householdArrears||0):0):0;
-        const spendable=critical?nd.budget:Math.max(0,nd.budget-housingDue);
+        // Cuatro días de impago provocan el desalojo. El hambre y la sed críticas tienen prioridad.
+        const spendable=critical?nd.budget:Math.max(0,nd.budget-4*housingDue);
         const chosen=this.chooseBusinessForNeed(npc.n,nk,nd.dist,spendable);
         if(!chosen){if(nk==='agua')nd.waterShortageDays=(nd.waterShortageDays||0)+1;return}
         chosen.bz._potentialDemand=(chosen.bz._potentialDemand||0)+1;
@@ -1723,7 +1736,8 @@ const BIZ_ECO={
           }
           nd[nk]=Math.max(0,nd[nk]-55);
           nd.budget=Math.max(0,nd.budget-res.price);
-          if(npc.L&&Number.isFinite(npc.L.m))npc.L.m=Math.max(0,npc.L.m-res.price);
+          // Repairs settle directly in executeNpcPurchase.
+          if(res.service!=='repair'&&npc.L&&Number.isFinite(npc.L.m))npc.L.m=Math.max(0,npc.L.m-res.price);
           if(nk==='agua'){
             nd.waterShortageDays=0;
             if(npc.L)npc.L.thirst=Math.min(100,(npc.L.thirst||0)+35);
@@ -1742,7 +1756,6 @@ const BIZ_ECO={
     allBiz.forEach(bz=>{
       if(bz.status!=='open')return;
       if((bz.tempClosedUntil||0)>=S.d){
-        bz.consecutiveLossDays=0;
         bz._dayRev=0;
         bz._dayExp=0;
         bz._dayPurchases=0;
@@ -1807,7 +1820,7 @@ const BIZ_ECO={
       if(net<0)bz.consecutiveLossDays++;
       else bz.consecutiveLossDays=0;
 
-      if(S._economicLab?.disableSuspension!==true&&bz.owner!=='Jugador'&&net<0&&bz._servedToday===0&&bz.consecutiveLossDays>=2&&(bz.tempClosedUntil||0)<S.d){
+      if(S._economicLab?.disableSuspension!==true&&bz.owner!=='Jugador'&&bz.cash>=0&&net<0&&bz._servedToday===0&&bz.consecutiveLossDays>=2&&(bz.tempClosedUntil||0)<S.d){
         bz.tempClosedUntil=S.d+3;
         bz.autoOrderLimit=Math.min(bz.autoOrderLimit||18,8);
         e.history.unshift(`Día ${S.d}: ${bz.name} suspendió operaciones tres días por cero ventas, redujo pedidos futuros y conservó activos y obligaciones.`);

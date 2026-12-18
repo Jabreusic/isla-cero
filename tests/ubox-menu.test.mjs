@@ -83,7 +83,7 @@ test('el modelo UBOX incluye tubo y cabezal físico de acometida',()=>{
 
 test('el tendido principal permanece independiente y las acometidas salen de postes',()=>{
   const source=readFileSync(new URL('../js/59-pilot-3d-source.js',import.meta.url),'utf8');
-  assert.match(source,/electricalServiceDrops\(\)/);
+  assert.match(source,/electricalServiceDrops\(electrical\)/);
   assert.match(source,/poleIndex:candidate\.index/);
   assert.match(source,/ubox:\{x:box\.x,y:2\.82,z:box\.z\}/);
   assert.match(source,/capacity:6/);

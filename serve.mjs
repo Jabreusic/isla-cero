@@ -67,9 +67,10 @@ function validateModelData(data) {
   const keys = Object.keys(data.models);
   if (keys.length > 500) return 'Demasiados modelos.';
   for (const key of keys) {
-    if (!/^(vehicle|building|furniture|prop|landmark):[a-z0-9_-]{1,48}$/i.test(key)) return `Clave de modelo inválida: ${key}`;
+    if (!/^(vehicle|building|furniture|prop|landmark|sanitation):[a-z0-9_-]{1,48}$/i.test(key)) return `Clave de modelo inválida: ${key}`;
     const model = data.models[key];
-    if (!isRecord(model) || !hasOnlyKeys(model, ['bounds', 'parts', 'colliders', 'hoverHeight'])
+    if (!isRecord(model) || !hasOnlyKeys(model, ['bounds', 'parts', 'colliders', 'hoverHeight', 'pilotOnly', 'keepProportions'])
+      || ['pilotOnly', 'keepProportions'].some(k => model[k] !== undefined && typeof model[k] !== 'boolean')
       || !validVector(model.bounds, true) || !Array.isArray(model.parts) || !Array.isArray(model.colliders)
       || (model.hoverHeight !== undefined && (!Number.isFinite(model.hoverHeight) || model.hoverHeight < 0 || model.hoverHeight > 2))
       || model.parts.length < 1 || model.parts.length > 128 || model.colliders.length < 1 || model.colliders.length > 64) {
@@ -78,8 +79,9 @@ function validateModelData(data) {
     for (const [kind, shapes] of [['parts', model.parts], ['colliders', model.colliders]]) {
       for (const shape of shapes) {
         if (!isRecord(shape) || !hasOnlyKeys(shape, kind === 'parts'
-          ? ['id', 'name', 'position', 'size', 'faces', 'layer', 'shape', 'slope', 'segments', 'tiltX']
+          ? ['id', 'name', 'position', 'size', 'faces', 'layer', 'shape', 'slope', 'segments', 'tiltX', 'groundFloor']
           : ['id', 'name', 'position', 'size'])
+          || (shape.groundFloor !== undefined && typeof shape.groundFloor !== 'boolean')
           || typeof shape.id !== 'string' || !/^[a-z0-9_-]{1,64}$/i.test(shape.id)
           || typeof shape.name !== 'string' || shape.name.length > 60
           || !validVector(shape.position, false) || !validVector(shape.size, true)

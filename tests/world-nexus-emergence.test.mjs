@@ -150,6 +150,6 @@ test('relief events stabilize district metrics and cascade depth guard stops run
 
 test('WORLD_NEXUS is wired into index.html, main loop tick, and Sandbox inspector', () => {
   assert.match(indexHtml, /js\/63-world-nexus\.js/);
-  assert.match(mainSource, /WORLD_NEXUS\.tick\(dt\)/);
+  assert.match(mainSource, /WORLD_NEXUS\.tick\(sdt\)/);
   assert.match(caribSource, /WORLD_NEXUS\.openInspectorDlg\(\)/);
 });

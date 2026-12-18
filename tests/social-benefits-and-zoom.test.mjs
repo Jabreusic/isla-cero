@@ -55,7 +55,7 @@ test('deep conversation camera focuses directly on the spoken NPC and keeps them
 });
 
 test('driving HUD avoids overlapping right-turn button on touch devices and stays compact in phone landscape',()=>{
-  const coarseIdx=cssSrc.lastIndexOf('@media (pointer: coarse), (max-width: 760px){');
+  const coarseIdx=cssSrc.lastIndexOf('@media (pointer: coarse), (max-width: 760px){',cssSrc.indexOf('  #driveHud{'));
   assert.ok(coarseIdx>=0,'Expected coarse/mobile media query in styles.css');
   const coarseBlock=cssSrc.slice(coarseIdx,cssSrc.indexOf('\n}',coarseIdx)+2);
   assert.match(coarseBlock,/#driveHud\{[^}]*bottom:calc\(env\(safe-area-inset-bottom,0px\) \+ 128px\)/,'Mobile portrait #driveHud should sit above touch steering buttons');
@@ -64,7 +64,7 @@ test('driving HUD avoids overlapping right-turn button on touch devices and stay
   assert.ok(landIdx>=0,'Expected phone landscape media query in styles.css');
   const landBlock=cssSrc.slice(landIdx,cssSrc.indexOf('\n}',landIdx)+2);
   assert.match(landBlock,/#driveHud\{[^}]*flex-direction:row/,'Phone landscape #driveHud should collapse into a compact single-row strip');
-  assert.match(landBlock,/#driveHud\{[^}]*calc\(100vw - 268px\)/,'Phone landscape #driveHud should reserve horizontal clearance for #cL/#cR and #cB/#cA');
+  assert.match(landBlock,/#driveHud\{[^}]*calc\(100vw - var\(--sal\) - var\(--sar\) - 268px\)/,'Phone landscape #driveHud should reserve horizontal clearance for #cL/#cR and #cB/#cA');
 });
 
 test('radial dial shortPieLabel preserves full action phrases without cutting words mid-phrase',()=>{

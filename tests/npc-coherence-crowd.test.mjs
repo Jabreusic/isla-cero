@@ -71,6 +71,7 @@ test('clerks on duty without substitute cover handle needs in-place and do not l
   // With an active substitute worker covering her counter, an errand is allowed
   const sub={n:'Ayudante',vis:true,x:-13,z:-10,L:{gl:{act:'work',workUntil:200,tx:{coverSeller:'Doña Rosa',counterX:-13,counterZ:-10}}}};
   AM.push(sub);
+  ctx.Math=Object.assign(Object.create(Math),{random:()=>0}); // Choose the available meal destination.
   ctx.clerkErrand(clerk);
   assert.ok(clerk.L.gl);
 });

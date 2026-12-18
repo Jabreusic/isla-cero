@@ -7,6 +7,23 @@ import {
   releaseCompiledMeshes
 } from '../js/60-pilot-3d-model-compiler.mjs';
 
+test('keeps all six sides of single-material boxes and allows independent facade fading',()=>{
+  const root=new THREE.Group();
+  const geometry=new THREE.BoxGeometry();
+  const material=new THREE.MeshPhongMaterial();
+  for(const side of ['west','west','east','roof']){
+    const mesh=new THREE.Mesh(geometry,material);
+    if(side==='roof')mesh.userData.exteriorRoof=true;
+    else mesh.userData.exteriorShellSide=side;
+    root.add(mesh);
+  }
+  assert.equal(compileStaticMeshes(root,()=>false,true).batchCount,3);
+  assert.deepEqual(root.children.map(m=>m.userData.exteriorShellSide||'roof'),['west','east','roof']);
+  assert.deepEqual(root.children.map(m=>m.geometry.attributes.position.count),[72,36,36]);
+  assert.equal(root.children[2].userData.exteriorRoof,true);
+  releaseCompiledMeshes(root);
+});
+
 function makeRoot(x, geometry, materials) {
   const root = new THREE.Group();
   root.position.x = x;
@@ -44,12 +61,13 @@ test('compiles colored static model parts, reuses cached geometry, and keeps spe
   assert.equal(first.transparent.parent, first.root);
   assert.equal(first.preserved.parent, first.root);
 
+  const hitsBefore = getModelCompilerStats().cacheHits;
   const second = makeRoot(80, geometry, materials);
   const secondResult = compileStaticMeshes(second.root, mesh => mesh.userData.keepSeparate);
   const compiledSecond = second.root.children.find(child => child.userData.modelCompilerCacheKey);
   assert.equal(secondResult.batchCount, 1);
   assert.equal(compiledSecond.geometry, compiledFirst.geometry);
-  assert.equal(getModelCompilerStats().cacheHits, 1);
+  assert.equal(getModelCompilerStats().cacheHits, hitsBefore+1);
 
   releaseCompiledMeshes(first.root);
   releaseCompiledMeshes(second.root);
