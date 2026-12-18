@@ -161,6 +161,30 @@ test('cine y edificios públicos mantienen accesos de altura humana', () => {
   }
 });
 
+test('las fachadas dominicanas se proyectan en ambos ejes y respetan los rótulos',()=>{
+  const resolve=scope.window.resolveBuildingModelKey;
+  const lot={sty:'barrio',x:7,z:12,w:4,d:4,h:3};
+  const variants=new Set();
+  for(let x=1;x<=40;x++){
+    const key=resolve({...lot,x});
+    assert.equal(key,resolve({...lot,x}));
+    variants.add(key);
+  }
+  assert.equal(variants.size,6);
+  assert.equal(resolve({...lot,sg:'Pica pollo'}),'DOM-020');
+  assert.equal(resolve({...lot,sg:'Yuca y ñame'}),'DOM-029');
+  assert.equal(resolve({...lot,n:'Drink La Esquina Caliente',int:{id:'drink_sur'}}),'DOM-031');
+  for(const {code} of scope.window.ISLA_DOM_CATALOG){
+    const key='building:'+code;
+    const model=scope.window.ISLA_MODEL_DATA.models[key];
+    for(const ax of ['x','z'])for(const dir of [-1,1]){
+      drawn.length=0;
+      assert.ok(scope.window.ISLA_MODEL_RENDER(key,{x:0,z:0},model.bounds,{ax,dir},'#f4a261'),code);
+      assert.ok(drawn.length>0,code);
+    }
+  }
+});
+
 test('las alturas de edificios de varios pisos conservan su huella', () => {
   const world = fs.readFileSync(path.join(root, 'js/02-world.js'), 'utf8');
   const start = world.indexOf('const LANDMARK_HEIGHT=');

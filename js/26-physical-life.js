@@ -1484,6 +1484,7 @@ const PHYS={
     document.querySelectorAll('#dv [data-dec-tab]').forEach(btn=>btn.addEventListener('click',()=>this.openHomeDesignDlg(pid,btn.dataset.decTab)));
     document.querySelectorAll('#dv [data-dec-place]').forEach(btn=>btn.addEventListener('click',()=>{
       const it=owned[Number(btn.dataset.decPlace)];if(!it)return;
+      if(typeof INTERIOR_EDITOR!=='undefined')return INTERIOR_EDITOR.open(pid,it);
       this.startDecorPlace(pid,it.id,it.n,it.c,it.k,it.w,it.d,it.h,{storageIdx:it.storageIdx,fromInv:it.fromInv});
     }));
     document.querySelectorAll('#dv [data-dec-theme]').forEach(btn=>btn.addEventListener('click',()=>{
@@ -1493,6 +1494,7 @@ const PHYS={
     document.querySelectorAll('#dv [data-dec-quick]').forEach(btn=>btn.addEventListener('click',()=>{
       const it=quickCatalog[Number(btn.dataset.decQuick)];if(!it)return;
       if(S.m<it.p){const msg=`Necesitas $${it.p} para comprar ${it.n}.`;toast(msg);this.openHomeDesignDlg(pid,'rapido',msg);return}
+      if(typeof INTERIOR_EDITOR!=='undefined')return INTERIOR_EDITOR.open(pid,{...it,price:it.p});
       S.m-=it.p;this.startDecorPlace(pid,it.id,it.n,it.c,it.k,it.w,it.d,it.h);
     }));
     const hs=document.querySelector('#dv [data-dec-homeshop]');

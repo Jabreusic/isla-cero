@@ -2441,6 +2441,10 @@ function resolveBuildingModelKey(b){
     cine_centro:'cinema'
   }[id];
   if(landmark)return landmark;
+  if(typeof window!=='undefined' && window.ISLA_DOM_CATALOG){
+    const model=dominicanFacade(b,n);
+    if(model)return model;
+  }
   if(/torre consorcio/i.test(n))return 'corporate-tower';
   if(/residencial|torres del sur/i.test(n))return 'residential-tower';
   if(/hotel/i.test(n))return 'hotel';
@@ -2457,6 +2461,37 @@ function resolveBuildingModelKey(b){
   if(b.f2||b.h>=5.2||/torres|pensi[oó]n|casa de cuartos/i.test(n))return 'barrio-2f';
   if(b.int)return 'barrio-shop';
   return 'barrio';
+}
+function dominicanFacade(b,n){
+  const label=b.sg||n;
+  if(label){
+    if(/pica\s*pollo/i.test(label))return 'DOM-020';
+    if(/peluquería|salón de belleza/i.test(label))return 'DOM-023';
+    if(/gomera/i.test(label))return 'DOM-025';
+    if(/chimi/i.test(label))return 'DOM-028';
+    if(/ventorrillo|yuca y ñame|mercado costa fresca/i.test(label))return 'DOM-029';
+    if(/repuestos?/i.test(label))return 'DOM-030';
+    if(/\bdrink\b/i.test(label))return 'DOM-031';
+    if(/comedor/i.test(label))return 'DOM-032';
+    if(/(?:plaza|galería) comercial/i.test(label))return 'DOM-033';
+    if(/lavadero/i.test(label))return 'DOM-034';
+    if(/iglesia/i.test(label))return 'DOM-036';
+    if(/hospital/i.test(label))return 'DOM-038';
+    if(/colmado|mini market/i.test(label))return 'DOM-019';
+  }
+  // Solo las parcelas procedurales usan la variación por coordenadas.
+  if(n||b.int||b.bg||b.category||!Number.isFinite(b.x)||!Number.isFinite(b.z))return;
+  const hash=Math.imul(Math.round(b.x*100),73856093)^Math.imul(Math.round(b.z*100),19349663);
+  const seed=(hash^(hash>>>16))>>>0;
+  if(b.sty==='ciudad'){
+    if(b.h>=10)return ['DOM-014','DOM-017','ciudad'][seed%3];
+    return ['DOM-011','DOM-013','DOM-015','DOM-018','ciudad'][seed%5];
+  }
+  if(b.sty!=='barrio')return;
+  if(b.f2||b.h>=5.2)return ['DOM-004','DOM-006','DOM-007','DOM-012','DOM-016'][seed%5];
+  if(b.sg && !/se vende|se alquila/i.test(b.sg))return 'DOM-008';
+  if(b.w<3.5)return 'DOM-005';
+  return ['DOM-001','DOM-002','DOM-003','DOM-008','DOM-009','DOM-010'][seed%6];
 }
 function hasBuildingModel(b){
   const data=typeof window!=='undefined'&&window.ISLA_MODEL_DATA&&window.ISLA_MODEL_DATA.models;

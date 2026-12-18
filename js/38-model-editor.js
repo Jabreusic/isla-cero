@@ -342,6 +342,7 @@
 
   function refreshModelOptions() {
     const values = Array.from(new Set(catalog[family.value] || []));
+    if(family.value==='building')values.push(...(window.ISLA_DOM_CATALOG||[]).map(item=>item.code));
     for (const key of Object.keys(data.models || {})) {
       const prefix = `${family.value}:`;
       if (key.startsWith(prefix)) values.push(key.slice(prefix.length));

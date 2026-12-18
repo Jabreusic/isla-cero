@@ -1,5 +1,6 @@
 // Modelos 3D arquitectónicos para edificios, casas y locales (+Z mira a la calle/jugador).
 (function (models) {
+  const saved=new Set(Object.keys(models));
   const faces = (front, side = front, top = side, back = side) => ({
     front, back, left: side, right: side, top, bottom: '#1e293b'
   });
@@ -452,4 +453,258 @@
     part('food-tray',.85,1.19,.77,.85,.1,.58,'#f59e0b','#b45309','#fbbf24',{layer:3}),
     part('gas-bottle',1.05,.48,-.42,.52,.82,.52,'#ef4444','#991b1b','#f87171',{shape:'cylinder',segments:10,layer:2})
   ]);
+  // Catálogo dominicano. Las variantes comparten las piezas sin modificar la base.
+  const iron='#20343d', ivory='#fff4d6', zinc='#93acb3', jade='#087f73', coral='#ed5743';
+  const round={shape:'cylinder',segments:10};
+  function facade(base, build) {
+    const source=models['building:'+base];
+    let parts=source.parts.slice();
+    function put(id,x,y,z,w,h,d,color,extra){
+      parts.push(part(id+'-'+parts.length,x,y,z,w,h,d,color,color,color,{layer:6,...extra}));
+    }
+    function omit(pattern){parts=parts.filter(p=>!pattern.test(p.id))}
+    function paint(pattern,color){
+      parts=parts.map(p=>pattern.test(p.id)?{...p,faces:faces(color)}:p);
+    }
+    function tank(x,y,color=iron){
+      put('roof-tinaco',x,y+.46,-1,1.04,.92,1.04,color,round);
+      for(const dy of [.14,.75])put('roof-ring',x,y+dy,-1,1.09,.06,1.09,'#425662',round);
+      put('roof-lid',x,y+.96,-1,.68,.1,.68,iron,round);
+    }
+    function meter(z){
+      put('acometida',-3.6,2.66,z,.058,2.3,.07,iron);
+      put('ubox',-3.6,1.46,z,.39,.52,.18,'#9cabb1');
+      put('contador',-3.6,1.52,z+.1,.24,.21,.05,iron);
+    }
+    function plant(x,z){
+      put('cubeta',x,.47,z,.44,.45,.44,ivory,round);
+      for(const i of [-1,0,1])put('hoja',x+i*.13,.82,z,.16,i?.39:.68,.18,i?'#39965a':'#176c4b');
+    }
+    function laundry(){
+      put('tendedero',1.95,4.34,3.56,3.75,.036,.04,iron);
+      for(const [i,c] of [jade,ivory,coral,'#ffce49'].entries())
+        put('ropa',.74+i*.76,4.05,3.56,.57,i%2?.56:.72,.055,c);
+    }
+    function ribs(y,w,d){
+      for(let i=-4;i<=4;i++)put('roof-zinc',i*w/10,y,0,.055,.055,d,'#cadcdd');
+    }
+    function rebars(y){
+      for(const x of [-3.5,3.5])for(const z of [-2.5,2.5])
+        for(const dx of [-.08,.08])put('roof-varilla',x+dx,y+.44,z,.045,.92,.045,'#844e35');
+    }
+    function speaker(x){
+      put('bocina',x,1.01,3.34,.81,1.52,.55,'#161c26');
+      for(const y of [.72,1.33]){
+        put('woofer',x,y,3.63,.49,.49,.06,'#536071');
+        put('cono',x,y,3.68,.31,.31,.05,'#0c141c');
+      }
+    }
+    function tires(x){
+      for(let i=0;i<4;i++)put('goma',x,.41+i*.29,3.38,.88,.26,.88,iron,round);
+      put('aro',x,1.42,3.38,.45,.04,.45,'#768993',round);
+    }
+    function awning(color){
+      paint(/^store-awning|^awning-trim/,color);
+      put('franja',0,3.18,3.07,7.72,.49,.14,color);
+      put('filete',0,2.96,3.15,7.72,.065,.06,ivory);
+    }
+    function counter(){
+      put('mostrador',-2.48,1,3.35,2.38,.17,.74,ivory);
+      put('zocalo',-2.48,.61,3.23,2.18,.65,.43,coral);
+    }
+    function floors(count,glass=false){
+      omit(/^(?!walls$|plinth$|door-1f$|win-1f|iron-|louver-)/);
+      const height=count*2.8;
+      parts=parts.map(p=>p.id==='walls'?{...p,position:{x:0,y:height/2+.14,z:0},size:{x:7.9,y:height-.28,z:5.9}}:p);
+      put('roof-losa',0,height,0,8.28,.21,6.26,ivory);
+      for(let i=1;i<count;i++){
+        const y=i*2.8;
+        for(const x of [-2.16,2.16]){
+          put('ventanal',x,y+1.24,3,2.54,2.1,.12,'#24495b');
+          put('montante',x,y+1.24,3.09,.085,2.1,.07,ivory);
+          put('balcon',x,y,3.34,3.32,.18,.91,ivory);
+          put('antepecho',x,y+.49,3.75,3.25,.84,.08,glass?'#65c6d4':'@body-light');
+          put('pasamanos',x,y+.94,3.75,3.32,.07,.11,iron);
+          put('lateral',Math.sign(x)*3.99,y+1.32,0,.11,1.39,2,'#325771');
+        }
+      }
+      return height;
+    }
+    const height=build({put,omit,paint,tank,meter,plant,laundry,ribs,rebars,speaker,tires,awning,counter,floors});
+    if(!height)return {...source,parts};
+    return {...source,parts,bounds:{...source.bounds,y:height},colliders:source.colliders.map(c=>({
+      ...c,position:{...c.position,y:height/2},size:{...c.size,y:height}
+    }))};
+  }
+  const catalog=[];
+  function dom(name,base,build=()=>{}){
+    const code='DOM-'+String(catalog.length+1).padStart(3,'0');
+    catalog.push({code,name});
+    const key='building:'+code;
+    if(models[key])return;
+    // Las recetas se reconstruyen al cargar. Solo se serializan al editarlas.
+    const generated=facade(base,build);
+    Object.defineProperty(models,key,{
+      configurable:true,
+      get(){return generated},
+      set(value){Object.defineProperty(models,key,{value,writable:true,enumerable:true,configurable:true})}
+    });
+  }
+  dom('Madera y zinc','barrio',({omit,paint,put,ribs})=>{
+    omit(/roof-ridge|tinaco/);paint(/^roof-base/,zinc);
+    ribs(3.47,8,6.3);
+    for(let i=0;i<8;i++)put('tabla',0,.48+i*.33,0,8.015,.046,6.012,'@body-dark');
+    for(const x of [-3.89,3.89])put('esquinero',x,1.71,3.03,.16,2.87,.09,ivory);
+  });
+  dom('Block visto','barrio',({omit,paint,put,rebars})=>{
+    omit(/roof-ridge|tinaco|door-awning/);paint(/^walls$|^roof-base|cornice/,'#a39d90');
+    for(let i=0;i<6;i++)put('junta',0,.57+i*.45,0,8.025,.034,6.02,'#827f77');
+    rebars(3.46);
+  });
+  dom('Galería con verja','home',({plant,meter})=>{plant(2.98,3.36);meter(2.34)});
+  dom('Escalera exterior','barrio-2f',({put,omit,tank})=>{
+    omit(/roof-hip/);tank(-2,5.27);
+    for(let i=0;i<11;i++){
+      const h=(i+1)*.258;
+      put('peldano',4.32,h/2,.49+i*.27,.76,h,.27,'#b8b7ac');
+    }
+    put('descanso',3.99,2.8,3.32,1.42,.14,.81,ivory);
+  });
+  dom('Casa estrecha','barrio',({omit,meter,paint})=>{
+    omit(/door-awning|roof-ridge/);meter(3.09);paint(/roof-base/,ivory);
+  });
+  dom('Marquesina y balcón','barrio-2f',({put})=>{
+    put('porton',-2.55,1.38,3.21,2.78,2.22,.13,iron);
+    for(let i=0;i<7;i++)put('lama',-2.55,.49+i*.29,3.3,2.67,.2,.07,zinc);
+    put('marquesina',-2.55,2.62,3.42,3,.16,1.14,ivory);
+  });
+  dom('Segundo nivel en obra','barrio-2f',({omit,put,rebars})=>{
+    omit(/roof-|win-2f|door-2f|side-win|rail-|balcony-rail|^walls$/);
+    put('base-block',0,1.48,0,7.9,2.48,5.9,'@body');
+    put('roof-losa',0,2.73,0,8,.2,6,'#aaa697');
+    for(const x of [-3.5,3.5])for(const z of [-2.5,2.5])put('roof-pilar',x,3.84,z,.3,2.18,.3,'#958e80');
+    put('roof-block',0,3.41,-2.5,7,1.2,.24,'#aaa697');rebars(4.93);
+  });
+  dom('Casa con ventanilla','barrio',({put})=>{
+    put('toldo',2.42,2.35,3.37,2.44,.17,.91,jade);
+    put('repisa',2.42,1.08,3.27,2.29,.13,.65,ivory);
+  });
+  dom('Anexo de zinc','DOM-001',({put})=>{
+    put('anexo',-2.43,2.55,3.5,3.21,.14,1.18,zinc);
+    for(const x of [-3.88,-1.1])put('puntal',x,1.34,3.91,.1,2.44,.1,'#865438');
+  });
+  dom('Piedra y cristal','barrio',({omit,paint,put})=>{
+    omit(/roof-ridge|louver|iron|tinaco|door-awning/);paint(/glass-front/,'#143747');paint(/roof-base/,ivory);
+    for(let i=0;i<7;i++)put('piedra',-3.49,.5+i*.4,3.08,.87,.38,.22,i%2?'#aa8267':'#c7a389');
+    put('visera',1,2.76,3.34,6.24,.21,.85,iron);
+  });
+  dom('Apartamentos de tres plantas','barrio-2f',({floors})=>floors(3));
+  dom('Pasillo compartido','barrio-2f',({laundry,meter})=>{laundry();meter(3.08)});
+  dom('Residencial con garita','DOM-011',({put})=>{
+    put('garita',3,1.27,3.58,1.66,2.52,1.23,ivory);
+    put('cristal',3,1.65,3.6,1.7,.87,1.25,iron);
+    put('alerito',3,2.62,3.58,1.93,.18,1.48,jade);
+  });
+  dom('Cuatro plantas con tinacos','barrio-2f',({floors,tank})=>{
+    const h=floors(4);tank(2,h+.1);tank(-2,h+.1,'#126ca6');return h;
+  });
+  dom('Local con apartamentos','DOM-011',({put})=>{
+    put('toldo',0,2.46,3.36,7.8,.19,.96,coral);
+    for(const x of [-2.49,2.49])put('vitrina',x,1.33,3.2,2.59,1.92,.09,'#367585');
+  });
+  dom('Pensión','guesthouse',({laundry})=>{laundry()});
+  dom('Torre de cristal','barrio-2f',({floors})=>floors(5,true));
+  dom('Apartamentos antiguos','DOM-011',({put})=>{
+    for(const y of [1.9,4.7,7.5]){
+      put('aire',0,y,3.23,1.07,.68,.49,'#d8d5bd');
+      put('rejilla',-.13,y,3.49,.63,.49,.04,'#69777b');
+      put('humedad',.26,y-.55,3.02,.32,.51,.05,'#897d62');
+    }
+  });
+  dom('Colmado de esquina','corner-store',({put,speaker,omit,paint})=>{
+    omit(/soda-case/);paint(/store-awning/,jade);speaker(-3.32);
+    put('nevera',3.17,1.22,3.38,1.04,1.94,.62,coral);
+    put('vitrina',3.17,1.12,3.71,.86,1.48,.06,'#175364');
+    for(let i=0;i<3;i++){
+      put('bandeja',3.17,.64+i*.38,3.76,.83,.046,.06,ivory);
+      put('caja',-2.21,.44+i*.38,3.34,.93,.35,.58,i%2?'#ffbc21':coral);
+      put('asa',-2.21,.49+i*.38,3.64,.41,.085,.03,iron);
+    }
+  });
+  dom('Pica pollo','barrio-shop',({awning,counter})=>{awning('#ffac13');counter()});
+  dom('Banca de lotería','lottery-booth',({meter})=>{meter(3.1)});
+  dom('Barbería','barbershop',({paint})=>{paint(/shop-glass/,'#5499a4')});
+  dom('Salón de belleza','barrio-shop',({awning,plant})=>{awning('#ed639b');plant(3.43,3.45)});
+  dom('Taller de mecánica','workshop',({tires,put,ribs,omit})=>{
+    omit(/roof-deck/);put('roof-zinc',0,3.68,0,10.2,.24,6.2,zinc);ribs(3.82,10,6.2);
+    tires(-3.96);
+    for(const x of [-2.65,1.86])put('elevador',x,1.55,3.19,.23,2.65,.32,coral);
+  });
+  dom('Gomera','workshop',({tires})=>{tires(-4.29);tires(-3.31)});
+  dom('Ferretería','hardware-store',({put})=>{
+    for(let i=0;i<5;i++)put('tubo',-3.44+i*.21,1.19,3.45,.19,1.9,.19,ivory,round);
+  });
+  dom('Farmacia','pharmacy',({paint})=>{paint(/store-awning/,'#119469')});
+  dom('Chimi','barrio-shop',({awning,counter,put})=>{
+    awning(iron);counter();put('led',0,2.5,3.89,7.6,.09,.06,'#ffca45');
+  });
+  dom('Ventorrillo','barrio-shop',({awning,put})=>{
+    awning(jade);
+    for(const [i,c] of ['#ffd14a',coral,'#7cb535','#fc9436'].entries()){
+      const x=[-3.1,-1.92,1.92,3.1][i];
+      put('huacal',x,.59,3.46,1.12,.65,.79,'#975630');
+      for(const j of [-1,0,1])put('fruta',x+j*.33,.99,3.52,.32,.29,.33,c,round);
+    }
+  });
+  dom('Repuestos de motores','barrio-shop',({tires,awning})=>{tires(-3.17);awning('#1651aa')});
+  dom('Drink','barrio-shop',({speaker,awning,put})=>{
+    awning('#341551');speaker(-3.26);speaker(3.26);
+    put('tarima',0,.13,3.48,7.9,.26,1.05,iron);
+    for(const y of [2.48,2.69])put('led',0,y,3.9,7.61,.073,.06,y<2.6?'#ff58c8':'#48efff');
+  });
+  dom('Comedor','barrio-shop',({put,awning})=>{
+    awning('#db5029');
+    for(const x of [-2.53,2.53]){
+      put('mesa',x,.93,3.58,1.34,.12,.9,ivory);
+      for(const dx of [-.52,.52])put('pata',x+dx,.54,3.58,.12,.77,.64,ivory);
+    }
+  });
+  dom('Plaza comercial','barrio-2f',({put,paint})=>{
+    paint(/win-|door-2f/,'#306579');
+    for(const x of [-2.56,0,2.56])put('toldo',x,2.43,3.45,2.5,.18,1.11,x?jade:ivory);
+  });
+  dom('Lavadero','workshop',({put})=>{
+    for(const x of [-3.69,4.29])put('deposito',x,1.21,3.37,.86,1.94,.86,'#1685bf',round);
+  });
+  dom('Escuela pública','school',({plant})=>{plant(3.87,3.83);plant(-3.87,3.83)});
+  dom('Iglesia','civic',({put})=>{
+    put('cruz',0,5.64,3.79,.25,2.21,.26,ivory);
+    put('travesano',0,6.08,3.79,1.52,.24,.27,ivory);
+  });
+  dom('Destacamento','police');
+  dom('Hospital municipal','clinic');
+  dom('Estación de combustible','fuel-station');
+  dom('Distribuidora eléctrica','utility-plant');
+  dom('Almacén industrial','puerto',({put})=>{
+    for(let i=0;i<6;i++)put('persiana',-1.4,.55+i*.48,3.54,3.72,.4,.08,zinc);
+  });
+  dom('Parada de guaguas','bus-stop',({put})=>{
+    put('cenefa',0,2.31,.87,3.15,.22,.08,jade);
+    put('ruta',-1.23,1.77,.66,.43,.64,.08,'#ffbc23');
+  });
+  window.ISLA_DOM_CATALOG=catalog;
+
+  // Mantener las claves de los hitos y las ampliaciones guardadas.
+  for(const [key,code] of Object.entries({
+    home:'003','barrio-2f':'012',guesthouse:'016','corner-store':'019',
+    'lottery-booth':'021',barbershop:'022',workshop:'024','hardware-store':'026',
+    pharmacy:'027',school:'035',puerto:'041','bus-stop':'042'
+  }))if(!saved.has('building:'+key))models['building:'+key]=models['building:DOM-'+code];
+  for(const key of ['home-patio','home-balcony','home-2f','home-2f-patio']){
+    if(saved.has('building:'+key))continue;
+    models['building:'+key]=facade(key,({plant,laundry})=>{
+      if(key.includes('2f'))laundry();
+      else plant(2.98,3.36);
+    });
+  }
 })(window.ISLA_MODEL_DATA.models);

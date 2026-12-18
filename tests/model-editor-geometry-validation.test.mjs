@@ -31,6 +31,22 @@ test('el editor acepta el catálogo completo con cilindros, pendientes y vidrio'
     'el catálogo debe caber en el límite de guardado del editor');
 });
 
+test('cada variante dominicana se puede personalizar dentro del límite de guardado',()=>{
+  const data=catalog.window.ISLA_MODEL_DATA;
+  const payload=JSON.parse(JSON.stringify(data));
+  assert.equal(catalog.window.ISLA_DOM_CATALOG.length,42);
+  for(const {code} of catalog.window.ISLA_DOM_CATALOG){
+    const key='building:'+code;
+    assert.ok(!payload.models[key]);
+    const model=data.models[key];
+    assert.equal(validation.validateModelData({version:1,models:{[key]:model}}),'',code);
+    assert.equal(new Set(model.parts.map(p=>p.id)).size,model.parts.length,code);
+    payload.models[key]=model;
+    assert.ok(Buffer.byteLength(JSON.stringify(payload))<1024*1024,code);
+    delete payload.models[key];
+  }
+});
+
 test('los indicadores del catálogo solo aceptan booleanos', () => {
   const model = structuredClone(catalog.window.ISLA_MODEL_DATA.models['building:ciudad']);
   const payload = { version: 1, models: { 'building:ciudad': model } };

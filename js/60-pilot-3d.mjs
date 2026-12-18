@@ -1,5 +1,6 @@
 import {SEA_LEVEL,landBounds,beachHeight} from './60-pilot-3d-ocean.mjs';
 import * as THREE from '../vendor/three/package/build/three.module.js';
+import {floorSurface,fitHomeExterior} from './72-interior-surfaces.mjs';
 import {
   CAMERA_LIMITS,
   clamp,
@@ -827,12 +828,15 @@ function syncInterior(room='casa_barrio_ground',building=null){
       setCullBounds(state.houseExterior,house.x,height/2,house.z,
         Math.hypot(house.w/2,height/2,house.d/2)+.35);
       state.scene.add(state.houseExterior);
-      const model=source.model(`building:${key}`);
+      const model=fitHomeExterior(source.model(`building:${key}`));
       const local=buildingLocalFootprint(house.w,house.d,rotationY);
+      const entry=homeEntryOpening(key);
+      const opening=entry&&model?{...entry,width:(house.int.dw||1.8)*model.bounds.x/local.w,
+        height:2.16*model.bounds.y/height}:entry;
       addBuildingFoundation(state.houseExterior,house.x,house.z,house.w,house.d,rotationY,0,ground.low-ground.base);
       addBuildingSteps(state.houseExterior,house,rotationY,ground.base,house.x,house.z,ground.base);
       if(!modelParts(state.houseExterior,model,{x:house.x,z:house.z},
-        {x:local.w,y:height,z:local.d},house.col,rotationY,homeEntryOpening(key))){
+        {x:local.w,y:height,z:local.d},house.col,rotationY,opening)){
         const shell=new THREE.Group();
         shell.position.set(house.x,0,house.z);
         shell.rotation.y=rotationY;
@@ -857,7 +861,8 @@ function syncInterior(room='casa_barrio_ground',building=null){
   if(!floor)return;
   state.roomFloorInfo={cx:floor.cx||0,cz:floor.cz||0,w:floor.w,d:floor.d,
     groundY:state.roomGroundY,ceilingY:state.roomGroundY+2.6};
-  const signature=JSON.stringify({room,entrySide:floor.entrySide,dw:floor.dw,zones:floor.zones,walls:floor.walls,
+  const signature=JSON.stringify({room,cx:floor.cx,cz:floor.cz,w:floor.w,d:floor.d,wc:floor.wc,fl:floor.fl,
+    entrySide:floor.entrySide,dw:floor.dw,zones:floor.zones,walls:floor.walls,
     objects:floor.objects.map(o=>[o.k,o.x,o.z,o.w,o.d,o.h,o.rot,o.c,o.placedUid])});
   if(signature===state.roomSignature)return;
   state.roomId=room;
@@ -868,10 +873,10 @@ function syncInterior(room='casa_barrio_ground',building=null){
   state.interiorGroup.clear();
   const g=state.interiorGroup;
   box(g,floor.cx,-.04,floor.cz,floor.w,.08,floor.d,'#8c6b4e');
-  for(const zone of floor.zones){
-    box(g,zone.x+zone.w/2,.012,zone.z+zone.d/2,zone.w,.025,zone.d,
-      zone.floorCol||zone.c||'#c28b5b');
-  }
+  state.floorSurface?.geometry.dispose();
+  state.floorSurface?.material.dispose();
+  state.floorSurface=floorSurface(floor);
+  g.add(state.floorSurface);
   const wallColor=floor.wc||'#fef3c7';
   for(const wall of interiorWallSections(floor))
     interiorWallBox(wall.side,wall.x,wall.y,wall.z,
@@ -880,12 +885,14 @@ function syncInterior(room='casa_barrio_ground',building=null){
   const x0=floor.cx-floor.w/2,x1=floor.cx+floor.w/2;
   const z0=floor.cz-floor.d/2,z1=floor.cz+floor.d/2;
   for(const [side,z] of [['south',z0],['north',z1]]){
-    interiorWallBox(side,floor.cx,.14,z,floor.w,.22,.075,trim);
     interiorWallBox(side,floor.cx,2.54,z,floor.w,.12,.09,trim);
   }
   for(const [side,x] of [['west',x0],['east',x1]]){
-    interiorWallBox(side,x,.14,floor.cz,.075,.22,floor.d,trim);
     interiorWallBox(side,x,2.54,floor.cz,.09,.12,floor.d,trim);
+  }
+  for(const wall of interiorWallSections(floor)){
+    if(wall.y<2)interiorWallBox(wall.side,wall.x,.115,wall.z,
+      wall.w+.025,.2,wall.d+.025,trim);
   }
   const entry=floor.entrySide||'north',doorWidth=Math.max(.8,floor.dw||1.8);
   const horizontal=entry==='north'||entry==='south';
@@ -1994,6 +2001,9 @@ function initialize(){
     state.objectGroups.clear();
     state.vehicleGroups.clear();
     state.pendingStaticCompiles.length=0;
+    state.floorSurface?.geometry.dispose();
+    state.floorSurface?.material.dispose();
+    state.floorSurface=null;
     state.interiorGroup=null;
     state.houseExterior=null;
     state.trafficHeads=[];

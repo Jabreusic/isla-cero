@@ -20,7 +20,7 @@
   <script src="js/36-model-editor-data.js"></script>
   <script src="js/36-vehicle-models.js?v=4"></script>
   <script src="js/36-chino-repair-models.js?v=1"></script>
-  <script src="js/36-building-models.js?v=3"></script>
+  <script src="js/36-building-models.js?v=8"></script>
   <script src="js/36-isla-magica-models.js?v=1"></script>
   <script src="js/36-outdoor-models.js?v=1"></script>
   <script src="js/36-detailed-object-models.js?v=5"></script>
@@ -36,6 +36,7 @@
   <script>
     let ctx,CX,CH,CZ0,F,SW,hy,OL='#162b3b';
     const groups={
+      dominicana:window.ISLA_DOM_CATALOG.map(({code})=>'building:'+code),
       vehiculos:['car|z','car|x','truck|z','truck|x','bus|z','bus|x','moto|z','moto|x','bici|z','bici|x'],
       edificios:['barrio','barrio-shop','barrio-2f','home','workshop','ciudad','civic','puerto','playa','bus-stop','corner-store','bakery','pharmacy','barbershop','pawnshop','lottery-booth','guesthouse','residential-tower','corporate-tower','bank','clinic','police','school','city-hall','hotel','casino','cafe','ice-cream-shop','tech-store','boutique','hardware-store','cantina','utility-plant','fuel-station','gas-plant'],
       isla_magica:['building:magic-entrance','building:magic-wheel-support','building:magic-carousel','building:magic-coaster','building:magic-train-track','building:magic-waterpark','building:magic-cotton-stand','building:magic-bounce-castle','building:magic-bumper-arena','building:magic-prize-booth','building:magic-theater','building:magic-souvenir-shop','building:magic-school'],
@@ -58,7 +59,21 @@
       canvas.width=320;canvas.height=220;ctx=canvas.getContext('2d');
       const bounds=model.bounds;SW=canvas.width;CX=0;CZ0=Math.max(4,bounds.z*3,bounds.y*1.6);
       const horizontal=axis==='x'?bounds.z:bounds.x,depth=axis==='x'?bounds.x:bounds.z;
-      if(family==='vehicle'){
+      if(family==='building' && key.startsWith('DOM-')){
+        // Incluir voladizos, tinacos y varillas sin recortar el encuadre.
+        CH=bounds.y+2;
+        let halfWidth=0,top=Infinity,bottom=-Infinity;
+        for(const {position:p,size:s} of model.parts){
+          for(const z of [p.z-s.z/2,p.z+s.z/2]){
+            const distance=CZ0-z;
+            halfWidth=Math.max(halfWidth,(Math.abs(p.x)+s.x/2)/distance);
+            top=Math.min(top,(CH-p.y-s.y/2)/distance);
+            bottom=Math.max(bottom,(CH-p.y+s.y/2)/distance);
+          }
+        }
+        F=Math.min(144/halfWidth,184/(bottom-top));
+        hy=196-bottom*F;
+      }else if(family==='vehicle'){
         CH=bounds.y*1.35;F=CZ0*Math.min(110/bounds.y,230/horizontal);
         hy=187-CH*F/(CZ0-depth/2);
       }else{
@@ -77,6 +92,7 @@
       const key=hasFam?rawKey.split(':')[1]:rawKey;
       const card=document.createElement('article'),canvas=document.createElement('canvas'),label=document.createElement('p');
       label.textContent=group.value==='vehiculos'?`${key} · ${axis==='x'?'lateral':'frontal'}`:rawKey;
+      if(group.value==='dominicana')label.textContent=key+' · '+window.ISLA_DOM_CATALOG.find(item=>item.code===key).name;
       card.append(canvas,label);main.appendChild(card);draw(key,canvas,family,axis)
     }}
     group.value=new URLSearchParams(location.search).get('group')||'fase2';

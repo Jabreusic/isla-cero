@@ -492,7 +492,7 @@ window.ISLA_PILOT_SOURCE={
     const floor=building?{
       id,w:building.w,d:building.d,h:building.h,cx:building.x,cz:building.z,
       entrySide:building.int.entrySide||'north',dw:building.int.dw||1.8,
-      wc:building.int.wc||'#f5ebd6',zones:building.int.editorZones||[{x:building.x-building.w/2,
+      fl:building.int.fl,wc:building.int.wc||'#f5ebd6',zones:building.int.editorZones||[{x:building.x-building.w/2,
         z:building.z-building.d/2,w:building.w,d:building.d,
         c:building.int.fl==='tile'?'#cbd5e1':building.int.fl==='wood'?'#c28b5b':'#b9a68b'}],
       walls:[],st:building.int.st||[]
@@ -507,7 +507,7 @@ window.ISLA_PILOT_SOURCE={
       ?B.find(b=>b.int&&b.int.id==='casa_barrio')?.int.entrySide:'north')||'north',
       dw:floor.dw||1.8,cx:building||ground?floor.cx:0,cz:building||ground?floor.cz:0,
       objects:placed.concat(extra,decor&&Array.isArray(decor.placed)
-        ?decor.placed.filter(o=>ground||o.inFloor===id):[])};
+        ?decor.placed.filter(o=>ground||building?!o.inFloor:o.inFloor===id):[])};
   },
   model(key){return window.ISLA_MODEL_DATA&&window.ISLA_MODEL_DATA.models&&window.ISLA_MODEL_DATA.models[key]},
   furnitureKey(object){return typeof resolveFurnitureModelKey==='function'?resolveFurnitureModelKey(object):object.k},
