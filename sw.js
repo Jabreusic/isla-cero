@@ -1,5 +1,5 @@
 // ISLA CERO — Service Worker PWA (caché inteligente offline + actualizaciones automáticas)
-const CACHE_NAME = 'isla-cero-pwa-v4';
+const CACHE_NAME = 'isla-cero-pwa-v5';
 const STATIC_SHELL = [
   './',
   './index.html',
@@ -9,13 +9,38 @@ const STATIC_SHELL = [
   './icons/icon-512.png'
 ];
 
+// Prepare one complete version before replacing the installed app. The first
+// page load is not controlled by this worker, including lazy Three.js imports.
+async function prepareGame(){
+  const cache=await caches.open(CACHE_NAME);
+  const root=new URL('./index.html',self.location.href);
+  const pending=new Set(STATIC_SHELL.map(path=>new URL(path,root).href));
+  const visited=new Set();
+  while(pending.size){
+    const batch=Array.from(pending).slice(0,6);
+    await Promise.all(batch.map(async url=>{
+      pending.delete(url);
+      visited.add(url);
+      const response=await fetch(url,{cache:'reload'});
+      if(!response.ok)throw new Error('No se pudo instalar '+url);
+      const path=new URL(url).pathname;
+      if(url===root.href||path.endsWith('.mjs')||path.endsWith('/three.module.js')){
+        const code=await response.clone().text();
+        const refs=url===root.href
+          ? /["']((?:\.\/)?(?:js|css)\/[^"'\s]+\.(?:m?js|css)(?:\?v=\d+)?)["']/g
+          : /(?:from\s*|import\s*\(?\s*)["'](\.[^"']+)["']/g;
+        for(const [,relative] of code.matchAll(refs)){
+          const child=new URL(relative,url);
+          if(child.origin===root.origin&&!visited.has(child.href))pending.add(child.href);
+        }
+      }
+      await cache.put(url,response);
+    }));
+  }
+}
+
 self.addEventListener('install', event => {
-  event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(STATIC_SHELL))
-      .catch(() => {})
-      .then(() => self.skipWaiting())
-  );
+  event.waitUntil(prepareGame().then(()=>self.skipWaiting()));
 });
 
 self.addEventListener('activate', event => {

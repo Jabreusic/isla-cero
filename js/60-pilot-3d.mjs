@@ -20,7 +20,7 @@ import {
   createDistantBackdrop,
   createSkyDome
 } from './60-pilot-3d-atmosphere.mjs?v=3';
-import {createTerrainTileGeometry,terrainTilesNear,terrainHeightAt,terrainFootprintRange,terrainVehiclePose,planBuildingSteps,entryHeightAt} from './60-pilot-3d-terrain.mjs';
+import {createTerrainTileGeometry,terrainTilesNear,terrainHeightAt,terrainFootprintRange,terrainVehiclePose,planBuildingSteps,entryHeightAt} from './60-pilot-3d-terrain.mjs?v=2';
 import {createVehicleRider} from './60-pilot-3d-vehicles.mjs';
 import {
   buildingShellWallSections,
@@ -63,6 +63,7 @@ const debugUiKey='islacero_3d_debug_ui';
 let savedDebugUi={};
 try{savedDebugUi=JSON.parse(localStorage.getItem(debugUiKey)||'{}')||{}}catch{}
 
+const touchScreen=navigator.maxTouchPoints>0&&matchMedia('(pointer: coarse)').matches;
 const canvas=document.createElement('canvas');
 canvas.id='pilot3dCanvas';
 canvas.setAttribute('aria-label','Vista tridimensional piloto de Isla Cero');
@@ -1861,8 +1862,13 @@ function initialize(){
   if(state.renderer)return true;
   try{
     const profile=typeof getPerfProfile==='function'?getPerfProfile():null;
-    const renderer=new THREE.WebGLRenderer({canvas,antialias:!profile?.low,powerPreference:'high-performance'});
-    const maxPixelRatio=profile?.ultraLow?.75:profile?.low?1:1.5;
+    state.startError='';
+    const options={antialias:!touchScreen&&!profile?.low,powerPreference:touchScreen?'default':'high-performance'};
+    const context=canvas.getContext('webgl2',options)||
+      canvas.getContext('webgl2',{antialias:false,powerPreference:'low-power'});
+    if(!context)throw new Error('WebGL 2 no está disponible. Cierra otras apps y vuelve a abrir Isla Cero.');
+    const renderer=new THREE.WebGLRenderer({canvas,context,...options});
+    const maxPixelRatio=profile?.ultraLow ? .75 : (profile?.low||touchScreen) ? 1 : 1.5;
     renderer.setPixelRatio(Math.min(devicePixelRatio||1,maxPixelRatio));
     renderer.toneMapping=THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure=1.05;
@@ -1970,6 +1976,7 @@ function initialize(){
     });
     return true;
   }catch(error){
+    state.startError=error.message||String(error);
     console.error('Vista 3D no disponible:',error);
     for(const groups of [state.buildingGroups,state.objectGroups,state.vehicleGroups])
       for(const group of groups.values())releaseCompiledMeshes(group);
@@ -2248,7 +2255,7 @@ function refreshRenderProfile(now){
     state.lastTerrainZ=Infinity;
     state.lastSync=0;
   }
-  const maxPixelRatio=profile?.ultraLow?.75:profile?.low?1:1.5;
+  const maxPixelRatio=profile?.ultraLow ? .75 : (profile?.low||touchScreen) ? 1 : 1.5;
   const elapsed=now-state.lastFpsConfigCheck;
   // Ignore loading, tab switches and editor pauses. Recover more slowly than
   // we downshift so the drawing buffer isn't reallocated every second.

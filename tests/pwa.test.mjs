@@ -71,3 +71,30 @@ test('sw.js uses relative paths, ignores cross-origin requests, and handles inst
   assert.match(sw, /self\.skipWaiting\(\)/);
   assert.match(sw, /self\.clients\.claim\(\)/);
 });
+
+test('first installation caches the complete game and lazy 3D modules before activation', async()=>{
+  const handlers={}, files=new Set();
+  let activated=false;
+  const self={
+    location:new URL('https://example.test/isla-cero/sw.js'),
+    addEventListener(name,callback){handlers[name]=callback},
+    skipWaiting(){activated=true}
+  };
+  const caches={open:async()=>({put(url){files.add(url)}})};
+  async function fetch(url){
+    const path=new URL(url).pathname;
+    assert.ok(path.startsWith('/isla-cero/'));
+    const relative=path.slice('/isla-cero/'.length)||'index.html';
+    return new Response(readFileSync(new URL(relative,root)));
+  }
+  runInNewContext(readFileSync(new URL('sw.js',root),'utf8'),{self,caches,URL,fetch});
+  let done;
+  handlers.install({waitUntil(promise){done=promise}});
+  await done;
+  assert.ok(activated);
+  for(const file of ['js/01-state.js','js/59-pilot-3d-source.js','js/60-pilot-3d.mjs',
+    'js/60-pilot-3d-terrain.mjs?v=2','js/60-pilot-3d-batching.mjs',
+    'vendor/three/package/build/three.module.js','vendor/three/package/build/three.core.js']){
+    assert.ok([...files].some(url=>url.startsWith(new URL(file,self.location).href)),file);
+  }
+});

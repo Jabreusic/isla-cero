@@ -136,10 +136,17 @@ catch(error){console.error('Motor global de personajes:',error);if(typeof toast=
     button.textContent=active?'Vista clásica':'Explorar 3D';
     button.classList.toggle('active',active);
   };
+  function report3D(error){
+    const message=String(error?.message||error);
+    const reason=/fetch|import|module|módulo|network/i.test(message)
+      ?'Faltan archivos 3D. Abre Isla Cero con conexión para actualizar.'
+      :message.slice(0,120);
+    if(typeof toast==='function')toast('Vista clásica · '+reason);
+  }
   const load=()=>loading||(loading=new Promise((resolve,reject)=>{
     const bridge=document.createElement('script');
     bridge.src='js/59-pilot-3d-source.js?v=29';
-    bridge.onload=()=>import('./js/60-pilot-3d.mjs?v=77').then(resolve,reject);
+    bridge.onload=()=>import('./js/60-pilot-3d.mjs?v=78').then(resolve,reject);
     bridge.onerror=()=>reject(new Error('No se pudo cargar el módulo 3D.'));
     document.body.appendChild(bridge);
   }).catch(error=>{loading=null;throw error}));
@@ -151,10 +158,11 @@ catch(error){console.error('Motor global de personajes:',error);if(typeof toast=
       const wasActive=window.ISLA_PILOT_3D.active;
       const active=window.ISLA_PILOT_3D.toggle(!wasActive);
       if(active||wasActive){preferExplore=active;savePreference()}
+      else if(window.ISLA_PILOT_3D.startError)report3D(window.ISLA_PILOT_3D.startError);
       else if(typeof toast==='function')toast('La exploración 3D está disponible al entrar en Barrio Sur.');
     }catch(error){
       console.error('Vista 3D:',error);
-      if(typeof toast==='function')toast('No se pudo iniciar Three.js en este navegador.');
+      report3D(error);
     }finally{button.disabled=false;sync()}
   };
   const disableAuto=()=>{preferExplore=false;sync()};
@@ -172,12 +180,12 @@ catch(error){console.error('Motor global de personajes:',error);if(typeof toast=
     autoQueued=true;
     load().then(()=>{
       if(preferExplore&&window.ISLA_PILOT_SOURCE.frame().canRender3D&&
-         !window.ISLA_PILOT_3D.toggle(true))throw new Error('El renderer de Three.js no pudo iniciarse.');
+         !window.ISLA_PILOT_3D.toggle(true))throw new Error(window.ISLA_PILOT_3D.startError||'No se pudo activar la vista 3D.');
       sync();
     }).catch(error=>{
       preferExplore=false;
       console.error('Exploración 3D:',error);
-      if(typeof toast==='function')toast('No se pudo iniciar Three.js; continúa la vista clásica.');
+      report3D(error);
     }).finally(()=>{autoQueued=false});
   };
   setInterval(checkAuto,900);
