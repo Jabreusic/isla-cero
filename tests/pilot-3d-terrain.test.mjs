@@ -8,7 +8,7 @@ import {
   terrainHeightAt,
   terrainFootprintRange,
   terrainVehiclePose,
-  planBuildingSteps
+  entryHeightAt,planBuildingSteps
 } from '../js/60-pilot-3d-terrain.mjs';
 
 test('terrain profile raises the western highlands and keeps the eastern coast low',()=>{
@@ -85,4 +85,17 @@ test('terrain geometry rejects invalid bounds and resolution',()=>{
     {x0:1,x1:0,z0:0,z1:1}),RangeError);
   assert.throws(()=>createTerrainGeometry(THREE,
     {x0:0,x1:1,z0:0,z1:1},0),RangeError);
+});
+
+test('stairs match the landing and tread heights in all four orientations',()=>{
+  for(const yaw of [0,Math.PI/2,Math.PI,-Math.PI/2]){
+    const c=Math.cos(yaw),s=Math.sin(yaw);
+    const plan=planBuildingSteps(7,10,6,4,yaw,3,()=>2);
+    const access={cx:7,cz:10,c,s,base:3,front:2,plan};
+    const sample=(d,side=0)=>entryHeightAt(access,7+s*d+c*side,10+c*d-s*side);
+    assert.equal(sample(2.3),3.04);
+    for(const step of plan.steps)assert.equal(sample(step.distance),step.top+.04);
+    assert.equal(sample(2.3,2),null);
+    assert.equal(sample(6),null);
+  }
 });

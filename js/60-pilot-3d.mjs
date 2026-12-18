@@ -20,7 +20,7 @@ import {
   createDistantBackdrop,
   createSkyDome
 } from './60-pilot-3d-atmosphere.mjs?v=3';
-import {createTerrainTileGeometry,terrainTilesNear,terrainHeightAt,terrainFootprintRange,terrainVehiclePose,planBuildingSteps} from './60-pilot-3d-terrain.mjs';
+import {createTerrainTileGeometry,terrainTilesNear,terrainHeightAt,terrainFootprintRange,terrainVehiclePose,planBuildingSteps,entryHeightAt} from './60-pilot-3d-terrain.mjs';
 import {createVehicleRider} from './60-pilot-3d-vehicles.mjs';
 import {
   buildingShellWallSections,
@@ -782,7 +782,9 @@ function addBuildingSteps(parent,entity,rotationY,base,originX=0,originZ=0,origi
   stairs.position.set(originX,-originY,originZ);
   stairs.rotation.y=rotationY;
   parent.add(stairs);
-  const landingDistance=d/2+plan.landing/2;
+  const landingDistance=local.d/2+plan.landing/2;
+  parent.userData.access={cx:entity.x,cz:entity.z,c:Math.cos(rotationY),
+    s:Math.sin(rotationY),front:local.d/2,plan,base};
   const landingGround=terrainHeightAt(entity.x+Math.sin(rotationY)*landingDistance,
     entity.z+Math.cos(rotationY)*landingDistance);
   if(base>landingGround+.04)
@@ -861,6 +863,7 @@ function syncInterior(room='casa_barrio_ground',building=null){
   state.roomSignature=signature;
   disposeInteriorWallMaterials();
   state.interiorWallColliders=[];
+  state.flights=[];
   state.interiorGroup.clear();
   const g=state.interiorGroup;
   box(g,floor.cx,-.04,floor.cz,floor.w,.08,floor.d,'#8c6b4e');
@@ -915,9 +918,13 @@ function syncInterior(room='casa_barrio_ground',building=null){
     const pose=interiorObjectPose(o),dims=pose.bounds;
     if(o.k==='stairs'){
       const steps=new THREE.Group();steps.position.set(o.x,0,o.z);
-      steps.rotation.y=pose.rotationY;g.add(steps);
-      for(let i=0;i<4;i++)box(steps,0,(i+1)*dims.y/8,
-        -dims.z/2+(i+.5)*dims.z/4,dims.x,(i+1)*dims.y/4,dims.z/4,'#8b775c');
+      const yaw=pose.rotationY+(o.rot||o.z>=floor.cz?0:Math.PI);
+      steps.rotation.y=yaw;g.add(steps);
+      const count=Math.max(3,Math.round(dims.z/.27));
+      state.flights.push({x:o.x,z:o.z,c:Math.cos(yaw),s:Math.sin(yaw),
+        width:dims.x,depth:dims.z,count});
+      for(let i=0;i<count;i++)box(steps,0,(i+1)*.09,
+        -dims.z/2+(i+.5)*dims.z/count,dims.x,(i+1)*.18,dims.z/count,'#8b775c');
       continue;
     }
     if(o.k==='door'){
@@ -1800,6 +1807,7 @@ function syncBuildings(frame=source.frame()){
     state.scene.remove(group);
     state.buildingGroups.delete(id);
   }
+  state.entries=[...state.buildingGroups.values()].map(g=>g.userData.access).filter(Boolean);
   state.stationLights=nearby.filter(entity=>{
     const key=source.buildingKey(entity);
     return key==='fuel-station'||key==='gas-plant';
@@ -2213,6 +2221,7 @@ function characterCardStateKey(character,player=false){
   const aiming=player&&typeof COMBAT!=='undefined'&&COMBAT.live
     ?COMBAT.live.aiming:'';
   return[
+    character.remotePlayer?JSON.stringify([character.shirt,character.an,character.look]):'',
     character.aa,character.at,character.pose,character.sAct,character.mv,
     character.rushing,character.fx,character.bk,character.fm,character.c,character.k,
     look.hs,look.hc,look.bd,look.sk,look.pe,look.ot,look.ac,look.pt,look.sh,
@@ -2360,7 +2369,21 @@ function createCharacterShadow(){
   return shadow;
 }
 function groundYForPosition(frame,x,z){
+  if(frame.insideRoom){
+    for(const flight of state.flights||[]){
+      const dx=x-flight.x,dz=z-flight.z;
+      const along=dx*flight.s+dz*flight.c+flight.depth/2;
+      if(Math.abs(dx*flight.c-dz*flight.s)<=flight.width/2&&along>=0&&along<flight.depth)
+        return state.roomGroundY+.18*(1+Math.floor(along/flight.depth*flight.count));
+    }
+  }
   if(frame.upperFloor)return 0;
+  let height=entryHeightAt(state.houseExterior?.userData.access,x,z);
+  if(height!==null)return height;
+  for(const entry of state.entries||[]){
+    height=entryHeightAt(entry,x,z);
+    if(height!==null)return height;
+  }
   const building=frame.interiorBuilding;
   if(frame.insideRoom&&building&&Number.isFinite(building.w)&&Number.isFinite(building.d)
     &&Math.abs(x-building.x)<=building.w/2&&Math.abs(z-building.z)<=building.d/2)
@@ -2431,7 +2454,9 @@ function updateCharacters(frame,now,daylight,delta){
   }
   player.lastWorldPosition={x:frame.player.x,z:frame.player.z};
   const seen=new Set();
-  for(const npc of frame.npcs){
+  for(const npc of [...frame.npcs,...(frame.peers||[])]){
+    const peer=frame.peers?.includes(npc);
+    if(peer)npc.remotePlayer=true;
     if(npc.gone||npc.dead||npc.vis===0||npc.vis===false)continue;
     const x=Number(npc.px??npc.x),z=Number(npc.pz??npc.z);
     if(!Number.isFinite(x)||!Number.isFinite(z))continue;
@@ -2453,7 +2478,9 @@ function updateCharacters(frame,now,daylight,delta){
       state.scene.add(card.shadow);
     }
     const position=interpolateCharacterPosition(card,x,z,delta);
-    card.sprite.position.set(position.x,.91,position.z);
+    const scale=peer&&npc.kidsMode ? .72 : 1;
+    card.sprite.scale.set(1.65*scale,2.16*scale,1);
+    card.sprite.position.set(position.x,.91*scale,position.z);
     const swimming=!frame.upperFloor&&npc.t==='swim'&&position.x>state.land.x1;
     const groundY=swimming?SEA_LEVEL-.83+.055*Math.sin(now*.00148+position.z)
       :groundYForPosition(frame,position.x,position.z);
@@ -2593,7 +2620,10 @@ function updateSpeechCards(frame){
   }
   speak(frame.player,state.playerCard,frame.player.sh,frame.player.sht,1.55);
   for(const [npc,card] of state.characterCards)
-    speak(npc,card,npc.sh,npc.sht,1.55);
+    if(npc.remotePlayer){
+      const name=String(npc.name||'Jugador').slice(0,28);
+      show(npc,npc.say&&npc.sayUntil>worldTime?name+' · '+npc.say:name,card.sprite.position,1.4);
+    }else speak(npc,card,npc.sh,npc.sht,1.55);
   for(const [animal,card] of state.animalCards)
     speak(animal,card,animal.say,animal.sayUntil,.91);
   const focus=state.orbitCamera?state.camera.position:frame.player;

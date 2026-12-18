@@ -409,12 +409,14 @@ window.ISLA_PILOT_SOURCE={
     const now=typeof tm==='number'?tm:0;
     if(box&&box.physicalState==='disconnected')return 'red';
     if(Number(box.cutUntil)>now)return 'red';
-    const homeIds=['cuarto','casa_barrio','apto_ciudad'];
-    const powered=homeIds.includes(box.bId)&&typeof homePower==='function'
-      ?homePower(box.bId==='cuarto'?'cuarto_p2':box.bId)
+    const homeId=({cuarto:'cuarto_p2',pension_palma:'cuarto_p2',casa_barrio:'casa_barrio',
+      apto_ciudad:'apto_ciudad',casa_lomas:'lomas_home',condo_ensanche:'ensanche_apto'})[box.bId]
+      ||(typeof S!=='undefined'&&S.homeSys?.props?.[box.bId]&&box.bId);
+    const powered=homeId&&typeof homePower==='function'
+      ?homePower(homeId)
       :typeof hasPower==='function'&&hasPower(box.bId,box.sty);
     if(!powered)return 'off';
-    const utility=typeof BIZ_UTIL!=='undefined'&&BIZ_UTIL[box.bId];
+    const utility=homeId&&typeof S!=='undefined'?S.util:typeof BIZ_UTIL!=='undefined'&&BIZ_UTIL[box.bId];
     return utility&&utility.luz==='ilegal'?'yellow':'green';
   },
   trafficPhase(t){return tlPhase(t.ix,t.iz,t.ax)},
@@ -552,6 +554,9 @@ window.ISLA_PILOT_SOURCE={
         pl.mv?(playerSprinting?'run':'walk'):'idle');
     return{
       player:pl,
+      peers:typeof MP_LOCAL==='undefined'?[]:Object.values(MP_LOCAL.getRemotes())
+        .filter(r=>r&&(r.floorId||null)===(upFloor?.id||null)
+          &&Number.isFinite(r.x)&&Number.isFinite(r.z)),
       playerActivity,
       district,
       canRender3D:covered&&(!upFloor||!!roomId),
@@ -567,7 +572,11 @@ window.ISLA_PILOT_SOURCE={
       vehicleHeading,
       hour:S.t/60,
       rain:typeof RAIN==='number'?Math.max(0,Math.min(1,RAIN)):0,
-      roomPowered:inBld?.int&&typeof hasPower==='function'?hasPower(inBld.int.id,inBld.sty):!(typeof BLK!=='undefined'&&BLK),
+      roomPowered:roomId&&typeof homePower==='function'&&
+        (roomId==='casa_barrio_ground'||roomId==='pension_palma_p2'||S.homeSys?.props?.[roomId]||
+          ['cuarto_p2','apto_ciudad','casa_bano','casa_extra','lomas_home','ensanche_apto','casa_lomas','condo_ensanche'].includes(roomId))
+        ?homePower(({casa_lomas:'lomas_home',condo_ensanche:'ensanche_apto',casa_barrio_ground:'casa_barrio'})[roomId]||roomId)
+        :inBld?.int&&typeof hasPower==='function'?hasPower(inBld.int.id,inBld.sty):!(typeof BLK!=='undefined'&&BLK),
       blackout:typeof BLK!=='undefined'&&!!BLK,
       npcs:upFloor&&roomId?upFloor.npcs||[]:roomId&&inBld
         ?Array.from(new Set([...NP,...AM,...(inBld.int.npcs||[])])).filter(n=>
@@ -602,8 +611,20 @@ window.ISLA_PILOT_SOURCE={
       const fx=view?view.fx:(character.fx||1);
       const bk=view?!!view.bk:character.bk;
       const fm=view?view.fm:character.fm;
+      const peer=character.remotePlayer;
+      if(peer&&typeof LK!=='undefined'){
+        const previous=LK[900];
+        try{
+          LK[900]=character.look;
+          drawing.drawSprite(context,character.shirt||'#3a86ff',size/2,145,unit,900,
+            character.mv||0,fx,0,false,character.an,bk,fm,false);
+        }finally{
+          if(previous===undefined)delete LK[900];else LK[900]=previous;
+        }
+        return;
+      }
       drawing.drawSprite(context,character.c||'#8b9aa5',size/2,145,unit,character.k||0,
-        character.mv||0,fx,0,false,activity,bk,fm,false,
+        character.mv||0,fx,0,false,peer?character.an:activity,bk,fm,false,
         character.L&&character.L.clothesDirty||0);
     }
   },

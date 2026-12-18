@@ -17,6 +17,19 @@
     };
   };
 
+  // Celosías y protectores sobre el vidrio, sin invadir el paso central.
+  function windowGuards(offset, y, z) {
+    return [-1,1].flatMap(side => {
+      const x = offset * side;
+      return [
+        ...[-.26,0,.26].map((dy,i) => part(`louver-${side}-${i}`,
+          x,y+dy,z,1.12,.068,.095,'#e6efea','#8fabac','#ffffff',{layer:4})),
+        ...[-.33,.33].map((dx,i) => part(`iron-${side}-${i}`,
+          x+dx,y,z+.065,.045,1.04,.045,'#263943','#182a34','#596469',{layer:5}))
+      ];
+    });
+  }
+
   // 1. Casa / Vivienda estándar de Barrio (8 x 3.8 x 6)
   add('barrio', 8, 3.8, 6, [
     part('plinth', 0, .14, 0, 8.08, .28, 6.08, '#64748b', '#475569', '#94a3b8'),
@@ -27,6 +40,7 @@
     part('door-frame', 0, 1.15, 2.98, 1.7, 2.04, .08, '#451a03', '#3b1502', '#78350f', { layer: 2 }),
     part('door-leaf', 0, 1.13, 3.03, 1.44, 1.9, .05, '#78350f', '#5b2d0b', '#92400e', { layer: 3 }),
     part('door-awning', 0, 2.32, 3.28, 2.15, .16, .68, '#b91c1c', '#991b1b', '#dc2626', { shape: 'wedge', slope: .55, layer: 3 }),
+    ...windowGuards(2.35,1.65,3.09),
     part('win-front-l', -2.35, 1.65, 2.98, 1.25, 1.05, .07, '#5b4a40', '#473930', '#786254', { layer: 2 }),
     part('glass-front-l', -2.35, 1.65, 3.03, 1.04, .84, .03, '#bae6fd', '#7dd3fc', '#e0f2fe', { layer: 3 }),
     part('win-front-r', 2.35, 1.65, 2.98, 1.25, 1.05, .07, '#5b4a40', '#473930', '#786254', { layer: 2 }),
@@ -50,6 +64,8 @@
     part('shop-win-r', 2.45, 1.48, 2.98, 1.9, 1.4, .08, '#334155', '#1e293b', '#475569', { layer: 2 }),
     part('shop-glass-r', 2.45, 1.48, 3.04, 1.66, 1.18, .03, '#bae6fd', '#7dd3fc', '#e0f2fe', { layer: 3 }),
     part('store-awning', 0, 2.6, 3.38, 7.6, .34, .88, '#dc2626', '#991b1b', '#ef4444', { shape: 'wedge', slope: .6, layer: 3 }),
+    ...Array.from({length:7},(_,i)=>part('awning-stripe-'+i,(i-3)*1.08,
+      2.34,3.83,.54,.15,.052,'#fff3cd','#d6c795','#fdf3d0',{layer:4})),
     part('awning-trim', 0, 2.44, 3.83, 7.62, .12, .05, '#fef08a', '#eab308', '#fef9c3', { layer: 4 }),
     part('side-win-l', -3.98, 1.75, .2, .07, 1.05, 1.4, '#334155', '#bae6fd', '#475569', { layer: 2 }),
     part('side-win-r', 3.98, 1.75, .2, .07, 1.05, 1.4, '#334155', '#bae6fd', '#475569', { layer: 2 }),
@@ -67,6 +83,7 @@
     part('roof-eave', 0, 5.18, 0, 8.36, .18, 6.36, '#7c533c', '#63412f', '#9a6d54', { layer: 1 }),
     part('roof-hip', 0, 5.52, -.1, 7.3, .52, 4.9, '#9a6d54', '#7c533c', '#b0735a', { shape: 'wedge', slope: .45, layer: 2 }),
     part('door-1f', 0, 1.15, 2.98, 1.8, 2.0, .08, '#451a03', '#3b1502', '#78350f', { layer: 2 }),
+    ...windowGuards(2.4,1.55,3.07),
     part('win-1f-l', -2.4, 1.55, 2.98, 1.3, 1.0, .07, '#bae6fd', '#7dd3fc', '#e0f2fe', { layer: 2 }),
     part('win-1f-r', 2.4, 1.55, 2.98, 1.3, 1.0, .07, '#bae6fd', '#7dd3fc', '#e0f2fe', { layer: 2 }),
     part('win-2f-l', -2.4, 3.92, 2.98, 1.3, 1.1, .07, '#bae6fd', '#7dd3fc', '#e0f2fe', { layer: 2 }),
@@ -85,6 +102,12 @@
     part('roof-eave', 0, 3.26, .15, 8.4, .2, 6.8, '#9a3412', '#7c2d12', '#c2410c', { layer: 1 }),
     part('roof-pitch', 0, 3.6, -.05, 7.4, .52, 5.4, '#c2410c', '#9a3412', '#ea580c', { shape: 'wedge', slope: .48, layer: 2 }),
     part('front-door', 0, 1.15, 2.28, 1.5, 2.0, .08, '#78350f', '#451a03', '#92400e', { layer: 2 }),
+    ...windowGuards(2.15,1.62,2.39),
+    ...[-1,1].flatMap(side=>[
+      part('gallery-rail-'+side,side*2.32,1.03,3.15,2.12,.09,.1,'#344454'),
+      ...[1.32,1.82,2.32,2.82].map((x,i)=>part('gallery-bar-'+side+'-'+i,
+        side*x,.64,3.15,.055,.74,.055,'#263742'))
+    ]),
     part('win-l', -2.15, 1.62, 2.28, 1.3, 1.05, .07, '#f8fafc', '#cbd5e1', '#ffffff', { layer: 2 }),
     part('glass-l', -2.15, 1.62, 2.33, 1.08, .85, .03, '#bae6fd', '#7dd3fc', '#e0f2fe', { layer: 3 }),
     part('win-r', 2.15, 1.62, 2.28, 1.3, 1.05, .07, '#f8fafc', '#cbd5e1', '#ffffff', { layer: 2 }),
@@ -227,6 +250,16 @@
     part('patio-laundry-line',0,2.82,-2.62,4.35,.04,.04,'#f8fafc','#cbd5e1','#ffffff',{layer:5}),
     part('patio-wash-basin',1.45,.62,-3.55,.9,.95,.62,'#e2e8f0','#94a3b8','#f8fafc',{layer:4})
   ];
+  variant('public-bath','barrio-shop',[
+    part('bath-sign',0,3.12,3.08,2.7,.64,.14,'#086379'),
+    ...[-1,1].flatMap(side=>[
+      part('bath-head-'+side,side*.38,3.28,3.18,.14,.14,.06,'#f0fdfa'),
+      part('bath-body-'+side,side*.38,3.05,3.18,.27,.24,.06,'#f0fdfa'),
+      ...[-1,1].map(leg=>part('bath-leg-'+side+'-'+leg,
+        side*.38+leg*.077,2.87,3.18,.07,.15,.06,'#f0fdfa'))
+    ]),
+    part('bath-divider',0,3.12,3.18,.045,.48,.06,'#6ce4dc')
+  ]);
   variant('home-patio','home',patioParts);
   variant('home-2f','barrio-2f',[
     part('home-gallery-canopy',0,2.48,3.42,7.6,.18,.72,'#9a3412','#7c2d12','#c2410c',{layer:4}),

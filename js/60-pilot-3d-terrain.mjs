@@ -65,6 +65,19 @@ export function planBuildingSteps(x,z,width,depth,yaw,base,heightAt=terrainHeigh
   return{width:Math.min(2.2,Math.max(1.1,width*.38)),landing,run,steps};
 }
 
+// Use the same oriented footprint and tread tops as the exterior meshes.
+export function entryHeightAt(access,x,z){
+  if(!access)return null;
+  const {cx,cz,c,s,front,plan,base}=access;
+  const dx=x-cx,dz=z-cz;
+  if(Math.abs(dx*c-dz*s)>plan.width/2)return null;
+  const distance=dx*s+dz*c-front;
+  if(distance<-.12)return null;
+  if(distance<plan.landing)return base+.04;
+  const step=plan.steps[Math.floor((distance-plan.landing)/plan.run)];
+  return step&&step.top>step.ground-.04?step.top+.04:null;
+}
+
 export function createTerrainGeometry(THREE,bounds,spacing=2){
   if(!THREE||!THREE.PlaneGeometry)
     throw new TypeError('Se requiere Three.js para crear el terreno.');

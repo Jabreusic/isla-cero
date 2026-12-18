@@ -125,3 +125,27 @@ test('Valle Verde recibe tendido principal generado desde calles regionales',()=
   assert.match(source,/addPole\(cx,z\)/);
   assert.match(source,/addPole\(x,cz\)/);
 });
+
+test('rental opens UBOX and repeated clicks charge only one contract',()=>{
+  const world=readFileSync(new URL('../js/02-world.js',import.meta.url),'utf8');
+  const S={d:1,rent:0,m:65,st:{},util:{luz:'none'},water:{storage:{}}};
+  let click,stored;
+  const context=createContext({S,news(){},homePower:()=>S.util.luz==='legal',
+    hasWater:()=>true,homeNet:()=>false,ensureWaterState(){},H(){},esc:String,
+    save(){stored=S.util.luz},cur:null,show(view){context.cur=view},
+    document:{querySelectorAll:()=>[{dataset:{homeUtilityAction:'0'},
+      addEventListener(type,fn){click=fn}}]}});
+  runInContext(utilitySource+world.slice(world.indexOf('function offerHomePower('),
+    world.indexOf('\n',world.indexOf('function rent(){'))),context);
+  context.rent();
+  assert.equal(S.m,20);
+  assert.equal(S.util.luz,'none');
+  const sign=click;
+  S.m=19;
+  sign();
+  assert.equal(S.util.luz,'none');
+  S.m=40;
+  sign();sign();
+  assert.equal(stored,'legal');
+  assert.equal(S.m,20);
+});

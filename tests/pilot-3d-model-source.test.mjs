@@ -258,6 +258,10 @@ test('the pilot keeps authored Barrio Sur floors in Three and uses the entry dis
     inBld:null,riding:null,NP:[],PD:[],AM:[],VH:[],TR:[]};
   vm.runInNewContext(readFileSync(new URL('../js/59-pilot-3d-source.js',import.meta.url),'utf8'),context);
   const source=context.window.ISLA_PILOT_SOURCE;
+  const visiting={id:'guest',floorId:'taller_back',x:1,z:1};
+  context.MP_LOCAL={getRemotes:()=>({visiting,outside:{floorId:null,x:1,z:1}})};
+  assert.equal(source.frame().peers.length,1);
+  assert.equal(source.frame().peers[0],visiting);
   assert.equal(source.frame().roomId,'taller_back');
   assert.equal(source.frame().insideRoom,true);
   assert.equal(source.frame().upperFloor,true);

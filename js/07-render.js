@@ -2429,7 +2429,7 @@ function resolveBuildingModelKey(b){
   }
   if(/parada de bus/i.test(n)||(b.w<=3.5&&b.d<=2.2&&!b.int))return 'bus-stop';
   const landmark={
-    rosa:'corner-store',nuevo:'corner-store',colmado_esquina:'corner-store',
+    ducha:'public-bath',rosa:'corner-store',nuevo:'corner-store',colmado_esquina:'corner-store',
     colmado_puerto:'corner-store',cafe:'cafe',heladeria:'ice-cream-shop',
     cerotech:'tech-store',boutique:'boutique',ferreteria:'hardware-store',
     cantina:'cantina',planta:'utility-plant',

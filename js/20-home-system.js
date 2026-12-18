@@ -266,7 +266,8 @@ const HOME={
       current.leaseEnd=Math.max(S.d,current.leaseEnd||0)+7;
       Object.assign(current,{role:'tenant',keys:true,unlocked:true});
       save();
-      return `Tienes las llaves de ${def.n} hasta el día ${current.leaseEnd}.`;
+      const message=`Tienes las llaves de ${def.n} hasta el día ${current.leaseEnd}.`;
+      return typeof offerHomePower==="function"?offerHomePower(id,message):message;
     }],[`Comprar vivienda ($${def.price})`,()=>this.buyProperty(id,'cash')]);
     return options;
   },
@@ -284,7 +285,8 @@ const HOME={
     H('g',8);H('m',8);
     news(`Compraste ${pr.n}. Acceso residencial y llaves activadas.`);
     save();
-    return`🏡 ¡Felicidades! Compraste ${pr.n} (-$${def.price}). Tus llaves y acceso permanente están desbloqueados: ya puedes entrar y salir libremente.`;
+    const message=`🏡 ¡Felicidades! Compraste ${pr.n} (-$${def.price}). Tus llaves y acceso permanente están desbloqueados: ya puedes entrar y salir libremente.`;
+    return typeof offerHomePower==="function"?offerHomePower(propId,message):message;
   },
 
   canEnter(propId){
@@ -1187,7 +1189,7 @@ const HOME={
       ...(typeof PATRIMONIO!=='undefined'?[{ic:'🎉',lb:'Organizar Coro o Fiesta en esta vivienda',sub:'Invita vecinos y panas, sube afinidad y mueve la red social',price:'Eventos',fn:()=>{PATRIMONIO.openApp('fiestas',pr.dist)}}]:[]),
       {ic:'📍',lb:'Directorio Residencial',sub:'Tiendas físicas y pedidos en línea de Isla Cero',price:'Ver',fn:()=>{this.openDirectoryDlg()}}
     ];
-    if(typeof utilDlg==='function'&&['cuarto','cuarto_p2','casa_barrio','apto_ciudad'].includes(pid)){
+    if(typeof utilDlg==='function'&&pr&&['owner','tenant'].includes(pr.role)){
       actions.splice(4,0,{ic:'🔌',lb:'Servicios UBOX (Luz, Inversor, Agua, Tinaco y Red)',sub:`Luz ${pwr?'OK':'CORTE'} · Agua ${wat?'OK':'CORTE'}${S.util?.inv?' · 🔋 Inversor':''}`,price:'UBOX',fn:()=>{utilDlg(pid==='cuarto'?'cuarto_p2':pid)}});
     }
     if(pr.issues.length){

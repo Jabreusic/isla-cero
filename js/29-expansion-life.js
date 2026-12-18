@@ -128,7 +128,8 @@ var EXP_LIFE={
     const field=homeKey==='lomas'?'lomasRent':'ensancheRent';
     we.homes[field]=Math.max(we.homes[field]||0,S.d)+7;
     H('g',2);
-    return `🔑 Alquilaste vivienda en ${label} hasta el día ${we.homes[field]} (-$${cost}).`;
+    const message=`🔑 Alquilaste vivienda en ${label} hasta el día ${we.homes[field]} (-$${cost}).`;
+    return typeof offerHomePower==='function'?offerHomePower(homeKey==='lomas'?'lomas_home':'ensanche_apto',message):message;
   },
 
   buySuburban(homeKey,label,cost){
@@ -138,7 +139,8 @@ var EXP_LIFE={
     if(S.m<cost)return `Necesitas $${cost} para comprar en ${label}.`;
     S.m-=cost;we.homes[field]=1;H('g',6);H('m',5);
     news(`¡Nueva escritura! Compraste vivienda propia en ${label}.`);
-    return `🏡 ¡Felicidades! Ahora eres dueño de tu vivienda en ${label} (-$${cost}).`;
+    const message=`🏡 ¡Felicidades! Ahora eres dueño de tu vivienda en ${label} (-$${cost}).`;
+    return typeof offerHomePower==='function'?offerHomePower(homeKey==='lomas'?'lomas_home':'ensanche_apto',message):message;
   },
 
   startRegionalRun(fromName,fromDist){

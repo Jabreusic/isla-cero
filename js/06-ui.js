@@ -54,7 +54,12 @@ if(S.phone&&S.phone.planExp>0&&S.d>S.phone.planExp){S.phone.plan='prepago';S.pho
 if(S.d%7===0&&S.debt>0){S.debt=Math.round(S.debt*1.1);rows.push(`La deuda sube por interés a $${S.debt}.`)}
 if(S.rent>0&&S.d>S.rent){S.rent=0;addR('Doña Lourdes, casera',-4);rows.push('Te desalojaron por no pagar el alquiler.');news('Te desalojaron.');msg('Casera','Se venció tu semana. Cambié el candado hasta que traigas $45.')}
 if(S.home.aptoRent>0&&S.d>S.home.aptoRent&&!S.home.ownApto){S.home.aptoRent=0;msg('Residencial Mirador','Se venció tu semana VIP. Tu tarjeta de ascensor fue desactivada.')}
-if((S.rent>=S.d||S.home.ownBarrio)&&S.d%4===0){
+const regionalHomes=S.worldExp?.homes||{};
+if(S.d%4===0&&(S.rent>=S.d||S.home.ownBarrio||
+  regionalHomes.lomasOwn||regionalHomes.ensancheOwn||regionalHomes.lomasRent>=S.d||
+  regionalHomes.ensancheRent>=S.d||Object.values(S.homeSys?.props||{}).some(pr=>
+  pr.id!=='apto_ciudad'&&(pr.role==='owner'||pr.role==='tenant'&&pr.leaseEnd>=S.d)))){
+
   const services=[];if(S.util.luz==='legal')services.push([14,'Electricidad']);if(S.util.agua==='legal')services.push([10,'Agua']);if(S.util.net==='legal')services.push([16,'Red CERO']);
   const uSum=services.reduce((sum,[amount])=>sum+amount,0);
   services.forEach(([amount,name])=>addCeroBillCharge(amount,`Servicio de ${name}`,'servicios'));
@@ -2593,10 +2598,18 @@ function col(q,R=.5,skipVeh,prevX,prevZ,bypassObstacles){if(!bypassObstacles){
     const keys=Object.keys(models||{});
     const hasStatic=keys.some(key=>/^(building|furniture|landmark):/i.test(key));
     for(const rect of CO){
+      const stair=rect.modelOwner;
+      if(stair?.k==='stairs'&&!stair.rot){
+        // Keep the last riser solid so walking up leads to the floor action.
+        const back=stair.z>=(stair.b?.z??0)?rect[3]:rect[1];
+        add({x0:rect[0],z0:back-.04,x1:rect[2],z1:back+.04});
+        continue;
+      }
       if(hasStatic&&rect.modelOwner&&modelStaticCollisionRects(rect.modelOwner))continue;
       add({x0:rect[0],z0:rect[1],x1:rect[2],z1:rect[3]});
     }
     if(hasStatic)for(const owner of MOBJ.concat(B)){
+      if(owner.k==='stairs'&&!owner.rot)continue;
       if(owner._collisionRect)for(const box of modelStaticCollisionRects(owner)||[])add(box);
     }
     if(keys.some(key=>key.startsWith('prop:')))

@@ -324,7 +324,7 @@ var MP_LOCAL = (function () {
       if (typeof HOME_LIFE !== 'undefined' && typeof HOME_LIFE.setKidsMode === 'function') {
         var rKids = HOME_LIFE.setKidsMode(!!packet.enabled, {
           kidGender: packet.kidGender || 'female',
-          parentName: packet.fromName || 'Papá',
+          parentName: packet.fromName || 'Anfitrión',
           fromHost: true
         });
         if (typeof toast === 'function' && rKids && rKids.msg) toast(rKids.msg);
@@ -340,12 +340,12 @@ var MP_LOCAL = (function () {
         pl.z = packet.z + 0.7;
       }
       if (typeof anm === 'function' && typeof pl !== 'undefined') anm(pl, 'wave', 1.6);
-      if (typeof toast === 'function') toast(`✨ ¡${packet.fromName || 'Papá'} te trajo a su lado!`);
-      if (typeof HOME_LIFE !== 'undefined' && typeof HOME_LIFE.speakKid === 'function') HOME_LIFE.speakKid(`¡Llegaste con ${packet.fromName || 'papá'}!`);
+      if (typeof toast === 'function') toast(`✨ ¡${packet.fromName || 'Anfitrión'} te trajo a su lado!`);
+      if (typeof HOME_LIFE !== 'undefined' && typeof HOME_LIFE.speakKid === 'function') HOME_LIFE.speakKid(`¡Llegaste con ${packet.fromName || 'el anfitrión'}!`);
     } else if (packet.type === 'host_board_vehicle' && packet.toId === _myId && packet.fromId) {
       var bRes = boardPassenger(packet.fromId);
       if (typeof toast === 'function') toast(`🚗 ${bRes}`);
-      if (typeof HOME_LIFE !== 'undefined' && typeof HOME_LIFE.speakKid === 'function') HOME_LIFE.speakKid('¡A pasear en carro con papá!');
+      if (typeof HOME_LIFE !== 'undefined' && typeof HOME_LIFE.speakKid === 'function') HOME_LIFE.speakKid('¡A pasear en carro en grupo!');
     } else if (packet.type === 'host_fun' && packet.toId === _myId) {
       if (typeof HOME_LIFE !== 'undefined' && typeof HOME_LIFE.onHostFun === 'function') {
         HOME_LIFE.onHostFun(packet);
@@ -433,7 +433,7 @@ var MP_LOCAL = (function () {
         _peer = peer;
         peer.on('open', function () {
           _status = `Host activo · Sala ${code}`;
-          if (typeof toast === 'function') toast(`✅ Sala ${code} creada. Tus hijas ya pueden unirse.`);
+          if (typeof toast === 'function') toast(`✅ Sala ${code} creada. Ya pueden unirse otros jugadores.`);
           if (typeof cur !== 'undefined' && cur && cur._mpApp) openApp();
           resolve({ ok: true, code: code });
         });
@@ -680,7 +680,7 @@ var MP_LOCAL = (function () {
   function sendFamilyEvent(targetId, eventKind, payload) {
     var r = _remotes[targetId];
     if (!r) return false;
-    var myName = (typeof S !== 'undefined' && S.playerName) ? S.playerName : 'Papá';
+    var myName = (typeof S !== 'undefined' && S.playerName) ? S.playerName : 'Anfitrión';
     broadcast(Object.assign({
       type: 'family_event',
       fromId: _myId,
@@ -700,7 +700,7 @@ var MP_LOCAL = (function () {
     var r = _remotes[targetId];
     if (!r) return 'Jugador no conectado.';
     var pObj = typeof pl !== 'undefined' && pl ? pl : { x: 0, z: 0 };
-    var myName = (typeof S !== 'undefined' && S.playerName) ? S.playerName : 'Papá';
+    var myName = (typeof S !== 'undefined' && S.playerName) ? S.playerName : 'Anfitrión';
     var floorId = (typeof upFloor !== 'undefined' && upFloor) ? upFloor.id : null;
     broadcast({
       type: 'host_summon',
@@ -721,7 +721,7 @@ var MP_LOCAL = (function () {
     if (typeof riding === 'undefined' || !riding || (riding.t !== 'car' && riding.t !== 'moto')) {
       return 'Primero súbete a tu carro o moto para subirla contigo.';
     }
-    var myName = (typeof S !== 'undefined' && S.playerName) ? S.playerName : 'Papá';
+    var myName = (typeof S !== 'undefined' && S.playerName) ? S.playerName : 'Anfitrión';
     broadcast({ type: 'host_board_vehicle', fromId: _myId, fromName: myName, toId: targetId });
     return `🚗 Subiste a ${r.name} a tu ${riding.t === 'car' ? 'carro' : 'moto'} contigo.`;
   }
@@ -738,7 +738,7 @@ var MP_LOCAL = (function () {
     };
     if (!labels[kind]) return 'Acción no válida.';
     var pObj = typeof pl !== 'undefined' && pl ? pl : { x: 0, z: 0 };
-    var myName = (typeof S !== 'undefined' && S.playerName) ? S.playerName : 'Papá';
+    var myName = (typeof S !== 'undefined' && S.playerName) ? S.playerName : 'Anfitrión';
     if (kind === 'confetti_party' && typeof anm === 'function' && typeof pl !== 'undefined') anm(pl, 'dance', 2.8);
     broadcast({
       type: 'host_fun',
@@ -762,7 +762,7 @@ var MP_LOCAL = (function () {
       ['confetti_party', '🎈', 'Fiesta de Burbujas y Baile', 'Ambos bailan juntos y ella gana +2 ⭐ y energía'],
       ['give_treat', '🍦', 'Regalarle un Helado Tropical', 'Helado al instante (+35 hambre y +30 sed)'],
       ['give_surprise', '🎁', 'Darle una Sorpresa / Juguete', 'Le regala un juguete nuevo (o mesada) +3 ⭐'],
-      ['mini_race', '🏁', 'Jugar a la Carrera hasta Papá', 'Le marca una flecha divertida para correr hasta ti'],
+      ['mini_race', '🏁', 'Jugar a la Carrera hasta el anfitrión', 'Le marca una flecha divertida para correr hasta ti'],
       ...(typeof FAMILY_WORLD !== 'undefined' ? [
         ['fw_parque', '🎡', `Ir al Gran Parque Isla Mágica con ${r.name}`, '10 atracciones, parque acuático, premios y Bus Mágico'],
         ['fw_ropa', '👗', `Comprarle Ropa Infantil a ${r.name}`, 'Elige un vestidito o traje y se le pone al instante'],
@@ -796,7 +796,7 @@ var MP_LOCAL = (function () {
     if (_role !== 'host') return '🔒 Solo el anfitrión (Host) de la sala puede asignar el Modo Niños.';
     var r = _remotes[targetId];
     if (!r) return 'Jugador no conectado.';
-    var myName = (typeof S !== 'undefined' && S.playerName) ? S.playerName : 'Papá';
+    var myName = (typeof S !== 'undefined' && S.playerName) ? S.playerName : 'Anfitrión';
     r.kidsMode = !!enabled;
     broadcast({
       type: 'host_set_kids',
@@ -849,7 +849,7 @@ var MP_LOCAL = (function () {
       if (_holdingHands[targetId]) { delete _holdingHands[targetId]; action = 'release_hand'; }
       else { _holdingHands[targetId] = true; action = 'hold_hand'; }
     }
-    var myName = (typeof S !== 'undefined' && S.playerName) ? S.playerName : 'Papá';
+    var myName = (typeof S !== 'undefined' && S.playerName) ? S.playerName : 'Anfitrión';
     if (typeof anm === 'function' && typeof pl !== 'undefined') anm(pl, action === 'hug' || action === 'release_hand' ? 'wave' : 'give', 1.4);
     broadcast({ type: 'parent_care', fromId: _myId, fromName: myName, toId: targetId, action: action });
     return `${labels[action]} a ${r.name}.`;
@@ -1157,18 +1157,10 @@ var MP_LOCAL = (function () {
           ...(invLen ? [[`🎁 Dar objeto de mochila (${invLen})`, function () { return openGiveItemDlg(r.id); }]] : []),
           ...(isHoldingHand(r.id)
             ? [[`👋 Soltar la mano de ${r.name}`, function () { return careForPlayer(r.id, 'release_hand'); }, 'pri']]
-            : (isPhysicallyNear(r, 4.5) ? [[`🤝 Agarrar la mano de ${r.name}`, function () { return careForPlayer(r.id, 'hold_hand'); }, 'pri']] : [])),
-          ...(isPhysicallyNear(r, 4.5) ? [[`❤️ Cuidar a ${r.name} (Comer/Bañar/Dormir)`, function () { return openParentCareDlg(r.id); }]] : []),
-          ...(isAdultHost()
-            ? [
-                [`🎉 Jugar con ${r.name} (Traer/Helado/Fiesta)`, function () { return openHostFunDlg(r.id); }, 'pri'],
-                ...(r.kidsMode
-                  ? [[`👤 Quitar Modo Niños a ${r.name}`, function () { return hostSetKidsMode(r.id, false); }]]
-                  : [
-                      [`👧 Poner Modo Niña a ${r.name}`, function () { return hostSetKidsMode(r.id, true, 'female'); }],
-                      [`👦 Poner Modo Niño a ${r.name}`, function () { return hostSetKidsMode(r.id, true, 'male'); }]
-                    ])
-              ]
+            : (r.kidsMode && isPhysicallyNear(r, 4.5) ? [[`🤝 Agarrar la mano de ${r.name}`, function () { return careForPlayer(r.id, 'hold_hand'); }, 'pri']] : [])),
+          ...(r.kidsMode && isPhysicallyNear(r, 4.5) ? [[`❤️ Cuidar a ${r.name} (Comer/Bañar/Dormir)`, function () { return openParentCareDlg(r.id); }]] : []),
+          ...(isAdultHost()&&r.kidsMode
+            ? [[`🎉 Jugar con ${r.name} (Traer/Helado/Fiesta)`, function () { return openHostFunDlg(r.id); }, 'pri']]
             : []),
           ['💬 Escribir mensaje', function () {
             var txt = typeof prompt === 'function' ? prompt(`Mensaje para ${r.name}:`, '') : '';
@@ -1248,7 +1240,7 @@ var MP_LOCAL = (function () {
 
     var html = `<div class="card"><h4><span>👥 Multijugador Wi-Fi / P2P</span><span>${connected ? '🟢 ' + escFn(_roomCode) : '⚪ Libre'}</span></h4>`
       + `<div style="font-size:12px;color:var(--mut);margin-bottom:6px">Estado: <b>${escFn(_status)}</b></div>`
-      + (connected && url ? `<div style="font-size:11px;background:rgba(56,189,248,.12);padding:6px;border-radius:8px;margin-bottom:6px;word-break:break-all">Código de sala: <b style="font-size:14px;color:#38bdf8">${escFn(_roomCode)}</b><br><small>Comparte este código o enlace con tus hijas en sus celulares.</small></div>` : '')
+      + (connected && url ? `<div style="font-size:11px;background:rgba(56,189,248,.12);padding:6px;border-radius:8px;margin-bottom:6px;word-break:break-all">Código de sala: <b style="font-size:14px;color:#38bdf8">${escFn(_roomCode)}</b><br><small>Comparte este código o enlace con otros jugadores.</small></div>` : '')
       + (remoteList.length
         ? `<div style="margin-top:6px"><b>Jugadores en tu sala (${remoteList.length}):</b>`
           + remoteList.map(function (r) { return `<div style="padding:3px 0;border-bottom:1px solid var(--bd)">★ <b>${escFn(r.name)}</b> · ${r.floorId ? 'En interior' : 'En la calle'}</div>`; }).join('')
@@ -1257,7 +1249,7 @@ var MP_LOCAL = (function () {
       + (_chatLog.length ? `<div style="margin-top:8px;font-size:11px"><b>Chat reciente:</b>` + _chatLog.slice(0, 4).map(function (m) { return `<div><b>${escFn(m.name)}:</b> ${escFn(m.text)}</div>`; }).join('') + `</div>` : '')
       + `</div>`;
 
-    var body = `MULTIJUGADOR EN CASA (Wi-Fi / P2P)\nEstado: ${_status}\n${connected ? 'Código de sala: ' + _roomCode + '\nConectados: ' + remoteList.length : 'Crea una sala o únete con el código de 4 letras.'}`;
+    var body = `SALA MULTIJUGADOR (Wi-Fi / P2P)\nEstado: ${_status}\n${connected ? 'Código de sala: ' + _roomCode + '\nConectados: ' + remoteList.length : 'Crea una sala o únete con el código de 4 letras.'}`;
 
     var ops = [];
     if (!connected) {
@@ -1340,7 +1332,7 @@ var MP_LOCAL = (function () {
             openApp();
             return '';
           }]);
-        } else if (isPhysicallyNear(r, 4.5)) {
+        } else if (r.kidsMode && isPhysicallyNear(r, 4.5)) {
           ops.push([`🤝 Agarrar la mano de ${r.name}`, function () {
             var msg = careForPlayer(r.id, 'hold_hand');
             if (typeof toast === 'function') toast(msg);
@@ -1348,7 +1340,7 @@ var MP_LOCAL = (function () {
             return '';
           }]);
         }
-        if (isPhysicallyNear(r, 4.5) || isHoldingHand(r.id)) {
+        if (r.kidsMode && (isPhysicallyNear(r, 4.5) || isHoldingHand(r.id))) {
           ops.push([`❤️ Cuidar a ${r.name} (Comer, Bañar, Dormir)`, function () {
             openParentCareDlg(r.id);
             return '';
@@ -1361,31 +1353,25 @@ var MP_LOCAL = (function () {
             if (typeof closeDlg === 'function') closeDlg();
             return '';
           }]);
-          ops.push([`🎉 Jugar y divertirse con ${r.name} (Helado, Fiesta, Carro, Carrera)`, function () {
+          if (r.kidsMode) ops.push([`🎉 Jugar con ${r.name}`, function () {
             openHostFunDlg(r.id);
             return '';
           }]);
-          if (r.kidsMode) {
-            ops.push([`👤 Quitar Modo Niños a ${r.name}`, function () {
-              var msg = hostSetKidsMode(r.id, false);
+          ops.push([`👤 Perfil de ${r.name} · ${r.kidsMode ? 'Infantil' : 'Adulto'}`, function () {
+            function choose(enabled, gender) {
+              var msg = hostSetKidsMode(r.id, enabled, gender);
               if (typeof toast === 'function') toast(msg);
               openApp();
               return '';
-            }]);
-          } else {
-            ops.push([`👧 Activar Modo Niña para ${r.name}`, function () {
-              var msg = hostSetKidsMode(r.id, true, 'female');
-              if (typeof toast === 'function') toast(msg);
-              openApp();
-              return '';
-            }]);
-            ops.push([`👦 Activar Modo Niño para ${r.name}`, function () {
-              var msg = hostSetKidsMode(r.id, true, 'male');
-              if (typeof toast === 'function') toast(msg);
-              openApp();
-              return '';
-            }]);
-          }
+            }
+            show({ n: 'Perfil de jugador', phone: 1, o: function () { return [
+              ['Adulto', function () { return choose(false); }],
+              ['Modo Niña', function () { return choose(true, 'female'); }],
+              ['Modo Niño', function () { return choose(true, 'male'); }],
+              ['Volver', function () { openApp(); return ''; }]
+            ]; } }, 'Selecciona el perfil para ' + r.name);
+            return '';
+          }]);
         }
       });
       if (_passengerOf) {
