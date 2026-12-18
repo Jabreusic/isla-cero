@@ -16,7 +16,7 @@ export function createAmbientDetails(THREE,world,heightAt,buildings=[]){
   const inside=(box,x,z,pad=0)=>x>=box.x0-pad&&x<=box.x1+pad&&z>=box.z0-pad&&z<=box.z1+pad;
   const onRoad=(x,z)=>world.roads.some(box=>inside(box,x,z));
   const onWalk=(x,z)=>world.sidewalks.some(box=>inside(box,x,z));
-  const inWater=(x,z)=>(world.waterAreas||[]).some(area=>inside(area,x,z));
+  const inWater=(x,z)=>(world.waterAreas||[]).some(area=>inside(area,x,z,3));
   const blocked=(near,x,z,pad=.7)=>near.some(b=>Math.abs(b.x-x)<(Number(b.w)||4)/2+pad&&Math.abs(b.z-z)<(Number(b.d)||4)/2+pad);
   const inWorld=(x,z)=>inside(bounds,x,z,1)&&!inWater(x,z);
 
@@ -179,7 +179,7 @@ export function createAmbientDetails(THREE,world,heightAt,buildings=[]){
       if(walk){
         const x=Math.max(tile.x0+2,Math.min(tile.x1-2,(walk.x0+walk.x1)/2));
         const z=Math.max(tile.z0+2,Math.min(tile.z1-2,(walk.z0+walk.z1)/2));
-        if(!blocked(nearbyBuildings,x,z,1.5)){
+        if(inWorld(x,z)&&!blocked(nearbyBuildings,x,z,1.5)){
           const banner=plane(group,'banner',x,z,3.2,1.35,
             walk.x1-walk.x0>walk.z1-walk.z0?0:Math.PI/2,true);
           banner.position.y=heightAt(x,z)+3.1;

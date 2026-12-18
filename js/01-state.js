@@ -1113,7 +1113,15 @@ function pruneStateHistory(){
   }
 }
 let _lastSavedRaw='';
-const save=()=>{if(new URLSearchParams(location.search).get('sandbox')==='1')return;try{syncCashState();if(typeof PHYS!=='undefined'&&PHYS.capturePlayerPosition)PHYS.capturePlayerPosition();S.saveVersion=2;const raw=JSON.stringify(S);if(raw===_lastSavedRaw)return;_lastSavedRaw=raw;localStorage.setItem('islacero2',raw);try{localStorage.setItem('islacero2_bak',raw)}catch(e2){}}catch(e){}};
+// Road graphs and utility networks are rebuilt on load. Keep player-owned state and parking.
+function serializeGameState(state){
+  const sp=state.spatial;
+  if(!sp)return JSON.stringify(state);
+  const spatial={...sp,topology:{parking:sp.topology?.parking||{}},
+    networks:undefined,infrastructure:undefined};
+  return JSON.stringify({...state,spatial});
+}
+const save=()=>{if(new URLSearchParams(location.search).get('sandbox')==='1')return;try{syncCashState();if(typeof PHYS!=='undefined'&&PHYS.capturePlayerPosition)PHYS.capturePlayerPosition();S.saveVersion=2;const raw=serializeGameState(S);if(raw===_lastSavedRaw)return;localStorage.setItem('islacero2',raw);_lastSavedRaw=raw;try{localStorage.setItem('islacero2_bak',raw)}catch(e2){}}catch(e){}};
 const DAYS=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'],dayN=()=>DAYS[(S.d-1)%7];
 const DINFO={
   barrio:{n:'Barrio Sur',sub:'Núcleo Urbano · Redes vecinales, comercio barrial y servicios intermitentes'},

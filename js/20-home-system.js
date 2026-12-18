@@ -199,6 +199,9 @@ const HOME={
         };
       }
       const pr=h.props[def.id];
+      if(def.groundHome&&pr.role==='tenant'&&S.d>=pr.leaseEnd){
+        Object.assign(pr,{role:'none',keys:false,unlocked:false,leaseEnd:0});
+      }
       if(!Array.isArray(pr.rooms))pr.rooms=def.baseRooms.map(r=>Object.assign({},r));
       if(!Array.isArray(pr.placed))pr.placed=[];
       if(!Array.isArray(pr.expansions))pr.expansions=[];
@@ -234,6 +237,8 @@ const HOME={
 
   activePropId(){
     const h=this.ensure();
+    if(typeof inBld!=='undefined'&&inBld?.int&&['owner','tenant'].includes(h.props[inBld.int.id]?.role))
+      return inBld.int.id;
     if(upFloor&&h.props[upFloor.id])return upFloor.id;
     if(h.props.casa_barrio.role==='owner')return 'casa_barrio';
     if(h.props.apto_ciudad.role==='owner'||h.props.apto_ciudad.role==='tenant')return 'apto_ciudad';
@@ -244,6 +249,28 @@ const HOME={
   },
 
   // ---------- 1. Compra, Propiedad, Permisos y Acceso Directo sin Bloqueos ----------
+  regionalHomeOptions(id){
+    const def=HOME_PROPERTIES_DEF[id],pr=this.ensure().props[id];
+    if(!def?.groundHome||!pr)return [];
+    if(pr.role==='npc_owner')return [[`Vivienda de ${pr.owner}`,()=> 'Esta vivienda está ocupada.']];
+    const options=[];
+    if(pr.role==='owner'||pr.role==='tenant')
+      options.push(['Dormir hasta las 7 de la mañana',()=>sleepHome(id)]);
+    if(pr.role==='owner')return options;
+    const lease=pr.role==='tenant'?`Renovar desde el día ${pr.leaseEnd}`:'Alquilar';
+    options.push([`${lease} por 7 días ($${def.rentWeek})`,()=>{
+      const current=this.ensure().props[id];
+      if(!['none','tenant'].includes(current.role))return 'Vivienda no disponible.';
+      const err=payFunds(def.rentWeek,'cash');
+      if(err)return err;
+      current.leaseEnd=Math.max(S.d,current.leaseEnd||0)+7;
+      Object.assign(current,{role:'tenant',keys:true,unlocked:true});
+      save();
+      return `Tienes las llaves de ${def.n} hasta el día ${current.leaseEnd}.`;
+    }],[`Comprar vivienda ($${def.price})`,()=>this.buyProperty(id,'cash')]);
+    return options;
+  },
+
   buyProperty(propId,payMode){
     const h=this.ensure(),def=HOME_PROPERTIES_DEF[propId],pr=h.props[propId];
     if(!def||!pr||!def.price)return'Propiedad no disponible para compra.';

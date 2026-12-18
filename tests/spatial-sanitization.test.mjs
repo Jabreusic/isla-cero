@@ -71,6 +71,15 @@ test('repair aligns persistent pole IDs, redistributes overload and keeps discon
   assert.equal(repaired.data.serviceDrops.length,13);
 });
 
+test('repair removes orphan wires without dropping service records',()=>{
+  const input=electricalFixture();
+  input.wires.push([500,5.4,500,510,5.4,500,.5,1]);
+  const repaired=repairElectrical(input);
+  assert.ok(repaired.repairs.some(item=>item.action==='remove_orphan_wire'));
+  assert.equal(repaired.data.serviceDrops.length,13);
+  assert.equal(repaired.data.wires.length,2);
+});
+
 test('disconnect keeps the acometida in the registry and restore reconnects it',()=>{
   const input=electricalFixture();
   const disconnected=disconnectServiceDrop(input,'u3');
@@ -93,7 +102,7 @@ test('spatial audit classifies real conflicts and false positives separately',()
   const buildings={
     b1:{id:'b1',bounds:{x0:0,x1:12,z0:0,z1:10},parcelIds:['p1','p2'],district:'barrio'},
     b2:{id:'b2',bounds:{x0:0,x1:4,z0:0,z1:4},parcelIds:['p1','p3'],district:'barrio'},
-    b3:{id:'b3',bounds:{x0:0,x1:20,z0:0,z1:10},parcelId:'p1',district:'barrio'}
+    b3:{id:'b3',bounds:{x0:0,x1:25,z0:0,z1:10},parcelId:'p1',district:'barrio'}
   };
   const utilities={
     u1:{id:'u1',parcelId:'p1',x:1,z:1,state:'connected'}
@@ -107,6 +116,27 @@ test('spatial audit classifies real conflicts and false positives separately',()
   assert.equal(classifyConflict({type:'rendered_footprint_mismatch',overhang:0.6},{}).verdict,'real');
   assert.equal(classifyConflict({type:'missing_utility_box',id:'b1'},{entities:{b1:{utilityBoxId:'u1'}}}).verdict,'false_positive');
   assert.ok(result.summary.real>=4);
+});
+
+test('spatial audit infers utility parcels and validates single-parcel spanning buildings',()=>{
+  const parcels={
+    p1:{id:'p1',bounds:{x0:0,x1:10,z0:0,z1:10},status:'ocupada',buildingId:''},
+    p2:{id:'p2',bounds:{x0:10,x1:20,z0:0,z1:10},status:'disponible',buildingId:''},
+    p3:{id:'p3',bounds:{x0:40,x1:50,z0:40,z1:50},status:'disponible',buildingId:''}
+  };
+  const buildings={
+    b1:{id:'b1',bounds:{x0:0,x1:20,z0:0,z1:10},parcelId:'p1',district:'barrio'},
+    b2:{id:'b2',bounds:{x0:0,x1:25,z0:0,z1:10},parcelId:'p1',district:'barrio'}
+  };
+  const utilities={
+    u1:{id:'u1',parcelId:'',x:15,z:5,state:'connected'},
+    u2:{id:'u2',parcelId:'',x:100,z:100,state:'connected'}
+  };
+  const result=auditSpatial({parcels,buildings,utilities,roads:[],sidewalks:[],protectedAreas:[]});
+  assert.ok(!result.realConflicts.some(item=>item.type==='building_exceeds_parcels'&&item.id==='b1'));
+  assert.ok(result.realConflicts.some(item=>item.type==='building_exceeds_parcels'&&item.id==='b2'));
+  assert.ok(!result.realConflicts.some(item=>item.type==='utility_box_without_parcel'&&item.boxId==='u1'));
+  assert.ok(result.realConflicts.some(item=>item.type==='utility_box_without_parcel'&&item.boxId==='u2'));
 });
 
 test('preflight rejects invalid territory and accepts valid builds',()=>{

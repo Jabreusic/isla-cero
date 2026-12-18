@@ -16,6 +16,19 @@ import {
 } from '../js/60-pilot-3d-camera.mjs';
 import * as THREE from '../vendor/three/package/build/three.module.js';
 
+test('el protagonista conserva ocho vistas al girar la cámara alrededor de él',()=>{
+  const keys=[];
+  for(let i=0;i<8;i++){
+    const yaw=i*Math.PI/4;
+    const moving=resolveCardView({x:0,z:0,camX:0,camZ:5,worldYaw:yaw,eightWay:true});
+    const orbit=resolveCardView({x:0,z:0,camX:-5*Math.sin(yaw),camZ:5*Math.cos(yaw),worldYaw:0,eightWay:true});
+    assert.equal(moving.key,orbit.key);
+    assert.equal(moving.bk,[3,4,5].includes(i));
+    keys.push(moving.key);
+  }
+  assert.deepEqual(keys,['f:1','df:1','s:1','db:1','b:1','db:-1','s:-1','df:-1']);
+});
+
 test('camera frustum rejects off-screen and behind-camera spheres but keeps intersecting bounds',()=>{
   const camera=new THREE.PerspectiveCamera(60,1,.1,100);
   camera.position.set(0,0,0);

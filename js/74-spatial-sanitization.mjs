@@ -145,6 +145,40 @@ function listOf(value){
   return[];
 }
 
+function buildingParcelCandidates(building,parcels,parcelList){
+  const requested=building.parcelIds?.length?building.parcelIds:[building.parcelId].filter(Boolean);
+  let candidates=requested.filter(id=>parcels[id]);
+  if(building.parcelIds?.length)return candidates;
+  if(candidates.length===1&&building.bounds){
+    const extra=parcelList.filter(parcel=>parcel.id!==candidates[0]
+      &&overlapArea(building.bounds,parcel.bounds,0)>0.01)
+      .sort((a,b)=>overlapArea(building.bounds,b.bounds,0)-overlapArea(building.bounds,a.bounds,0))
+      .slice(0,8).map(parcel=>parcel.id);
+    candidates=[...new Set([...candidates,...extra])];
+  }
+  if(!candidates.length&&building.bounds){
+    candidates=parcelList.filter(parcel=>overlapArea(building.bounds,parcel.bounds,0)>0)
+      .sort((a,b)=>overlapArea(building.bounds,b.bounds,0)-overlapArea(building.bounds,a.bounds,0))
+      .slice(0,8).map(parcel=>parcel.id);
+  }
+  return candidates;
+}
+
+function utilityParcelId(utility,parcels){
+  if(utility.parcelId&&parcels[utility.parcelId])return utility.parcelId;
+  const hits=Object.values(parcels).filter(parcel=>containsPoint(parcel.bounds,utility.x,utility.z,0));
+  if(hits.length===1)return hits[0].id;
+  if(hits.length>1){
+    hits.sort((a,b)=>areaOf(a.bounds)-areaOf(b.bounds));
+    return hits[0].id;
+  }
+  return utility.parcelId;
+}
+
+function areaOf(bounds){
+  return Math.max(0,bounds.x1-bounds.x0)*Math.max(0,bounds.z1-bounds.z0);
+}
+
 function unionBounds(parcelIds,parcels){
   let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;
   for(const id of parcelIds){
@@ -288,12 +322,19 @@ function allowedUndergroundDistricts(exceptions){
 
 export function buildElectricalModel(input={}){
   const world=input.world||input;
+  const electrical=input.electrical||{};
   const districts=input.districts||world.districts||{};
-  const utilities=listOf(input.utilities||world.utilities).map(normalizeUtility).filter(Boolean);
-  const poles=listOf(input.poles||world.poles).map(normalizePole).filter(Boolean);
-  const wires=listOf(input.wires||world.wires).map(normalizeWire).filter(Boolean);
-  const drops=listOf(input.serviceDrops||world.serviceDrops||input.drops).map((drop,index)=>normalizeDrop(drop,index,utilities)).filter(Boolean);
-  const transformers=listOf(input.transformers||world.transformers).map(normalizeTransformer).filter(Boolean);
+  const parcels=byId(input.parcels||world.parcels||{});
+  const utilities=listOf(input.utilities||world.utilities||electrical.utilities||[])
+    .map(normalizeUtility).filter(Boolean)
+    .map(utility=>{
+      const parcelId=utilityParcelId(utility,parcels);
+      return parcelId&&parcels[parcelId]?{...utility,parcelId}:utility;
+    });
+  const poles=listOf(input.poles||world.poles||electrical.poles||[]).map(normalizePole).filter(Boolean);
+  const wires=listOf(input.wires||world.wires||electrical.wires||[]).map(normalizeWire).filter(Boolean);
+  const drops=listOf(input.serviceDrops||world.serviceDrops||input.drops||electrical.serviceDrops||[]).map((drop,index)=>normalizeDrop(drop,index,utilities)).filter(Boolean);
+  const transformers=listOf(input.transformers||world.transformers||electrical.transformers||[]).map(normalizeTransformer).filter(Boolean);
   const exceptions=input.undergroundExceptions||world.undergroundExceptions||[];
   const allowedUnderground=allowedUndergroundDistricts(exceptions);
 
@@ -337,9 +378,22 @@ export function buildElectricalModel(input={}){
   }
   const trunkEdges=resolvedWires.filter(wire=>wire.aId&&wire.bId&&!wire.logical);
   const graphEdges=resolvedWires.filter(wire=>wire.logical);
+  const transformerByPole=new Map();
+  for(const transformer of transformers)if(transformer.connectedPoleId)
+    transformerByPole.set(transformer.connectedPoleId,transformer);
+  const isSourcePole=(pole)=>!!(pole&&(pole.isSource||pole.transformerId||transformerByPole.has(pole.id)));
+  const trunkPoleIds=new Set(trunkEdges.flatMap(edge=>[edge.aId,edge.bId]));
+  const isEnergizedDrop=(drop)=>{
+    if(drop.state==='disconnected')return false;
+    if(drop.infrastructure==='underground')return true;
+    if(!drop.poleId)return false;
+    if(trunkPoleIds.has(drop.poleId))return true;
+    const pole=poleById.get(drop.poleId);
+    return isSourcePole(pole);
+  };
   const nodes=poles.map(pole=>({id:pole.id,x:pole.x,z:pole.z,district:pole.district,
-    capacity:pole.capacity,load:loads.get(pole.id)||0,source:!!pole.isSource,
-    transformerId:pole.transformerId||''}));
+    capacity:pole.capacity,load:loads.get(pole.id)||0,source:isSourcePole(pole),
+    transformerId:pole.transformerId||transformerByPole.get(pole.id)?.id||''}));
   const edges=trunkEdges.map(wire=>({id:wire.id,a:wire.aId,b:wire.bId,
     weight:wire.weight,logical:false,kind:'trunk'}));
   const logicalNodes=Array.from(new Map([...nodes,...graphEdges.map(edge=>edge.a)].map(node=>[node.id,node])).values());
@@ -367,10 +421,11 @@ export function buildElectricalModel(input={}){
 
   for(const pole of poles){
     const connected=trunkEdges.some(wire=>wire.aId===pole.id||wire.bId===pole.id);
-    if(!connected&&!pole.isSource&&!pole.transformerId){
+    const hasService=resolvedDrops.some(drop=>drop.poleId===pole.id&&drop.state!=='disconnected');
+    if(!connected&&hasService&&!isSourcePole(pole)){
       addFinding('pole_without_trunk','media',
         {poleId:pole.id,x:pole.x,z:pole.z,district:pole.district,
-          reason:'El poste no tiene ningún segmento de tendido físico asociado.'});
+          reason:'El poste tiene acometidas pero no está conectado al tendido físico.'});
     }
   }
 
@@ -409,19 +464,19 @@ export function buildElectricalModel(input={}){
   }
 
   for(const utility of utilities){
-    const connected=resolvedDrops.some(drop=>drop.boxId===utility.id
-      &&drop.state!=='disconnected'&&drop.poleId);
+    const connected=resolvedDrops.some(drop=>drop.boxId===utility.id&&isEnergizedDrop(drop));
     if(!connected&&!utilities.some(item=>item.id===utility.id&&item.infrastructure==='underground'
       &&item.parcelId)){
       addFinding('utility_box_without_connection','alta',
-        {boxId:utility.id,parcelId:utility.parcelId,reason:'El UBOX no tiene acometida activa.'});
+        {boxId:utility.id,parcelId:utility.parcelId,reason:'El UBOX no tiene acometida energizada.'});
     }
   }
 
   for(const component of components){
     const hasSource=component.some(id=>nodes.find(node=>node.id===id)?.source)
       ||component.some(id=>nodes.find(node=>node.id===id)?.transformerId);
-    if(!hasSource&&transformers.length===0){
+    const hasService=component.some(id=>resolvedDrops.some(drop=>drop.poleId===id&&drop.state!=='disconnected'));
+    if(!hasSource&&hasService){
       addFinding('missing_transformer','alta',
         {poleIds:component,reason:'La red no tiene un transformador o fuente registrada para este componente.'});
     }
@@ -444,7 +499,7 @@ export function buildElectricalModel(input={}){
 
   const summary={
     poles:poles.length,wires:resolvedWires.length,trunkSegments:trunkEdges.length,
-    logicalEdges:logicalEdges.length,drops:resolvedDrops.length,connectedDrops:resolvedDrops.filter(drop=>drop.state!=='disconnected'&&drop.poleId).length,
+    logicalEdges:logicalEdges.length,drops:resolvedDrops.length,connectedDrops:resolvedDrops.filter(isEnergizedDrop).length,
     utilities:utilities.length,transformers:transformers.length,
     components:components.length,findings:findings.length,
     indexMismatches:resolvedDrops.filter(drop=>drop.indexMismatch).length,
@@ -460,14 +515,21 @@ export function repairElectrical(input={},options={}){
   const model=buildElectricalModel(input);
   const data=structuredClone(input);
   const world=data.world||data;
+  const allowedUnderground=allowedUndergroundDistricts(input.undergroundExceptions||world.undergroundExceptions||[]);
   const repairs=[];
   const poles=model.poles.map(pole=>({...pole}));
   const poleById=new Map(poles.map(pole=>[pole.id,pole]));
   const poleByKey=new Map(poles.map(pole=>[`${pole.x.toFixed(2)}:${pole.z.toFixed(2)}`,pole]));
-  const utilities=listOf(data.utilities||world.utilities).map(normalizeUtility).filter(Boolean);
+  const utilities=listOf(data.utilities||world.utilities||data.electrical?.utilities||[]).map(normalizeUtility).filter(Boolean);
   const drops=model.drops.map(drop=>({...drop}));
   const dropsById=new Map(drops.map(drop=>[drop.id,drop]));
   const loads=new Map(poles.map(pole=>[pole.id,0]));
+  const orphanWires=model.wires.filter(wire=>!wire.aId||!wire.bId);
+  if(orphanWires.length){
+    model.wires=model.wires.filter(wire=>wire.aId&&wire.bId);
+    for(const wire of orphanWires)repairs.push({action:'remove_orphan_wire',wireId:wire.id,
+      reason:'Se elimina el segmento físico huérfano sin extremo en un poste registrado.'});
+  }
 
   for(const drop of drops){
     let pole=null;
@@ -588,8 +650,16 @@ export function repairElectrical(input={},options={}){
   }
 
   if(options.registerMissingTransformers){
-    const existingTransformers=(data.transformers||world.transformers||[])
-      .map(normalizeTransformer).filter(Boolean);
+    const containers=[world,data,data.electrical].filter(Boolean);
+    const existingTransformers=[];
+    for(const container of containers){
+      if(!Array.isArray(container.transformers))continue;
+      for(const item of container.transformers){
+        const normalized=normalizeTransformer(item);
+        if(normalized&&!existingTransformers.some(existing=>existing.id===normalized.id))
+          existingTransformers.push(normalized);
+      }
+    }
     const existingPoles=new Set(existingTransformers.map(item=>item.connectedPoleId));
     const physicalEdges=model.wires
       .filter(wire=>!wire.logical&&wire.aId&&wire.bId)
@@ -602,10 +672,12 @@ export function repairElectrical(input={},options={}){
       const transformer={id:`transformer:${pole.district||pole.id}`,district:pole.district||'',
         x:pole.x,z:pole.z,capacity:pole.capacity,status:'ok',
         connectedPoleId:pole.id,provisional:true};
+      if(existingTransformers.some(item=>item.id===transformer.id))continue;
       existingTransformers.push(transformer);
-      if(!Array.isArray(world.transformers)&&!Array.isArray(data.transformers))world.transformers=[];
-      if(Array.isArray(world.transformers))world.transformers.push(transformer);
-      else if(Array.isArray(data.transformers))data.transformers.push(transformer);
+      for(const container of containers){
+        if(!Array.isArray(container.transformers))container.transformers=[];
+        if(!container.transformers.includes(transformer))container.transformers.push(transformer);
+      }
       repairs.push({action:'register_transformer',transformerId:transformer.id,poleId:pole.id,
         reason:'Se registra un transformador provisional para el componente sin fuente.'});
     }
@@ -653,6 +725,11 @@ export function repairElectrical(input={},options={}){
   writePoles(data,'poles',data.poles);
   writeWires(world,'wires',world.wires);
   writeWires(data,'wires',data.wires);
+  if(data.electrical){
+    writePoles(data.electrical,'poles',data.electrical.poles);
+    writeWires(data.electrical,'wires',data.electrical.wires);
+    if(Array.isArray(data.electrical.serviceDrops))data.electrical.serviceDrops=repairedDrops;
+  }
 
   const findings=model.findings.filter(finding=>!finding.type.includes('index_mismatch'));
   return{data,dataWorld:world,model:{...model,drops:repairedDrops},
@@ -783,13 +860,7 @@ export function auditSpatial(input={}){
   const parcelList=Object.values(parcels);
   for(const building of Object.values(buildings)){
     if(!building?.bounds)continue;
-    const requested=building.parcelIds?.length?building.parcelIds:[building.parcelId].filter(Boolean);
-    let candidates=requested.filter(id=>parcels[id]);
-    if(!candidates.length){
-      candidates=parcelList.filter(parcel=>overlapArea(building.bounds,parcel.bounds,0)>0)
-        .sort((a,b)=>overlapArea(building.bounds,b.bounds,0)-overlapArea(building.bounds,a.bounds,0))
-        .slice(0,8).map(parcel=>parcel.id);
-    }
+    const candidates=buildingParcelCandidates(building,parcels,parcelList);
     if(!candidates.length){
       add({type:'building_without_parcel',id:building.id,name:building.name,
         district:building.district,reason:'El edificio no está dentro de ninguna parcela.'});
@@ -817,11 +888,13 @@ const union=unionBounds(contiguity.components.flat(),parcels);
   }
 
   for(const utility of utilities){
-    if(!utility.parcelId||!parcels[utility.parcelId]){
+    const parcelId=utilityParcelId(utility,parcels);
+    const parcel=parcels[parcelId];
+    if(!parcel){
       add({type:'utility_box_without_parcel',boxId:utility.id,
-        parcelId:utility.parcelId,reason:'El UBOX no tiene una parcela válida.'});
-    }else if(!containsPoint(parcels[utility.parcelId].bounds,utility.x,utility.z,1)){
-      add({type:'utility_box_without_parcel',boxId:utility.id,parcelId:utility.parcelId,
+        parcelId,reason:'El UBOX no tiene una parcela válida.'});
+    }else if(!containsPoint(parcel.bounds,utility.x,utility.z,1)){
+      add({type:'utility_box_without_parcel',boxId:utility.id,parcelId,
         reason:'El UBOX está fuera de los límites de su parcela.'});
     }
     for(const sidewalk of sidewalks)if(overlapArea(utility,sidewalk,0)>0)
@@ -837,6 +910,11 @@ const union=unionBounds(contiguity.components.flat(),parcels);
     return{...finding,...classification,classification:classification.verdict};
   });
   for(const finding of electricalFindings){
+    if(finding.type==='utility_box_without_parcel'){
+      const utility=utilities.find(item=>item.id===finding.boxId);
+      const parcelId=utility?utilityParcelId(utility,parcels):'';
+      if(parcelId&&parcels[parcelId])continue;
+    }
     if(finding.verdict==='real'||finding.verdict==='investigate')
       conflicts.push(finding);
   }
@@ -845,6 +923,20 @@ const union=unionBounds(contiguity.components.flat(),parcels);
     const classification=classifyConflict(conflict,{entities:buildings});
     conflicts.push({...conflict,...classification});
   }
+
+  const seenUtilityBoxes=new Set();
+  const deduplicated=[];
+  for(const conflict of conflicts){
+    if(conflict.type==='utility_box_without_parcel'){
+      const key=conflict.boxId||conflict.id;
+      if(!key){deduplicated.push(conflict);continue;}
+      if(seenUtilityBoxes.has(key))continue;
+      seenUtilityBoxes.add(key);
+    }
+    deduplicated.push(conflict);
+  }
+  conflicts.length=0;
+  conflicts.push(...deduplicated);
 
   const real=conflicts.filter(item=>item.verdict==='real');
   const falsePositives=conflicts.filter(item=>item.verdict==='false_positive');
@@ -1004,10 +1096,10 @@ export function sanitizeTerritory(input={},options={}){
   const electrical=buildElectricalModel(corrected);
   const spatial=auditSpatial(corrected);
   const relations=[];
+  const parcelList=Object.values(corrected.parcels||{});
   for(const building of Object.values(corrected.buildings||correctedWorld.entities||{})){
     if(!building?.bounds)continue;
-    const requested=building.parcelIds?.length?building.parcelIds:[building.parcelId].filter(Boolean);
-    const candidates=requested.filter(id=>corrected.parcels?.[id]);
+    const candidates=buildingParcelCandidates(building,corrected.parcels||{},parcelList);
     if(candidates.length>1){
       const contiguity=parcelsContiguous(candidates,corrected.parcels);
       relations.push({buildingId:building.id,parcelIds:candidates,
@@ -1038,10 +1130,10 @@ export function counts(input={}){
   const world=input.world||input;
   const parcels=Object.values(input.parcels||world.parcels||{});
   const buildings=Object.values(input.buildings||world.entities||input.entities||{});
-  const utilities=listOf(input.utilities||world.utilities).length;
-  const poles=(input.poles||world.poles||[]).length;
-  const drops=(input.serviceDrops||world.serviceDrops||input.drops||[]).length;
-  const transformers=(input.transformers||world.transformers||[]).length;
+  const utilities=listOf(input.utilities||world.utilities||input.electrical?.utilities||[]).length;
+  const poles=listOf(input.poles||world.poles||input.electrical?.poles||[]).length;
+  const drops=listOf(input.serviceDrops||world.serviceDrops||input.drops||input.electrical?.serviceDrops||[]).length;
+  const transformers=listOf(input.transformers||world.transformers||input.electrical?.transformers||[]).length;
   return{parcels:parcels.length,buildings:buildings.length,utilities,poles,drops,
     transformers,findings:identityIssues(input).count};
 }
@@ -1050,9 +1142,9 @@ export function identityIssues(input={}){
   const world=input.world||input;
   const parcels=Object.values(input.parcels||world.parcels||{});
   const buildings=Object.values(input.buildings||world.entities||input.entities||{});
-  const utilities=listOf(input.utilities||world.utilities);
-  const poles=listOf(input.poles||world.poles);
-  const drops=listOf(input.serviceDrops||world.serviceDrops);
+  const utilities=listOf(input.utilities||world.utilities||input.electrical?.utilities||[]);
+  const poles=listOf(input.poles||world.poles||input.electrical?.poles||[]);
+  const drops=listOf(input.serviceDrops||world.serviceDrops||input.drops||input.electrical?.serviceDrops||[]);
   const issues=[];
   const duplicate=(items,label)=>{
     const seen=new Map();
@@ -1103,11 +1195,11 @@ export function exportLayer(layer,data={}){
   const world=data.world||data;
   const parcels=Object.values(data.parcels||world.parcels||{});
   const buildings=Object.values(data.buildings||world.entities||data.entities||{});
-  const utilities=data.utilities||world.utilities||[];
-  const poles=data.poles||world.poles||[];
-  const wires=data.wires||world.wires||[];
-  const drops=data.serviceDrops||world.serviceDrops||data.drops||[];
-  const transformers=data.transformers||world.transformers||[];
+  const utilities=listOf(data.utilities||world.utilities||data.electrical?.utilities||[]);
+  const poles=listOf(data.poles||world.poles||data.electrical?.poles||[]);
+  const wires=listOf(data.wires||world.wires||data.electrical?.wires||[]);
+  const drops=listOf(data.serviceDrops||world.serviceDrops||data.drops||data.electrical?.serviceDrops||[]);
+  const transformers=listOf(data.transformers||world.transformers||data.electrical?.transformers||[]);
   let records=[];
   switch(layer){
     case 'parcels':

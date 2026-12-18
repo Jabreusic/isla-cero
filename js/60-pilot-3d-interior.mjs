@@ -117,7 +117,7 @@ export function storefrontGlassOpacity(nearEntrance,insideStructure){
 }
 
 export function shouldShowInteriorPerimeter(frame,visibleBuilding){
-  return !!frame.upperFloor||!visibleBuilding;
+  return !!frame.upperFloor||insideGroundFloorStructure(frame)||!visibleBuilding;
 }
 
 export function buildingShellWallSections({center,size,openingWidth=0,openingHeight=0,

@@ -34,7 +34,8 @@ test('WSD clasifica de forma unificada calle, acera, zona protegida y exterior',
   assert.equal(road.road.type,'avenida');
   assert.equal(road.drivable,true);
 
-  const sidewalk=wsd.classifySurfaceAt(4,0);
+  assert.equal(wsd.classifySurfaceAt(4,0).primary,'road');
+  const sidewalk=wsd.classifySurfaceAt(4,10);
   assert.equal(sidewalk.primary,'sidewalk');
   assert.equal(sidewalk.kind,'acera');
   assert.equal(sidewalk.isDrivable??false,false);
@@ -80,7 +81,8 @@ test('WSD define jerarquia territorial y reglas fisicas diferenciadas',()=>{
   const hierarchy=wsd.hierarchyAt(0,0);
   assert.equal(hierarchy.district.id,'barrio');
   assert.equal(wsd.validateSpatialAction('vehicle','conducir',0,0).ok,true);
-  assert.equal(wsd.validateSpatialAction('vehicle','conducir',4,0).ok,false);
+  assert.equal(wsd.validateSpatialAction('vehicle','conducir',4,0).ok,true);
+  assert.equal(wsd.validateSpatialAction('vehicle','conducir',4,10).ok,false);
   assert.equal(wsd.validateSpatialAction('construction','construir',0,0).ok,false);
 });
 

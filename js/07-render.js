@@ -144,9 +144,12 @@ for(let gz=-192;gz<=-112;gz+=16){tg.beginPath();tg.moveTo(X(-38),Z(gz));tg.lineT
 for(let gz=38;gz<=122;gz+=16){tg.beginPath();tg.moveTo(X(-38),Z(gz));tg.lineTo(X(100),Z(gz));tg.stroke()}
 
 // ---------- RED VIAL COHERENTE EN 3 PASADAS (1: ACERAS, 2: ASFALTO CONTINUO, 3: SEÑALIZACIÓN Y CRUCES) ----------
+tg.fillStyle='#879d63';rr(-136,38,98,86);
+tg.fillStyle=_patGrass;rr(-136,38,98,86);
 const INT_V_ROADS=[
-  [-116,-36,72,'#d4c7ad','#565b66'], // Transversal Lomas Oeste 1
-  [-62,-110,146,'#cfc3ab','#565b66'], // Transversal Oeste Central (Lomas + Valle Verde este del bosque)
+  [-41.5,-192,312,'#d4c7ad','#565b66'],
+  [-116,-36,156,'#d4c7ad','#565b66'], // Transversal Lomas Oeste 1
+  [-62,-110,230,'#cfc3ab','#565b66'], // Transversal Oeste Central (Lomas + Valle Verde este del bosque)
   [-20,-192,80,'#cfd6df','#505663'], // Transversal Parque Norte 1
   [20,-192,80,'#cfd6df','#505663'],  // Transversal Parque Norte 2
   [56,-192,80,'#ebe0c8','#525b68'],  // Transversal Bahía Norte
@@ -155,10 +158,10 @@ const INT_V_ROADS=[
   [56,38,84,'#9aa2ad','#444954']     // Transversal Industrial Sur
 ];
 const INT_H_ROADS=[
-  [-176,-38,125.5,'#cfd6df','#505663'], // Calle Interior Norte 1 (hasta antes de playa virgen)
-  [-132,-38,125.5,'#cfd6df','#505663'], // Calle Interior Norte 2
-  [60,-38,138,'#d8ccb2','#555a66'],     // Calle Interior Sur 1
-  [104,-38,138,'#d8ccb2','#555a66'],    // Calle Interior Sur 2
+  [-176,-45,132.5,'#cfd6df','#505663'], // Calle Interior Norte 1 (hasta antes de playa virgen)
+  [-132,-45,132.5,'#cfd6df','#505663'], // Calle Interior Norte 2
+  [60,-132,232,'#d8ccb2','#555a66'],     // Calle Interior Sur 1
+  [104,-132,232,'#d8ccb2','#555a66'],    // Calle Interior Sur 2
   [18,-132,94,'#d4c7ad','#565b66'],     // Calle Interior Oeste 1 (Lomas)
   [-20,-132,94,'#d4c7ad','#565b66'],    // Calle Interior Oeste 3 (Lomas)
   [-56,-91,53,'#b5a384','#5c6168']      // Camino Rural Valle Verde (este de la reserva forestal)
@@ -2126,7 +2129,8 @@ function sprite(c,x,y,s,k,w,fx,bob,sp,an,bk,fm,umb,npcDirty,renderIdentity=null,
 }
 function drawSprite(c,x,y,s,k,w,fx,bob,sp,an,bk,fm,umb,npcDirty){ // personaje cartoon 3D articulado (frente, espalda y perfil)
 const appearance=window.ISLA_MODEL_DATA&&window.ISLA_MODEL_DATA.characters&&window.ISLA_MODEL_DATA.characters[String(k)],u=s,L=look(k),act=an||(w?'walk':sp?'talk':'idle'),P=pose(k,w,act,sp,fx);if(appearance){if(typeof appearance.shirt==='string')c=appearance.shirt;const body=appearance.body||{};P.sx*=Number.isFinite(body.width)?clamp(body.width,.65,1.45):1;P.sy*=Number.isFinite(body.height)?clamp(body.height,.65,1.45):1}DR=fx>=0?1:-1;
-const view=bk?'b':(fm||(w?'s':'f'));
+const diagonal=(fm==='df'||fm==='db')&&!['sit','lie','sleep','down','fall'].includes(act);
+const view=bk||fm==='db'?'b':fm==='df'?'f':(fm||(w?'s':'f'));
 ctx.save();ctx.translate(x,y);
 const onBed=k===9&&act==='sleep'&&typeof pl!=='undefined'&&pl.bedSleep&&pl.bedSleep.until>tm;
 const shS=clamp(1-P.dy*.75,.55,1.08);
@@ -2140,7 +2144,34 @@ const sk=L.sk,slC=(wd&&!wd.topOn)||sleeveless?sk:c,pt=(wd&&!wd.pantsOn)?sk:(L.pt
 const armOff=(wd&&!wd.topOn)?(isFem?.30:.34):(isFem?.36:.41);
 const drawUnderwear=()=>{if(!wd||wd.pantsOn)return;const uc=isFem?(wd.braCol||wd.underwearCol||'#f472b6'):(wd.underwearCol||'#f8fafc');ctx.fillStyle=uc;if(isFem){ctx.beginPath();ctx.moveTo(-.30*u,-.56*u);ctx.lineTo(.30*u,-.56*u);ctx.lineTo(.14*u,-.34*u);ctx.lineTo(-.14*u,-.34*u);ctx.closePath();ctx.fill();ctx.stroke()}else{ctx.fillRect(-.32*u,-.56*u,.64*u,.22*u);ctx.strokeRect(-.32*u,-.56*u,.64*u,.22*u);ctx.fillStyle='#1e293b';ctx.fillRect(-.32*u,-.56*u,.64*u,.055*u)}};
 if(BACK_FLOWING_HAIRS.has(L.hs)&&view!=='b')drawLongHairBehind(u,L,k,sp,P.hr,view==='s'?DR:0);
-if(view==='f'||view==='b'){
+if(diagonal){
+  // Tres cuartos: el brazo lejano queda detrás de la ropa y el cercano cruza el torso.
+  const back=view==='b',near=DR>0?0:1,far=1-near;
+  const drawLeg=(i,depth)=>{
+    ctx.save();
+    ctx.translate(0,depth*.035*u);
+    limb(u,depth<0?DR*.14:-DR*.14,-.52,-DR*P.lg[i]*.72,DR*P.kn[i]*.72,
+      act==='crouch'?.38:.52,.17,pt,shC,depth<0?1:0,wd&&!wd.pantsOn?'regular':L.pants,L.shoes,sk);
+    ctx.restore();
+  };
+  const drawArm=(i,depth)=>arm(u,depth<0?DR:-DR,P.ar[i][0]*.78,P.ar[i][1],
+    slC,sk,i===1?P.tool:0,depth<0?1:0,armOff*.75);
+  drawLeg(far,-1);
+  drawLeg(near,1);
+  drawUnderwear();
+  drawArm(far,-1);
+  ctx.save();
+  ctx.translate(DR*.035*u,0);
+  ctx.scale(.86,1);
+  outfit(u,c,L,back,false,isPl,npcDirty);
+  ctx.restore();
+  drawArm(near,1);
+  ctx.save();
+  ctx.translate(DR*.085*u,0);
+  if(back&&BACK_FLOWING_HAIRS.has(L.hs))drawLongHairBehind(u,L,k,sp,P.hr,DR);
+  drawHead(u,k,DR,sp,back,act,P.hr,false);
+  ctx.restore();
+}else if(view==='f'||view==='b'){
   const sw=act==='run'?Math.sin(tm*15.5+k):act==='walk'?Math.sin(tm*9.2+k):act==='dance'?Math.sin(tm*7+k)*.7:act==='tired'&&w?Math.sin(tm*5.5+k)*.5:act==='crouch'&&w?Math.sin(tm*7.5+k)*.6:(w&&(act==='carry'||UPPER_BODY_ANIMATIONS.has(act)))?Math.sin(tm*9.2+k)*.85:0;
   if(['sit','lie','sleep','down','fall'].includes(act)){
     limb(u,-.17,-.52,-P.lg[0],P.kn[0],.52,.17,pt,shC,0,wd&&!wd.pantsOn?'regular':L.pants,L.shoes,sk);

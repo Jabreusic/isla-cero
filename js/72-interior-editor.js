@@ -60,6 +60,30 @@ const INTERIOR_EDITOR={
     return true;
   },
   applyGround(){const fl=this.ground();if(!fl)return;const m=this.mods[fl.id];if(!m)return;Object.entries(m.zones||{}).forEach(([i,v])=>{if(fl.zones[i])Object.assign(fl.zones[i],v)});Object.entries(m.objects||{}).forEach(([i,v])=>{const o=fl.st[i];if(o&&v){o.x=v.x;o.z=v.z;if(v.w)o.w=v.w;if(v.d)o.d=v.d;o.rot=v.rot||0}})},
+  clearInitialEntrance(b){
+    if(!b.int||b.int.openAir||typeof WSD==='undefined'||!WSD.INT?.doorForBuilding||
+       typeof INTERIOR==='undefined'||!INTERIOR.auditBuilding)return;
+    const door=WSD.INT.doorForBuilding(b);
+    const x=b.x+door.x,z=b.z+door.z;
+    const endX=x-Math.sign(door.x)*.9,endZ=z-Math.sign(door.z)*.9;
+    const obstructs=o=>Math.abs(o.x-(x+endX)/2)<o.w/2+.51+Math.abs(endX-x)/2&&
+      Math.abs(o.z-(z+endZ)/2)<o.d/2+.51+Math.abs(endZ-z)/2;
+    // Only adjust the default layout. Saved placements are applied afterwards.
+    for(const o of b.int.st||[]){
+      if(!(o.sol||o.businessFixture)||!obstructs(o))continue;
+      const ox=o.x,oz=o.z;
+      let placed=false;
+      for(let distance=.1;distance<=Math.max(b.w,b.d)&&!placed;distance+=.1){
+        for(const [dx,dz] of [[-1,0],[1,0],[0,-1],[0,1]]){
+          o.x=ox+dx*distance;o.z=oz+dz*distance;
+          if(obstructs(o)||Math.abs(o.x-b.x)+o.w/2>b.w/2-.28||
+             Math.abs(o.z-b.z)+o.d/2>b.d/2-.28)continue;
+          if(INTERIOR.auditBuilding(b).ok){placed=true;break}
+        }
+      }
+      if(!placed){o.x=ox;o.z=oz}
+    }
+  },
   applyBuilding(b){
     const fl=this.buildingPlan(b),m=fl&&this.mods[fl.id];if(!m)return;
     if(m.wc)b.int.wc=m.wc;
@@ -103,7 +127,8 @@ const INTERIOR_EDITOR={
       rec.objects[id]=item;
     }
     for(const [id,item] of Object.entries(rec.objects))if(item._liveSource&&!live.has(id))delete rec.objects[id];
-    WSD.INT.buildCells(rec);
+    if(WSD.INT.buildCells)WSD.INT.buildCells(rec);
+    else WSD.INT.refreshCellStates(rec);
   },
   apply(id){
     const fl=FLOORS[id],m=this.mods[id];if(!fl||!m)return;
@@ -362,10 +387,18 @@ const INTERIOR_EDITOR={
 };
 if(typeof FLOORS!=='undefined'&&typeof S!=='undefined')Object.keys(FLOORS).forEach(id=>INTERIOR_EDITOR.apply(id));
 if(typeof B!=='undefined'&&typeof S!=='undefined'){
+  for(const b of B)INTERIOR_EDITOR.clearInitialEntrance(b);
   INTERIOR_EDITOR.applyGround();
   for(const b of B){if(!b.int||!b.int.id)continue;
     if(b.int.id!=='casa_barrio')INTERIOR_EDITOR.applyBuilding(b);
     b.int.st.forEach(o=>INTERIOR_EDITOR.syncCollision(o));
+    if(typeof EXP_LIFE!=='undefined'&&EXP_LIFE.interiorNpcPosition&&typeof AM!=='undefined'){
+      for(const actor of AM){
+        if(!actor.clerk||actor.bldId!==b.int.id)continue;
+        const spot=EXP_LIFE.interiorNpcPosition(actor);
+        if(spot)Object.assign(actor,spot,{hx:spot.x,hz:spot.z});
+      }
+    }
   }
 }
 if(typeof WSD!=='undefined'&&WSD.INT){
@@ -377,4 +410,8 @@ if(typeof WSD!=='undefined'&&WSD.INT){
     INTERIOR_EDITOR.floor=INTERIOR_EDITOR.buildingPlan(building);INTERIOR_EDITOR.syncSpatialFloor();
   }
   INTERIOR_EDITOR.floor=null;
+  if(WSD.refreshLegacyAccess&&WSD.rebuildTopology){
+    WSD.refreshLegacyAccess();
+    WSD.rebuildTopology(true);
+  }
 }

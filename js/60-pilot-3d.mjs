@@ -11,7 +11,7 @@ import {
   resolveCardView,
   resolveSmartCamera,
   resolveTerrainCameraPosition
-} from './60-pilot-3d-camera.mjs?v=2';
+} from './60-pilot-3d-camera.mjs?v=4';
 import {
   computeWorldHorizon,
   computeAtmosphereState,
@@ -34,9 +34,10 @@ import {
   exteriorWallMaterialIndex,
   interiorObjectPose,
   interiorObjectVerticalLayout,
+  THREE_SPATIAL_UNITS,
   interiorObjectPlacement
-} from './60-pilot-3d-interior.mjs?v=8';
-import {createAmbientDetails} from './60-pilot-3d-details.mjs?v=4';
+} from './60-pilot-3d-interior.mjs?v=9';
+import {createAmbientDetails} from './60-pilot-3d-details.mjs?v=5';
 import {
   compileStaticMeshes,
   getModelCompilerStats,
@@ -48,7 +49,7 @@ import {
   shouldRepaintCharacter
 } from './60-pilot-3d-character-visuals.mjs?v=1';
 import {activeSpeech,vehicleSpeech,wrapSpeechLines} from './60-pilot-3d-dialogue.mjs?v=2';
-import {installSpatialInspector,measureBuildingFootprint} from './60-pilot-spatial-inspector.mjs?v=14';
+import {installSpatialInspector,measureBuildingFootprint} from './60-pilot-spatial-inspector.mjs?v=15';
 import {
   createCartoonProtagonist,
   createProtagonistLab
@@ -353,18 +354,28 @@ function cameraSees(object){
 
 function applyCameraCulling(frame){
   const outside=frame.upperFloor;
+  const occupied=insideGroundFloorStructure(frame)?frame.activeBuildingId:null;
+  const blocksRoom=group=>{
+    if(!occupied)return false;
+    const bounds=group.userData.cullBounds;
+    if(!bounds)return false;
+    const dx=state.camera.position.x-frame.player.x,dz=state.camera.position.z-frame.player.z;
+    const x=group.position.x+bounds.x-frame.player.x,z=group.position.z+bounds.z-frame.player.z;
+    const f=clamp((x*dx+z*dz)/Math.max(.01,dx*dx+dz*dz),0,1);
+    return Math.hypot(x-f*dx,z-f*dz)<bounds.radius+.6;
+  };
   const showBuildings=!window.ISLA_PERFORMANCE
     ||window.ISLA_PERFORMANCE.isEnabled('buildings');
   for(const group of state.buildingGroups.values())
-    group.visible=showBuildings&&!outside&&cameraSees(group);
+    group.visible=showBuildings&&!outside&&group.userData.interiorId!==occupied&&cameraSees(group);
   if(state.houseExterior)
-    state.houseExterior.visible=showBuildings&&!outside&&cameraSees(state.houseExterior);
+    state.houseExterior.visible=showBuildings&&!outside&&state.houseExterior.userData.interiorId!==occupied&&cameraSees(state.houseExterior);
   if(state.interiorGroup)
     state.interiorGroup.visible=(!!window.ISLA_PERFORMANCE
       ?window.ISLA_PERFORMANCE.isEnabled('interiors'):true)
       &&!!state.visibleInteriorId;
   for(const group of state.objectGroups.values())
-    group.visible=!outside&&cameraSees(group);
+    group.visible=!outside&&cameraSees(group)&&!blocksRoom(group);
   const showTraffic=!window.ISLA_PERFORMANCE
     ||window.ISLA_PERFORMANCE.isEnabled('traffic');
   for(const group of state.vehicleGroups.values())
@@ -376,9 +387,9 @@ function applyCameraCulling(frame){
   const showVegetation=!window.ISLA_PERFORMANCE
     ||window.ISLA_PERFORMANCE.isEnabled('vegetation');
   for(const group of state.sceneryGroups)
-    group.visible=showVegetation&&!outside&&cameraSees(group);
+    group.visible=showVegetation&&!outside&&cameraSees(group)&&!blocksRoom(group);
   if(state.ambientDetails)for(const group of state.ambientDetails.tiles.values())
-    group.visible=showVegetation&&!outside&&cameraSees(group);
+    group.visible=showVegetation&&!outside&&!occupied&&cameraSees(group);
   if(state.vehicles)state.vehicles.visible=showTraffic&&!outside;
   if(state.playerCard){
     state.playerCard.sprite.visible=!frame.riding&&!state.protagonist3dEnabled
@@ -425,7 +436,7 @@ function setExteriorFaceOpacity(face,opacity){
 function updateExteriorCutaway(frame){
   let target=null;
   const activeBuildingId=state.visibleInteriorBuilding?.int?.id;
-  if(insideGroundFloorStructure(frame)&&activeBuildingId){
+  if(!frame.upperFloor&&!frame.insideBuildingFootprint&&frame.insideRoom&&activeBuildingId){
     if(state.houseExterior&&state.houseExterior.userData.interiorId===activeBuildingId)
       target=state.houseExterior;
     else for(const group of state.buildingGroups.values()){
@@ -835,7 +846,8 @@ function syncInterior(room='casa_barrio_ground',building=null){
   state.interiorGroup.position.y=state.roomGroundY;
   const floor=source.interiorFloor(room);
   if(!floor)return;
-  state.roomFloorInfo={cx:floor.cx||0,cz:floor.cz||0,w:floor.w,d:floor.d};
+  state.roomFloorInfo={cx:floor.cx||0,cz:floor.cz||0,w:floor.w,d:floor.d,
+    groundY:state.roomGroundY,ceilingY:state.roomGroundY+2.6};
   const signature=JSON.stringify({room,entrySide:floor.entrySide,dw:floor.dw,zones:floor.zones,walls:floor.walls,
     objects:floor.objects.map(o=>[o.k,o.x,o.z,o.w,o.d,o.h,o.rot,o.c,o.placedUid])});
   if(signature===state.roomSignature)return;
@@ -876,11 +888,15 @@ function syncInterior(room='casa_barrio_ground',building=null){
   interiorWallBox(entry,doorX,2.25,doorZ,
     horizontal?doorWidth:.14,.12,horizontal?.14:doorWidth,trim);
   box(g,doorX,.018,doorZ,horizontal?doorWidth:.55,.035,horizontal?.55:doorWidth,'#b89b72');
-  for(const x of [floor.cx-floor.w*.25,floor.cx+floor.w*.25]){
-    if(floor.w<6&&x!==floor.cx-floor.w*.25)continue;
+  state.roomFixtures=[];
+  const cols=floor.w<6?1:floor.w<13?2:3,rows=floor.d<8?1:2;
+  for(let i=0;i<cols*rows;i++){
+    const x=floor.cx+floor.w*((i%cols+.5)/cols-.5);
+    const z=floor.cz+floor.d*((Math.floor(i/cols)+.5)/rows-.5);
+    state.roomFixtures.push({x,z});
     const width=Math.min(1.25,floor.w*.18);
-    box(g,x,2.54,floor.cz,width+.12,.035,.44,'#64748b');
-    box(g,x,2.515,floor.cz,width,.012,.35,'#fff7df').material=ledDiffuserMaterial;
+    box(g,x,2.54,z,width+.12,.035,.44,'#64748b');
+    box(g,x,2.515,z,width,.012,.35,'#fff7df').material=ledDiffuserMaterial;
   }
   for(const wall of floor.walls){
     const wx=(wall[0]+wall[2])/2,wz=(wall[1]+wall[3])/2;
@@ -924,7 +940,9 @@ function syncInterior(room='casa_barrio_ground',building=null){
 function refreshGroundTexture(force=false){
   const data=source.groundTexture(),bounds=state.world.bounds;
   if(!data||!data.canvas)throw new Error('Falta la textura base del terreno para la vista 3D.');
-  if(!force&&state.groundRevision===data.revision)return;
+  const topology=source.pedestrianAccess();
+  if(!force&&state.groundRevision===data.revision&&state.groundTopology===topology)return;
+  state.groundTopology=topology;
   const x=(bounds.x0-data.x0)*data.pixelsPerUnit;
   const z=(bounds.z0-data.z0)*data.pixelsPerUnit;
   const width=(bounds.x1-bounds.x0)*data.pixelsPerUnit;
@@ -936,6 +954,32 @@ function refreshGroundTexture(force=false){
   context.clearRect(0,0,state.groundCanvas.width,state.groundCanvas.height);
   context.drawImage(data.canvas,x,z,width,depth,0,0,
     state.groundCanvas.width,state.groundCanvas.height);
+  context.save();
+  context.scale(state.groundCanvas.width/(bounds.x1-bounds.x0),
+    state.groundCanvas.height/(bounds.z1-bounds.z0));
+  context.translate(-bounds.x0,-bounds.z0);
+  context.lineJoin='round';
+  for(const entry of Object.values(topology.entrances)){
+    if(!entry.path?.length)continue;
+    context.beginPath();
+    context.moveTo(entry.path[0].x,entry.path[0].z);
+    for(const p of entry.path.slice(1))context.lineTo(p.x,p.z);
+    context.strokeStyle='rgba(96,83,63,.55)';
+    context.lineWidth=1.16;
+    context.stroke();
+    context.strokeStyle='#dfd2b5';
+    context.lineWidth=1;
+    context.stroke();
+  }
+  context.fillStyle='rgba(250,248,228,.78)';
+  for(const {geometry:g} of Object.values(topology.crosswalks)){
+    const w=g.x1-g.x0,d=g.z1-g.z0;
+    for(let offset=.25;offset<Math.max(w,d)-.35;offset+=.65){
+      if(w>d)context.fillRect(g.x0+offset,g.z0,.32,d);
+      else context.fillRect(g.x0,g.z0+offset,w,.32);
+    }
+  }
+  context.restore();
   state.groundRevision=data.revision;
   state.groundTexture.needsUpdate=true;
   if(window.ISLA_PERFORMANCE)window.ISLA_PERFORMANCE.recordTextureUpdate();
@@ -1363,11 +1407,41 @@ function addFamilyMotion(group,object){
     group.userData.familyMotion={kind:'balloons',balloons};
   }
 }
-function syncOutdoorObjects(){
+const stallWheel=new THREE.CylinderGeometry(.27,.27,.12,12);
+function makeFoodStall(group,object){
+  const {x,z,color}=object,grill=object.key==='food:grill',open=object.indicator==='open';
+  const part=(dx,y,dz,w,h,d,c)=>box(group,x+dx,y,z+dz,w,h,d,c);
+  part(0,.61,.45,2.72,.76,.68,color);
+  part(0,1.04,.45,2.88,.09,.8,'#bdc8cc');
+  for(const sign of [-1,1]){
+    part(sign*1.31,1.72,.35,.065,1.48,.065,'#414854');
+    const wheel=new THREE.Mesh(stallWheel,material('#242635'));
+    wheel.rotation.x=Math.PI/2;wheel.position.set(x+sign*.99,.28,z+.81);
+    group.add(wheel);
+    part(sign*.99,.28,.89,.16,.16,.04,'#adb5bd');
+  }
+  for(let i=0;i<10;i++){
+    const stripe=i%2?'#fff0cd':color;
+    part((i-4.5)*.34,2.48,0,.34,.11,2.14,stripe).rotation.x=.08;
+    part((i-4.5)*.34,2.28,1.02,.34,.22,.07,stripe);
+  }
+  if(!open){part(0,1.57,.45,2.53,.97,.55,'#67727c');return}
+  part(0,2.34,.18,1.3,.045,.1,'#fff9cd');
+  part(-.45,1.16,.45,1.45,.14,.62,grill?'#303540':'#f0cc87');
+  for(let i=0;i<5;i++){
+    part(-1+i*.27,1.26,.44,.18,.08,.38,grill?'#a8532b':'#e3a238');
+  }
+  for(const [i,c] of ['#cf3522','#ffbc28','#f4ede2'].entries()){
+    part(.65+.17*i,1.24,.48,.12,.3,.12,c);
+    part(.65+.17*i,1.43,.48,.05,.09,.05,'#f8fafc');
+  }
+  if(grill)part(-1.06,1.8,-.42,.23,1.55,.23,'#454955');
+}
+
+function syncOutdoorObjects(player){
   const seen=new Set();
   const uboxLights=[];
   const parkLights=[];
-  const player=source.frame().player;
   for(const object of source.outdoorObjects()){
     if(Math.hypot(object.x-player.x,object.z-player.z)>state.streamRadius+16)continue;
     seen.add(object.id);
@@ -1393,7 +1467,8 @@ function syncOutdoorObjects(){
     }
     const buildStarted=performance.now();
     const group=new THREE.Group();
-    if(!modelParts(group,source.model(object.key),{x:object.x,z:object.z},
+    if(object.key.startsWith('food:'))makeFoodStall(group,object);
+    else if(!modelParts(group,source.model(object.key),{x:object.x,z:object.z},
       object.bounds,object.color,(Number(object.rotation)||0)*Math.PI/180)){
       if(!state.missingModelWarnings.has(object.key)){
         console.warn(`Modelo 3D ausente para ${object.key}; se muestra un volumen provisional.`);
@@ -1520,6 +1595,7 @@ function updateOutdoorAnimations(now){
   const seconds=now*.001;
   for(const group of state.objectGroups.values()){
     const motion=group.userData.familyMotion;
+    if(!group.visible||(!motion&&!group.userData.trashFlyCenter))continue;
     const updateStarted=motion||group.userData.trashFlyCenter?performance.now():0;
     if(motion){
       if(motion.kind==='wheel')motion.wheel.rotation.z=seconds*.32;
@@ -1638,10 +1714,10 @@ function syncBuildingWindows(entities,house){
     x:window.x,y:window.y,z:window.z,color:'#ffb866',intensity:1.6,distance:7
   }));
 }
-function syncBuildings(){
+function syncBuildings(frame=source.frame()){
   const seen=new Set();
   const house=source.house();
-  const player=source.frame().player;
+  const player=frame.player;
   const entities=source.buildings(player.x,player.z,state.streamRadius+64);
   const nearby=entities.filter(entity=>Math.hypot(entity.x-player.x,entity.z-player.z)
     <=state.streamRadius+Math.max(Number(entity.w)||0,Number(entity.d)||0)+16);
@@ -1734,11 +1810,8 @@ function syncBuildings(){
   if(house&&!entities.some(entity=>Math.abs(entity.x-house.x)<.01&&Math.abs(entity.z-house.z)<.01))
     pushCollider(house);
   state.buildingColliders=colliderList;
-  syncOutdoorObjects();
+  syncOutdoorObjects(player);
   syncBuildingWindows(nearby,house&&Math.hypot(house.x-player.x,house.z-player.z)<state.streamRadius+16?house:null);
-  const performanceLab=window.ISLA_PERFORMANCE;
-  const frame=performanceLab
-    ?performanceLab.measure('pilot.frame-state',()=>source.frame()):source.frame();
   syncInterior(state.visibleInteriorId||frame.roomId||'casa_barrio_ground',
     state.visibleInteriorBuilding||frame.interiorBuilding);
 }
@@ -1816,6 +1889,13 @@ function initialize(){
     state.scene.add(state.playerCard.sprite);
     state.scene.add(state.playerCard.shadow);
     state.protagonist3d=createCartoonProtagonist(THREE);
+    state.actorScale=THREE_SPATIAL_UNITS.playerHeight/state.protagonist3d.getProportions().height;
+    const look=source.protagonistAppearance();
+    state.protagonist3dEnabled=false;
+    for(const key of ['shirt','skin','hair']){
+      if(/^#[a-f0-9]{6}$/i.test(look[key]))state.protagonist3d.setColor(key,look[key]);
+    }
+    state.shirt=look.shirt;
     state.protagonist3d.root.visible=false;
     setCullBounds(state.protagonist3d.root,0,1.7,0,2.4);
     state.scene.add(state.protagonist3d.root);
@@ -1843,6 +1923,7 @@ function initialize(){
       },
       onBenchmark:benchmarkProtagonist
     });
+    state.protagonistLab.setMode(state.protagonist3dEnabled);
     state.vehicles=new THREE.InstancedMesh(boxGeometry,material('#468a9d'),80);
     state.vehicles.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     state.scene.add(state.vehicles);
@@ -1879,6 +1960,11 @@ function initialize(){
     state.uboxLights=[];
     state.parkLights=[];
     state.localLights=[];
+    if(state.rain){
+      state.rain.geometry.dispose();
+      state.rain.material.dispose();
+      state.rain=null;
+    }
     state.playerCard=null;
     state.protagonist3d=null;
     state.protagonistLab=null;
@@ -2046,7 +2132,7 @@ function createCharacterCard(){
   const sprite=new THREE.Mesh(characterCardGeometry,new THREE.MeshBasicMaterial({
     map:texture,transparent:true,alphaTest:.005,depthWrite:false
   }));
-  sprite.scale.set(2.3,3.1,1);
+  sprite.scale.set(1.65,2.16,1);
   setCullBounds(sprite,0,0,0,2);
   return{surface,texture,sprite,shadow:createCharacterShadow(),lastPaint:0,
     lastViewKey:null,lastStateKey:null,lastWorldPosition:null,renderPosition:null,
@@ -2241,15 +2327,20 @@ function updateCharacters(frame,now,daylight,delta){
   const focusZ=state.orbitCamera?state.camera.position.z:frame.player.z;
   const playerPosition=interpolateCharacterPosition(player,frame.player.x,frame.player.z,delta);
   const playerGround=groundYForPosition(frame,playerPosition.x,playerPosition.z);
-  const characterLight=.5+Math.max(0,Math.min(1,daylight))*.5;
+  const characterLight=frame.insideRoom&&frame.roomPowered?1:.5+Math.max(0,Math.min(1,daylight))*.5;
   player.shadow.visible=!frame.riding;
-  player.sprite.position.set(playerPosition.x,playerGround+1.55,playerPosition.z);
+  player.sprite.position.set(playerPosition.x,playerGround+.91,playerPosition.z);
   player.shadow.position.y=playerGround+.17;
   player.shadow.position.x=playerPosition.x;
   player.shadow.position.z=playerPosition.z;
   player.sprite.material.color.setScalar(characterLight);
   const protagonist=state.protagonist3d;
-  if(protagonist){
+  if(protagonist&&state.protagonist3dEnabled){
+    const shirt=source.protagonistAppearance().shirt;
+    if(shirt!==state.shirt&&/^#[a-f0-9]{6}$/i.test(shirt)){
+      protagonist.setColor('shirt',shirt);
+      state.shirt=shirt;
+    }
     protagonist.root.visible=!frame.riding&&state.protagonist3dEnabled;
     const previous=state.protagonistLastPosition;
     const dx=previous?frame.player.x-previous.x:0,dz=previous?frame.player.z-previous.z:0;
@@ -2261,11 +2352,13 @@ function updateCharacters(frame,now,daylight,delta){
       protagonist.setAction(frame.playerActivity||'idle');
     protagonist.update({...frame.player,x:playerPosition.x,z:playerPosition.z,heading,cameraYaw},delta,now*.001);
     protagonist.root.position.y+=playerGround;
+    protagonist.root.scale.multiplyScalar(state.actorScale);
     state.protagonistLastPosition={x:frame.player.x,z:frame.player.z};
   }
   const playerView=resolveCardView({
     x:frame.player.x,z:frame.player.z,
-    worldYaw:inferWorldFacing(frame.player,player.lastWorldPosition),
+    worldYaw:frame.player.facingYaw??inferWorldFacing(frame.player,player.lastWorldPosition),
+    eightWay:true,
     camX:state.camera.position.x,camZ:state.camera.position.z
   });
   player.sprite.rotation.y=playerView.billboardYaw;
@@ -2292,13 +2385,13 @@ function updateCharacters(frame,now,daylight,delta){
   player.lastWorldPosition={x:frame.player.x,z:frame.player.z};
   const seen=new Set();
   for(const npc of frame.npcs){
+    if(npc.dead||npc.vis===0||npc.vis===false)continue;
     const x=Number(npc.px??npc.x),z=Number(npc.pz??npc.z);
     if(!Number.isFinite(x)||!Number.isFinite(z))continue;
     if(frame.upperFloor){
       const room=state.roomFloorInfo;
       if(!room||Math.abs(x-room.cx)>room.w/2||Math.abs(z-room.cz)>room.d/2)continue;
-    }else if(!source.isPilotPoint(x,z)||
-      Math.hypot(x-focusX,z-focusZ)>35||
+    }else if(Math.hypot(x-focusX,z-focusZ)>35||!source.isPilotPoint(x,z)||
       (!state.top&&!state.orbitCamera&&z>frame.player.z+9))continue;
     seen.add(npc);
     let card=state.characterCards.get(npc);
@@ -2309,7 +2402,7 @@ function updateCharacters(frame,now,daylight,delta){
       state.scene.add(card.shadow);
     }
     const position=interpolateCharacterPosition(card,x,z,delta);
-    card.sprite.position.set(position.x,1.55,position.z);
+    card.sprite.position.set(position.x,.91,position.z);
     const groundY=groundYForPosition(frame,position.x,position.z);
     card.sprite.position.y+=groundY;
     card.shadow.position.y=groundY+.17;
@@ -2514,12 +2607,46 @@ function updatePoops(frame){
   }
 }
 function setRgb(color,rgb){color.setRGB(rgb[0],rgb[1],rgb[2],THREE.SRGBColorSpace)}
+function updateRain(frame,now){
+  const intensity=frame.insideRoom?0:frame.rain;
+  if(!(intensity>.005)){if(state.rain)state.rain.visible=false;return}
+  if(!state.rain){
+    const geometry=new THREE.BufferGeometry();
+    const positions=new Float32Array(900*6);
+    for(let i=0;i<positions.length;i+=6){
+      const x=Math.random()*34-17,z=Math.random()*34-17,y=Math.random()*15;
+      positions.set([x,y,z,x+.07,y-.64,z+.03],i);
+    }
+    geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));
+    const rainMaterial=new THREE.ShaderMaterial({
+      transparent:true,depthWrite:false,
+      uniforms:{seconds:{value:0}},
+      vertexShader:`uniform float seconds;
+        void main(){
+          vec3 p=position;
+          float tail=mod(float(gl_VertexID),2.0);
+          p.y=mod(p.y+tail*.64-seconds*13.,15.)-tail*.64-2.;
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+        }`,
+      fragmentShader:'void main(){gl_FragColor=vec4(.68,.82,.96,.46);}'
+    });
+    state.rain=new THREE.LineSegments(geometry,rainMaterial);
+    state.rain.frustumCulled=false;
+    state.worldGroup.add(state.rain);
+  }
+  const rain=state.rain;
+  rain.visible=true;
+  rain.position.set(frame.player.x,terrainHeightAt(frame.player.x,frame.player.z),frame.player.z);
+  rain.material.uniforms.seconds.value=now*.001;
+  rain.geometry.setDrawRange(0,2*Math.ceil(900*intensity));
+}
+
 function updateLighting(frame,now){
   const lightingFrame=state.protagonistLightingOverride==='live'?frame:{
     ...frame,hour:state.protagonistLightingOverride==='day'?12:0
   };
   const atmo=computeAtmosphereState(lightingFrame.hour,{
-    insideRoom:!!lightingFrame.upperFloor,
+    insideRoom:!!lightingFrame.upperFloor||insideGroundFloorStructure(lightingFrame),
     blackout:!!lightingFrame.blackout
   });
   state.sun.position.set(atmo.keyDir[0]*56,atmo.keyDir[1]*56,atmo.keyDir[2]*56);
@@ -2542,15 +2669,15 @@ function updateLighting(frame,now){
     lamp.halo.material.opacity=lightsOn*1.15*lamp.flicker;
   }
   buildingWindowLitMaterial.emissiveIntensity=lightsOn*2.2;
-  ledDiffuserMaterial.emissiveIntensity=atmo.blackout?.08:.35+lightsOn*1.9;
+  ledDiffuserMaterial.emissiveIntensity=frame.roomPowered?1.7:.04;
   vehicleHeadlampMaterial.opacity=atmo.night*.92;
   vehicleTaillampMaterial.opacity=atmo.night*.72;
   for(const mat of Object.values(trafficSignalMaterials))
     mat.emissiveIntensity=atmo.blackout?.22:1+atmo.night*.55;
 
   setRgb(state.scene.fog.color,atmo.horizonColor);
-  state.scene.fog.near=frame.upperFloor?atmo.fogNear:Math.max(65,atmo.fogNear);
-  state.scene.fog.far=frame.upperFloor?atmo.fogFar:Math.min(atmo.fogFar,142+atmo.daylight*13);
+  state.scene.fog.near=atmo.insideRoom?atmo.fogNear:Math.max(65,atmo.fogNear);
+  state.scene.fog.far=atmo.insideRoom?atmo.fogFar:Math.min(atmo.fogFar,142+atmo.daylight*13);
   state.renderer.setClearColor(state.scene.fog.color);
 
   if(state.skyDome){
@@ -2586,15 +2713,15 @@ function updateLighting(frame,now){
 function updateLocalLights(frame,atmo,now){
   const lightsOn=atmo.cityLightsFactor;
   if(frame.upperFloor||insideGroundFloorStructure(frame)){
-    const roomLight=state.localLights[0];
-    if(roomLight){
-      roomLight.position.set(frame.player.x,
-        groundYForPosition(frame,frame.player.x,frame.player.z)+2.35,frame.player.z);
-      roomLight.color.set(atmo.blackout?'#94a3b8':'#ffdfad');
-      roomLight.distance=9;
-      roomLight.intensity=atmo.blackout?.55:2.1;
+    const commercial=frame.interiorBuilding?.int?.category==='comercial';
+    for(const [i,light] of state.localLights.entries()){
+      const fixture=state.roomFixtures?.[i];
+      if(!fixture||!frame.roomPowered){light.intensity=0;continue}
+      light.position.set(fixture.x,state.roomGroundY+2.38,fixture.z);
+      light.color.set(commercial?'#fff5e8':'#ffdfb4');
+      light.distance=8;
+      light.intensity=commercial?5.8:4.5;
     }
-    for(let i=1;i<state.localLights.length;i++)state.localLights[i].intensity=0;
     return;
   }
   const sources=[];
@@ -2830,7 +2957,7 @@ state.setSmartLock=setSmartLock;
 state.recenterCamera=recenterCamera;
 
 function updateOrbitCamera(frame,delta,now){
-  const camera=state.camera,player=frame.player,insideRoom=!!frame.upperFloor;
+  const camera=state.camera,player=frame.player,insideRoom=!!frame.upperFloor||insideGroundFloorStructure(frame);
   const preset=getPreset(state.cameraPresetIndex);
 
   if(insideRoom!==lastInsideRoom){
@@ -2874,7 +3001,7 @@ function updateOrbitCamera(frame,delta,now){
     }
   }
 
-  const targetY=insideRoom?preset.indoorTargetY
+  const targetY=insideRoom?state.roomGroundY+preset.indoorTargetY
     :groundYForPosition(frame,player.x,player.z)+preset.targetY;
   orbitDestination.set(player.x,targetY,player.z);
   const followRate=insideRoom?12:10;
@@ -2907,7 +3034,8 @@ function updateOrbitCamera(frame,delta,now){
     currentDistance:effectiveOrbitDistance,
     delta,
     insideRoom,
-    room:insideRoom?state.roomFloorInfo:null,
+    // Ground floors use a cutaway shell. Let the camera pass the faded facade.
+    room:frame.upperFloor?state.roomFloorInfo:null,
     obstacles:insideRoom?state.interiorWallColliders:state.buildingColliders,
     smartBlock:state.smartLock
   });
@@ -3281,12 +3409,12 @@ function animate(now){
     ?state.visibleInteriorBuilding?.int?.id||'':'';
   if(state.windowCutawayBuildingId!==cutawayBuildingId){
     state.windowCutawayBuildingId=cutawayBuildingId;
-    syncBuildings();
+    syncBuildings(frame);
     state.lastSync=now;
   }
   if(now-state.lastSync>1000){
-    if(performanceLab)performanceLab.measure('pilot.building-stream',syncBuildings);
-    else syncBuildings();
+    if(performanceLab)performanceLab.measure('pilot.building-stream',()=>syncBuildings(frame));
+    else syncBuildings(frame);
     updateTrafficLights();refreshGroundTexture();state.lastSync=now
   }
   if(performanceLab)performanceLab.measure('pilot.terrain-stream',()=>updateTerrainTiles(frame.player.x,frame.player.z));
@@ -3298,6 +3426,7 @@ function animate(now){
   for(const group of state.sceneryGroups)
     if(performanceLab&&!performanceLab.isEnabled('vegetation'))group.visible=false;
   updateOutdoorAnimations(now);
+  updateRain(frame,now);
   state.worldGroup.visible=!frame.upperFloor;
   if(state.houseExterior)state.houseExterior.visible=!frame.upperFloor;
   if(state.interiorGroup)state.interiorGroup.visible=!!state.visibleInteriorId;

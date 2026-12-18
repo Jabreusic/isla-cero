@@ -10,7 +10,10 @@ function pilotArea(){
   const districts=Object.values(districtMap);
   if(!districts.length)throw new Error('No hay distritos registrados para el piloto 3D.');
   const districtIds=new Set(districts.map(district=>district.id));
-  const waterAreas=WSD.PROTECTED.filter(area=>area.id==='prot_mar_caribe');
+  const waterAreas=(WSD.PROTECTED||[]).filter(area=>area.id==='prot_mar_caribe').map(area=>({
+    ...area,z0:Math.min(area.z0,...districts.map(d=>d.bounds.z0)),
+    z1:Math.max(area.z1,...districts.map(d=>d.bounds.z1))
+  }));
   const bounds=districts.reduce((result,district)=>({
     x0:Math.min(result.x0,district.bounds.x0),
     x1:Math.max(result.x1,district.bounds.x1),
@@ -38,6 +41,7 @@ window.ISLA_PILOT_SOURCE={
   },
   spatialData(){
     WSD.ensure();
+    WSD.rebuildTopology?.();
     return{
       districts:this.allDistrictBounds(),
       parcels:Object.values(WSD.parcels),
@@ -75,7 +79,29 @@ window.ISLA_PILOT_SOURCE={
   },
   electricalMainInfrastructure(){
     const wires=[],poles=[],usedPoles=new Set();
+    const roads=typeof WSD!=='undefined'&&WSD.roadNetwork?WSD.roadNetwork():[];
+    const buildings=typeof WSD!=='undefined'?Object.values(WSD.entities||{}):[];
+    const positions=new Map();
+    const support=(x,z)=>{
+      const key=x+','+z;
+      if(positions.has(key))return positions.get(key);
+      const clear=(a,b)=>!roads.some(r=>a>r.x0-.25&&a<r.x1+.25&&b>r.z0-.25&&b<r.z1+.25)
+        &&!buildings.some(e=>Math.abs(a-e.x)<e.w/2+.3&&Math.abs(b-e.z)<e.d/2+.3)
+        &&!(typeof WSD!=='undefined'&&WSD.PROTECTED?.some(r=>r.id==='prot_mar_caribe'&&a>=r.x0));
+      let point=null;
+      for(let radius=0;radius<=12&&!point;radius+=.5){
+        for(const [dx,dz] of [[0,1],[1,0],[0,-1],[-1,0],[1,1],[-1,-1],[1,-1],[-1,1]]){
+          const a=x+radius*dx,b=z+radius*dz;
+          if(clear(a,b)){point=[a,b];break}
+        }
+      }
+      positions.set(key,point);
+      return point;
+    };
     const addPole=(x,z)=>{
+      const point=support(x,z);
+      if(!point)return;
+      [x,z]=point;
       const key=`${x.toFixed(2)}:${z.toFixed(2)}`;
       if(usedPoles.has(key))return;
       usedPoles.add(key);
@@ -99,8 +125,8 @@ window.ISLA_PILOT_SOURCE={
         const depth=Number(road.z1)-Number(road.z0);
         if(width<=.1&&depth<=.1)continue;
         const horizontal=width>=depth;
-        const cx=(Number(road.x0)+Number(road.x1))/2;
-        const cz=(Number(road.z0)+Number(road.z1))/2;
+        const cx=horizontal?(Number(road.x0)+Number(road.x1))/2:Number(road.x1)+.45;
+        const cz=horizontal?Number(road.z1)+.45:(Number(road.z0)+Number(road.z1))/2;
         if(this.isSubterraneanDistrict(cx,cz))continue;
         const line=[];
         const step=14;
@@ -132,6 +158,10 @@ window.ISLA_PILOT_SOURCE={
     const uniqueWires=[];
     const seen=new Set();
     for(const wire of wires){
+      const a=support(+wire[0],+wire[2]),b=support(+wire[3],+wire[5]);
+      if(!a||!b||a[0]===b[0]&&a[1]===b[1])continue;
+      [wire[0],wire[2]]=a;
+      [wire[3],wire[5]]=b;
       const values=wire.map(value=>Number(value).toFixed(2));
       const forward=`${values[0]}:${values[2]}:${values[3]}:${values[5]}`;
       const reverse=`${values[3]}:${values[5]}:${values[0]}:${values[2]}`;
@@ -142,11 +172,10 @@ window.ISLA_PILOT_SOURCE={
     return{wires:uniqueWires,poles};
   },
   isPilotDistrict(districtId){
-    return !!this.allDistrictBounds()[districtId];
+    return pilotArea().districtIds.has(districtId);
   },
   isPilotPoint(x,z){
-    const districts=this.allDistrictBounds();
-    return Object.values(districts).some(district=>{
+    return pilotArea().districts.some(district=>{
       const b=district&&district.bounds;
       return b&&Number(x)>=b.x0&&Number(x)<=b.x1&&Number(z)>=b.z0&&Number(z)<=b.z1;
     });
@@ -164,10 +193,15 @@ window.ISLA_PILOT_SOURCE={
       return maxX>=x0&&minX<=x1&&maxZ>=z0&&minZ<=z1;
     });
   },
-  electricalServiceDrops(){
+  electricalServiceDrops(electrical=this.electricalMainInfrastructure()){
     if(typeof UBOX==='undefined'||!Array.isArray(UBOX))return [];
-    const electrical=this.electricalMainInfrastructure();
     const distributionPoles=electrical.poles;
+    const connectedPoles=new Set();
+    for(const wire of electrical.wires){
+      if(!Array.isArray(wire)||wire.length<7)continue;
+      connectedPoles.add(`${Number(wire[0]).toFixed(2)}:${Number(wire[2]).toFixed(2)}`);
+      connectedPoles.add(`${Number(wire[3]).toFixed(2)}:${Number(wire[5]).toFixed(2)}`);
+    }
     const drops=[],usedHeads=new Set(),poleLoads=new Map();
     for(let i=0;i<UBOX.length;i++){
       const box=UBOX[i];
@@ -193,10 +227,11 @@ window.ISLA_PILOT_SOURCE={
         pole,index,x:Number(pole[0]),z:Number(pole[1]),
         distance:Math.hypot(Number(pole[0])-box.x,Number(pole[1])-box.z),
         load:poleLoads.get(index)||0
-      })).filter(candidate=>Number.isFinite(candidate.x)&&Number.isFinite(candidate.z)
-        &&candidate.load<6&&candidate.distance<28)
+      })).filter(candidate=>connectedPoles.has(`${candidate.x.toFixed(2)}:${candidate.z.toFixed(2)}`))
         .sort((a,b)=>a.distance-b.distance);
-      const candidate=candidates.find(item=>!this.segmentIntersectsBuilding(item.x,item.z,box.x,box.z));
+      const nearby=candidates.filter(candidate=>candidate.distance<28);
+      const pool=nearby.length?nearby:candidates;
+      const candidate=pool.find(item=>!this.segmentIntersectsBuilding(item.x,item.z,box.x,box.z));
       if(!candidate)continue;
       const headKey=`${box.x.toFixed(3)}:${box.z.toFixed(3)}:2.82`;
       if(usedHeads.has(headKey))continue;
@@ -226,9 +261,9 @@ window.ISLA_PILOT_SOURCE={
       wires:electrical.wires.filter(w=>Array.isArray(w)&&w.length>=7
         &&(within(w[0],w[2])||within(w[3],w[5]))),
       poles:electrical.poles.filter(pole=>within(pole[0],pole[1])),
-      serviceDrops:this.electricalServiceDrops().filter(drop=>
+      serviceDrops:this.electricalServiceDrops(electrical).filter(drop=>
         within(drop.pole.x,drop.pole.z)||within(drop.ubox.x,drop.ubox.z)),
-      palms:PALM.filter(q=>within(q[0],q[1])),
+      palms:PALM.filter(q=>within(q[0],q[1])&&!area.waterAreas.some(a=>q[0]+1.8>=a.x0&&q[0]<=a.x1)),
       trafficLights:TL.filter(t=>within(t.x,t.z))
     };
   },
@@ -242,6 +277,13 @@ window.ISLA_PILOT_SOURCE={
     return nearby.filter(entity=>districtIds.has(entity.district));
   },
   groundTexture(){return window.ISLA_GROUND_TEXTURE_DATA||null},
+  pedestrianAccess(){
+    return WSD.rebuildTopology();
+  },
+  protagonistAppearance(){
+    const look=S.look||{};
+    return {skin:look.sk,hair:look.hc,shirt:typeof plColor==='function'?plColor():look.cc};
+  },
   buildingKey(building){
     const ref=building&&building.ref||building||{};
     const district=building&&building.district||ref.sty||'barrio';
@@ -276,11 +318,18 @@ window.ISLA_PILOT_SOURCE={
   },
   outdoorObjects(){
     const models=window.ISLA_MODEL_DATA&&window.ISLA_MODEL_DATA.models||{};
-    const within=o=>o&&Number.isFinite(o.x)&&Number.isFinite(o.z)
-      &&this.isPilotPoint(o.x,o.z);
     const area=pilotArea();
+    const within=o=>o&&Number.isFinite(o.x)&&Number.isFinite(o.z)
+      &&this.isPilotPoint(o.x,o.z)&&!area.waterAreas.some(a=>o.x+Math.max(.7,(o.w||0)/2)>=a.x0&&o.x<=a.x1);
     const marineZone=WSD.PROTECTED.find(zone=>zone.id==='prot_mar_caribe');
     const result=[];
+    if(typeof NPC_STREET_FOOD_STALLS!=='undefined')for(const stall of NPC_STREET_FOOD_STALLS){
+      if(!within(stall))continue;
+      const open=NPC_STREET_FOOD.isOpen(stall.id);
+      result.push({id:'food:'+stall.id,key:'food:'+stall.variant,x:stall.x,z:stall.z,
+        bounds:{x:3.8,y:2.8,z:2.4},color:stall.color,rotation:0,
+        indicator:open?'open':'closed',lightColor:open?'#ffe3a3':null});
+    }
     if(typeof PR!=='undefined')PR.forEach((o,i)=>{
       const key=`prop:${o.t}`,model=models[key];
       if(within(o))result.push({id:`prop:${i}`,key,x:o.x,z:o.z,
@@ -365,7 +414,7 @@ window.ISLA_PILOT_SOURCE={
     if(!b||!b.int||b.openAir)return false;
     if(typeof bldClosed==='function')return !bldClosed(b);
     const hours=b.int.schedule||(typeof BIZ_HOURS!=='undefined'&&BIZ_HOURS[b.int.id]);
-    if(!hours)return false;
+    if(!hours)return true;
     const hour=(S.t||0)/60;
     return hours[1]>24
       ?hour>=hours[0]||hour<hours[1]-24
@@ -506,6 +555,8 @@ window.ISLA_PILOT_SOURCE={
       ridingVehicle:riding||null,
       vehicleHeading,
       hour:S.t/60,
+      rain:typeof RAIN==='number'?Math.max(0,Math.min(1,RAIN)):0,
+      roomPowered:inBld?.int&&typeof hasPower==='function'?hasPower(inBld.int.id,inBld.sty):!(typeof BLK!=='undefined'&&BLK),
       blackout:typeof BLK!=='undefined'&&!!BLK,
       npcs:upFloor&&roomId?upFloor.npcs||[]:roomId&&inBld
         ?NP.concat(AM.filter(n=>n.bldId===inBld.int.id))

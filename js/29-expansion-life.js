@@ -388,7 +388,7 @@ var EXP_LIFE={
     const clear=point=>point.x>b.x-b.w/2+radius+.05&&point.x<b.x+b.w/2-radius-.05&&
       point.z>b.z-b.d/2+radius+.05&&point.z<b.z+b.d/2-radius-.05&&
       !items.some(item=>overlaps(point.x,point.z,item))&&
-      !AM.some(n=>n.bldId===cfg.bldId&&Math.hypot(n.x-point.x,n.z-point.z)<.75);
+      !AM.some(n=>n!==cfg&&n.bldId===cfg.bldId&&Math.hypot(n.x-point.x,n.z-point.z)<.75);
     return candidates.find(clear)||null;
   },
 
@@ -412,6 +412,7 @@ var EXP_LIFE={
       if(cfg.customOpts)extra.push(...cfg.customOpts());
       return extra.concat(base);
     };
+    if(a.clerk){a.hx=a.x;a.hz=a.z}
     AM.push(a);
     this.npcs.push(a);
     return a;
@@ -856,7 +857,7 @@ var EXP_LIFE={
       {dist:'bahia_norte',x:48,z:-186,w:6.6,d:5.0,h:4.4,col:'#f472b6',sty:'playa',cat:'residencial',sg:'Suites Mar'},
       {dist:'bahia_norte',x:64,z:-186,w:6.6,d:5.0,h:4.5,col:'#22d3ee',sty:'playa',cat:'residencial',sg:'Villa Palma'},
       {dist:'bahia_norte',x:82,z:-122,w:6.0,d:4.8,h:4.0,col:'#fb923c',sty:'playa',cat:'residencial',sg:'Cabaña Sol'},
-      {dist:'bahia_norte',x:82,z:-186,w:6.0,d:4.8,h:4.0,col:'#34d399',sty:'playa',cat:'residencial',sg:'Posada Norte'},
+      {dist:'bahia_norte',x:85,z:-186,w:6.0,d:4.8,h:4.0,col:'#34d399',sty:'playa',cat:'residencial',sg:'Posada Norte'},
       // Ensanche Sur (12 viviendas en expansión)
       {dist:'ensanche_sur',x:-28,z:48,w:6.2,d:4.8,h:3.8,col:'#f59e0b',sty:'barrio',cat:'residencial',sg:'Casa Sur 1'},
       {dist:'ensanche_sur',x:28,z:48,w:6.2,d:4.8,h:4.0,col:'#10b981',sty:'barrio',cat:'residencial',sg:'Casa Sur 2'},
@@ -883,16 +884,57 @@ var EXP_LIFE={
       {dist:'puerto',x:48,z:-12,w:6.2,d:4.8,h:3.6,col:'#b45309',sty:'puerto',cat:'residencial',sg:'Vivienda Obrera'},
       {dist:'puerto',x:66,z:-28,w:6.2,d:4.8,h:3.8,col:'#78716c',sty:'puerto',cat:'residencial',sg:'Residencia Muelle'}
     ];
+    const apartments={exp_fill_4:'lomas_oeste',exp_fill_27:'bahia_norte',exp_fill_31:'ensanche_sur',
+      exp_fill_13:'valle_verde',torre_norte:'centro_norte',torre_industrial:'parque_ind_sur',torre_mirador:'mirador_oeste'};
+    for(const [id,dist,x,z,sg,cat] of [
+      ['torre_norte','centro_norte',-11,-190,'Residencial del Norte','residencial'],
+      ['torre_industrial','parque_ind_sur',97,48,'Residencial Obrero','residencial'],
+      ['torre_mirador','mirador_oeste',-103,48,'Apartamentos del Mirador','residencial'],
+      ['mercado_mirador','mirador_oeste',-126,48,'Mercado del Mirador','comercial'],
+      ['casa_huerto','mirador_oeste',-75,48,'Casa del Huerto','residencial'],
+      ['fonda_mirador','mirador_oeste',-51,48,'Fonda del Mirador','comercial'],
+      ['vivienda_palmas','mirador_oeste',-126,72,'Casa Las Palmas','residencial'],
+      ['taller_mirador','mirador_oeste',-103,72,'Taller del Mirador','industrial'],
+      ['casa_cedro','mirador_oeste',-75,72,'Casa Cedro','residencial'],
+      ['bodega_mirador','mirador_oeste',-51,72,'Bodega del Mirador','comercial'],
+      ['casa_limon','mirador_oeste',-126,94,'Casa Limón','residencial'],
+      ['finca_mirador','mirador_oeste',-103,94,'Cooperativa agrícola','comercial'],
+      ['casa_flores','mirador_oeste',-75,94,'Casa Las Flores','residencial'],
+      ['pan_mirador','mirador_oeste',-51,94,'Panadería del Mirador','comercial'],
+      ['casa_olivo','mirador_oeste',-104,115,'Casa Olivo','residencial'],
+      ['casa_brisa','mirador_oeste',-74,115,'Casa Brisa','residencial']
+    ])fillSpecs.push({id,dist,x,z,sg,cat,w:6.4,d:5,h:apartments[id]?8:4,sty:'barrio',
+      col:cat==='comercial'?'#e29b56':z%3?'#69ada2':'#e6c887'});
     fillSpecs.forEach((sp,idx)=>{
-      const id=`exp_fill_${idx+1}`;
+      const id=sp.id||`exp_fill_${idx+1}`;
       if(B.some(item=>item.int&&item.int.id===id))return;
       if(this.overlapsExistingBuilding(sp.x,sp.z,sp.w,sp.d)||this.overlapsRoad(sp.x,sp.z,sp.w,sp.d))return;
+      if([1,7,9,11,15,16,33,34].includes(idx+1))sp.cat='comercial';
+      if(apartments[id])sp.cat='residencial';
       const cat=sp.cat||'residencial';
       const name=sp.sg||`Residencia ${sp.dist.replace(/_/g,' ')} #${idx+1}`;
       const intCfg={
         id,fl:this.defaultFloorFor(cat),wc:this.defaultWallColorFor(cat),
         category:cat,dw:1.8,entrySide:'north',st:this.makeCuratedFurniture(id,sp)
       };
+      if(apartments[id]){
+        intCfg.st=[];
+        intCfg.apartments=true;
+      }else if(cat==='residencial'&&typeof HOME_PROPERTIES_DEF!=='undefined'){
+        const price=Math.round(sp.w*sp.d*(sp.dist==='bahia_norte'?85:50));
+        HOME_PROPERTIES_DEF[id]={id,n:name,dist:sp.dist,price,rentWeek:Math.ceil(price/18),
+          groundHome:true,powerCap:3600,baseRooms:[{id:'sala',n:'Estudio',w:sp.w,d:sp.d}]};
+        const bed=intCfg.st.find(item=>item.k==='bed');
+        bed.o=()=>HOME.regionalHomeOptions(id);
+        const table=intCfg.st.find(item=>item.k==='table'),oldOptions=table.o;
+        table.o=()=>HOME.regionalHomeOptions(id).concat(oldOptions());
+      }
+      if(cat!=='residencial'){
+        intCfg.schedule=cat==='industrial'?[6,18]:[8,20];
+        const counter=intCfg.st[0];
+        if(idx===32)counter.o=()=>[['Comprar botiquín',()=>buyItem('botiquin')]];
+        if(idx===8||idx===33)counter.o=()=>[['Servicio de cuidado personal ($12)',()=>buy(12,'y',40,'Sales con un nuevo estilo.')]];
+      }
       const b=bld(sp.x,sp.z,sp.w,sp.d,sp.h,sp.col,name,`Edificio vecinal en ${(DINFO[sp.dist]&&DINFO[sp.dist].n)||sp.dist}.`,null,intCfg,sp.dist);
       b._entrySideAuthored=false;
       if(sp.sg)b.sg=sp.sg;
@@ -904,6 +946,16 @@ var EXP_LIFE={
       }
       if(typeof paintBldToGround==='function')paintBldToGround(b);
       this.registerCuratedShop(id,name,sp.dist,cat);
+      if(cat!=='residencial'){
+        const names=['Ariel','Nidia','César','Iris','Ana','Nicolás','Yolanda','Lucas','Rosa','René','Alba'];
+        const worker=names[idx%names.length]+' · '+name;
+        const station=intCfg.st[0];
+        if(station.k==='counter')station.seller=worker;
+        this.addNpc({n:worker,district:sp.dist,bldId:id,x:b.x,z:b.z,clerk:1,
+          h0:intCfg.schedule[0],h1:intCfg.schedule[1],c:sp.col,
+          say:`Trabajo en ${name}. Abrimos de ${intCfg.schedule[0]} a ${intCfg.schedule[1]}.`,
+          customOpts:()=>station.o()});
+      }
       this.buildings.push(b);
     });
   },
@@ -1450,7 +1502,14 @@ var EXP_LIFE={
     this._inited=true;
     this.ensureState();
     this.buildFloors();
-    this.buildExpansionDistricts();
+    if(typeof WSD!=='undefined')WSD._addingDistricts=true;
+    try{this.buildExpansionDistricts()}
+    finally{
+      if(typeof WSD!=='undefined'){
+        WSD._addingDistricts=false;
+        WSD.refreshLegacyAccess?.();
+      }
+    }
     this.buildRegionalTrafficAndParking();
     this.buildLandmarksAndTrafficLights();
     this.buildRegionalAtms();

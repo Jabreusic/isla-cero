@@ -129,7 +129,8 @@ test('the Three.js pilot reads existing Barrio Sur models and live interior obje
   ['green','off','yellow','red','off']);
   const world=source.staticWorld();
   assert.deepEqual(Array.from(world.palms,q=>q[0]),[5,90]);
-  assert.deepEqual(Array.from(world.poles,q=>q[0]),[7,90]);
+  // Shared wire endpoints are poles too. Two distinct poles share x=90.
+  assert.deepEqual(Array.from(world.poles,q=>[q[0],q[1]]),[[1,2],[3,4],[90,4],[7,8],[90,8]]);
   assert.equal(world.wires.length,2);
   assert.equal(world.wires[0][7],1);
   assert.deepEqual(Array.from(world.trafficLights,t=>t.x),[4,90]);

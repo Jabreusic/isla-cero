@@ -1,7 +1,7 @@
 export const GTA_CAMERA_PRESETS=[
-  {id:'close',label:'Cerca',distance:4.2,indoorDistance:2.7,pitch:.24,indoorPitch:.28,targetY:1.65,indoorTargetY:1.5,fov:58,indoorFov:62},
-  {id:'medium',label:'Media',distance:6.2,indoorDistance:3.7,pitch:.34,indoorPitch:.36,targetY:1.6,indoorTargetY:1.45,fov:60,indoorFov:64},
-  {id:'far',label:'Lejos',distance:9.2,indoorDistance:5.0,pitch:.46,indoorPitch:.48,targetY:1.5,indoorTargetY:1.4,fov:62,indoorFov:64}
+  {id:'close',label:'Cerca',distance:4.2,indoorDistance:3.2,pitch:.24,indoorPitch:.43,targetY:1.65,indoorTargetY:1.08,fov:58,indoorFov:62},
+  {id:'medium',label:'Media',distance:6.2,indoorDistance:4.6,pitch:.34,indoorPitch:.57,targetY:1.6,indoorTargetY:1.08,fov:60,indoorFov:64},
+  {id:'far',label:'Lejos',distance:9.2,indoorDistance:5.9,pitch:.46,indoorPitch:.65,targetY:1.5,indoorTargetY:1.08,fov:62,indoorFov:64}
 ];
 
 export const CAMERA_LIMITS={
@@ -132,7 +132,7 @@ export function clampSegmentToRoom(origin,end,room,pad=CAMERA_LIMITS.indoorWallP
   const hz=Math.max(.6,(Number(room.d)||4)/2-pad);
   const minX=(Number(room.cx)||0)-hx,maxX=(Number(room.cx)||0)+hx;
   const minZ=(Number(room.cz)||0)-hz,maxZ=(Number(room.cz)||0)+hz;
-  const minY=CAMERA_LIMITS.indoorGroundClearance;
+  const minY=(room.groundY||0)+CAMERA_LIMITS.indoorGroundClearance;
   const maxY=Number(room.ceilingY)||CAMERA_LIMITS.indoorCeilingClearance;
 
   const dx=end.x-origin.x,dy=end.y-origin.y,dz=end.z-origin.z;
@@ -166,7 +166,7 @@ export function resolveSmartCamera({
     ?CAMERA_LIMITS.indoorMinClearanceDistance
     :CAMERA_LIMITS.minClearanceDistance;
   const groundY=insideRoom
-    ?CAMERA_LIMITS.indoorGroundClearance
+    ?(room?.groundY||0)+CAMERA_LIMITS.indoorGroundClearance
     :CAMERA_LIMITS.groundClearance;
 
   const horizontal=desiredDistance*Math.cos(pitch);
@@ -282,7 +282,7 @@ export function inferWorldFacing(entity,prevPos,fallbackYaw=null){
  * Resolve which 2D sprite view (front/back/left-side/right-side) should be drawn
  * for a character at (x, z) facing `worldYaw` when viewed from camera (camX, camZ).
  */
-export function resolveCardView({x,z,worldYaw,camX,camZ}){
+export function resolveCardView({x,z,worldYaw,camX,camZ,eightWay=false}){
   const vxRaw=camX-x,vzRaw=camZ-z;
   const dist=Math.hypot(vxRaw,vzRaw);
   const vx=dist>1e-6?vxRaw/dist:0;
@@ -291,6 +291,12 @@ export function resolveCardView({x,z,worldYaw,camX,camZ}){
   const facingCamera=fxWorld*vx+fzWorld*vz;
   const facingRight=fxWorld*vz-fzWorld*vx;
   const fx=facingRight>=0?1:-1;
+  if(eightWay){
+    const octant=Math.abs(Math.round(Math.atan2(facingRight,facingCamera)*4/Math.PI));
+    const fm=['f','df','s','db','b'][octant];
+    const direction=octant===0||octant===4?1:fx;
+    return {fm,bk:octant>=3,fx:direction,key:`${fm}:${direction}`,billboardYaw:Math.atan2(vx,vz)};
+  }
   if(Math.abs(facingCamera)>=Math.abs(facingRight)){
     if(facingCamera>=0)return{bk:false,fm:'f',fx,key:`f:${fx}`,billboardYaw:Math.atan2(vx,vz)};
     return{bk:true,fm:'b',fx,key:`b:${fx}`,billboardYaw:Math.atan2(vx,vz)};

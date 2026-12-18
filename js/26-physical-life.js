@@ -133,6 +133,8 @@ const PHYS={
       z:+pl.z.toFixed(2),
       fx:pl.fx||1,
       fm:pl.fm||'f',
+      facingYaw:pl.facingYaw,
+      spriteView:pl.spriteView,
       dist:typeof distAt==='function'?distAt(pl.x,pl.z):(typeof curDist==='string'?curDist:'barrio'),
       upFloorId:(typeof upFloor!=='undefined'&&upFloor&&upFloor.id)?upFloor.id:'',
       retPos:(typeof retPos!=='undefined'&&retPos&&typeof retPos.x==='number')?{x:+retPos.x.toFixed(2),z:+retPos.z.toFixed(2)}:null,
@@ -146,6 +148,9 @@ const PHYS={
   restorePlayerPosition(){
     if(!S.intro||!S.playerPos||typeof S.playerPos.x!=='number'||typeof pl==='undefined')return {restored:false,reason:'new_game'};
     const p=S.playerPos;
+    pl.facingYaw=Number.isFinite(p.facingYaw)?p.facingYaw:undefined;
+    pl.spriteView=p.spriteView;
+    pl.bk=p.fm==='b';
     // Restaurar interior válido si estaba en una planta/vivienda
     if(p.upFloorId&&typeof FLOORS!=='undefined'&&FLOORS[p.upFloorId]){
       const fl=FLOORS[p.upFloorId];

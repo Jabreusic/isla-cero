@@ -41,6 +41,12 @@ test('NPC mobility consumes WSD route planning and records seven-day population 
   context.NP[0].px=5;
   context.navStep(context.NP[0],40,40,1,.1);
   assert.equal(routeCalls,1);
+  const walker=context.NP[0];
+  walker.spatialMobility.waypointIndex=2;
+  Object.assign(walker,{px:40,pz:40});
+  assert.equal(mobility.waypoint(walker,48,40).x,48);
+  Object.assign(walker,{px:44,pz:40});
+  assert.equal(mobility.waypoint(walker,48,40).x,48);
   context.navStep(context.NP[0],60,60,1,.1);
   assert.equal(routeCalls,2);
   const lab=mobility.lab();

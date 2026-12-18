@@ -2070,6 +2070,15 @@ const BIZ_ECO={
         const zMin=originZ-area.d/2+d/2+.3,zMax=originZ+area.d/2-d/2-(area===building?.9:.3);
         const clampP=(px,pz)=>[Math.max(xMin,Math.min(xMax,px)),Math.max(zMin,Math.min(zMax,pz))];
         const valid=(px,pz)=>{
+          if(area===building){
+            const side=building.int.entrySide||'north';
+            const across=side==='east'||side==='west';
+            const along=across?px-building.x:pz-building.z;
+            const lateral=across?pz-building.z:px-building.x;
+            const depth=(across?building.w:building.d)/2-
+              (side==='west'||side==='south'?-along:along);
+            if(depth<1.55+(across?w:d)/2&&Math.abs(lateral)<(building.int.dw||1.8)/2+(across?d:w)/2)return false;
+          }
           for(const other of targetList){
             if(!other)continue;
             const ow=other.w||.8,od=other.d||.8;

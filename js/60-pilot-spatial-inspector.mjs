@@ -286,9 +286,10 @@ export function installSpatialInspector({THREE,state,source}){
       addLine('districts',[{x:b.x0,z:b.z0},{x:b.x1,z:b.z0},{x:b.x1,z:b.z1},
         {x:b.x0,z:b.z1},{x:b.x0,z:b.z0}], '#94a3b8',.8);
     }
-    for(const road of data.roads)addRect('roads',road,'#475569',.84,.12);
+    for(const road of data.roads)addRect('roads',road,'#475569',1,.21);
     for(const sidewalk of data.sidewalks)addRect('sidewalks',sidewalk,'#d6c9a8',.76,.18);
     for(const parcel of data.parcels){
+      if(parcel.restricted)continue;
       const m=addRect('parcels',parcel,parcel.status==='ocupada'?'#38bdf8':'#0ea5e9',
         parcel.status==='ocupada'?.26:.17,.24);
       if(m)m.userData.selectable={kind:'parcel',id:parcel.id};
@@ -343,8 +344,12 @@ export function installSpatialInspector({THREE,state,source}){
       const m=addRect('utilities',utility,'#fb7185',.9,.55,.5);
       if(m)m.userData.selectable={kind:'utility',id:utility.id};
     }
-    for(const entrance of Object.values(data.topology.entrances||{}))
-      addRect('access',entrance.geometry,'#fbbf24',.9,.62,.12);
+    for(const crossing of Object.values(data.topology.crosswalks||{}))
+      addRect('access',crossing.geometry,'#f8fafc',.75,.32);
+    for(const entrance of Object.values(data.topology.entrances||{})){
+      addRect('access',entrance.geometry,entrance.accessible?'#fbbf24':'#ef4444',.9,.62,.12);
+      if(entrance.path)addLine('access',entrance.path.map(p=>({...p,y:.65})),'#fbbf24');
+    }
     for(const parking of Object.values(data.topology.parking||{}))
       addRect('access',parking.bounds||parking,'#f59e0b',.72,.42,.04);
     for(const [service,color] of [['water','#38bdf8'],['telecom','#a78bfa']]){

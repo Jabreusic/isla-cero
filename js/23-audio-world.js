@@ -518,7 +518,7 @@ const AUDIO={
       if(player.el){player.el.pause();player.el=null}
       player.stationId=stationId||'';
       const liveNow=Date.now()/1000+this._stationSeedSec(stationId);
-      player.index=tracks.length?Math.floor(liveNow/180)%tracks.length:0;
+      player.index=kind==='world'&&tracks.length?Math.floor(liveNow/180)%tracks.length:0;
       player.url='';
       player.error='';
       joinLive=true;
@@ -534,6 +534,7 @@ const AUDIO={
       if(!player.url)joinLive=true;
       try{
         player.el=new Audio(url);
+        player.el.volume=0;
         player.el.preload='auto';
         player.el.loop=tracks.length===1;
         player.url=path;
@@ -549,7 +550,7 @@ const AUDIO={
           }
         };
         if(joinLive){
-          current.addEventListener('loadedmetadata',seekLive,{once:true});
+          current.addEventListener?.('loadedmetadata',seekLive,{once:true});
           if(current.readyState>=1)seekLive();
         }
         current.onended=()=>{
@@ -571,7 +572,7 @@ const AUDIO={
     }
     const target=clamp(gain,0,1);
     player.el.volume=kind==='world'&&!immediate
-      ?clamp(player.el.volume+(target-player.el.volume)*0.4,0,1):target;
+      ?clamp(player.el.volume+clamp((target-player.el.volume)*.28,-.08,.035),0,1):target;
     if(player.el.paused){
       try{
         const result=player.el.play();

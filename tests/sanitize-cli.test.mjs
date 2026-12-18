@@ -12,7 +12,7 @@ const tool=path.join(root,'tools','sanitize-territory.mjs');
 function fixture(){
   return{
     parcels:{p1:{id:'p1',bounds:{x0:0,x1:10,z0:0,z1:10},status:'ocupada',buildingId:'b1'}},
-    buildings:{b1:{id:'b1',bounds:{x0:0,x1:8,z0:0,z1:8},parcelId:'p1',district:'barrio'}},
+    buildings:{b1:{id:'b1',bounds:{x0:0,x1:12,z0:0,z1:8},parcelId:'p1',district:'barrio'}},
     utilities:{u1:{id:'u1',parcelId:'p1',x:1,z:1,state:'connected'}},
     poles:[{id:'pole-a',x:0,z:0,capacity:6}],
     wires:[[0,5.4,0,10,5.4,0,.35,1]],

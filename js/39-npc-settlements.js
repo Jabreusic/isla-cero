@@ -104,14 +104,23 @@ const NPC_SETTLEMENTS={
   installResidentialAccess(building,floorId,label,stableId){
     if(!building||!floorId||typeof FLOORS==='undefined'||!FLOORS[floorId])return false;
     if(!building.int)building.int={id:stableId,fl:'wood',wc:'#fef3c7',dw:1.8,st:[]};
+    if(building._collisionRect&&typeof reorientBuildingEntry==='function'){
+      const index=CO.indexOf(building._collisionRect);
+      if(index>=0)CO.splice(index,1);
+      delete building._collisionRect;
+      reorientBuildingEntry(building,building.int.entrySide||'north');
+    }
     if(!building.int.id)building.int.id=stableId;
     if(!Array.isArray(building.int.st))building.int.st=[];
     building.int.homeFloorId=floorId;
     const hasDoor=building.int.st.some(s=>s&&s.homeFloorId===floorId);
     if(!hasDoor){
+      const side=building.int.entrySide||'north';
+      const dx=side==='east'?1:side==='west'?-1:0,dz=side==='north'?1:side==='south'?-1:0;
       building.int.st.push({
         k:'stairs',n:`🚪 Entrada · ${label}`,i:`Acceso al interior residencial de ${label}.`,
-        x:building.x,z:building.z+(building.d||5)/2-.45,w:1.2,d:.7,h:2.0,c:'#92400e',sol:0,homeFloorId:floorId,
+        x:building.x+dx*(building.w/2-.45),z:building.z+dz*(building.d/2-.45),
+        w:dx?.7:1.2,d:dx?1.2:.7,h:2.0,c:'#92400e',sol:0,homeFloorId:floorId,
         o:()=>[[`🚪 Entrar a ${label}`,()=>{enterFloor(floorId);return''}]]
       });
     }
@@ -134,6 +143,8 @@ const NPC_SETTLEMENTS={
 
   ensureResidences(){
     if(typeof B==='undefined'||!Array.isArray(B)||typeof FLOORS==='undefined')return;
+    for(const b of B)if(b.int?.apartments&&b.expDistrict)
+      NPC_SETTLEMENT_HOME_RULES[b.expDistrict]={id:b.int.id};
     const rules=Object.entries(NPC_SETTLEMENT_HOME_RULES);
     rules.forEach(([district,rule])=>{
       const candidates=Array.isArray(rule.ids)

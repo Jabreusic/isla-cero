@@ -18,7 +18,7 @@ const LOT_DEFS=[
   {id:'LOT_03',x:-30,z:-109,w:6.8,d:5.2,dist:'ciudad',initSt:'empty_shop',owner:'Inversiones Cero',val:920,use:'Local comercial vacío'},
   {id:'LOT_04',x:31,z:-48,w:6.8,d:5.2,dist:'ciudad',initSt:'vacant',owner:'Constructora Sur',val:560,use:'Solar comercial'},
   {id:'LOT_05',x:48,z:-28,w:6.8,d:5,dist:'puerto',initSt:'vacant',owner:'Consorcio Industrial',val:360,use:'Solar industrial'},
-  {id:'LOT_06',x:66,z:26,w:6.2,d:4.8,dist:'puerto',initSt:'house_poor',owner:'Obreros del Muelle',val:480,use:'Vivienda obrera deteriorada'},
+  {id:'LOT_06',x:67,z:26,w:6.2,d:4.8,dist:'puerto',initSt:'house_poor',owner:'Obreros del Muelle',val:480,use:'Vivienda obrera deteriorada'},
   {id:'LOT_07',x:48,z:-64,w:6.8,d:5,dist:'playa',initSt:'vacant',owner:'Grupo Costa Dorada',val:640,use:'Solar turístico'},
   {id:'LOT_08',x:48,z:-89,w:6.6,d:5,dist:'playa',initSt:'empty_shop',owner:'Sol Inversiones',val:600,use:'Local turístico vacío'},
   {id:'LOT_09',x:-12,z:48,w:6.6,d:5.0,dist:'ensanche_sur',initSt:'building',owner:'Cooperativa Constructora Sur',val:320,use:'En obra: Apartamentos Populares'},
@@ -27,7 +27,7 @@ const LOT_DEFS=[
   {id:'LOT_12',x:-50,z:-48,w:6.4,d:4.8,dist:'valle_verde',initSt:'empty_shop',owner:'Cooperativa Valle Verde',val:280,use:'Mercado rural disponible'},
   {id:'LOT_13',x:-28,z:-122,w:6.8,d:5.0,dist:'centro_norte',initSt:'vacant',owner:'Consorcio Logístico Norte',val:520,use:'Solar logístico norte'},
   {id:'LOT_14',x:48,z:-122,w:6.6,d:5.0,dist:'bahia_norte',initSt:'building',owner:'Inversiones Esmeralda',val:580,use:'En obra: Hotel Boutique'},
-  {id:'LOT_15',x:76,z:94,w:6.8,d:5.0,dist:'parque_ind_sur',initSt:'empty_shop',owner:'Sindicato Industrial Sur',val:390,use:'Nave industrial disponible'}
+  {id:'LOT_15',x:97,z:94,w:6.8,d:5.0,dist:'parque_ind_sur',initSt:'empty_shop',owner:'Sindicato Industrial Sur',val:390,use:'Nave industrial disponible'}
 ];
 const LOT_BLDS={};
 const URBAN={

@@ -285,4 +285,15 @@ for(let x=-32;x<=82;x+=24){PO.push([x,-156.2,.2],[x,88.2,.2])}
 for(let z=-140;z<=72;z+=24){if(Math.abs(z)>8&&Math.abs(z+76)>8)PO.push([-92.2,z,.2])}
 for(let i=0;i<110;i++){let x,z;const b=B[RN()*Math.min(57,B.length)|0];if(RN()<.65){x=b.x+(RN()-.5)*(b.w+2);z=b.z+b.d/2+.7+RN()*1.5}else{x=(RN()-.5)*72;z=(RN()-.5)*72}
 if(Math.abs(x)>37||Math.abs(z)>37||FP.some(c=>x>c[0]-.3&&x<c[2]+.3&&z>c[1]-.3&&z<c[3]+.3))continue;if(Math.abs(x)<4.5||Math.abs(z)<4.5)continue;PR.push({x,z,t:RN()*5|0,r:RN()})}
+// Keep loose alley decorations out of the landing on every facade.
+for(let i=PR.length-1;i>=0;i--){
+  const p=PR[i];
+  if(p.t>4)continue;
+  const atDoor=B.some(b=>{
+    if(!b.int||b.int.openAir)return false;
+    const dx=Math.abs(p.x-b.x),dz=Math.abs(p.z-b.z),half=(b.int.dw||1.8)/2+.6;
+    return dx<half&&Math.abs(dz-b.d/2)<2||dz<half&&Math.abs(dx-b.w/2)<2;
+  });
+  if(atDoor)PR.splice(i,1);
+}
 

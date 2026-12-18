@@ -64,6 +64,105 @@ test('el sistema procedural fue retirado limpiamente de index.html', () => {
   assert.equal(html.includes('52-procedural-world.js'), false);
 });
 
+test('las aceras conectan con las puertas y permiten cruzar el umbral sin colisión',()=>{
+  const {ctx}=createFullWorldContext();
+  const issues=vm.runInContext(`(()=>{
+    const topology=WSD.rebuildTopology(),net=WSD.networks.pedestrian;
+    const saved=JSON.parse(serializeGameState(S)).spatial;
+    if(saved.networks||saved.topology.nodes||!saved.topology.parking||!saved.addresses)
+      throw Error('Guardado espacial incoherente');
+    const entries=Object.values(topology.entrances),issues=[];
+    const expected=Object.values(WSD.entities).filter(e=>e.ref.int&&!e.ref.int.openAir);
+    if(!expected.length||entries.length!==expected.length)issues.push('entradas incompletas');
+    const streets=[...WSD.roadNetwork(),...WSD.sidewalks()];
+    for(const p of Object.values(WSD.parcels)){
+      if(!p.restricted&&streets.some(s=>WSD.boxesOverlap(p.bounds,s,0)))issues.push(p.id);
+    }
+    for(const edge of Object.values(net.edges))if(edge.kind!=='pedestrian')issues.push(edge.id);
+    const origin=net.nodes[entries.find(e=>e.accessible).nodeId];
+    for(const entry of entries){
+      const door=net.nodes[entry.nodeId],id=entry.buildingId;
+      if(!entry.accessible||!door||!WSD.findRoute(origin,door).ok){issues.push(id+' sin ruta');continue}
+      const inside=Object.values(WSD.networks.interior.edges).find(edge=>edge.a===door.id);
+      if(!inside||!entry.parcelId){issues.push(id+' sin interior o parcela');continue}
+      const path=[...entry.path].reverse();
+      path.push(topology.nodes[inside.b]);
+      // Use the outdoor player radius and static collisions, excluding moving vehicles.
+      segments:for(let i=1;i<path.length;i++){
+        const a=path[i-1],b=path[i],steps=Math.ceil(Math.hypot(a.x-b.x,a.z-b.z)*4);
+        for(let k=0;k<=steps&&steps;k++){
+          const x=a.x+(b.x-a.x)*k/steps,z=a.z+(b.z-a.z)*k/steps,q={x,z};
+          col(q,.5,true);
+          if(Math.hypot(q.x-x,q.z-z)>.01){issues.push([id,x,z]);break segments}
+        }
+      }
+    }
+    return issues;
+  })()`,ctx);
+  assert.deepEqual(Array.from(issues),[]);
+});
+
+test('el dibujo 2D del jugador distingue ocho orientaciones en reposo, marcha y carrera',()=>{
+  const {ctx}=createFullWorldContext();
+  const counts=vm.runInContext(`(()=>{
+    let calls=[];
+    const canvas=new Proxy({},{
+      get:(obj,key)=>obj[key]??((...args)=>{
+        if(args.some(a=>typeof a==='number'&&!Number.isFinite(a)))throw Error(key);
+        if(['rotate','translate','arc','scale'].includes(key))calls.push([key,...args]);
+      })
+    });
+    return ['idle','walk','run'].map(act=>{
+      const poses=new Set();
+      for(const fm of ['f','df','s','db','b']){
+        for(const fx of ['b','f'].includes(fm)?[1]:[1,-1]){
+          calls=[];
+          window.ISLA_CHARACTER_DRAW.drawSprite(canvas,plColor(),64,145,43,9,
+            act==='idle'?0:1,fx,0,false,act,fm==='db'||fm==='b',fm,false);
+          poses.add(JSON.stringify(calls));
+        }
+      }
+      return poses.size;
+    });
+  })()`,ctx);
+  assert.deepEqual(Array.from(counts),[8,8,8]);
+});
+
+test('el piloto integra la armería, los puestos, la costa y la vivienda regional',()=>{
+  const {ctx}=createFullWorldContext();
+  vm.runInContext(readFileSync(new URL('js/59-pilot-3d-source.js',root),'utf8'),ctx);
+  const result=vm.runInContext(`(()=>{
+    const src=window.ISLA_PILOT_SOURCE,world=src.staticWorld();
+    const shop=B.find(b=>b.int?.id==='armeria');
+    inBld=shop;pl.x=shop.x;pl.z=shop.z;
+    const frame=src.frame(),room=src.interiorFloor(frame.roomId);
+    const homes=Object.values(HOME_PROPERTIES_DEF).filter(d=>d.groundHome);
+    const home=homes.find(d=>d.id==='exp_fill_2');
+    S.m=home.rentWeek+home.price;
+    HOME.regionalHomeOptions(home.id)[0][1]();
+    const leased=HOME.canEnter(home.id).role==='tenant'&&S.m===home.price;
+    S.d+=7;
+    const expired=!HOME.canEnter(home.id).ok;
+    HOME.buyProperty(home.id,'cash');
+    const bought=HOME.canEnter(home.id).role==='owner'&&S.m===0;
+    const buildings=B.filter(b=>b.int?.apartments);
+    const occupied=buildings.filter(b=>AM.some(n=>n.homeId===b.int.id));
+    const objects=src.outdoorObjects(),water=world.waterAreas[0];
+    return {
+      shop:frame.insideBuildingFootprint&&frame.activeBuildingId==='armeria'&&room.cx===shop.x&&room.cz===shop.z,
+      stalls:objects.filter(o=>o.key.startsWith('food:')).length,
+      poles:world.poles.filter(([x,z])=>WSD.roadAt(x,z)).length,
+      beach:world.palms.every(([x])=>x<water.x0)&&objects.every(o=>!o.key.startsWith('prop:')||o.x<water.x0),
+      leased,expired,bought,occupied:occupied.length,homes:homes.length,
+      west:WSD.findRoute({x:-116,z:104},{x:76,z:-132},'vehicle').ok
+    };
+  })()`,ctx);
+  assert.equal(result.stalls,9);
+  assert.equal(result.poles,0);
+  assert.ok(result.occupied>=7&&result.homes>=20);
+  for(const key of ['shop','beach','leased','expired','bought','west'])assert.equal(result[key],true,key);
+});
+
 test('ningún edificio inicial ocupa una calzada regional o urbana', () => {
   const { ctx } = createFullWorldContext();
   const conflicts = vm.runInContext(`(() => {

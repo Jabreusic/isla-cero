@@ -521,11 +521,13 @@ var NPC_SPATIAL_MOBILITY={
     const state=this.ensureNpc(npc);
     if(!state.route||!Array.isArray(state.route.path)||state.route.path.length<2)return{x:gx,z:gz};
     const [x,z]=this.position(npc);
+    if(state.waypointIndex>=state.route.path.length)return{x:gx,z:gz};
     let index=Math.min(state.waypointIndex,state.route.path.length-1);
     while(index<state.route.path.length-1&&Math.hypot(state.route.path[index].x-x,state.route.path[index].z-z)<1.0)index++;
     state.waypointIndex=index;
     const point=state.route.path[index];
     if(index===state.route.path.length-1&&point&&Math.hypot(point.x-x,point.z-z)<1){
+      state.waypointIndex=state.route.path.length;
       return{x:gx,z:gz};
     }
     if(point)return{x:+point.x,z:+point.z};

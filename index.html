@@ -30,18 +30,18 @@
 <div id="pie" hidden><div id="npcRelCard" hidden role="status" aria-live="polite"><div id="npcRelAv" class="npc-rel-av" aria-hidden="true"><span id="npcRelHair"></span><b id="npcRelInit"></b></div><div class="npc-rel-info"><div class="npc-rel-row"><strong id="npcRelName"></strong><span id="npcRelBadge"></span></div><div class="npc-rel-bar"><i id="npcRelFill"></i></div><small id="npcRelNext"></small></div></div><div id="pieChip" hidden></div><button id="pieHub" type="button" aria-label="Cerrar menú"><b id="pieIc"></b><span id="pieNm"></span></button><div id="pieRing"></div><div id="pieDialogue" role="status" aria-live="polite" hidden></div></div><div id="sub" hidden></div>
 <script src="js/00-performance-lab.js?v=9"></script>
 <script src="js/52-product-art.js?v=1"></script>
-<script src="js/01-state.js?v=81"></script>
-<script src="js/02-world.js?v=69"></script>
+<script src="js/01-state.js?v=82"></script>
+<script src="js/02-world.js?v=71"></script>
 <script src="js/03-systems.js?v=59"></script>
 <script src="js/04-floors.js?v=63"></script>
-<script src="js/05-city.js?v=52"></script>
+<script src="js/05-city.js?v=53"></script>
 <script src="js/06-ui.js?v=105"></script>
-<script src="js/07-render.js?v=96"></script>
-<script src="js/08-main.js?v=111"></script>
+<script src="js/07-render.js?v=98"></script>
+<script src="js/08-main.js?v=112"></script>
 <script src="js/09-missions.js?v=47"></script>
 <script src="js/10-huella.js?v=51"></script>
 <script src="js/11-eco.js?v=47"></script>
-<script src="js/12-city-alive.js?v=47"></script>
+<script src="js/12-city-alive.js?v=48"></script>
 <script src="js/13-campaign-full.js?v=47"></script>
 <script src="js/14-life-craft.js?v=52"></script>
 <script src="js/15-nightlife-env.js?v=49"></script>
@@ -49,16 +49,16 @@
 <script src="js/17-life-network.js?v=58"></script>
 <script src="js/18-business-ecosystem.js?v=54"></script>
 <script src="js/19-criminal-ecosystem.js?v=47"></script>
-<script src="js/20-home-system.js?v=56"></script>
+<script src="js/20-home-system.js?v=57"></script>
 <script src="js/21-interior-world.js?v=48"></script>
 <script src="js/22-vehicles-world.js?v=49"></script>
-<script src="js/23-audio-world.js?v=52"></script>
+<script src="js/23-audio-world.js?v=53"></script>
 <script src="js/24-npc-coherence.js?v=49"></script>
 <script src="js/25-combat-weapons.js?v=48"></script>
-<script src="js/26-physical-life.js?v=59"></script>
-<script src="js/27-spatial-director.js?v=61"></script>
-<script src="js/28-world-expansion.js?v=51"></script>
-<script src="js/29-expansion-life.js?v=59"></script>
+<script src="js/26-physical-life.js?v=60"></script>
+<script src="js/27-spatial-director.js?v=63"></script>
+<script src="js/28-world-expansion.js?v=53"></script>
+<script src="js/29-expansion-life.js?v=61"></script>
 <script src="js/30-infra-economy.js?v=47"></script>
 <script src="js/31-objects-3d.js?v=50"></script>
 <script src="js/32-npc-mind.js?v=57"></script>
@@ -80,7 +80,7 @@
 <script src="js/36-phase7-variant-models.js?v=1"></script>
 <script src="js/36-interior-object-models.js?v=8"></script>
 <script src="js/37-model-editor-runtime.js?v=14"></script>
-<script src="js/39-npc-settlements.js?v=3"></script>
+<script src="js/39-npc-settlements.js?v=5"></script>
 <script src="js/40-npc-transport.js?v=1"></script>
 <script src="js/41-npc-public-services.js?v=2"></script>
 <script src="js/42-night-food-stalls.js?v=7"></script>
@@ -104,8 +104,8 @@
 <script src="js/69-home-chores-kids.js?v=1"></script>
 <script src="js/70-family-expansion.js?v=4"></script>
 <script src="js/71-narrative-director.js?v=1"></script>
-<script src="js/72-interior-editor.js?v=2"></script>
-<script src="js/73-npc-spatial-mobility.js?v=5"></script>
+<script src="js/72-interior-editor.js?v=4"></script>
+<script src="js/73-npc-spatial-mobility.js?v=6"></script>
 <script type="module">
 import * as SpatialSanitization from './js/74-spatial-sanitization.mjs';
 window.SpatialSanitization=SpatialSanitization;
@@ -137,8 +137,8 @@ catch(error){console.error('Motor global de personajes:',error);if(typeof toast=
   };
   const load=()=>loading||(loading=new Promise((resolve,reject)=>{
     const bridge=document.createElement('script');
-    bridge.src='js/59-pilot-3d-source.js?v=24';
-    bridge.onload=()=>import('./js/60-pilot-3d.mjs?v=67').then(resolve,reject);
+    bridge.src='js/59-pilot-3d-source.js?v=27';
+    bridge.onload=()=>import('./js/60-pilot-3d.mjs?v=70').then(resolve,reject);
     bridge.onerror=()=>reject(new Error('No se pudo cargar el módulo 3D.'));
     document.body.appendChild(bridge);
   }).catch(error=>{loading=null;throw error}));
@@ -184,6 +184,17 @@ catch(error){console.error('Motor global de personajes:',error);if(typeof toast=
   if(params.get('sandbox')==='1'||params.get('pilot3d')==='1'){
     load().then(()=>{
       if(params.get('pilot3d')==='1'){
+        if(params.get('sandbox')==='1'&&params.has('interior')){
+          const entry=WSD.rebuildTopology().entrances;
+          const door=Object.values(entry).find(e=>e.accessible&&e.interiorId===params.get('interior'));
+          const edge=door&&Object.values(WSD.networks.interior.edges).find(e=>e.a===door.nodeId);
+          if(edge){
+            const point=WSD.networks.interior.nodes[edge.b];
+            pl.x=point.x;pl.z=point.z;
+            inBld=WSD.entities[door.buildingId].ref;
+            inBld.open=1;
+          }
+        }
         window.ISLA_PILOT_3D.top=params.get('camera')==='top';
         window.ISLA_PILOT_3D.toggle(true);
       }

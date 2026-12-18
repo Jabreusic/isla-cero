@@ -47,10 +47,10 @@ const WSD={
 
   // Red vial principal (calzadas asfaltadas protegidas — edificios pueden alinearse al borde de acera pero nunca invadir la calle)
   ROADS:[
-    {id:'road_ns_west',name:'Avenida Oeste (N-S)',type:'avenida',lanes:4,speedLimit:70,direction:'bidireccional',condition:90,surface:'asfalto',x0:-3.6,x1:3.6,z0:-148,z1:76},
-    {id:'road_ns_east',name:'Avenida Este (N-S)',type:'avenida',lanes:4,speedLimit:70,direction:'bidireccional',condition:90,surface:'asfalto',x0:72.4,x1:79.6,z0:-148,z1:76},
-    {id:'road_ew_south',name:'Avenida Sur (E-O)',type:'avenida',lanes:4,speedLimit:70,direction:'bidireccional',condition:90,surface:'asfalto',x0:-76,x1:105,z0:-3.6,z1:3.6},
-    {id:'road_ew_north',name:'Avenida Norte (E-O)',type:'avenida',lanes:4,speedLimit:70,direction:'bidireccional',condition:90,surface:'asfalto',x0:-76,x1:105,z0:-79.6,z1:-72.4}
+    {id:'road_ns_west',name:'Avenida Oeste (N-S)',type:'avenida',lanes:4,speedLimit:70,direction:'bidireccional',condition:90,surface:'asfalto',x0:-3.6,x1:3.6,z0:-196,z1:124},
+    {id:'road_ns_east',name:'Avenida Este (N-S)',type:'avenida',lanes:4,speedLimit:70,direction:'bidireccional',condition:90,surface:'asfalto',x0:72.4,x1:79.6,z0:-196,z1:124},
+    {id:'road_ew_south',name:'Avenida Sur (E-O)',type:'avenida',lanes:4,speedLimit:70,direction:'bidireccional',condition:90,surface:'asfalto',x0:-136,x1:104,z0:-3.6,z1:3.6},
+    {id:'road_ew_north',name:'Avenida Norte (E-O)',type:'avenida',lanes:4,speedLimit:70,direction:'bidireccional',condition:90,surface:'asfalto',x0:-136,x1:89,z0:-79.6,z1:-72.4}
   ],
 
   ROAD_TYPES:{
@@ -140,7 +140,7 @@ const WSD={
       this.rebuildTopology(true);
       this._legacyBCount=typeof B!=='undefined'?B.length:0;
     }
-    if(typeof B!=='undefined'&&this._legacyBCount!==B.length)this.refreshLegacyAccess();
+    if(!this._addingDistricts&&typeof B!=='undefined'&&this._legacyBCount!==B.length)this.refreshLegacyAccess();
     return sp;
   },
 
@@ -162,13 +162,14 @@ const WSD={
 
   rebuildSpatialIndex(force=false){
     this.ensure();
+    if(!force&&this._spatialIndex.signature&&this._spatialIndex.version===S.spatial.mutations.version)
+      return this._spatialIndex;
     const items=[...this.roadNetwork().map(item=>Object.assign({},item,{kind:'road'})),
       ...this.sidewalks().map(item=>Object.assign({},item,{kind:'sidewalk'})),
       ...Object.values(this.parcels||{}).map(item=>Object.assign({},item,{kind:'parcel'})),
       ...Object.values(this.entities||{}).map(item=>Object.assign({},item,{kind:'building'})),
       ...this.PROTECTED.map(item=>Object.assign({},item,{kind:'protected'}))];
-    const signature=`${items.length}|${items.map(item=>item.id).join('|')}`;
-    if(!force&&this._spatialIndex.signature===signature)return this._spatialIndex;
+    const signature=`${items.length}|${S.spatial.mutations.version}`;
     const cells={},size=this._spatialIndex.cellSize||16;
     for(const item of items){
       const bounds=item.bounds||item;
@@ -179,7 +180,7 @@ const WSD={
         const key=`${cx}:${cz}`;(cells[key]||(cells[key]=[])).push({id:item.id,kind:item.kind,ref:item});
       }
     }
-    this._spatialIndex={cellSize:size,cells,signature};
+    this._spatialIndex={cellSize:size,cells,signature,version:S.spatial.mutations.version};
     return this._spatialIndex;
   },
 
@@ -341,6 +342,7 @@ const WSD={
   },
 
   sidewalkAt(x,z){
+    if(this.roadAt(x,z))return null;
     return this.sidewalks().find(sidewalk=>x>=sidewalk.x0&&x<=sidewalk.x1&&z>=sidewalk.z0&&z<=sidewalk.z1)||null;
   },
 
@@ -406,8 +408,8 @@ const WSD={
     this.ensure();
     const sp=S.spatial;
     const roads=this.roadNetwork();
-    const roadSignature=roads.map(r=>r.id).join('|');
-    if(!force&&sp.topology._roadSignature===roadSignature){
+    const roadSignature=roads.map(r=>[r.id,r.x0,r.x1,r.z0,r.z1,r.sidewalkWidth].join(':')).join('|');
+    if(!force&&!this._accessDirty&&sp.topology._roadSignature===roadSignature){
       this.topology=sp.topology;
       if(this._networksRoadSignature!==roadSignature)this.rebuildNetworks();
       return sp.topology;
@@ -424,65 +426,115 @@ const WSD={
       const id=`edge_${a.id}_${b.id}_${kind}`;
       edges[id]={id,a:a.id,b:b.id,kind,distance:+Math.hypot(a.x-b.x,a.z-b.z).toFixed(2),properties:properties||{}};
     };
-    const roadEndpoints=road=>{
-      const horizontal=(road.x1-road.x0)>=(road.z1-road.z0);
-      const centerX=(road.x0+road.x1)/2,centerZ=(road.z0+road.z1)/2;
-      return horizontal
-        ?[addNode(road.x0,centerZ,'road_endpoint',[road.id]),addNode(road.x1,centerZ,'road_endpoint',[road.id])]
-        :[addNode(centerX,road.z0,'road_endpoint',[road.id]),addNode(centerX,road.z1,'road_endpoint',[road.id])];
+    // Split every axis at its junctions before emitting edges.
+    const axis=box=>{
+      const horizontal=box.x1-box.x0>=box.z1-box.z0;
+      const at=horizontal?(box.z0+box.z1)/2:(box.x0+box.x1)/2;
+      const lo=horizontal?box.x0:box.z0,hi=horizontal?box.x1:box.z1;
+      const points=new Map();
+      const insert=(value,kind,relations)=>{
+        const t=Math.max(lo,Math.min(hi,value));
+        const node=addNode(horizontal?t:at,horizontal?at:t,kind,relations);
+        if(kind==='intersection')node.kind=kind;
+        points.set(node.id,node);
+        return node;
+      };
+      const ordered=()=>[...points.values()].sort((a,b)=>horizontal?a.x-b.x:a.z-b.z);
+      return{box,horizontal,at,lo,hi,insert,ordered};
     };
-    for(const road of roads){
-      const [a,b]=roadEndpoints(road);
-      addEdge(a,b,'vehicle',{roadId:road.id,roadType:road.type||'avenida',lanes:road.lanes||2,speedLimit:road.speedLimit||35});
-      addEdge(a,b,'emergency',{roadId:road.id,restricted:false});
-      addEdge(a,b,'publicTransport',{roadId:road.id,stops:[]});
-
-      for(const other of roads){
-        if(other.id===road.id||!this.boxesOverlap(road,other,0))continue;
-        const ix=(Math.max(road.x0,other.x0)+Math.min(road.x1,other.x1))/2;
-        const iz=(Math.max(road.z0,other.z0)+Math.min(road.z1,other.z1))/2;
-        const intersection=addNode(ix,iz,'intersection',[road.id,other.id]);
-        const across=this.boxesOverlap(road,other,0)?intersection:null;
-        if(across){
-          const [otherA,otherB]=roadEndpoints(other);
-          for(const [kind,properties] of [
-            ['vehicle',{roadType:road.type||'avenida'}],
-            ['emergency',{restricted:false}],
-            ['publicTransport',{stops:[]}]
-          ]){
-            addEdge(a,intersection,kind,Object.assign({roadId:road.id},properties));
-            addEdge(intersection,b,kind,Object.assign({roadId:road.id},properties));
-            addEdge(otherA,intersection,kind,Object.assign({roadId:other.id},properties));
-            addEdge(intersection,otherB,kind,Object.assign({roadId:other.id},properties));
-          }
-          crosswalks[`cross_${road.id}_${other.id}`]={id:`cross_${road.id}_${other.id}`,kind:'crosswalk',roadIds:[road.id,other.id],geometry:this.boxFromCenter(ix,iz,2,2,0),accessible:true};
+    const junctions=(axes,visit)=>{
+      for(const h of axes.filter(a=>a.horizontal)){
+        for(const v of axes.filter(a=>!a.horizontal)){
+          if(v.at>=h.lo&&v.at<=h.hi&&h.at>=v.lo&&h.at<=v.hi)visit(h,v);
         }
       }
-    }
-    for(const walk of this.sidewalks()){
-      const cx=(walk.x0+walk.x1)/2,cz=(walk.z0+walk.z1)/2;
-      const a=addNode(walk.x0,cz,'sidewalk_node',[walk.road.id,walk.id]);
-      const b=addNode(walk.x1,cz,'sidewalk_node',[walk.road.id,walk.id]);
-      if(walk.frontSide==='north'||walk.frontSide==='south'){
-        a.x=walk.x0;a.z=walk.z0;b.x=walk.x1;b.z=walk.z1;
-      }else{
-        a.x=cx;a.z=walk.z0;b.x=cx;b.z=walk.z1;
-      }
-      addEdge(a,b,'pedestrian',{sidewalkId:walk.id,roadId:walk.road.id,accessible:true});
-      for(const node of Object.values(nodes)){
-        if(node.kind!=='road_endpoint'&&node.kind!=='intersection')continue;
-        if(Math.hypot(node.x-a.x,node.z-a.z)<8)addEdge(a,node,'pedestrian',{sidewalkId:walk.id,roadId:walk.road.id,accessible:true});
-        if(Math.hypot(node.x-b.x,node.z-b.z)<8)addEdge(b,node,'pedestrian',{sidewalkId:walk.id,roadId:walk.road.id,accessible:true});
-      }
-    }
-    for(const parcel of Object.values(this.parcels)){
-      if(!parcel||!parcel.bounds)continue;
-      const frontage=this.parcelFrontage(parcel);
-      if(frontage){
-        const x=(parcel.bounds.x0+parcel.bounds.x1)/2,z=(parcel.bounds.z0+parcel.bounds.z1)/2;
-        const entrance=entrances[`entr_${parcel.id}`]={id:`entr_${parcel.id}`,kind:'entrance',parcelId:parcel.id,geometry:this.boxFromCenter(x,z,1,1,0),frontageId:frontage.id,roadId:frontage.road.id,accessible:true};
+    };
+    const streets=roads.map(axis),walks=this.sidewalks().map(axis);
+    junctions(streets,(h,v)=>{
+      const ids=[h.box.id,v.box.id];
+      h.insert(v.at,'intersection',ids);
+      v.insert(h.at,'intersection',ids);
+    });
+    for(const line of streets){
+      const road=line.box,roadId=road.id;
+      for(const t of [line.lo,line.hi])line.insert(t,'road_endpoint',[roadId]);
+      const list=line.ordered();
+      for(let i=1;i<list.length;i++){
+        const a=list[i-1],b=list[i];
+        addEdge(a,b,'vehicle',{roadId,roadType:road.type,lanes:road.lanes,speedLimit:road.speedLimit});
+        addEdge(a,b,'emergency',{roadId,restricted:false});
+        addEdge(a,b,'publicTransport',{roadId,stops:[]});
       }
     }
+    junctions(walks,(h,v)=>{
+      const ids=[h.box.id,v.box.id];
+      h.insert(v.at,'sidewalk_node',ids);
+      v.insert(h.at,'sidewalk_node',ids);
+    });
+    // A crossing belongs to the street being crossed, not the one followed.
+    for(const line of walks){
+      const walk=line.box,roadId=walk.road.id;
+      for(const t of [line.lo,line.hi]){
+        const end=line.insert(t,'sidewalk_node',[roadId,walk.id]);
+        const street=streets.find(a=>a.box.id===roadId);
+        const tip=street.ordered().find(n=>line.horizontal?n.x===t:n.z===t);
+        if(tip)addEdge(end,tip,'pedestrian',{sidewalkId:walk.id,roadId,crosswalk:true});
+      }
+      for(const street of streets){
+        if(street.horizontal===line.horizontal||street.at<=line.lo||street.at>=line.hi||
+          line.at<street.lo||line.at>street.hi)continue;
+        const id='cross_'+walk.id+'_'+street.box.id;
+        const width=line.horizontal?street.box.x1-street.box.x0:street.box.z1-street.box.z0;
+        const mid=line.insert(street.at,'intersection',[walk.id,street.box.id]);
+        crosswalks[id]={id,kind:'crosswalk',roadIds:[roadId,street.box.id],
+          geometry:this.boxFromCenter(mid.x,mid.z,line.horizontal?width:1.2,line.horizontal?1.2:width,0),accessible:true};
+      }
+    }
+    for(const entity of Object.values(this.entities)){
+      const b=entity.ref;
+      if(!b?.int||b.int.openAir)continue;
+      const plan=entity.sitePlan,legacy=entity.legacyAccess;
+      const line=walks.find(a=>a.box.id===(plan?.frontage?.id||legacy?.sidewalkId));
+      const door=this.INT.doorForBuilding(b);
+      const x=b.x+door.x,z=b.z+door.z;
+      const id='entr_'+entity.id;
+      const entry=entrances[id]={id,kind:'entrance',parcelId:entity.parcelId,buildingId:entity.id,
+        interiorId:b.int.id,geometry:this.boxFromCenter(x,z,1,1,0),accessible:false};
+      if(!line)continue;
+      const path=legacy?.path||[],last=path.at(-1)||{x,z};
+      const walk=line.box,roadId=walk.road.id;
+      const join=line.insert(line.horizontal?last.x:last.z,'sidewalk_node',[walk.id]);
+      const threshold=addNode(x,z,'door',[entity.id]);
+      const inside=addNode(x-Math.sign(door.x)*.85,z-Math.sign(door.z)*.85,'interior',[b.int.id]);
+      addEdge(threshold,inside,'interior',{buildingId:entity.id});
+      let prev=threshold;
+      entry.path=[threshold];
+      for(let i=0;i<path.length;i++){
+        const p=path[i],a=path[i-1],c=path[i+1];
+        if(a&&c&&(a.x===c.x||a.z===c.z))continue;
+        const next=addNode(p.x,p.z,'access',[entity.id]);
+        entry.path.push(next);
+        addEdge(prev,next,'pedestrian',{roadId,buildingId:entity.id});
+        prev=next;
+      }
+      addEdge(prev,join,'pedestrian',{roadId,buildingId:entity.id});
+      entry.path.push(join);
+      Object.assign(entry,{accessible:true,nodeId:threshold.id,frontageId:walk.id,roadId});
+      const address=sp.addresses[entity.id];
+      if(address)Object.assign(address,{entranceId:id,frontageId:walk.id,roadId,street:walk.road.name,
+        address:walk.road.name+' '+address.number+', '+address.districtName});
+    }
+    for(const line of walks){
+      const list=line.ordered(),walk=line.box;
+      for(let i=1;i<list.length;i++){
+        const a=list[i-1],b=list[i];
+        const crossed=roads.find(r=>r.id!==walk.road.id&&
+          (a.x+b.x)/2>r.x0&&(a.x+b.x)/2<r.x1&&(a.z+b.z)/2>r.z0&&(a.z+b.z)/2<r.z1);
+        addEdge(a,b,'pedestrian',{sidewalkId:walk.id,roadId:crossed?.id||walk.road.id,crosswalk:!!crossed,accessible:true});
+      }
+    }
+    this._accessDirty=false;
+    this._routeCache={};
     sp.topology={nodes,edges,crosswalks,parking,entrances,_roadSignature:roadSignature,_revision:revision};
     this.topology=sp.topology;
     this.rebuildNetworks();
@@ -497,17 +549,12 @@ const WSD={
       pedestrian:{nodes:{},edges:{}},vehicle:{nodes:{},edges:{}},
       publicTransport:{nodes:{},edges:{}},emergency:{nodes:{},edges:{}},interior:{nodes:{},edges:{}}
     };
-    for(const [id,node] of Object.entries(topology.nodes||{})){
-      for(const [mode,network] of Object.entries(networks)){
-        if(mode==='pedestrian')network.nodes[id]={...node};
-        if(mode!=='pedestrian'&&mode!=='interior')network.nodes[id]={...node};
-      }
-    }
     for(const [id,edge] of Object.entries(topology.edges||{})){
-      if(edge.kind==='pedestrian'||edge.kind==='vehicle')networks.pedestrian.edges[id]={...edge};
-      if(edge.kind==='vehicle')networks.vehicle.edges[id]={...edge};
-      if(edge.kind==='publicTransport')networks.publicTransport.edges[id]={...edge};
-      if(edge.kind==='emergency')networks.emergency.edges[id]={...edge};
+      const network=networks[edge.kind];
+      if(!network)continue;
+      network.edges[id]=edge;
+      network.nodes[edge.a]=topology.nodes[edge.a];
+      network.nodes[edge.b]=topology.nodes[edge.b];
     }
     sp.networks=networks;
     this.networks=networks;
@@ -1055,7 +1102,12 @@ const WSD={
     return null;
   },
 
-  legacyPedestrianAccess(b,districtId){
+  pedestrianPropBounds(){
+    if(typeof PR==='undefined'||typeof modelStaticCollisionRects!=='function')return [];
+    return PR.flatMap(prop=>modelStaticCollisionRects(prop)||[]);
+  },
+
+  legacyPedestrianAccess(b,districtId,props=this.pedestrianPropBounds()){
     const district=this.DISTRICTS[districtId];
     if(!district||!district.bounds||!b.int||b.int.openAir||typeof B==='undefined')return null;
     const side=b.int.entrySide||'north';
@@ -1064,21 +1116,23 @@ const WSD={
       :side==='west'?{x:b.x-b.w/2-0.8,z:b.z}
       :{x:b.x,z:b.z+b.d/2+0.8};
     const roads=this.roadNetwork(),sidewalks=this.sidewalks();
-    const buildings=B.filter(other=>other!==b&&!other.bg&&
+    const buildings=B.filter(other=>!other.bg&&
       this.boxesOverlap(this.boxFromCenter(other.x,other.z,other.w,other.d,0),
         district.bounds,0)).map(other=>this.boxFromCenter(other.x,other.z,other.w,other.d,0));
+    if(typeof CO!=='undefined')for(const rect of CO){
+      if(rect.modelOwner?.b||rect.modelOwner?._wallCollisionRects)continue;
+      const box={x0:rect[0],z0:rect[1],x1:rect[2],z1:rect[3]};
+      if(this.boxesOverlap(box,district.bounds,0))buildings.push(box);
+    }
+    for(const box of props)if(this.boxesOverlap(box,district.bounds,0))buildings.push(box);
     const clear=(x,z)=>{
       if(x<district.bounds.x0||x>district.bounds.x1||
         z<district.bounds.z0||z>district.bounds.z1)return false;
-      const step={x0:x-0.35,x1:x+0.35,z0:z-0.35,z1:z+0.35};
+      const step={x0:x-.5,x1:x+.5,z0:z-.5,z1:z+.5};
       return !roads.some(road=>this.boxesOverlap(step,road,0))&&
         !buildings.some(box=>this.boxesOverlap(step,box,0));
     };
-    const starts=[
-      [Math.round(door.x),Math.round(door.z)],
-      [Math.floor(door.x),Math.floor(door.z)],
-      [Math.ceil(door.x),Math.ceil(door.z)]
-    ].filter(([x,z])=>clear(x,z));
+    const starts=[[door.x,door.z]].filter(([x,z])=>clear(x,z));
     if(!starts.length)return null;
     const nodes=[],seen=new Set();
     for(const [x,z] of starts){const key=`${x},${z}`;if(seen.has(key))continue;seen.add(key);nodes.push({x,z,parent:-1})}
@@ -1091,16 +1145,16 @@ const WSD={
         const segments=[];
         for(let j=0;j<path.length;j++){
           const a=path[j],next=path[j+1]||a;
-          segments.push({x0:Math.min(a.x,next.x)-0.35,x1:Math.max(a.x,next.x)+0.35,
-            z0:Math.min(a.z,next.z)-0.35,z1:Math.max(a.z,next.z)+0.35});
+          segments.push({x0:Math.min(a.x,next.x)-.5,x1:Math.max(a.x,next.x)+.5,
+            z0:Math.min(a.z,next.z)-.5,z1:Math.max(a.z,next.z)+.5});
         }
         return{sidewalkId:target.id,entrySide:side,path,segments};
       }
       for(const [dx,dz] of [[0,-1],[1,0],[0,1],[-1,0]]){
         const x=here.x+dx,z=here.z+dz,key=`${x},${z}`;
         if(seen.has(key)||!clear(x,z))continue;
-        const segment={x0:Math.min(here.x,x)-0.35,x1:Math.max(here.x,x)+0.35,
-          z0:Math.min(here.z,z)-0.35,z1:Math.max(here.z,z)+0.35};
+        const segment={x0:Math.min(here.x,x)-.5,x1:Math.max(here.x,x)+.5,
+          z0:Math.min(here.z,z)-.5,z1:Math.max(here.z,z)+.5};
         if(roads.some(road=>this.boxesOverlap(segment,road,0))||
           buildings.some(box=>this.boxesOverlap(segment,box,0)))continue;
         seen.add(key);nodes.push({x,z,parent:i});
@@ -1111,12 +1165,14 @@ const WSD={
 
   refreshLegacyAccess(){
     if(typeof B==='undefined')return;
+    const props=this.pedestrianPropBounds();
     for(const ent of Object.values(this.entities)){
       if(ent.sitePlan||!ent.ref)continue;
-      ent.legacyAccess=this.legacyPedestrianAccess(ent.ref,ent.district);
+      ent.legacyAccess=this.legacyPedestrianAccess(ent.ref,ent.district,props);
       ent.roadConnected=!!ent.legacyAccess;
     }
     this._legacyBCount=B.length;
+    this._accessDirty=true;
   },
 
   // --- FASE 1 & 6: Registro espacial de edificios existentes + migración + reparación ---
@@ -1164,6 +1220,8 @@ const WSD={
       ref:b
     };
     this.entities[id]=ent;
+    this._spatialIndex.signature='';
+    this._accessDirty=true;
     this.GRID.claimEntity(ent);
     if(sitePlan&&this.GRID.attachUtilityBox){
       this.GRID.attachUtilityBox(ent,sitePlan.utility);
