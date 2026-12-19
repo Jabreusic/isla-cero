@@ -265,8 +265,11 @@ const CARIB = (() => {
       const list = Array.isArray(candidates) && candidates.length ? candidates : [[item.x, item.z]];
       for (const [cx, cz] of list) {
         if (cx - item.w / 2 < x0 + 0.08 || cx + item.w / 2 > x1 - 0.08 || cz - item.d / 2 < z0 + 0.08 || cz + item.d / 2 > z1 - 0.08) continue;
-        // Nunca bloquear la entrada frontal del edificio (z1)
-        if (cz + item.d / 2 > z1 - 0.9 && Math.abs(cx - b.x) < dw / 2 + 0.7) continue;
+        const side=b.int.entrySide||'north';
+        const clearance=side==='east'?x1-cx-item.w/2:side==='west'?cx-item.w/2-x0:
+          side==='south'?cz-item.d/2-z0:z1-cz-item.d/2;
+        const across=side==='east'||side==='west'?Math.abs(cz-b.z)-item.d/2:Math.abs(cx-b.x)-item.w/2;
+        if(clearance<1.15&&across<dw/2+.08)continue;
         // Regla SELLER_SPACE: nunca invadir el espacio de trabajo detrás del mostrador del vendedor
         const inSellerSpace = pockets.some(pk =>
           cx + item.w / 2 > pk.x0 && cx - item.w / 2 < pk.x1 &&
@@ -318,8 +321,10 @@ const CARIB = (() => {
           [x0 + 0.85, b.z],
           [x1 - 0.85, b.z]
         ];
+        if(id==='nuevo')vitCandidates.unshift([b.x-.5,b.z+1.55]);
+        if(id==='cafe')vitCandidates.unshift([b.x-2.6,b.z-.06]);
         placeInBld(b, {
-          k:'vitrina', n:`🪟 Vitrina · ${b.n}`, x: vitCandidates[0][0], z: vitCandidates[0][1], w:vitW, d:vitD, h:1.25, c:'#38bdf8', sol:1,
+          k:'vitrina', rot:id==='nuevo'?180:0, n:`🪟 Vitrina · ${b.n}`, x: vitCandidates[0][0], z: vitCandidates[0][1], w:vitW, d:vitD, h:1.25, c:'#38bdf8', sol:1,
           pieChip:'🛒 Productos en exhibición', o:()=>CARIB.vitrinaOpts(id, b.n)
         }, vitCandidates);
       }

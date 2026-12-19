@@ -1,4 +1,5 @@
-import {addNativeFacade} from './60-pilot-facades.mjs';
+import {surfaceColor} from './60-pilot-materials.mjs';
+import {addNativeFacade} from './60-pilot-facades.mjs?v=2';
 import {createUmbrella,positionUmbrella} from './60-pilot-umbrella.mjs';
 import {createFauna} from './60-pilot-fauna.mjs';
 import {SEA_LEVEL,landBounds,beachHeight} from './60-pilot-3d-ocean.mjs';
@@ -42,7 +43,7 @@ import {
   THREE_SPATIAL_UNITS,
   interiorObjectPlacement
 } from './60-pilot-3d-interior.mjs?v=9';
-import {createAmbientDetails} from './60-pilot-3d-details.mjs?v=5';
+import {createAmbientDetails} from './60-pilot-3d-details.mjs?v=7';
 import {
   compileStaticMeshes,
   getModelCompilerStats,
@@ -377,6 +378,8 @@ function applyCameraCulling(frame){
   };
   const showBuildings=!window.ISLA_PERFORMANCE
     ||window.ISLA_PERFORMANCE.isEnabled('buildings');
+  if(state.buildingWindowMesh)state.buildingWindowMesh.visible=showBuildings&&!outside;
+  if(state.litBuildingWindowMesh)state.litBuildingWindowMesh.visible=showBuildings&&!outside;
   for(const group of state.buildingGroups.values())
     group.visible=showBuildings&&!outside&&group.userData.interiorId!==occupied&&cameraSees(group);
   if(state.houseExterior)
@@ -521,7 +524,8 @@ function updateTerrainTiles(x,z){
   const wanted=new Set();
   const bounds=state.world.bounds;
   const near=terrainTilesNear(state.land,x,z,state.streamRadius,32);
-  state.ambientDetails?.sync(near);
+  const distance=tile=>(tile.bounds.x0+tile.bounds.x1-2*x)**2+(tile.bounds.z0+tile.bounds.z1-2*z)**2;
+  state.ambientDetails?.sync(near.slice().sort((a,b)=>distance(a)-distance(b)),true);
   for(const {key,bounds:tile} of near){
     wanted.add(key);
     if(state.terrainTiles.has(key))continue;
@@ -543,10 +547,14 @@ function updateTerrainTiles(x,z){
 }
 
 function material(color){
-  const key=typeof color==='string'&&/^#[0-9a-f]{3,8}$/i.test(color)?color:'#b8a987';
-  if(!materials.has(key))materials.set(key,new THREE.MeshPhongMaterial({
-    color:key,specular:'#202020',shininess:14
-  }));
+  const key=color;
+  if(!materials.has(key)){
+    const surface=surfaceColor(color),glass=surface.opacity<1;
+    materials.set(key,new THREE.MeshPhongMaterial({
+      ...surface,transparent:glass,depthWrite:!glass,
+      specular:glass?'#d9f6ff':'#202020',shininess:glass?84:14
+    }));
+  }
   return materials.get(key);
 }
 function box(parent,x,y,z,w,h,d,color){
@@ -654,6 +662,8 @@ function modelParts(parent,model,center,bounds,body,rotationY=0,entryOpening=nul
         partSize.x=bounds.x;
         partSize.z=bounds.z;
       }
+      // Retain the actual wall envelope for the instanced night windows.
+      parent.userData.windowShell={center:partCenter,size:partSize};
       const doorway=entryOpening&&part.id===entryOpening.wallPart;
       for(const section of buildingShellWallSections({
         center:partCenter,size:partSize,
@@ -764,11 +774,18 @@ function buildingHeight(entity,key){
   const height=Math.max(1,Number(entity.h)||3);
   return key==='home-2f'||key==='home-2f-patio'?Math.max(height,5.8):height;
 }
+const groundByBuilding=new WeakMap();
 function buildingGround(entity,rotationY){
   const w=Math.max(1,Number(entity.w)||4),d=Math.max(1,Number(entity.d)||4);
+  const owner=entity.ref||entity,previous=groundByBuilding.get(owner);
+  const {x,z,elevation}=entity;
+  if(previous&&previous.x===x&&previous.z===z&&previous.w===w&&previous.d===d&&
+     previous.rotationY===rotationY&&previous.elevation===elevation)return previous.result;
   const local=buildingLocalFootprint(w,d,rotationY);
-  const range=terrainFootprintRange(entity.x,entity.z,local.w,local.d,rotationY);
-  return{base:range.max+(Number(entity.elevation)||0),low:range.min};
+  const range=terrainFootprintRange(x,z,local.w,local.d,rotationY);
+  const result={base:range.max+(Number(elevation)||0),low:range.min};
+  groundByBuilding.set(owner,{x,z,w,d,rotationY,elevation,result});
+  return result;
 }
 function addBuildingFoundation(parent,x,z,w,d,rotationY,base,low){
   const bottom=low-.12;
@@ -860,13 +877,14 @@ function syncInterior(room='casa_barrio_ground',building=null){
   state.roomGroundY=roomBuilding
     ?buildingGround(roomBuilding,source.buildingRotation(roomBuilding)).base:0;
   state.interiorGroup.position.y=state.roomGroundY;
-  const floor=source.interiorFloor(room);
+  const floor=source.interiorFloor(room,building);
+  state.roomBuilding=building;
   if(!floor)return;
   state.roomFloorInfo={cx:floor.cx||0,cz:floor.cz||0,w:floor.w,d:floor.d,
     groundY:state.roomGroundY,ceilingY:state.roomGroundY+2.6};
   const signature=JSON.stringify({room,cx:floor.cx,cz:floor.cz,w:floor.w,d:floor.d,wc:floor.wc,fl:floor.fl,
     entrySide:floor.entrySide,dw:floor.dw,zones:floor.zones,walls:floor.walls,
-    objects:floor.objects.map(o=>[o.k,o.x,o.z,o.w,o.d,o.h,o.rot,o.c,o.placedUid])});
+    objects:floor.objects.map(o=>[o.k,o.x,o.z,o.w,o.d,o.h,o.rot,o.c,o.placedUid,source.mountedItems(o)])});
   if(signature===state.roomSignature)return;
   state.roomId=room;
   state.roomSignature=signature;
@@ -952,6 +970,23 @@ function syncInterior(room='casa_barrio_ground',building=null){
     if(vertical.stand){
       box(g,fitted.x,.38,fitted.z,pose.footprint.x+.08,.76,pose.footprint.z+.08,'#64748b');
       box(g,fitted.x,.775,fitted.z,pose.footprint.x+.14,.035,pose.footprint.z+.14,'#d1d5db');
+    }
+    const mounted=source.mountedItems(o);
+    if(mounted.length){
+      const top=new THREE.Group();
+      top.position.set(fitted.x,vertical.baseY+dims.y+.005,fitted.z);
+      top.rotation.y=pose.rotationY;
+      g.add(top);
+      for(const item of mounted){
+        const cell=dims.x/item.slots;
+        const x=(item.slot+.5)*cell-dims.x/2;
+        const scale=Math.min(1,cell*.92/item.w,dims.z*.92/item.d);
+        const size={x:item.w*scale,y:item.h*scale,z:item.d*scale};
+        if(!item.model||!modelParts(top,source.model(`furniture:${item.model}`),{x,y:0,z:0},size,item.c)){
+          box(top,x,size.y/2,0,size.x,size.y,size.z,item.c);
+          box(top,x,size.y*.6,size.z/2,size.x*.7,size.y*.26,.008,item.accent);
+        }
+      }
     }
     if(!modelParts(g,model,
       {x:fitted.x,y:vertical.baseY,z:fitted.z},dims,o.c||'#64748b',pose.rotationY)){
@@ -1290,6 +1325,7 @@ function makeBuilding(entity,preserveEntryAccess=false){
     const shell=new THREE.Group();
     shell.position.y=base;
     shell.rotation.y=rotationY;
+    group.userData.windowShell={center:{x:0,y:h/2,z:0},size:{x:local.w,y:h,z:local.d}};
     const open=source.buildingIsOpen(entity.ref||entity);
     const entryWidth=entity.ref?.int?.dw||entity.int?.dw||1.8;
     for(const section of buildingShellWallSections({
@@ -1604,9 +1640,9 @@ function syncOutdoorObjects(player){
     state.objectGroups.delete(id);
   }
 }
-function processPendingStaticCompiles(limit=12){
+function processPendingStaticCompiles(limit=4){
   if(!state.pendingStaticCompiles.length)return;
-  const deadline=performance.now()+4;
+  const deadline=performance.now()+1.5;
   let processed=0;
   while(state.pendingStaticCompiles.length&&processed<limit&&(!processed||performance.now()<deadline)){
     const job=state.pendingStaticCompiles.shift();
@@ -1707,32 +1743,30 @@ function syncBuildingWindows(entities,house){
   const windows=[];
   for(const entity of buildings){
     if((entity.ref?.int?.id||entity.int?.id)===state.windowCutawayBuildingId)continue;
-    const worldWidth=Math.max(1,Number(entity.w)||4);
-    const worldDepth=Math.max(1,Number(entity.d)||4);
-    const key=source.buildingKey(entity);
-    const height=buildingHeight(entity,key);
+    const shell=state.buildingGroups.get(entity.id)?.userData.windowShell;
+    const facade=(entity.ref||entity).int?.nativeFacade;
+    if(!shell||facade?.central||(entity.ref||entity).openAir)continue;
+    const {center,size}=shell;
+    const width=size.x,depth=size.z,height=size.y;
+    if(height<1.5||width<1.4||depth<1.4)continue;
     const rotationY=source.buildingRotation(entity);
-    const local=buildingLocalFootprint(worldWidth,worldDepth,rotationY);
-    const width=local.w,depth=local.d;
     const {base}=buildingGround(entity,rotationY);
     const c=Math.cos(rotationY),s=Math.sin(rotationY);
     const panelWidth=Math.min(.82,width*.3,depth*.3);
     const panelHeight=Math.min(.55,Math.max(.32,height*.17));
-    const y=base+Math.max(.7,Math.min(height-.4,height*.64));
+    const y=base+center.y+height*.14;
     const faces=[
-      {x:0,z:-depth/2-.025,yaw:0,width:Math.min(.82,width*.3)},
-      {x:0,z:depth/2+.025,yaw:0,width:Math.min(.82,width*.3)},
-      {x:-width/2-.025,z:0,yaw:Math.PI/2,width:Math.min(.82,depth*.3)},
-      {x:width/2+.025,z:0,yaw:Math.PI/2,width:Math.min(.82,depth*.3)}
+      {x:0,z:-depth/2-.014,yaw:0,width:Math.min(.82,width*.3)},
+      {x:-width/2-.014,z:0,yaw:Math.PI/2,width:Math.min(.82,depth*.3)},
+      {x:width/2+.014,z:0,yaw:Math.PI/2,width:Math.min(.82,depth*.3)}
     ];
-    const facade=(entity.ref||entity).int?.nativeFacade;
     faces.forEach((face,index)=>{
-      if(facade&&(index===1||index>=2&&facade.kind==='home'))return;
+      if(index>0&&facade?.kind==='home')return;
       const lit=windowHash(`${entity.id||entity.x}:${index}`)%100<34;
       windows.push({
-        x:entity.x+face.x*c+face.z*s,
+        x:entity.x+(center.x+face.x)*c+(center.z+face.z)*s,
         y,
-        z:entity.z-face.x*s+face.z*c,
+        z:entity.z-(center.x+face.x)*s+(center.z+face.z)*c,
         rotation:rotationY+face.yaw,
         width:face.width||panelWidth,
         height:panelHeight,
@@ -2676,6 +2710,29 @@ function updateDecorPreview(frame){
   state.ghostMaterial.color.set(p.valid?'#39ed97':'#ff4154');
 }
 
+const droppedMeshes=new Map();
+function updateGroundItems(frame){
+  if(!frame.groundItems.length&&!droppedMeshes.size)return;
+  for(const item of frame.groundItems){
+    let group=droppedMeshes.get(item);
+    if(!group){
+      group=new THREE.Group();
+      if(item.itemId!=='laptop'||!modelParts(group,source.model('furniture:laptop'),
+        {x:0,y:0,z:0},{x:.43,y:.25,z:.31},'#334155')){
+        box(group,0,.11,0,.36,.22,.28,'#b97842');
+        box(group,0,.112,0,.07,.23,.285,'#ffe6af');
+        box(group,.1,.222,0,.09,.005,.13,'#f8fafc');
+      }
+      state.scene.add(group);droppedMeshes.set(item,group);
+    }
+    group.position.set(item.x,groundYForPosition(frame,item.x,item.z)+.01,item.z);
+    group.userData.lastFrame=frame.groundItems;
+  }
+  for(const [item,group] of droppedMeshes)if(group.userData.lastFrame!==frame.groundItems){
+    state.scene.remove(group);droppedMeshes.delete(item);
+  }
+}
+
 function updateTransformer(frame,now){
   const fault=frame.damagedTransformer;
   if(!fault||frame.upperFloor){
@@ -3553,9 +3610,11 @@ function animate(now){
     ?source.nearbyOpenInterior(frame.player):null;
   state.visibleInteriorId=frame.roomId||preview?.roomId||'';
   state.visibleInteriorBuilding=frame.interiorBuilding||preview?.building||null;
-  if(state.visibleInteriorId&&(state.roomId!==state.visibleInteriorId||state.wasDecorating&&!frame.decorPreview))
+  if(state.visibleInteriorId&&(state.surfaceRevision!==frame.surfaceRevision||state.roomId!==state.visibleInteriorId||state.roomBuilding!==state.visibleInteriorBuilding||state.wasDecorating&&!frame.decorPreview))
     syncInterior(state.visibleInteriorId,state.visibleInteriorBuilding);
   state.wasDecorating=!!frame.decorPreview;
+  state.surfaceRevision=frame.surfaceRevision;
+  updateGroundItems(frame);
   updateDecorPreview(frame);
   updateTransformer(frame,now);
   const cutawayBuildingId=insideGroundFloorStructure(frame)

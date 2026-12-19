@@ -1280,9 +1280,9 @@ var EXP_LIFE={
     const newLms=[
       // Lomas del Oeste: cancha vecinal y parada techada
       {t:'hoop',x:-78,z:25,w:1.8,d:1.2,sol:1},
-      {t:'busstop',x:-62,z:-5.2,w:1.6,d:3.6,sol:1},
+      {t:'busstop',x:-58,z:-9,w:1.6,d:3.6,sol:1},
       // Valle Verde: kiosco de mercadillo campesino
-      {t:'kiosk',x:-60,z:-64,w:2.8,d:1.8,sol:1},
+      {t:'kiosk',x:-57.6,z:-64,w:2.8,d:1.8,sol:1},
       // Parque Logístico Norte: contenedores, grúa, vallas de autopista y parada
       {t:'cont',x:26,z:-184,w:3.2,d:6.2,c1:'#dc2626',c2:'#2563eb',sol:1},
       {t:'crane',x:32,z:-184,w:2.6,d:2.6,sol:1},

@@ -906,6 +906,7 @@ function invAction(act,arg,cat){
   }
   if(act==='use'){
     const id=arg,it=ITEMS[id];if(!it)return;
+    if(id==='laptop'&&S.inv.includes(id)){CERO_DESKTOP.open();return}
     if(it.medicine){toast(useMedicalItem(id))}
     else if(id==='botellon_agua'){const hid=activeHomeLocationId();toast(hid?placeBotellonAtHome(hid):drinkWaterContainer(id))}
     else if(id==='tanque_gas'){const hid=activeHomeLocationId();toast(hid?placeGasTankAtHome(hid):'🔥 Lleva el Tanque de Gas GLP a tu vivienda para conectarlo a la estufa, o recárgalo en una Planta de Gas.')}
@@ -920,14 +921,11 @@ function invAction(act,arg,cat){
     else toast(`${it.n}: listo para usar en su estación o interacción.`);
     invDlg(cat);return;
   }
+  if(act==='mount'){SURFACE_SYS.choose(arg);return}
   if(act==='drop'){
-    const i=S.inv.indexOf(arg);
-    if(i>=0&&arg!=='papeles'&&arg!=='pasamontanas'){
-      S.inv.splice(i,1);
-      if(S.weapon===arg&&!S.inv.includes(arg))S.weapon='';
-      toast(`🗑️ Soltaste ${(ITEMS[arg]||{n:arg}).n}.`);
-    }
-    invDlg(cat);return;
+    const result=WORLD_ITEMS.drop(arg);
+    if(result.ok)closeDlg();
+    toast(result.msg);return;
   }
 }
 function invDlg(cat){
@@ -1025,9 +1023,11 @@ function invDlg(cat){
     }else if(selectedItem==='tanque_gas'){
       if(curHomeId)actions.push(`<button type="button" class="pri" onclick="invAction('place_home','tanque_gas','${curCat}')">🔥 Conectar en estufa</button>`);
       else actions.push(`<button type="button" onclick="invAction('use','tanque_gas','${curCat}')">ℹ️ Ver uso</button>`);
-    }else if(canUseItem(selectedItem,it)){
+    }else if(selectedItem==='laptop'||canUseItem(selectedItem,it)){
       actions.push(`<button type="button" class="pri" onclick="invAction('use','${selectedItem}','${curCat}')">${useLabel(selectedItem,it)}</button>`);
     }
+    if(typeof SURFACE_SYS!=='undefined'&&SURFACE_SYS.portable(selectedItem)&&SURFACE_SYS.nearby().length)
+      actions.push(`<button type="button" onclick="invAction('mount','${selectedItem}')">Colocar sobre mueble</button>`);
     if(canDropItem(selectedItem))actions.push(`<button type="button" class="dng" onclick="invAction('drop','${selectedItem}','${curCat}')">Soltar</button>`);
     return actions.length?`<div class="inv-selected-actions" id="invSelectedActions" role="group" aria-label="Acciones del objeto seleccionado"><div class="inv-acts">${actions.join('')}</div></div>`:'';
   })():'';

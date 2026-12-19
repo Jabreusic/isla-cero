@@ -1954,7 +1954,7 @@ function closedDoorDlg(b){
       if(nearWit){addCrime(1,`Intento de robo en ${b.n}`,40,true);return '¡Clack! Se trabó el candado y un testigo dio aviso a la policía.'}
       return 'El candado se resistió con un ruido metálico. Intenta de nuevo o consigue una Ganzúa.'},'dng']
   ]})}
-let tgt=null;function act(){if(cur)return;if(typeof CARIB!=='undefined'&&CARIB.SANDBOX&&CARIB.SANDBOX.active){CARIB.SANDBOX.openTools();return}if(typeof PHYS!=='undefined'&&PHYS.decorMode&&PHYS.decorMode.active){toast(PHYS.confirmDecorPlace().msg);return}if(typeof CARIB!=='undefined'&&CARIB.isRidingTransit()){CARIB.exitTransit();return}if(typeof MP_LOCAL!=='undefined'&&MP_LOCAL.isPassenger()){MP_LOCAL.leavePassenger();return}if(riding){dismount2();return}if(!tgt)return;if(tgt.closedBld){closedDoorDlg(tgt.closedBld);return}if(tgt.vehicleRef){vehDlg(tgt.vehicleRef,tgt.vehiclePart);return}if(tgt.veh){vehDlg(tgt,tgt.vehiclePart);return}if(tgt.parkedTr){if(typeof CARIB!=='undefined'&&CARIB.npcVehDlg)CARIB.npcVehDlg(tgt.parkedTr,tgt.vehiclePart);else ECO.inspectParkedTrunk(tgt.parkedTr);return}if(tgt.ubox){uboxDlg(tgt);return}show(tgt)}
+let tgt=null;function act(){if(cur)return;if(typeof CARIB!=='undefined'&&CARIB.SANDBOX&&CARIB.SANDBOX.active){CARIB.SANDBOX.openTools();return}if(typeof PHYS!=='undefined'&&PHYS.decorMode&&PHYS.decorMode.active){toast(PHYS.confirmDecorPlace().msg);return}if(typeof CARIB!=='undefined'&&CARIB.isRidingTransit()){CARIB.exitTransit();return}if(typeof MP_LOCAL!=='undefined'&&MP_LOCAL.isPassenger()){MP_LOCAL.leavePassenger();return}if(riding){dismount2();return}if(!tgt)return;if(tgt.groundItemId){toast(WORLD_ITEMS.pick(tgt.groundItemId));return}if(tgt.closedBld){closedDoorDlg(tgt.closedBld);return}if(tgt.vehicleRef){vehDlg(tgt.vehicleRef,tgt.vehiclePart);return}if(tgt.veh){vehDlg(tgt,tgt.vehiclePart);return}if(tgt.parkedTr){if(typeof CARIB!=='undefined'&&CARIB.npcVehDlg)CARIB.npcVehDlg(tgt.parkedTr,tgt.vehiclePart);else ECO.inspectParkedTrunk(tgt.parkedTr);return}if(tgt.ubox){uboxDlg(tgt);return}show(tgt)}
 function emoteDlg(){
   const poseName={sit:'Sentado 🪑',lie:'Recostado 🛋️',crouch:'Agachado / Sigilo 🧎'}[pl.pose||'']||'De pie 🧍';
   const body=`Postura actual: ${poseName}\n• Sentarse o recostarse recupera energía suavemente.\n• Agacharse activa paso sigiloso.\n• Siesta rápida disponible con energía menor a 40%.`;
@@ -2133,6 +2133,12 @@ function contextualWorldTargets(){
     if(!Number.isFinite(x)||!Number.isFinite(z))return;
     const w=Math.max(.2,Number(object.w)||.8),d=Math.max(.2,Number(object.d)||.8);
     if(object.seller){
+      if(typeof SURFACE_SYS!=='undefined'&&SURFACE_SYS.supports(object)&&
+         SURFACE_SYS.getMounted(object).some(m=>m.inventoryId||!m.free)){
+        const surface={n:object.n,o:()=>[['Objetos sobre el mostrador',()=>{SURFACE_SYS.openSurfaceDlg(object);return ''}]]};
+        add(surface,kind,x,z,{id:'surface:'+SURFACE_SYS.surfaceId(object),label:'Objetos',radius:1.95,
+          point:{x:clamp(pl.x,x-w/2,x+w/2),y:.7,z:clamp(pl.z,z-d/2,z+d/2)}});
+      }
       const point={x:clamp(pl.x,x-w/2,x+w/2),y:.65,z:clamp(pl.z,z-d/2,z+d/2)};
       const attendant=servingSeller(object.seller,x,z);
       add(object,kind,x,z,{point,radius:1.95,priority:attendant ? .62 : .12,
@@ -2158,9 +2164,13 @@ function contextualWorldTargets(){
       :1.35,
       priority:object.outdoor ? .05 : 0});
   };
+  if(typeof WORLD_ITEMS!=='undefined')for(const item of WORLD_ITEMS.nearby(2)){
+    add({groundItemId:item.id,id:item.id,n:ITEMS[item.itemId].n},'object',item.x,item.z,
+      {id:item.id,label:'Recoger',priority:.45,radius:1.65,y:.15});
+  }
   if(upFloor){
     const furniture=(upFloor.st||[]).concat(typeof HOME!=='undefined'?HOME.floorObjects(upFloor.id):[]);
-    furniture.forEach(item=>{if(item&&item.o)addFurniture(item,'furniture')});
+    furniture.forEach(item=>{if(typeof SURFACE_SYS!=='undefined')SURFACE_SYS.ensureSurface(item,floorId);if(item&&item.o)addFurniture(item,'furniture')});
     (Array.isArray(upFloor.npcs)?upFloor.npcs:[]).forEach(npc=>
       add(npc,'npc',Number(npc.px!==undefined?npc.px:npc.x),Number(npc.pz!==undefined?npc.pz:npc.z),
         {radius:2.1,priority:.1}));
@@ -2169,7 +2179,7 @@ function contextualWorldTargets(){
     return result;
   }
   if(inBld&&inBld.int){
-    (inBld.int.st||[]).forEach(item=>{if(item&&item.o)addFurniture(item,'furniture')});
+    (inBld.int.st||[]).forEach(item=>{if(typeof SURFACE_SYS!=='undefined')SURFACE_SYS.ensureSurface(item,floorId);if(item&&item.o)addFurniture(item,'furniture')});
     const people=new Set(inBld.int.npcs||[]);
     for(const group of [typeof NP==='undefined'?[]:NP,typeof AM==='undefined'?[]:AM]){
       for(const npc of group){
@@ -2579,15 +2589,32 @@ function playerNpcCollision(q,R,prevX,prevZ){
   }
 }
 function col(q,R=.5,skipVeh,prevX,prevZ,bypassObstacles){if(!bypassObstacles){
-  // Reuse the ordered static obstacles for all movement attempts in this tick.
+  // Keep static cells across ticks. Editors can mutate rectangles in place.
+  function unchanged(cache,record){
+    const values=cache.snapshot;
+    let i=0;
+    function check(value){
+      if(record){values[i++]=value;return true}
+      return values[i++]===value;
+    }
+    for(const rect of CO){
+      if(!check(rect[0])||!check(rect[1])||!check(rect[2])||!check(rect[3])||!check(rect.modelOwner))return false;
+    }
+    for(const list of [MOBJ,B,PR])for(const o of list){
+      if(!check(o.x)||!check(o.z)||!check(o.w)||!check(o.d)||!check(o.h)||!check(o.rot)||
+         !check(o.k)||!check(o.t)||!check(o.sty)||!check(o._collisionRect)||!check(o.int)||!check(o.bg))return false;
+    }
+    return true;
+  }
   const models=window.ISLA_MODEL_DATA?.models;
   const time=typeof tm==='number'?tm:undefined;
   let grid=col.grid;
-  if(!grid||time===undefined||grid.time!==time||grid.models!==models||
+  if(!grid||time===undefined||grid.models!==models||
      grid.co!==CO||grid.count!==CO.length||grid.props!==PR.length||
-     grid.objects!==MOBJ.length||grid.buildings!==B.length){
+     grid.objects!==MOBJ.length||grid.buildings!==B.length||(grid.time!==time&&!unchanged(grid,false))){
     grid=col.grid={time,models,co:CO,count:CO.length,props:PR.length,
-      objects:MOBJ.length,buildings:B.length,cells:new Map(),all:[]};
+      objects:MOBJ.length,buildings:B.length,cells:new Map(),all:[],snapshot:[]};
+    unchanged(grid,true);
     const add=box=>{
       const {x0,z0,x1,z1}=box;
       if(![x0,z0,x1,z1].every(Number.isFinite))return;
@@ -2621,6 +2648,7 @@ function col(q,R=.5,skipVeh,prevX,prevZ,bypassObstacles){if(!bypassObstacles){
     if(keys.some(key=>key.startsWith('prop:')))
       for(const owner of PR)for(const box of modelStaticCollisionRects(owner)||[])add(box);
   }
+  grid.time=time;
   const key=Math.floor(q.x/8)*65536+Math.floor(q.z/8);
   const nearby=R<=1?grid.cells.get(key):null;
   let resume=R>1?0:grid.all.length;

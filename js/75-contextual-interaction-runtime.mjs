@@ -29,7 +29,7 @@ controls.append(targetSelect,targetLabel,primaryButton,secondaryButton);
 document.body.appendChild(controls);
 
 let lastSourceSync=-Infinity;
-let renderedTargetIds='';
+let renderedTargetIds='',renderedState='';
 const registry=new ContextualInteractionRegistry({
   queryInterval:160,
   selectionMargin:.42,
@@ -44,11 +44,15 @@ document.body.classList.add('contextual-interactions-ready');
 function render(){
   const candidates=registry.candidates;
   const selected=registry.selected;
-  controls.hidden=!selected||!selected.primaryAvailable&&!selected.secondaryAvailable;
-  if(controls.hidden)return;
-  const ids=candidates.map(candidate=>candidate.entity.id);
+  const hidden=!selected||!selected.primaryAvailable&&!selected.secondaryAvailable;
+  if(controls.hidden!==hidden)controls.hidden=hidden;
+  if(hidden){renderedState='';return}
   const signature=candidates.map(candidate=>
     `${candidate.entity.id}:${candidate.entity.name}:${candidate.primaryAvailable?candidate.primary.label:candidate.secondary.label}`).join('|');
+  const next=[signature,registry.selectedId,selected.primaryAvailable,selected.secondaryAvailable,
+    selected.secondary?.buttonLabel,selected.secondary?.label].join('|');
+  if(next===renderedState)return;
+  renderedState=next;
   if(signature!==renderedTargetIds){
     const selectedId=registry.selectedId;
     targetSelect.replaceChildren(...candidates.map(candidate=>{

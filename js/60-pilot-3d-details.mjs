@@ -57,13 +57,6 @@ export function createAmbientDetails(THREE,world,heightAt,buildings=[]){
   };
   addMat('tree',c=>leaf(c,'tree'));
   addMat('bush',c=>leaf(c,'bush'));
-  addMat('banner',c=>{
-    c.fillStyle='#f1cc4f';c.fillRect(5,12,118,82);
-    c.fillStyle='#1e5471';c.fillRect(5,12,118,15);c.fillRect(5,78,118,16);
-    c.fillStyle='#192e3c';c.font='bold 22px sans-serif';c.textAlign='center';
-    c.fillText('BARRIO VIVO',64,58);
-    c.fillStyle='#f1cc4f';c.fillRect(4,4,3,112);c.fillRect(121,4,3,112);
-  });
   addMat('flyer',c=>{
     c.fillStyle='#efe8cc';c.fillRect(22,6,84,116);
     c.fillStyle='#d4563f';c.fillRect(22,6,84,27);
@@ -161,14 +154,65 @@ export function createAmbientDetails(THREE,world,heightAt,buildings=[]){
   function batchStaticMeshes(group){
     batchStaticGroupMeshes(group,mesh=>moving.has(mesh));
   }
+  const trunk=new THREE.CylinderGeometry(.065,.13,1,7);
+  const crown=new THREE.IcosahedronGeometry(1,1);
+  const bark=new THREE.MeshLambertMaterial({color:'#76533b'});
+  const foliage=['#276140','#498247','#689444'].map(color=>new THREE.MeshLambertMaterial({color}));
+  const plastic=new THREE.MeshPhongMaterial({color:'#343b42',shininess:18});
+  function solid(group,geometry,material,x,y,z,w,h,d){
+    const mesh=new THREE.Mesh(geometry,material);
+    mesh.position.set(x,y,z);mesh.scale.set(w,h,d);group.add(mesh);
+  }
+  function streetDetails(group,tile,near,ix,iz){
+    for(let i=0;i<32;i++){
+      const seed=400+4*i;
+      const x=tile.x0+hash(ix,iz,seed)*(tile.x1-tile.x0);
+      const z=tile.z0+hash(ix,iz,seed+1)*(tile.z1-tile.z0);
+      const center=x>-38&&x<38&&z<-38&&z>-112;
+      if(!center&&i%3!==0)continue;
+      if(!inWorld(x,z)||onRoad(x,z)||blocked(near,x,z,.55))continue;
+      const pick=hash(ix,iz,seed+2),y=heightAt(x,z);
+      if(i%4===0){
+        plane(group,['trash','paper','flyer'][i%3],x,z,.44,.55,pick*6);
+        continue;
+      }
+      const tree=i%4===1,margin=tree?1.18:.55;
+      if(world.roads.some(b=>inside(b,x,z,margin))||world.sidewalks.some(b=>inside(b,x,z,margin))
+         ||blocked(near,x,z,tree?1.65:1.1))continue;
+      const access=near.some(b=>{
+        const side=b.ref?.int?.entrySide||b.int?.entrySide;
+        if(!side)return false;
+        const horizontal=side==='east'||side==='west';
+        const along=horizontal?x-b.x:z-b.z,lateral=horizontal?z-b.z:x-b.x;
+        const distance=along*(side==='west'||side==='south'?-1:1)-(horizontal?b.w:b.d)/2;
+        return distance>=0&&distance<4&&Math.abs(lateral)<(b.ref?.int?.dw||2)/2+margin;
+      });
+      if(access)continue;
+      if(tree){
+        const height=2.4+pick*1.3;
+        solid(group,trunk,bark,x,y+height/2-.04,z,1,height+.12,1);
+        solid(group,crown,foliage[0],x,y+height,z,1.16,1.07,1.13);
+        solid(group,crown,foliage[1],x+.3,y+height+.48,z-.12,.96,.84,.94);
+      }else if(i%4===2){
+        for(let j=-1;j<=1;j++){
+          const px=x+j*.36,pz=z+j*.21;
+          solid(group,crown,foliage[j+1],px,heightAt(px,pz)+.21,pz,.4,.37+pick*.18,.38);
+        }
+      }else if(pick<.32){
+        solid(group,crown,plastic,x,y+.22,z,.26,.27,.25);
+        solid(group,crown,plastic,x,y+.49,z,.095,.07,.09);
+        plane(group,'paper',x+.31,z+.18,.28,.34,1.2);
+      }else plane(group,'hibiscus',x,z,1.1,1.1,pick*Math.PI,true);
+    }
+  }
   function makeTile(key,tile){
     const group=new THREE.Group();
     const [ix,iz]=key.split(':').map(Number);
     const centerX=(tile.x0+tile.x1)/2,centerZ=(tile.z0+tile.z1)/2;
-    const nearbyBuildings=buildings.filter(b=>b.x+(Number(b.w)||4)/2+2>=tile.x0
-      &&b.x-(Number(b.w)||4)/2-2<=tile.x1
-      &&b.z+(Number(b.d)||4)/2+2>=tile.z0
-      &&b.z-(Number(b.d)||4)/2-2<=tile.z1);
+    const nearbyBuildings=buildings.filter(b=>b.x+(Number(b.w)||4)/2+4>=tile.x0
+      &&b.x-(Number(b.w)||4)/2-4<=tile.x1
+      &&b.z+(Number(b.d)||4)/2+4>=tile.z0
+      &&b.z-(Number(b.d)||4)/2-4<=tile.z1);
     // Fixed counts keep the scene predictable and avoid dense prop clusters.
     for(let i=0;i<13;i++){
       const x=tile.x0+2+hash(ix,iz,i*2)*(tile.x1-tile.x0-4);
@@ -177,7 +221,7 @@ export function createAmbientDetails(THREE,world,heightAt,buildings=[]){
       const road=onRoad(x,z),walk=onWalk(x,z);
       const pick=hash(ix,iz,i+61);
       if(i<3){
-        if(road||walk)continue;
+        if(road||walk||blocked(nearbyBuildings,x,z,2.3))continue;
         const tree=pick<.44;
         const size=tree?3.4+pick*2:1.05+pick;
         const mesh=plane(group,tree?'tree':'bush',x,z,size,size,hash(ix,iz,i+90)*Math.PI,true);
@@ -212,35 +256,28 @@ export function createAmbientDetails(THREE,world,heightAt,buildings=[]){
         moving.add(mesh);
       }
     }
-    // Street banners are sparse and sit near walkways, away from building walls.
-    if(hash(ix,iz,201)<.18){
-      const walk=world.sidewalks.find(b=>inside(tile,(b.x0+b.x1)/2,(b.z0+b.z1)/2)&&
-        Math.hypot(b.x1-b.x0,b.z1-b.z0)>5);
-      if(walk){
-        const x=Math.max(tile.x0+2,Math.min(tile.x1-2,(walk.x0+walk.x1)/2));
-        const z=Math.max(tile.z0+2,Math.min(tile.z1-2,(walk.z0+walk.z1)/2));
-        if(inWorld(x,z)&&!blocked(nearbyBuildings,x,z,1.5)){
-          const banner=plane(group,'banner',x,z,3.2,1.35,
-            walk.x1-walk.x0>walk.z1-walk.z0?0:Math.PI/2,true);
-          banner.position.y=heightAt(x,z)+3.1;
-        }
-      }
-    }
+    streetDetails(group,tile,nearbyBuildings,ix,iz);
     group.userData.cullBounds={x:centerX,y:heightAt(centerX,centerZ)+2,z:centerZ,radius:27};
     batchStaticMeshes(group);
     root.add(group);tiles.set(key,group);
   }
+  const pending=[];
   return{
     root,tiles,
-    sync(near){
+    sync(near,defer=false){
+      pending.length=0;
       const wanted=new Set();
-      for(const {key,bounds:tile} of near){wanted.add(key);if(!tiles.has(key))makeTile(key,tile)}
+      for(const {key,bounds:tile} of near){wanted.add(key);if(!tiles.has(key)){if(defer)pending.push({key,tile});else makeTile(key,tile)}}
       for(const [key,group] of tiles)if(!wanted.has(key)){
-        group.traverse(o=>{if(o.userData.phase!==undefined)moving.delete(o)});
+        group.traverse(o=>{if(o.userData.phase!==undefined)moving.delete(o);if(o.isInstancedMesh)o.dispose()});
         root.remove(group);tiles.delete(key);
       }
     },
     update(time){
+      if(pending.length){
+        const {key,tile}=pending.shift();
+        makeTile(key,tile);
+      }
       for(const mesh of moving){
         const t=time*.001+mesh.userData.phase;
         if(mesh.userData.flutter){
@@ -256,6 +293,8 @@ export function createAmbientDetails(THREE,world,heightAt,buildings=[]){
       }
     },
     dispose(){for(const m of Object.values(materials)){m.map.dispose();m.dispose()}
+      root.traverse(o=>{if(o.isInstancedMesh)o.dispose()});
+      for(const resource of [trunk,crown,bark,plastic,...foliage])resource.dispose();
       flat.dispose();upright.dispose();tiles.clear();moving.clear();root.clear()}
   };
 }

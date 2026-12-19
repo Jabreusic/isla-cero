@@ -1,3 +1,4 @@
+import {surfaceColor} from './60-pilot-materials.mjs';
 import * as THREE from '../vendor/three/package/build/three.module.js';
 import {interiorWallSections,interiorObjectPose,interiorObjectPlacement,interiorObjectVerticalLayout} from './60-pilot-3d-interior.mjs?v=9';
 import {floorSurface} from './72-interior-surfaces.mjs';
@@ -31,6 +32,8 @@ export function createInteriorView(editor){
     return shapes.get(key);
   }
   function material(color,opacity=1){
+    const surface=surfaceColor(color);
+    color=surface.color;opacity*=surface.opacity;
     const key=color+':'+opacity;
     if(!materials.has(key))materials.set(key,new THREE.MeshLambertMaterial({
       color,opacity,transparent:opacity<1,depthWrite:opacity===1

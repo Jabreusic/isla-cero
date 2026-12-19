@@ -921,7 +921,7 @@ else if(!modelDrawn){
   else if(it.k==='generator'||it.k==='compressor'||it.k==='boiler'||it.k==='solar_panel'||it.k==='forklift'){const zf=it.z+it.d/2+.02;quad(PJ(it.x-it.w*.32,.25,zf),PJ(it.x+it.w*.32,.25,zf),PJ(it.x+it.w*.32,it.h-.2,zf),PJ(it.x-it.w*.32,it.h-.2,zf),'#1e293b')}
   else if(it.k==='wardrobe'||it.k==='shelf'||it.k==='rack'||it.k==='chair'||it.k==='files'||it.k==='plant'||it.k==='machine'||it.k==='box'||it.k==='bench'){const zf=it.z+it.d/2+.02;quad(PJ(it.x-it.w*.42,.22,zf),PJ(it.x+it.w*.42,.22,zf),PJ(it.x+it.w*.42,it.h-.12,zf),PJ(it.x-it.w*.42,it.h-.12,zf),sh(it.c,1.12));if(it.k==='plant'){const tp=PJ(it.x,it.h,zf);if(tp){ctx.fillStyle='#22c55e';ctx.beginPath();ctx.arc(tp[0],tp[1],Math.max(3,s*.14),0,7);ctx.fill()}}else if(it.k==='rack'||it.k==='shelf'||it.k==='files'){for(let yy=.35;yy<it.h-.15;yy+=.38){const l=PJ(it.x-it.w*.38,yy,zf),r=PJ(it.x+it.w*.38,yy,zf);if(l&&r){ctx.beginPath();ctx.moveTo(l[0],l[1]);ctx.lineTo(r[0],r[1]);ctx.stroke()}}}}
 }
-if(typeof SURFACE_SYS!=='undefined'&&['mesa_negocio','mesa_hogar','counter','desk','table','grille'].includes(it.k))SURFACE_SYS.drawMounted(it,box3,quad,PJ,ctx,s,sh,tm,BLK);
+if(typeof SURFACE_SYS!=='undefined'&&SURFACE_SYS.supports(it))SURFACE_SYS.drawMounted(it,box3,quad,PJ,ctx,s,sh,tm,BLK);
 if(tgt===it){const mk=PJ(it.x,it.h+.65+Math.sin(tm*6)*.08,it.z);if(mk){ctx.fillStyle='#ffb703';ctx.beginPath();ctx.moveTo(mk[0],mk[1]+.2*s);ctx.lineTo(mk[0]-.2*s,mk[1]-.15*s);ctx.lineTo(mk[0]+.2*s,mk[1]-.15*s);ctx.closePath();ctx.fill();ctx.stroke()}}
 ctx.restore()}
 function applyDeepConversationCamera(cx,cz0){
@@ -1060,6 +1060,7 @@ for(const w of fl.walls)L.push([w[3],()=>drawFloorDivider(w)]);
 if(fl.id==='comisaria_p2'&&S.jail>0){L.push([1.75,()=>{ctx.save();ctx.strokeStyle='#0f172a';ctx.lineWidth=2.5;for(let bx=-8.6;bx<=0;bx+=.65){const b0=PJ(bx,0,1.7),b1=PJ(bx,3.05,1.7);if(b0&&b1){ctx.beginPath();ctx.moveTo(b0[0],b0[1]);ctx.lineTo(b1[0],b1[1]);ctx.stroke()}}const h0=PJ(-8.8,2.95,1.7),h1=PJ(.1,2.95,1.7);if(h0&&h1){ctx.lineWidth=3.5;ctx.beginPath();ctx.moveTo(h0[0],h0[1]);ctx.lineTo(h1[0],h1[1]);ctx.stroke()}ctx.restore()}])}
 for(const it of fl.st.concat(typeof HOME!=='undefined'?HOME.floorObjects(fl.id):[])){if(CZ0-(it.z-it.d/2)<=.6)continue;L.push([it.z+it.d/2,()=>furn(it)])}
 for(const n of fl.npcs)L.push([n.z,()=>{const a=P(n.x,n.z);if(a){const sc=a[2]*.82,talking=isTalkingToPlayer(n),nAnim=typeof resolveEntityAnim==='function'?resolveEntityAnim(n,{mv:0,talking}):(n.at>tm?n.aa:undefined);sprite(n.c,a[0],a[1],sc,n.k,0,n.fx||1,0,talking,nAnim,false,'f',false,undefined,{actor:n,spatial:{buildingId:inBld&&inBld.id||null,floorId:upFloor&&(upFloor.id||upFloor.floorId)||null}});if(a[2]>10){ctx.font=`700 ${Math.max(8,sc*.45)}px system-ui`;ctx.textAlign='center';ctx.fillStyle='#fff';ctx.strokeStyle=OL;ctx.lineWidth=3;ctx.strokeText(n.n,a[0],a[1]-sc*2.5);ctx.fillText(n.n,a[0],a[1]-sc*2.5)}}}]);
+if(typeof WORLD_ITEMS!=='undefined')WORLD_ITEMS.draw(L,P);
 if(typeof ANIMALIA!=='undefined')ANIMALIA.drawFloorExtras(L,P,fl.id);
 if(typeof MP_LOCAL!=='undefined')MP_LOCAL.drawFloorPlayers(L,P,fl.id);
 const bedSlp=pl.bedSleep&&pl.bedSleep.until>tm?pl.bedSleep:null;
@@ -1658,6 +1659,7 @@ for(const v of TR)if(v.sht>tm&&vis(v.x,v.z)&&cz0-v.z<_trfD&&!blocked(v.x,v.z)){c
 for(let pri=0;pri<PR.length;pri++){if(_pDraw.crowd==='minima'&&(pri&1))continue;const q=PR[pri];if(vis(q.x,q.z)&&cz0-q.z<_propD&&!blocked(q.x,q.z))L.push([q.z,()=>{const model=window.ISLA_MODEL_DATA&&window.ISLA_MODEL_DATA.models&&window.ISLA_MODEL_DATA.models[`prop:${q.t}`];if(model&&typeof window.ISLA_MODEL_RENDER==='function'&&window.ISLA_MODEL_RENDER(`prop:${q.t}`,{x:q.x,z:q.z},model.bounds,{ax:'z',dir:1}))return;const a=P(q.x,q.z);if(a&&a[2]>3&&a[0]>-50&&a[0]<SW+50)prop(q.t,a[0],a[1],a[2],q.r)}]);}
 for(const it of ST)if(it.outdoor&&vis(it.x,it.z)&&!blocked(it.x,it.z))L.push([it.z+it.d/2,()=>furn(it)]);
 if(typeof CARIB!=='undefined')CARIB.drawWorldExtras(L,P,vis,blocked);
+if(typeof WORLD_ITEMS!=='undefined')WORLD_ITEMS.draw(L,P);
 if(typeof ANIMALIA!=='undefined')ANIMALIA.drawWorldExtras(L,P,vis,blocked);
 if(typeof FAMILY_WORLD!=='undefined')FAMILY_WORLD.drawWorldExtras(L,P,vis,blocked);
 if(typeof MP_LOCAL!=='undefined')MP_LOCAL.drawWorldPlayers(L,P,vis,blocked);

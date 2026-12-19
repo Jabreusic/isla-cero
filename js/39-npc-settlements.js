@@ -111,6 +111,7 @@ const NPC_SETTLEMENTS={
       reorientBuildingEntry(building,building.int.entrySide||'north');
     }
     if(!building.int.id)building.int.id=stableId;
+    if(typeof applyCentralFacade==='function')applyCentralFacade(building.int);
     if(!Array.isArray(building.int.st))building.int.st=[];
     building.int.homeFloorId=floorId;
     const hasDoor=building.int.st.some(s=>s&&s.homeFloorId===floorId);

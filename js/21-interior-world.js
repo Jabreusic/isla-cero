@@ -847,7 +847,11 @@ const INTERIOR={
       }
       if(primaryCounter&&customerKinds.has(it.k)&&!counters.includes(it)){
         const behindCounterLine=it.z<(primaryCounter.z-(primaryCounter.d||0.9)/2-0.45);
-        const blocksFrontDoor=(it.z+id>z1-0.85)&&Math.abs(it.x-b.x)<dw/2+0.55;
+        const side=b.int.entrySide||'north';
+        const across=side==='east'||side==='west'?Math.abs(it.z-b.z)-id:Math.abs(it.x-b.x)-iw;
+        const depth=side==='east'?x1-it.x-iw:side==='west'?it.x-iw-x0:
+          side==='south'?it.z-id-z0:z1-it.z-id;
+        const blocksFrontDoor=depth<.85&&across<dw/2;
         if(behindCounterLine){
           violations.push({rule:'CUSTOMER_AREA_PROXIMITY',item:it.n,detail:'Encerrado detrás de la línea del mostrador, inaccesible para clientes'});
         }

@@ -1,6 +1,31 @@
 import * as THREE from '../vendor/three/package/build/three.module.js';
 
-const signs=new Map();
+const signs=new Map(),posters=new Map();
+function posterMaterial(kind){
+  if(!posters.has(kind)){
+    const [title,subtitle,color,paper]={
+      cinema:['CINE','ESTRENO','#8e2530','#ffd578'],
+      night:['BACHATA','EN VIVO','#45255d','#ffadbc'],
+      campus:['TALLER','INSCRÍBETE','#134b68','#8ce3cd'],
+      market:['OFERTA','HOY','#aa3527','#ffe9a3']
+    }[kind];
+    const canvas=document.createElement('canvas');
+    canvas.width=192;canvas.height=288;
+    const ctx=canvas.getContext('2d');
+    ctx.fillStyle=paper;ctx.fillRect(0,0,192,288);
+    ctx.fillStyle=color;ctx.fillRect(8,8,176,272);
+    ctx.fillStyle=paper;ctx.font='900 34px Arial';ctx.textAlign='center';
+    ctx.fillText(title,96,55,160);
+    ctx.beginPath();ctx.arc(96,136,60,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle=color;
+    for(let i=0;i<7;i++)ctx.fillRect(33,135+i*9,126,2+i);
+    ctx.fillStyle=paper;ctx.font='bold 23px Arial';ctx.fillText(subtitle,96,237,160);
+    for(let i=0;i<8;i++)ctx.fillRect(17+i*20,257,15,30);
+    const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;
+    posters.set(kind,new THREE.MeshLambertMaterial({map}));
+  }
+  return posters.get(kind);
+}
 const panel=new THREE.PlaneGeometry(1,1);
 function signMaterial(label,background){
   const key=label+'|'+background;
@@ -36,7 +61,7 @@ export function addNativeFacade(shell,width,depth,height,door,style,open,box){
     if(span>1.15){
       const w=span*.68,h=home?1.05:workshop?.7:1.24;
       const y=workshop?1.69:1.43;
-      face(x,y,.055,w+.14,h+.14,.105,frame);
+      face(x,y,.05,w+.14,h+.14,.12,frame);
       face(x,y,.12,w,h,.05,home?'#385566':'#315367');
       face(x,y-h/2-.08,.17,w+.26,.095,.34,frame);
       if(home||!kind){
@@ -49,7 +74,7 @@ export function addNativeFacade(shell,width,depth,height,door,style,open,box){
         if(market)for(let row=0;row<2;row++){
           const shelf=y-.51+row*.35;
           face(x,shelf,.18,w,.04,.14,trim);
-          for(let k=0;k<5;k++)face(x+(k-2)*w*.17,shelf+.12,.17,
+          for(let k=0;k<5;k++)face(x+(k-2)*w*.17,shelf+.095+.02*((row+k)%3),.19,
             w*.12,.15+.04*((row+k)%3),.09,['#f8b955','#e15b48','#a8d8bd'][(k+row)%3]);
         }
       }
@@ -96,9 +121,53 @@ export function addNativeFacade(shell,width,depth,height,door,style,open,box){
     face((door+span)/2,1.55,.2,.68,.19,.055,'#6ee7ae');
     face((door+span)/2,1.55,.205,.19,.68,.055,'#6ee7ae');
   }
+  if(kind==='barber')for(const y of [.94,2.09])face(door/2+.19,y,.155,.22,.12,.38,trim);
   if(kind==='barber')for(let i=0;i<10;i++)
     face(door/2+.19,1.03+i*.108,.25,.17,.108,.17,['#d74743','#ffffff','#274368','#ffffff'][i%4]);
-  if(height>3.65){
+  if(style.central){
+    const office=kind==='office';
+    const rows=Math.max(1,Math.round((height-3.5)/2.75)),rise=(height-3.5)/rows;
+    const cols=Math.max(2,Math.round(width/(office?1.55:2.35)));
+    const step=(width-.8)/cols;
+    for(let row=0;row<rows;row++){
+      const y=3.42+rise*(row+.5),h=rise*(office?.8:.58);
+      face(0,y-rise/2,.085,width+.12,.12,.22,frame);
+      for(let i=0;i<cols;i++){
+        const x=step*(i-(cols-1)/2),w=step*(office?.92:.68);
+        face(x,y,.05,w+.11,h+.12,.125,trim);
+        face(x,y,.11,w,h,.065,(row+i)%3?'#345468':'#537a84');
+        face(x,y,.155,.055,h,.075,frame);
+        if(kind==='residence'){
+          face(x,y-h/2,.29,w+.28,.11,.65,frame);
+          face(x,y-h/2+.32,.57,w+.28,.58,.08,trim);
+        }
+      }
+      for(const sign of [-1,1]){
+        const count=Math.max(2,Math.floor(depth/2.2));
+        for(let i=0;i<count;i++){
+          const z=(i-(count-1)/2)*depth/count;
+          const side=sign<0?'west':'east';
+          box(shell,sign*(width/2+.045),y,z,.12,h+.14,1.5,frame).userData.exteriorFacadeSide=side;
+          box(shell,sign*(width/2+.11),y,z,.065,h,1.35,'#3c5663').userData.exteriorFacadeSide=side;
+        }
+      }
+    }
+    if(kind==='civic')for(const sign of [-1,1]){
+      const x=sign*(width/2-.21);
+      face(x,1.17,.17,.32,2.34,.39,frame);
+      face(x,.16,.18,.42,.32,.44,trim);
+    }
+    if(kind==='cinema'||kind==='night')for(let i=-6;i<=6;i++)
+      face(i*(width-.65)/13,2.36,.85,.11,.1,.08,kind==='cinema'?'#fff0a6':'#ff8bdb');
+    const art=['cinema','night','campus','market'].includes(kind)?kind:'campus';
+    const poster=new THREE.Mesh(panel,posterMaterial(art));
+    poster.rotation.y=Math.PI/2;
+    poster.position.set(width/2+.008,1.49,depth*.23);
+    poster.scale.set(.84,1.26,1);
+    poster.userData.exteriorFacadeSide='east';
+    shell.add(poster);
+  }
+  if(height>3.65&&!style.central){
     const count=Math.max(2,Math.floor(width/1.2));
     for(let i=0;i<count;i++)
       face((i-(count-1)/2)*width/(count+1),height-.28,.04,.56,.14,.1,trim);

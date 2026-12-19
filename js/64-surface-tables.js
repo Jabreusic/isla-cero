@@ -80,7 +80,7 @@ var TABLETOP_OBJECTS = {
     desc: 'Prepara batidas y jugos naturales (+22 sed).'
   },
   laptop_mesa: {
-    id: 'laptop_mesa', n: 'Portátil CeroBook', icon: '💻', scope: 'hogar',
+    id: 'laptop_mesa', n: 'Portátil CeroBook', icon: '💻', scope: 'ambos',
     w: 0.42, d: 0.30, h: 0.24, c: '#334155', accent: '#38bdf8', price: 165, powerW: 65,
     desc: 'Estación portátil para trabajo remoto y cursos online.'
   },
@@ -128,9 +128,60 @@ var SURFACE_SYS = {
     return S.surfaces;
   },
 
+  revision: 0,
+  supports(it) {
+    return it && (['mesa_negocio','mesa_hogar','counter','desk','table','grille','encimera','kitchenCounter','nightstand'].includes(it.k)
+      || (it.k==='bench' && /mesa/i.test(it.n)));
+  },
+  ensureSurface(it, floorId) {
+    if (!this.supports(it) || it._surfaceBound) return;
+    this.bindSurface(it, this.variantOf(it), [], floorId);
+    const peers=it.b?.int?.st;
+    if(peers&&!it.surfaceId&&!it.placedUid&&!it.decorUid){
+      const index=peers.filter(o=>o.n===it.n&&this.supports(o)).indexOf(it);
+      if(index>0)it.surfaceId=this.surfaceId(it)+':'+index;
+    }
+  },
+  portable(id) {
+    const item=ITEMS[id];
+    if (!item || ['papeles','pasamontanas','tanque_gas','botellon_agua'].includes(id) || item.weap || item.w>3) return '';
+    if (id==='laptop') return 'laptop_mesa';
+    const key='inv_'+id;
+    this.CATALOG[key] ||= {id:key,n:item.n,scope:'ambos',inventory:true,icon:'📦',desc:'Retira el objeto para usarlo.',
+      w:.27,d:.21,h:item.drink ? .32 : .16,c:'#ca8a49',accent:'#fef3c7',price:0};
+    return key;
+  },
+  placeInventory(it,id) {
+    const index=S.inv.indexOf(id),key=this.portable(id);
+    if (index<0 || !key) return {ok:false,reason:'Objeto no disponible.'};
+    const result=this.mount(it,key,undefined,{free:true,silent:true});
+    if (result.ok) {
+      result.entry.inventoryId=id;
+      result.entry.fresh=S.foodFresh?.[id];
+      S.inv.splice(index,1);
+      save();
+    }
+    return result;
+  },
+  nearby() {
+    const list=upFloor ? upFloor.st.concat(HOME.floorObjects(upFloor.id)) : inBld?.int?.st||[];
+    return list.filter(it=>this.supports(it)&&Math.hypot(
+      Math.max(0,Math.abs(pl.x-it.x)-it.w/2),Math.max(0,Math.abs(pl.z-it.z)-it.d/2))<=1.35);
+  },
+  choose(id) {
+    show({n:'Colocar '+ITEMS[id].n,o:()=>this.nearby().map(it=>{
+      this.ensureSurface(it,upFloor?.id||inBld?.int?.id);
+      return [it.n+' · '+this.getMounted(it).length+'/'+this.slotCount(it),()=>{
+        const result=this.placeInventory(it,id);
+        if(!result.ok)return result.reason;
+        this.openSurfaceDlg(it,result.msg);return '';
+      }];
+    })},'Elige una superficie cercana.');
+  },
   surfaceId(it) {
     if (!it) return '';
     if (it.surfaceId) return it.surfaceId;
+    if (it.decorUid || it.placedUid || it.uid) return 'placed:'+(it.decorUid||it.placedUid||it.uid);
     const prefix = it.b && it.b.int && it.b.int.id ? `bld_${it.b.int.id}` : (it._floorId || (typeof upFloor !== 'undefined' && upFloor ? `fl_${upFloor.id}` : 'world'));
     const clean = String(it.n || it.k || 'mesa').toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 28);
     return `${prefix}:${clean}`;
@@ -166,12 +217,14 @@ var SURFACE_SYS = {
     const id = this.surfaceId(it);
     if (!id) return [];
     const list = store[id];
-    return Array.isArray(list) ? list : [];
+    if (!Array.isArray(list)) return [];
+    for (const entry of list) if (entry.inventoryId && !this.CATALOG[entry.id]) this.portable(entry.inventoryId);
+    return list;
   },
 
   catalogForVariant(variant) {
     const v = variant === 'negocio' ? 'negocio' : 'hogar';
-    return Object.values(this.CATALOG).filter(obj => obj.scope === v || obj.scope === 'ambos');
+    return Object.values(this.CATALOG).filter(obj => !obj.inventory && (obj.scope === v || obj.scope === 'ambos'));
   },
 
   canMount(it, itemId, slotIndex) {
@@ -212,6 +265,8 @@ var SURFACE_SYS = {
     const sid = this.surfaceId(it);
     if (!Array.isArray(store[sid])) store[sid] = [];
     const entry = { id: obj.id, slot: check.slot, on: 1, placedDay: (typeof S !== 'undefined' && S.d) || 1 };
+    if (options.free) entry.free=true;
+    this.revision++;
     store[sid].push(entry);
     store[sid].sort((a, b) => a.slot - b.slot);
     if (!options.silent && typeof save === 'function') save();
@@ -224,9 +279,16 @@ var SURFACE_SYS = {
     const list = Array.isArray(store[sid]) ? store[sid] : [];
     const idx = list.findIndex(m => m.slot === slotIndex);
     if (idx < 0) return { ok: false, msg: 'No hay ningún objeto en esa ranura.' };
+    const {inventoryId,fresh}=list[idx];
+    if(inventoryId){
+      const prior=S.foodFresh?.[inventoryId],error=addItem(inventoryId);
+      if(error)return {ok:false,msg:error};
+      if(Number.isFinite(fresh))S.foodFresh[inventoryId]=Math.min(prior??100,fresh);
+    }
+    this.revision++;
     const [removed] = list.splice(idx, 1);
     const obj = this.CATALOG[removed.id];
-    const refund = obj ? Math.round(obj.price * 0.6) : 0;
+    const refund = obj && !removed.free ? Math.round(obj.price * 0.6) : 0;
     if (refund > 0 && typeof S !== 'undefined') S.m = (S.m || 0) + refund;
     if (typeof save === 'function') save();
     return { ok: true, removed, refund, msg: `Retiraste ${obj ? obj.n : removed.id}${refund ? ` (+$${refund} recuperados)` : ''}.` };
@@ -307,6 +369,7 @@ var SURFACE_SYS = {
         ...(Array.isArray(baseList) ? baseList : [])
       ];
     };
+    table._surfaceBound=1;
     return table;
   },
 
@@ -323,24 +386,32 @@ var SURFACE_SYS = {
       if (!obj) {
         return `<div class="store-entry"><div class="store-product" style="opacity:.75;cursor:default"><span class="store-icon">⬜</span><span class="store-copy"><strong>Ranura ${slot + 1} · Libre</strong><small>Elige un objeto del catálogo inferior para montarlo aquí.</small></span><span class="store-price">Libre</span></div></div>`;
       }
-      return `<div class="store-entry"><button type="button" class="store-product on" data-surface-use="${slot}"><span class="store-icon">${obj.icon}</span><span class="store-copy"><strong>Ranura ${slot + 1} · ${escFn(obj.n)}</strong><small>${escFn(obj.desc)}</small></span><span class="store-price">Usar</span></button><div class="store-inline-detail"><div class="store-actions"><button type="button" data-surface-remove="${slot}"><strong>🗑️ Retirar de la mesa</strong><span>+$${Math.round(obj.price * 0.6)}</span></button></div></div></div>`;
+      return `<div class="store-entry"><button type="button" class="store-product on" data-surface-use="${slot}"><span class="store-icon">${obj.icon}</span><span class="store-copy"><strong>Ranura ${slot + 1} · ${escFn(obj.n)}</strong><small>${escFn(obj.desc)}</small></span><span class="store-price">Usar</span></button><div class="store-inline-detail"><div class="store-actions"><button type="button" data-surface-remove="${slot}"><strong>🗑️ Retirar de la mesa</strong><span>${entry.inventoryId?'A la mochila':entry.free?'Retirar':'+$'+Math.round(obj.price * 0.6)}</span></button></div></div></div>`;
     }).join('');
 
+    const ownedCards=[...new Set(S.inv||[])].filter(id=>this.portable(id)).map(id=>
+      `<button type="button" class="store-product" data-surface-inventory="${escFn(id)}" ${mounted.length>=maxSlots?'disabled':''}><strong>${escFn(ITEMS[id].n)}</strong><span>Colocar</span></button>`).join('');
+    const fromBag=ownedCards?'<div class="id-section-title">De mi mochila</div><div class="store-list">'+ownedCards+'</div>':'';
     const catalogCards = catalog.map(obj => {
       const freeSlot = mounted.length < maxSlots;
       return `<div class="store-entry"><button type="button" class="store-product" data-surface-mount="${obj.id}" ${freeSlot ? '' : 'disabled'}><span class="store-icon">${obj.icon}</span><span class="store-copy"><strong>${escFn(obj.n)}</strong><small>${escFn(obj.desc)}${obj.powerW ? ` · ⚡${obj.powerW}W` : ''}</small></span><span class="store-price">$${obj.price}</span></button></div>`;
     }).join('');
 
-    const html = `<div class="storefront"><div class="store-hero"><small>MESA MONTABLE · VARIANTE ${variant === 'negocio' ? 'NEGOCIO / MOSTRADOR' : 'HOGAR'}</small><strong>${escFn(it.n)}</strong><span>Coloca y opera objetos físicos 3D directamente encima de esta superficie.</span><div class="store-balances"><b>💵 Efectivo: $${typeof S !== 'undefined' ? (S.m || 0) : 0}</b><b>🧱 Ocupadas: ${mounted.length}/${maxSlots}</b><b>🏷️ ${variant === 'negocio' ? 'Uso Comercial' : 'Uso Doméstico'}</b></div></div>${notice ? `<div class="store-notice" role="status">${escFn(notice)}</div>` : ''}<div class="id-section-title">Encima de la superficie</div><div class="store-list">${slotCards}</div><div class="id-section-title">Catálogo disponible (${variant === 'negocio' ? 'Negocio' : 'Hogar'})</div><div class="store-list">${catalogCards}</div></div>`;
+    const html = `<div class="storefront"><div class="store-hero"><small>MESA MONTABLE · VARIANTE ${variant === 'negocio' ? 'NEGOCIO / MOSTRADOR' : 'HOGAR'}</small><strong>${escFn(it.n)}</strong><span>Coloca y opera objetos físicos 3D directamente encima de esta superficie.</span><div class="store-balances"><b>💵 Efectivo: $${typeof S !== 'undefined' ? (S.m || 0) : 0}</b><b>🧱 Ocupadas: ${mounted.length}/${maxSlots}</b><b>🏷️ ${variant === 'negocio' ? 'Uso Comercial' : 'Uso Doméstico'}</b></div></div>${notice ? `<div class="store-notice" role="status">${escFn(notice)}</div>` : ''}<div class="id-section-title">Encima de la superficie</div><div class="store-list">${slotCards}</div>${fromBag}<div class="id-section-title">Catálogo disponible (${variant === 'negocio' ? 'Negocio' : 'Hogar'})</div><div class="store-list">${catalogCards}</div></div>`;
     show({ n: `🧱 ${it.n}`, modal: 1, o: () => [] }, `Gestiona los objetos montados sobre ${it.n}.`, html);
     if (typeof document === 'undefined') return;
     document.querySelectorAll('#dv [data-surface-use]').forEach(btn => btn.addEventListener('click', () => {
+      if(this.getMounted(it).some(m=>m.slot===Number(btn.dataset.surfaceUse)&&m.id==='laptop_mesa'))return CERO_DESKTOP.open();
       const res = this.useMounted(it, Number(btn.dataset.surfaceUse));
       this.openSurfaceDlg(it, res.msg);
     }));
     document.querySelectorAll('#dv [data-surface-remove]').forEach(btn => btn.addEventListener('click', () => {
       const res = this.unmount(it, Number(btn.dataset.surfaceRemove));
       this.openSurfaceDlg(it, res.msg);
+    }));
+    document.querySelectorAll('#dv [data-surface-inventory]').forEach(btn => btn.addEventListener('click', () => {
+      const result=this.placeInventory(it,btn.dataset.surfaceInventory);
+      this.openSurfaceDlg(it,result.ok?result.msg:result.reason);
     }));
     document.querySelectorAll('#dv [data-surface-mount]').forEach(btn => btn.addEventListener('click', () => {
       const res = this.mount(it, btn.dataset.surfaceMount);
@@ -364,8 +435,12 @@ var SURFACE_SYS = {
       const prevO = surface.o;
       const isBiz = surface.surfaceVariant === 'negocio';
       surface.o = () => {
-        const base = typeof prevO === 'function' ? prevO() : [];
+        const options = typeof prevO === 'function' ? prevO() : [];
+        const base=Array.isArray(options)?options.slice():[];
         const count = this.getMounted(surface).length;
+        if(this.getMounted(surface).some(m=>m.id==='laptop_mesa')||
+           (!isBiz&&surface.k==='desk'&&typeof activeHomeLocationId==='function'&&activeHomeLocationId()&&(S.inv?.includes('laptop')||S.appliances?.laptop||surface._floorId==='apto_ciudad')))
+          base.unshift(['💻 Abrir CeroBook',()=>{CERO_DESKTOP.open();return ''}]);
         const label = isBiz
           ? `🧱 Objetos sobre el mostrador (${count}/${this.slotCount(surface)})`
           : `🧱 Objetos sobre la mesa (${count}/${this.slotCount(surface)})`;
@@ -620,6 +695,8 @@ var SURFACE_SYS = {
     this.seedDefaultCounters();
     this.seedHomeTables();
     this.consolidateFloorClutter();
+    if(typeof B!=='undefined')for(const b of B)for(const it of b.int?.st||[])this.ensureSurface(it,b.int.id);
+    if(typeof FLOORS!=='undefined')for(const fl of Object.values(FLOORS))for(const it of fl.st||[])this.ensureSurface(it,fl.id);
   }
 };
 

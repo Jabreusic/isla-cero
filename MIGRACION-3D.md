@@ -11,7 +11,11 @@ walls: [[11.69, 8.62, 11.81, 10.35, 1.86, '#8ecad3']]
 
 La segunda tanda incorpora 11 comercios de Barrio Sur y 24 viviendas regionales de planta baja. En `js/60-pilot-facades.mjs`, el campo `kind` selecciona las piezas de fachada. Las variantes son `market` (toldo y exhibidores), `garage` (acceso ancho sin cristal), `pharmacy`, `barber`, `shop` y `home` (celosías y ventanas laterales). El campo opcional `label` imprime el nombre del local sobre el letrero. El ancho del acceso sigue viniendo de `int.dw`.
 
-La prueba `node --test tests/pilot-umbrella-facades.test.mjs` carga los edificios registrados en el mundo, comprueba el paso libre por cada fachada abierta y verifica que las piezas conserven su orientación al compilar las mallas. También comprueba la apertura del paraguas y la posición del mango sobre terreno elevado.
+La tercera tanda incorpora 14 edificios del Centro. `CENTRAL_FACADES` en `js/02-world.js` asigna su perfil según el identificador del interior. El Residencial Mirador recibe el suyo al crear el acceso en `js/39-npc-settlements.js`. Su vestíbulo y su planta superior comparten identificador. Para dibujar el vestíbulo, pasa el edificio a `interiorFloor(id, edificio)`. Para la planta superior usa `interiorFloor(id)`.
+
+Los ventanales superiores y los carteles pertenecen a la malla de cada fachada. Las ventanas nocturnas adicionales usan el tamaño y el centro de la pared que genera el modelo. Las estructuras sin paredes quedan excluidas. Para los cristales del catálogo, la vista de juego y el editor comparten la lectura de color y opacidad de `js/60-pilot-materials.mjs`.
+
+La prueba `node --test tests/pilot-umbrella-facades.test.mjs` carga los edificios registrados, verifica las fachadas abiertas y recorre las entradas en ambos sentidos. También comprueba los cristales, las ventanas nocturnas, la ubicación de la parada y el kiosco, los árboles del Centro y el paraguas del protagonista.
 
 Cada división usa `[xMin, zMin, xMax, zMax, altura, color]` en metros y coordenadas del mundo, igual que los muebles de planta baja. Al registrar el edificio, `bld` traslada las divisiones junto con los muebles si cambia la parcela. El editor, el piloto y la validación de decoración leen esas mismas divisiones. Deja huecos transitables entre sus extremos y mantén libre el acceso de la fachada. La fachada se orienta según la entrada y utiliza coordenadas locales.
 

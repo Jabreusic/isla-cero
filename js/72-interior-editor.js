@@ -46,7 +46,7 @@ const INTERIOR_EDITOR={
     return{id:b.int.id,n:b.n,w:b.w,d:b.d,h:b.h,cx:b.x,cz:b.z,
       fl:b.int.fl||'tile',wc:b.int.wc||'#fef3c7',dw:b.int.dw||1.8,entrySide:b.int.entrySide||'north',
       zones:b.int.editorZones,
-      walls:[],st:b.int.st||[],building:b};
+      walls:b.int.walls||[],st:b.int.st||[],building:b};
   },
   canCustomize(id){
     const regional=S.worldExp&&S.worldExp.homes;
@@ -189,7 +189,7 @@ const INTERIOR_EDITOR={
     this.keyHandler=e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();e.stopPropagation();this.close()}else if(!this.readOnly&&e.key.toLowerCase()==='r'){e.preventDefault();e.stopPropagation();this.rotate()}};
     document.addEventListener('keydown',this.keyHandler,true);this.resizeHandler=()=>this.draw();window.addEventListener('resize',this.resizeHandler);
     this.refresh();
-    import('./72-interior-three.mjs?v=1').then(({createInteriorView})=>{
+    import('./72-interior-three.mjs?v=2').then(({createInteriorView})=>{
       if(this.root!==root)return;
       this.view=createInteriorView(this);
       this.notice='';
@@ -326,7 +326,11 @@ if(typeof B!=='undefined'&&typeof S!=='undefined'){
   for(const b of B)INTERIOR_EDITOR.clearInitialEntrance(b);
   INTERIOR_EDITOR.applyGround();
   for(const b of B){if(!b.int||!b.int.id)continue;
+    const bath=b.int.id==='ducha'?b.int.st.map(o=>({x:o.x,z:o.z,w:o.w,d:o.d,rot:o.rot})):null;
     if(b.int.id!=='casa_barrio')INTERIOR_EDITOR.applyBuilding(b);
+    // Restore the public fixtures together if an older layout blocks the aisle.
+    if(bath&&b.int.st.some(o=>Math.abs(o.x-b.x)<o.w/2+.9&&o.z-o.d/2<b.z+.65))
+      b.int.st.forEach((o,i)=>Object.assign(o,bath[i]));
     b.int.st.forEach(o=>INTERIOR_EDITOR.syncCollision(o));
     if(typeof EXP_LIFE!=='undefined'&&EXP_LIFE.interiorNpcPosition&&typeof AM!=='undefined'){
       for(const actor of AM){

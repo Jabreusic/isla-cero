@@ -2152,6 +2152,10 @@ const BIZ_ECO={
                   :id==='kitchen'
                     ?[[lx,bz],[rx,bz],[lx,bz+.9]]
                     :[[rx,midZ],[lx,midZ],[building.x+ox,building.z+oz]];
+            if(building.int.id==='nuevo'){
+              const spot={display:[-2.45,1.36],safe:[-2.45,-1.56],storage:[2.32,-1.56]}[id];
+              if(spot)prefs.unshift([building.x+spot[0],building.z+spot[1]]);
+            }
             const placed=placeInRoom(target,w,d,prefs);
             if(!placed)continue;
             [fx,fz]=placed;

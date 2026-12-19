@@ -484,9 +484,9 @@ window.ISLA_PILOT_SOURCE={
     }
     return places;
   },
-  interiorFloor(id){
+  interiorFloor(id,groundBuilding=null){
     const ground=id==='casa_barrio_ground';
-    const authored=typeof FLOORS!=='undefined'&&FLOORS[id];
+    const authored=groundBuilding?.int?.id!==id&&typeof FLOORS!=='undefined'&&FLOORS[id];
     const building=!ground&&!authored
       ?B.find(b=>b.int&&b.int.id===id):null;
     const floor=building?{
@@ -508,6 +508,14 @@ window.ISLA_PILOT_SOURCE={
       dw:floor.dw||1.8,cx:building||ground?floor.cx:0,cz:building||ground?floor.cz:0,
       objects:placed.concat(extra,decor&&Array.isArray(decor.placed)
         ?decor.placed.filter(o=>ground||building?!o.inFloor:o.inFloor===id):[])};
+  },
+  mountedItems(object){
+    if(typeof SURFACE_SYS==='undefined'||!SURFACE_SYS.supports(object))return [];
+    return SURFACE_SYS.getMounted(object).flatMap(entry=>{
+      const obj=SURFACE_SYS.CATALOG[entry.id];
+      return obj?[{...obj,slot:entry.slot,slots:SURFACE_SYS.slotCount(object),
+        model:SURFACE_SYS.MODEL_MAP[entry.id]}]:[];
+    });
   },
   model(key){return window.ISLA_MODEL_DATA&&window.ISLA_MODEL_DATA.models&&window.ISLA_MODEL_DATA.models[key]},
   furnitureKey(object){return typeof resolveFurnitureModelKey==='function'?resolveFurnitureModelKey(object):object.k},
@@ -589,6 +597,8 @@ window.ISLA_PILOT_SOURCE={
         :NP.concat(PD,AM),
       worldTime:typeof tm==='number'?tm:0,
       animals:typeof ANIMALIA!=='undefined'&&typeof ANIMALIA.getAnimals==='function'?ANIMALIA.getAnimals():[],
+      groundItems:typeof WORLD_ITEMS!=='undefined'?WORLD_ITEMS.nearby():[],
+      surfaceRevision:typeof SURFACE_SYS!=='undefined'?SURFACE_SYS.revision:0,
       poops:typeof ANIMALIA!=='undefined'&&typeof ANIMALIA.getPoops==='function'?ANIMALIA.getPoops():[],
       vehicles
     };
