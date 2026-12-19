@@ -177,7 +177,10 @@ function openStorefront(source,section='compras',notice=''){
     const bs=ECO.biz&&ECO.biz(source.b.int.id);
     if(bs&&bs.recognized&&!S.mask){
       bs.alertMode=1;
-      return show({n:title,o:()=>[['Salir del local',()=>{closeDlg();return ''}]]},`🚨 ${sellerLabel} te reconoce del robo anterior y mantiene la mano en el botón de alarma: «¡Fuera de aquí ahora mismo o llamo a la policía!»`);
+      const ropts=[['🚪 Salir del local',()=>{closeDlg();return ''}]];
+      if(S.inv.includes('pasamontanas'))ropts.unshift(['🎭 Ponerte el pasamontañas',()=>{S.mask=1;return 'Te pones el pasamontañas. Rostro cubierto.'}]);
+      ropts.push(['🕊️ Pedir disculpas a '+sellerLabel+' ($25)',()=>{if(S.m<25)return 'Necesitas $25.';S.m-=25;bs.recognized=0;bs.alertMode=0;addR(sellerLabel,24);return sellerLabel+' acepta tus disculpas. Ya puedes volver a comprar aquí.'}]);
+      return show({n:title,o:()=>ropts},`🚨 ${sellerLabel} te reconoce del robo anterior y mantiene la mano en el botón de alarma: «¡Fuera de aquí ahora mismo o llamo a la policía!»`);
     }
     if(ECO.onVisitShop){const greeting=ECO.onVisitShop(source.b.int.id,sellerLabel);if(greeting)notice=notice?`${notice} ${greeting}`:greeting}
   }
