@@ -141,10 +141,23 @@ var OBJ3D={
       return true;
     }
     const isHome=['cuarto_p2','casa_barrio','apto_ciudad','lomas_home','ensanche_apto','casa_bano'].includes(inst.locId);
-    if(isHome&&S.util&&S.util.tinaco&&inf.water.homeTank.level>=liters*0.25){
-      inf.water.homeTank.level=Math.max(0,+(inf.water.homeTank.level-liters*0.25).toFixed(2));
-      inst.waterUsed=(inst.waterUsed||0)+liters;
-      return true;
+    if(isHome&&S.util&&S.util.tinaco){
+      const ws=S.water&&S.water.storage;
+      if(ws&&ws.tinaco&&ws.tinacoLevel>=liters*0.25){
+        ws.tinacoLevel=Math.max(0,+(ws.tinacoLevel-liters*0.25).toFixed(2));
+        inst.waterUsed=(inst.waterUsed||0)+liters;
+        return true;
+      }
+      if(ws&&ws.cisterna&&ws.cisternaLevel>=liters*0.25){
+        ws.cisternaLevel=Math.max(0,+(ws.cisternaLevel-liters*0.25).toFixed(2));
+        inst.waterUsed=(inst.waterUsed||0)+liters;
+        return true;
+      }
+      if(inf.water.homeTank.level>=liters*0.25){
+        inf.water.homeTank.level=Math.max(0,+(inf.water.homeTank.level-liters*0.25).toFixed(2));
+        inst.waterUsed=(inst.waterUsed||0)+liters;
+        return true;
+      }
     }
     return false;
   },

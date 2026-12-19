@@ -386,8 +386,28 @@ function buildUBoxes(){for(const b of B){if(b.bg)continue;const id=b.int?b.int.i
     physicalState:persisted&&persisted.physicalState==='disconnected'?'disconnected':'connected',
     infrastructure:persisted&&persisted.mode==='underground'||b.sty==='ciudad'?'underground':'aerial'})}}
 function hasPower(bId,dist){const ub=UBOX.find(u=>u.bId===bId);if(ub&&ub.cutUntil>tm)return false;if(bId==='mybiz'&&S.biz?.type&&S.biz.inverter)return true;const bizRec=S.bizEco&&S.bizEco.businesses?Object.values(S.bizEco.businesses).find(b=>b&&(b.bId===bId||b.id===bId)):null;if(bizRec&&((bizRec.equipment&&bizRec.equipment.inversor_biz)||(Array.isArray(bizRec.expansions)&&bizRec.expansions.includes('respaldo_inversor'))))return true;if(typeof INFRA!=='undefined'&&INFRA._inited){const st=INFRA.getBuildingPowerState(bId,dist||'barrio');if(!st.hasPower)return false;if(st.mode==='generador'||st.mode==='bateria')return true}const u=BIZ_UTIL[bId];if(u&&u.gen)return true;if(BLK)return false;const sec=ub?ub.sec:sectorOfBld(bId);if(!sectorPower(sec))return false;if(S.grid.eliteCut&&!S.grid.fairMode&&dist==='barrio')return false;return !(u&&u.luz==='none')}
-function hasWater(dist,isHome){if(isHome&&S.utilityDebt?.suspended)return !!S.util.tinaco;if(typeof INFRA!=='undefined'&&INFRA._inited){const ws=INFRA.getBuildingWaterState(dist||'barrio',isHome);if(!ws.hasWater)return false}if(isHome){const fid=upFloor&&upFloor.id;if(fid==='apto_ciudad')return true;if(S.util.agua==='none')return false;if(S.util.tinaco)return true;if(S.grid.watCut&&!S.grid.fairMode&&(dist==='barrio'||dist==='puerto'))return false;return true}
-  return !(S.grid.watCut&&!S.grid.fairMode&&(dist==='barrio'||dist==='puerto'))}
+function hasWater(dist,isHome){
+  if(isHome&&S.utilityDebt?.suspended){
+    if(S.water&&S.water.storage&&((S.water.storage.tinaco&&S.water.storage.tinacoLevel>0)||(S.water.storage.cisterna&&S.water.storage.cisternaLevel>0)))return true;
+    return !!S.util.tinaco;
+  }
+  if(typeof INFRA!=='undefined'&&INFRA._inited){
+    const ws=INFRA.getBuildingWaterState(dist||'barrio',isHome);
+    if(!ws.hasWater){
+      if(isHome&&S.water&&S.water.storage&&((S.water.storage.tinaco&&S.water.storage.tinacoLevel>0)||(S.water.storage.cisterna&&S.water.storage.cisternaLevel>0)))return true;
+      return false;
+    }
+  }
+  if(isHome){
+    const fid=upFloor&&upFloor.id;
+    if(fid==='apto_ciudad')return true;
+    if(S.util.agua==='none')return false;
+    if(S.util.tinaco)return true;
+    if(S.grid.watCut&&!S.grid.fairMode&&(dist==='barrio'||dist==='puerto'))return false;
+    return true
+  }
+  return !(S.grid.watCut&&!S.grid.fairMode&&(dist==='barrio'||dist==='puerto'))
+}
 function homePower(flId){if(typeof NEIGHBOR_UTILS!=='undefined'&&NEIGHBOR_UTILS.homePower())return true;if(S.utilityDebt?.suspended)return !!S.util.inv;if(flId==='apto_ciudad')return true;if(S.util.luz==='none')return false;if(S.util.inv)return true;if(typeof INFRA!=='undefined'&&INFRA._inited){const d=flId==='lomas_home'?'lomas_oeste':flId==='ensanche_apto'?'ensanche_sur':'barrio';if(!INFRA.getBuildingPowerState(flId||'cuarto',d).hasPower)return false}const sec=sectorOfBld(flId||'cuarto_p2');if(!sectorPower(sec))return false;return !BLK&&!(S.grid.eliteCut&&!S.grid.fairMode)}
 function homeNet(flId){if(typeof NEIGHBOR_UTILS!=='undefined'&&NEIGHBOR_UTILS.homeNet())return true;if(S.utilityDebt?.suspended)return false;if(typeof INFRA!=='undefined'&&INFRA._inited){const d=flId==='apto_ciudad'?'ciudad':flId==='lomas_home'?'lomas_oeste':flId==='ensanche_apto'?'ensanche_sur':'barrio';if(INFRA.getDistrictNetState(d).status==='caido')return false}if(flId==='apto_ciudad')return !S.grid.netCut||true;return S.util.net!=='none'&&(!S.grid.netCut||!!S.util.fibra)}
 function hasElecTool(){return S.inv.includes('alicate')||S.inv.includes('destornillador')||!!S.edu.courses.elec}

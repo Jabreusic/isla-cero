@@ -407,8 +407,10 @@ var INFRA={
     }
     const r=inf.water.reservoirs[d]||inf.water.reservoirs.barrio;
     if(r.pressure>=20&&!r.contaminated)return {hasWater:true,pressure:r.pressure,quality:r.quality,source:'red',reason:'Red CEROAGUA'};
-    if(isHome&&S.util&&S.util.tinaco&&inf.water.homeTank.level>2){
-      return {hasWater:true,pressure:45,quality:88,source:'cisterna',reason:`Cisterna propia (${Math.round(inf.water.homeTank.level)}%)`};
+    if(isHome&&S.util&&S.util.tinaco&&(inf.water.homeTank.level>2||(S.water&&S.water.storage&&S.water.storage.tinaco&&S.water.storage.tinacoLevel>0)||(S.water&&S.water.storage.cisterna&&S.water.storage.cisternaLevel>0))){
+      const src=(S.water&&S.water.storage&&S.water.storage.tinaco&&S.water.storage.tinacoLevel>0)?'tinaco':(S.water&&S.water.storage.cisterna&&S.water.storage.cisternaLevel>0)?'cisterna':'hogar';
+      const lvl=src==='tinaco'?S.water.storage.tinacoLevel:(src==='cisterna'?S.water.storage.cisternaLevel:inf.water.homeTank.level);
+      return {hasWater:true,pressure:45,quality:88,source:src,reason:`Reserva propia · ${src} (${Math.round(lvl)}%)`};
     }
     return {hasWater:false,pressure:r.pressure,quality:r.quality,source:'sin_agua',reason:r.contaminated?'Agua contaminada en sector':!inf.water.plant.powered?'Bombas CEROAGUA sin electricidad':'Baja presión / depósito vacío'};
   },
