@@ -96,7 +96,7 @@
       model._solidLen = model.parts.length;
     }
     const solidBase = model._solidBase;
-    const yShift = restOffset * (1 - lift);
+    const yShift = restOffset * (1 - lift) - (orient.bob || 0);
     const isBuriedInSolid = (localVerts, ownerIdx) => {
       const m = .004;
       const a = localVerts[0], b = localVerts[1], c = localVerts[2], d = localVerts[3];
@@ -137,7 +137,7 @@
       const hy = part.size.y * partScaleY / 2;
       const hz = part.size.z * scale.z / 2;
       const px = part.position.x * scale.x;
-      const py = part.position.y * partScaleY - restOffset * (1 - lift);
+      const py = part.position.y * partScaleY - yShift;
       const pz = part.position.z * scale.z;
       const localFaces = [];
       if (part.shape === 'cylinder') {

@@ -721,3 +721,58 @@ test('contratos, ledgers y ciclos sobreviven una serialización real del estado'
   assert.equal(restored.bizEco.businesses.wb_rosa.cycleLedger.length,1);
   assert.equal(restored.bizEco.businesses.wb_rosa.preventiveLog[0].action,'modificar_precio');
 });
+
+test('el depósito instalado conserva su capacidad y abastece la limpieza durante un corte',()=>{
+  const {S,context,eco}=setup();
+  const biz=eco.createBusinessRecord('local','colmado','Local','Jugador','barrio',true);
+  S.bizEco.businesses.local=biz;
+  const before=S.m;
+  assert.match(eco.installEquipment('local','deposito_agua'),/Instalaste/);
+  assert.equal(biz.waterStock,48);
+  assert.equal(S.m,before-120);
+  eco.installEquipment('local','deposito_agua');
+  eco.refillWater('local');
+  assert.equal(S.m,before-120);
+  context.hasWater=()=>false;
+  assert.equal(eco.cleanBusiness('local').ok,true);
+  assert.equal(biz.waterStock,47);
+  eco.refillWater('local');
+  assert.equal(biz.waterStock,48);
+  assert.equal(S.m,before-121);
+  biz.waterStock=0;S.m=0;
+  eco.refillWater('local');
+  assert.equal(eco.cleanBusiness('local').ok,false);
+  assert.equal(biz.waterStock,0);
+});
+
+test('lavadero de barrio opera con inversor y reserva de agua durante apagón',()=>{
+  const sys=readFileSync(new URL('../js/03-systems.js',import.meta.url),'utf8');
+  const S={d:1,m:500,biz:{type:'lavadero',stock:10},edu:{courses:{}}};
+  const ctx=createContext({S,save(){},msg(){},hasPower:()=>false,hasWater:()=>false,sectorOfBld:()=>0});
+  runInContext(sys.slice(sys.indexOf('const BIZ_TYPES='),sys.indexOf('function bizDlg(')),ctx);
+  assert.match(ctx.bizDailyTick(),/falta de luz/);
+  ctx.upgradeNeighborhoodShop('inverter');
+  ctx.upgradeNeighborhoodShop('inverter');
+  assert.match(ctx.bizDailyTick(),/no tuvo agua/);
+  ctx.upgradeNeighborhoodShop('tank');
+  assert.equal(S.m,140);
+  ctx.bizDailyTick();
+  assert.equal(S.biz.water,11);
+  assert.ok(S.biz.cash>0);
+});
+
+test('un local con vendedor conserva su catálogo y muestra el equipo comprado una sola vez',()=>{
+  const {S,context,eco}=setup();
+  const seller={k:'counter',seller:'Ana',o:()=>[['Comprar pan']]};
+  const building={x:8,z:3,w:8,d:6,h:3,int:{id:'local',st:[seller]}};
+  context.B=[building];context.ST=[seller];
+  const biz=eco.createBusinessRecord('propio','colmado','Local','Jugador','barrio',true);
+  biz.bId='local';S.bizEco.businesses.propio=biz;
+  eco.installEquipment('propio','inversor_biz');
+  eco.installEquipment('propio','deposito_agua');
+  assert.equal(seller.o()[0][0],'Comprar pan');
+  for(const id of ['inversor_biz','deposito_agua']){
+    assert.equal(building.int.st.filter(obj=>obj.fixtureEqId===id).length,1);
+    assert.equal(context.ST.filter(obj=>obj.fixtureEqId===id).length,1);
+  }
+});

@@ -712,6 +712,10 @@ const LIFE={
     const last=knowledge.lastSocialProgress[kind];
     if(Number.isFinite(last)&&now-last<(minutes||15))return false;
     knowledge.lastSocialProgress[kind]=now;
+    if(typeof PLAYER_LIFE!=='undefined'){
+      const points={saludo:4,conversación:15,escuchar:12}[kind];
+      if(points)PLAYER_LIFE.gain(points,kind==='saludo'?0:4);
+    }
     return true;
   },
 
@@ -1060,6 +1064,7 @@ const LIFE={
       }else{
         reply=`Todo bien por aquí, escuchando un poco de ${pr.tastes.music}. ¿Cómo te va con tus planes en la isla?`;
       }
+      if(typeof PLAYER_LIFE!=='undefined'&&rel.aff>-20&&rel.resent<35)PLAYER_LIFE.gain(7,2);
       th.msgs.push({from:who,text:reply,d:S.d,h:Math.floor(S.t/60)});
       th.msgs=th.msgs.slice(-30);
       th.unread=(th.unread||0)+1;
@@ -1153,6 +1158,12 @@ const LIFE={
   onPlayerAction(kind,npcName,context){
     const l=this.ensure();
     if(!npcName||npcName==='Jugador')return;
+    if(typeof PLAYER_LIFE!=='undefined'&&(kind==='date'||kind==='hangout'))PLAYER_LIFE.gain(30,25);
+    if(S.mask&&['argue','threat','fight','damage'].includes(kind)){
+      this.addMemory('discusion',[npcName],`Enfrentamiento de ${npcName} con alguien de rostro cubierto.`,5,-80,[npcName]);
+      save();
+      return;
+    }
     this.profile(npcName);
     this.getKnowledge(npcName).lastTalkD=S.d;
     if(kind==='help'||kind==='gift'||kind==='gift_item'){
@@ -1264,8 +1275,10 @@ const LIFE={
     let clue=null;
     if(canProgress){
       S.met[name]=1;
+      const image=typeof PLAYER_LIFE!=='undefined'&&!S.mask?PLAYER_LIFE.image():null;
+      const impression=image?(image.care<35?-1:image.score>=65&&image.care>=65?1:0):0;
       const gain=state.busy?2:6;
-      this.adjustRel(name,'Jugador',{know:gain,aff:state.busy?0:2,trust:state.busy?0:1});
+      this.adjustRel(name,'Jugador',{know:gain,aff:state.busy?0:2+impression,trust:state.busy?0:1});
       this.adjustRel('Jugador',name,{know:gain});
       clue=this.revealClue(name,state.busy?3:8,'conversación');
     }
@@ -1834,6 +1847,7 @@ const LIFE={
         ?DIALOGUE_WORLD.deepLine(npc,session.topic,Math.max(1,turnsOnTopic),session)
         :this.converse(npc,session.topic);
       this.adjustRel(npc.n,'Jugador',{know:3,aff:1,trust:1});
+      if(typeof PLAYER_LIFE!=='undefined')this.canProgressSocial(npc.n,'conversación',15);
       this.revealClue(npc.n,5,'conversación profunda');
       session.rapportDelta=(session.rapportDelta||0)+2;
     }else{

@@ -708,7 +708,7 @@ const COMBAT={
     const dist=typeof distAt==='function'?distAt(x,z):'barrio';
     const isIllegal=weapon&&(weapon.legalStatus==='sin_licencia'||weapon.legalStatus==='robada'||weapon.legalStatus==='denunciada');
     const crimeReason=isIllegal?`Disparo con arma ilegal (${weapon.name})`:`Detonación de arma de fuego en vía pública`;
-    if(typeof addCrime==='function')addCrime(hit&&hit.kind==='npc'?2:1,crimeReason,isIllegal?140:80,false);
+    if(typeof addCrime==='function')addCrime(hit&&hit.kind==='npc'?2:1,crimeReason,isIllegal?140:80,false,!!S.mask);
     if(typeof H==='function'){H('c',3);H('p',-8);H('g',-6)}
     if(typeof LIFE!=='undefined'&&S.life&&S.life.rep){
       S.life.rep.barrio=clamp((S.life.rep.barrio||0)-4,-100,100);
@@ -722,7 +722,7 @@ const COMBAT={
       if(typeof NPC_MIND!=='undefined'){
         for(const witnessName of witnesses){
           const witness=(typeof AM!=='undefined'?AM.find(n=>n.n===witnessName):null)||(typeof NP!=='undefined'?NP.find(n=>n.n===witnessName):null);
-          if(witness){
+          if(witness&&!S.mask){
             const report=NPC_MIND.getPoliceReport(witnessName,witness,S.playerName||'Jugador',typeof pl!=='undefined'?pl:null);
             if(report.certainty>=35){
               evList.push({type:'identificacion_visual',desc:`Descripción policial: ${report.desc}`,pointsTo:report.record.namedIdentity?report.identity:'',strength:Math.min(0.72,report.certainty/100)});
@@ -735,7 +735,7 @@ const COMBAT={
         type:hit&&hit.kind==='npc'?'agresion_armada':'disparo_via_publica',
         district:dist,
         targetName:hit&&hit.target?hit.target.n:'Vía pública',
-        suspect:witnesses.length>0?(S.playerName||'Alex'):'desconocido',
+        suspect:witnesses.length>0&&!S.mask?(S.playerName||'Alex'):'desconocido',
         evidence:evList,
         stolenValue:0
       });
@@ -769,7 +769,7 @@ const COMBAT={
         }
       }
     }
-    if(count>0&&Math.random()<0.25&&typeof addCrime==='function')addCrime(1,'Pelea en vía pública',35,false);
+    if(count>0&&Math.random()<0.25&&typeof addCrime==='function')addCrime(1,'Pelea en vía pública',35,false,!!S.mask);
     return count;
   },
 
@@ -778,7 +778,7 @@ const COMBAT={
     ai.state='down';
     ai.hp=0;
     if(typeof tumble==='function')tumble(foe,4);
-    if(typeof addR==='function')addR(foe.n,-25);
+    if(!S.mask&&typeof addR==='function')addR(foe.n,-25);
     if(typeof H==='function'){H('c',method==='firearm'?5:2);H('g',-6);H('p',method==='firearm'?-10:-3)}
     if(typeof LIFE!=='undefined'&&S.life&&S.life.rep){
       S.life.rep.barrio=clamp((S.life.rep.barrio||0)-(method==='firearm'?8:3),-100,100);

@@ -1,4 +1,7 @@
 import test from 'node:test';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+import {clamp,lerpAngle} from '../js/60-pilot-3d-camera.mjs';
 import assert from 'node:assert/strict';
 import {
   GTA_CAMERA_PRESETS,
@@ -215,4 +218,29 @@ test('spring-arm pulls in faster on obstacle than it eases back out when clear',
   const pullDelta=6.2-pullIn.effectiveDistance;
   const easeDelta=easeOut.effectiveDistance-2.2;
   assert.ok(pullDelta>easeDelta,'pull-in speed must be significantly faster than ease-out');
+});
+
+test('al conducir se mira hacia la vía y al bajar se recupera la inclinación previa',()=>{
+  const src=readFileSync(new URL('../js/60-pilot-3d.mjs',import.meta.url),'utf8');
+  const camera=new THREE.PerspectiveCamera();
+  const scene={state:{camera,smartLock:true,cameraPresetIndex:1,cameraStick:{x:0,y:0},
+      buildingColliders:[]},insideGroundFloorStructure:()=>false,
+    CAMERA_LIMITS,getPreset,resolveSmartCamera,clampCameraPitch,lerpAngle,clamp,
+    groundYForPosition:()=>0,positionCameraAboveTerrain:p=>p,
+    orbitYaw:0,orbitPitch:1.18,orbitDistance:6.2,effectiveOrbitDistance:6.2,
+    lastInsideRoom:false,orbitDrag:null,lastManualOrbitAt:0,recenterTargetYaw:null,
+    orbitDestination:new THREE.Vector3(),orbitTarget:new THREE.Vector3(),
+    lastPlayerPos:null,travelHeadingYaw:0,terrainCameraLift:0};
+  runInNewContext(src.slice(src.indexOf('let walkingOrbit='),src.indexOf('function setProtagonist3D(')),scene);
+  const frame={player:{x:0,z:0},riding:true,vehicleHeading:Math.PI/2};
+  scene.updateOrbitCamera(frame,.016,3000);
+  const direction=camera.getWorldDirection(new THREE.Vector3());
+  assert.ok(camera.position.x<0&&direction.x>.94&&Math.abs(direction.y)<.3);
+  scene.orbitPitch=1.15;
+  for(let i=0;i<30;i++)scene.updateOrbitCamera(frame,.05,3100+i*50);
+  assert.ok(scene.orbitPitch<.25);
+  frame.riding=false;
+  scene.updateOrbitCamera(frame,.016,5000);
+  assert.equal(scene.orbitPitch,1.18);
+  assert.equal(scene.orbitYaw,0);
 });

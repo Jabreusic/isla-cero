@@ -5,6 +5,40 @@ import test from 'node:test';
 
 const source=readFileSync(new URL('../js/02-world.js',import.meta.url),'utf8');
 const banking=source.slice(source.indexOf('const BANKS='),source.indexOf('function fuelBulk('));
+
+test('ventanilla permite justificar un importe parcial con un negocio del gestor y respeta el límite compartido',()=>{
+  const {S,context,op}=fixture();
+  S.m=2500;S.idDoc=1;S.bizEco={businesses:{local:{owner:'Jugador',status:'open'}}};
+  op('cero','open',0);
+  let view;
+  context.show=(o,m,html)=>view={o,html};
+  context.bankDlg('cero',false);
+  view.o.o().find(([l])=>l.includes('Justificar ingresos'))[1]();
+  const available=context.depositAllowances().negocio;
+  assert.ok(available>0&&available<S.m);
+  const before=S.m;
+  view.o.o().find(([l])=>l.includes('Ventas del negocio'))[1]();
+  assert.equal(S.m,before-available);
+  assert.equal(context.depositAllowances().negocio,0);
+  assert.match(view.html,/Depositaste/);
+  S.d++;
+  assert.equal(context.depositAllowances().negocio,1000);
+});
+
+test('el teléfono permite consultar comprobantes pero solo se deposita en ventanilla',()=>{
+  const {S,context,op}=fixture();
+  S.m=400;S.idDoc=1;S.shifts=2;
+  op('cero','open',0);
+  let view;
+  context.show=(o,m,html)=>view={o,html};
+  context.bankIncomeDlg('cero',true);
+  assert.equal(view.o.o().some(([l])=>l.includes('Depositar')),false);
+  assert.match(view.html,/2 turnos pendientes/);
+  context.bankIncomeDlg('cero',false);
+  assert.ok(view.o.o().some(([l])=>l.includes('Salario')));
+  op('cero','dep',150,null,'salario');
+  assert.equal(context.depositAllowances().salario,150);
+});
 const physicalSource=readFileSync(new URL('../js/26-physical-life.js',import.meta.url),'utf8');
 const systemsSource=readFileSync(new URL('../js/03-systems.js',import.meta.url),'utf8');
 function fixture(){

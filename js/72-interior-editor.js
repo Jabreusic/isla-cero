@@ -162,7 +162,7 @@ const INTERIOR_EDITOR={
       <label>Color de pared<input type="color" data-ie-wall-color></label>
       <div><strong>Mueble seleccionado</strong><div class="ie-note" data-ie-object></div></div>
       <div class="ie-row"><button data-ie-rotate disabled>Girar 90°</button><button data-ie-remove disabled>Guardar objeto</button></div>
-      <label>Objeto disponible<select data-ie-catalog></select></label><button data-ie-add>Colocar objeto</button><button data-ie-cancel hidden>Cancelar colocación</button>
+      <button data-ie-confirm hidden>Confirmar ubicación</button><button data-ie-free>Buscar espacio libre</button><label>Objeto disponible<select data-ie-catalog></select></label><button data-ie-add>Colocar objeto</button><button data-ie-cancel hidden>Cancelar colocación</button>
       <div class="ie-status" role="status" data-ie-status></div>
       <div class="ie-note">Verde: ubicación válida. Rojo: colisión, muro o puerta. Los objetos fijos conservan sus interacciones.</div>
     </aside>`;
@@ -181,6 +181,13 @@ const INTERIOR_EDITOR={
     root.querySelector('[data-ie-floor-color]').onchange=e=>this.setZone({floorCol:e.target.value});
     root.querySelector('[data-ie-wall]').onchange=e=>{this.wall=+e.target.value;this.refresh();this.draw()};
     root.querySelector('[data-ie-wall-color]').onchange=e=>this.setWall(e.target.value);
+    root.querySelector('[data-ie-confirm]').onclick=()=>{
+      if(!this.pending||this.readOnly)return;
+      const err=this.valid(this.pending,null);
+      if(err){this.notice=err;this.refresh();return}
+      this.addAt(this.pending);
+    };
+    root.querySelector('[data-ie-free]').onclick=()=>this.findFreeSpot();
     root.querySelector('[data-ie-rotate]').onclick=()=>this.rotate();
     root.querySelector('[data-ie-remove]').onclick=()=>this.remove();
     root.querySelector('[data-ie-add]').onclick=()=>this.startAdd();
@@ -193,7 +200,15 @@ const INTERIOR_EDITOR={
       if(this.root!==root)return;
       this.view=createInteriorView(this);
       this.notice='';
-      if(item&&!this.readOnly)this.beginItem(item);
+      if(item&&!this.readOnly){
+        if(item.selectUid){
+          this.selected=this.items().find(it=>it.source==='home'&&it.id===item.selectUid)||null;
+          this.notice=this.selected?'Arrastra el mueble o busca un espacio libre.':'El objeto no aparece en este plano. Puedes cambiarlo de habitación desde Mi Vivienda.';
+        }else{
+          this.beginItem(item);
+          if(item.findSpace)this.findFreeSpot();
+        }
+      }
       this.refresh();this.draw();
     }).catch(error=>{
       if(this.root!==root)return;
@@ -234,6 +249,8 @@ const INTERIOR_EDITOR={
     const owned=!this.readOnly&&typeof PHYS!=='undefined'?PHYS.getOwnedDecorables(this.propId):[];
     q('[data-ie-catalog]').innerHTML=owned.length?owned.map((o,i)=>`<option value="${i}">${this.escape(o.n)}</option>`).join(''):'<option value="">No hay objetos pendientes</option>';
     q('[data-ie-add]').disabled=this.readOnly||!owned.length;q('[data-ie-catalog]').disabled=this.readOnly;
+    q('[data-ie-confirm]').hidden=!this.pending;
+    q('[data-ie-free]').disabled=q('[data-ie-rotate]').disabled;
     q('[data-ie-cancel]').hidden=!this.pending;
     q('[data-ie-status]').textContent=this.readOnly?'Consulta del plano: edición reservada a propiedades del jugador.':this.notice;
   },
@@ -242,7 +259,7 @@ const INTERIOR_EDITOR={
   point(e){if(this.view)return this.view.point(e);const r=this.canvas.getBoundingClientRect(),u=(e.clientX-r.left-this.ox)/(this.scale*.82),v=(e.clientY-r.top-this.oy)/(this.scale*.34);return{x:(u+v)/2+(this.floor.cx||0),z:(v-u)/2+(this.floor.cz||0)}},
   bounds(o){return{x0:o.x-o.w/2,x1:o.x+o.w/2,z0:o.z-o.d/2,z1:o.z+o.d/2}},
   overlap(a,b,margin=0){const x=this.bounds(a),y=this.bounds(b);return x.x0<y.x1-margin&&x.x1>y.x0+margin&&x.z0<y.z1-margin&&x.z1>y.z0+margin},
-  cellSize(){return typeof WSD!=='undefined'&&WSD.INT?WSD.INT.subCellSize:.25},
+  cellSize(){return typeof WSD!=='undefined'&&WSD.INT?.subCellSize>0?WSD.INT.subCellSize:.25},
   cellBounds(o){
     const step=this.cellSize(),fl=this.floor,ax=(fl.cx||0)-fl.w/2,az=(fl.cz||0)-fl.d/2;
     const x0=ax+Math.floor((o.x-o.w/2-ax+1e-7)/step)*step;
@@ -258,9 +275,36 @@ const INTERIOR_EDITOR={
       z:Math.round((az+Math.round((p.z-cd/2-az)/step)*step+cd/2)*1000)/1000};
   },
   cellOverlap(a,b){const x=this.cellBounds(a),y=this.cellBounds(b);return x.x0<y.x1-1e-6&&x.x1>y.x0+1e-6&&x.z0<y.z1-1e-6&&x.z1>y.z0+1e-6},
-  valid(o,except){
+  // Buscar en el mismo plano y con las mismas restricciones que el arrastre.
+  findFreeSpot(){
+    const it=this.selected,o=this.pending||it?.obj,fl=this.floor;
+    if(this.readOnly||!o||this.lockedItem(it))return;
+    const step=this.cellSize(),items=this.items(),left=(fl.cx||0)-fl.w/2,top=(fl.cz||0)-fl.d/2;
+    let best=null,score=Infinity;
+    for(const turn of [false,true]){
+      const w=turn?o.d:o.w,d=turn?o.w:o.d,rot=((o.rot||0)+(turn?90:0))%360;
+      const cw=Math.ceil(w/step)*step,cd=Math.ceil(d/step)*step;
+      for(let z=cd/2;z<=fl.d-cd/2+1e-6;z+=step)for(let x=cw/2;x<=fl.w-cw/2+1e-6;x+=step){
+        const p={x:+(left+x).toFixed(3),z:+(top+z).toFixed(3),w,d,rot};
+        const dist=Math.hypot(p.x-o.x,p.z-o.z);
+        if((!this.pending&&dist<.01)||dist+(turn?step:0)>=score||this.valid(p,it,items))continue;
+        best=p;score=dist+(turn?step:0);
+      }
+    }
+    if(!best)this.notice='No cabe en este plano. Guarda otro mueble para liberar espacio.';
+    else if(this.pending){
+      Object.assign(o,best);
+      this.notice='Espacio libre encontrado. Confirma para colocar o toca otro lugar.';
+    }else{
+      Object.assign(o,best);
+      this.moveSelected(best.x,best.z);
+      this.notice='Mueble reubicado en el espacio libre más cercano.';
+    }
+    this.refresh();this.draw();
+  },
+  valid(o,except,items){
     const fl=this.floor,b=this.cellBounds(o),cx=fl.cx||0,cz=fl.cz||0;if(b.x0<cx-fl.w/2-1e-6||b.x1>cx+fl.w/2+1e-6||b.z0<cz-fl.d/2-1e-6||b.z1>cz+fl.d/2+1e-6)return'Fuera del interior';
-    if(fl.walls.some(w=>this.overlap(o,{x:(w[0]+w[2])/2,z:(w[1]+w[3])/2,w:w[2]-w[0],d:w[3]-w[1]})))return'Atraviesa pared';
+    if(fl.walls.some(w=>this.overlap(o,{x:(w[0]+w[2])/2,z:(w[1]+w[3])/2,w:Math.abs(w[2]-w[0]),d:Math.abs(w[3]-w[1])})))return'Atraviesa pared';
     if(fl.building&&typeof WSD!=='undefined'&&WSD.INT){
       const door=WSD.INT.doorForBuilding(fl.building).clearanceBox;
       const clearance={x:fl.building.x+(door.x0+door.x1)/2,z:fl.building.z+(door.z0+door.z1)/2,
@@ -268,7 +312,7 @@ const INTERIOR_EDITOR={
       if(this.overlap(o,clearance))return'Bloquea entrada principal';
     }
     if(fl.st.some(s=>(s.k==='door'||s.k==='stairs')&&this.overlap(o,{x:s.x,z:s.z,w:(s.w||1)+.8,d:(s.d||1)+.8})))return'Bloquea puerta';
-    if(this.items().some(it=>(!except||it.source!==except.source||it.id!==except.id)&&it.obj.sol!==0&&this.cellOverlap(o,it.obj)))return'Choca con otro objeto';
+    if((items||this.items()).some(it=>(!except||it.source!==except.source||it.id!==except.id)&&(it.obj.sol!==0||it.source==='home'||it.source==='decor')&&this.cellOverlap(o,it.obj)))return'Choca con otro objeto';
     return'';
   },
   modelKey(o){return typeof resolveFurnitureModelKey==='function'?resolveFurnitureModelKey(o):o.k},
@@ -293,7 +337,8 @@ const INTERIOR_EDITOR={
   remove(){if(this.readOnly)return;const it=this.selected;if(!it||String(it.id).startsWith('__'))return;
     if(it.source==='decor'&&typeof PHYS!=='undefined'){
       const item=it.obj;if(!PHYS.removeDecorItem(this.propId,it.id,true).ok)return;
-      if(typeof HOME!=='undefined'&&item.itemId)HOME.ensure().storage.push({itemId:item.itemId,propId:this.propId});
+      if(typeof HOME!=='undefined'&&item.itemId)HOME.ensure().storage.push({itemId:item.itemId,propId:this.propId,
+        decor:{n:item.name||item.n,k:item.k,c:item.c,w:item.w,d:item.d,h:item.h}});
     }else if(it.source==='home'&&typeof HOME!=='undefined'){
       const h=HOME.ensure(),pr=h.props[this.propId],obj=pr&&pr.placed&&pr.placed.find(x=>x.uid===it.id);
       if(!obj)return;pr.placed=pr.placed.filter(x=>x.uid!==it.id);
@@ -304,6 +349,10 @@ const INTERIOR_EDITOR={
   beginItem(item){this.selected=null;this.pending={...item,x:this.floor.cx||0,z:this.floor.cz||0,rot:0};Object.assign(this.pending,this.snap(this.pending,this.pending));this.notice='Toca una subcelda para colocarlo';this.refresh();this.draw()},
   addAt(p){if(this.readOnly)return;const o=this.pending;if(!o)return;let ok=false;
     if(o.price && S.m<o.price){this.notice='No tienes suficiente efectivo';this.refresh();return}
+    const stored=Number.isInteger(o.storageIdx)&&typeof HOME!=='undefined'?HOME.ensure().storage[o.storageIdx]:null;
+    if(Number.isInteger(o.storageIdx)&&(!stored||stored.itemId!==o.id||stored.propId&&stored.propId!==this.propId)){
+      this.notice='El objeto ya no está disponible en esta vivienda.';this.refresh();return;
+    }
     const regional=['casa_lomas','condo_ensanche'].includes(this.propId);
     if(regional&&typeof PHYS!=='undefined'){
       const ph=PHYS.ensure();ph.homeDecor=ph.homeDecor||{};
@@ -314,10 +363,10 @@ const INTERIOR_EDITOR={
       else if(o.fromInv&&Array.isArray(S.inv)){const at=S.inv.indexOf(o.id);if(at>=0)S.inv.splice(at,1)}
       PHYS.syncRegionalHomeBuildings(ph);ok=true;
     }
-    else if(Number.isInteger(o.storageIdx)&&typeof HOME!=='undefined'){ok=HOME.placeStoredItemAtWorldPos(o.storageIdx,this.propId,p.x,p.z,o.rot||0).ok}
-    else if(o.id==='botellon_agua'&&typeof placeBotellonAtHome==='function'){placeBotellonAtHome(this.propId,p);ok=true}
-    else if(o.id==='tanque_gas'&&typeof placeGasTankAtHome==='function'){placeGasTankAtHome(this.propId,p);ok=true}
-    else {const ph=PHYS.ensure();ph.homeDecor=ph.homeDecor||{};const dec=ph.homeDecor[this.propId]||(ph.homeDecor[this.propId]={wc:'#fef3c7',fl:'wood',placed:[]});dec.placed.push({uid:`dec_${ph.nextSeq++}`,itemId:o.id,name:o.n,k:o.k,c:o.c,x:p.x,z:p.z,w:o.w,d:o.d,h:o.h,rot:o.rot||0,on:1,inFloor:this.floor.building?'':this.floor.id});PHYS.syncHomeBuilding();ok=true}
+    else if(stored&&!stored.decor&&typeof HOME_CATALOG!=='undefined'&&HOME_CATALOG[o.id]){ok=HOME.placeStoredItemAtWorldPos(o.storageIdx,this.propId,p.x,p.z,o.rot||0).ok}
+    else if(!stored&&o.id==='botellon_agua'&&typeof placeBotellonAtHome==='function'){placeBotellonAtHome(this.propId,p);ok=true}
+    else if(!stored&&o.id==='tanque_gas'&&typeof placeGasTankAtHome==='function'){placeGasTankAtHome(this.propId,p);ok=true}
+    else {const ph=PHYS.ensure();ph.homeDecor=ph.homeDecor||{};const dec=ph.homeDecor[this.propId]||(ph.homeDecor[this.propId]={wc:'#fef3c7',fl:'wood',placed:[]});dec.placed.push({uid:`dec_${ph.nextSeq++}`,itemId:o.id,name:o.n,k:o.k,c:o.c,x:p.x,z:p.z,w:o.w,d:o.d,h:o.h,rot:o.rot||0,on:1,inFloor:this.floor.building?'':this.floor.id});if(stored)HOME.ensure().storage.splice(o.storageIdx,1);PHYS.syncHomeBuilding();ok=true}
     if(ok){if(o.price)S.m-=o.price;this.syncSpatialFloor();this.pending=null;this.notice='Objeto colocado y guardado';save()}else this.notice='No se pudo colocar el objeto';this.refresh();this.draw()
   }
 };

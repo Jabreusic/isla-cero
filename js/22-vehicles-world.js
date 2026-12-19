@@ -475,7 +475,8 @@ const VEH_WORLD={
     if(u.owner===thief)return{ok:false,msg:'Ya eres el propietario de este vehículo.'};
     const origOwner=u.owner;
     const alarmTriggered=!!u.alarm;
-    const wits=Array.isArray(witnesses)?witnesses:(alarmTriggered?['Vecina Carmen']:[]);
+    const wits=Array.isArray(witnesses)?witnesses: [];
+    const identified=wits.length>0&&!(thief==='Jugador'&&S.mask);
 
     // Posesión física cambia (NO la propiedad legal!)
     u.legalStatus=wits.length||alarmTriggered?'denunciado':'robado';
@@ -486,7 +487,7 @@ const VEH_WORLD={
     let policeCase=null;
     if(typeof CRIM!=='undefined'){
       const ev=[];
-      if(wits.length)ev.push({desc:`Testigo vio el robo del vehículo ${u.plate}`,pointsTo:thief,strength:40});
+      if(wits.length)ev.push({desc:`Testigo vio el robo del vehículo ${u.plate}`,pointsTo:identified?thief:'',strength:identified?40:0});
       if(alarmTriggered)ev.push({desc:`Señal de alarma GPS del vehículo ${u.plate}`,pointsTo:'',strength:25});
       policeCase=CRIM.openCase({
         cat:'propiedad',
@@ -502,11 +503,11 @@ const VEH_WORLD={
     }
     if(thief==='Jugador'){
       w.activeUnitId=u.id;
-      if(alarmTriggered&&typeof addCrime==='function')addCrime(2,`Robo de vehículo ${u.plate}`,120,wits.length>0);
-      if(typeof LIFE!=='undefined')LIFE.onPlayerAction('argue',origOwner,`Robaste el vehículo ${u.plate} de ${origOwner}.`);
+      if(alarmTriggered&&typeof addCrime==='function')addCrime(2,`Robo de vehículo ${u.plate}`,120,true,!identified);
+      if(identified&&typeof LIFE!=='undefined')LIFE.onPlayerAction('argue',origOwner,`Robaste el vehículo ${u.plate} de ${origOwner}.`);
     }
     save();
-    return{ok:true,alarmTriggered,legalStatus:u.legalStatus,ownerStill:u.owner,caseId:policeCase?policeCase.id:'',msg:`🚨 Tomaste ${u.n} (${u.plate}) [${u.legalStatus}]. Propietario legal: ${u.owner}.`};
+    return{ok:true,alarmTriggered,legalStatus:u.legalStatus,ownerStill:u.owner,caseId:policeCase?policeCase.id:'',msg:`🚨 Tomaste ${u.n} (${u.plate}) [${u.legalStatus}]. Propietario legal: ${u.owner}. ${identified?'Un testigo reconoció al responsable.':'Sin identificación visual.'}`};
   },
 
   // ---------- Ciclo Diario Escalable (NPCs conducen, logística entrega, accidentes se despejan) ----------

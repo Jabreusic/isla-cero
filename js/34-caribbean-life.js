@@ -744,6 +744,7 @@ const CARIB = (() => {
     const st = dominoState, c = ensure();
     st.done = 1; c.domino.played++;
     adv(18);
+    if(typeof PLAYER_LIFE!=='undefined')PLAYER_LIFE.gain(15,35);
     if (res === 'win') {
       c.domino.wins++;
       const prize = st.bet * 2;

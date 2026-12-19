@@ -302,10 +302,16 @@ function openNpcChoiceList(npc,title,choices,emptyMessage){
 gen=function(n){
   const options=npcOptionsWithItemTransfers(n).filter(([label])=>label!=='Ayudar (cargar cajas)');
   const crimeMemory=S.npcMind?.agents?.[n.n];
+  const recognizesRobber=()=>!S.mask&&crimeMemory?.lastRobbery?.masked===false;
   if(crimeMemory?.lastRobbery||crimeMemory?.bankRobberyDay){
     options.unshift(['🚨 Hablar del asalto',()=>{
       const afraid=(crimeMemory.crimeFearUntil||crimeMemory.bankFearUntil||0)>(S.d||1)*1440+(S.t||0);
       const place=crimeMemory.lastRobbery?.placeName||'Banco de Cero';
+      if(!recognizesRobber())return afraid
+        ?`${n.n} tiembla. «Acaban de robar en ${place}. Necesito un momento.»`
+        :crimeMemory.lastRobbery?.masked
+          ?`${n.n} recuerda el asalto a ${place}. «Tenía la cara tapada. No sé quién era.»`
+          :`${n.n} recuerda el asalto a ${place}. «Desde entonces ando con más cuidado.»`;
       return afraid?`${n.n} tiembla y se aparta: «Vi el asalto a ${place}. Déjame en paz.»`
         :`${n.n} mantiene la distancia: «Recuerdo lo que pasó en ${place}. No vuelvo a confiar en ti.»`;
     }]);
@@ -335,13 +341,15 @@ gen=function(n){
     };
     const greeting=options.find(([label])=>label==='Saludar');
     if(greeting)greeting[1]=()=>{
-      if(crimeMemory?.lastRobbery||crimeMemory?.bankRobberyDay)return `${n.n} retrocede: «No voy a fingir que olvidé el asalto.»`;
+      if(recognizesRobber())return `${n.n} retrocede: «No voy a fingir que olvidé el asalto.»`;
       anm(pl,'wave',1.5);anm(n,'wave',1.5);
       if(S.y<25)return `${n.n} te saluda de lejos: «¡Ey! Date un bañito cuando puedas, mano.»`;
       if(LIFE.socialState(n).guarded)return `${n.n} evita el saludo. Aún recuerda lo que pasó entre ustedes.`;
       if(!LIFE.canProgressSocial(n.n,'saludo',15))return `${n.n} ya te saludó hace poco.`;
       const first=!S.met[n.n];
       LIFE.onPlayerAction('greet',n.n,`Saludaste a ${n.n}.`);
+      const reaction=typeof PLAYER_LIFE!=='undefined'&&!first?PLAYER_LIFE.greeting(n.n):'';
+      if(reaction)return `${n.n} te saluda. ${reaction}`;
       return first?`Te presentas. ${n.n} te mira con curiosidad.`:`${n.n} (${relTag(R(n.n))}) te saluda con una sonrisa.`;
     };
     const kn=LIFE.getKnowledge(n.n);

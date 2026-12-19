@@ -415,9 +415,9 @@ function atmOpts(bk,place){return[
   {k:'bench_park',outdoor:1,n:'🪑 Banco del Parque Comunitario (Barrio Sur)',i:'Descansa a la sombra de los árboles.',x:-26.0,z:18.8,w:2.1,d:.8,h:.65,c:'#92400e',sol:1,o:()=>[['🪑 Sentarte y descansar 30m (+22 energía)',()=>{pl.pose='sit';if(typeof anm==='function')anm(pl,'sit',2.5);adv(30,'sleep');S.e=Math.min(100,S.e+22);return 'Te sientas en el parque de Barrio Sur a tomar fresco (+22 energía).'}]]},
   {k:'bench_park',outdoor:1,n:'🪑 Banco del Parque Cívico (Distrito Central)',i:'Vista a la plaza verde y la fuente.',x:-26.0,z:-64.0,w:2.1,d:.8,h:.65,c:'#92400e',sol:1,o:()=>[['🪑 Sentarte y descansar 30m (+22 energía)',()=>{pl.pose='sit';if(typeof anm==='function')anm(pl,'sit',2.5);adv(30,'sleep');S.e=Math.min(100,S.e+22);return 'Descansas en el Parque Cívico del Centro (+22 energía).'}]]},
   {k:'bench_park',outdoor:1,n:'🪑 Banco del Paseo Costero (Playa)',i:'Brisa marina frente al Mar Caribe.',x:88.5,z:-78.0,w:2.1,d:.8,h:.65,c:'#92400e',sol:1,o:()=>[['🪑 Sentarte mirando el mar 30m (+26 energía)',()=>{pl.pose='sit';if(typeof anm==='function')anm(pl,'sit',2.5);adv(30,'sleep');S.e=Math.min(100,S.e+26);return 'Disfrutas la brisa marina desde el banco del malecón (+26 energía).'}]]},
-  {k:'garage_sign',outdoor:1,n:'🅿️ Garaje Privado · Tu Casa',i:'Guarda, estaciona o llama tus vehículos comprados (bici, moto, carro) junto a tu casa en Barrio Sur.',x:34.2,z:12.2,w:1.1,d:.9,h:1.8,c:'#0284c7',sol:1,o:()=>typeof PHYS!=='undefined'?[['🅿️ Abrir Garaje Privado (Guardar / Sacar vehículos)',()=>{PHYS.openHomeGarageDlg();return ''}]]:[]}
+  {k:'garage_sign',outdoor:1,n:'🅿️ Garaje Privado · Tu Casa',i:'Guarda, estaciona o llama tus vehículos comprados (patineta eléctrica, moto de plataforma, carro) junto a tu casa en Barrio Sur.',x:34.2,z:12.2,w:1.1,d:.9,h:1.8,c:'#0284c7',sol:1,o:()=>typeof PHYS!=='undefined'?[['🅿️ Abrir Garaje Privado (Guardar / Sacar vehículos)',()=>{PHYS.openHomeGarageDlg();return ''}]]:[]}
 ].forEach(s=>ST.push(s));
-function mkV(t,c,x,z){const v={n:{moto:'Moto',car:'Carro',bici:'Bici'}[t],veh:1,t,c,x,z,dir:1,sp:8,g:t==='bici'?1:'N',on:false,lean:0,stall:0};VH.push(v);return v}
+function mkV(t,c,x,z){const v={n:{moto:'Moto de plataforma',car:'Carro',bici:'Patineta eléctrica'}[t],veh:1,t,c,x,z,dir:1,sp:8,g:t==='bici'?1:'N',on:false,lean:0,stall:0};VH.push(v);return v}
 mkV('bici','#e63946',-4,7);
 function spawnMoto(){if(S.impound&&S.impound.moto)return;S.fuel=S.fuel||0;if(!VH.some(v=>v.t==='moto'))mkV('moto',(S.vs&&S.vs.moto&&S.vs.moto.col)||'#2b2d42',9,-5)}if(S.moto)spawnMoto();if(S.car)spawnCar();
 function buyMoto(){if(S.moto)return 'Ya tienes moto.';if(S.m<650)return 'La moto usada cuesta $650.';S.m-=650;S.moto=1;S.fuel=40;spawnMoto();H('g',1);news('Compraste una moto usada.');return '«Es tuya. Tiene algo de gasolina.» La moto está frente al taller.'}
@@ -611,7 +611,10 @@ function bankAccounts(){
   S.bankAccounts.coop=Boolean(S.bankAccounts.coop||(S.banks&&S.banks.coop>0)||(S.cards&&S.cards.coop));
   return S.bankAccounts;
 }
-function bankOpeningMinimum(bk){const base=BANKS[bk].minDeposit;return bk==='cero'&&!S.job&&!S.shifts&&!S.biz?.type?base*2:base}
+function hasRegisteredBusiness(){
+  return !!S.biz?.type||Object.values(S.bizEco?.businesses||{}).some(b=>b.owner==='Jugador'&&b.status==='open');
+}
+function bankOpeningMinimum(bk){const base=BANKS[bk].minDeposit;return bk==='cero'&&!S.job&&!S.shifts&&!hasRegisteredBusiness()?base*2:base}
 function cashRound(v){const n=Number(v);return Number.isFinite(n)?Math.round(n*100)/100:0}
 function cashSync(){
   if(typeof syncCashState==='function')return syncCashState();
@@ -632,21 +635,30 @@ function markIllicitCash(amount,origin){
   f.illicitCash=Math.min(cash,cashRound((f.illicitCash||0)+Math.max(0,cashRound(amount))));
   f.lastOrigin=origin;f.lastCrimeDay=S.d;
 }
+function depositAllowances(){
+  const f=fiscalState(),today=f.depositDay===S.d?f.depositTotal||0:0;
+  const business=hasRegisteredBusiness();
+  const shifts=Math.max(0,(S.shifts||0)-(f.declaredShifts||0));
+  const salary=shifts||((S.job&&f.salaryDay!==S.d)?1:0);
+  return {today,shifts,ordinary:Math.max(0,cashRound((S.job||S.shifts||business?500:200)-today)),
+    salario:Math.min(5000,150*salary),negocio:business?Math.max(0,cashRound(1000-today)):0};
+}
 function reviewCashDeposit(amount,source){
   const cash=cashSync(),f=fiscalState(),v=Math.max(0,cashRound(amount));
   if(f.depositDay!==S.d){f.depositDay=S.d;f.depositTotal=0}
   const illicit=Math.min(cash,Math.max(0,cashRound(f.illicitCash)));
   const clean=Math.max(0,cashRound(cash-illicit));
-  if(v>clean+1e-9)return 'Depósito retenido: hay efectivo vinculado a un robo en tu bolsillo. El banco solicita justificar su procedencia.';
+  if(v>clean+1e-9)return 'Depósito retenido: hay efectivo vinculado a un robo en tu bolsillo. Solo se admite efectivo limpio. Este importe no se puede declarar como salario ni ventas.';
   if(v>5000)return 'Depósito superior a $5,000 retenido para revisión de procedencia; no se movió efectivo.';
   if(source==='apertura')return '';
-  if(source==='salario'&&!(S.shifts>(f.declaredShifts||0))&&!(S.job&&f.salaryDay!==S.d))return 'No hay turnos nuevos registrados para justificar este salario.';
-  if(source==='negocio'&&!S.biz?.type)return 'No hay negocio registrado para justificar este depósito.';
-  const dayLimit=source==='salario'?150*Math.max(1,(S.shifts||0)-(f.declaredShifts||0)):source==='negocio'?1000:(S.job||S.shifts||S.biz?.type)?500:200;
-  if(cashRound(v+(source==='salario'?0:(f.depositTotal||0)))>dayLimit)return 'Depósito retenido para revisión de procedencia: supera los ingresos declarados o el límite diario de efectivo.';
+  const limits=depositAllowances();
+  if(source==='salario'&&!limits.salario)return 'No hay turnos nuevos registrados para justificar este salario.';
+  if(source==='negocio'&&!hasRegisteredBusiness())return 'No hay negocio registrado para justificar este depósito.';
+  const available=source==='salario'?limits.salario:source==='negocio'?limits.negocio:limits.ordinary;
+  if(v>available)return `Depósito retenido para revisión de procedencia. Disponible por este concepto $${available}. En ventanilla abre Finanzas → Justificar ingresos.`;
   return '';
 }
-function recordCashDeposit(amount,source){const f=fiscalState();f.depositTotal=cashRound((f.depositTotal||0)+Math.max(0,cashRound(amount)));if(source==='salario'){f.declaredShifts=S.shifts||0;f.salaryDay=S.d}}
+function recordCashDeposit(amount,source){const f=fiscalState();f.depositTotal=cashRound((f.depositTotal||0)+Math.max(0,cashRound(amount)));if(source==='salario'){f.declaredShifts=Math.min(S.shifts||0,(f.declaredShifts||0)+Math.ceil(amount/150));f.salaryDay=S.d}}
 function ceroRevenueDaily(){
   const f=fiscalState();if(S.d%7!==0||f.lastAssessment===S.d)return;
   if((S.m||0)<=0)f.illicitCash=0;
@@ -764,10 +776,34 @@ function bankOp(bk,op,amt,toBk,source){const B0=BANKS[bk]||BANKS.cero;S.banks=S.
   }
   if(!accounts[bk])return `Primero abre una cuenta presencial en ${B0.n}.`;
   if(op==='card'){if(S.cards[bk])return `Ya tienes tu tarjeta ${B0.cardN} activa.`;if(S.m<B0.cardCost)return `Emitir ${B0.cardN} cuesta $${B0.cardCost} en efectivo.`;S.m=Math.max(0,cashRound(S.m-B0.cardCost));S.cards[bk]=1;cashSync();S.txLog.unshift({d:S.d,b:bk,t:`Emisión ${B0.cardN}`,a:-B0.cardCost});S.txLog=S.txLog.slice(0,20);if(typeof save==='function')save();return `💳 Tarjeta ${B0.cardN} emitida (-$${B0.cardCost}). Ya puedes pagar compras y recargas con tarjeta.`}
-  if(op==='dep'){const v=Math.min(Math.max(0,cashRound(amt)),S.m);if(v<=0)return 'No tienes ese efectivo para depositar.';if(v>500&&!source)return 'Para depósitos mayores de $500 declara la procedencia del dinero en ventanilla.';const review=reviewCashDeposit(v,source);if(review)return review;S.m=Math.max(0,cashRound(S.m-v));S.banks[bk]=cashRound((S.banks[bk]||0)+v);recordCashDeposit(v,source);syncBankTotal();cashSync();S.txLog.unshift({d:S.d,b:bk,t:`Depósito${source?` (${source})`:''}`,a:v});S.txLog=S.txLog.slice(0,20);if(typeof HUELLA!=='undefined'){HUELLA.practice('adm','bank_dep',{diff:1});HUELLA.learn('tarifas_banco',B0.n)}if(typeof save==='function')save();return `Depositaste $${v} en ${B0.n}. Saldo: $${S.banks[bk]}.`}
+  if(op==='dep'){const v=Math.min(Math.max(0,cashRound(amt)),S.m);if(v<=0)return 'No tienes ese efectivo para depositar.';if(v>500&&!source)return 'Para depósitos mayores de $500 declara la procedencia en ventanilla. Abre Finanzas → Justificar ingresos.';const review=reviewCashDeposit(v,source);if(review)return review;S.m=Math.max(0,cashRound(S.m-v));S.banks[bk]=cashRound((S.banks[bk]||0)+v);recordCashDeposit(v,source);syncBankTotal();cashSync();S.txLog.unshift({d:S.d,b:bk,t:`Depósito${source?` (${source})`:''}`,a:v});S.txLog=S.txLog.slice(0,20);if(typeof HUELLA!=='undefined'){HUELLA.practice('adm','bank_dep',{diff:1});HUELLA.learn('tarifas_banco',B0.n)}if(typeof save==='function')save();return `Depositaste $${v} en ${B0.n}. Saldo: $${S.banks[bk]}.`}
   if(op==='wdr'){const bal=cashRound(S.banks[bk]||0),req=Math.max(0,cashRound(amt));const fee=bankFee(bk,'wdr',req);if(req>B0.tellerLimit)return `Límite por retiro en ventanilla: $${B0.tellerLimit}.`;if(req<=0||bal<cashRound(req+fee))return `Fondos insuficientes: necesitas $${cashRound(req+fee)} ($${req} + $${fee} comisión).`;S.banks[bk]=Math.max(0,cashRound(bal-req-fee));S.m=cashRound(S.m+req);syncBankTotal();cashSync();S.txLog.unshift({d:S.d,b:bk,t:`Retiro (com. $${fee})`,a:-cashRound(req+fee)});S.txLog=S.txLog.slice(0,20);if(typeof HUELLA!=='undefined')HUELLA.learn('tarifas_banco',B0.n);if(typeof save==='function')save();return `Retiraste $${req} de ${B0.n} (comisión $${fee}). Saldo: $${S.banks[bk]}.`}
   if(op==='xfer'&&toBk&&toBk!==bk){if(!accounts[toBk])return `Primero abre una cuenta en ${BANKS[toBk].n}.`;const bal=cashRound(S.banks[bk]||0),req=Math.max(0,cashRound(amt)),fee=bankFee(bk,'xfer',req);if(req<=0||bal<cashRound(req+fee))return `Necesitas $${cashRound(req+fee)} ($${req} + $${fee} comisión) en ${B0.n}.`;S.banks[bk]=Math.max(0,cashRound(bal-req-fee));S.banks[toBk]=cashRound((S.banks[toBk]||0)+req);syncBankTotal();S.txLog.unshift({d:S.d,b:bk,t:`Transf. a ${BANKS[toBk].n} (com. $${fee})`,a:-cashRound(req+fee)});S.txLog=S.txLog.slice(0,20);if(typeof save==='function')save();return `Transferiste $${req} a ${BANKS[toBk].n} (comisión $${fee}).`}
   return ''}
+function bankIncomeDlg(bk,fromPhone,notice=''){
+  const bank=BANKS[bk],limits=depositAllowances();
+  const clean=Math.max(0,cashRound(cashSync()-(fiscalState().illicitCash||0)));
+  const ops=[],rows=[
+    ['salario','Salario',limits.salario,limits.shifts?`${limits.shifts} turnos pendientes · hasta $150 por turno`:limits.salario?'Empleo activo · cupo de hoy':'Completa un nuevo turno de trabajo.'],
+    ['negocio','Ventas del negocio',limits.negocio,hasRegisteredBusiness()?'Negocio registrado · hasta $1000 al día contando depósitos anteriores':'Abre un negocio o reactiva un local propio.'],
+    ['','Efectivo ordinario',limits.ordinary,'Cupo diario compartido entre las dos entidades.']
+  ];
+  const html=`<div class="card"><h4>Justificar ingresos · ${esc(bank.n)}</h4>
+    <p>${fromPhone?'Consulta desde el celular. Para entregar efectivo, visita la ventanilla y elige Finanzas → Justificar ingresos.':'El banco comprueba tus turnos y negocios automáticamente. Elige un depósito para confirmarlo.'}</p>
+    <div>Efectivo limpio $${clean} · Depositado hoy $${limits.today}</div>
+    ${notice?`<p role="status">${esc(notice)}</p>`:''}</div>`
+    +rows.map(([source,name,available,reason])=>{
+      const amount=Math.min(clean,available);
+      if(!fromPhone&&amount>0)ops.push([`Depositar $${amount} · ${name}`,()=>{
+        const result=bankOp(bk,'dep',amount,null,source);
+        bankIncomeDlg(bk,false,result);return '';
+      }]);
+      return `<div class="card"><h4>${name} · disponible $${available}</h4>${reason}</div>`;
+    }).join('');
+  if(fromPhone&&typeof phoneMapSelect==='function')ops.push(['📍 Marcar sucursal en el mapa',()=>{phoneMapSelect(bk==='coop'?'coop':'banco');return ''}]);
+  ops.push(['← Volver a la cuenta',()=>{bankDlg(bk,fromPhone);return ''}]);
+  show({n:'Justificar ingresos',phone:!!fromPhone,modal:1,o:()=>ops},'Procedencia del efectivo',html);
+}
 function bankDlg(bk,fromPhone,notice=''){const totalCash=cashSync(),f=fiscalState(),illicit=Math.min(totalCash,Math.max(0,cashRound(f.illicitCash))),cleanCash=Math.max(0,cashRound(totalCash-illicit)),B0=BANKS[bk]||BANKS.cero,other=bk==='cero'?'coop':'cero',bal=cashRound((S.banks&&S.banks[bk])||0),bankTotal=cashRound(cashRound((S.banks&&S.banks.cero)||0)+cashRound((S.banks&&S.banks.coop)||0)),isOpen=!!bankAccounts()[bk],minOpen=bankOpeningMinimum(bk);
   const recent=S.txLog.filter(x=>x.b===bk).slice(0,5);
   const body=`${B0.n} (${B0.sub})\nCuenta: ${isOpen?'✅ Abierta':'⬜ Pendiente de apertura presencial'} · Saldo: $${bal} · Total en cuentas: $${bankTotal}\nEfectivo limpio: $${cleanCash}${illicit>0?` · Dinero ilícito por blanquear: $${illicit}`:''}\nTarjeta ${B0.cardN}: ${S.cards[bk]?'✅ Activa':'⬜ No emitida ($'+B0.cardCost+')'}\nApertura: ${bk==='cero'?'cédula':'cédula o licencia'} + depósito mínimo $${minOpen}\nComisiones: Retiro ${Math.round(B0.wdrPct*100)}% (mín $${B0.wdrMin}) · Transferencia ${Math.round(B0.xferPct*100)}% · Mantenimiento $${B0.maint}/sem\nLímites: ventanilla $${B0.tellerLimit} · cajero $${B0.atmLimit}`;
@@ -783,10 +819,10 @@ function bankDlg(bk,fromPhone,notice=''){const totalCash=cashSync(),f=fiscalStat
       if(!fromPhone)ops.push([`🏦 Abrir cuenta · depósito inicial $${minOpen}`,()=>runBankAction(bk,'open',0)]);
       else ops.push(['📍 Abrir cuenta presencialmente',()=>`Visita ${B0.n} con ${bk==='cero'?'cédula':'cédula o licencia'} y $${minOpen}.`]);
     }
+    if(isOpen)ops.push(['📋 Justificar ingresos',()=>{bankIncomeDlg(bk,fromPhone);return ''}]);
     if(isOpen&&!fromPhone){
       ops.push([`💵 Depositar $50 (sin comisión)`,()=>runBankAction(bk,'dep',50)]);
       if(cleanCash>0)ops.push([illicit>0?`💵 Depositar efectivo limpio ($${cleanCash})`:`💵 Depositar todo ($${cleanCash})`,()=>runBankAction(bk,'dep',cleanCash)]);
-      if(cleanCash>500){if(S.job||S.shifts)ops.push(['📋 Depositar efectivo limpio · declarar salario',()=>runBankAction(bk,'dep',cleanCash,null,'salario')]);if(S.biz?.type)ops.push(['📋 Depositar efectivo limpio · declarar negocio',()=>runBankAction(bk,'dep',cleanCash,null,'negocio')]);}
       ops.push([`💸 Retirar $50 (comisión $${bankFee(bk,'wdr',50)})`,()=>runBankAction(bk,'wdr',50)]);
       if(bal>bankFee(bk,'wdr',10)){let mx=Math.min(B0.tellerLimit,Math.max(0,bal-bankFee(bk,'wdr',bal)));while(mx>0&&mx+bankFee(bk,'wdr',mx)>bal)mx--;if(mx>0)ops.push([`💸 Retirar máximo ($${mx} · com. $${bankFee(bk,'wdr',mx)})`,()=>runBankAction(bk,'wdr',mx)])}
     }
@@ -800,7 +836,7 @@ function bankDlg(bk,fromPhone,notice=''){const totalCash=cashSync(),f=fiscalStat
     showStorefront(B0.n,`${B0.sub} · ${isOpen?'Operaciones de cuenta, depósitos, retiros y tarjetas':'Abre tu cuenta presencialmente con tu documento'}`,buildOps(),'finanzas',notice,null,'',extra);
     return;
   }
-  const o={n:`🏦 ${B0.n}`,o:buildOps};
+  const o={n:`🏦 ${B0.n}`,phone:!!fromPhone,refreshPhone:fromPhone?()=>bankDlg(bk,true):null,o:buildOps};
   show(o,body,html)}
 function bankDep(n){return bankOp('cero','dep',n)}
 function bankWdr(n){return bankOp('cero','wdr',n)}

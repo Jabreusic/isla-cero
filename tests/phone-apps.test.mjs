@@ -10,7 +10,29 @@ const worldSource = readFileSync(new URL('../js/02-world.js', import.meta.url), 
 const npcPaymentSource = worldSource.slice(worldSource.indexOf('function recordMikeyDebtPayment('), worldSource.indexOf('function bankOp('));
 const debtPaymentSource = worldSource.slice(worldSource.indexOf('function recordMikeyDebtPayment('), worldSource.indexOf('function payBillByCash('));
 const storefrontSource = readFileSync(new URL('../js/53-storefront.js', import.meta.url), 'utf8');
-const npcBankAppSource = source.slice(source.indexOf('function npcPaymentRoster('), source.indexOf('function appConsorcio('));
+const npcBankAppSource = 'const phoneInternetCache=new Set();' + source.slice(source.indexOf('function usePhoneContent('),source.indexOf('function capturePhoneView(')) + source.slice(source.indexOf('function npcPaymentRoster('), source.indexOf('function appConsorcio('));
+
+test('Internet abre apps con el lanzador y el mapa vuelve sin duplicar el historial',()=>{
+  const pages=[],history=[],alerts=[];
+  const S={phone:{bat:80},task:{t:'Llevar paquete'}};
+  const context=createContext({
+    S,pl:{x:0,z:0},B:[{x:3,z:4,n:'Taller',int:{id:'taller'}}],
+    cur:{phone:1},phoneHistory:history,phTab:'home',save(){},
+    capturePhoneView:()=>({o:{refreshPhone:()=>pages.push('net')},tab:'home'}),
+    menu:id=>pages.push(id),openApp:id=>pages.push(id),toast:t=>alerts.push(t)
+  });
+  runInContext(browserSource+mapSource+source.slice(source.indexOf('function phoneBack('),source.indexOf('function showPhoneRecents(')),context);
+  runInContext("phoneWebAction('shop');phoneWebAction('services');phoneWebAction('map','ausente')",context);
+  assert.deepEqual(pages,['shop','infra']);
+  assert.equal(history.length,0);
+  assert.equal(S.phone.route,undefined);
+  runInContext("phoneWebAction('map','taller');phoneBack()",context);
+  assert.deepEqual(pages,['shop','infra','map','net']);
+  assert.match(alerts.at(-1),/Taller · 5 m/);
+  assert.equal(S.phone.route,'taller');
+  assert.equal(S.task.t,'Llevar paquete');
+  assert.equal(history.length,0);
+});
 
 test('browser sections open distinct pages and use current game state', () => {
   let view;

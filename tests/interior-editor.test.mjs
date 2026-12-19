@@ -116,3 +116,44 @@ test('live floor sync retains independent spatial objects',()=>{
   assert.equal(rec.objects.fl_casa_barrio_obj_1.x,-2);
   assert.equal(refreshed,1);
 });
+
+test('buscar espacio evita la puerta y los muebles, sin comprar ni mover hasta confirmar un pedido',()=>{
+  const {editor,context}=makeEditor();
+  context.S.m=250;
+  editor.pending={n:'Nevera',w:1,d:1,x:-2,z:-1,price:100};
+  editor.findFreeSpot();
+  assert.equal(editor.valid(editor.pending), '');
+  assert.equal(context.S.m,250);
+  assert.match(editor.notice,/Confirma/);
+  editor.pending={w:10,d:10,x:0,z:0,price:100};
+  editor.findFreeSpot();
+  assert.match(editor.notice,/No cabe/);
+  assert.equal(context.S.m,250);
+});
+
+test('se puede liberar una posición ocupada sin perder el objeto seleccionado',()=>{
+  const {editor,floor}=makeEditor();
+  editor.selected=editor.items()[0];
+  editor.findFreeSpot();
+  assert.notEqual(Math.hypot(floor.st[0].x+2,floor.st[0].z+1),0);
+  assert.equal(editor.valid(floor.st[0],editor.selected),'');
+});
+
+test('la decoración guardada vuelve al plano una sola vez sin cobrar de nuevo',()=>{
+  const {editor,context}=makeEditor();
+  editor.propId='casa_barrio';
+  const decor={n:'Pecera',k:'betta_tank',w:1.2,d:.65,h:1.1,c:'#0284c7'};
+  const storage=[{propId:editor.propId,itemId:'pecera_dec',decor}];
+  context.HOME.ensure=()=>({storage});
+  context.PHYS={ensure:()=>context.S.phys,syncHomeBuilding(){}};
+  context.S.m=25;
+  editor.pending={...decor,id:'pecera_dec',storageIdx:0};
+  editor.addAt({x:2,z:0});
+  assert.equal(storage.length,0);
+  const installed=context.S.phys.homeDecor.casa_barrio.placed;
+  assert.equal(installed[0].k,'betta_tank');
+  editor.pending={...decor,id:'pecera_dec',storageIdx:0};
+  editor.addAt({x:3,z:0});
+  assert.equal(installed.length,1);
+  assert.equal(context.S.m,25);
+});

@@ -73,3 +73,9 @@ test('furniture interaction points honor authored access points and use a local 
   assert.equal(context.target.interactionPoint.z,26.6);
   assert.equal(context.target.radius,1.35);
 });
+
+test('conduciendo no se regeneran acciones contextuales de salida ni de la calle',()=>{
+  const context={cur:null,riding:{t:'moto'}};
+  runInNewContext(targetSource,context);
+  assert.equal(context.contextualWorldTargets().length,0);
+});

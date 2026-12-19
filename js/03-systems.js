@@ -144,14 +144,14 @@ function robberyWitnesses(incident){
       mind.crimeFear=Math.max(mind.crimeFear||0,staff?90:65);
       mind.crimeFearDay=S.d;
       mind.crimeFearUntil=until;
-      mind.lastRobbery={day:S.d,placeId:incident.placeId||'',placeName:place,loot:incident.loot||0};
+      mind.lastRobbery={day:S.d,masked:!!S.mask,placeId:incident.placeId||'',placeName:place,loot:incident.loot||0};
       NPC_MIND.recordPlayerAction(o.n,o,{action:shoplifting?'hurto_local':'asalto_local',effect:'damage',target:o.n,
         direct:staff,witnessed:true,cameraRelevant:incident.cameraOn,
-        detail:`Presencié ${shoplifting?'el hurto en':'el asalto a'} ${place} y vi al agresor.`,amount:incident.loot||0});
+        detail:`Presencié ${shoplifting?'el hurto en':'el asalto a'} ${place} y ${S.mask?'solo vi a alguien con el rostro cubierto':'vi al agresor'}.`,amount:incident.loot||0});
     }
     if(typeof LIFE!=='undefined'){
-      LIFE.addMemory(shoplifting?'hurto_local':'asalto_local',[o.n,'Jugador'],`${o.n} presenció ${shoplifting?'el hurto en':'el asalto a'} ${place}.`,5,-85,[o.n]);
-      if(typeof LIFE.adjustRel==='function')LIFE.adjustRel(o.n,'Jugador',{trust:staff?-25:-15,aff:-12});
+      LIFE.addMemory(shoplifting?'hurto_local':'asalto_local',S.mask?[o.n]:[o.n,'Jugador'],`${o.n} presenció ${shoplifting?'el hurto en':'el asalto a'} ${place}.`,5,-85,[o.n]);
+      if(!S.mask&&typeof LIFE.adjustRel==='function')LIFE.adjustRel(o.n,'Jugador',{trust:staff?-25:-15,aff:-12});
     }
     o.crimeFearUntil=until;
     const p=pp(o),awayX=p[0]>=incident.x?1:-1,awayZ=p[1]>=incident.z?1:-1;
@@ -164,7 +164,7 @@ function robberyWitnesses(incident){
   }
   S.robberyIncidents=S.robberyIncidents||[];
   S.robberyIncidents.push({day:S.d,until,x:incident.x,z:incident.z,placeId:incident.placeId||'',placeName:place,
-    witnesses:witnesses.map(o=>o.n),cameraOn:!!incident.cameraOn,loot:incident.loot||0});
+    masked:!!S.mask,witnesses:witnesses.map(o=>o.n),cameraOn:!!incident.cameraOn,loot:incident.loot||0});
   S.robberyIncidents=S.robberyIncidents.slice(-8);
   return witnesses;
 }
@@ -210,17 +210,17 @@ function pickpocket(n){if(S.e<10)return 'Estás demasiado cansado para meter la 
     if(n.pkt.items.length&&Math.random()<.65){const itId=n.pkt.items[0],err=addItem(itId);if(!err){n.pkt.items.shift();H('c',3);H('g',-2);if(typeof NPC_MIND!=='undefined')NPC_MIND.recordPlayerAction(n.n,n,{action:'bolsilleo',effect:'harm',witnessed:false,direct:false,cameraRelevant:false,detail:`No vi cómo me sacaron ${ITEMS[itId].n} del bolsillo.`});return `¡Limpieza total! Le sacaste ${ITEMS[itId].n} del bolsillo a ${n.n} sin que lo note.`}}
     if(n.pkt.cash>0){const got=Math.min(n.pkt.cash,Math.max(8,Math.round(n.pkt.cash*(.35+Math.random()*.45))));n.pkt.cash-=got;S.m+=got;if(typeof markIllicitCash==='function')markIllicitCash(got,`Bolsilleo a ${n.n}`);H('c',3);H('g',-2);if(typeof NPC_MIND!=='undefined')NPC_MIND.recordPlayerAction(n.n,n,{action:'bolsilleo',effect:'harm',witnessed:false,direct:false,cameraRelevant:false,detail:`Me sacaron $${got} del bolsillo sin que me diera cuenta.`});return `¡Mano de seda! Le sacaste $${got} del bolsillo a ${n.n} sin levantar sospechas.`}
     return 'Tienes los bolsillos o la mochila al tope: no pudiste llevarte el objeto.'}
-  shout(n,'¡LADRÓN! ¡Me metió la mano al bolsillo!',3);anm(n,'argue',3);addR(n.n,-20);H('g',-6);H('c',1);
+  shout(n,'¡LADRÓN! ¡Me metió la mano al bolsillo!',3);anm(n,'argue',3);if(!S.mask)addR(n.n,-20);H('g',-6);H('c',1);
   if(typeof NPC_MIND!=='undefined')NPC_MIND.recordPlayerAction(n.n,n,{action:'bolsilleo',effect:'damage',witnessed:true,direct:true,cameraRelevant:false,detail:S.mask?'Me sorprendieron intentándome sacar el bolsillo, pero no vi bien el rostro.':'Me atraparon claramente intentando sacarme el bolsillo.',amount:1});
   if(!S.mask){addCrime(1,'Intento de bolsilleo',40,d!=='barrio');return `¡${n.n} te atrapó la mano! Grita a todo pulmón y te vio la cara.`}
-  addCrime(1,'Sospechoso enmascarado',25,false);return `¡${n.n} te descubrió y gritó, pero tu máscara ocultó tu rostro! Aléjate rápido.`}
+  addCrime(1,'Sospechoso enmascarado',25,false,!!S.mask);return `¡${n.n} te descubrió y gritó, pero tu máscara ocultó tu rostro! Aléjate rápido.`}
 function scamNpc(n){if(S.e<12)return 'Necesitas energía para montar el cuento.';
   if(n._scamD===S.d)return `${n.n} ya desconfía de ti hoy.`;
   n._scamD=S.d;S.e=Math.max(0,S.e-10);adv(15);const d=distAt(pl.x,pl.z);
   const ch=clamp(.52+(S.outfit===2?.15:0)+(S.hon.c>=12?.08:0)-(S.y<30?.2:0),.2,.88);
-  if(Math.random()<ch){const got=Math.max(28,Math.min((n.pkt&&n.pkt.cash)||55,Math.round(30+Math.random()*35)));if(n.pkt)n.pkt.cash=Math.max(0,n.pkt.cash-got);S.m+=got;if(typeof markIllicitCash==='function')markIllicitCash(got,`Estafa a ${n.n}`);H('c',4);H('g',-3);addR(n.n,-10);news(`Circula una nueva estafa callejera en ${DINFO[d].n}.`);return `¡Cayó redondo! Le vendiste un «pase VIP del Consorcio» falso a ${n.n} por +$${got}${S.outfit===2?' (tu ropa elegante ayudó)':''}.`}
-  shout(n,'¡Eso es una estafa! ¡Llamen a la policía!',3);anm(n,'argue',3);addR(n.n,-18);H('g',-5);
-  addCrime(1,'Estafa callejera',50,d!=='barrio');return `${n.n} olió la mentira al instante y armó escándalo.`}
+  if(Math.random()<ch){const got=Math.max(28,Math.min((n.pkt&&n.pkt.cash)||55,Math.round(30+Math.random()*35)));if(n.pkt)n.pkt.cash=Math.max(0,n.pkt.cash-got);S.m+=got;if(typeof markIllicitCash==='function')markIllicitCash(got,`Estafa a ${n.n}`);H('c',4);H('g',-3);if(!S.mask)addR(n.n,-10);news(`Circula una nueva estafa callejera en ${DINFO[d].n}.`);return `¡Cayó redondo! Le vendiste un «pase VIP del Consorcio» falso a ${n.n} por +$${got}${S.outfit===2?' (tu ropa elegante ayudó)':''}.`}
+  shout(n,'¡Eso es una estafa! ¡Llamen a la policía!',3);anm(n,'argue',3);if(!S.mask)addR(n.n,-18);H('g',-5);
+  addCrime(1,'Estafa callejera',50,d!=='barrio',!!S.mask);return `${n.n} olió la mentira al instante y armó escándalo.`}
 function stealShop(bId,itemId,nm){if(S.e<10)return 'Estás agotado para hurtar en sigilo.';
   const liveBiz=typeof BIZ_ECO!=='undefined'&&typeof CRIM!=='undefined'?Object.values(BIZ_ECO.ensure().businesses).find(b=>b.bId===bId):null;
   if(liveBiz)return CRIM.playerBusinessTheft(liveBiz.id,'vitrina','sigilo').msg;
@@ -234,7 +234,7 @@ function stealShop(bId,itemId,nm){if(S.e<10)return 'Estás agotado para hurtar e
     if(cam&&!S.mask){addCrime(1,`Hurto captado por cámara en ${nm}`,55,true);return `Te llevaste ${it.n}, pero la cámara de ${nm} grabó tu cara. ¡Cambia de ropa o escóndete!`}
     return `¡Hurto limpio en ${nm}! Guardaste ${it.n} (${cam?'tu máscara tapó tu cara en cámara':BLK?'apagón a favor':tm<camOff?'cámaras hackeadas':'sin cámaras'}).`}
   if(typeof ECO!=='undefined')ECO.onShopCrime(bId,nm,'steal',cam,true);
-  H('m',-8);H('g',-4);addCrime(2,`Hurto frustrado en ${nm}`,65,!S.mask||cam);
+  H('m',-8);H('g',-4);addCrime(2,`Hurto frustrado en ${nm}`,65,!S.mask||cam,!!S.mask);
   return `¡Te cacharon metiendo ${it.n} en la bolsa en ${nm}! ${cam&&!S.mask?'Las cámaras te grabaron de frente.':S.mask?'Al menos llevabas el rostro cubierto.':'Sal rápido antes de que llegue la patrulla.'}`}
 function robShop(bId,nm,maxC){if(S.e<18)return 'Estás demasiado cansado para un asalto.';
   const liveBiz=typeof BIZ_ECO!=='undefined'&&typeof CRIM!=='undefined'?Object.values(BIZ_ECO.ensure().businesses).find(b=>b.bId===bId):null;
@@ -246,7 +246,7 @@ function robShop(bId,nm,maxC){if(S.e<18)return 'Estás demasiado cansado para un
   S.m+=loot;if(typeof markIllicitCash==='function')markIllicitCash(loot,`Asalto a ${nm}`);H('c',8);H('g',-8);H('m',-10);
   if(typeof ECO!=='undefined')ECO.onShopCrime(bId,nm,'rob',cam,true);
   const lvl=bId==='banco'?3:2,fine=(bId==='banco'?180:85)-(cam?0:25)+(bs&&bs.alarm?20:0);
-  addCrime(lvl,`Asalto a ${nm}`,Math.max(40,fine),true);
+  addCrime(lvl,`Asalto a ${nm}`,Math.max(40,fine),true,!!S.mask);
   const target=typeof B!=='undefined'?B.find(b=>b.int?.id===bId):null;
   const sellerName=target?.int?.st?.find(st=>st.seller)?.seller||'';
   robberyWitnesses({x:pl.x,z:pl.z,loot,cameraOn:cam,placeId:bId,placeName:nm,sellerName});
@@ -385,7 +385,7 @@ function buildUBoxes(){for(const b of B){if(b.bg)continue;const id=b.int?b.int.i
   UBOX.push({ubox:1,bId:id,b,sty:b.sty,sec:sectorAt(b.x,b.z),n:`🔌 Caja de Conexiones · ${b.n}`,x:b.x+b.w/2+.22,z:b.z+b.d/2-.25,cutUntil:0,
     physicalState:persisted&&persisted.physicalState==='disconnected'?'disconnected':'connected',
     infrastructure:persisted&&persisted.mode==='underground'||b.sty==='ciudad'?'underground':'aerial'})}}
-function hasPower(bId,dist){const ub=UBOX.find(u=>u.bId===bId);if(ub&&ub.cutUntil>tm)return false;const bizRec=S.bizEco&&S.bizEco.businesses?Object.values(S.bizEco.businesses).find(b=>b&&(b.bId===bId||b.id===bId)):null;if(bizRec&&((bizRec.equipment&&bizRec.equipment.inversor_biz)||(Array.isArray(bizRec.expansions)&&bizRec.expansions.includes('respaldo_inversor'))))return true;if(typeof INFRA!=='undefined'&&INFRA._inited){const st=INFRA.getBuildingPowerState(bId,dist||'barrio');if(!st.hasPower)return false;if(st.mode==='generador'||st.mode==='bateria')return true}const u=BIZ_UTIL[bId];if(u&&u.gen)return true;if(BLK)return false;const sec=ub?ub.sec:sectorOfBld(bId);if(!sectorPower(sec))return false;if(S.grid.eliteCut&&!S.grid.fairMode&&dist==='barrio')return false;return !(u&&u.luz==='none')}
+function hasPower(bId,dist){const ub=UBOX.find(u=>u.bId===bId);if(ub&&ub.cutUntil>tm)return false;if(bId==='mybiz'&&S.biz?.type&&S.biz.inverter)return true;const bizRec=S.bizEco&&S.bizEco.businesses?Object.values(S.bizEco.businesses).find(b=>b&&(b.bId===bId||b.id===bId)):null;if(bizRec&&((bizRec.equipment&&bizRec.equipment.inversor_biz)||(Array.isArray(bizRec.expansions)&&bizRec.expansions.includes('respaldo_inversor'))))return true;if(typeof INFRA!=='undefined'&&INFRA._inited){const st=INFRA.getBuildingPowerState(bId,dist||'barrio');if(!st.hasPower)return false;if(st.mode==='generador'||st.mode==='bateria')return true}const u=BIZ_UTIL[bId];if(u&&u.gen)return true;if(BLK)return false;const sec=ub?ub.sec:sectorOfBld(bId);if(!sectorPower(sec))return false;if(S.grid.eliteCut&&!S.grid.fairMode&&dist==='barrio')return false;return !(u&&u.luz==='none')}
 function hasWater(dist,isHome){if(isHome&&S.utilityDebt?.suspended)return !!S.util.tinaco;if(typeof INFRA!=='undefined'&&INFRA._inited){const ws=INFRA.getBuildingWaterState(dist||'barrio',isHome);if(!ws.hasWater)return false}if(isHome){const fid=upFloor&&upFloor.id;if(fid==='apto_ciudad')return true;if(S.util.agua==='none')return false;if(S.util.tinaco)return true;if(S.grid.watCut&&!S.grid.fairMode&&(dist==='barrio'||dist==='puerto'))return false;return true}
   return !(S.grid.watCut&&!S.grid.fairMode&&(dist==='barrio'||dist==='puerto'))}
 function homePower(flId){if(typeof NEIGHBOR_UTILS!=='undefined'&&NEIGHBOR_UTILS.homePower())return true;if(S.utilityDebt?.suspended)return !!S.util.inv;if(flId==='apto_ciudad')return true;if(S.util.luz==='none')return false;if(S.util.inv)return true;if(typeof INFRA!=='undefined'&&INFRA._inited){const d=flId==='lomas_home'?'lomas_oeste':flId==='ensanche_apto'?'ensanche_sur':'barrio';if(!INFRA.getBuildingPowerState(flId||'cuarto',d).hasPower)return false}const sec=sectorOfBld(flId||'cuarto_p2');if(!sectorPower(sec))return false;return !BLK&&!(S.grid.eliteCut&&!S.grid.fairMode)}
@@ -397,11 +397,11 @@ function uboxReact(ub){
   for(const o of nearNpcs){
     const d=Math.hypot(pp(o)[0]-ub.x,pp(o)[1]-ub.z),rel=R(o.n);
     const isOwner=o.clerk&&Math.hypot(o.hx-ub.b.x,o.hz-ub.b.z)<8;
-    if(isOwner){ownerAngry=true;witnesses++;shout(o,'¡Oye! ¡Suelta esa caja eléctrica ahora mismo!',3.5);anm(o,'argue',3);addR(o.n,-18);H('m',-6)}
-    else if(d<11&&rel<25){witnesses++;shout(o,ub.sty==='ciudad'||ub.sty==='playa'?'¡Seguridad! ¡Están saboteando la luz!':'¡Ey! ¿Qué haces tocando los fusibles?',2.8);addR(o.n,-8)}
+    if(isOwner){ownerAngry=true;witnesses++;shout(o,'¡Oye! ¡Suelta esa caja eléctrica ahora mismo!',3.5);anm(o,'argue',3);if(!S.mask)addR(o.n,-18);H('m',-6)}
+    else if(d<11&&rel<25){witnesses++;shout(o,ub.sty==='ciudad'||ub.sty==='playa'?'¡Seguridad! ¡Están saboteando la luz!':'¡Ey! ¿Qué haces tocando los fusibles?',2.8);if(!S.mask)addR(o.n,-8)}
   }
   const hiSec=ub.sty==='ciudad'||ub.sty==='playa'||['banco','comisaria','clinica','consorcio','casino','ayuntamiento'].includes(ub.bId);
-  if(witnesses>0||hiSec)addCrime(hiSec?2:1,`Manipulación de caja eléctrica en ${ub.b.n}`,hiSec?65:40,!S.mask);
+  if(witnesses>0||hiSec)addCrime(hiSec?2:1,`Manipulación de caja eléctrica en ${ub.b.n}`,hiSec?65:40,!S.mask,!!S.mask);
   return{witnesses,ownerAngry}}
 function bizUtilInfo(bId,nm){const u=BIZ_UTIL[bId]||{luz:'legal',agua:'legal',net:'none',gen:0},b=B.find(x=>x.int&&x.int.id===bId),d=b?b.sty:'barrio',ub=UBOX.find(x=>x.bId===bId),sec=ub?ub.sec:sectorOfBld(bId),sc=S.sectors[sec]||{st:'normal'};
   const pw=hasPower(bId,d),wa=u.agua!=='none'&&hasWater(d,false),nt=u.net!=='none'&&(!S.grid.netCut||u.gen);
@@ -671,10 +671,17 @@ function roulDlg(betSel,res){if(S.y<40&&S.outfit!==2){show({n:'🎡 Ruleta Sol D
 function workMedic(){const h=S.t/60;if(h<7||h>19)return 'Turnos de emergencias de 7:00 a 19:00.';if(S.y<45)return 'Dra. Salcedo: «Higiene mínima 45% para tocar camillas.»';if(S.e<25)return 'Estás agotado para turno médico.';const cert=!!S.edu.courses.med,base=Math.round((cert?92:62)*eduMult()),bon=(S.idDoc&&!S.wanted&&!S.charges.length)?10:0;S.m+=base+bon;S.e=Math.max(0,S.e-24);S.y=Math.max(0,S.y-10);S.shifts++;H('g',3);H('k',2);adv(240,'work');checkCh();return `Turno de ${cert?'Paramédico Certificado':'camillero'} en Emergencias completado: +$${base+bon}${bon?' (incluye bono Cédula)':''}.`}
 function startMedRun(){if(S.task)return 'Ya tienes un encargo activo. Revisa 📱.';const pool=[AM[2],AM[3],AM[10],NP[4]].filter(o=>o&&o.vis);if(!pool.length)return 'Los vecinos están durmiendo.';const dest=pool[Math.random()*pool.length|0],pay=Math.round(26*(S.ev==='huelga'?1.4:1));S.task={k:'med',t:`Medicina a ${dest.n}`,to:dest.n,from:'Doña Milagros',pay,d:`Lleva el remedio natural de Doña Milagros a ${dest.n}. Paga $${pay}.`};toast(`🌿 Lleva remedio a ${dest.n}`);return `Doña Milagros te pasa un frasco tibio: «Llévale esto a ${dest.n}. Te doy $${pay}.»`}
 function clearPolice(){S.wanted=0;S.fines=0;S.charges=[];S.jail=0;COPS.forEach(c=>{c.gone=1});COPS=[]}
-function addCrime(lvl,charge,fine,force){const d=distAt(pl.x,pl.z),copNear=TR.some(v=>v.cop&&Math.hypot(v.x-pl.x,v.z-pl.z)<24)||COPS.length>0;
+function addCrime(lvl,charge,fine,force,anonymous=false){const d=distAt(pl.x,pl.z),copNear=TR.some(v=>v.cop&&Math.hypot(v.x-pl.x,v.z-pl.z)<24)||COPS.length>0;
   if(!force&&d==='barrio'&&S.ev!=='redada'&&S.wanted<2&&!copNear)return false;
   if(!force&&d==='puerto'&&!copNear&&Math.random()>.75)return false;
-  S.wanted=Math.max(S.wanted,clamp(lvl,1,3));S.fines=(S.fines||0)+(fine||0);
+  S.wanted=Math.max(S.wanted,clamp(lvl,1,3));
+  if(anonymous){
+    evadeT=22;
+    toast('🚨 Búsqueda en la zona · Rostro sin identificar');
+    news(`La policía busca a una persona sin identificar por ${charge}.`);
+    return true;
+  }
+  S.fines=(S.fines||0)+(fine||0);
   if(charge&&!S.charges.includes(charge)){S.charges.push(charge);S.charges=S.charges.slice(-6)}
   H('p',-4);evadeT=22;toast(`🚨 Expediente Policial Nv.${S.wanted}: ${charge}`);news(`Policía Metropolitana abrió cargo: ${charge}.`);return true}
 function payFines(){const c=Math.max(35,S.fines||0);if(S.m<c)return `Necesitas $${c} para pagar multas/fianza.`;S.m-=c;clearPolice();H('p',4);return `Pagaste $${c}. Tu expediente queda limpio${upFloor&&upFloor.id==='comisaria_p2'?' y ya puedes salir de las celdas':''}.`}
@@ -757,23 +764,35 @@ function buyBiz(type,payMode){const bt=BIZ_TYPES[type];if(!bt)return 'Negocio in
   S.biz.type=type;S.biz.stock=Math.max(S.biz.stock||0,12);S.biz.protRefused=0;
   H('m',8);H('g',5);news(`¡Emprendimiento! Abriste ${bt.n} en Barrio Sur.`);
   return `🎉 ¡Felicidades! Abriste ${bt.n} con 12 unidades de stock inicial. Contrata a Júnior como empleado o atiende tú mismo y cobra tu caja cada día.`}
+function upgradeNeighborhoodShop(key){
+  const b=S.biz,upgrade={inverter:[240,'Inversor'],tank:[120,'Depósito de agua'],shelves:[70,'Estanterías']}[key];
+  if(!b?.type||!upgrade)return 'Negocio o mejora no disponible.';
+  if(b[key])return 'Ya está instalado.';
+  const [cost,name]=upgrade;
+  if(S.m<cost)return `Necesitas $${cost} para instalar el equipo.`;
+  S.m-=cost;b[key]=true;
+  if(key==='tank')b.water=12;
+  save();return `✅ ${name} instalado (-$${cost}).`;
+}
 function bizDailyTick(){if(!S.biz||!S.biz.type)return '';const bt=BIZ_TYPES[S.biz.type];if(!bt)return '';
-  const pwr=hasPower('mybiz','barrio'),wat=!bt.needWater||hasWater('barrio',false);
+  const pwr=S.biz.inverter||hasPower('mybiz','barrio'),network=hasWater('barrio',false),wat=!bt.needWater||network||S.biz.water>0;
+  if(network&&S.biz.tank)S.biz.water=12;
   if(S.d%4===0)S.biz.taxDue=(S.biz.taxDue||0)+bt.tax;
   let note='';
   if(S.d%7===0){S.biz.protPaid=0;if(S.biz.protRefused&&S.hon.g<25&&!(S.social&&S.social.allies.length>=2)){const dmg=Math.min(S.biz.stock,6);S.biz.stock=Math.max(0,S.biz.stock-dmg);S.biz.cash=Math.max(0,S.biz.cash-25);note=' ⚠️ Los muchachos de Mikey pasaron a intimidar tu local (-stock/-$25).';news('Mikey apretó un negocio nuevo por negarse a pagar protección.')}}
   if(!pwr){msg('Tu Negocio',`⚡ ${bt.n} estuvo sin luz hoy (sector ${sectorOfBld('mybiz')}) y perdió ventas.`);return 'Tu negocio perdió ventas por falta de luz.'}
   if(!wat){msg('Tu Negocio',`💧 ${bt.n} no tuvo agua hoy: no pudo operar lavados.`);return 'Tu lavadero no tuvo agua hoy.'}
   if((S.biz.stock||0)<=0){msg('Tu Negocio',`📦 ${bt.n} se quedó sin inventario. Repón stock para seguir facturando.`);return ''}
+  if(bt.needWater&&!network)S.biz.water--;
   const used=Math.min(S.biz.stock,S.biz.emp?6:3);S.biz.stock-=used;
   const comB=typeof HUELLA!=='undefined'?1+HUELLA.gradeIdx((S.huella&&S.huella.trades.com)||0)*.08:1;
   const gross=Math.round(((bt.minInc+Math.random()*(bt.maxInc-bt.minInc))*(S.biz.emp?1.35:.78)+(S.biz.type==='lavadero'&&S.edu.courses.mec?25:0))*comB);
   const wage=S.biz.emp?bt.empWage:0,net=Math.max(0,gross-wage);
   S.biz.cash=(S.biz.cash||0)+net;
   if(typeof HUELLA!=='undefined'){HUELLA.practice('com','biz_day_'+S.biz.type,{diff:2,solo:!S.biz.emp});HUELLA.practice('adm','biz_adm',{diff:2});HUELLA.learn('gestion_inv',bt.n)}
-  msg('Tu Negocio',`🏪 ${bt.n}: ventas $${gross}${wage?` - empleado $${wage}`:''} = +$${net} a caja (acumulado: $${S.biz.cash}). Stock: ${S.biz.stock}/${bt.maxStock}.${note}`);
+  msg('Tu Negocio',`🏪 ${bt.n}: ventas $${gross}${wage?` - empleado $${wage}`:''} = +$${net} a caja (acumulado: $${S.biz.cash}). Stock: ${S.biz.stock}/${bt.maxStock+(S.biz.shelves?25:0)}.${note}`);
   return ''}
-function bizDlg(notice=''){const b=S.biz,bt=b.type?BIZ_TYPES[b.type]:null,pwr=hasPower('mybiz','barrio'),wat=hasWater('barrio',false);
+function bizDlg(notice=''){const b=S.biz,base=b.type?BIZ_TYPES[b.type]:null,bt=base&&{...base,maxStock:base.maxStock+(b.shelves?25:0)},pwr=b.inverter||hasPower('mybiz','barrio'),wat=!bt?.needWater||hasWater('barrio',false)||b.water>0;
   const body=bt?`${bt.n}\n• Caja acumulada: $${b.cash||0} · Stock: ${b.stock||0}/${bt.maxStock}\n• Empleado NPC (Júnior): ${b.emp?`✅ Contratado ($${bt.empWage}/día · +35% ventas)`:'⬜ Sin empleado'}\n• Servicios: ⚡ ${pwr?'Con luz':'SIN LUZ'} · 💧 ${wat?'Con agua':'SIN AGUA'}\n• Arbitrio municipal pendiente: $${b.taxDue||0} · Protección Mikey ($${bt.prot}/sem): ${b.protPaid?'✅ Pagada':b.protRefused?'⚔️ Rechazada':'Pendiente'}`
     :'Aún no tienes negocio propio.\nElige un emprendimiento en Barrio Sur para generar ingresos pasivos diarios, contratar empleado NPC y gestionar stock, luz/agua, arbitrios y protección:';
   const o={n:bt?bt.n:'🏪 Abrir Tu Negocio Propio',o:()=>{const ops=[];
@@ -787,6 +806,9 @@ function bizDlg(notice=''){const b=S.biz,bt=b.type?BIZ_TYPES[b.type]:null,pwr=ha
     }
     if((b.cash||0)>0)ops.push([`💰 Retirar ganancias de caja (+$${b.cash})`,()=>{const g=b.cash;S.m+=g;b.cash=0;H('m',2);toast(`Retiraste $${g} de tu negocio.`);return ''}]);
     if((b.stock||0)<bt.maxStock)ops.push([`📦 Reponer +10 stock ($20 · tienes ${b.stock}/${bt.maxStock})`,()=>{if(S.m<20)return 'Necesitas $20.';S.m-=20;b.stock=Math.min(bt.maxStock,(b.stock||0)+10);bizDlg();return ''}]);
+    if(!b.inverter)ops.push(['🔋 Instalar inversor comercial ($240)',()=>upgradeNeighborhoodShop('inverter')]);
+    if(bt.needWater&&!b.tank)ops.push(['💧 Instalar depósito de agua ($120 · 12 días de reserva)',()=>upgradeNeighborhoodShop('tank')]);
+    if(!b.shelves)ops.push(['📦 Instalar estanterías ($70 · +25 de stock)',()=>upgradeNeighborhoodShop('shelves')]);
     ops.push([b.emp?'👤 Despedir a Júnior (ahorrar salario diario)':`👤 Contratar a Júnior ($${bt.empWage}/día · atiende local +35% ventas)`,()=>{b.emp=b.emp?0:1;toast(b.emp?'Júnior contratado en tu negocio.':'Despediste a Júnior.');return ''}]);
     if((b.taxDue||0)>0)ops.push([`🏛️ Pagar arbitrio municipal ($${b.taxDue} · +4 Comerciantes)`,()=>{if(S.m<b.taxDue)return `Necesitas $${b.taxDue}.`;S.m-=b.taxDue;b.taxDue=0;H('m',4);H('p',2);return ''}]);
     if(!b.protPaid)ops.push([`🤝 Pagar cuota de protección a Mikey ($${bt.prot}/sem)`,()=>{if(S.m<bt.prot)return `Necesitas $${bt.prot}.`;S.m-=bt.prot;b.protPaid=1;b.protRefused=0;addR('Mikey',4);H('c',2);return ''}]);
@@ -795,7 +817,7 @@ function bizDlg(notice=''){const b=S.biz,bt=b.type?BIZ_TYPES[b.type]:null,pwr=ha
     if(typeof BIZ_ECO!=='undefined')ops.push(['🏢 Ecosistema Empresarial (Sucursales, Equipamiento y Competencia)',()=>{BIZ_ECO.openManagerDlg('mis_negocios');return ''}]);
     return ops}};
   const ops=o.o(),icon=label=>/caja|retirar|ganancias/i.test(label)?'💰':/stock|reponer/i.test(label)?'📦':/emplead|júnior/i.test(label)?'👤':/expandi|emprendimiento|abrir/i.test(label)?'🏗️':/arbitrio|impuesto/i.test(label)?'🏛️':/protección|negarte/i.test(label)?'🤝':'🏪';
-  const actionHtml=`<div class="storefront"><div class="store-hero"><small>NEGOCIO DE BARRIO · ${bt?(pwr&&wat?'OPERATIVO':'REVISAR SERVICIOS'):'EMPRENDIMIENTO'}</small><strong>${esc(bt?.n||'Tu próximo negocio')}</strong><span>${bt?`Ventas estimadas $${bt.minInc}–$${bt.maxInc}/día · ${b.emp?'Júnior aumenta las ventas 35%':'Atención sin empleado'}`:'Elige un emprendimiento y gestiona su operación desde este panel.'}</span><div class="store-balances"><b>💵 Efectivo: $${S.m}</b>${bt?`<b>📦 Stock: ${b.stock||0}/${bt.maxStock}</b><b>💰 Caja: $${b.cash||0}</b><b>👤 ${b.emp?'Júnior contratado':'Sin empleado'}</b><b>🏛️ Arbitrio: $${b.taxDue||0}</b><b>⚡ ${pwr?'Luz':'Sin luz'} · 💧 ${wat?'Agua':'Sin agua'}</b>`:`<b>🏦 Banco: $${S.bank||0}</b>`}</div></div>${notice?`<div class="store-notice" role="status">${esc(notice)}</div>`:''}<div class="store-list">${ops.map(([label],index)=>{const danger=/negarte|arriesgad/i.test(label);return `<div class="store-entry"><button type="button" class="store-product${danger?' store-danger':''}" data-legacy-biz-action="${index}"><span class="store-icon" aria-hidden="true">${icon(label)}</span><span class="store-copy"><strong>${esc(label)}</strong><small>${danger?'Puede causar represalias contra el negocio.':'Gestiona directamente esta opción del negocio.'}</small></span><span class="store-price">Ejecutar</span></button></div>`}).join('')}</div></div>`;
+  const actionHtml=`<div class="storefront"><div class="store-hero"><small>NEGOCIO DE BARRIO · ${bt?(pwr&&wat?'OPERATIVO':'REVISAR SERVICIOS'):'EMPRENDIMIENTO'}</small><strong>${esc(bt?.n||'Tu próximo negocio')}</strong><span>${bt?`Ventas estimadas $${bt.minInc}–$${bt.maxInc}/día · ${b.emp?'Júnior aumenta las ventas 35%':'Atención sin empleado'}`:'Elige un emprendimiento y gestiona su operación desde este panel.'}</span><div class="store-balances"><b>💵 Efectivo: $${S.m}</b>${bt?`<b>📦 Stock: ${b.stock||0}/${bt.maxStock}</b><b>⚡ ${b.inverter?'Inversor instalado':pwr?'Red activa':'Sin luz'}</b>${bt.needWater?`<b>💧 ${b.tank?(b.water||0)+'/12 días de reserva':wat?'Red activa':'Sin agua'}</b>`:''}<b>💰 Caja: $${b.cash||0}</b><b>👤 ${b.emp?'Júnior contratado':'Sin empleado'}</b><b>🏛️ Arbitrio: $${b.taxDue||0}</b>`:`<b>🏦 Banco: $${S.bank||0}</b>`}</div></div>${notice?`<div class="store-notice" role="status">${esc(notice)}</div>`:''}<div class="store-list">${ops.map(([label],index)=>{const danger=/negarte|arriesgad/i.test(label);return `<div class="store-entry"><button type="button" class="store-product${danger?' store-danger':''}" data-legacy-biz-action="${index}"><span class="store-icon" aria-hidden="true">${icon(label)}</span><span class="store-copy"><strong>${esc(label)}</strong><small>${danger?'Puede causar represalias contra el negocio.':'Gestiona directamente esta opción del negocio.'}</small></span><span class="store-price">Ejecutar</span></button></div>`}).join('')}</div></div>`;
   show({...o,modal:1,o:()=>[]},body,actionHtml);
   if(typeof document!=='undefined')document.querySelectorAll('#dv [data-legacy-biz-action]').forEach(button=>button.addEventListener('click',()=>{
     const action=ops[Number(button.dataset.legacyBizAction)];if(!action)return;

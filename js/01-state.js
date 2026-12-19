@@ -612,6 +612,7 @@ function payFunds(amt,mode){if(amt<=0)return '';
   if(S.m<amt)return `No tienes $${amt} en efectivo.`;S.m-=amt;return ''}
 function buyOutfit(idx,payMode,toCloset){const of=OUTFITS[idx];if(!of)return 'Prenda no encontrada.';if(S.ownedOutfits.includes(idx))return `Ya eres dueño de «${of.n}».`;if(toCloset&&!useData(3))return '📵 Sin datos o conexión (se requieren 3 MB): no se confirmó la compra ni se descontó dinero.';
   const err=payFunds(of.price,payMode||'cash');if(err)return err;
+  if(of.price>=100&&typeof PLAYER_LIFE!=='undefined')PLAYER_LIFE.state().purchases++;
   S.ownedOutfits.push(idx);if(toCloset){if(!S.closet.includes(idx))S.closet.push(idx)}
   H('m',2);return `🛍️ Compraste «${of.n}» ($${of.price}${payMode&&payMode!=='cash'?' con tarjeta':' en efectivo'}). ${toCloset?'Enviada al armario de tu vivienda.':'Ya disponible en tu guardarropa.'}`}
 function changeOutfit(idx){const of=OUTFITS[idx%OUTFITS.length],realIdx=idx%OUTFITS.length;
@@ -620,9 +621,16 @@ function changeOutfit(idx){const of=OUTFITS[idx%OUTFITS.length],realIdx=idx%OUTF
   S.outfit=realIdx;LO[9].ot=of.ot;LO[9].pt=of.pt;LO[9].sh=of.sh||'#f8fafc';LO[9].pants=of.pants||'regular';LO[9].shoes=of.shoes||'sneakers';delete LK[9];
   if(!S.wardrobe)S.wardrobe=defaultWardrobe();
   S.wardrobe.topOn=1;S.wardrobe.pantsOn=1;S.wardrobe.shoesOn=1;
-  if(prev!==realIdx){S.wardrobe.daysSame=0;S.wardrobe.dirty=0;S.wardrobe.lastOutfit=realIdx}
-  if(S.wanted>0&&!COPS.length){S.wanted=Math.max(0,S.wanted-1);return `Te cambias a «${of.n}» (ropa limpia). Al cambiar de aspecto confundes a los testigos (búsqueda bajó a Nv.${S.wanted}).`}
-  return `👕 Te pones «${of.n}» (limpia y fresca).`}
+  if(prev!==realIdx){
+    const w=S.wardrobe;
+    w.byOutfit=w.byOutfit||{};
+    w.byOutfit[prev]={dirty:w.dirty||0,daysSame:w.daysSame||0};
+    w.dirty=w.byOutfit[realIdx]?.dirty||0;w.daysSame=w.byOutfit[realIdx]?.daysSame||0;
+    w.lastOutfit=realIdx;
+  }
+  const condition=S.wardrobe.dirty>=35?'necesita lavado':'ropa limpia';
+  if(S.wanted>0&&!COPS.length){S.wanted=Math.max(0,S.wanted-1);return `Te cambias a «${of.n}» (${condition}). Al cambiar de aspecto confundes a los testigos (búsqueda bajó a Nv.${S.wanted}).`}
+  return `👕 Te pones «${of.n}» (${condition}).`}
 function toggleGarment(part){
   if(!S.wardrobe)S.wardrobe=defaultWardrobe();
   const isFem=!!(S.look&&S.look.gender==='female');
@@ -638,12 +646,14 @@ function washClothes(duration){
   if(duration)advanceGameMinutes(duration,'wash');
   if(!S.wardrobe)S.wardrobe=defaultWardrobe();
   S.wardrobe.dirty=0;S.wardrobe.daysSame=0;
+  if(S.wardrobe.byOutfit)delete S.wardrobe.byOutfit[S.outfit];
   if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,'shower',2.2);
   return '🧼 Lavaste tu ropa: sin manchas ni mal olor (0% suciedad, -1 jabón).';
 }
 function useToilet(){
   advanceGameMinutes(5,'wash');
   S.toiletDueDay=S.d+3;
+  if(typeof PLAYER_LIFE!=='undefined')PLAYER_LIFE.toilet();
   return '🚻 Fuiste al baño. La necesidad volverá dentro de 3 días.';
 }
 const HAIR_TYPES=[['liso','Liso'],['rizo','Rizo / Ondulado'],['crespo','Crespo / Afro']];
@@ -765,7 +775,7 @@ function groomDailyTick(){
     S.wardrobe.dirty=Math.min(100,(S.wardrobe.dirty||0)+22);
   }
 }
-function toggleMask(){if(!S.inv.includes('pasamontanas'))return 'Necesitas un Pañuelo / Pasamontañas (se vende en Casa de Empeño El Gato).';S.mask=S.mask?0:1;return S.mask?'🎭 Rostro cubierto: cámaras y testigos tardarán en identificarte (pero levantas sospecha ante policías).':'Te descubres el rostro.'}
+function toggleMask(){if(!S.inv.includes('pasamontanas'))return 'Necesitas un Pañuelo / Pasamontañas (se vende en Casa de Empeño El Gato).';S.mask=S.mask?0:1;return S.mask?'🎭 Rostro cubierto: los testigos y las cámaras no ven tu cara. Pueden dar la alarma.':'Te descubres el rostro.'}
 function canChangeClothesHere(){
   if(typeof upFloor!=='undefined'&&upFloor&&['cuarto_p2','hotel_p2'].includes(upFloor.id))return true;
   if(typeof inBld!=='undefined'&&inBld&&inBld.int&&['cuarto','casa_barrio','apto_ciudad','pawn','hotel','boutique','galeria'].includes(inBld.int.id))return true;

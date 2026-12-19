@@ -3,6 +3,7 @@ const PERSONAL_CARE={
   _inited:false,
 
   toiletOption(){
+    if(typeof PLAYER_LIFE!=='undefined')return[`🚻 Ir al baño · ${Math.round(PLAYER_LIFE.bathroom())}% → 100% · 5 min`,useToilet];
     const remaining=Math.max(0,(S.toiletDueDay||S.d+3)-S.d);
     return[`🚻 Ir al baño (gratis · necesidad cada 3 días)${remaining?` · próxima en ${remaining}d`:''}`,useToilet];
   },

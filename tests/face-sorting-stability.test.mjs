@@ -43,7 +43,8 @@ test('bus y carro en ángulo dibujan ventanas, puertas y detalles por encima de 
     const bodyIdx = drawn.findIndex(f => f[4] === bodySideColor);
     const doorIdx = drawn.findIndex(f => f[4] === '#b9871f');
     const stripeIdx = drawn.findIndex(f => f[4] === '#39b9c9');
-    const glassIndices = drawn.map((f, i) => f[4] === '#203f52' ? i : -1).filter(i => i >= 0);
+    const tint = bus.parts.find(p => p.id === 'window-1-0').faces.left;
+    const glassIndices = drawn.map((f, i) => f[4] === tint ? i : -1).filter(i => i >= 0);
     const nearGlassAfterBody = glassIndices.filter(i => i > bodyIdx);
     assert.ok(bodyIdx >= 0, 'carrocería lateral visible');
     assert.ok(doorIdx > bodyIdx, `puerta del bus debe dibujarse después de carrocería (cx=${cx})`);

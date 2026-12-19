@@ -12,7 +12,7 @@
     Object.assign(part(id, x, y, z, w, h, d, faces, layer), { shape: 'cylinder', segments: 10 });
   const tilted = (piece, radians) => Object.assign(piece, { tiltX: radians });
   const body = paint('@body', '@body-dark', '@body-light');
-  const glass = paint('#1d3547', '#203f52', '#375d70');
+  const glass = paint('rgba(88,138,171,0.29)');
   const metal = paint('#46505a', '#39434d', '#68737d');
   const pod = paint('#202e39', '#18232d', '#344653');
   const energy = paint('#5be7ef', '#2bbecf', '#b4fbff');
@@ -27,6 +27,27 @@
       colliders: colliders || [{ id: 'main', name: 'Carrocería',
         position: { x: 0, y: bounds.y / 2, z: 0 }, size: { ...bounds } }]
     };
+  }
+  const trim=paint('#455465','#263444','#63788a');
+  const leather=paint('#825847','#603f34','#ad7960');
+  // Paneles exteriores alrededor de un espacio libre para piernas y butacas.
+  function cabin(p,width,back,front,floor,sill,dash,driverX){
+    const center=(front+back)/2,depth=front-back,h=sill-floor;
+    p.push(part('carpet',0,floor,center,width-.16,.04,depth-.1,pod),
+      part('firewall',0,floor+h/2,front-.055,width,h,.11,body),
+      part('rear-panel',0,floor+h/2,back+.055,width,h,.11,body),
+      part('steering-column',driverX,sill-.035,dash,.085,.085,.27,metal),
+      tilted(cylinder('steering',driverX,sill+.045,dash-.13,.29,.045,.29,pod),1.13),
+      part('instruments',driverX,sill+.085,dash+.12,.22,.06,.045,energy));
+    for(const side of [-1,1])p.push(
+      part('side-panel-'+side,side*(width/2-.05),floor+h/2,center,.1,h,depth,body),
+      part('armrest-'+side,side*(width/2-.13),sill-.14,center,.1,.07,depth*.65,trim));
+  }
+  function seat(p,id,x,z,floor,w,h,upholstery=leather){
+    p.push(part('base-'+id,x,floor+h*.16,z+.16,w*.74,h*.32,.31,pod),
+      part('cushion-'+id,x,floor+h*.35,z+.16,w,h*.16,.42,upholstery),
+      tilted(part('seat-'+id,x,floor+h*.6,z,w,h*.56,.13,upholstery),-.1),
+      part('headrest-'+id,x,floor+h*.935,z-.03,w*.68,h*.16,.15,upholstery));
   }
   function hoverModules(parts, width, length, radius, depth) {
     for (const side of [-1, 1]) for (const end of [-1, 1]) {
@@ -52,10 +73,14 @@
   {
     const w = 1.7, l = 3.8, p = [
       part('chassis', 0, .27, 0, w * .9, .24, l * .95, metal),
-      part('body', 0, .67, 0, w, .56, l, body),
+      part('body',0,.46,0,w,.14,l,body),
+      part('nose',0,.74,1.28,w,.42,1.24,body),
+      part('boot',0,.74,-1.49,w,.42,.82,body),
       wedge('hood', 0, .94, 1.27, w * .96, .22, 1.16, body, .58, 1),
       wedge('trunk', 0, .91, -1.43, w * .94, .15, .82, body, .18, 1),
-      wedge('cabin', 0, 1.16, -.23, w * .83, .5, 1.9, glass, .22, 1),
+      part('dashboard',0,.98,.53,1.35,.13,.28,metal),
+      part('console',0,.72,0,.17,.34,.73,trim),
+
       part('roof', 0, 1.44, -.29, w * .75, .09, 1.36, body, 2),
       tilted(part('windshield', 0, 1.17, .71, w * .69, .4, .055, glass, 3), -.43),
       tilted(part('rear-window', 0, 1.17, -1.13, w * .65, .35, .055, glass, 3), .38),
@@ -65,7 +90,13 @@
       part('front-license', 0, .31, l / 2 + .14, .34, .1, .035, paint('#e9edf2'), 4),
       part('rear-license', 0, .31, -l / 2 - .14, .34, .1, .035, paint('#e9edf2'), 4)
     ];
+    cabin(p,w,-1.08,.66,.53,.95,.29,.34);
     for (const side of [-1, 1]) {
+      seat(p,'front-'+side,side*.34,-.14,.53,.48,.72);
+      seat(p,'rear-'+side,side*.34,-.9,.53,.55,.66,trim);
+      p.push(
+        tilted(part('a-post-'+side,side*.65,1.17,.58,.08,.56,.09,body),-.55),
+        tilted(part('rear-post-'+side,side*.65,1.17,-1.06,.1,.54,.16,body),.34));
       p.push(part(`front-side-window-${side}`, side * (w * .415 + .025), 1.18,
         .16, .055, .33, .64, glass, 3));
       p.push(part(`rear-side-window-${side}`, side * (w * .415 + .025), 1.18,
@@ -90,8 +121,9 @@
       part('chassis', 0, .33, 0, w * .88, .24, l * .94, metal),
       part('cargo-bed', 0, 1.12, -1.22, w, 1.25, 3.55, body),
       part('cargo-roof', 0, 1.83, -1.22, w * .94, .12, 3.42, body, 1),
-      wedge('cab', 0, 1.19, 1.66, w * .96, 1.48, 2.5, body, .12),
-      wedge('cab-glass', 0, 1.72, 1.67, w * .82, .59, 2.04, glass, .3, 1),
+      part('cab',0,.68,1.66,w*.96,.46,2.5,body),
+      part('cab-back',0,1.71,.61,1.94,.66,.15,body),
+      part('dashboard',0,1.46,2.57,1.88,.16,.37,metal),
       part('cab-roof', 0, 2.11, 1.62, w * .92, .16, 2.27, body, 2),
       tilted(part('windshield', 0, 1.73, 2.83, w * .7, .63, .065, glass, 3), -.27),
       part('grille', 0, .9, l / 2 + .04, w * .48, .33, .07, metal, 3),
@@ -101,7 +133,11 @@
       part('cargo-door-center', 0, 1.13, -l / 2 - .09, .045, 1.13, .04, pod, 4),
       part('roof-vent', 0, 1.97, -1.32, .63, .12, .73, metal, 2)
     ];
+    cabin(p,w*.96,.41,2.91,.91,1.41,2.32,.44);
     for (const side of [-1, 1]) {
+      seat(p,'cab-'+side,side*.44,1.69,.91,.61,.88);
+      p.push(part('cab-rear-post-'+side,side*.94,1.72,.85,.13,.63,.5,body),
+        tilted(part('post-'+side,side*.88,1.73,2.75,.13,.71,.15,body),-.27));
       p.push(part(`cab-window-${side}`, side * (w * .48 + .025), 1.72,
         1.65, .055, .47, 1.25, glass, 3));
       p.push(part(`cab-door-seam-${side}`, side * (w / 2 + .04), 1.12,
@@ -122,7 +158,9 @@
   {
     const w = 2.3, l = 7, p = [
       part('underbody', 0, .24, 0, w * .83, .16, l * .92, metal),
-      part('body', 0, 1.52, 0, w, 2.4, l, body),
+      part('body',0,.65,0,w,.66,l,body),
+      part('dashboard',0,1.62,3.27,1.9,.2,.32,metal),
+      part('ceiling',0,2.59,0,w,.23,l,body),
       part('roof', 0, 2.77, 0, w * .95, .13, l * .94, body, 1),
       tilted(part('windshield', 0, 2.04, l / 2 + .04, w * .78, .85, .07, glass, 3), -.09),
       part('rear-window', 0, 2.07, -l / 2 - .04, w * .7, .7, .07, glass, 3),
@@ -132,7 +170,15 @@
       part('rear-bumper', 0, .43, -l / 2 - .08, w * .92, .19, .14, metal, 2),
       part('roof-ac', 0, 2.9, -.93, w * .52, .18, 1.34, metal, 2)
     ];
+    cabin(p,w,-3.5,3.5,.98,1.62,3.02,.46);
     for (const side of [-1, 1]) {
+      for(let i=0;i<6;i++){
+        const z=-2.92+i*1.05;
+        seat(p,side+'-'+i,side*.52,z,.98,.68,1.09,i===5?leather:trim);
+        p.push(part('post-'+side+'-'+i,side*1.1,2.16,-3.21+i*1.12,.1,1.1,.16,body));
+      }
+      p.push(part('front-post-'+side,side*1.06,2.16,3.34,.16,1.1,.16,body),
+        part('driver-window-'+side,side*1.14,2.07,2.84,.06,.8,.85,glass));
       for (let i = 0; i < 5; i++) p.push(part(`window-${side}-${i}`, side * (w / 2 + .035),
         2.07, -2.65 + i * 1.12, .07, .72, .9, glass, 3));
       p.push(part(`route-stripe-${side}`, side * (w / 2 + .028), 1.42,
@@ -150,49 +196,35 @@
     set('bus', { x: w, y: 2.85, z: l }, p);
   }
 
-  {
-    const p = [
-      cylinder('rear-hover-pod', 0, .25, -.7, .48, .18, .64, pod),
-      cylinder('front-hover-pod', 0, .25, .7, .44, .18, .6, pod),
-      part('rear-emitter', 0, .17, -.7, .36, .05, .42, energy, 2),
-      part('front-emitter', 0, .17, .7, .34, .05, .4, energy, 2),
-      part('keel', 0, .4, 0, .37, .17, 1.7, pod, 1),
-      part('lower-frame', 0, .55, -.03, .4, .19, 1.18, metal, 1),
-      part('engine', 0, .57, -.04, .52, .44, .61, metal, 1),
-      wedge('tank', 0, .85, .27, .48, .28, .62, body, .48, 2),
-      wedge('front-fairing', 0, .84, .67, .49, .45, .4, body, .64, 2),
-      part('seat', 0, 1.02, -.38, .5, .12, .64, paint('#24282d'), 2),
-      wedge('tail-shell', 0, .87, -.7, .48, .23, .55, body, .35, 2),
-      tilted(part('fork', 0, .75, .65, .12, .82, .13, metal, 2), -.16),
-      part('handlebar', 0, 1.2, .59, .7, .1, .1, metal, 3),
-      tilted(part('windscreen', 0, 1.13, .81, .42, .27, .045, glass, 4), -.34),
-      part('rear-fender', 0, .51, -.7, .53, .09, .56, body, 2),
-      part('headlight', 0, .84, .91, .25, .21, .08, lamp, 3),
-      part('taillight', 0, .83, -.95, .22, .15, .07, tail, 3)
+  for(const type of ['bici','moto']){
+    const heavy=type==='moto', w=heavy?.62:.36, l=heavy?2.2:1.8;
+    const p=[
+      part('battery',0,.19,0,w,.18,l*.68,body),
+      part('foot-deck',0,.31,0,w,.07,l*.73,pod),
+      tilted(part('stem',0,.69,.53,heavy?.16:.08,.83,.1,metal),-.24),
+      part('handlebar',0,1.06,.43,.74,.07,.08,metal),
+      part('console',0,1.07,.42,.24,.12,.15,body),
+      part('headlamp',0,1.07,.51,.18,.07,.05,lamp),
+      part('tail',0,.26,-l*.49,w*.64,.08,.06,tail)
     ];
-    for (const side of [-1, 1]) p.push(part(`exhaust-${side}`, side * .28, .58,
-      -.47, .12, .13, .65, metal, 2));
-    set('moto', { x: .7, y: 1.3, z: 2.2 }, p);
-  }
-
-  {
-    const p = [
-      cylinder('rear-hover-pod', 0, .22, -.66, .35, .14, .48, pod),
-      cylinder('front-hover-pod', 0, .22, .66, .35, .14, .48, pod),
-      part('rear-emitter', 0, .15, -.66, .27, .04, .35, energy, 2),
-      part('front-emitter', 0, .15, .66, .27, .04, .35, energy, 2),
-      part('lower-rail', 0, .33, 0, .11, .1, 1.34, metal, 1),
-      tilted(part('down-tube', 0, .66, .2, .11, .11, .9, body, 1), .48),
-      part('top-tube', 0, .88, -.08, .11, .1, .76, body, 1),
-      tilted(part('seat-tube', 0, .65, -.29, .11, .63, .11, body, 1), -.18),
-      tilted(part('rear-stay', 0, .57, -.48, .09, .55, .1, metal, 1), .54),
-      part('seat', 0, 1.01, -.29, .37, .09, .28, paint('#24282d'), 2),
-      tilted(part('fork', 0, .75, .63, .1, .84, .1, metal, 2), -.1),
-      part('handlebar', 0, 1.18, .56, .65, .08, .09, metal, 3),
-      cylinder('pedal-hub', 0, .5, -.2, .25, .09, .25, metal, 2),
-      part('front-lamp', 0, .99, .7, .2, .12, .07, lamp, 3),
-      part('rear-lamp', 0, .82, -.56, .16, .1, .07, tail, 3)
-    ];
-    set('bici', { x: .8, y: 1.25, z: 1.8 }, p);
+    if(heavy){
+      const hot=paint('#ff922b','#ef632f','#ffd79a');
+      p.push(tilted(part('front-shield',0,.67,.69,.61,.76,.26,body),-.24),
+        tilted(part('visor',0,1.13,.61,.51,.32,.06,glass),-.32),
+        part('engine-block',0,.46,-.78,.58,.39,.5,metal),
+        wedge('engine-cowl',0,.68,-.8,.6,.17,.49,body,.48),
+        part('brake-strip',0,.64,-1.055,.46,.07,.04,tail));
+      for(const side of [-1,1]){
+        p.push(tilted(cylinder('exhaust-'+side,side*.31,.34,-.84,.17,.52,.17,pod),Math.PI/2),
+          tilted(cylinder('nozzle-'+side,side*.31,.34,-1.1,.125,.035,.125,hot),Math.PI/2),
+          part('running-light-'+side,side*.2,.89,.82,.12,.09,.065,lamp));
+        for(let i=0;i<4;i++)p.push(part('fin-'+side+'-'+i,side*.31,.46+i*.048,-.78,.09,.023,.39,trim));
+      }
+    }
+    for(const side of [-1,1])p.push(
+      cylinder('hover-pod-'+side,0,.18,side*l*.37,w,.22,l*.26,pod),
+      part('grip-'+side,side*.31,1.06,.43,.16,.095,.1,pod),
+      part('emitter-'+side,side*w*.5,.2,0,.035,.06,l*.64,heavy?paint('#ff922b'):energy));
+    set(type,{x:.8,y:1.43,z:l},p);
   }
 })(window.ISLA_MODEL_DATA.models);

@@ -25,6 +25,7 @@ const BIZ_EQUIPMENT={
   camaras:{id:'camaras',n:'Cámaras de seguridad CCTV',cat:'general',price:150,space:1,powerW:120,maintDay:2,durability:100,capacity:1},
   alarma:{id:'alarma',n:'Sistema de alarma antirrobo',cat:'general',price:130,space:1,powerW:60,maintDay:2,durability:100,capacity:1},
   puerta_seguridad:{id:'puerta_seguridad',n:'Portón y Cerradura de Alta Seguridad',cat:'general',price:175,space:0,powerW:0,maintDay:1,durability:100,capacity:1},
+  deposito_agua:{id:'deposito_agua',n:'Depósito de agua potable · 48 unidades',cat:'general',price:120,space:1,powerW:0,maintDay:1,durability:100,capacity:48},
   inversor_biz:{id:'inversor_biz',n:'Inversor Comercial + Banco de Baterías',cat:'general',price:240,space:1,powerW:0,maintDay:2,durability:100,capacity:1},
   estacion_limpieza:{id:'estacion_limpieza',n:'Estación de Limpieza y Saneamiento',cat:'general',price:95,space:1,powerW:0,maintDay:1,durability:100,capacity:1},
   iluminacion_led:{id:'iluminacion_led',n:'Iluminación LED Comercial',cat:'general',price:120,space:0,powerW:90,maintDay:1,durability:100,capacity:1},
@@ -404,6 +405,7 @@ const BIZ_ECO={
   checkEquipCompat(biz,eqId){
     const cat=BIZ_CATALOG[biz.type],eq=BIZ_EQUIPMENT[eqId];
     if(!cat||!eq)return{cls:'incompatible',canBuy:false,reason:'Equipo o tipo de negocio inválido.'};
+    if(eqId==='inversor_biz'&&biz.expansions.includes('respaldo_inversor'))return{cls:'instalado',canBuy:false,reason:'El inversor industrial ya protege el local.'};
     if(biz.equipment[eqId])return{cls:'instalado',canBuy:false,reason:'Ya está instalado en este establecimiento.'};
     if(cat.incompatibleEquip&&cat.incompatibleEquip.includes(eqId)){
       return{cls:'incompatible',canBuy:false,reason:`Incompatible con ${cat.n}: este tipo de negocio no admite ${eq.n}.`};
@@ -445,7 +447,8 @@ const BIZ_ECO={
     if(typeof AUDIO!=='undefined')AUDIO.play('tool_hit');
     biz.spaceUsed+=eq.space;
     biz.powerUsed+=eq.powerW;
-    if(eqId==='estanterias'||eqId==='estanterias_pesadas'||eqId==='vitrinas')biz.displayCap+=eq.capacity;
+    if(eqId==='deposito_agua')biz.waterStock=eq.capacity;
+    if(eqId==='mesa_negocio'||eqId==='estanterias'||eqId==='estanterias_pesadas'||eqId==='vitrinas')biz.displayCap+=eq.capacity;
     if(eqId==='almacen_basico'||eqId==='cuarto_frio'||eqId==='nevera_exh'||eqId==='congelador')biz.storageCap+=eq.capacity;
     if(eqId==='estacion_limpieza'){biz.cleanliness=100;biz.rep=Math.min(100,(biz.rep||50)+3)}
     if(eqId==='iluminacion_led'||eqId==='camaras'||eqId==='alarma'||eqId==='puerta_seguridad'||eqId==='inversor_biz'){biz.rep=Math.min(100,(biz.rep||50)+2)}
@@ -481,6 +484,9 @@ const BIZ_ECO={
   cleanBusiness(bizId){
     const e=this.ensure(),biz=e.businesses[bizId];
     if(!biz)return{ok:false,msg:'Negocio no encontrado.'};
+    const cut=typeof hasWater==='function'&&!hasWater(biz.dist,false);
+    if(cut&&!(biz.waterStock>0))return{ok:false,msg:'Sin agua de red. Abastece la reserva de agua potable para limpiar.'};
+    if(cut)biz.waterStock--;
     const hasStation=!!(biz.equipment&&biz.equipment.estacion_limpieza)||(Array.isArray(biz.expansions)&&biz.expansions.includes('area_limpieza'));
     biz.cleanliness=100;
     biz.rep=Math.min(100,(biz.rep||50)+(hasStation?2:1));
@@ -520,6 +526,23 @@ const BIZ_ECO={
       }
     }
     return{cleanliness:bz.cleanliness,fine,cleaners,hasStation};
+  },
+
+  waterCapacity(biz){return biz.equipment?.deposito_agua?48:24},
+  refillWater(bizId){
+    const biz=this.ensure().businesses[bizId];
+    if(!biz||biz.owner!=='Jugador')return 'Solo puedes abastecer tus locales.';
+    const qty=Math.min(12,this.waterCapacity(biz)-(biz.waterStock||0));
+    if(qty<=0)return 'La reserva de agua ya está llena.';
+    if(S.m<qty)return `Necesitas $${qty} para el reparto de agua.`;
+    S.m-=qty;biz.waterStock=(biz.waterStock||0)+qty;
+    save();
+    return `💧 Recibiste ${qty} unidades de agua en ${biz.name} (-$${qty}).`;
+  },
+  waterAction(biz){
+    const max=this.waterCapacity(biz),stock=biz.waterStock||0;
+    return {ic:'💧',lb:'Abastecer agua potable',sub:`Reserva ${stock}/${max} · reparto de hasta 12 unidades`,
+      price:stock>=max?'Llena':'$'+Math.min(12,max-stock),stay:1,fn:()=>this.refillWater(biz.id)};
   },
 
   setEquipmentWorldPos(bizId,eqId,x,z,rot){
@@ -1615,7 +1638,7 @@ const BIZ_ECO={
           }
           this.recordCycleStage(bz.id,'recepcion','connected',{orderId:ord.id,units:ord.qty,supplier:ord.sup});
           this.recordCycleStage(bz.id,'reposicion','connected',{inventoryStored:bz.invStored});
-          if(BIZ_CATALOG[bz.type].needsServed.includes('bebidas'))bz.waterStock=Math.min(24,(bz.waterStock||0)+Math.ceil(ord.qty*.5));
+          if(BIZ_CATALOG[bz.type].needsServed.includes('bebidas'))bz.waterStock=Math.min(this.waterCapacity(bz),(bz.waterStock||0)+Math.ceil(ord.qty*.5));
         }else still.push(ord);
       });
       bz.pendingOrders=still;
@@ -1897,7 +1920,8 @@ const BIZ_ECO={
     building.o=()=>[[`🏪 Gestionar ${biz.name}`,()=>{this.openLocalDlg(biz.id);return ''}]];
     let counter=building.int.st.find(s=>s.businessId===biz.id);
     if(!counter&&biz.bId==='mybiz')counter=building.int.st.find(s=>s.k==='counter');
-    if(!counter&&building.int.st.some(s=>s.seller))return building;
+    // Un mostrador atendido conserva su catálogo y su vendedor.
+    if(!counter&&building.int.st.some(s=>s.seller))return this.syncPlayerEquipment(biz,building);
     if(!counter){
       counter={k:'counter',n:`Caja · ${biz.name}`,x:building.x,z:building.z-.6,w:Math.min(2.8,building.w-1),d:.8,h:1,c:'#256d86',sol:1};
       counter.b=building;building.int.st.push(counter);
@@ -1937,12 +1961,17 @@ const BIZ_ECO={
       if(!defaults.length)defaults.push('caja_registradora','libreta_cuentas');
       SURFACE_SYS.bindSurface(counter,'negocio',defaults);
     }
+    return this.syncPlayerEquipment(biz,building);
+  },
+
+  syncPlayerEquipment(biz,building){
     if(typeof ST!=='undefined'){
       for(let i=ST.length-1;i>=0;i--)if(ST[i].businessFixture===biz.id&&!ST[i].businessSystem&&ST[i].b===building)ST.splice(i,1);
     }
     building.int.st=building.int.st.filter(s=>s.businessFixture!==biz.id||s.businessSystem);
     // Equipos de sobremesa (terminal_pago, computadora, impresora, caja_reg) se montan en el mostrador/mesa en vez de ocupar suelo
     const eqVisual={
+      deposito_agua:{k:'cisterna',w:.82,d:.82,h:1.25,c:'#0284c7',sol:1},
       inversor_biz:{k:'inverter',w:.72,d:.52,h:1.08,c:'#0f766e',sol:1},
       camaras:{k:'camera',w:.42,d:.42,h:2.1,c:'#1e293b',sol:0},
       alarma:{k:'alarm',w:.45,d:.32,h:1.6,c:'#dc2626',sol:0},
@@ -2017,6 +2046,7 @@ const BIZ_ECO={
         x:fx,z:fz,w:vw,d:vd,h:vis.h,c:vis.c,sol:0,
         o:()=>[
           ...(id==='estacion_limpieza'?[[`🧹 Limpiar ${biz.name} (limpieza ${biz.cleanliness||85}%)`,()=>this.cleanBusiness(biz.id).msg]]:[]),
+          ...(id==='deposito_agua'?[[`💧 Reponer agua (${biz.waterStock||0}/48)`,()=>this.refillWater(biz.id)]]:[]),
           ...(id==='inversor_biz'?[['🔋 Estado del Inversor Comercial',()=>`🔋 Inversor activo en ${biz.name}: el local mantiene electricidad incluso durante apagones.`]]:[]),
           ...(id==='camaras'||id==='alarma'||id==='puerta_seguridad'?[[`🛡️ Seguridad del local (${this.securityScore(biz)}/100)`,()=>`🛡️ Nivel de seguridad en ${biz.name}: ${this.securityScore(biz)}/100.`]]:[]),
           ...(typeof PHYS!=='undefined'?[[`📐 Mover ${eq.n} libremente en 3D`,()=>{PHYS.startDecorPlace(biz.bId,id,eq.n,vis.c,vis.k,vw,vd,vis.h,{bizId:biz.id,bizEqId:id,ignoreUid:`biz_${biz.id}_${id}`});return ''}]]:[]),
@@ -2209,7 +2239,8 @@ const BIZ_ECO={
     actions.push(
       {ic:'📦',lb:'Pasar mercancía al mostrador',sub:`Exhibición ${biz.invDisplayed}/${biz.displayCap} · Almacén ${biz.invStored}/${biz.storageCap}`,price:'Reponer',stay:1,fn:()=>{const moved=this.restockDisplay(biz);return moved?`${moved} unidades colocadas para venta.`:'No hay mercancía guardada o espacio de exhibición.'}},
       {ic:'🚚',lb:'Encargar 15 unidades al proveedor',sub:'Abastecimiento directo para este local',price:'Pedir',stay:1,fn:()=>this.orderSupplies(bizId,15)},
-      {ic:'⚙️',lb:'Equipos 3D (Inversor, Cámaras, Seguridad, Limpieza)',sub:`Espacio ${biz.spaceUsed}/${biz.spaceMax} · ⚡ ${biz.powerUsed}/${biz.powerMax}W · ${hasInv?'🔋 Con Inversor':'Sin inversor'}`,price:'Instalar',fn:()=>{this.openManagerDlg('equip',bizId)}},
+      this.waterAction(biz),
+        {ic:'⚙️',lb:'Equipos 3D (Inversor, Cámaras, Seguridad, Limpieza)',sub:`Espacio ${biz.spaceUsed}/${biz.spaceMax} · ⚡ ${biz.powerUsed}/${biz.powerMax}W · ${hasInv?'🔋 Con Inversor':'Sin inversor'}`,price:'Instalar',fn:()=>{this.openManagerDlg('equip',bizId)}},
       {ic:'🏗️',lb:'Expansiones y Obras del Local',sub:`${biz.expansions.length} completadas · Inversor industrial, blindaje, remodelación`,price:'Obras',fn:()=>{this.openManagerDlg('expand',bizId)}},
       {ic:'🎨',lb:'Pisos, Paredes y Limpieza del Local',sub:`Limpieza ${biz.cleanliness??85}% · Seguridad ${secScore}/100 · Personaliza acabados 3D`,price:'Diseñar',fn:()=>{this.openManagerDlg('decor',bizId)}},
       {ic:'📊',lb:'Panel de Gestión Completa',sub:'Caja, nómina, proveedores, precios y sucursales',price:'Abrir',fn:()=>{this.openManagerDlg('mis_negocios',bizId)}}
@@ -2464,17 +2495,36 @@ const BIZ_ECO={
 
     if(curTab==='equip'&&biz){
       const cat=BIZ_CATALOG[biz.type];
-      const universal=['inversor_biz','camaras','alarma','puerta_seguridad','estacion_limpieza','iluminacion_led','extintores'];
-      const eqKeys=[...cat.reqEquip,...cat.recEquip,...universal,...cat.optEquip,...Object.keys(cat.restrictedEquip||{}),...(cat.incompatibleEquip||[]).slice(0,2)];
+      const universal=['inversor_biz','deposito_agua','mesa_negocio','estanterias','vitrinas','camaras','alarma','puerta_seguridad','estacion_limpieza','iluminacion_led','extintores'];
+      const eqKeys=[...universal,...cat.reqEquip,...cat.recEquip,...(cat.optEquip||[]),...Object.keys(cat.restrictedEquip||{}),...(cat.incompatibleEquip||[]).slice(0,2)];
       const uniq=Array.from(new Set(eqKeys)).filter(id=>BIZ_EQUIPMENT[id]);
       const selected=uniq.includes(selectedId)?selectedId:'',selectedEq=selected&&BIZ_EQUIPMENT[selected],selectedCheck=selectedEq&&this.checkEquipCompat(biz,selected);
       const selectedHtml=selectedEq?`<div class="store-inline-detail"><div class="store-inline-copy"><strong>${esc(selectedEq.n)}</strong><span>${esc(selectedCheck.reason)}</span><small>${selectedEq.space} espacio · ${selectedEq.powerW}W · Capacidad ${selectedEq.capacity} · ${selectedCheck.cls}</small></div><div class="store-actions"><button type="button" data-biz-equip-buy="${selected}" ${selectedCheck.canBuy?'':'disabled'}><strong>${selectedCheck.canBuy?'⚙️ Instalar equipo':biz.equipment[selected]?'✅ Ya instalado':'🔒 No disponible'}</strong><span>${biz.equipment[selected]?'Instalado':`$${selectedEq.price}`}</span></button></div></div>`:'';
-      const html=`<div class="storefront"><div class="store-hero"><small>MEJORAS DEL NEGOCIO · EQUIPAMIENTO</small><strong>${esc(biz.name)}</strong><span>Selecciona un equipo para revisar compatibilidad y capacidad.</span><div class="store-balances"><b>💵 Efectivo: $${S.m}</b><b>Espacio: ${biz.spaceUsed}/${biz.spaceMax}</b><b>⚡ ${biz.powerUsed}/${biz.powerMax}W</b></div></div><div class="store-list">`
+      const html=`<div class="storefront"><div class="store-hero"><small>MEJORAS DEL NEGOCIO · EQUIPAMIENTO</small><strong>${esc(biz.name)}</strong><span>Elige un objeto para instalarlo. El depósito incluye agua y el inversor da respaldo durante apagones.</span><div class="store-balances"><b>💵 Efectivo: $${S.m}</b><b>Espacio: ${biz.spaceUsed}/${biz.spaceMax}</b><b>⚡ ${biz.powerUsed}/${biz.powerMax}W</b></div></div><div class="store-list">`
         +uniq.map(id=>{const eq=BIZ_EQUIPMENT[id],chk=this.checkEquipCompat(biz,id),isSelected=selected===id;return `<div class="store-entry"><button type="button" class="store-product${isSelected?' on':''}" aria-expanded="${isSelected}" data-biz-equip-item="${id}"><span class="store-icon" aria-hidden="true">⚙️</span><span class="store-copy"><strong>${esc(eq.n)}</strong><small>${biz.equipment[id]?'✅ Instalado':esc(chk.cls)} · ${eq.space} espacio · ${eq.powerW}W</small></span><span class="store-price">$${eq.price}</span></button>${isSelected?selectedHtml:''}</div>`}).join('')+`</div><button type="button" class="store-back" data-biz-back>← Volver al negocio</button></div>`;
       show({n:`⚙️ Equipamiento · ${biz.name}`,phone:1,o:()=>[]},'Solo puedes instalar equipos compatibles con tu rubro, espacio y capacidad eléctrica.',html);
       if(typeof document!=='undefined'){
+        const detail=document.querySelector('#dv .store-inline-detail');
+        detail?.scrollIntoView?.({block:'nearest'});
         document.querySelectorAll('#dv [data-biz-equip-item]').forEach(button=>button.addEventListener('click',()=>this.openManagerDlg('equip',biz.id,selected===button.dataset.bizEquipItem?'':button.dataset.bizEquipItem)));
         const install=document.querySelector('#dv [data-biz-equip-buy]');
+        if(detail&&selectedCheck?.cls==='restringido'){
+          const expand=document.createElement('button');
+          expand.className='store-back';expand.textContent='Ver ampliaciones';
+          expand.onclick=()=>this.openManagerDlg('expand',biz.id);detail.appendChild(expand);
+        }
+        if(detail&&biz.equipment[selected]){
+          const fixture=typeof B!=='undefined'&&B.find(b=>b.int?.id===biz.bId)?.int.st?.find(s=>s.businessFixture===biz.id&&s.fixtureEqId===selected);
+          if(fixture&&typeof PHYS!=='undefined'){
+            const move=document.createElement('button');move.className='store-back';
+            move.textContent='Mover objeto en el local';
+            move.onclick=()=>{
+              if(typeof inBld==='undefined'||inBld?.int?.id!==biz.bId||typeof upFloor!=='undefined'&&upFloor)return toast('Entra en la planta baja del local para mover el equipo.');
+              PHYS.startDecorPlace(biz.bId,selected,fixture.n,fixture.c,fixture.k,fixture.w,fixture.d,fixture.h,{bizId:biz.id,bizEqId:selected,ignoreUid:fixture.placedUid});
+            };
+            detail.appendChild(move);
+          }
+        }
         if(install)install.addEventListener('click',()=>{toast(this.installEquipment(biz.id,selected));this.openManagerDlg('equip',biz.id,selected)});
         const back=document.querySelector('#dv [data-biz-back]');
         if(back)back.addEventListener('click',()=>this.openManagerDlg('mis_negocios',biz.id));
@@ -2494,6 +2544,7 @@ const BIZ_ECO={
       const html=`<div class="storefront"><div class="store-hero"><small>MEJORAS DEL NEGOCIO · EXPANSIÓN</small><strong>${esc(biz.name)}</strong><span>Elige una obra para ampliar las capacidades del local.</span><div class="store-balances"><b>💵 Efectivo: $${S.m}</b><b>Espacio: ${biz.spaceUsed}/${biz.spaceMax}</b><b>⚡ ${biz.powerUsed}/${biz.powerMax}W</b><b>Exhibición: ${biz.displayCap}</b><b>Almacén: ${biz.storageCap}</b><b>Completadas: ${completed.length}</b></div>${completed.length?`<div class="store-notice">✓ ${completed.map(esc).join(' · ')}</div>`:''}</div><div class="store-list">${evolutionCard}${expansionCards}</div><button type="button" class="store-back" data-biz-back>← Volver al negocio</button></div>`;
       show({n:`🏗️ Expansión Física · ${biz.name}`,phone:1,o:()=>[]},'Supervisa las mejoras terminadas y elige la siguiente obra.',html);
       if(typeof document!=='undefined'){
+        document.querySelector('#dv .store-inline-detail')?.scrollIntoView?.({block:'nearest'});
         document.querySelectorAll('#dv [data-biz-expansion-item]').forEach(button=>button.addEventListener('click',()=>this.openManagerDlg('expand',biz.id,selected===button.dataset.bizExpansionItem?'':button.dataset.bizExpansionItem)));
         const expand=document.querySelector('#dv [data-biz-expand]');
         if(expand)expand.addEventListener('click',()=>{toast(this.expandBusiness(biz.id,selected));this.openManagerDlg('expand',biz.id,selected)});
@@ -2603,6 +2654,7 @@ const BIZ_ECO={
         }
       }
       actions.push(
+        this.waterAction(biz),
         {ic:'⚙️',lb:'Equipamiento 3D (Inversor, Cámaras, Seguridad, Limpieza)',sub:`Espacio ${biz.spaceUsed}/${biz.spaceMax} · ⚡ ${biz.powerUsed}/${biz.powerMax}W · ${hasInv?'🔋 Con inversor':'Sin inversor'}`,price:'Instalar',fn:()=>{this.openManagerDlg('equip',biz.id)}},
         {ic:'🏗️',lb:`Expansiones Físicas y Evolución (${biz.expansions.length})`,sub:'Ampliación, 2.º nivel, inversor industrial, seguridad, remodelación',price:'Obras',fn:()=>{this.openManagerDlg('expand',biz.id)}},
         {ic:'🎨',lb:'Pisos, Paredes y Limpieza del Local',sub:`Limpieza ${biz.cleanliness??85}% · Seguridad ${secScore}/100 · Acabados 3D`,price:'Diseñar',fn:()=>{this.openManagerDlg('decor',biz.id)}},

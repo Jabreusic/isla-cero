@@ -9,7 +9,7 @@ function storeSection(label){
   const s=String(label||'').toLowerCase();
   if(/hurtar|asaltar|robar|hackear|estafa|soborno|colaboración ciudadana|tarifa oficial/.test(s))return 'otros';
   if(/vender|empeñar|entregar objeto robado/.test(s))return 'ventas';
-  if(/abrir cuenta|abrir panel.*banco|cuenta comunitaria|depositar|retirar|transferir|solicitar tarjeta|préstamo|microcrédito|pagar (multa|factura|recibo|arbitrio|contribución|fiado|cuota|deuda)|contribución patrimonial|alquilar /.test(s))return 'finanzas';
+  if(/justificar ingresos|abrir cuenta|abrir panel.*banco|cuenta comunitaria|depositar|retirar|transferir|solicitar tarjeta|préstamo|microcrédito|pagar (multa|factura|recibo|arbitrio|contribución|fiado|cuota|deuda)|contribución patrimonial|alquilar /.test(s))return 'finanzas';
   if(/turno\b|trabajar |pasantía|pedir encargo|repartir |transporte de mercancía|llevar lote|llevar cosecha|flete|servicio de fontanería|reparar electrodomésticos del barrio/.test(s))return 'trabajo';
   if(/desarmar|buscar chatarra|banco de fabricación|mesa de electrónica|modificaciones y mejoras|reparar motor|calibrar emisores|cambio de aceite|diagnóstico|cargar (cero-tel|batería)|recargar datos/.test(s))return 'servicios';
   if(/comprar|llevar|beber|funda|botella|fritura|comida|plato|almuerzo|merienda|mangú|agua fría|refresco|coco|pescado|café|empanada|helado|cóctel|cerveza|trago de ron|botiquín|suero oral|antibiótico|antipirético|jarabe|vendaje|pócima|paraguas|detergente|powerbank|licencia|papeles|botellón|galón|cubeta|recargar (botellón|galón|cubeta)|gasolina|aceite|kit de calibración|destornillador|alicate|llave inglesa|taladro|sierra|multímetro|soldador|candado|linterna|cinta aislante|mochila|pañuelo|ganzúa|usb |portátil|piezas de crafteo|ingredientes|chatarra|cable de cobre/.test(s))return 'compras';
@@ -145,15 +145,11 @@ function positionStoreItemCard(){
     close.type='button';close.className='store-card-close';close.setAttribute('aria-label','Cerrar opciones del artículo');close.textContent='✕';
     close.addEventListener('click',()=>anchor.click());
     panel.insertBefore(close,panel.firstChild);
+    panel.scrollIntoView?.({block:'nearest'});
   }
   panel.setAttribute('role','group');
   panel.setAttribute('aria-label',`Opciones de ${anchor.querySelector('.store-copy strong')?.textContent||'artículo'}`);
-  const bounds=dlg.getBoundingClientRect(),card=anchor.getBoundingClientRect();
-  panel.style.left='0px';panel.style.top='0px';
-  const width=panel.offsetWidth,height=panel.offsetHeight;
-  const clamp=(value,min,max)=>Math.max(min,Math.min(value,Math.max(min,max)));
-  panel.style.left=`${clamp(card.left-bounds.left+(card.width-width)/2,8,bounds.width-width-8)}px`;
-  panel.style.top=`${clamp(card.top-bounds.top+(card.height-height)/2,8,bounds.height-height-8)}px`;
+
 }
 function closeStoreItemCard(){
   const close=typeof document!=='undefined'&&document.querySelector('#dv .store-entry > .store-inline-detail .store-card-close');
@@ -161,8 +157,6 @@ function closeStoreItemCard(){
   close.click();return true;
 }
 if(typeof window!=='undefined'){
-  window.addEventListener('resize',positionStoreItemCard);
-  window.addEventListener('scroll',positionStoreItemCard,true);
   window.addEventListener('keydown',event=>{
     if(event.key==='Escape'&&closeStoreItemCard()){
       event.preventDefault();event.stopImmediatePropagation();
@@ -221,13 +215,20 @@ function showStorefront(title,description,optsOrProvider,section='compras',notic
     return `<div class="store-inline-detail"><div class="store-inline-copy"><strong>${esc(name)}</strong><span>${esc(it?.d||storeItemDetail(first))}</span>${it?`<small>Peso: ${it.w} kg · En mochila: ${S.inv.filter(id=>id===selected.productId).length}</small>`:''}</div><div class="store-actions">${actions.map((action,i)=>`<button type="button" data-store-action="${i}"><strong>${esc(action.label)}</strong><span>${action.price?esc(action.price):'Ejecutar'}</span></button>`).join('')}</div><div class="store-hint">${selected.productId==='cubeta_agua'?'La cubeta contiene agua no potable.':selected.productId&&/agua|refresco/.test(selected.productId)?'Beber aquí recupera sed ahora. Guardar deja el artículo en la mochila para beberlo después.':'Elige una acción para completar la operación.'}</div></div>`;
   })():'';
   const body=`<div class="store-tabs" role="tablist" aria-label="Secciones del local">${sections.filter(([key])=>counts[key]).map(([key,label])=>`<button type="button" role="tab" aria-selected="${key===current}" class="${key===current?'on':''}" data-store-tab="${key}">${label} <small>${counts[key]}</small></button>`).join('')}</div><div class="store-list">${entries.map((entry,index)=>{const label=String(entry.options[0].opt[0]),it=entry.productId&&typeof ITEMS!=='undefined'&&ITEMS[entry.productId],price=label.match(/\$\s*[\d.,]+/),name=it?it.n:label.replace(/\$\s*[\d.,]+/,'').replace(/\s*\([^)]*\)/g,'').trim();const isSelected=!!(selected&&selected.key===entry.key),icon=(typeof productArt==='function'&&(entry.productId||productArtIdFromLabel(label))?productArt(entry.productId||productArtIdFromLabel(label)):storeEntryIcon(label,current));const isNav=/^←|^abrir (panel|catálogo|tienda|cuenta|garaje|banco|mesa|probador)/i.test(name);return `<div class="store-entry"><button type="button" class="store-product${isSelected?' on':''}${isNav?' store-nav':''}" aria-expanded="${isSelected}" data-store-item="${index}"><span class="store-icon" aria-hidden="true">${icon}</span><span class="store-copy"><strong>${esc(name)}</strong><small>${esc(it?.d||storeItemDetail(label))}</small></span><span class="store-price">${price?esc(price[0]):isNav?'Ir ›':'Elegir'}</span></button>${isSelected?selectedActions:''}</div>`}).join('')}</div>`;
-  const html=base+body+'</div>',view={n:`🏪 ${title}`,_storeView:1,modal:1,o:()=>[]};
+  const ownerTools=activeBiz?.owner==='Jugador'
+    ?'<div class="store-actions"><button data-owner-panel="equip">⚙️ Equipos y respaldo</button><button data-owner-panel="local">💧 Agua y gestión</button></div>':'';
+  const html=base+ownerTools+body+'</div>',view={n:`🏪 ${title}`,_storeView:1,modal:1,o:()=>[]};
   show(view,'',html);
+  if(ownerTools)document.querySelectorAll('#dv [data-owner-panel]').forEach(button=>button.addEventListener('click',()=>{
+    if(button.dataset.ownerPanel==='equip')BIZ_ECO.openManagerDlg('equip',activeBiz.id);
+    else BIZ_ECO.openLocalDlg(activeBiz.id);
+  }));
+  if(selected)document.querySelector?.('#dv .store-inline-detail')?.scrollIntoView?.({block:'nearest'});
   document.querySelectorAll('#dv [data-store-tab]').forEach(button=>button.addEventListener('click',()=>showStorefront(title,description,optsOrProvider,button.dataset.storeTab,'',source,'',extraHtml)));
   document.querySelectorAll('#dv [data-store-item]').forEach(button=>button.addEventListener('click',()=>{
     const entry=entries[Number(button.dataset.storeItem)];
     const label=String(entry.options[0].opt[0]);
-    const isDirectNav=entry.options.length===1&&!entry.productId&&/^←|abrir (panel|catálogo|tienda|cuenta|garaje|banco|probador)|subir al /i.test(label);
+    const isDirectNav=entry.options.length===1&&!entry.productId&&/^←|justificar ingresos|abrir (panel|catálogo|tienda|cuenta|garaje|banco|probador)|subir al /i.test(label);
     if(isDirectNav){
       const before=cur,res=entry.options[0].opt[1]();
       if(cur!==before)return;
@@ -253,6 +254,7 @@ function showStorefront(title,description,optsOrProvider,section='compras',notic
     const before=cur,beforeCash=S.m,result=action.run();if(cur!==before)return;
     if(waterBiz&&(S.m<beforeCash||action.transfer&&String(result||'').includes('Transferiste $')))BIZ_ECO.takeWaterFromStore(title);
     const message=result===undefined||result===null?'':String(result);
+    if(message&&typeof toast==='function')toast(message);
     showStorefront(title,description,source?()=>source.o().filter(opt=>opt&&opt[1]&&!/^←/.test(String(opt[0]||''))):optsOrProvider,current,message,source,selected.key,extraHtml);
     if(typeof save==='function')save();
   }));

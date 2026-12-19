@@ -726,6 +726,7 @@ var ANIMALIA = (function () {
       a.trust = _clamp(a.trust + (hasToy ? 12 : 7), 0, 100);
     }
     a.state = 'play';
+    if(typeof PLAYER_LIFE!=='undefined')PLAYER_LIFE.gain(3,hasToy?18:12);
     a.stateTimer = 4.0;
     _say(a, _pick(sp.happySounds || sp.sounds), 3.0);
     if (typeof save === 'function') save();

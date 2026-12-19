@@ -46,11 +46,16 @@ const CRIM={
   },
 
   // ---------- Seguridad Dinámica de un Establecimiento (conectada a BIZ_ECO + ECO) ----------
+  securityPowered(biz){
+    if(typeof hasPower==='function')return hasPower(biz.bId||biz.id,biz.dist);
+    if(biz.equipment?.inversor_biz||biz.expansions?.includes('respaldo_inversor'))return true;
+    return typeof INFRA!=='undefined'&&INFRA._inited?INFRA.getBuildingPowerState(biz.bId||biz.id,biz.dist).hasPower:typeof BLK==='undefined'||!BLK;
+  },
+
   securityRating(biz){
     if(!biz)return{score:15,camWorking:false,alarmWorking:false,hasSafe:false,staffActive:0};
     const eq=biz.equipment||{};
-    const powered=typeof INFRA==='undefined'||!INFRA._inited||
-      INFRA.getBuildingPowerState(biz.bId||biz.id,biz.dist).hasPower;
+    const powered=this.securityPowered(biz);
     // Los sistemas pueden fallar si su durabilidad baja o por fallo aleatorio leve (~10%)
     const camWorking=!!(powered&&eq.camaras&&eq.camaras.durability>20&&Math.random()>.10);
     const alarmWorking=!!(powered&&eq.alarma&&eq.alarma.durability>20&&Math.random()>.08);
@@ -66,8 +71,7 @@ const CRIM={
     const rating=this.securityRating(biz);
     const heat=(S.eco?.heat?.[biz.dist]||0);
     const night=(S.t||0)<360||(S.t||0)>=1080;
-    const powerDown=typeof INFRA!=='undefined'&&INFRA._inited&&
-      !INFRA.getBuildingPowerState(biz.bId||biz.id,biz.dist).hasPower;
+    const powerDown=!this.securityPowered(biz);
     return Math.min(.9,Math.max(.02,(.28-rating.score*.002)*(1+heat/100)*(night?1.25:1)*(powerDown?1.45:1)));
   },
 
@@ -96,8 +100,8 @@ const CRIM={
         Math.hypot((typeof pp==='function'?pp(n)[0]:n.x)-pl.x,(typeof pp==='function'?pp(n)[1]:n.z)-pl.z)<(mode==='asalto'?9:5)).map(n=>n.n):[];
     const workers=nearby;
     if(mode==='asalto'&&!workers.length)return{ok:false,msg:'No hay nadie presente. Puedes entrar y robar sin confrontación.'};
-    const powered=typeof INFRA==='undefined'||!INFRA._inited||INFRA.getBuildingPowerState(biz.bId||biz.id,biz.dist).hasPower;
-    const camera=!!(powered&&typeof BLK!=='undefined'&&!BLK&&typeof tm!=='undefined'&&typeof camOff!=='undefined'&&tm>=camOff&&biz.equipment?.camaras?.durability>20);
+    const powered=this.securityPowered(biz);
+    const camera=!!(powered&&typeof tm!=='undefined'&&typeof camOff!=='undefined'&&tm>=camOff&&biz.equipment?.camaras?.durability>20);
     const alarm=!!(powered&&biz.equipment?.alarma?.durability>20);
     let cash=0,units=0;
     if(area==='caja_fuerte'){cash=Math.min(biz.safeCash||0,Math.max(25,Math.round((biz.safeCash||0)*.6)));biz.safeCash-=cash}
@@ -121,15 +125,19 @@ const CRIM={
       robberyWitnesses({x:pl.x,z:pl.z,loot:value,cameraOn:camera,placeId:biz.bId,
         placeName:biz.name,sellerName:biz.owner,witnessNames:workers,theftKind:mode});
       if(typeof addCrime==='function')addCrime(2,`${mode==='asalto'?'Asalto':'Hurto de mercancía'} en ${biz.name}`,
-        Math.max(55,Math.round(value*.8)),true);
+        Math.max(55,Math.round(value*.8)),true,!!S.mask);
     }
     if(typeof ECO!=='undefined'){
-      if(ECO.onShopCrime&&biz.bId)ECO.onShopCrime(biz.bId,biz.name,mode==='asalto'?'rob':'steal',{witnessed:workers.length>0,cam:camera,mask:!!S.mask,loot:value,seller:biz.owner,dist:biz.dist});
+      if(ECO.onShopCrime&&biz.bId)ECO.onShopCrime(biz.bId,biz.name,mode==='asalto'?'rob':'steal',camera,workers.length>0);
       ECO.addHeat(biz.dist,immediate?8:2);
     }
     if(typeof H==='function')H('c',mode==='asalto'?8:4);
     save();
-    return{ok:true,cash,units,detected:immediate,identified:evidence.some(e=>e.pointsTo==='Jugador'),msg:`Te llevaste ${cash?'$'+cash:''}${cash&&units?' y ':''}${units?units+' unidades de mercancía':''} de ${biz.name}.${workers.length?' ¡Te vieron! El personal entró en pánico y llamó a la policía.':immediate?' La alarma avisó del robo.':' Nadie advirtió el hecho por ahora.'}`};
+    const identified=evidence.some(e=>e.pointsTo==='Jugador');
+    const detection=workers.length?'El personal llamó a la policía.':alarm?'Se activó la alarma.':immediate?'El robo quedó reportado.':'Nadie lo ha denunciado aún.';
+    const identity=identified?(camera?'La cámara grabó tu rostro.':'El personal vio tu cara.'):
+      S.mask&&(camera||workers.length)?'🎭 Rostro cubierto. No pudieron identificarte.':'Sin identificación.';
+    return{ok:true,cash,units,detected:immediate,identified,msg:`Te llevaste ${cash?'$'+cash:units+' unidades de mercancía'} de ${biz.name}. ${detection} ${identity}`};
   },
 
   discoverBusinessTheft(incident){

@@ -40,12 +40,12 @@ const ECO={
   // Al regresar a un comercio tras incidentes (Día 2 / Día 6 de la Prueba de los 7 Días)
   onVisitShop(bId,sellerName){const bs=this.biz(bId);
     if(!bs.incidents)return '';
-    if(bs.recognized){
+    if(bs.recognized&&!S.mask){
       bs.alertMode=1;
       return `⚠️ ${sellerName||'El encargado'} te reconoce del incidente anterior y mantiene la mano cerca del botón de alarma.`
     }
+    if(S.mask)return '🎭 El encargado ve tu rostro cubierto. No puede reconocerte.';
     if(S.d>bs.lastDay&&bs.suspicion>=25){
-      bs.suspicion=Math.min(85,bs.suspicion+12);
       if(bs.suspicion>=55)bs.alertMode=1;
       return bs.alertMode?`👀 Notas que ${sellerName||'el encargado'} te observa en silencio y cambió la disposición del mostrador.`:`👀 ${sellerName||'El encargado'} anda nervioso desde el último incidente.`
     }
@@ -60,6 +60,7 @@ const ECO={
     if(bs.cutCount>=2&&bs.budget>=50&&!bs.cam){bs.cam=1;bs.budget-=50;this.addRumor(`${ub.b.n} instaló una cámara apuntando al contador eléctrico.`)}
     e.heat[ub.sty]=Math.min(100,(e.heat[ub.sty]||0)+8);
     this.logEvent('ubox_cut',ub.bId,ub.sty,{wit:witnesses,cam:camOn,recognized});
+    if(bs.trap&&S.mask){addCrime(2,'Sabotaje del contador',75,true,true);save();return '🚨 El dueño grabó el corte, pero no vio tu rostro.'}
     if(bs.trap&&!recognized){bs.recognized=1;bs.refusePay=1;addCrime(2,`Atrapado en trampa eléctrica en ${ub.b.n}`,75,true);return '🚨 ¡ERA UNA TRAMPA! El dueño vigilaba el contador y te grabó cortando el breaker.'}
     save();return ''},
   onUboxFix(ub){const bs=this.biz(ub.bId);
@@ -91,11 +92,11 @@ const ECO={
     let witNote='Nadie parece haberte visto abrir el maletero.';
     if(nearW.length){
       const w=nearW[0],rel=R(w.n);
-      if(isAlly(w.n)){witNote=`🤝 ${w.n} te vio, pero como es tu pana mira para otro lado.`}
+      if(!S.mask&&isAlly(w.n)){witNote=`🤝 ${w.n} te vio, pero como es tu pana mira para otro lado.`}
       else if(rel<0||dNow==='ciudad'||dNow==='playa'){
         const rec=!S.mask;
         shout(w,'¡Oye! ¡Ese vehículo no es tuyo! ¡Policía!',3);
-        addCrime(1,'Intento de robo en vehículo aparcado',45,rec);
+        addCrime(1,'Intento de robo en vehículo aparcado',45,rec,!rec);
         this.logEvent('trunk_raid','',dNow,{wit:nearW.length,cam:false,recognized:rec});
         witNote=`🚨 ${w.n} te sorprendió revisando el maletero y dio aviso a la policía${rec?' (vio tu rostro)':''}.`
       }else{

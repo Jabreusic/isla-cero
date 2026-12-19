@@ -168,6 +168,7 @@ function appPerfil(sub){if(S.phone&&S.phone.bat<=0){phoneDeadScreen();return}
     body=h.log.length?h.log.join('\n'):'Aún no hay aprendizajes registrados. Trabaja, investiga, entrena o busca un mentor.';
     html=`<div class="card"><h4>📓 Historial de Aprendizajes</h4>${h.log.length?h.log.map(x=>`<div style="padding:3px 0;border-bottom:1px solid var(--bd);font-size:11.5px">• ${esc(x)}</div>`).join(''):'<span style="color:var(--mut)">Aún sin hitos de aprendizaje registrados.</span>'}</div>`;
   }
+  if(tab==='resumen'&&typeof PLAYER_LIFE!=='undefined')html=PLAYER_LIFE.panel()+html;
   html=`<div class="profile-head"><small>HUELLA PERSONAL</small><strong>${esc(HUELLA.archetype())}</strong><span>${esc(S.playerName||'Alex')} · ${esc(idTxt)}</span></div>`
     +`<div class="profile-tabs"><button type="button" class="${tab==='resumen'?'on':''}" onclick="phoneRunAction(0)">Resumen</button><button type="button" class="${tab==='oficios'?'on':''}" onclick="phoneRunAction(1)">Oficios</button><button type="button" class="${tab==='log'?'on':''}" onclick="phoneRunAction(2)">Historial</button></div>`
     +html+`<button class="profile-train" type="button" onclick="phoneRunAction(3)">🏃 Entrenar hoy <span>${h.trainDay===S.d?'Completado':'−12 energía'}</span></button>`;

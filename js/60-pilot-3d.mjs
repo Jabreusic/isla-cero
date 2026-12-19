@@ -26,7 +26,7 @@ import {
   createSkyDome
 } from './60-pilot-3d-atmosphere.mjs?v=3';
 import {createTerrainTileGeometry,terrainTilesNear,terrainHeightAt,terrainFootprintRange,terrainVehiclePose,planBuildingSteps,entryHeightAt} from './60-pilot-3d-terrain.mjs?v=2';
-import {createVehicleRider} from './60-pilot-3d-vehicles.mjs';
+import {vehicleRiderPose} from './60-pilot-3d-vehicles.mjs?v=3';
 import {
   buildingShellWallSections,
   buildingLocalFootprint,
@@ -687,6 +687,11 @@ function modelParts(parent,model,center,bounds,body,rotationY=0,entryOpening=nul
     const mesh=new THREE.Mesh(shape,part.shape==='cylinder'
       ?[colors[4],colors[2],colors[3]]:colors);
     mesh.name=part.id||'';
+    if(model.hoverHeight&&colors.some(face=>face.transparent)){
+      mesh.material=colors[4];
+      mesh.userData.vehicleGlass=true;
+      mesh.renderOrder=2;
+    }
     if(/-led-diffuser-/.test(part.id))mesh.material=ledDiffuserMaterial;
     const partY=part.groundFloor?1:sy;
     mesh.position.set(part.position.x*sx,part.position.y*partY,part.position.z*sz);
@@ -2040,6 +2045,7 @@ function initialize(){
     disposeInteriorWallMaterials();
     state.buildingGroups.clear();
     state.objectGroups.clear();
+    for(const group of state.vehicleGroups.values())releaseRider(group);
     state.vehicleGroups.clear();
     state.pendingStaticCompiles.length=0;
     state.floorSurface?.geometry.dispose();
@@ -2070,7 +2076,7 @@ function updateContextualIndicator(frame,now){
   const selected=window.ISLA_CONTEXTUAL_INTERACTIONS?.selected;
   const indicator=state.contextualIndicator;
   if(!indicator)return;
-  if(!state.active||!selected){
+  if(!state.active||frame.riding||!selected){
     indicator.visible=false;
     return;
   }
@@ -2119,7 +2125,51 @@ function fillInstances(mesh,items,kind,ridingVehicle=null,vehicleHeading=null){
   mesh.count=count;
   mesh.instanceMatrix.needsUpdate=true;
 }
-function syncVehicleModels(vehicles,ridingVehicle=null,vehicleHeading=null){
+const hoverGroundRotation=new THREE.Euler();
+const hoverGroundQuaternion=new THREE.Quaternion();
+const flatShadowRotation=new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI/2,0,0));
+function releaseRider(group){
+  const card=group.userData.rider;
+  if(!card)return;
+  group.remove(card.sprite);
+  card.sprite.name='';
+  card.sprite.rotation.set(0,0,0);
+  card.sprite.scale.set(1.65,2.16,1);
+  releaseCharacterCard(card);
+  group.userData.rider=null;
+  group.userData.driver=null;
+}
+function syncRider(group,v,player,w,l,angle){
+  const pose=vehicleRiderPose(v,!!player,w,l,tm);
+  if(!pose){releaseRider(group);return}
+  if(!player&&!cameraSees(group,state.top?Infinity:state.trafficRange))return;
+  const data=group.userData;
+  if(!data.rider){
+    data.rider=acquireCharacterCard();
+    data.rider.sprite.name='vehicle-rider-card';
+    group.add(data.rider.sprite);
+  }
+  const card=data.rider;
+  if(!player&&(!data.driver||data.driverName!==v.driverNpc)){
+    data.driver=source.vehicleDriver(v);
+    data.driverName=v.driverNpc;
+  }
+  const actor=player||data.driver;
+  const view=resolveCardView({x:v.x,z:v.z,eightWay:true,worldYaw:angle,
+    camX:state.camera.position.x,camZ:state.camera.position.z});
+  card.sprite.position.set(pose.x,pose.y,pose.z);
+  card.sprite.scale.set(pose.height*1.65/2.16,pose.height,1);
+  card.sprite.rotation.y=view.billboardYaw-angle;
+  const key=player?'player|'+characterCardStateKey(actor,true):actor.k+'|'+actor.c;
+  if(card.lastStateKey!==key||card.lastViewKey!==view.key){
+    recordCharacterPaint(card,()=>source.renderCharacterCard(actor,card.surface,!!player,
+      {...view,vehiclePose:pose.pose}));
+    card.texture.needsUpdate=true;
+    card.lastViewKey=view.key;
+    card.lastStateKey=key;
+  }
+}
+function syncVehicleModels(vehicles,ridingVehicle=null,vehicleHeading=null,player=null){
   const seen=new Set(),fallback=[];
   for(const vehicle of vehicles){
     const x=Number(vehicle.x),z=Number(vehicle.z);
@@ -2135,6 +2185,7 @@ function syncVehicleModels(vehicles,ridingVehicle=null,vehicleHeading=null){
     if(!group||group.userData.signature!==signature){
       const previousMetrics=group&&group.userData.performance;
       if(group){
+        releaseRider(group);
         releaseCompiledMeshes(group);
         state.scene.remove(group);
       }
@@ -2142,8 +2193,12 @@ function syncVehicleModels(vehicles,ridingVehicle=null,vehicleHeading=null){
       group=new THREE.Group();
       modelParts(group,model,{x:0,z:0},
         {x:width,y:model.bounds.y,z:length},vehicle.c||'#64748b');
+      const shade=new THREE.Mesh(shadowGeometry,shadowMaterial);
+      shade.name='hover-shadow';
+      group.userData.hoverShadow=shade;
+      group.add(shade);
       const lampY=Math.min(1.05,Math.max(.7,model.bounds.y*.48));
-      for(const side of [-1,1]){
+      if(vehicle.t!=='moto'&&vehicle.t!=='bici')for(const side of [-1,1]){
         const headlamp=new THREE.Mesh(vehicleHeadlampGeometry,vehicleHeadlampMaterial);
         headlamp.name=`vehicle-headlamp-${side}`;
         headlamp.position.set(side*width*.32,lampY,length/2+.09);
@@ -2155,7 +2210,7 @@ function syncVehicleModels(vehicles,ridingVehicle=null,vehicleHeading=null){
       }
       state.pendingStaticCompiles.unshift({
         ownerMap:state.vehicleGroups,id:vehicle,root:group,
-        exclude:mesh=>mesh.name.startsWith('vehicle-headlamp-')
+        exclude:mesh=>mesh.name==='hover-shadow'||mesh.userData.vehicleGlass||mesh.name==='vehicle-rider-card'||mesh.name.startsWith('vehicle-headlamp-')
           ||mesh.name.startsWith('vehicle-taillamp-')
       });
       const scaleY=model.keepProportions?Math.min(width/model.bounds.x,length/model.bounds.z,1):1;
@@ -2181,26 +2236,24 @@ function syncVehicleModels(vehicles,ridingVehicle=null,vehicleHeading=null){
       state.scene.add(group);
       state.vehicleGroups.set(vehicle,group);
     }
-    const showRider=!vehicle.down&&!vehicle.out&&
-      (vehicle===ridingVehicle||vehicle.t==='moto'||(vehicle.t==='bici'&&vehicle.st==='drive'));
-    if(showRider&&!group.userData.rider){
-      group.userData.rider=createVehicleRider(THREE,vehicle,vehicle===ridingVehicle);
-      group.add(group.userData.rider);
-    }else if(!showRider&&group.userData.rider){
-      group.remove(group.userData.rider);
-      group.userData.rider=null;
-    }
-    if(group.userData.rider)
-      group.userData.rider.rotation.z=Math.max(-.16,Math.min(.16,-(Number(vehicle.lean)||0)*.22));
     const direction=vehicle.dir<0?-1:1;
     const angle=vehicle===ridingVehicle&&Number.isFinite(vehicleHeading)
       ?vehicleHeading
       :Number.isFinite(vehicle.trafficYaw)?vehicle.trafficYaw:(vehicle.ax||'x')==='x'?direction*Math.PI/2:direction<0?Math.PI:0;
     const pose=terrainVehiclePose(x,z,width,length,angle);
-    group.position.set(x,pose.height
-      -group.userData.restOffset*(1-(Number(vehicle.hoverLift)||0)),z);
-    group.rotation.order='YXZ';
-    group.rotation.set(pose.pitch,angle,pose.roll);
+    const motion=vehicleHoverMotion(vehicle);
+    const offset=motion.bob-group.userData.restOffset*(1-motion.lift);
+    group.position.set(x,pose.height+offset,z);
+    group.rotation.set(pose.pitch+motion.pitch,angle,pose.roll+motion.roll,'YXZ');
+    // La sombra sigue la pendiente, sin copiar la inclinación de la carrocería.
+    const shade=group.userData.hoverShadow;
+    shade.quaternion.copy(group.quaternion).invert();
+    shade.position.set(0,.025-offset,0).applyQuaternion(shade.quaternion);
+    hoverGroundRotation.set(pose.pitch,angle,pose.roll,'YXZ');
+    shade.quaternion.multiply(hoverGroundQuaternion.setFromEuler(hoverGroundRotation)).multiply(flatShadowRotation);
+    const spread=1.38+motion.lift*.25+motion.bob*.55;
+    shade.scale.set(width*spread,length*spread,1);
+    syncRider(group,vehicle,vehicle===ridingVehicle?player:null,width,length,angle);
     if(group.userData.performance){
       group.userData.performance.updates++;
       group.userData.performance.updateMs+=performance.now()-updateStarted;
@@ -2208,6 +2261,7 @@ function syncVehicleModels(vehicles,ridingVehicle=null,vehicleHeading=null){
   }
   for(const [vehicle,group] of state.vehicleGroups){
     if(seen.has(vehicle))continue;
+    releaseRider(group);
     releaseCompiledMeshes(group);
     state.scene.remove(group);
     state.vehicleGroups.delete(vehicle);
@@ -2982,12 +3036,13 @@ function updateLocalLights(frame,atmo,now){
       const angle=vehicle===frame.ridingVehicle&&Number.isFinite(frame.vehicleHeading)
         ?frame.vehicleHeading
         :Number.isFinite(vehicle.trafficYaw)?vehicle.trafficYaw:(vehicle.ax||'x')==='x'?direction*Math.PI/2:direction<0?Math.PI:0;
-      const front=length/2+.35;
-      for(const side of [-1,1]){
+      const board=vehicle.t==='moto'||vehicle.t==='bici';
+      const front=board?.55:length/2+.35;
+      for(const side of board?[0]:[-1,1]){
         const offset=side*width*.32;
         addSource({
           x:x+Math.cos(angle)*offset+Math.sin(angle)*front,
-          y:terrainHeightAt(x,z)+.85,
+          y:terrainHeightAt(x,z)+(board?1.49:.85),
           z:z-Math.sin(angle)*offset+Math.cos(angle)*front,
           color:'#fff0bd',intensity:2.6,distance:17,
           dayFactor:atmo.blackout?.7:0
@@ -3174,6 +3229,7 @@ state.cycleCameraPreset=cycleCameraPreset;
 state.setSmartLock=setSmartLock;
 state.recenterCamera=recenterCamera;
 
+let walkingOrbit=null;
 function updateOrbitCamera(frame,delta,now){
   const camera=state.camera,player=frame.player,insideRoom=!!frame.upperFloor||insideGroundFloorStructure(frame);
   const preset=getPreset(state.cameraPresetIndex);
@@ -3186,6 +3242,23 @@ function updateOrbitCamera(frame,delta,now){
     orbitPitch=clampCameraPitch(insideRoom?preset.indoorPitch:preset.pitch,insideRoom);
   }
 
+  const driving=frame.riding&&!insideRoom&&Number.isFinite(frame.vehicleHeading);
+  if(driving&&!walkingOrbit){
+    walkingOrbit={pitch:orbitPitch,yaw:orbitYaw};
+    orbitYaw=frame.vehicleHeading+Math.PI;
+    orbitPitch=.2;
+    terrainCameraLift=0;
+    recenterTargetYaw=null;
+    state.cameraRoom=null;
+  }else if(!driving&&walkingOrbit){
+    if(!insideRoom){
+      orbitPitch=walkingOrbit.pitch;
+      orbitYaw=walkingOrbit.yaw;
+    }
+    walkingOrbit=null;
+    recenterTargetYaw=null;
+    state.cameraRoom=null;
+  }
   const lookInput=state.gamepadConnected?state.gamepadLook:state.cameraStick;
   if(lookInput.x||lookInput.y){
     const rotated=applyOrbitLookInput(
@@ -3205,8 +3278,10 @@ function updateOrbitCamera(frame,delta,now){
     }else if(moved>.015&&moved<4){
       travelHeadingYaw=Math.atan2(-moveX,-moveZ);
     }
-    if(state.smartLock&&frame.riding&&!orbitDrag&&now-lastManualOrbitAt>1400){
-      orbitYaw=lerpAngle(orbitYaw,travelHeadingYaw,1-Math.exp(-2.4*delta));
+    if(state.smartLock&&driving&&!orbitDrag&&now-lastManualOrbitAt>1400){
+      const blend=1-Math.exp(-5*delta);
+      orbitYaw=lerpAngle(orbitYaw,travelHeadingYaw,blend);
+      orbitPitch+=(.2-orbitPitch)*blend;
     }
   }
   lastPlayerPos={x:player.x,z:player.z};
@@ -3221,7 +3296,9 @@ function updateOrbitCamera(frame,delta,now){
 
   const targetY=insideRoom?state.roomGroundY+preset.indoorTargetY
     :groundYForPosition(frame,player.x,player.z)+preset.targetY;
-  orbitDestination.set(player.x,targetY,player.z);
+  const ahead=driving?1.15:0;
+  orbitDestination.set(player.x-Math.sin(orbitYaw)*ahead,targetY+(driving?.32:0),
+    player.z-Math.cos(orbitYaw)*ahead);
   const followRate=insideRoom?12:10;
   const cameraRoom=insideRoom?frame.roomId:'';
   if(state.cameraRoom!==cameraRoom){
@@ -3239,7 +3316,7 @@ function updateOrbitCamera(frame,delta,now){
   }
 
   const desiredDistance=clamp(
-    orbitDistance+(frame.riding&&!insideRoom?CAMERA_LIMITS.ridingDistanceBonus:0),
+    orbitDistance+(driving?CAMERA_LIMITS.ridingDistanceBonus+1:0),
     insideRoom?CAMERA_LIMITS.indoorMinDistance:CAMERA_LIMITS.minDistance,
     insideRoom?CAMERA_LIMITS.indoorMaxDistance:CAMERA_LIMITS.maxDistance
   );
@@ -3661,7 +3738,7 @@ function animate(now){
     for(const light of state.localLights)
       light.intensity=(light.userData.basePower||0)*state.poolBrightness;
   }
-  if(state.orbitCamera)updateOrbitCamera(frame,delta,now);
+  if(state.orbitCamera||(!state.top&&(frame.riding||walkingOrbit)))updateOrbitCamera(frame,delta,now);
   else if(frame.upperFloor)updateInteriorCamera(frame.player,frame.roomId);
   else{state.cameraRoom='';updateCamera(frame.player,delta,frame)}
   if(!performanceLab||performanceLab.isEnabled('effects'))
@@ -3694,7 +3771,7 @@ function animate(now){
     for(const group of state.poopObjects.values())group.visible=false;
   }
   if(!performanceLab||performanceLab.isEnabled('traffic'))
-    syncVehicleModels(frame.vehicles,frame.ridingVehicle,frame.vehicleHeading);
+    syncVehicleModels(frame.vehicles,frame.ridingVehicle,frame.vehicleHeading,frame.player);
   else{
     if(state.vehicles)state.vehicles.visible=false;
     for(const group of state.vehicleGroups.values())group.visible=false;

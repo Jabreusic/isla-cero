@@ -117,6 +117,7 @@ test('Cero App Store starts with basic apps, downloads apps coherently, and Sett
     cur: null,
     phoneHistory: [],
     phoneRecentApps: [],
+    phoneOnWifi: () => false,
     phoneFlowDepth: 0,
     phoneInternetCache: new Map(),
     document: { documentElement: { getAttribute: () => 'dark' }, querySelectorAll: () => [] },
@@ -147,12 +148,20 @@ test('Cero App Store starts with basic apps, downloads apps coherently, and Sett
   assert.equal(runInContext("isAppInstalled('eats')", ctx), true);
   assert.equal(ctx.S.phone.data, 16);
 
+  runInContext("appStoreDlg('Comida')",ctx);
+  assert.match(lastShown.html,/openApp\('eats'\)/);
+  assert.match(lastShown.html,/Desinstalar CeroEats/);
+  ctx.phoneRecentApps.push({id:'eats'});
   // Basic apps cannot be uninstalled
   assert.match(runInContext("uninstallPhoneApp('id')", ctx), /no se pueden desinstalar/i);
   // Optional apps can be uninstalled
   assert.match(runInContext("uninstallPhoneApp('eats')", ctx), /Desinstalaste/i);
   assert.equal(runInContext("isAppInstalled('eats')", ctx), false);
 
+  assert.equal(ctx.phoneRecentApps.length,0);
+  ctx.phoneOnWifi=()=>true;
+  runInContext("installPhoneApp('bank')",ctx);
+  assert.equal(ctx.S.phone.data,16);
   // When battery is 0%, phoneDeadScreen offers Settings, and openApp('cfg') opens Settings without blocking!
   ctx.S.phone.bat = 0;
   runInContext('phoneDeadScreen()', ctx);

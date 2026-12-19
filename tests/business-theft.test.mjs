@@ -29,6 +29,64 @@ function setup({witness=false,power=false}={}){
   return{S,biz,posts,calls,ctx,crim:runInContext('CRIM',ctx)};
 }
 
+function connectWitnessSystems(ctx){
+  const read=name=>readFileSync(new URL('../js/'+name+'.js',import.meta.url),'utf8');
+  ctx.S.eco={bizSec:{},heat:{},events:[],delayed:[]};
+  ctx.S.playerName='Alex';
+  ctx.S.wanted=0;
+  Object.assign(ctx,{TR:[],COPS:[],distAt:()=>'barrio',toast(){},news(){},evadeT:0});
+  runInContext(read('11-eco'),ctx);
+  runInContext(systems.slice(systems.indexOf('function addCrime('),systems.indexOf('function payFines(')),ctx);
+  runInContext(read('32-npc-mind').split('NPC_MIND.init();')[0],ctx);
+  const mind={};
+  ctx.NPC_MIND.getMind=()=>mind;
+  return {mind,eco:runInContext('ECO',ctx)};
+}
+
+test('el testigo huye y denuncia sin atribuir el asalto enmascarado a una persona',()=>{
+  const {ctx,S,crim}=setup({witness:true,power:true});
+  const {mind,eco}=connectWitnessSystems(ctx);
+  S.mask=1;
+  S.charges.push('Anterior');
+  S.fines=25;
+  ctx.LIFE.adjustRel=()=>assert.fail('No debe cambiar la confianza');
+  const result=crim.playerBusinessTheft('shop','mostrador','asalto');
+  assert.equal(result.identified,false);
+  assert.match(result.msg,/Rostro cubierto/);
+  assert.equal(ctx.NP[0].aa,'panic');
+  assert.equal(S.wanted,2);
+  assert.equal(S.fines,25);
+  assert.deepEqual(S.charges,['Anterior']);
+  assert.equal(S.crim.cases[0].suspects.length,0);
+  assert.equal(mind.memory[0].actor,'Persona enmascarada');
+  assert.equal(mind.playerAwareness,undefined);
+  assert.equal(mind.lastRobbery.masked,true);
+  const floors=readFileSync(new URL('../js/04-floors.js',import.meta.url),'utf8');
+  ctx.n=ctx.NP[0];
+  ctx.crimeMemory=mind;
+  ctx.options=[];
+  runInContext(floors.slice(floors.indexOf('  const recognizesRobber='),floors.indexOf('  options.push(...npcHelpOptions(n))')),ctx);
+  S.mask=0;
+  S.d++;
+  assert.match(ctx.options[0][1](),/No sé quién era/);
+  assert.doesNotMatch(eco.onVisitShop('shop','Rosa'),/te reconoce/);
+  assert.equal(eco.biz('shop').recognized,0);
+  eco.onShopCrime('shop','Colmado','rob',false,true);
+  assert.match(eco.onVisitShop('shop','Rosa'),/te reconoce/);
+  S.mask=1;
+  assert.doesNotMatch(eco.onVisitShop('shop','Rosa'),/te reconoce/);
+  S.mask=0;
+  assert.match(eco.onVisitShop('shop','Rosa'),/te reconoce/);
+});
+
+test('sin corriente ni testigos el comercio tampoco identifica un rostro descubierto',()=>{
+  const {ctx,S,crim}=setup();
+  const {eco}=connectWitnessSystems(ctx);
+  crim.playerBusinessTheft('shop','caja_fuerte','sigilo');
+  assert.equal(eco.biz('shop').recognized,0);
+  assert.equal(S.eco.events[0].cam,false);
+});
+
 test('robo nocturno sin luz ni testigos se descubre al día siguiente sin identificar al jugador',()=>{
   const {S,biz,posts,crim}=setup();
   const result=crim.playerBusinessTheft('shop','caja_fuerte','sigilo');

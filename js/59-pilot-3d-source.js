@@ -603,6 +603,10 @@ window.ISLA_PILOT_SOURCE={
       vehicles
     };
   },
+  vehicleDriver(v){
+    return (v.driverNpc&&typeof findNpc==='function'&&findNpc(v.driverNpc))
+      ||{k:v.k||0,c:v.driverColor||['#2b2d42','#e63946','#ffbe0b','#06d6a0'][(v.k||0)%4]};
+  },
   renderCharacterCard(character,output,player=false,view=null){
     const size=128,height=160,unit=43;
     const drawing=window.ISLA_CHARACTER_DRAW;
@@ -617,8 +621,8 @@ window.ISLA_PILOT_SOURCE={
       const fx=view?view.fx:(pl.fx>=0?1:-1);
       const bk=view?!!view.bk:pl.bk;
       const fm=view?view.fm:pl.fm;
-      drawing.drawSprite(context,plColor(),size/2,145,unit,9,pl.mv,fx,0,false,
-        activity,bk,fm,false);
+      drawing.drawSprite(context,plColor(),size/2,145,unit,9,view?.vehiclePose?0:pl.mv,fx,0,false,
+        view?.vehiclePose||activity,bk,fm,false);
     }else{
       const activity=typeof resolveEntityAnim==='function'
         ?resolveEntityAnim(character,{mv:character.mv,rushing:character.rushing,schedAct:!character.mv?character.sAct:''})
@@ -639,7 +643,7 @@ window.ISLA_PILOT_SOURCE={
         return;
       }
       drawing.drawSprite(context,character.c||'#8b9aa5',size/2,145,unit,character.k||0,
-        character.mv||0,fx,0,false,peer?character.an:activity,bk,fm,false,
+        view?.vehiclePose?0:character.mv||0,fx,0,false,view?.vehiclePose||(peer?character.an:activity),bk,fm,false,
         character.L&&character.L.clothesDirty||0);
     }
   },

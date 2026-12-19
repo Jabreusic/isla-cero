@@ -464,6 +464,15 @@ var NPC_MIND={
     const target=String(o.target||o.targetName||npcName||'NPC');
     const direct=typeof o.direct==='boolean'?o.direct:!!(actor===target&&o.actorName!==undefined)||(target===npcName&&!o.witnessOnly);
     const perception=this.evaluatePerception(npcObj,Object.assign({},o,{witnessed:direct||!!o.witnessed,cameraRelevant:!!o.cameraRelevant||!!o.cameraOn}));
+    const anonymous=perception.masked&&(actor==='Jugador'||actor===String(S.playerName||''));
+    if(anonymous){
+      if(!direct&&!o.witnessed)return null;
+      const action=o.action||o.kind||'accion';
+      const detail='Una persona con el rostro cubierto · '+action.replace(/_/g,' ');
+      const event={d:S.d,actor:'Persona enmascarada',target,action,detail,perception,seen:perception.state};
+      this.remember(mind,'incidente_anonimo',detail,0,{actor:event.actor,action,target});
+      return event;
+    }
     if(actor==='Jugador'||actor===String(S.playerName||'')){
       this.observeIdentity(npcName,npcObj,S.playerName||'Jugador',typeof pl!=='undefined'?pl:null,{
         witnessed:direct||!!o.witnessed,

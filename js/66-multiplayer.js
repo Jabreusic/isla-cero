@@ -1095,7 +1095,7 @@ var MP_LOCAL = (function () {
               ctx.textAlign = 'center';
               ctx.strokeStyle = typeof OL !== 'undefined' ? OL : '#1e293b';
               ctx.lineWidth = 2.5;
-              var vlbl = `${pv.t === 'car' ? '🚗' : pv.t === 'bici' ? '🚲' : '🏍️'} de ${r.name || 'Jugador'}`;
+              var vlbl = `${pv.t === 'car' ? '🚗' : pv.t === 'bici' ? '🛴' : '🛵'} de ${r.name || 'Jugador'}`;
               ctx.strokeText(vlbl, pa[0], pa[1] - pa[2] * (pv.t === 'car' ? 1.85 : 1.45));
               ctx.fillStyle = '#bae6fd';
               ctx.fillText(vlbl, pa[0], pa[1] - pa[2] * (pv.t === 'car' ? 1.85 : 1.45));

@@ -308,3 +308,39 @@ test('al desmontarse tras conducir a otro lugar la cámara queda en la nueva pos
   assert.equal(scope.draw.cx, 70);
   assert.equal(scope.draw.cz, -90);
 });
+
+for(const mode of ['arcade','steer_north','rotary']){
+  test(mode+' reduce progresivamente la velocidad y permite desactivar la asistencia',()=>{
+    const {scope:s}=createDrivingHarness();
+    s.setDriveMode(mode,true);
+    s.mount2({t:'car',veh:1,n:'Carro',x:0,z:0,ax:'z',dir:-1,g:'N',on:false});
+    let speedLimit=60;
+    s.roadAt=()=>({speedLimit});
+    s.K.w=1;
+    function drive(n){for(let i=0;i<n;i++){s.tm+=.05;s.ride2(.05)}}
+    drive(70);
+    const before=s.vel;
+    speedLimit=25;
+    drive(1);
+    assert.ok(s.vel<before&&s.vel>before-1);
+    drive(60);
+    assert.equal(s.riding.speedLimit,25);
+    assert.ok(s.vel*3.6<=25.01);
+    s.S.driveAssist=false;
+    drive(30);
+    assert.ok(s.vel*3.6>30);
+  });
+}
+
+test('la patineta consume batería y conserva la energía personal',()=>{
+  const {scope:s}=createDrivingHarness();
+  s.mount2({t:'bici',veh:1,n:'Patineta',x:0,z:0,ax:'z',dir:-1,g:1});
+  s.S.e=65;
+  s.K.w=1;
+  for(let i=0;i<40;i++){s.tm+=.05;s.ride2(.05)}
+  assert.ok(s.vel>2&&s.S.boardCharge<100);
+  assert.equal(s.S.e,65);
+  s.K[' ']=1;
+  for(let i=0;i<25;i++){s.tm+=.05;s.ride2(.05)}
+  assert.equal(s.vel,0);
+});

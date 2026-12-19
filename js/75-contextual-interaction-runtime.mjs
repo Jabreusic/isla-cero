@@ -110,6 +110,7 @@ function combatOwnsContextKeys(){
     &&(COMBAT.live&&COMBAT.live.active||COMBAT.equippedWeapon&&COMBAT.equippedWeapon()));
 }
 window.addEventListener('keydown',event=>{
+  if(typeof riding!=='undefined'&&riding)return;
   if(event.repeat||event.ctrlKey||event.metaKey||event.altKey||isEditableTarget(event.target))return;
   const key=event.key.toLowerCase(),selected=registry.selected;
   if(key==='e'&&selected&&selected.primaryAvailable){

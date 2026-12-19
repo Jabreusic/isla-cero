@@ -743,8 +743,8 @@ const PHYS={
     const carUsable=!!(S.car&&!(S.impound&&S.impound.car)&&!(S.vs&&S.vs.car&&(S.vs.car.eng<=5||S.vs.car.tir<=5))&&!(typeof S.fuel2==='number'&&S.fuel2<=0));
     if(carUsable)return {mode:'carro',label:'🚘 Carro',energyCost:8,mins:25,bonus:8};
     const motoUsable=!!(S.moto&&!(S.impound&&S.impound.moto)&&!(S.vs&&S.vs.moto&&(S.vs.moto.eng<=5||S.vs.moto.tir<=5))&&!(typeof S.fuel==='number'&&S.fuel<=0));
-    if(motoUsable)return {mode:'moto',label:'🛵 Moto',energyCost:10,mins:30,bonus:6};
-    if(S.bici)return {mode:'bici',label:'🚲 Bicicleta',energyCost:13,mins:38,bonus:3};
+    if(motoUsable)return {mode:'moto',label:'🛵 Moto de plataforma',energyCost:10,mins:30,bonus:6};
+    if(S.bici)return {mode:'bici',label:'🛴 Patineta eléctrica',energyCost:3,mins:38,bonus:3};
     const disabledNote=(S.car||S.moto)?' (vehículo averiado o sin gasolina)':'';
     return {mode:'pie',label:`🚶 A pie${disabledNote}`,energyCost:18,mins:50,bonus:0};
   },
@@ -897,7 +897,7 @@ const PHYS={
       return {ok:true,balance:bal,cashReserve:atm.cashReserve,msg:`🏦 Saldo en ${bk==='coop'?'Cooperativa Sur':'Banco de Cero'}: $${bal} · Efectivo en bolsillo: $${S.m}`};
     }
     if(op==='depositar'){
-      if(amt>500)return {ok:false,msg:'El cajero admite hasta $500 por depósito. Para montos mayores acude a ventanilla y declara su procedencia.'};
+      if(amt>500)return {ok:false,msg:'El cajero admite hasta $500 por depósito. En ventanilla abre Finanzas → Justificar ingresos para declarar salario o ventas.'};
       if(amt<=0||S.m<amt)return {ok:false,msg:'Efectivo insuficiente para depositar.'};
       if(typeof reviewCashDeposit==='function'){
         const review=reviewCashDeposit(amt);if(review)return {ok:false,msg:review};
@@ -959,7 +959,7 @@ const PHYS={
     atm.status='dañado';
     atm.repairDay=(S.d||1)+2;
     if(typeof AUDIO!=='undefined')AUDIO.play('veh_alarm',{x:atm.x,z:atm.z});
-    if(typeof addCrime==='function')addCrime(2,`Incidente criminal en ${atm.name}`,180,false);
+    if(typeof addCrime==='function')addCrime(2,`Incidente criminal en ${atm.name}`,180,false,!!S.mask);
     if(typeof CRIM!=='undefined'&&typeof CRIM.openCase==='function'){
       CRIM.openCase({
         type:'robo_atm',
@@ -1147,7 +1147,7 @@ const PHYS={
     const critLoc=(S.wanted>0)||(S.jail>0)||(typeof riding!=='undefined'&&!!riding)||(this.decorMode&&this.decorMode.active);
     const showMo=now<st.wakeMo;
     const showLoc=critLoc||(now<st.wakeLoc);
-    const showVitals=inCombat||(now<st.wakeVitals);
+    const showVitals=inCombat||(now<st.wakeVitals)||(typeof PLAYER_LIFE!=='undefined'&&PLAYER_LIFE.urgent());
     const showOb=(S.wanted>0)||(S.jail>0)||(now<st.wakeOb);
     cl.toggle('hud-hide-mo',!showMo);
     cl.toggle('hud-hide-loc',!showLoc);
@@ -1301,7 +1301,7 @@ const PHYS={
         const hCat=typeof HOME_CATALOG!=='undefined'&&HOME_CATALOG[itemId];
         const vis=typeof HOME!=='undefined'&&typeof HOME.itemVisualMeta==='function'?HOME.itemVisualMeta(itemId):null;
         const fallback=catMap[itemId];
-        const meta=hCat&&vis?{n:hCat.n,k:vis.k,c:vis.c,w:vis.w,d:vis.d,h:vis.h}:fallback||{n:itemId,k:'table',c:'#38bdf8',w:1.0,d:0.75,h:0.9};
+        const meta=s.decor|| (hCat&&vis?{n:hCat.n,k:vis.k,c:vis.c,w:vis.w,d:vis.d,h:vis.h}:fallback||{n:itemId,k:'table',c:'#38bdf8',w:1.0,d:0.75,h:0.9});
         list.push(Object.assign({id:itemId,storageIdx:idx},meta));
         seen.add(itemId);
       });
@@ -1598,7 +1598,7 @@ const PHYS={
   },
 
   openHomeGarageDlg(notice=''){
-    const owned=[['bici','🚲 Bicicleta (tuya)',1],['moto','🛵 Moto',!!S.moto],['car','🚗 Carro',!!S.car]].filter(x=>x[2]);
+    const owned=[['bici','🛴 Patineta eléctrica (tuya)',1],['moto','🛵 Moto de plataforma',!!S.moto],['car','🚗 Carro',!!S.car]].filter(x=>x[2]);
     const vUnits=S.vehWorld&&S.vehWorld.units?Object.values(S.vehWorld.units).filter(u=>u.owner==='Jugador'):[];
     const html=`<div class="storefront"><div class="store-hero"><small>GARAJE PRIVADO · BARRIO SUR</small><strong>Marquesina de Tu Casa</strong><span>Estaciona o trae tus vehículos directamente frente a tu vivienda.</span><div class="store-balances"><b>🚘 Vehículos: ${owned.length + vUnits.length}</b></div>${notice?`<div class="store-notice" role="status">${esc(notice)}</div>`:''}</div>`
       +`<div class="store-list">${owned.map(([t,lb])=>{const v=typeof VH!=='undefined'?VH.find(x=>x.t===t):null;return `<div class="store-entry"><button type="button" class="store-product" data-gar-veh="${t}"><span class="store-icon" aria-hidden="true">🅿️</span><span class="store-copy"><strong>${esc(lb)}</strong><small>${v?`Ubicación actual (${Math.round(v.x)}, ${Math.round(v.z)})`:'Guardado en marquesina'}</small></span><span class="store-price">Traer aquí</span></button></div>`}).join('')}</div></div>`;
@@ -1913,19 +1913,18 @@ const PHYS={
     const maskBonus=S.mask?0.12:0;
     const stealthProb=clamp(0.32+nightBonus+maskBonus,0.15,0.75);
     if(Math.random()<stealthProb){
-      if(typeof addCrime==='function')addCrime(0,`Intrusión en ${chk.rule.label}`,0,false);
       enterFloor(floorId,true);
       toast(`🤫 Te colaste en ${chk.rule.label}. Si el dueño te ve, llamará a la policía.`);
       return {ok:true,caught:false,stealth:true,msg:`Te colaste sin ser visto en ${chk.rule.label}.`};
     }
     // Descubierto por el dueño / vigilante
-    if(typeof addR==='function')addR(chk.owner,-12);
+    if(!S.mask&&typeof addR==='function')addR(chk.owner,-12);
     if(typeof H==='function'){H('g',-4);H('c',2)}
-    if(typeof addCrime==='function')addCrime(1,`Intrusión en área privada (${chk.rule.label})`,45,false);
+    if(typeof addCrime==='function')addCrime(1,`Intrusión en área privada (${chk.rule.label})`,45,false,!!S.mask);
     if(typeof CRIM!=='undefined'&&typeof CRIM.openCase==='function'){
-      CRIM.openCase({type:'intrusion',district:typeof distAt==='function'?distAt(pl.x,pl.z):'barrio',targetName:chk.rule.label,suspect:S.playerName||'Alex',evidence:[{type:'testigo',desc:`${chk.owner} te sorprendió intentando entrar sin permiso`,strength:0.7}],stolenValue:0});
+      CRIM.openCase({type:'intrusion',district:typeof distAt==='function'?distAt(pl.x,pl.z):'barrio',targetName:chk.rule.label,suspect:S.mask?'Persona enmascarada':S.playerName||'Alex',evidence:[{type:'testigo',desc:`${chk.owner} te sorprendió intentando entrar sin permiso`,strength:0.7}],stolenValue:0});
     }
-    return {ok:false,caught:true,msg:`🚨 ¡Te descubrió ${chk.owner}! «¡Fuera de aquí ahora mismo o llamo a la policía!» (-12 relación · alerta policial).`};
+    return {ok:false,caught:true,msg:`🚨 ¡Te descubrió ${chk.owner}! «¡Fuera de aquí ahora mismo o llamo a la policía!» ${S.mask?'Rostro cubierto · sin identificar.':'(-12 relación · alerta policial).'}`};
   },
 
   openRestrictedDlg(floorId,chk){
