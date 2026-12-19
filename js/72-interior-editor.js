@@ -14,7 +14,7 @@ const INTERIOR_EDITOR={
       {x:b.x-b.w/2+b.w/3,z:b.z-b.d/2,w:b.w/3,d:b.d,c:'#d6a77a',lb:'Cocina'},
       {x:b.x-b.w/2+2*b.w/3,z:b.z-b.d/2,w:b.w/3,d:b.d,c:'#fde68a',lb:'Sala y oficina'}
     ];
-    return{id:'casa_barrio_ground',n:b.n,entrySide:b.int.entrySide||'north',dw:b.int.dw||1.8,w:b.w,d:b.d,cx:b.x,cz:b.z,fl:b.int.fl||'wood',wc:b.int.wc||'#fef3c7',zones:b.int.editorZones,walls:[],st:b.int.st,building:b};
+    return{id:'casa_barrio_ground',n:b.n,entrySide:b.int.entrySide||'north',dw:b.int.dw||1.8,w:b.w,d:b.d,cx:b.x,cz:b.z,fl:b.int.fl||'wood',wc:b.int.wc||'#fef3c7',zones:b.int.editorZones,walls:b.int.walls||[],st:b.int.st,building:b};
   },
   planZones(b){
     const side=b.int.entrySide||'north',residential=['casa_lomas','condo_ensanche'].includes(b.int.id)||b.int.category==='residencial';

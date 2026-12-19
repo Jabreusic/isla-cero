@@ -255,7 +255,9 @@ const HOME={
     if(pr.role==='npc_owner')return [[`Vivienda de ${pr.owner}`,()=> 'Esta vivienda está ocupada.']];
     const options=[];
     if(pr.role==='owner'||pr.role==='tenant')
-      options.push(['Dormir hasta las 7 de la mañana',()=>sleepHome(id)]);
+      options.push(['Dormir hasta las 7 de la mañana',()=>sleepHome(id)],
+        ['Mi vivienda y muebles',()=>{this.openMyHomeDlg(id);return ''}],
+        ['Decorar y cambiar acabados',()=>{PHYS.openHomeDesignDlg(id);return ''}]);
     if(pr.role==='owner')return options;
     const lease=pr.role==='tenant'?`Renovar desde el día ${pr.leaseEnd}`:'Alquilar';
     options.push([`${lease} por 7 días ($${def.rentWeek})`,()=>{

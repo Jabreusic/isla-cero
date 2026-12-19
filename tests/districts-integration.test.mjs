@@ -368,3 +368,34 @@ test('WSD.parcelFrontage y siteAccessBounds resuelven correctamente calles verti
   assert.ok(aWest.x1 - aWest.x0 >= 4);
   assert.ok(aEast.x1 - aEast.x0 >= 4);
 });
+
+test('Chino atiende su surtidor y las viviendas compradas conservan decoración en Three',()=>{
+  const {ctx}=createFullWorldContext();
+  vm.runInContext(readFileSync(new URL('js/59-pilot-3d-source.js',root),'utf8'),ctx);
+  const result=vm.runInContext(`(()=>{
+    const chino=NP.find(n=>n.n==='Chino, mecánico');
+    const stand=shopkeeperCounterPosition(chino);
+    const shift=[6,10,12.5,15,18.9].every(h=>{
+      const target=schedNP(chino,h);
+      return target.vis&&Math.hypot(target.x-stand.x,target.z-stand.z)<.05;
+    });
+    const src=window.ISLA_PILOT_SOURCE;
+    const bath=src.interiorFloor('ducha');
+    const id='exp_fill_2',b=B.find(item=>item.int?.id===id);
+    S.m=HOME_PROPERTIES_DEF[id].price;
+    HOME.buyProperty(id,'cash');
+    const menu=HOME.regionalHomeOptions(id);
+    inBld=b;
+    PHYS.startDecorPlace(id,'mesa_madera','Mesa','#888888','table',.65,.65,.7);
+    for(let x=-2;x<2;x+=.25){
+      pl.x=b.x+x-1.15;pl.z=b.z;pl.fx=1;pl.fm='';
+      if(PHYS.previewDecorPos().valid)break;
+    }
+    const preview=src.frame().decorPreview;
+    const placed=PHYS.confirmDecorPlace();
+    const rendered=src.interiorFloor(id).objects.filter(o=>o.uid===placed.uid);
+    return [shift,bath.walls.length,menu.some(([name])=>name.includes('Decorar')),
+      preview?.valid,placed.ok,rendered.length,rendered[0]?.x===preview?.x];
+  })()`,ctx);
+  assert.deepEqual([...result],[true,2,true,true,true,1,true]);
+});

@@ -327,6 +327,7 @@ function actionNotificationText(result,bubbles){
   return message.replace(/^[\s:;,.!?—–-]+/,'').replace(/[\s:;,.—–-]+$/,'').trim();
 }
 function findDialogActor(o){
+  if(o?._animalia||o?.species||o?.animal||o?.t==='dog'||o?.actor?.species||o?.actor?.t==='dog')return null;
   if(!o)return null;
   if(o.actor&&(o.actor.px!==undefined||o.actor.pts||o.actor.hx!==undefined||o.actor.L))return o.actor;
   if(o.px!==undefined||o.pts||o.hx!==undefined||o.L)return o;
@@ -727,7 +728,7 @@ msgTxt=formatPCMoneyText(msgTxt);
 dlgLastMsg=msgTxt;
 const initialBubbles=isLiveDock&&!noSeller&&(isNewObj||(sameDeepNpc&&m))?triggerActionVisuals(o,'',msgTxt):[];
 const rawOpts=[...(enemySeller?[['🕊️ Pedir disculpas a '+o.seller+' ($25)',()=>{if(S.m<25)return 'Necesitas $25.';S.m-=25;addR(o.seller,24);return `${o.seller} acepta tus disculpas. Ya puedes volver a comprar aquí.`}],...(o.theft&&canBreakInUnattended?o.theft():[])]:noSeller?(o.theft&&canBreakInUnattended?o.theft():[]):(o.o?o.o():[])),...(typeof NEIGHBOR_UTILS!=='undefined'&&((typeof NP!=='undefined'&&NP.includes(o))||(typeof AM!=='undefined'&&AM.includes(o)))?NEIGHBOR_UTILS.npcOptions(o):[]),...(typeof NARRATIVE_DIRECTOR!=='undefined'&&((typeof NP!=='undefined'&&NP.includes(o))||(typeof AM!=='undefined'&&AM.includes(o)))?NARRATIVE_DIRECTOR.npcOptions(o):[])].filter(opt=>!o.phone||!/^←\s/.test(String(opt[0]||'')));
-const isNpcDlg=!o.phone&&!noSeller&&!enemySeller&&(o.pts||o.hx!==undefined||o.L)&&rawOpts.length>5;
+const isNpcDlg=!o._animalia&&!o.animal&&!o.species&&o.t!=='dog'&&!o.phone&&!noSeller&&!enemySeller&&(o.pts||o.hx!==undefined||o.L)&&rawOpts.length>5;
 const isShopDlg=!o.phone&&!noSeller&&!enemySeller&&!isNpcDlg&&!!(o.b&&o.b.int);
 let opts=isShopDlg?collapseShopItems(rawOpts,o):rawOpts;
 if(isNpcDlg){
@@ -2083,6 +2084,7 @@ function contextualWorldTargets(){
   };
   const add=(target,kind,x,z,options={})=>{
     if(!target||!Number.isFinite(Number(x))||!Number.isFinite(Number(z)))return;
+    if(target.t==='dog'||target.species||target._animalia)kind='animal';
     const point=options.point||target.interactionPoint||target.accessPoint||{x:Number(x),y:options.y||.8,z:Number(z)};
     const deepConversationAvailable=(kind==='npc'||kind==='resident')
       &&typeof LIFE!=='undefined'&&typeof LIFE.conversationAvailability==='function'
@@ -2518,7 +2520,11 @@ function navStep(o,gx,gz,sp,dt){const p0=pp(o),px=p0[0],pz=p0[1],nv=ensureNav(o)
     nv.moveState='idle';nv.stuckT=0;nv.bestGoalDistance=Math.hypot(gx-px,gz-pz);nv.noProgressSince=tm;if(bIn)doorRelease(bIn.int.id,o)}}
 function schedNP(n,h){if(typeof CAST_SYS!=='undefined'&&!CAST_SYS.isAvailable(n.n))return{vis:0};if(typeof NPC_STREET_FOOD!=='undefined'){const shift=NPC_STREET_FOOD.schedule(n,h);if(shift)return shift}const ph=Math.floor(S.t/90)%2,i=n.idx;
 if(i===0){if(h<6||h>=22)return{vis:0};if(h>=19.5)return{vis:1,x:-12.2,z:-5.8};return{vis:1,x:n.hx,z:n.hz,act:'counter'}}
-if(i===1){if(h<6||h>=22)return{vis:0};if(h>=12.5&&h<13.75)return{vis:1,x:-13,z:-9.1};if(h>=18)return{vis:1,x:-5.1,z:-14.6};return{vis:1,x:ph?12.0:14.2,z:-10.3,act:'hammer'}}
+if(i===1){
+  if(h<6||h>=22)return{vis:0};
+  if(h>=19)return{vis:1,x:-5.1,z:-14.6};
+  return{vis:1,x:n.hx,z:n.hz,act:'hammer'};
+}
 if(i===2){if(h<10||h>=23.5)return{vis:0};if((S.d-1)%7===4&&h>=15&&S.debt>0&&S.paidW<20&&!S.friDone)return{vis:1,x:pl.x,z:pl.z,chase:1};if(h>=15&&h<16.2)return{vis:1,x:-13.2,z:-8.8,prot:1};if(h>=16.2&&h<17.4)return{vis:1,x:13,z:-22.8};return{vis:1,x:ph?11.5:7.8,z:-29.2}}
 if(i===3){if(h<6||h>=21.5)return{vis:0};if(h<11)return{vis:1,x:4.5,z:6.4};if(h<16)return{vis:1,x:-6.8,z:-5.2};return{vis:1,x:7.2,z:-16.2}}
 if(i===4){if(h<6||h>=21.5)return{vis:0};if(h<10.5)return{vis:1,x:-11.2,z:7.2,act:'laundry'};if(h<12.3)return{vis:1,x:-11.6,z:-9.1};if(h<17)return{vis:1,x:-13.2,z:15.2};return{vis:1,x:4.2,z:7.8}}

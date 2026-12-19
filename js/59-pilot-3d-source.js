@@ -495,7 +495,7 @@ window.ISLA_PILOT_SOURCE={
       fl:building.int.fl,wc:building.int.wc||'#f5ebd6',zones:building.int.editorZones||[{x:building.x-building.w/2,
         z:building.z-building.d/2,w:building.w,d:building.d,
         c:building.int.fl==='tile'?'#cbd5e1':building.int.fl==='wood'?'#c28b5b':'#b9a68b'}],
-      walls:[],st:building.int.st||[]
+      walls:building.int.walls||[],st:building.int.st||[]
     }:ground
       ?typeof INTERIOR_EDITOR!=='undefined'&&INTERIOR_EDITOR.ground()
       :authored;
@@ -577,6 +577,9 @@ window.ISLA_PILOT_SOURCE={
           ['cuarto_p2','apto_ciudad','casa_bano','casa_extra','lomas_home','ensanche_apto','casa_lomas','condo_ensanche'].includes(roomId))
         ?homePower(({casa_lomas:'lomas_home',condo_ensanche:'ensanche_apto',casa_barrio_ground:'casa_barrio'})[roomId]||roomId)
         :inBld?.int&&typeof hasPower==='function'?hasPower(inBld.int.id,inBld.sty):!(typeof BLK!=='undefined'&&BLK),
+      damagedTransformer:typeof BLK_EV!=='undefined'&&BLK_EV&&BLK_EV.st!=='returning'?BLK_EV:null,
+      decorPreview:typeof PHYS!=='undefined'&&PHYS.decorMode?.active
+        ?{...PHYS.decorMode,...PHYS.previewDecorPos()}:null,
       blackout:typeof BLK!=='undefined'&&!!BLK,
       npcs:upFloor&&roomId?upFloor.npcs||[]:roomId&&inBld
         ?Array.from(new Set([...NP,...AM,...(inBld.int.npcs||[])])).filter(n=>

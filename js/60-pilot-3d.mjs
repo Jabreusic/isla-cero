@@ -1,3 +1,4 @@
+import {createFauna} from './60-pilot-fauna.mjs';
 import {SEA_LEVEL,landBounds,beachHeight} from './60-pilot-3d-ocean.mjs';
 import * as THREE from '../vendor/three/package/build/three.module.js';
 import {floorSurface,fitHomeExterior} from './72-interior-surfaces.mjs';
@@ -1270,6 +1271,26 @@ function addOverheadWires(){
     state.sceneryGroups.push(flags);
   }
 }
+// Dimensions are in metres, relative to the entrance. These meshes share
+// the same cutaway and batching rules as compiled model facades.
+function addNativeFacade(shell,width,depth,doorWidth,style){
+  const face=(x,y,z,w,h,d,c)=>{
+    const part=box(shell,x,y,depth/2+z,w,h,d,c);
+    part.userData.exteriorFacadeSide='north';
+  };
+  const span=(width-doorWidth)/2;
+  for(const sign of [-1,1]){
+    const x=sign*(doorWidth+span)/2;
+    face(x,.32,.05,span,.64,.1,style.trim);
+    face(sign*(doorWidth/2+.07),1.13,.08,.14,2.26,.16,style.frame);
+    if(span>1.2){
+      face(x,1.65,.065,span*.58,.59,.09,'#294752');
+      for(let i=0;i<4;i++)face(x,1.44+.14*i,.135,span*.61,.052,.12,style.frame);
+    }
+  }
+  face(0,2.36,.37,doorWidth+.75,.16,.94,style.trim);
+  face(0,2.46,.37,doorWidth+.8,.045,.98,style.frame);
+}
 function makeBuilding(entity,preserveEntryAccess=false){
   const buildStarted=performance.now();
   const group=new THREE.Group();
@@ -1279,7 +1300,8 @@ function makeBuilding(entity,preserveEntryAccess=false){
   const h=buildingHeight(entity,key),rotationY=source.buildingRotation(entity);
   const local=buildingLocalFootprint(w,d,rotationY);
   const {base,low}=buildingGround(entity,rotationY);
-  const model=source.model(`building:${key}`);
+  const facade=(entity.ref||entity).int?.nativeFacade;
+  const model=facade?null:source.model(`building:${key}`);
   const entry=openBusinessEntryOpening(model,entity.ref||entity);
   if(!modelParts(group,model,{x:0,y:base,z:0},
     {x:local.w,y:h,z:local.d},color,rotationY,entry)){
@@ -1305,6 +1327,7 @@ function makeBuilding(entity,preserveEntryAccess=false){
       .userData.exteriorFacadeSide='north';
     else group.userData.storefrontGlass=storefrontGlass(shell,0,1.1,
       local.d/2+.08,entryWidth-.08,2.12);
+    if(facade)addNativeFacade(shell,local.w,local.d,entryWidth,facade);
     group.add(shell);
   }
   addBuildingFoundation(group,0,0,w,d,rotationY,base,low);
@@ -2414,7 +2437,7 @@ function updateCharacters(frame,now,daylight,delta){
   const focusZ=state.orbitCamera?state.camera.position.z:frame.player.z;
   const playerPosition=interpolateCharacterPosition(player,frame.player.x,frame.player.z,delta);
   const playerGround=groundYForPosition(frame,playerPosition.x,playerPosition.z);
-  const characterLight=frame.insideRoom&&frame.roomPowered?1:.5+Math.max(0,Math.min(1,daylight))*.5;
+  const characterLight=.5+.5*Math.max(daylight,state.indoorLight||0);
   player.shadow.visible=!frame.riding;
   player.sprite.position.set(playerPosition.x,playerGround+.91,playerPosition.z);
   player.shadow.position.y=playerGround+.17;
@@ -2475,6 +2498,7 @@ function updateCharacters(frame,now,daylight,delta){
     const peer=frame.peers?.includes(npc);
     if(peer)npc.remotePlayer=true;
     if(npc.gone||npc.dead||npc.vis===0||npc.vis===false)continue;
+    if(npc.t==='dog'||npc.species)continue;
     const x=Number(npc.px??npc.x),z=Number(npc.pz??npc.z);
     if(!Number.isFinite(x)||!Number.isFinite(z))continue;
     if(frame.upperFloor){
@@ -2546,12 +2570,12 @@ function updateCharacters(frame,now,daylight,delta){
     state.characterCards.delete(npc);
   }
 }
-function updateAnimals(frame,now,daylight){
+function updateAnimals(frame,now){
   const focusX=state.orbitCamera?state.camera.position.x:frame.player.x;
   const focusZ=state.orbitCamera?state.camera.position.z:frame.player.z;
-  const characterLight=.5+Math.max(0,Math.min(1,daylight))*.5;
   const seen=new Set();
-  for(const animal of frame.animals){
+  const dogs=frame.npcs.filter(n=>n.t==='dog'&&n.vis!==0&&!n.gone);
+  for(const animal of frame.animals.concat(dogs)){
     const x=Number(animal.x),z=Number(animal.z);
     if(!Number.isFinite(x)||!Number.isFinite(z))continue;
     if(frame.upperFloor){
@@ -2564,52 +2588,25 @@ function updateAnimals(frame,now,daylight){
     seen.add(animal);
     let card=state.animalCards.get(animal);
     if(!card){
-      card=acquireCharacterCard();
+      const model=createFauna(animal,material);
+      card={sprite:model.root,shadow:createCharacterShadow(),update:model.update};
+      setCullBounds(card.sprite,0,.45,0,1.25);
       state.animalCards.set(animal,card);
-      state.scene.add(card.sprite);
-      state.scene.add(card.shadow);
+      state.scene.add(card.sprite,card.shadow);
     }
-    const flight=Math.max(0,Number(animal.yOff)||0);
-    const groundY=groundYForPosition(frame,x,z);
-    card.sprite.position.set(x,groundY+1.55+flight,z);
-    card.shadow.position.y=groundY+.17;
-    card.shadow.position.x=x;
-    card.shadow.position.z=z;
-    card.shadow.material.opacity=Math.max(.18,.8-flight*.3);
-    card.shadow.scale.set(1.45+flight*.15,.62+flight*.12,1);
-    card.sprite.material.color.setScalar(characterLight);
-    const view=resolveCardView({
-      x,z,worldYaw:inferWorldFacing(animal,card.lastWorldPosition),
-      camX:state.camera.position.x,camZ:state.camera.position.z
-    });
-    card.sprite.rotation.y=view.billboardYaw;
-    const stateKey=[animal.species,animal.state,animal.c,animal.fx,animal.size,
-      animal.yOff,animal.mv,animal.collar,animal.bond].join('|');
-    const animated=flight>.4||animal.state==='fly'||animal.state==='play'||!!animal.mv;
-    const visible=cameraSees(card.sprite);
-    const becameVisible=visible&&!card.wasVisible;
-    card.sprite.visible=visible;
-    card.wasVisible=visible;
-    const distanceToPlayer=Math.hypot(x-frame.player.x,z-frame.player.z);
-    const repaintAfter=characterRepaintInterval(
-      distanceToPlayer,animated,state.renderInterval);
-    if(shouldRepaintCharacter({
-      visible,becameVisible,viewChanged:view.key!==card.lastViewKey,
-      stateChanged:stateKey!==card.lastStateKey,
-      lastPaint:card.lastPaint,now,interval:repaintAfter
-    })){
-      recordCharacterPaint(card,()=>source.renderAnimalCard(animal,card.surface,view));
-      card.texture.needsUpdate=true;
-      if(window.ISLA_PERFORMANCE)window.ISLA_PERFORMANCE.recordTextureUpdate();
-      card.lastPaint=now;
-      card.lastViewKey=view.key;
-      card.lastStateKey=stateKey;
-    }
-    card.lastWorldPosition={x,z};
+    const flight=animal.species==='ave'?Math.max(0,Number(animal.yOff)||0):0;
+    const ground=groundYForPosition(frame,x,z);
+    card.sprite.position.set(x,ground+flight,z);
+    card.update(now,flight);
+    card.shadow.position.set(x,ground+.035,z);
+    card.shadow.rotation.z=card.sprite.rotation.y;
+    card.shadow.material.opacity=.65/(1+flight);
+    card.shadow.scale.set(1.25*(animal.size||1),.61*(animal.size||1),1);
   }
   for(const [animal,card] of state.animalCards){
     if(seen.has(animal))continue;
-    releaseCharacterCard(card);
+    state.scene.remove(card.sprite,card.shadow);
+    card.shadow.material.dispose();
     state.animalCards.delete(animal);
   }
 }
@@ -2641,8 +2638,6 @@ function updateSpeechCards(frame){
       const name=String(npc.name||'Jugador').slice(0,28);
       show(npc,npc.say&&npc.sayUntil>worldTime?name+' · '+npc.say:name,card.sprite.position,1.4);
     }else speak(npc,card,npc.sh,npc.sht,1.55);
-  for(const [animal,card] of state.animalCards)
-    speak(animal,card,animal.say,animal.sayUntil,.91);
   const focus=state.orbitCamera?state.camera.position:frame.player;
   for(const vehicle of frame.vehicles){
     const speech=vehicleSpeech(vehicle,worldTime);
@@ -2658,9 +2653,76 @@ function updateSpeechCards(frame){
     state.dialogueCards.delete(entity);
   }
 }
+function updateDecorPreview(frame){
+  const p=frame.decorPreview;
+  if(!p){
+    if(state.decorGhost)state.decorGhost.visible=false;
+    return;
+  }
+  if(!state.decorGhost){
+    state.decorGhost=new THREE.Group();
+    state.scene.add(state.decorGhost);
+    state.ghostMaterial=new THREE.MeshBasicMaterial({
+      transparent:true,opacity:.47,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1
+    });
+  }
+  const ghost=state.decorGhost;
+  ghost.visible=true;
+  ghost.position.set(p.x,state.roomGroundY+.025,p.z);
+  const key=[p.itemId,p.k,p.w,p.h,p.d,p.rot].join('|');
+  if(ghost.userData.key!==key){
+    ghost.clear();
+    ghost.userData.key=key;
+    const pose=interiorObjectPose(p),model=source.model('furniture:'+source.furnitureKey(p));
+    const dims=pose.bounds;
+    if(!modelParts(ghost,model,{x:0,y:0,z:0},dims,p.color,pose.rotationY))
+      box(ghost,0,dims.y/2,0,p.w,dims.y,p.d,p.color);
+    box(ghost,0,.014,0,p.w,.028,p.d,p.color);
+    ghost.traverse(child=>{if(child.isMesh)child.material=state.ghostMaterial});
+  }
+  state.ghostMaterial.color.set(p.valid?'#39ed97':'#ff4154');
+}
+
+function updateTransformer(frame,now){
+  const fault=frame.damagedTransformer;
+  if(!fault||frame.upperFloor){
+    if(state.faultGroup)state.faultGroup.visible=false;
+    return;
+  }
+  if(!state.faultGroup){
+    const g=state.faultGroup=new THREE.Group();
+    state.worldGroup.add(g);
+    box(g,0,2.95,0,.24,5.9,.24,'#49362d');
+    box(g,.52,4.6,0,1.38,.12,.82,'#322c29');
+    box(g,.59,5.13,0,.96,1,.79,'#282927').rotation.z=-.14;
+    box(g,.74,5.73,0,1.08,.12,.87,'#17191a').rotation.z=.38;
+    for(const side of [-1,1]){
+      box(g,.58,5.18,.41*side,.63,.19,.04,'#dc6630').rotation.z=.26;
+      box(g,1.15,4.2,.24*side,.045,1.66,.045,'#1c1917').rotation.z=.24;
+    }
+    state.faultSmoke=Array.from({length:6},()=>{
+      const puff=new THREE.Mesh(poopGeometry,material('#4b4846'));
+      g.add(puff);return puff;
+    });
+    state.faultArc=new THREE.Mesh(boxGeometry,new THREE.MeshBasicMaterial({color:'#ffcf54'}));
+    g.add(state.faultArc);
+  }
+  const g=state.faultGroup;
+  g.visible=true;
+  g.position.set(fault.x,terrainHeightAt(fault.x,fault.z),fault.z);
+  state.faultSmoke.forEach((puff,i)=>{
+    const t=(now/2900+i/6)%1;
+    puff.position.set(.65+t*t,5.62+2.25*t,.12*Math.sin(i+t*4));
+    puff.scale.setScalar(.31*Math.sin(Math.PI*t));
+  });
+  const arc=state.faultArc;
+  arc.visible=now%1350<185;
+  arc.position.set(1.32,3.37,0);
+  arc.scale.set(.06,.44,.08);arc.rotation.z=Math.sin(now*.08);
+}
 function updatePoops(frame){
   const seen=new Set();
-  for(const poop of frame.poops){
+  for(const poop of frame.upperFloor?[]:frame.poops){
     const x=Number(poop.x),z=Number(poop.z);
     if(!poop.id||!Number.isFinite(x)||!Number.isFinite(z)||
        !source.isPilotPoint(x,z)||Math.hypot(x-frame.player.x,z-frame.player.z)>35)continue;
@@ -2682,7 +2744,9 @@ function updatePoops(frame){
       state.poopObjects.set(poop.id,group);
       state.worldGroup.add(group);
     }
-    group.position.set(x,terrainHeightAt(x,z),z);
+    group.position.set(x,groundYForPosition(frame,x,z)+.016,z);
+    const flat=poop.steppedPlayer||poop.steppedNpcs?.length;
+    group.scale.set(flat?1.85:1,flat?.14:1,flat?1.47:1);
   }
   for(const [id,group] of state.poopObjects){
     if(seen.has(id))continue;
@@ -2729,10 +2793,26 @@ function updateLighting(frame,now){
   const lightingFrame=state.protagonistLightingOverride==='live'?frame:{
     ...frame,hour:state.protagonistLightingOverride==='day'?12:0
   };
-  const atmo=computeAtmosphereState(lightingFrame.hour,{
+  const target=computeAtmosphereState(lightingFrame.hour,{
     insideRoom:!!lightingFrame.upperFloor||insideGroundFloorStructure(lightingFrame),
     blackout:!!lightingFrame.blackout
   });
+  if(!target.insideRoom){
+    target.fogFar=Math.min(target.fogFar,142+target.daylight*13,state.top?Infinity:(state.trafficRange??155)+14);
+    target.fogNear=Math.min(Math.max(65,target.fogNear),target.fogFar*.52);
+  }
+  const dt=Math.min(.1,Math.max(0,(now-(state.lastLightTime??now))/1000));
+  state.lastLightTime=now;
+  const alpha=1-Math.exp(-4*dt),prev=state.lightState||target;
+  const atmo={...target};
+  for(const key of ['keyIntensity','fillIntensity','hemiIntensity','exposure','cityLightsFactor','fogNear','fogFar'])
+    atmo[key]=prev[key]+(target[key]-prev[key])*alpha;
+  for(const key of ['keyColor','fillColor','hemiSky','hemiGround'])
+    atmo[key]=target[key].map((value,i)=>prev[key][i]+(value-prev[key][i])*alpha);
+  state.lightState=atmo;
+  const powered=frame.roomPowered?1:0;
+  state.fixturePower=(state.fixturePower??powered)*(1-alpha)+powered*alpha;
+  state.indoorLight=(state.indoorLight||0)*(1-alpha)+(target.insideRoom?powered:0)*alpha;
   state.sun.position.set(atmo.keyDir[0]*56,atmo.keyDir[1]*56,atmo.keyDir[2]*56);
   state.sun.intensity=atmo.keyIntensity;
   setRgb(state.sun.color,atmo.keyColor);
@@ -2754,7 +2834,7 @@ function updateLighting(frame,now){
     lamp.halo.visible=lamp.halo.material.opacity>.005;
   }
   buildingWindowLitMaterial.emissiveIntensity=lightsOn*2.2;
-  ledDiffuserMaterial.emissiveIntensity=frame.roomPowered?1.7:.04;
+  ledDiffuserMaterial.emissiveIntensity=.04+1.66*state.fixturePower;
   vehicleHeadlampMaterial.opacity=atmo.night*.92;
   vehicleTaillampMaterial.opacity=atmo.night*.72;
   vehicleHeadlampMaterial.visible=vehicleTaillampMaterial.visible=atmo.night>.005;
@@ -2762,9 +2842,8 @@ function updateLighting(frame,now){
     mat.emissiveIntensity=atmo.blackout?.22:1+atmo.night*.55;
 
   setRgb(state.scene.fog.color,atmo.horizonColor);
-  const fogLimit=state.top?Infinity:state.trafficRange+14;
-  state.scene.fog.far=atmo.insideRoom?atmo.fogFar:Math.min(atmo.fogFar,142+atmo.daylight*13,fogLimit);
-  state.scene.fog.near=atmo.insideRoom?atmo.fogNear:Math.min(Math.max(65,atmo.fogNear),state.scene.fog.far*.52);
+  state.scene.fog.far=atmo.fogFar;
+  state.scene.fog.near=atmo.fogNear;
   state.renderer.setClearColor(state.scene.fog.color);
 
   if(state.skyDome){
@@ -2806,11 +2885,11 @@ function updateLocalLights(frame,atmo,now){
     const commercial=frame.interiorBuilding?.int?.category==='comercial';
     for(const [i,light] of state.localLights.entries()){
       const fixture=state.roomFixtures?.[i];
-      if(!fixture||!frame.roomPowered){light.intensity=0;continue}
+      if(!fixture||state.fixturePower<.001){light.intensity=0;continue}
       light.position.set(fixture.x,state.roomGroundY+2.38,fixture.z);
       light.color.set(commercial?'#fff5e8':'#ffdfb4');
       light.distance=8;
-      light.intensity=commercial?5.8:4.5;
+      light.intensity=(commercial?5.8:4.5)*state.fixturePower;
     }
     return;
   }
@@ -3481,8 +3560,11 @@ function animate(now){
     ?source.nearbyOpenInterior(frame.player):null;
   state.visibleInteriorId=frame.roomId||preview?.roomId||'';
   state.visibleInteriorBuilding=frame.interiorBuilding||preview?.building||null;
-  if(state.visibleInteriorId&&state.roomId!==state.visibleInteriorId)
+  if(state.visibleInteriorId&&(state.roomId!==state.visibleInteriorId||state.wasDecorating&&!frame.decorPreview))
     syncInterior(state.visibleInteriorId,state.visibleInteriorBuilding);
+  state.wasDecorating=!!frame.decorPreview;
+  updateDecorPreview(frame);
+  updateTransformer(frame,now);
   const cutawayBuildingId=insideGroundFloorStructure(frame)
     ?state.visibleInteriorBuilding?.int?.id||'':'';
   if(state.windowCutawayBuildingId!==cutawayBuildingId){
@@ -3512,7 +3594,22 @@ function animate(now){
   const atmo=showLighting
     ?(performanceLab?performanceLab.measure('pilot.lighting',()=>updateLighting(frame,now)):updateLighting(frame,now))
     :{daylight:1,night:0};
-  if(showLighting)updateLocalLights(frame,atmo,now);
+  if(showLighting){
+    // Fade the existing light pool out before moving it to the other side.
+    const dt=Math.min(.1,Math.max(0,(now-(state.lastPoolTime??now))/1000));
+    state.lastPoolTime=now;
+    state.lightSide??=atmo.insideRoom;
+    state.poolBrightness??=1;
+    const switching=state.lightSide!==atmo.insideRoom;
+    state.poolBrightness=THREE.MathUtils.clamp(state.poolBrightness+(switching?-1:1)*dt/.18,0,1);
+    if(!state.poolBrightness)state.lightSide=atmo.insideRoom;
+    if(state.lightSide===atmo.insideRoom){
+      updateLocalLights(frame,atmo,now);
+      for(const light of state.localLights)light.userData.basePower=light.intensity;
+    }
+    for(const light of state.localLights)
+      light.intensity=(light.userData.basePower||0)*state.poolBrightness;
+  }
   if(state.orbitCamera)updateOrbitCamera(frame,delta,now);
   else if(frame.upperFloor)updateInteriorCamera(frame.player,frame.roomId);
   else{state.cameraRoom='';updateCamera(frame.player,delta,frame)}
@@ -3536,7 +3633,7 @@ function animate(now){
   if(!performanceLab||performanceLab.isEnabled('characters')){
     if(performanceLab)performanceLab.measure('pilot.characters',()=>updateCharacters(frame,now,atmo.daylight,characterDelta));
     else updateCharacters(frame,now,atmo.daylight,characterDelta);
-    updateAnimals(frame,now,atmo.daylight);
+    updateAnimals(frame,now);
     updateSpeechCards(frame);
   }else hidePilotCharacters();
   state.lastCharacterUpdate=now;

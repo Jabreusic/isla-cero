@@ -992,6 +992,7 @@ function splitSpeechPages(text){
   return pages;
 }
 function shout(o,t,d,priority){
+  if(o?.t==='dog'||o?.species)return;
   if(!o)return;
   if(!priority&&isTalkingToPlayer(o))return;
   const raw=String(t||'').trim();
@@ -1657,7 +1658,7 @@ function tcrash2(a,b,sev){a.cd=b.cd=tm+10;a.v=0;b.v=0;if(sev<2.4){a.hold=1.8;b.h
 const CHARACTER_ANIMATIONS=Object.freeze({idle:0,walk:0,run:0,sit:0,lie:0,crouch:0,tired:0,dance:4,think:3,eat:2.6,drink:2.2,sleep:5,talk:3,doubt:2.8,cheer:2.5,use:2.4,interact:2.4,receive:1.8,give:1.8,wave:2,handshake:2,phone:3,carry:3,pay:2,shower:3,cook:3,wrench:3,hammer:3,sweep:3,laundry:3,wash:2.6,counter:0,swim:0,block:0.6,aim:0,smoke:3,punch:1,hit:1,down:3,fall:1,dazed:2,argue:2,dodge:1,panic:4,slam:1,knock:1,ride:0});
 const UPPER_BODY_ANIMATIONS=new Set(['wave','talk','phone','drink','eat','smoke','pay','give','receive','cheer','use','interact','carry','aim','doubt','think','argue','block']);
 const STATIONARY_ANIMATIONS=new Set(['sit','lie','sleep','dance','shower','cook','wrench','hammer','sweep','laundry','wash','counter','swim']);
-function anm(o,a,d){if(!o||!a)return false;const key=Object.hasOwn(CHARACTER_ANIMATIONS,a)?a:'use';o.aa=key;o.at=tm+(Number.isFinite(d)&&d>0?d:CHARACTER_ANIMATIONS[key]||1);return true}
+function anm(o,a,d){if(!o||!a||((o.t==='dog'||o.species)&&['talk','wave','handshake'].includes(a)))return false;const key=Object.hasOwn(CHARACTER_ANIMATIONS,a)?a:'use';o.aa=key;o.at=tm+(Number.isFinite(d)&&d>0?d:CHARACTER_ANIMATIONS[key]||1);return true}
 function cancelStationaryAnim(o){if(!o||!(o.at>tm))return false;if(STATIONARY_ANIMATIONS.has(o.aa)){o.aa='';o.at=0;return true}return false}
 function resolveEntityAnim(o,opts){
   const cfg=opts||{},mv=!!(cfg.mv!==undefined?cfg.mv:o&&o.mv),talking=!!cfg.talking;

@@ -1162,7 +1162,7 @@ const PHYS={
     const ph=this.ensure();
     if(typeof B==='undefined')return;
     const hb=B.find(b=>b.int&&b.int.id==='casa_barrio');
-    if(!hb)return;
+    if(!hb){this.syncRegionalHomeBuildings(ph);return;}
     // Actualizar nombre dinámico del edificio: nunca "Casa en Venta" si ya es tuya o de un jugador en tu sala multijugador
     const mpHomeOwner=typeof MP_LOCAL!=='undefined'?MP_LOCAL.remoteHomeOwner('casa_barrio'):null;
     hb.n=(S.home&&S.home.ownBarrio)?`🏡 Casa de ${S.playerName||'Alex'}`:mpHomeOwner?`🏡 Casa de ${mpHomeOwner.name} (Visita)`:'Casa en Venta · Barrio Sur';
@@ -1193,6 +1193,9 @@ const PHYS={
     }
     if(typeof HOME!=='undefined'&&typeof HOME.syncGroundHomeObjects==='function'){
       HOME.syncGroundHomeObjects('casa_barrio');
+      for(const [id,prop] of Object.entries(S.homeSys?.props||{})){
+        if(this.isRegionalDecorHome(id)&&prop.placed?.length)HOME.syncGroundHomeObjects(id);
+      }
     }
     if(typeof FLOORS!=='undefined'&&ph.homeDecor){
       ['cuarto_p2','casa_barrio','apto_ciudad'].forEach(fid=>{
@@ -1217,9 +1220,14 @@ const PHYS={
     this.syncRegionalHomeBuildings(ph);
   },
 
+  isRegionalDecorHome(id){
+    return ['casa_lomas','condo_ensanche'].includes(id)||
+      (typeof HOME_PROPERTIES_DEF!=='undefined'&&!!HOME_PROPERTIES_DEF[id]?.groundHome);
+  },
+
   syncRegionalHomeBuildings(ph=this.ensure()){
     if(typeof B==='undefined')return;
-    for(const pid of ['casa_lomas','condo_ensanche']){
+    for(const pid of Object.keys(ph.homeDecor||{}).filter(this.isRegionalDecorHome)){
       const b=B.find(item=>item.int&&item.int.id===pid),dec=ph.homeDecor&&ph.homeDecor[pid];
       if(!b||!dec)continue;
       if(dec.wc)b.int.wc=dec.wc;
@@ -1257,6 +1265,7 @@ const PHYS={
     if(wc)ph.homeDecor[propId].wc=wc;
     if(fl)ph.homeDecor[propId].fl=fl;
     this.syncHomeBuilding();
+    save();
     return {ok:true,msg:'🎨 Estilo de tu hogar actualizado y guardado.'};
   },
 
@@ -1342,13 +1351,15 @@ const PHYS={
       const hw=upFloor.w/2,hd=upFloor.d/2;
       const inB=(px-mw/2>-hw+0.35)&&(px+mw/2<hw-0.35)&&(pz-md/2>-hd+0.35)&&(pz+md/2<hd-0.55);
       const allObjs=(upFloor.st||[]).concat(typeof HOME!=='undefined'?HOME.floorObjects(upFloor.id):[]);
-      const hit=allObjs.some(s=>s.sol&&!isSelf(s)&&Math.abs(px-s.x)<(mw+(s.w||1))*0.48&&Math.abs(pz-s.z)<(md+(s.d||1))*0.48);
+      const partition=(upFloor.walls||[]).some(([x0,z0,x1,z1])=>
+        px+mw/2>x0&&px-mw/2<x1&&pz+md/2>z0&&pz-md/2<z1);
+      const hit=partition||allObjs.some(s=>s.sol&&!isSelf(s)&&Math.abs(px-s.x)<(mw+(s.w||1))*0.48&&Math.abs(pz-s.z)<(md+(s.d||1))*0.48);
       const blkDoor=Math.abs(px)<1.4&&pz>hd-1.8;
       return {x:+px.toFixed(2),z:+pz.toFixed(2),inFloor:upFloor.id,valid:inB&&!hit&&!blkDoor,reason:!inB?'Fuera de los límites del cuarto':hit?'Choca con otro mueble':blkDoor?'No bloquees la salida':''};
     }
     const targetBld=typeof B!=='undefined'?(this.decorMode.bizId
       ?B.find(b=>b&&b.int&&(b.businessId===this.decorMode.bizId||b.int.id===this.decorMode.propId))
-      :B.find(b=>b&&b.int&&b.int.id===(this.decorMode.propId||'casa_barrio'))||B.find(b=>b&&b.int&&b.int.id==='casa_barrio')):null;
+      :B.find(b=>b&&b.int&&b.int.id===(this.decorMode.propId||'casa_barrio'))):null;
     if(!targetBld)return {x:px,z:pz,valid:false,reason:'Debes estar dentro del local o vivienda'};
     const inBounds=(px-mw/2>targetBld.x-targetBld.w/2+0.35)&&(px+mw/2<targetBld.x+targetBld.w/2-0.35)&&(pz-md/2>targetBld.z-targetBld.d/2+0.35)&&(pz+md/2<targetBld.z+targetBld.d/2-0.45);
     const localX=px-targetBld.x,localZ=pz-targetBld.z;
@@ -1356,7 +1367,9 @@ const PHYS={
     const blocksDoor=doorway
       ?localX+mw/2>doorway.x0&&localX-mw/2<doorway.x1&&localZ+md/2>doorway.z0&&localZ-md/2<doorway.z1
       :Math.abs(localX)<1.25&&localZ>targetBld.d/2-1.45;
-    const hit=(targetBld.int&&Array.isArray(targetBld.int.st)?targetBld.int.st:[]).some(s=>s.sol&&!isSelf(s)&&Math.abs(px-s.x)<(mw+(s.w||1))*0.46&&Math.abs(pz-s.z)<(md+(s.d||1))*0.46);
+    const partition=(targetBld.int.walls||[]).some(([x0,z0,x1,z1])=>
+      px+mw/2>x0&&px-mw/2<x1&&pz+md/2>z0&&pz-md/2<z1);
+    const hit=partition||(targetBld.int&&Array.isArray(targetBld.int.st)?targetBld.int.st:[]).some(s=>s.sol&&!isSelf(s)&&Math.abs(px-s.x)<(mw+(s.w||1))*0.46&&Math.abs(pz-s.z)<(md+(s.d||1))*0.46);
     return {x:+px.toFixed(2),z:+pz.toFixed(2),lx:+(px-targetBld.x).toFixed(2),lz:+(pz-targetBld.z).toFixed(2),valid:inBounds&&!blocksDoor&&!hit,reason:!inBounds?'Fuera de los límites interiores':blocksDoor?'No bloquees la puerta de entrada':hit?'Choca con otro mueble':''};
   },
 
@@ -1367,7 +1380,9 @@ const PHYS={
     const ph=this.ensure();
     const pid=pv.inFloor||this.decorMode.propId||'casa_barrio';
     const rot=this.decorMode.rot||0;
-    const regional=['casa_lomas','condo_ensanche'].includes(pid);
+    const groundHome=typeof HOME_PROPERTIES_DEF!=='undefined'&&HOME_PROPERTIES_DEF[pid]?.groundHome;
+    if(groundHome&&!HOME.canEnter(pid).ok)return {ok:false,msg:'Ya no tienes acceso a esta vivienda.'};
+    const regional=this.isRegionalDecorHome(pid)&&!groundHome;
     // 1. Mover libremente un equipo ya instalado en un negocio
     if(this.decorMode.bizId&&this.decorMode.bizEqId&&typeof BIZ_ECO!=='undefined'&&typeof BIZ_ECO.setEquipmentWorldPos==='function'){
       const res=BIZ_ECO.setEquipmentWorldPos(this.decorMode.bizId,this.decorMode.bizEqId,pv.x,pv.z,rot);
@@ -1401,8 +1416,9 @@ const PHYS={
       return {ok:true,x:pv.x,z:pv.z,msg};
     }
     // 5. Instalar un objeto guardado en S.homeSys.storage directamente en pr.placed con su coordenada exacta
-    if(!regional&&Number.isInteger(this.decorMode.storageIdx)&&typeof HOME!=='undefined'&&typeof HOME.placeStoredItemAtWorldPos==='function'&&S.homeSys&&Array.isArray(S.homeSys.storage)&&S.homeSys.storage[this.decorMode.storageIdx]){
+    if(!regional&&(!groundHome||HOME_CATALOG[this.decorMode.itemId])&&Number.isInteger(this.decorMode.storageIdx)&&typeof HOME!=='undefined'&&typeof HOME.placeStoredItemAtWorldPos==='function'&&S.homeSys&&Array.isArray(S.homeSys.storage)&&S.homeSys.storage[this.decorMode.storageIdx]){
       const res=HOME.placeStoredItemAtWorldPos(this.decorMode.storageIdx,pid,pv.x,pv.z,rot);
+      if(!res.ok&&groundHome)return res;
       if(res.ok){
         this.decorMode.active=false;
         if(typeof anm==='function')anm(pl,'hammer',1.2);
@@ -1417,12 +1433,13 @@ const PHYS={
       uid,itemId:this.decorMode.itemId,name:this.decorMode.itemName,inFloor:pv.inFloor||'',
       k:this.decorMode.k,c:this.decorMode.color,x:pv.x,z:pv.z,w:this.decorMode.w,d:this.decorMode.d,h:this.decorMode.h,rot,on:1
     });
-    if(regional&&Number.isInteger(this.decorMode.storageIdx)&&S.homeSys&&Array.isArray(S.homeSys.storage))S.homeSys.storage.splice(this.decorMode.storageIdx,1);
+    if((regional||groundHome)&&Number.isInteger(this.decorMode.storageIdx)&&S.homeSys&&Array.isArray(S.homeSys.storage))S.homeSys.storage.splice(this.decorMode.storageIdx,1);
     if(regional&&this.decorMode.fromInv&&Array.isArray(S.inv)){
       const at=S.inv.indexOf(this.decorMode.itemId);if(at>=0)S.inv.splice(at,1);
     }
     this.decorMode.active=false;
     this.syncHomeBuilding();
+    save();
     if(typeof anm==='function')anm(pl,'hammer',1.2);
     if(typeof AUDIO!=='undefined')AUDIO.play('ui_buy');
     return {ok:true,uid,x:pv.x,z:pv.z,msg:`✅ Instalaste ${this.decorMode.itemName} en 3D en (${pv.x}, ${pv.z}).`};

@@ -147,7 +147,7 @@ const PERSONAL_CARE={
     this.installToilet(restroom);
     this.installHomeToilets();
 
-    if(restroom)this.installLaundryFixture(restroom,restroom.x+2,restroom.z+.8);
+    if(restroom)this.installLaundryFixture(restroom,restroom.x+1.85,restroom.z-.42);
     this.installLaundryFixture(B.find(building=>building&&building.int&&building.int.id==='clinica'),27.5,-63.5);
     this.installLaundryFixture(B.find(building=>building&&building.int&&building.int.id==='dispensario'),85,14.3);
     this.installLaundryFixture(B.find(building=>building&&building.int&&building.int.id==='hotel'),57.5,-87.5);

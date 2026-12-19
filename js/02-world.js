@@ -39,6 +39,7 @@ const layout=int&&int.id&&((sty||'barrio')==='barrio')?BARRIO_SITE_LAYOUT[int.id
 if(layout){
   const from={x,z},dx=layout.x-x,dz=layout.z-z;
   if(dx||dz){
+    for(const wall of int.walls||[]){wall[0]+=dx;wall[2]+=dx;wall[1]+=dz;wall[3]+=dz}
     if(int.st)int.st.forEach(item=>{item.x+=dx;item.z+=dz});
     BARRIO_LAYOUT_MOVES.push({
       id:int.id,from,to:{x:layout.x,z:layout.z},dx,dz,w,d,
@@ -57,6 +58,11 @@ if(int.openAir){
 const inBarrio=(sty||'barrio')==='barrio'&&x-w/2>=-38&&x+w/2<=38&&z-d/2>=-38&&z+d/2<=38,
 side=inBarrio?barrioStreetSide(x,z,w,d):['north','south','east','west'].includes(int.entrySide)?int.entrySide:'north';
 reorientBuildingEntry(b,side);
+for(const wall of int.walls||[]){
+  const rect=wall.slice(0,4);
+  rect.modelOwner=b;
+  CO.push(rect);
+}
 // Reserve the back aisle before registering the counter's collision rectangle.
 for(const item of int.st||[]){
   if(!item.sol||!item.seller||!['counter','desk','grille','pump','bench'].includes(item.k))continue;
@@ -188,11 +194,11 @@ bld(-12,-22,6.4,4.6,3.4,'#ff7b54','Colmado El Nuevo','Reggaetón bajito y nevera
 {k:'fridge',n:'Nevera fría',i:'Agua fría y bebidas.',x:-9.8,z:-23.3,w:1,d:.8,h:1.95,c:'#dbeafe',sol:1,o:()=>[[`Beber agua fría aquí $${p(2)} (+35 sed)`,()=>buyDrinkHere('agua',p(2))],[`Llevar Agua fría $${p(2)}`,()=>buyItemAtPrice('agua',p(2))]]}]});
 function bet(){const c=p(10);if(S.bet)return 'Ya jugaste. El sorteo es mañana.';if(S.m<c)return 'No tienes con qué jugar.';S.m-=c;S.bet=c;return 'Mireya anota tu número en la libreta. «Mañana te cuento.»'}
 function cobrar(){if(!S.prize)return 'No tienes premios por cobrar.';const g=S.prize;anm(pl,'cheer',3);S.m+=g;S.prize=0;news('Alguien se ganó la quiniela.');return `¡Cobras $${g}! La banca se alborota.`}
-bld(13,11,6,5,3,'#48cae4','Baño público','Inodoro gratis, duchas y lavandería.',null,{id:'ducha',fl:'bath',wc:'#daf4fc',dw:1.8,st:[
-{k:'toilet',n:'Inodoro público',i:'Uso gratuito.',x:10.92,z:11.85,w:.85,d:1.05,h:.82,c:'#f8fafc',sol:1,o:()=>[['🚻 Usar el baño gratis',useToilet]]},
-{k:'sink',n:'Lavamanos',i:'Agua para lavarte las manos.',x:13,z:9.16,w:.78,d:.52,h:.9,c:'#f8fafc',sol:1,o:()=>[['Lavarse las manos',()=>{if(!hasWater('barrio',false))return 'No hay presión de agua.';adv(2);S.y=Math.min(100,S.y+3);return 'Te lavaste las manos.'}]]},
-{k:'shower',n:'Cabina de ducha',i:'Agua tibia según la presión de Cero-Agua.',x:11.6,z:9.8,w:1.7,d:1.3,h:2.2,c:'#48cae4',sol:1,o:()=>[[`Ducharte $${p(3)} (+higiene)`,()=>washPublic()]]},
-{k:'shower',n:'Cabina 2',i:'Agua tibia según la presión de Cero-Agua.',x:14.4,z:9.8,w:1.7,d:1.3,h:2.2,c:'#90e0ef',sol:1,o:()=>[[`Ducharte $${p(3)} (+higiene)`,()=>washPublic()]]}]});
+bld(13,11,6,5,3,'#48cae4','Baño público','Inodoro gratis, duchas y lavandería.',null,{id:'ducha',nativeFacade:{trim:'#167985',frame:'#e1f4f0'},walls:[[11.69,8.62,11.81,10.35,1.86,'#8ecad3'],[12.94,11.72,13.06,13.36,2.15,'#8ecad3']],fl:'bath',wc:'#daf4fc',dw:1.8,st:[
+{k:'toilet',n:'Inodoro público',i:'Uso gratuito.',x:10.95,z:9.45,w:.85,d:1.05,h:.82,c:'#f8fafc',sol:1,o:()=>[['🚻 Usar el baño gratis',useToilet]]},
+{k:'sink',n:'Lavamanos',i:'Agua para lavarte las manos.',x:15.02,z:9.15,w:.78,d:.52,h:.9,c:'#f8fafc',sol:1,o:()=>[['Lavarse las manos',()=>{if(!hasWater('barrio',false))return 'No hay presión de agua.';adv(2);S.y=Math.min(100,S.y+3);return 'Te lavaste las manos.'}]]},
+{k:'shower',n:'Cabina de ducha',i:'Agua tibia según la presión de Cero-Agua.',x:11.55,z:12.52,rot:180,w:1.7,d:1.3,h:2.2,c:'#48cae4',sol:1,o:()=>[[`Ducharte $${p(3)} (+higiene)`,()=>washPublic()]]},
+{k:'shower',n:'Cabina 2',i:'Agua tibia según la presión de Cero-Agua.',x:14.45,z:12.52,rot:180,w:1.7,d:1.3,h:2.2,c:'#90e0ef',sol:1,o:()=>[[`Ducharte $${p(3)} (+higiene)`,()=>washPublic()]]}]});
 bld(28,11,9,6.5,4.0,'#f4a261',S.home&&S.home.ownBarrio?`🏡 Casa de ${S.playerName||'Alex'}`:'Casa en Venta · Barrio Sur','Una casita de concreto con patio. Sin alquiler mensual si la compras, personalizable con muebles, electrodomésticos y cocina.',null,{id:'casa_barrio',fl:'wood',wc:'#fef3c7',dw:2.1,st:[
 {k:'bed',n:'Tu Cama Propia',i:'Descansa sin pagar alquiler semanal.',x:24.8,z:8.9,w:2.0,d:1.4,h:.65,c:'#2563eb',sol:1,o:()=>[['🛌 Dormir en Tu Casa Propia',()=>sleepHome('casa_barrio')]]},
 {k:'wardrobe',n:'Armario de Ropa',i:'Guarda y cambia tu vestimenta.',x:24.45,z:10.55,w:1.0,d:.75,h:1.85,c:'#78350f',sol:1,o:()=>[['👕 Abrir Armario de Ropa',()=>{closetDlg();return ''}]]},

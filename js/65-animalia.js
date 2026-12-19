@@ -1480,6 +1480,12 @@ var ANIMALIA = (function () {
     }
     var canSkipBld = !!(sp && sp.canFly && a.state === 'fly');
     // Las aves en vuelo recorren libremente un radio amplio sobre calles, techos y plazas
+    if(a.inFloor && typeof FLOORS!=='undefined' && FLOORS[a.inFloor]){
+      const room=FLOORS[a.inFloor];
+      a.tx=(Math.random()-.5)*(room.w-.8);
+      a.tz=(Math.random()-.5)*(room.d-.8);
+      return;
+    }
     if (canSkipBld) {
       var flyAng = Math.random() * Math.PI * 2;
       var flyRad = 10 + Math.random() * 18;
@@ -1517,6 +1523,19 @@ var ANIMALIA = (function () {
     a.tz = a.homeZ + (Math.random() - 0.5) * 4;
   }
 
+  // Old saves and landing birds can start inside a relocated building.
+  function recoverOutdoorPosition(a) {
+    if (a.inFloor || a.yOff > .4 || a.state==='fly' || typeof bldAt!=='function') return;
+    var b=bldAt(a.x,a.z,.25);
+    if (!b || b.openAir || !Number.isFinite(b.w+b.d)) return;
+    if (a.mode==='seguir' && typeof pl!=='undefined' && bldAt(pl.x,pl.z)===b) return;
+    var edges=[[b.x-b.w/2-.4,a.z],[b.x+b.w/2+.4,a.z],
+      [a.x,b.z-b.d/2-.4],[a.x,b.z+b.d/2+.4]];
+    edges.sort((p,q)=>_dist(a.x,a.z,...p)-_dist(a.x,a.z,...q));
+    var free=edges.find(([x,z])=>!bldAt(x,z,.28));
+    if(free){a.x=free[0];a.z=free[1];a.mv=0;}
+  }
+
   function _moveToward(a, gx, gz, speed, dt) {
     a._blocked = false;
     var dx = gx - a.x, dz = gz - a.z;
@@ -1534,7 +1553,8 @@ var ANIMALIA = (function () {
     var sp = ANIMALIA_SPECIES[a.species];
     if (!a.inFloor && !(sp && sp.canFly && (a.yOff > 0.4 || a.state === 'fly')) && typeof bldAt === 'function') {
       var hit = bldAt(nx, nz, 0.25);
-      if (hit && !hit.openAir && (!hit.int || (hit.open || 0) < 0.2)) {
+      if (hit && !hit.openAir && !(a.mode==='seguir' && typeof pl!=='undefined'
+        && bldAt(pl.x,pl.z)===hit && bldAt(a.x,a.z)===hit)) {
         // Intentar deslizar en Z o en X
         var hitXOnly = bldAt(nx, a.z, 0.25);
         var hitZOnly = bldAt(a.x, nz, 0.25);
@@ -1550,12 +1570,19 @@ var ANIMALIA = (function () {
       }
     }
     if (a.inFloor) {
-      nx = _clamp(nx, -4.6, 4.6);
-      nz = _clamp(nz, -2.6, 2.8);
+      var room = typeof FLOORS !== 'undefined' && FLOORS[a.inFloor];
+      var hw = room ? room.w/2-.32 : 4.6, hd = room ? room.d/2-.32 : 2.6;
+      nx = _clamp(nx, -hw, hw);
+      nz = _clamp(nz, -hd, hd);
+      if (room && ((room.st||[]).some(o=>o.sol&&Math.abs(nx-o.x)<o.w/2+.14&&Math.abs(nz-o.z)<o.d/2+.14)
+        || (room.walls||[]).some(([x0,z0,x1,z1])=>nx>x0-.14&&nx<x1+.14&&nz>z0-.14&&nz<z1+.14))) {
+        a._blocked=true;a.mv=0;return true;
+      }
     } else {
       nx = _clamp(nx, -36, 98);
       nz = _clamp(nz, -104, 34);
     }
+    if(Math.hypot(nx-a.x,nz-a.z)<.0001){a._blocked=true;a.mv=0;return true;}
     a.x = nx;
     a.z = nz;
     a.mv = 1;
@@ -1601,6 +1628,7 @@ var ANIMALIA = (function () {
     for (var i = 0; i < animals.length; i++) {
       var a = animals[i];
       var sp = ANIMALIA_SPECIES[a.species] || ANIMALIA_SPECIES.perro;
+      if(doDecisions)recoverOutdoorPosition(a);
       a.stateTimer = Math.max(0, (a.stateTimer || 0) - dt);
       a.attackCd = Math.max(0, (a.attackCd || 0) - dt);
       a.poopCd = Math.max(0, (a.poopCd || 0) - dt);
@@ -2286,6 +2314,7 @@ var ANIMALIA = (function () {
     var ol = typeof OL !== 'undefined' ? OL : '#2b1d14';
     ctx.save();
     ctx.translate(x, y);
+    if(p0.steppedPlayer||p0.steppedNpcs?.length)ctx.scale(1.65,.26);
     // Sombra en el pavimento para alto contraste
     ctx.fillStyle = 'rgba(0,0,0,0.34)';
     ctx.beginPath(); ctx.ellipse(0, 0.02 * s, 0.36 * s, 0.14 * s, 0, 0, Math.PI * 2); ctx.fill();

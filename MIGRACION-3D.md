@@ -1,5 +1,18 @@
 # Migración del mundo de Isla Cero a 3D
 
+## Fachadas nativas y divisiones de planta baja
+
+El baño público (`ducha` en `js/02-world.js`) sirve de ejemplo para migrar edificios de uno en uno. Al declarar `int.nativeFacade`, el piloto construye las paredes, el techo, la puerta, las rejillas y la marquesina con mallas de Three.js. Los edificios que omiten esa opción conservan su modelo actual.
+
+```js
+nativeFacade: { trim: '#167985', frame: '#e1f4f0' },
+walls: [[11.69, 8.62, 11.81, 10.35, 1.86, '#8ecad3']]
+```
+
+Cada división usa `[xMin, zMin, xMax, zMax, altura, color]` en metros y coordenadas del mundo, igual que los muebles de planta baja. Al registrar el edificio, `bld` traslada las divisiones junto con los muebles si cambia la parcela. El editor, el piloto y la validación de decoración leen esas mismas divisiones. Deja huecos transitables entre sus extremos y mantén libre el acceso de la fachada. La fachada se orienta según la entrada y utiliza coordenadas locales.
+
+Para revisar la distribución, ejecuta `node --test tests/interior-spatial-world.test.mjs tests/districts-integration.test.mjs`. Comprueba también en el juego la vista desde la calle, el recorte de la fachada al entrar y el acceso a cada objeto.
+
 ## Estado técnico
 
 El juego principal usa Canvas 2D (`js/07-render.js` y `js/08-main.js`). Su modo de terreno por celdas (`WORLD3D_MODE`) proyecta geometría con el renderizador actual. La vista piloto Three.js se activa solo en Barrio Sur; `ciudad-3d.html` es otro experimento independiente y no comparte el estado de la partida.
