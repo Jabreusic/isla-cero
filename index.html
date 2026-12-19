@@ -31,13 +31,13 @@
 <script src="js/00-performance-lab.js?v=9"></script>
 <script src="js/52-product-art.js?v=1"></script>
 <script src="js/01-state.js?v=83"></script>
-<script src="js/02-world.js?v=73"></script>
+<script src="js/02-world.js?v=74"></script>
 <script src="js/03-systems.js?v=60"></script>
 <script src="js/04-floors.js?v=65"></script>
 <script src="js/05-city.js?v=54"></script>
 <script src="js/06-ui.js?v=108"></script>
 <script src="js/07-render.js?v=102"></script>
-<script src="js/08-main.js?v=115"></script>
+<script src="js/08-main.js?v=116"></script>
 <script src="js/09-missions.js?v=47"></script>
 <script src="js/10-huella.js?v=51"></script>
 <script src="js/11-eco.js?v=47"></script>
@@ -58,7 +58,7 @@
 <script src="js/26-physical-life.js?v=61"></script>
 <script src="js/27-spatial-director.js?v=63"></script>
 <script src="js/28-world-expansion.js?v=53"></script>
-<script src="js/29-expansion-life.js?v=63"></script>
+<script src="js/29-expansion-life.js?v=64"></script>
 <script src="js/30-infra-economy.js?v=47"></script>
 <script src="js/31-objects-3d.js?v=50"></script>
 <script src="js/32-npc-mind.js?v=57"></script>
@@ -145,8 +145,8 @@ catch(error){console.error('Motor global de personajes:',error);if(typeof toast=
   }
   const load=()=>loading||(loading=new Promise((resolve,reject)=>{
     const bridge=document.createElement('script');
-    bridge.src='js/59-pilot-3d-source.js?v=30';
-    bridge.onload=()=>import('./js/60-pilot-3d.mjs?v=79').then(resolve,reject);
+    bridge.src='js/59-pilot-3d-source.js?v=31';
+    bridge.onload=()=>import('./js/60-pilot-3d.mjs?v=80').then(resolve,reject);
     bridge.onerror=()=>reject(new Error('No se pudo cargar el módulo 3D.'));
     document.body.appendChild(bridge);
   }).catch(error=>{loading=null;throw error}));

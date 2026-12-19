@@ -1,3 +1,5 @@
+import {addNativeFacade} from './60-pilot-facades.mjs';
+import {createUmbrella,positionUmbrella} from './60-pilot-umbrella.mjs';
 import {createFauna} from './60-pilot-fauna.mjs';
 import {SEA_LEVEL,landBounds,beachHeight} from './60-pilot-3d-ocean.mjs';
 import * as THREE from '../vendor/three/package/build/three.module.js';
@@ -56,7 +58,7 @@ import {installSpatialInspector,measureBuildingFootprint} from './60-pilot-spati
 import {
   createCartoonProtagonist,
   createProtagonistLab
-} from './61-pilot-protagonist.mjs?v=4';
+} from './61-pilot-protagonist.mjs?v=5';
 import {createProtagonistStudio} from './61-pilot-protagonist-studio.mjs?v=3';
 
 const source=window.ISLA_PILOT_SOURCE;
@@ -1271,26 +1273,6 @@ function addOverheadWires(){
     state.sceneryGroups.push(flags);
   }
 }
-// Dimensions are in metres, relative to the entrance. These meshes share
-// the same cutaway and batching rules as compiled model facades.
-function addNativeFacade(shell,width,depth,doorWidth,style){
-  const face=(x,y,z,w,h,d,c)=>{
-    const part=box(shell,x,y,depth/2+z,w,h,d,c);
-    part.userData.exteriorFacadeSide='north';
-  };
-  const span=(width-doorWidth)/2;
-  for(const sign of [-1,1]){
-    const x=sign*(doorWidth+span)/2;
-    face(x,.32,.05,span,.64,.1,style.trim);
-    face(sign*(doorWidth/2+.07),1.13,.08,.14,2.26,.16,style.frame);
-    if(span>1.2){
-      face(x,1.65,.065,span*.58,.59,.09,'#294752');
-      for(let i=0;i<4;i++)face(x,1.44+.14*i,.135,span*.61,.052,.12,style.frame);
-    }
-  }
-  face(0,2.36,.37,doorWidth+.75,.16,.94,style.trim);
-  face(0,2.46,.37,doorWidth+.8,.045,.98,style.frame);
-}
 function makeBuilding(entity,preserveEntryAccess=false){
   const buildStarted=performance.now();
   const group=new THREE.Group();
@@ -1323,11 +1305,11 @@ function makeBuilding(entity,preserveEntryAccess=false){
     }
     box(shell,0,h+.15,0,local.w+.35,.3,local.d+.35,'#624f46')
       .userData.exteriorRoof=true;
-    if(!open)box(shell,0,.95,local.d/2+.06,.95,1.9,.1,'#483c35')
+    if(facade)addNativeFacade(shell,local.w,local.d,h,entryWidth,facade,open,box);
+    if(!open&&!facade)box(shell,0,.95,local.d/2+.06,.95,1.9,.1,'#483c35')
       .userData.exteriorFacadeSide='north';
-    else group.userData.storefrontGlass=storefrontGlass(shell,0,1.1,
+    else if(open&&facade?.kind!=='garage'&&facade?.kind!=='home')group.userData.storefrontGlass=storefrontGlass(shell,0,1.1,
       local.d/2+.08,entryWidth-.08,2.12);
-    if(facade)addNativeFacade(shell,local.w,local.d,entryWidth,facade);
     group.add(shell);
   }
   addBuildingFoundation(group,0,0,w,d,rotationY,base,low);
@@ -1743,7 +1725,9 @@ function syncBuildingWindows(entities,house){
       {x:-width/2-.025,z:0,yaw:Math.PI/2,width:Math.min(.82,depth*.3)},
       {x:width/2+.025,z:0,yaw:Math.PI/2,width:Math.min(.82,depth*.3)}
     ];
+    const facade=(entity.ref||entity).int?.nativeFacade;
     faces.forEach((face,index)=>{
+      if(facade&&(index===1||index>=2&&facade.kind==='home'))return;
       const lit=windowHash(`${entity.id||entity.x}:${index}`)%100<34;
       windows.push({
         x:entity.x+face.x*c+face.z*s,
@@ -2460,7 +2444,7 @@ function updateCharacters(frame,now,daylight,delta){
     )-protagonist.worldYaw;
     if(state.protagonistAnimationOverride===null)
       protagonist.setAction(frame.playerActivity||'idle');
-    protagonist.update({...frame.player,x:playerPosition.x,z:playerPosition.z,heading,cameraYaw},delta,now*.001);
+    protagonist.update({...frame.player,umbrella:frame.umbrella,x:playerPosition.x,z:playerPosition.z,heading,cameraYaw},delta,now*.001);
     protagonist.root.position.y+=playerGround;
     protagonist.root.scale.multiplyScalar(state.actorScale);
     state.protagonistLastPosition={x:frame.player.x,z:frame.player.z};
@@ -2472,6 +2456,15 @@ function updateCharacters(frame,now,daylight,delta){
     camX:state.camera.position.x,camZ:state.camera.position.z
   });
   player.sprite.rotation.y=playerView.billboardYaw;
+  if(frame.umbrella){
+    if(!state.umbrella){
+      state.umbrella=createUmbrella();
+      state.scene.add(state.umbrella);
+    }
+    positionUmbrella(state.umbrella,playerPosition,playerGround,playerView.billboardYaw,
+      state.protagonist3dEnabled?protagonist:null);
+  }
+  if(state.umbrella)state.umbrella.visible=!!frame.umbrella;
   const playerVisible=!frame.riding&&!state.protagonist3dEnabled
     &&cameraSees(player.sprite);
   const playerBecameVisible=playerVisible&&!player.wasVisible;
@@ -3660,6 +3653,7 @@ function animate(now){
     if(performanceLab){performanceLab.endGpuTimer(timer);performanceLab.recordFrame('three')}
   }
   function hidePilotCharacters(){
+    if(state.umbrella)state.umbrella.visible=false;
     if(state.protagonist3d)state.protagonist3d.root.visible=false;
     if(state.playerCard)state.playerCard.sprite.visible=state.playerCard.shadow.visible=false;
     for(const card of state.characterCards.values())card.sprite.visible=card.shadow.visible=false;

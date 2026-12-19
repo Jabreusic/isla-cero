@@ -925,6 +925,8 @@ var EXP_LIFE={
         intCfg.st=[];
         intCfg.apartments=true;
       }else if(cat==='residencial'&&typeof HOME_PROPERTIES_DEF!=='undefined'){
+        intCfg.nativeFacade={kind:'home',frame:'#fff1d5',
+          trim:['#325b62','#78422e','#405275','#6e3c50'][idx%4]};
         const price=Math.round(sp.w*sp.d*(sp.dist==='bahia_norte'?85:50));
         HOME_PROPERTIES_DEF[id]={id,n:name,dist:sp.dist,price,rentWeek:Math.ceil(price/18),
           groundHome:true,powerCap:3600,baseRooms:[{id:'sala',n:'Estudio',w:sp.w,d:sp.d}]};

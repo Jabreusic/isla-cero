@@ -1282,6 +1282,7 @@ export function createCartoonProtagonist(THREE){
       if(['ride','drive'].includes(action))swing=-.62;
       if(['punch','hit','argue','panic'].includes(action)&&index===1)
         swing=-.75+Math.sin(time*10)*.22;
+      if(player.umbrella&&index===1)swing=-1.34;
       arm.rotation.x=animation==='tpose'?0:smooth(arm.rotation.x,swing,12,dt);
       arm.rotation.z=animation==='tpose'?side*artValues.tposeAngle:smooth(arm.rotation.z,
         animation==='wave'&&index===1?-.35*side:0,12,dt);

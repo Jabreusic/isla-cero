@@ -9,13 +9,17 @@ nativeFacade: { trim: '#167985', frame: '#e1f4f0' },
 walls: [[11.69, 8.62, 11.81, 10.35, 1.86, '#8ecad3']]
 ```
 
+La segunda tanda incorpora 11 comercios de Barrio Sur y 24 viviendas regionales de planta baja. En `js/60-pilot-facades.mjs`, el campo `kind` selecciona las piezas de fachada. Las variantes son `market` (toldo y exhibidores), `garage` (acceso ancho sin cristal), `pharmacy`, `barber`, `shop` y `home` (celosías y ventanas laterales). El campo opcional `label` imprime el nombre del local sobre el letrero. El ancho del acceso sigue viniendo de `int.dw`.
+
+La prueba `node --test tests/pilot-umbrella-facades.test.mjs` carga los edificios registrados en el mundo, comprueba el paso libre por cada fachada abierta y verifica que las piezas conserven su orientación al compilar las mallas. También comprueba la apertura del paraguas y la posición del mango sobre terreno elevado.
+
 Cada división usa `[xMin, zMin, xMax, zMax, altura, color]` en metros y coordenadas del mundo, igual que los muebles de planta baja. Al registrar el edificio, `bld` traslada las divisiones junto con los muebles si cambia la parcela. El editor, el piloto y la validación de decoración leen esas mismas divisiones. Deja huecos transitables entre sus extremos y mantén libre el acceso de la fachada. La fachada se orienta según la entrada y utiliza coordenadas locales.
 
 Para revisar la distribución, ejecuta `node --test tests/interior-spatial-world.test.mjs tests/districts-integration.test.mjs`. Comprueba también en el juego la vista desde la calle, el recorte de la fachada al entrar y el acceso a cada objeto.
 
 ## Estado técnico
 
-El juego principal usa Canvas 2D (`js/07-render.js` y `js/08-main.js`). Su modo de terreno por celdas (`WORLD3D_MODE`) proyecta geometría con el renderizador actual. La vista piloto Three.js se activa solo en Barrio Sur; `ciudad-3d.html` es otro experimento independiente y no comparte el estado de la partida.
+El juego principal conserva la vista Canvas 2D (`js/07-render.js` y `js/08-main.js`). La vista Three.js consulta el perímetro jugable mediante `js/59-pilot-3d-source.js`. El experimento independiente `ciudad-3d.html` no comparte el estado de la partida.
 
 La fuente actual para construcciones nuevas es `WSD` (`js/27-spatial-director.js`): registra edificios, distritos, parcelas, huellas de 2 m, reservas, accesos y contadores. `PROC_WORLD` (`js/52-procedural-world.js`) solicita los edificios mediante `WSD.requestBuild`. El juego guarda su estado en `localStorage` bajo `islacero2`; los identificadores de edificios y parcelas ya aparecen en ese estado.
 

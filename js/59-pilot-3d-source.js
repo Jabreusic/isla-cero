@@ -571,6 +571,8 @@ window.ISLA_PILOT_SOURCE={
       ridingVehicle:riding||null,
       vehicleHeading,
       hour:S.t/60,
+      umbrella:typeof RAIN==='number'&&RAIN>.005&&!inBld&&!upFloor&&!riding&&!!S.inv?.includes('paraguas')
+        &&!['down','fall','punch','hit','dodge','swim','shower','sleep','lie','block','aim'].includes(playerActivity),
       rain:typeof RAIN==='number'?Math.max(0,Math.min(1,RAIN)):0,
       roomPowered:roomId&&typeof homePower==='function'&&
         (roomId==='casa_barrio_ground'||roomId==='pension_palma_p2'||S.homeSys?.props?.[roomId]||
