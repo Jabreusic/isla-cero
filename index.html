@@ -146,7 +146,7 @@ catch(error){console.error('Motor global de personajes:',error);if(typeof toast=
   const load=()=>loading||(loading=new Promise((resolve,reject)=>{
     const bridge=document.createElement('script');
     bridge.src='js/59-pilot-3d-source.js?v=33';
-    bridge.onload=()=>import('./js/60-pilot-3d.mjs?v=82').then(resolve,reject);
+    bridge.onload=()=>import('./js/60-pilot-3d.mjs?v=83').then(resolve,reject);
     bridge.onerror=()=>reject(new Error('No se pudo cargar el módulo 3D.'));
     document.body.appendChild(bridge);
   }).catch(error=>{loading=null;throw error}));

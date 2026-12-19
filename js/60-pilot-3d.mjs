@@ -17,7 +17,7 @@ import {
   resolveCardView,
   resolveSmartCamera,
   resolveTerrainCameraPosition
-} from './60-pilot-3d-camera.mjs?v=4';
+} from './60-pilot-3d-camera.mjs?v=5';
 import {
   computeWorldHorizon,
   computeAtmosphereState,
@@ -342,7 +342,7 @@ let cameraFrustumReady=false;
 state.terrainHeightAt=terrainHeightAt;
 state.isPointInCameraRange=(x,z)=>{
   if(!cameraFrustumReady||state.legacyInterior)return null;
-  return cameraFrustum.intersectsSphere(x,terrainHeightAt(x,z)+1.5,z,3.2);
+  return cameraFrustum.seesCharacter(x,z,terrainHeightAt);
 };
 
 function setCullBounds(object,x,y,z,radius){
@@ -2451,8 +2451,6 @@ function groundYForPosition(frame,x,z){
 }
 function updateCharacters(frame,now,daylight,delta){
   const player=state.playerCard;
-  const focusX=state.orbitCamera?state.camera.position.x:frame.player.x;
-  const focusZ=state.orbitCamera?state.camera.position.z:frame.player.z;
   const playerPosition=interpolateCharacterPosition(player,frame.player.x,frame.player.z,delta);
   const playerGround=groundYForPosition(frame,playerPosition.x,playerPosition.z);
   const characterLight=.5+.5*Math.max(daylight,state.indoorLight||0);
@@ -2532,7 +2530,7 @@ function updateCharacters(frame,now,daylight,delta){
       const room=state.roomFloorInfo;
       if(!room||Math.abs(x-room.cx)>room.w/2||Math.abs(z-room.cz)>room.d/2)continue;
     }else{
-      if(Math.hypot(x-focusX,z-focusZ)>35)continue;
+      if(!cameraFrustum.inCharacterRange(x,z))continue;
       const atSea=npc.t==='swim'&&state.world.waterAreas.some(a=>
         x>=a.x0&&x<=a.x1&&z>=a.z0&&z<=a.z1);
       if(!atSea&&!source.isPilotPoint(x,z))continue;
@@ -2561,15 +2559,17 @@ function updateCharacters(frame,now,daylight,delta){
     const last=card.lastWorldPosition;
     if(!last||!npc.mv||Math.hypot(x-last.x,z-last.z)>.008)
       card.travelYaw=inferWorldFacing(npc,last);
+    card.lastWorldPosition={x,z};
+    const visible=cameraSees(card.sprite);
+    const becameVisible=visible&&!card.wasVisible;
+    card.sprite.visible=visible;
+    card.wasVisible=visible;
+    if(!visible)continue;
     const view=resolveCardView({
       x,z,eightWay:true,worldYaw:card.travelYaw,
       camX:state.camera.position.x,camZ:state.camera.position.z
     });
     card.sprite.rotation.y=view.billboardYaw;
-    const visible=cameraSees(card.sprite);
-    const becameVisible=visible&&!card.wasVisible;
-    card.sprite.visible=visible;
-    card.wasVisible=visible;
     const stateKey=characterCardStateKey(npc);
     const active=!!npc.mv||Number(npc.at)>tm
       ||!!(npc.sAct&&!['idle','stand','rest'].includes(npc.sAct));
@@ -2589,7 +2589,6 @@ function updateCharacters(frame,now,daylight,delta){
       card.lastViewKey=view.key;
       card.lastStateKey=stateKey;
     }
-    card.lastWorldPosition={x,z};
   }
   for(const [npc,card] of state.characterCards){
     if(seen.has(npc))continue;
@@ -2611,7 +2610,7 @@ function updateAnimals(frame,now){
     }else if((animal.inFloor&&(!frame.insideRoom
       ||(animal.inFloor==='casa_barrio'?'casa_barrio_ground':animal.inFloor)!==frame.roomId))
       ||!source.isPilotPoint(x,z)||
-      Math.hypot(x-focusX,z-focusZ)>35)continue;
+      !cameraFrustum.inCharacterRange(x,z))continue;
     seen.add(animal);
     let card=state.animalCards.get(animal);
     if(!card){
@@ -3678,7 +3677,7 @@ function animate(now){
       group.visible=showInteriorPerimeter;
     if(showInteriorPerimeter)updateInteriorWallTransparency(state.camera.position);
   }
-  cameraFrustum.update(state.camera);
+  cameraFrustum.update(state.camera,state.orbitCamera?state.camera.position:frame.player,frame.upperFloor);
   cameraFrustumReady=true;
   const characterDelta=state.lastCharacterUpdate
     ?Math.min(.1,(now-state.lastCharacterUpdate)/1000):delta;

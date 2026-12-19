@@ -35,11 +35,24 @@ export function createFrustumCuller(THREE){
   const frustum=new THREE.Frustum();
   const projectionView=new THREE.Matrix4();
   const sphere=new THREE.Sphere(new THREE.Vector3(),0);
+  let focusX=0,focusZ=0,upperFloor=false;
   return{
-    update(camera){
+    update(camera,focus=camera.position,upstairs=false){
+      focusX=focus.x;
+      focusZ=focus.z;
+      upperFloor=upstairs;
       camera.updateMatrixWorld();
       projectionView.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
       frustum.setFromProjectionMatrix(projectionView);
+    },
+    inCharacterRange(x,z){
+      const dx=x-focusX,dz=z-focusZ;
+      return dx*dx+dz*dz<=35*35;
+    },
+    seesCharacter(x,z,terrainHeightAt){
+      // Upstairs the room footprint, not the outdoor radius, limits NPCs.
+      if(!upperFloor&&!this.inCharacterRange(x,z))return false;
+      return this.intersectsSphere(x,terrainHeightAt(x,z)+1.5,z,3.2);
     },
     intersectsSphere(x,y,z,radius){
       sphere.center.set(x,y,z);
@@ -188,7 +201,13 @@ export function resolveSmartCamera({
       }
     }
     const pad=insideRoom?CAMERA_LIMITS.indoorWallPad:CAMERA_LIMITS.obstaclePad;
+    const minX=Math.min(pivot.x,desiredEnd.x),maxX=Math.max(pivot.x,desiredEnd.x);
+    const minZ=Math.min(pivot.z,desiredEnd.z),maxZ=Math.max(pivot.z,desiredEnd.z);
     for(const box of obstacles){
+      // Sum of padded half-extents bounds either axis at every rotation.
+      const reach=Math.max(.05,(Number(box.w)||0)/2)
+        +Math.max(.05,(Number(box.d)||0)/2)+2*pad;
+      if(box.x<minX-reach||box.x>maxX+reach||box.z<minZ-reach||box.z>maxZ+reach)continue;
       const hit=intersectSegmentOBB(pivot,desiredEnd,box,pad);
       if(hit!==null&&hit<blockedFraction){
         blockedFraction=hit;

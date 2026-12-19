@@ -44,6 +44,46 @@ test('camera frustum rejects off-screen and behind-camera spheres but keeps inte
     'bounds crossing the near plane should remain visible');
 });
 
+test('outdoor simulation skips terrain beyond the character draw radius as the camera turns',()=>{
+  const camera=new THREE.PerspectiveCamera(60,1,.1,200);
+  const culler=createFrustumCuller(THREE);
+  let samples=0;
+  const terrain=()=>{samples++;return 0};
+  for(let i=0;i<72;i++){
+    const angle=i*Math.PI/36;
+    const x=Math.sin(angle),z=Math.cos(angle);
+    camera.position.set(-6*x,1.5,-6*z);
+    camera.lookAt(0,1.5,0);
+    culler.update(camera);
+    assert.equal(culler.seesCharacter(30*x,30*z,terrain),false);
+    assert.equal(samples,i*2);
+    assert.equal(culler.seesCharacter(28*x,28*z,terrain),true);
+    assert.equal(culler.seesCharacter(-20*x,-20*z,terrain),false);
+  }
+  camera.position.set(0,1.5,6);
+  camera.lookAt(0,1.5,0);
+  culler.update(camera,{x:0,z:0});
+  assert.equal(culler.seesCharacter(0,-35,terrain),true);
+  culler.update(camera,camera.position,true);
+  assert.equal(culler.seesCharacter(0,-50,terrain),true);
+});
+
+test('a full orbit keeps the nearest exact hit for rotated and narrow obstacles',()=>{
+  const pivot={x:0,y:2,z:0};
+  const obstacles=Array.from({length:80},(_,i)=>({
+    x:Math.sin(i)*(5+i),z:Math.cos(i)*(5+i),w:.2,d:8,y0:0,y1:6,rotationY:i*.7
+  }));
+  for(let i=0;i<360;i++){
+    const yaw=i*Math.PI/180;
+    const end={x:15*Math.sin(yaw),y:2,z:15*Math.cos(yaw)};
+    let fraction=1;
+    for(const box of obstacles)
+      fraction=Math.min(fraction,intersectSegmentOBB(pivot,end,box,CAMERA_LIMITS.obstaclePad)??1);
+    const result=resolveSmartCamera({pivot,yaw,pitch:0,desiredDistance:15,obstacles});
+    assert.equal(result.targetDistance,Math.max(CAMERA_LIMITS.minClearanceDistance,15*fraction));
+  }
+});
+
 test('2D card view follows the camera and preserves the character world facing',()=>{
   const front=resolveCardView({x:0,z:0,worldYaw:0,camX:0,camZ:5});
   const side=resolveCardView({x:0,z:0,worldYaw:0,camX:5,camZ:0});
