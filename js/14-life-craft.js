@@ -132,7 +132,7 @@ function craftItem(id,stationType){
   if(typeof invCap==='function'&&Array.isArray(S.inv)&&S.inv.length>=invCap()&&!rec.req.some(r=>S.inv.includes(r))){
     return `Sin espacio en bolsillos/mochila (${S.inv.length}/${invCap()}) para guardar ${ITEMS[rec.out]?.n||rec.n}.`;
   }
-  consumeReqs(rec.req,stationType);S.inv.push(rec.out);if(ITEMS[rec.out]&&ITEMS[rec.out].perish)S.foodFresh[rec.out]=100;
+  consumeReqs(rec.req,stationType);S.inv.push(rec.out);if(typeof pushFoodUnit==='function')pushFoodUnit(rec.out,100);else if(ITEMS[rec.out]&&ITEMS[rec.out].perish)S.foodFresh[rec.out]=S.foodFresh&&Number.isFinite(S.foodFresh[rec.out])?Math.min(S.foodFresh[rec.out],100):100;
   S.e=Math.max(0,S.e-energyCost);if(typeof HUELLA!=='undefined')HUELLA.practice(rec.trade,'craft_'+rec.id,{diff:2,tool:1});
   if(typeof anm==='function')anm(pl,rec.cat==='cook'?'cook':'hammer',1.8);
   adv(15,'work');return rec.cat==='cook'?`🍳 ¡Cocinaste ${ITEMS[rec.out].n} en la estufa!`:`🛠️ ¡Fabricaste ${ITEMS[rec.out].n} en la estación física!`;

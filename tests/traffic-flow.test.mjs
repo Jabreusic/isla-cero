@@ -16,7 +16,7 @@ const scope={TR:[],VH:[],riding:null,pl:{x:500,z:500},tm:0,Math,
 vm.createContext(scope);
 vm.runInContext(extract(city,'function trafficLaneOffset(v','// Busca un hueco libre'),scope);
 vm.runInContext(extract(city,'function addTrafficVehicle(v)','[[0,1,-108,36]'),scope);
-vm.runInContext(extract(main,'function trafficClearance(v,vehicles)','function recoverVehicleOverlap'),scope);
+vm.runInContext(extract(main,'function vehicleObbLaneGap(v,q,qx,qz','function recoverVehicleOverlap'),scope);
 scope.news=()=>{};
 vm.runInContext(extract(main,'function trafficRecovery(v,dt,stoppedAtSignal,leader)','function trf(dt)'),scope);
 
@@ -161,4 +161,18 @@ test('pruneStateHistory compacta historiales multi-día sin perder préstamos ni
   assert.ok(S.phys.loans.some(l=>l.id==='act1'));
   assert.equal(S.phys.loans.length,21);
   assert.equal(Object.keys(S.phys.txIds).length,100);
+});
+
+test('vehículo recto no frena por camión rotado en el carril contrario y giro cede ante tráfico de frente',()=>{
+  const yellow={ax:'x',dir:1,t:'car',laneC:-76,off:-73.81,pos:-40.9,x:-40.9,z:-73.81,mn:-133,mx:86,len:3.8,wd:1.7,v:5,st:'drive'};
+  const redTruck={ax:'x',dir:-1,t:'truck',laneC:-76,off:-77.81,pos:-37.38,x:-39.4,z:-77.28,mn:-133,mx:86,len:6,wd:2.1,v:0,st:'drive',trafficYaw:-1.01};
+  const clearance=scope.trafficClearance(yellow,[yellow,redTruck]);
+  assert.equal(clearance.leader,null,'el camión rotado en el carril opuesto no invade el carril del coche amarillo');
+  assert.equal(clearance.gap,Infinity);
+
+  // Giro a la izquierda cede el paso si viene un coche de frente hacia la intersección
+  const turner={ax:'x',dir:-1,t:'truck',laneC:-76,off:-77.81,pos:-37.38,x:-37.38,z:-77.81,mn:-133,mx:86,len:6,wd:2.1,v:2,st:'drive'};
+  const plan={start:{x:-37.38,z:-77.81},control:{x:-41.5,z:-77.81},end:{ax:'z',dir:1,laneC:-41.5,off:-41.5,pos:-71.4,mn:-110,mx:36,x:-41.5,z:-71.4},t:0};
+  const oncoming={ax:'x',dir:1,t:'car',laneC:-76,off:-73.81,pos:-47,x:-47,z:-73.81,mn:-133,mx:86,len:3.8,wd:1.7,v:6,st:'drive'};
+  assert.equal(scope.trafficTurnClear(turner,plan,[turner,oncoming],[]),false,'el giro a la izquierda cede ante el tráfico que viene de frente');
 });

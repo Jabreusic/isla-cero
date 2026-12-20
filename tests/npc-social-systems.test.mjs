@@ -221,7 +221,13 @@ test('an NPC without a personal vehicle can board public transit and continue it
   assert.equal(npc.transitTrip.phase,'riding');
   assert.equal(npc.L.m,3.5);
   assert.equal(vehicle.npcPassengers[0],'Trabajador');
+  // Mientras la guagua no llega físicamente a la parada destino, el pasajero sigue a bordo
   context.transit.tick(20);
+  assert.equal(npc.transitTrip.phase,'riding');
+  assert.deepEqual([npc.x,npc.z],[6,7.5]);
+  // Al llegar físicamente la guagua a la parada destino, el pasajero baja
+  vehicle.x=-5.5;vehicle.z=-66;
+  context.transit.tick(0.1);
 
   assert.equal(npc.transitTrip,null);
   assert.equal(npc.vis,1);

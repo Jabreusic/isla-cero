@@ -17,6 +17,60 @@
     };
   };
 
+  // Silla plástica monobloque dominicana (colmados, patios, salas de espera populares)
+  add('plastic-chair', .54, .84, .54, [
+    part('leg-fl', -.21, .22, .21, .055, .44, .055, '#f8fafc', '#e2e8f0', '#ffffff'),
+    part('leg-fr', .21, .22, .21, .055, .44, .055, '#f8fafc', '#e2e8f0', '#ffffff'),
+    part('leg-bl', -.21, .22, -.21, .055, .44, .055, '#f8fafc', '#e2e8f0', '#ffffff'),
+    part('leg-br', .21, .22, -.21, .055, .44, .055, '#f8fafc', '#e2e8f0', '#ffffff'),
+    part('seat', 0, .45, 0, .48, .05, .46, '@body', '@body-dark', '@body-light', { layer: 1 }),
+    part('backrest', 0, .66, -.21, .46, .36, .05, '@body', '@body-dark', '@body-light', { layer: 1 }),
+    part('arm-l', -.23, .57, -.02, .05, .05, .42, '@body-light', '@body', '#ffffff', { layer: 2 }),
+    part('arm-r', .23, .57, -.02, .05, .05, .42, '@body-light', '@body', '#ffffff', { layer: 2 })
+  ]);
+
+  // Secadora industrial autoservicio (lavanderías)
+  add('laundry-dryer', 1.25, 1.35, .95, [
+    part('base', 0, .08, 0, 1.22, .16, .9, '#334155', '#1e293b', '#475569'),
+    part('body', 0, .72, 0, 1.22, 1.12, .9, '#e2e8f0', '#cbd5e1', '#f8fafc'),
+    part('vent-strip', 0, 1.24, .46, 1.1, .14, .03, '#f59e0b', '#d97706', '#fbbf24', { layer: 1 }),
+    part('drum-ring', 0, .68, .46, .7, .7, .05, '#475569', '#334155', '#64748b', { shape: 'cylinder', tiltX: Math.PI / 2, segments: 12, layer: 2 }),
+    part('drum-window', 0, .68, .48, .54, .54, .03, '#1e293b', '#0f172a', '#334155', { shape: 'cylinder', tiltX: Math.PI / 2, segments: 12, layer: 3 }),
+    part('lint-drawer', 0, .22, .46, .76, .12, .03, '#94a3b8', '#64748b', '#cbd5e1', { layer: 2 })
+  ]);
+
+  // Monitor médico de signos vitales (clínicas y dispensarios)
+  add('medical-monitor', .68, 1.45, .58, [
+    part('caster-base', 0, .06, 0, .56, .1, .52, '#475569', '#334155', '#64748b'),
+    part('pole', 0, .66, 0, .08, 1.12, .08, '#cbd5e1', '#94a3b8', '#f8fafc', { shape: 'cylinder', segments: 8 }),
+    part('tray', 0, .86, .08, .48, .05, .36, '#e2e8f0', '#cbd5e1', '#ffffff', { layer: 1 }),
+    part('monitor-case', 0, 1.26, 0, .52, .38, .22, '#f8fafc', '#cbd5e1', '#ffffff', { layer: 1 }),
+    part('ecg-screen', 0, 1.27, .115, .42, .26, .02, '#0f172a', '#020617', '#22c55e', { layer: 2 }),
+    part('ecg-trace', 0, 1.28, .128, .34, .04, .01, '#22c55e', '#16a34a', '#4ade80', { layer: 3 })
+  ]);
+
+  // Pupitre escolar / aula (institutos y escuelas)
+  add('school-desk', 1.1, .78, .72, [
+    part('frame-l', -.46, .36, 0, .06, .72, .54, '#475569', '#334155', '#64748b'),
+    part('frame-r', .46, .36, 0, .06, .72, .54, '#475569', '#334155', '#64748b'),
+    part('book-tray', 0, .58, 0, .92, .05, .46, '#94a3b8', '#64748b', '#cbd5e1', { layer: 1 }),
+    part('desk-top', 0, .74, 0, 1.06, .06, .58, '#d97706', '#b45309', '#f59e0b', { layer: 1 }),
+    part('notebook', -.18, .785, .02, .24, .025, .32, '#f8fafc', '#e2e8f0', '#38bdf8', { layer: 2 })
+  ]);
+
+  // Lavadora industrial autoservicio (acero inoxidable con tambor frontal grande y ranura de monedas)
+  add('commercial-washer', 1.4, 1.2, .95, [
+    part('plinth', 0, .08, 0, 1.36, .16, .9, '#334155', '#1e293b', '#475569'),
+    part('steel-chassis', 0, .64, 0, 1.36, .98, .9, '#cbd5e1', '#94a3b8', '#e2e8f0'),
+    part('control-hood', 0, 1.13, -.14, 1.34, .14, .56, '#0284c7', '#0369a1', '#38bdf8', { layer: 1 }),
+    part('coin-box', .42, 1.02, .46, .24, .18, .05, '#1e293b', '#0f172a', '#475569', { layer: 2 }),
+    part('coin-slot', .42, 1.03, .49, .04, .09, .015, '#facc15', '#eab308', '#fef08a', { layer: 3 }),
+    part('soap-tray', -.38, 1.02, .46, .34, .12, .04, '#f8fafc', '#cbd5e1', '#ffffff', { layer: 2 }),
+    part('drum-rim', 0, .54, .46, .66, .66, .06, '#475569', '#334155', '#94a3b8', { shape: 'cylinder', tiltX: Math.PI / 2, segments: 12, layer: 2 }),
+    part('drum-glass', 0, .54, .48, .5, .5, .04, '#0f172a', '#020617', '#38bdf8', { shape: 'cylinder', tiltX: Math.PI / 2, segments: 12, layer: 3 }),
+    part('status-led', -.08, 1.04, .465, .14, .05, .02, '#22c55e', '#16a34a', '#4ade80', { layer: 3 })
+  ]);
+
   // Estufa comercial de acero inoxidable (negocio/restaurante, distinta a la estufa blanca de hogar)
   add('commercial-stove', 1.1, 1.15, .8, [
     part('steel-body', 0, .44, 0, 1.06, .8, .76, '#94a3b8', '#64748b', '#cbd5e1'),

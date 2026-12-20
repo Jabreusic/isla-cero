@@ -331,7 +331,7 @@ const HOME={
       );
     }else if(expId==='almacen_hogar'){
       st.push(
-        {k:'chest',n:'Bodega / Almacén Doméstico (24 esp)',i:'Almacenamiento ampliado bajo llave.',x:0,z:-d/4,w:1.6,d:.95,h:1.1,c:'#92400e',sol:1,o:()=>[['🧰 Abrir Almacén (24 esp)',()=>{stashDlg(24);return ''}]]}
+        {k:'chest',n:'Bodega / Almacén Doméstico (24 esp)',i:'Almacenamiento ampliado bajo llave.',x:0,z:-d/4,w:1.6,d:.95,h:1.1,c:'#92400e',sol:1,o:()=>[['🧰 Abrir Almacén (24 esp)',()=>{stashDlg(24,propId);return ''}]]}
       );
     }else if(expId==='sala_entretenimiento'){
       st.push(
@@ -649,7 +649,7 @@ const HOME={
           surfaceVariant:it.surfaceVariant||undefined,surfaceSlots:it.surfaceSlots||undefined,
           o:()=>[
             [`▶ Usar ${it.n}`,()=>{const result=this.useAppliance(pid,placed.uid);save();return result.msg}],
-            ...(typeof PHYS!=='undefined'?[[`📐 Mover ${it.n} libremente en 3D`,()=>{PHYS.startDecorPlace(pid,placed.itemId,it.n,vis.c,vis.k,vw,vd,vis.h,{homePlacedUid:placed.uid,ignoreUid:placed.uid});return ''}]]:[]),
+            ...(typeof PHYS!=='undefined'?[[`📐 Mover ${it.n} libremente en 3D`,()=>{PHYS.startDecorPlace(pid,placed.itemId,it.n,vis.c,vis.k,vw,vd,vis.h,{homePlacedUid:placed.uid,ignoreUid:placed.uid,origRot:placed.rot||0});return ''}]]:[]),
             [`⚙️ Gestionar ${it.n}`,()=>{this.openItemDlg(pid,placed.uid);return ''}]
           ]
         };
@@ -735,7 +735,7 @@ const HOME={
       const order=it.cat==='cocina'?[searchZones[0],searchZones[2],searchZones[1]]:it.cat==='bano'||it.cat==='limpieza'?[searchZones[1],searchZones[0],searchZones[2]]:[searchZones[2],searchZones[0],searchZones[1]];
       const category=homeVisualCategory(it);
       const pos=(Number.isFinite(placed.worldX)&&Number.isFinite(placed.worldZ)&&placed.worldPropId===propId)?{x:placed.worldX,z:placed.worldZ}:findFreeSpot(vw,vd,order,category,placed.roomId);
-      const model={k:vis.k,n:it.n,i:it.desc,x:pos.x,z:pos.z,w:vw,d:vd,h:vis.h,c:vis.c,rot:placed.rot||0,sol:vis.k==='camera'||vis.k==='alarm'||['alfombra_arcoiris','lampara_techo','abanico_techo'].includes(placed.itemId)?0:1,homeFixture:propId,homeItemId:placed.itemId,placedUid:placed.uid,surfaceVariant:it.surfaceVariant||undefined,surfaceSlots:it.surfaceSlots||undefined,o:()=>[[`▶ Usar ${it.n}`,()=>{const result=this.useAppliance(propId,placed.uid);save();return result.msg}],...(typeof PHYS!=='undefined'?[[`📐 Mover ${it.n} libremente en 3D`,()=>{PHYS.startDecorPlace(propId,placed.itemId,it.n,vis.c,vis.k,vw,vd,vis.h,{homePlacedUid:placed.uid,ignoreUid:placed.uid});return ''}]]:[]),[`⚙️ Gestionar ${it.n}`,()=>{this.openItemDlg(propId,placed.uid);return ''}]]};
+      const model={k:vis.k,n:it.n,i:it.desc,x:pos.x,z:pos.z,w:vw,d:vd,h:vis.h,c:vis.c,rot:placed.rot||0,sol:vis.k==='camera'||vis.k==='alarm'||['alfombra_arcoiris','lampara_techo','abanico_techo'].includes(placed.itemId)?0:1,homeFixture:propId,homeItemId:placed.itemId,placedUid:placed.uid,surfaceVariant:it.surfaceVariant||undefined,surfaceSlots:it.surfaceSlots||undefined,o:()=>[[`▶ Usar ${it.n}`,()=>{const result=this.useAppliance(propId,placed.uid);save();return result.msg}],...(typeof PHYS!=='undefined'?[[`📐 Mover ${it.n} libremente en 3D`,()=>{PHYS.startDecorPlace(propId,placed.itemId,it.n,vis.c,vis.k,vw,vd,vis.h,{homePlacedUid:placed.uid,ignoreUid:placed.uid,origRot:placed.rot||0});return ''}]]:[]),[`⚙️ Gestionar ${it.n}`,()=>{this.openItemDlg(propId,placed.uid);return ''}]]};
       if(it.surfaceVariant&&typeof SURFACE_SYS!=='undefined')SURFACE_SYS.bindSurface(model,it.surfaceVariant,[]);
       occupied.push(model);objects.push(model);
     }

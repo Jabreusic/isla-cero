@@ -31,11 +31,52 @@ const ECO={
   onShopIncident(bId,kind,details={}){
     const e=this.ensure(),bs=this.biz(bId),b=B.find(x=>x.int&&x.int.id===bId),d=b?b.sty:'barrio',nm=b?b.n:bId;
     bs.incidents++;bs.lastDay=S.d;
+    const cashLoss=Math.max(0,Number(details.cashLoss)||0);
+    const stockLoss=Math.max(0,Number(details.stockLoss)||0);
+    if(cashLoss>0){
+      bs.budget=Math.max(0,(bs.budget||0)-Math.round(cashLoss*0.5));
+      bs.cashCap=Math.max(.45,+((bs.cashCap||1)-.12).toFixed(2));
+    }
+    // Consecuencia en BIZ_ECO si aún no se aplicó directamente
+    if((cashLoss>0||stockLoss>0)&&!details.bizApplied&&typeof BIZ_ECO!=='undefined'&&typeof BIZ_ECO.ensure==='function'){
+      const bz=Object.values(BIZ_ECO.ensure().businesses||{}).find(x=>x&&x.bId===bId);
+      if(bz){
+        const takenCash=Math.min(Math.max(0,bz.cash||0),cashLoss);
+        if(takenCash>0){
+          bz.cash=Math.max(0,Math.round((bz.cash-takenCash)*100)/100);
+          if(bz.register){
+            bz.register.discrepancy=(bz.register.discrepancy||0)+takenCash;
+            bz.register.expenses=(bz.register.expenses||0)+takenCash;
+            if(Array.isArray(bz.register.ledger))bz.register.ledger.unshift({d:S.d||1,t:'loss_robbery',a:-takenCash,note:'Pérdida por asalto'});
+          }
+          if(bz.stats)bz.stats.lostCash=(bz.stats.lostCash||0)+takenCash;
+        }
+        if(stockLoss>0){
+          const fromDisp=Math.min(bz.invDisplayed||0,stockLoss);
+          bz.invDisplayed=Math.max(0,(bz.invDisplayed||0)-fromDisp);
+          const rem=stockLoss-fromDisp;
+          if(rem>0)bz.invStored=Math.max(0,(bz.invStored||0)-Math.min(bz.invStored||0,rem));
+          if(bz.stats)bz.stats.lostStock=(bz.stats.lostStock||0)+stockLoss;
+        }
+        if(details.closeEarly){
+          bz.closedEarlyDay=S.d||1;
+        }
+      }
+    }
+    // Inversión posterior en seguridad tras sufrir pérdidas
+    if(bs.incidents>=2&&!bs.alarm&&bs.budget>=40){
+      bs.alarm=1;bs.budget-=40;
+      this.addRumor(`${nm} instaló una alarma sonora tras sufrir robos.`);
+    }else if(bs.incidents>=1&&!bs.cam&&bs.budget>=55){
+      bs.cam=1;bs.budget-=55;
+      this.addRumor(`${nm} reforzó su seguridad con una cámara en el mostrador.`);
+    }
     e.heat[d]=Math.min(100,(e.heat[d]||0)+(kind==='theft'?8:12));
-    this.logEvent(kind,bId,d,{wit:details.witnessed?1:0,cam:!!details.cam,recognized:false,masked:!!details.mask});
-    this.scheduleDelayed(2,'shop_rumor',{bId,nm,dist:d,recognized:false});
-    if(bs.incidents>=2)this.scheduleDelayed(4,'police_lead',{bId,nm,dist:d,recognized:false});
-    save();return{recognized:false,suspicion:bs.suspicion}
+    this.logEvent(kind,bId,d,{wit:details.witnessed?1:0,cam:!!details.cam,recognized:false,masked:!!details.mask,cashLoss,stockLoss});
+    this.addRumor(`Vecinos comentan que asaltaron ${nm}${cashLoss?` y se llevaron $${cashLoss}`:''}.`);
+    this.scheduleDelayed(1,'shop_rumor',{bId,nm,dist:d,recognized:false});
+    if(details.witnessed||bs.incidents>=1)this.scheduleDelayed(2,'police_lead',{bId,nm,dist:d,recognized:false});
+    save();return{recognized:false,suspicion:bs.suspicion,cashLoss,stockLoss,cam:bs.cam,alarm:bs.alarm}
   },
   // Al regresar a un comercio tras incidentes (Día 2 / Día 6 de la Prueba de los 7 Días)
   onVisitShop(bId,sellerName){const bs=this.biz(bId);

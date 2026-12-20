@@ -37,7 +37,7 @@ test('speech layout rejects invalid drawing inputs and dimensions',()=>{
 });
 
 const renderer=readFileSync(new URL('../js/60-pilot-3d.mjs',import.meta.url),'utf8');
-test('speech uses the camera-facing sprite shader and pivots at the painted tail',()=>{
+test('speech uses the camera-facing sprite shader, pivots at the painted tail, and renders above glass and shadows',()=>{
   const factory=renderer.slice(renderer.indexOf('function createSpeechCard('),
     renderer.indexOf('function acquireSpeechCard('));
   const {group}=runInNewContext(factory+';createSpeechCard()',{
@@ -46,27 +46,48 @@ test('speech uses the camera-facing sprite shader and pivots at the painted tail
   assert.ok(group.isSprite && group.material.isSpriteMaterial);
   assert.equal(group.material.depthTest,true);
   assert.equal(group.material.depthWrite,false);
+  assert.ok(group.renderOrder>2,'speech cards must render above shadows (1) and vehicle glass (2)');
   assert.deepEqual(group.center.toArray(),[.5,7/128]);
 });
 
-test('speech follows the rendered speaker and disappears when the speaker leaves',()=>{
+test('character cards write depth as opaque alpha-tested cutouts so glass and shadows behind them never draw in front',()=>{
+  const factory=renderer.slice(renderer.indexOf('function createCharacterCard('),
+    renderer.indexOf('function acquireCharacterCard('));
+  const {sprite}=runInNewContext(factory+';createCharacterCard()',{
+    THREE,performance,characterCardGeometry:new THREE.PlaneGeometry(1,1),
+    document:{createElement:()=>({width:0,height:0})},
+    setCullBounds(){},createCharacterShadow:()=>new THREE.Object3D()
+  });
+  assert.equal(sprite.material.transparent,false);
+  assert.equal(sprite.material.depthWrite,true);
+  assert.ok(sprite.material.alphaTest>=.3);
+});
+
+test('speech follows the rendered speaker every frame without throttle lag and disappears when the speaker leaves',()=>{
   const npc={sh:'Hola',sht:8,x:4,z:18};
   const position=new THREE.Vector3(3,.91,16);
   const state={characterCards:new Map([[npc,{sprite:{position}}]]),
-    animalCards:new Map(),dialogueCards:new Map(),scene:new THREE.Scene()};
-  const update=runInNewContext(renderer.slice(renderer.indexOf('function updateSpeechCards('),
-    renderer.indexOf('function updatePoops('))+';updateSpeechCards',{
-    state,activeSpeech,acquireSpeechCard:()=>({group:new THREE.Sprite()}),
-    cameraSees:()=>true,paintSpeechCard(){},releaseSpeechCard(){}
-  });
+    animalCards:new Map(),dialogueCards:new Map(),vehicleGroups:new Map(),scene:new THREE.Scene()};
+  const {updateSpeechCards,syncSpeechCardPositions}=runInNewContext(
+    renderer.slice(renderer.indexOf('function updateSpeechCards('),
+      renderer.indexOf('function updateDecorPreview('))
+      +';({updateSpeechCards,syncSpeechCardPositions})',{
+      state,activeSpeech,acquireSpeechCard:()=>({group:new THREE.Sprite()}),
+      cameraSees:()=>true,paintSpeechCard(){},releaseSpeechCard(){}
+    });
   const frame={worldTime:7,player:{x:0,z:0},vehicles:[],npcs:[npc],animals:[]};
-  update(frame);
+  updateSpeechCards(frame);
   const bubble=state.dialogueCards.get(npc).group;
   assert.equal(bubble.position.x,3);
+  position.x=5.25;
   position.z=17;
-  update(frame);
+  // Per-frame sync must track speaker movement immediately without waiting for updateSpeechCards.
+  syncSpeechCardPositions(frame);
+  assert.equal(bubble.position.x,5.25);
   assert.equal(bubble.position.z,17);
   state.characterCards.clear();
-  update(frame);
+  syncSpeechCardPositions(frame);
+  assert.equal(bubble.visible,false);
+  updateSpeechCards(frame);
   assert.equal(state.dialogueCards.size,0);
 });

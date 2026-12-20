@@ -140,16 +140,19 @@
       const py = part.position.y * partScaleY - yShift;
       const pz = part.position.z * scale.z;
       const localFaces = [];
-      if (part.shape === 'cylinder') {
+      if (part.shape === 'cylinder' || part.shape === 'cone') {
         const count = Math.max(6, Math.min(16, Math.round(part.segments || 8)));
+        const topK = part.shape === 'cone' ? Math.max(.05, Math.min(1, (Number.isFinite(part.topRadius) ? part.topRadius : .18) * 2)) : 1;
         for (let i = 0; i < count; i++) {
           const a = i * 2 * Math.PI / count, b = (i + 1) * 2 * Math.PI / count;
           const va = [hx * Math.cos(a), hz * Math.sin(a)];
           const vb = [hx * Math.cos(b), hz * Math.sin(b)];
+          const ta = [va[0] * topK, va[1] * topK];
+          const tb = [vb[0] * topK, vb[1] * topK];
           localFaces.push(['front', [[vb[0],-hy,vb[1]],[va[0],-hy,va[1]],
-            [va[0],hy,va[1]],[vb[0],hy,vb[1]]]]);
-          localFaces.push(['top', [[0,hy,0],[vb[0],hy,vb[1]],
-            [va[0],hy,va[1]],[0,hy,0]]]);
+            [ta[0],hy,ta[1]],[tb[0],hy,tb[1]]]]);
+          localFaces.push(['top', [[0,hy,0],[tb[0],hy,tb[1]],
+            [ta[0],hy,ta[1]],[0,hy,0]]]);
           localFaces.push(['bottom', [[0,-hy,0],[va[0],-hy,va[1]],
             [vb[0],-hy,vb[1]],[0,-hy,0]]]);
         }

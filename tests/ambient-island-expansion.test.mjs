@@ -73,7 +73,24 @@ test('all island regions receive biome-specific ambient props without invading r
       });
       assert.ok(solidInstances >= 12, `${region.name} should have rich ambient props (got ${solidInstances})`);
       assert.ok(instancedBatches > 0, `${region.name} should batch repeated props into InstancedMesh`);
+      const colliders = details.getColliders();
+      assert.ok(colliders.length > 0, `${region.name} should expose colliders for solid ambient props`);
+      for (const box of colliders) {
+        assert.ok(box.x1 > box.x0 && box.z1 > box.z0, `${region.name}: invalid collider box`);
+      }
       details.sync([]);
+      assert.equal(details.getColliders().length, 0, `${region.name}: colliders must clear when tiles unload`);
+    }
+
+    // Verify specific prop kinds (cones, crates, rocks, barrels, barriers, planters, bollards) all emit colliders
+    const allKinds = new Set();
+    for (const region of regions) {
+      details.sync(terrainTilesNear(world.bounds, region.x, region.z, 28));
+      for (const box of details.getColliders()) allKinds.add(box.kind);
+      details.sync([]);
+    }
+    for (const expected of ['cone', 'crate', 'rock', 'barrel', 'barrier', 'planter', 'bollard', 'tree', 'bush']) {
+      assert.ok(allKinds.has(expected), `expected ambient collider kind "${expected}" (got: ${[...allKinds].join(', ')})`);
     }
     details.dispose();
   } finally {

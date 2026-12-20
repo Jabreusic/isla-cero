@@ -254,9 +254,11 @@ var EXP_LIFE={
     const items=[];
     if(cat==='residencial'){
       items.push(
-        {k:'bed',n:'Cama vecinal',x:x-w*.22,z:z-d*.22,w:Math.min(2.0,w*.35),d:1.3,h:.65,c:'#2563eb',sol:1,
+        {k:'bed',n:'Cama vecinal',homeFixture:true,x:+(x-w/2+1.05).toFixed(2),z:+(z-d/2+.95).toFixed(2),w:Math.min(1.65,w*.32),d:1.2,h:.65,c:'#2563eb',sol:1,
           o:()=>[['🛌 Descansar un rato (+20 energía, +25 min)',()=>{if(typeof S!=='undefined')S.e=Math.min(100,(S.e||0)+20);if(typeof adv==='function')adv(25,'rest');return `Descansas brevemente en ${label}.`}]]},
-        {k:'table',n:'Mesa de sala',x:x+w*.22,z:z-d*.18,w:Math.min(1.8,w*.32),d:.9,h:.75,c:'#92400e',sol:1,
+        {k:'fridge',n:'Nevera doméstica',homeFixture:true,x:+(x+w/2-.75).toFixed(2),z:+(z-d/2+.75).toFixed(2),w:.82,d:.72,h:1.68,c:'#dbeafe',sol:1},
+        {k:'water_jug',n:'Botellón de agua',homeFixture:true,x:+(x-w/2+.72).toFixed(2),z:+(z+d/2-.82).toFixed(2),w:.45,d:.45,h:.85,c:'#38bdf8',sol:1},
+        {k:'table',n:'Mesa de sala',homeFixture:true,x:+(x+w/2-.95).toFixed(2),z:+(z+d/2-.82).toFixed(2),w:Math.min(1.3,w*.26),d:.8,h:.75,c:'#92400e',sol:1,
           o:()=>[['📋 Pulso vecinal del barrio',()=>{
             const snap=typeof WORLD_NEXUS!=='undefined'&&WORLD_NEXUS.getSnapshot?WORLD_NEXUS.getSnapshot(dist):null;
             return snap?`${label}: Cohesión ${Math.round(snap.field.socialCohesion)}% · Seguridad ${Math.round(100-snap.field.securityStress)}% · Precios x${snap.field.priceFactor.toFixed(2)}.`:`Vivienda vecinal en ${dist}.`;
@@ -264,6 +266,7 @@ var EXP_LIFE={
       );
     }else if(cat==='comercial'||cat==='recreativa'){
       const cD=0.85,cZ=z-d/2+1.32+cD/2;
+      const isSalon=/peluquer|barber|sal[oó]n|est[eé]tica/i.test(label);
       items.push(
         {k:'counter',n:`Mostrador · ${label}`,surfaceVariant:'negocio',surfaceSlots:3,x:x,z:cZ,w:Math.min(2.6,w*.48),d:cD,h:.98,c:cat==='recreativa'?'#b45309':'#92400e',sol:1,
           o:()=>[
@@ -285,11 +288,14 @@ var EXP_LIFE={
               return `Bebes algo fresco en ${label} (-$${c}, +30 sed).`;
             }]
           ]},
-        {k:'fridge',n:'Nevera exhibidora',x:x-w/2+.65,z:z+d*.15,w:.9,d:.75,h:1.85,c:'#38bdf8',sol:1}
+        isSalon
+          ?{k:'mirror',n:'Espejo de salón',x:+(x-w/2+.75).toFixed(2),z:+(z+d*.15).toFixed(2),w:.9,d:.25,h:1.4,c:'#e2e8f0',sol:1}
+          :{k:'fridge',n:'Nevera exhibidora',x:+(x-w/2+.65).toFixed(2),z:+(z+d*.15).toFixed(2),w:.9,d:.75,h:1.85,c:'#38bdf8',sol:1},
+        {k:'chair',n:'Silla plástica de espera',x:+(x+w/2-.72).toFixed(2),z:+(z+d/2-.82).toFixed(2),w:.55,d:.55,h:.84,c:'#f8fafc',sol:1}
       );
     }else if(cat==='industrial'){
       items.push(
-        {k:'bench',n:`Banco técnico · ${label}`,x:x,z:z-d*.22,w:Math.min(3.0,w*.5),d:.9,h:.95,c:'#334155',sol:1,
+        {k:'bench',n:`Banco técnico · ${label}`,x:x,z:z-d*.22,w:Math.min(2.6,w*.42),d:.9,h:.95,c:'#334155',sol:1,
           o:()=>[['🔧 Turno rápido de mantenimiento (+$26, -14 energía, +35 min)',()=>{
             if((S.e||0)<16)return 'Estás demasiado cansado para trabajar en el taller.';
             S.e=Math.max(0,(S.e||0)-14);S.m=(S.m||0)+26;
@@ -297,7 +303,10 @@ var EXP_LIFE={
             if(typeof H==='function')H('g',2);
             if(typeof WORLD_NEXUS!=='undefined')WORLD_NEXUS.emit('relief_event',{district:dist,sourceId:id,playerInvolved:true,summary:`Mantenimiento en ${label}`,data:{kind:'power'},cooldown:25});
             return `Completaste un turno técnico en ${label} (+$26, +2 Barrio).`;
-          }]]}
+          }]]},
+        {k:'shelf',n:`Estantería industrial · ${label}`,x:+(x-w/2+.85).toFixed(2),z:+(z-d/2+.75).toFixed(2),w:1.1,d:.7,h:1.85,c:'#475569',sol:1},
+        {k:'compressor',n:'Compresor industrial',x:+(x-w/2+.85).toFixed(2),z:+(z+d/2-.85).toFixed(2),w:.95,d:.75,h:1.1,c:'#dc2626',sol:1},
+        {k:'shelf',n:'Paleta de carga y almacén',x:+(x+w/2-.95).toFixed(2),z:+(z+d/2-.85).toFixed(2),w:1.1,d:.8,h:1.1,c:'#92400e',sol:1}
       );
     }else{
       items.push(
@@ -305,7 +314,9 @@ var EXP_LIFE={
           o:()=>[['📊 Estado del distrito',()=>{
             const snap=typeof WORLD_NEXUS!=='undefined'&&WORLD_NEXUS.getSnapshot?WORLD_NEXUS.getSnapshot(dist):null;
             return snap?`${label}: Luz ${Math.round(100-snap.field.powerStress)}% · Agua ${Math.round(100-snap.field.waterStress)}% · Cohesión ${Math.round(snap.field.socialCohesion)}%.`:`Puesto comunitario en ${dist}.`;
-          }]]}
+          }]]},
+        {k:'chair',n:'Silla plástica de espera',x:+(x+w/2-.72).toFixed(2),z:+(z+d/2-.82).toFixed(2),w:.55,d:.55,h:.84,c:'#38bdf8',sol:1},
+        {k:'water_jug',n:'Botellón de agua potable',x:+(x-w/2+.72).toFixed(2),z:+(z+d/2-.82).toFixed(2),w:.45,d:.45,h:.85,c:'#38bdf8',sol:1}
       );
     }
     return items;
@@ -808,8 +819,10 @@ var EXP_LIFE={
       int:{fl:'marble',wc:'#ede9fe',dw:2.8,st:[
         {k:'counter',n:'Taquilla Cine-Teatro Cero',seller:'Proyeccionista Lucas',i:'Funciones de cine (+energía/ánimo) y turnos de taquilla.',x:-12,z:-56.3,w:3.4,d:.9,h:1.05,c:'#5b21b6',sol:1,o:()=>[
           [`🎬 Ver función de cine $${p(14)} (+32 energía, +10 salud)`,()=>{const c=p(14);if(S.m<c)return `Necesitas $${c}.`;S.m-=c;S.e=Math.min(100,S.e+32);S.hp=Math.min(100,S.hp+10);adv(110);return 'Disfrutas una película caribeña en pantalla grande con aire frío (+32 energía, +10 salud).'}],
+          ['🎬 Entrar a la Sala de Proyección',()=>{enterFloor('cine_sala');return ''}],
           ['🎟️ Turno Taquilla / Proyección 4h (+$56)',()=>EXP_LIFE.shiftWork('Cine-Teatro Cero',56,15,240,'hosp','m',3)]
-        ]}
+        ]},
+        {k:'door',n:'🎬 Sala de Proyección',i:'Acceso a la platea con butacas y pantalla panorámica.',x:-8.45,z:-56.0,w:.45,d:1.3,h:2.1,c:'#7c3aed',sol:0,o:()=>[['🎬 Entrar a la Sala de Cine',()=>{enterFloor('cine_sala');return ''}]]}
       ]}
     });
 
@@ -1104,7 +1117,7 @@ var EXP_LIFE={
       {n:'Jefa Mirella',district:'parque_ind_sur',bldId:'fabrica_sur',x:64,z:67.7,c:'#b45309',clerk:1,h0:6,h1:20,say:'Turno puntual y casco puesto en la planta CeroTex.'},
       {n:'Maestro Tito',district:'parque_ind_sur',bldId:'taller_sur',x:62.5,z:91.8,c:'#334155',clerk:1,h0:6.5,h1:21,say:'Aquí reparamos desde motoconchos hasta camiones pesados.'},
       {n:'Doña Nidia',district:'parque_ind_sur',bldId:'comedor_sur',x:48,z:68.0,c:'#dc2626',clerk:1,h0:5.5,h1:19.5,say:'Plato obrero caliente a ocho pesos, sin lujos pero sabroso.'},
-      {n:'Obrero Samuel',district:'parque_ind_sur',x:56,z:76,pts:[[56,76],[70,76]],sp:1.4,int:80,c:'#64748b',say:'El generador de CeroTex vibra raro desde ayer; ojo con eso.'},
+      {n:'Obrero Samuel',district:'parque_ind_sur',x:58.6,z:76,pts:[[58.6,76],[70,76]],sp:1.4,int:80,c:'#64748b',say:'El generador de CeroTex vibra raro desde ayer; ojo con eso.'},
       {n:'Chofer de Grúa Lalo',district:'parque_ind_sur',x:58,z:99,pts:[[58,99],[70,99]],sp:1.3,int:85,c:'#eab308',say:'Si te quedas botado en la periférica, te jalamos al taller.'},
       // --- Fase 2 & 7: NPCs adicionales (dueños nuevos, familias, niños, perros, bañistas, AMET, veterinario, recicladores) ---
       {n:'Doña Carmen Rural',district:'valle_verde',bldId:'mercado_valle',x:-50,z:-68.0,c:'#65a30d',clerk:1,h0:6,h1:19,say:'Comercio justo directo del campo a la mesa.'},
@@ -1130,10 +1143,10 @@ var EXP_LIFE={
       // Vida vecinal adicional en los 6 distritos de expansión
       {n:'Vecino Ernesto (Lomas)',district:'lomas_oeste',x:-76,z:14,pts:[[-76,14],[-64,14],[-64,4]],sp:1.3,int:75,c:'#0284c7',say:'Voy pasando por Lomas Express antes de que cierre.'},
       {n:'Estudiante Camila (Lomas)',district:'lomas_oeste',x:-102,z:4,pts:[[-102,4],[-94,4],[-94,-6]],sp:1.5,int:70,c:'#f43f5e',say:'El Wi-Fi de Mirador Oeste me salva las tareas.'},
-      {n:'Recolector Nando (Valle)',district:'valle_verde',x:-68,z:-78,pts:[[-68,-78],[-54,-78]],sp:1.3,int:80,c:'#ca8a04',say:'Esta semana sale cosecha fuerte de café hacia Barrio Sur.'},
+      {n:'Recolector Nando (Valle)',district:'valle_verde',x:-68,z:-80.5,pts:[[-68,-80.5],[-54,-80.5]],sp:1.3,int:80,c:'#ca8a04',say:'Esta semana sale cosecha fuerte de café hacia Barrio Sur.'},
       {n:'Senderista Elena (Valle)',district:'valle_verde',x:-52,z:-86,pts:[[-52,-86],[-44,-86],[-44,-70]],sp:1.4,int:75,c:'#059669',say:'Qué aire tan limpio se respira cerca de la reserva.'},
-      {n:'Operador Félix (Norte)',district:'centro_norte',x:2,z:-138,pts:[[2,-138],[16,-138]],sp:1.4,int:75,c:'#0ea5e9',say:'Si hay retraso en el Puerto, aquí en Norte se siente de una vez.'},
-      {n:'Viajera Yessica (Norte)',district:'centro_norte',x:-16,z:-150,pts:[[-16,-150],[-6,-150]],sp:1.3,int:70,c:'#a855f7',say:'Esperando la guagua rumbo a Distrito Central.'},
+      {n:'Operador Félix (Norte)',district:'centro_norte',x:4.5,z:-138,pts:[[4.5,-138],[16,-138]],sp:1.4,int:75,c:'#0ea5e9',say:'Si hay retraso en el Puerto, aquí en Norte se siente de una vez.'},
+      {n:'Viajera Yessica (Norte)',district:'centro_norte',x:-16,z:-147.8,pts:[[-16,-147.8],[-6,-147.8]],sp:1.3,int:70,c:'#a855f7',say:'Esperando la guagua rumbo a Distrito Central.'},
       {n:'Turista Gael (Bahía)',district:'bahia_norte',x:58,z:-140,pts:[[58,-140],[72,-140]],sp:1.2,int:80,c:'#f97316',say:'Bahía Esmeralda es más tranquila que Costa Dorada.'},
       {n:'Pescador Samuel (Bahía)',district:'bahia_norte',x:72,z:-160,pts:[[72,-160],[84,-160]],sp:1.3,int:80,c:'#0369a1',say:'Traigo pargo fresco directo para el Chiringuito.'},
       {n:'Vecina Yolanda (Ensanche)',district:'ensanche_sur',x:-4,z:68,pts:[[-4,68],[16,68]],sp:1.2,int:75,c:'#ec4899',say:'El Ensanche está lleno de familias jóvenes trabajando duro.'},
@@ -1225,7 +1238,11 @@ var EXP_LIFE={
       FLOORS.lomas_home={
         id:'lomas_home',n:'🏡 Residencial Colina Verde · 2.º Piso (Lomas del Oeste)',w:16,d:10,h:3.5,wc:'#fef3c7',sp:[0,2.2],win:'#93c5fd',
         zones:[{x:-8,z:-5,w:5.8,d:6.6,c:'#c28b5b',lb:'Dormitorio'},{x:-2.2,z:-5,w:4.4,d:6.6,c:'#bae6fd',lb:'Baño Privado'},{x:2.2,z:-5,w:5.8,d:6.6,c:'#fde68a',lb:'Cocina y Oficina'},{x:-8,z:1.6,w:16,d:3.4,c:'#d6a77a',lb:'Balcón Lomas'}],
-        walls:[[-2.35,-5,-2.05,1.5,2.8,'#e5cfa8'],[2.05,-5,2.35,1.5,2.8,'#e5cfa8']],
+        walls:[
+          [-2.35,-5,-2.05,1.7,2.8,'#e5cfa8'],[2.05,-5,2.35,1.7,2.8,'#e5cfa8'],
+          [-8,1.45,-5.8,1.7,2.8,'#e5cfa8'],[-4.4,1.45,-2.05,1.7,2.8,'#e5cfa8'],
+          [-2.05,1.45,-0.7,1.7,2.8,'#e5cfa8'],[0.7,1.45,2.35,1.7,2.8,'#e5cfa8']
+        ],
         st:[
           {k:'bed',n:'Dormitorio Colina Verde',i:'Descansa con brisa de las colinas.',x:-5.5,z:-2.7,w:2.3,d:1.5,h:.68,c:'#2563eb',sol:1,o:()=>[['🛌 Dormir en Colina Verde',()=>EXP_LIFE.restSuburban('lomas','Residencial Colina Verde',95,25)]]},
           {k:'shower',n:'Baño Privado Lomas',i:'Ducha con agua fresca.',x:0,z:-3.4,w:1.8,d:1.3,h:2.2,c:'#0ea5e9',sol:1,o:()=>[['🚿 Ducharte (+90 higiene)',()=>{S.y=Math.min(100,S.y+90);adv(15);return 'Te refrescas en tu baño de Colina Verde (+90 higiene).'}]]},
@@ -1234,7 +1251,7 @@ var EXP_LIFE={
           {k:'fridge',n:'Nevera y Congelador Lomas',i:'Conserva alimentos refrigerados y congelados.',x:4.6,z:-3.7,w:.95,d:.8,h:1.65,c:'#dbeafe',sol:1,o:()=>[['🧊 Nevera y Congelador',()=>{fridgeDlg('lomas_home');return ''}]]},
           {k:'shelf',n:'Despensa Colina Verde',i:'Almacenamiento seco de víveres (sin electricidad).',x:3.3,z:-1.8,w:.95,d:.75,h:1.45,c:'#b45309',sol:1,o:()=>[['🥫 Abrir Despensa / Alacena',()=>{pantryDlg('lomas_home');return ''}]]},
           {k:'desk',n:'Oficina PC Colina Verde',i:'Trabajo remoto y cursos online desde Lomas del Oeste.',x:6.2,z:-1.6,w:2.0,d:.9,h:.95,c:'#1e3a8a',sol:1,o:()=>[['💻 Trabajo remoto freelance (pago a banco)',()=>remoteWork('casa_barrio')],['🎓 Estudiar cursos online',()=>{eduDlg(true);return ''}],['🔋 Cargar CERO-TEL (gratis)',()=>chargePhone(0,'lomas_home')]]},
-          {k:'stairs',down:1,n:'Bajar a Recepción Colina Verde',i:'Regresa a la planta baja en Lomas del Oeste.',x:0,z:3.7,w:1.5,d:1.1,h:1.9,c:'#92400e',sol:1,o:()=>{const po=typeof PHYS!=='undefined'?PHYS.pendingDoorOrder('lomas_home'):null;return [...(po?[[`🛵 Recibir delivery en puerta (${po.bizName})`,()=>PHYS.collectFoodOrder(po.id).msg]]:[]),['Bajar a Lomas del Oeste',()=>{exitFloor();return ''}]]}}
+          {k:'door',down:1,n:'🚪 Puerta · Bajar a Recepción Colina Verde',i:'Regresa a la planta baja en Lomas del Oeste.',x:0,z:4.65,w:1.4,d:.5,h:2.1,c:'#92400e',sol:0,o:()=>{const po=typeof PHYS!=='undefined'?PHYS.pendingDoorOrder('lomas_home'):null;return [...(po?[[`🛵 Recibir delivery en puerta (${po.bizName})`,()=>PHYS.collectFoodOrder(po.id).msg]]:[]),['Bajar a Lomas del Oeste',()=>{exitFloor();return ''}]]}}
         ],
         npcs:[]
       };
@@ -1243,7 +1260,12 @@ var EXP_LIFE={
       FLOORS.ensanche_apto={
         id:'ensanche_apto',n:'🏢 Condominio Brisas del Sur · 2.º Piso (Ensanche Sur)',w:16,d:10,h:3.5,wc:'#eef2ff',sp:[0,2.2],win:'#93c5fd',
         zones:[{x:-8,z:-5,w:5.6,d:6.6,c:'#c7d2fe',lb:'Tu Apto 201'},{x:-2.4,z:-5,w:4.4,d:6.6,c:'#bae6fd',lb:'Baño'},{x:2.0,z:-5,w:6.0,d:6.6,c:'#e2e8f0',lb:'Apto 202 (Vecinos)'},{x:-8,z:1.6,w:16,d:3.4,c:'#cbd5e1',lb:'Pasillo Común'}],
-        walls:[[-2.55,-5,-2.25,1.5,2.8,'#94a3b8'],[1.85,-5,2.15,1.5,2.8,'#94a3b8']],
+        walls:[
+          [-2.55,-5,-2.25,1.7,2.8,'#94a3b8'],[1.85,-5,2.15,1.7,2.8,'#94a3b8'],
+          [-8,1.45,-5.9,1.7,2.8,'#94a3b8'],[-4.5,1.45,-2.25,1.7,2.8,'#94a3b8'],
+          [-2.25,1.45,-0.9,1.7,2.8,'#94a3b8'],[0.5,1.45,2.15,1.7,2.8,'#94a3b8'],
+          [2.15,1.45,4.3,1.7,2.8,'#94a3b8'],[5.7,1.45,8,1.7,2.8,'#94a3b8']
+        ],
         st:[
           {k:'bed',n:'Tu Cama Apto 201',i:'Apartamento accesible en Ensanche Sur.',x:-5.6,z:-2.7,w:2.2,d:1.5,h:.68,c:'#4f46e5',sol:1,o:()=>[['🛌 Dormir en Brisas del Sur',()=>EXP_LIFE.restSuburban('ensanche','Condominio Brisas del Sur',90,22)]]},
           {k:'wardrobe',n:'Armario Apto 201',i:'Guarda y cambia tu ropa.',x:-3.4,z:-3.9,w:1.05,d:.8,h:1.85,c:'#4338ca',sol:1,o:()=>[['👕 Armario de Ropa',()=>{closetDlg();return ''}]]},
@@ -1253,7 +1275,7 @@ var EXP_LIFE={
           {k:'desk',n:'Escritorio Remoto Apto 201',i:'Estudia cursos o trabaja remoto desde Ensanche Sur.',x:-6.6,z:-.2,w:1.5,d:.9,h:.9,c:'#1e3a8a',sol:1,o:()=>[['💻 Trabajo remoto freelance',()=>remoteWork('casa_barrio')],['🎓 Estudiar cursos online',()=>{eduDlg(true);return ''}],['🔋 Cargar CERO-TEL (gratis)',()=>chargePhone(0,'ensanche_apto')]]},
           {k:'shower',n:'Baño Brisas del Sur',i:'Ducha limpia del edificio.',x:-.2,z:-3.5,w:1.8,d:1.3,h:2.2,c:'#0ea5e9',sol:1,o:()=>[['🚿 Ducharte (+88 higiene)',()=>{S.y=Math.min(100,S.y+88);adv(15);return 'Te duchas en Brisas del Sur (+88 higiene).'}]]},
           {k:'bed',n:'Cama Vecino Apto 202',x:5.6,z:-2.7,w:2.2,d:1.5,h:.65,c:'#0d9488',sol:1},
-          {k:'stairs',down:1,n:'Bajar al 1.er Piso',i:'Regresa a la recepción de Brisas del Sur.',x:0,z:3.7,w:1.5,d:1.1,h:1.9,c:'#4338ca',sol:1,o:()=>{const po=typeof PHYS!=='undefined'?PHYS.pendingDoorOrder('ensanche_apto'):null;return [...(po?[[`🛵 Recibir delivery en puerta (${po.bizName})`,()=>PHYS.collectFoodOrder(po.id).msg]]:[]),['Bajar a Ensanche Sur',()=>{exitFloor();return ''}]]}}
+          {k:'door',down:1,n:'🚪 Puerta · Bajar al 1.er Piso',i:'Regresa a la recepción de Brisas del Sur.',x:0,z:4.65,w:1.4,d:.5,h:2.1,c:'#4338ca',sol:0,o:()=>{const po=typeof PHYS!=='undefined'?PHYS.pendingDoorOrder('ensanche_apto'):null;return [...(po?[[`🛵 Recibir delivery en puerta (${po.bizName})`,()=>PHYS.collectFoodOrder(po.id).msg]]:[]),['Bajar a Ensanche Sur',()=>{exitFloor();return ''}]]}}
         ],
         npcs:[
           {n:'Vecino Andrés (202)',k:372,c:'#0d9488',x:4.4,z:-.4,fx:-1,d:'Andrés toma café antes de salir hacia Complejo Industrial Sur.',o:()=>[['Conversar con Andrés',()=>{addR('Vecino Andrés (202)',3);return 'Andrés sonríe: «Vivir en Ensanche Sur cuesta la mitad que el centro y en guagua llegas rápido a cualquier distrito.»'}]]},

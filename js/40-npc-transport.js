@@ -106,6 +106,8 @@ const NPC_TRANSPORT={
         vehicle.company='';
         vehicle.companyId='';
       }
+      vehicle.trafficRole=vehicle.purpose==='ambient_traffic'?'ambient':'resident';
+      if(vehicle.purpose!=='ambient_traffic')vehicle.persistent=true;
     });
 
     NPC_TRANSPORT_ASSIGNMENTS.filter(a=>a.union).forEach(assignment=>{
@@ -115,6 +117,8 @@ const NPC_TRANSPORT={
       vehicle.driverWork=assignment.role;
       vehicle.routeId=assignment.union;
       vehicle.company=assignment.employer;
+      vehicle.persistent=true;
+      vehicle.trafficRole='resident';
       if(assignment.vehicleId)vehicle.vehicleId=assignment.vehicleId;
     });
 
@@ -126,6 +130,52 @@ const NPC_TRANSPORT={
         vehicle.company=assignment.employer;
         vehicle.companyId=assignment.employerId;
         vehicle.vehicleId=assignment.vehicleId;
+        vehicle.persistent=true;
+        vehicle.trafficRole='resident';
+      }
+    });
+
+    // Vincular patrulla persistente si existe en tráfico
+    const patrolUnit=S.vehWorld&&S.vehWorld.units&&S.vehWorld.units.npc_v_patrulla;
+    const patrolTraffic=TR.find(v=>v.cop&&!v.vehicleId);
+    if(patrolUnit&&patrolTraffic){
+      patrolTraffic.vehicleId=patrolUnit.id;
+      patrolTraffic.driverNpc=patrolUnit.driverNpc||'Sargento Ortiz';
+      patrolTraffic.purpose='public_service';
+      patrolTraffic.persistent=true;
+      patrolTraffic.trafficRole='resident';
+    }
+
+    // Asegurar representación física persistente en TR para vehículos personales de NPCs
+    const personalUnits=Object.values(S.vehWorld&&S.vehWorld.units||{})
+      .filter(u=>u&&u.purpose==='personal'&&u.owner!=='Jugador'&&u.driverNpc);
+    personalUnits.forEach((unit,idx)=>{
+      let vehicle=TR.find(v=>v.vehicleId===unit.id);
+      if(!vehicle){
+        const ux=Number.isFinite(unit.pos&&unit.pos.x)?unit.pos.x:0;
+        const uz=Number.isFinite(unit.pos&&unit.pos.z)?unit.pos.z:0;
+        const isMoto=unit.model==='moto';
+        const isTruck=unit.model==='pickup'||unit.model==='camion_carga';
+        const t=isMoto?'moto':'car';
+        vehicle={
+          ax:'x',dir:1,t,c:unit.color||'#3a86ff',
+          laneC:Math.abs(uz)<20?0:-76,off:uz,pos:ux,x:ux,z:uz,
+          mn:-136,mx:102,v:0,sp:unit.model==='deportivo'?9.2:7.2,
+          len:isMoto?2.1:isTruck?4.4:3.8,wd:isMoto?.65:1.75,
+          hold:0,wait:0,st:'parked',parkEnd:Infinity,
+          k:800+idx,n:unit.n,plate:unit.plate,
+          vehicleId:unit.id,driverNpc:unit.driverNpc,owner:unit.owner,
+          purpose:'personal',persistent:true,trafficRole:'resident',
+          driverStyle:unit.driverStyle||'prudente'
+        };
+        TR.push(vehicle);
+      }else{
+        vehicle.driverNpc=unit.driverNpc;
+        vehicle.owner=unit.owner;
+        vehicle.purpose='personal';
+        vehicle.persistent=true;
+        vehicle.trafficRole='resident';
+        vehicle.driverStyle=unit.driverStyle||vehicle.driverStyle||'prudente';
       }
     });
   },

@@ -79,16 +79,17 @@ function validateModelData(data) {
     for (const [kind, shapes] of [['parts', model.parts], ['colliders', model.colliders]]) {
       for (const shape of shapes) {
         if (!isRecord(shape) || !hasOnlyKeys(shape, kind === 'parts'
-          ? ['id', 'name', 'position', 'size', 'faces', 'layer', 'shape', 'slope', 'segments', 'tiltX', 'groundFloor']
+          ? ['id', 'name', 'position', 'size', 'faces', 'layer', 'shape', 'slope', 'segments', 'topRadius', 'tiltX', 'groundFloor']
           : ['id', 'name', 'position', 'size'])
           || (shape.groundFloor !== undefined && typeof shape.groundFloor !== 'boolean')
           || typeof shape.id !== 'string' || !/^[a-z0-9_-]{1,64}$/i.test(shape.id)
           || typeof shape.name !== 'string' || shape.name.length > 60
           || !validVector(shape.position, false) || !validVector(shape.size, true)
           || (kind === 'parts' && shape.layer !== undefined && (!Number.isInteger(shape.layer) || shape.layer < 0 || shape.layer > 10))
-          || (kind === 'parts' && shape.shape !== undefined && !['wedge', 'cylinder'].includes(shape.shape))
+          || (kind === 'parts' && shape.shape !== undefined && !['wedge', 'cylinder', 'cone'].includes(shape.shape))
           || (kind === 'parts' && shape.slope !== undefined && (!Number.isFinite(shape.slope) || shape.slope < 0 || shape.slope > 1))
           || (kind === 'parts' && shape.segments !== undefined && (!Number.isInteger(shape.segments) || shape.segments < 6 || shape.segments > 16))
+          || (kind === 'parts' && shape.topRadius !== undefined && (!Number.isFinite(shape.topRadius) || shape.topRadius <= 0 || shape.topRadius > .5))
           || (kind === 'parts' && shape.tiltX !== undefined && (!Number.isFinite(shape.tiltX) || Math.abs(shape.tiltX) > Math.PI))) {
           return `Pieza o colisionador inválido en ${key}.`;
         }

@@ -101,7 +101,7 @@ function getSharedFloorPack(){
   if(!_cachedFloorPack){
     const perf=typeof window!=='undefined'&&typeof window.getPerfProfile==='function'
       ?window.getPerfProfile():{low:false,ultraLow:false};
-    _cachedFloorPack=createInteriorFloorTexturePack((perf.low||perf.ultraLow)?256:512,8);
+    _cachedFloorPack=createInteriorFloorTexturePack(perf.mobile3D?.materialPackSize??((perf.low||perf.ultraLow)?256:512),perf.mobile3D?.anisotropy??8);
   }
   return _cachedFloorPack;
 }

@@ -211,3 +211,91 @@ test('production mobility tick shares navStep route queue and reaches its physic
   assert.equal(mobility.routeStats.completed,1);
   assert.ok(Math.hypot(npc.px-4,npc.pz)<.5,'the actor physically reaches the goal');
 });
+
+test('pedestrian near road corner approaches crosswalk along sidewalk instead of freezing or backtracking',()=>{
+  const source=fs.readFileSync(path.join(root,'js/73-npc-spatial-mobility.js'),'utf8');
+  const road={id:'road_ew',x0:-20,x1:20,z0:-2,z1:2};
+  const cross={id:'cross_0',geometry:{x0:-1,x1:1,z0:-2,z1:2}};
+  const route={ok:true,path:[{x:-6,z:-3},{x:0,z:0},{x:0,z:4}],roadIds:['road_ew']};
+  const WSD={
+    topology:{_roadSignature:'roads-v1',_revision:1,crosswalks:{cross_0:cross}},
+    roadAt(x,z){return x>=road.x0&&x<=road.x1&&z>=road.z0&&z<=road.z1?road:null},
+    nearestCrosswalk(x,z,radius){
+      const d=Math.hypot(x,z);
+      return d<=radius?cross:null;
+    },
+    findRoute(){return route},
+    districtForPoint(){return'barrio'},
+    subscribeSpatialMutation(){}
+  };
+  // Positioned at (-2.5, -2.5) between path[0]=(-6,-3) and path[1]=(0,0), near road edge z=-2
+  const npc={n:'Papo',px:-2.5,pz:-2.5,L:{m:50,hp:100,gl:{x:0,z:4,act:'walk'}}};
+  const context={
+    console,WSD,S:{d:1,spatial:{mutations:{version:0},addresses:{}},vehWorld:{units:{}}},
+    NP:[npc],AM:[],pl:{x:0,z:0},pp:actor=>[actor.px,actor.pz],RAIN:0,performance,
+    window:{ISLA_PERFORMANCE:{diagnosticMode:'off',record(){},measure:(_name,fn)=>fn()}},
+    navStep(actor,gx,gz,speed,dt){
+      const dx=gx-actor.px,dz=gz-actor.pz,distance=Math.hypot(dx,dz),step=speed*dt;
+      if(distance<=step){actor.px=gx;actor.pz=gz}
+      else if(distance>0){actor.px+=dx/distance*step;actor.pz+=dz/distance*step}
+      return{x:actor.px,z:actor.pz};
+    }
+  };
+  vm.createContext(context);
+  vm.runInContext(source,context);
+  const mobility=context.NPC_SPATIAL_MOBILITY;
+
+  let illegalRoadSteps=0;
+  for(let i=0;i<60&&Math.hypot(npc.px-0,npc.pz-4)>.6;i++){
+    context.navStep(npc,0,4,1.5,.2);
+    if(WSD.roadAt(npc.px,npc.pz)&&!mobility.isInCrosswalk(npc.px,npc.pz))illegalRoadSteps++;
+  }
+  assert.equal(illegalRoadSteps,0,'pedestrian never enters road outside crosswalk');
+  assert.ok(Math.hypot(npc.px-0,npc.pz-4)<.8,`pedestrian reaches destination across road (ended at ${npc.px.toFixed(2)},${npc.pz.toFixed(2)})`);
+});
+
+test('pedestrian in crosswalk recenters along crosswalk centerline and shortcuts directly to nearby clear goal',()=>{
+  const source=fs.readFileSync(path.join(root,'js/73-npc-spatial-mobility.js'),'utf8');
+  const road={id:'road_ns',x0:72,x1:80,z0:-40,z1:40};
+  const cross={id:'cross_ns',geometry:{x0:72,x1:80,z0:3.8,z1:5.4}};
+  const route={ok:true,path:[{x:80.6,z:4.6},{x:71.4,z:4.6}],roadIds:['road_ns']};
+  const WSD={
+    topology:{_roadSignature:'roads-v1',_revision:1,crosswalks:{cross_ns:cross}},
+    roadAt(x,z){return x>=road.x0&&x<=road.x1&&z>=road.z0&&z<=road.z1?road:null},
+    nearestCrosswalk(x,z,radius){return Math.hypot(x-76,z-4.6)<=radius?cross:null},
+    findRoute(){return route},
+    districtForPoint(){return'costa'},
+    subscribeSpatialMutation(){}
+  };
+  // Pedestrian slightly near south edge of crosswalk (76.8, 3.55) crossing west to (71.4, 4.6)
+  const npc={n:'Papo',px:76.8,pz:3.55,L:{m:50,hp:100,gl:{x:70,z:4.6,act:'back'}}};
+  const context={
+    console,WSD,S:{d:1,spatial:{mutations:{version:0},addresses:{}},vehWorld:{units:{}}},
+    NP:[npc],AM:[],pl:{x:0,z:0},pp:actor=>[actor.px,actor.pz],RAIN:0,performance,
+    window:{ISLA_PERFORMANCE:{diagnosticMode:'off',record(){},measure:(_name,fn)=>fn()}},
+    navStep(actor,gx,gz,speed,dt){
+      const dx=gx-actor.px,dz=gz-actor.pz,distance=Math.hypot(dx,dz),step=speed*dt;
+      if(distance<=step){actor.px=gx;actor.pz=gz}
+      else if(distance>0){actor.px+=dx/distance*step;actor.pz+=dz/distance*step}
+      return{x:actor.px,z:actor.pz};
+    }
+  };
+  vm.createContext(context);
+  vm.runInContext(source,context);
+  const mobility=context.NPC_SPATIAL_MOBILITY;
+
+  for(let i=0;i<40&&Math.hypot(npc.px-70,npc.pz-4.6)>.6;i++){
+    context.navStep(npc,70,4.6,1.8,.2);
+  }
+  assert.ok(npc.px<72,`pedestrian crossed west out of crosswalk instead of bouncing east (ended at ${npc.px.toFixed(2)},${npc.pz.toFixed(2)})`);
+  assert.ok(Math.hypot(npc.px-70,npc.pz-4.6)<.8,'pedestrian reached destination');
+
+  // Nearby goal shortcut: NPC at (-4, -16.4) with goal (-6.3, -16) and far waypoint (-4.6, -23)
+  const pancho={n:'Pancho',px:-4,pz:-16.4,L:{m:50,hp:100,gl:{x:-6.3,z:-16,act:'back'}}};
+  const st=mobility.ensureNpc(pancho);
+  st.route={ok:true,path:[{x:-4.6,z:-23},{x:-4.6,z:-18}],roadIds:[]};
+  st.waypointIndex=0;
+  const way=mobility.waypoint(pancho,-6.3,-16);
+  assert.equal(way.x,-6.3);
+  assert.equal(way.z,-16);
+});

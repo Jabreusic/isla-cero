@@ -47,10 +47,10 @@ const WSD={
 
   // Red vial principal (calzadas asfaltadas protegidas — edificios pueden alinearse al borde de acera pero nunca invadir la calle)
   ROADS:[
-    {id:'road_ns_west',name:'Avenida Oeste (N-S)',type:'avenida',lanes:4,speedLimit:70,direction:'bidireccional',condition:90,surface:'asfalto',x0:-3.6,x1:3.6,z0:-196,z1:124},
-    {id:'road_ns_east',name:'Avenida Este (N-S)',type:'avenida',lanes:4,speedLimit:70,direction:'bidireccional',condition:90,surface:'asfalto',x0:72.4,x1:79.6,z0:-196,z1:124},
-    {id:'road_ew_south',name:'Avenida Sur (E-O)',type:'avenida',lanes:4,speedLimit:70,direction:'bidireccional',condition:90,surface:'asfalto',x0:-136,x1:104,z0:-3.6,z1:3.6},
-    {id:'road_ew_north',name:'Avenida Norte (E-O)',type:'avenida',lanes:4,speedLimit:70,direction:'bidireccional',condition:90,surface:'asfalto',x0:-136,x1:89,z0:-79.6,z1:-72.4}
+    {id:'road_ns_west',name:'Avenida Oeste (N-S)',type:'avenida',lanes:2,speedLimit:70,direction:'bidireccional',condition:90,surface:'asfalto',x0:-3.6,x1:3.6,z0:-196,z1:124},
+    {id:'road_ns_east',name:'Avenida Este (N-S)',type:'avenida',lanes:2,speedLimit:70,direction:'bidireccional',condition:90,surface:'asfalto',x0:72.4,x1:79.6,z0:-196,z1:124},
+    {id:'road_ew_south',name:'Avenida Sur (E-O)',type:'avenida',lanes:2,speedLimit:70,direction:'bidireccional',condition:90,surface:'asfalto',x0:-136,x1:104,z0:-3.6,z1:3.6},
+    {id:'road_ew_north',name:'Avenida Norte (E-O)',type:'avenida',lanes:2,speedLimit:70,direction:'bidireccional',condition:90,surface:'asfalto',x0:-136,x1:89,z0:-79.6,z1:-72.4}
   ],
 
   ROAD_TYPES:{
@@ -291,21 +291,85 @@ const WSD={
     return roads.map(road=>this.normalizeRoad(road));
   },
 
+  roadLanes(road){
+    if(!road)return[];
+    const lanes=Math.max(0,Number(road.lanes)||0);
+    if(!lanes)return[];
+    const axis=road.axis||((road.x1-road.x0)>=(road.z1-road.z0)?'x':'z');
+    const effW=Number(road.effectiveWidth)||Number(road.width)||(axis==='x'?(road.z1-road.z0):(road.x1-road.x0));
+    const laneW=+(effW/lanes).toFixed(2);
+    const center=axis==='x'?(road.z0+road.z1)/2:(road.x0+road.x1)/2;
+    const halfW=effW/2;
+    const out=[];
+    for(let i=0;i<lanes;i++){
+      const offset=+(-halfW+(i+.5)*laneW).toFixed(2);
+      const lo=+(center-halfW+i*laneW).toFixed(2);
+      const hi=+(center-halfW+(i+1)*laneW).toFixed(2);
+      let dir=road.oneWayDir||1;
+      if(lanes>1&&road.direction!=='unidireccional'){
+        dir=axis==='x'?(offset>=0?1:-1):(offset<0?1:-1);
+      }
+      out.push({
+        id:`${road.id}_lane_${i}`,
+        roadId:road.id,
+        index:i,
+        axis,
+        dir,
+        centerOffset:offset,
+        width:laneW,
+        bounds:axis==='x'?{x0:road.x0,x1:road.x1,z0:lo,z1:hi}:{x0:lo,x1:hi,z0:road.z0,z1:road.z1}
+      });
+    }
+    return out;
+  },
+
+  alleys(){
+    const list=typeof ALY!=='undefined'&&Array.isArray(ALY)?ALY:[];
+    return list.map((a,i)=>{
+      const x0=Math.min(a[0],a[2]),x1=Math.max(a[0],a[2]);
+      const z0=Math.min(a[1],a[3]),z1=Math.max(a[1],a[3]);
+      const dx=+(x1-x0).toFixed(2),dz=+(z1-z0).toFixed(2);
+      const axis=dx>=dz?'x':'z';
+      return{
+        id:`alley_${i+1}`,
+        name:`Callejón Peatonal ${i+1}`,
+        kind:'alley',
+        surfaceType:this.SURFACE_TYPES.sidewalk,
+        axis,
+        width:axis==='x'?dz:dx,
+        x0,x1,z0,z1
+      };
+    });
+  },
+
   normalizeRoad(road){
     if(!road)return null;
     const type=this.ROAD_TYPES[road.type]||this.ROAD_TYPES.avenida;
-    return Object.assign({},type,road,{
+    const hasBounds=Number.isFinite(road.x0)&&Number.isFinite(road.x1)&&Number.isFinite(road.z0)&&Number.isFinite(road.z1);
+    const dx=hasBounds?Math.abs(road.x1-road.x0):0;
+    const dz=hasBounds?Math.abs(road.z1-road.z0):0;
+    const axis=hasBounds?(dx>=dz?'x':'z'):(road.axis||'x');
+    const effectiveWidth=hasBounds&&dx>0&&dz>0?+(axis==='x'?dz:dx).toFixed(2):(Number(road.width)||type.width);
+    const lanes=Number.isFinite(road.lanes)?road.lanes:type.lanes;
+    const laneWidth=lanes>0?+(effectiveWidth/lanes).toFixed(2):effectiveWidth;
+    const direction=road.direction||(lanes===1?'unidireccional':'bidireccional');
+    const normalized=Object.assign({},type,road,{
       kind:'road',
       surfaceType:this.SURFACE_TYPES.road,
       name:road.name||type.name,
       type:road.type||type.id,
-      width:road.width||type.width,
-      lanes:Number.isFinite(road.lanes)?road.lanes:type.lanes,
+      axis,
+      width:effectiveWidth,
+      effectiveWidth,
+      lanes,
+      laneWidth,
       speedLimit:Number.isFinite(road.speedLimit)?road.speedLimit:type.speedLimit,
-      direction:road.direction||'bidireccional',
+      direction,
       surface:road.surface||type.surface,
-      sidewalkWidth:road.sidewalkWidth||type.sidewalkWidth
+      sidewalkWidth:Number.isFinite(road.sidewalkWidth)?road.sidewalkWidth:type.sidewalkWidth
     });
+    normalized.laneSpecs=hasBounds?this.roadLanes(normalized):[];
+    return normalized;
   },
 
   roadAt(x,z){
@@ -415,7 +479,7 @@ const WSD={
       return sp.topology;
     }
     const revision=(Number(sp.topology._revision)||0)+1;
-    const nodes={},edges={},crosswalks={},parking=Object.assign({},sp.topology.parking||{}),entrances={};
+    const nodes={},edges={},crosswalks={},lanes={},alleys={},parking=Object.assign({},sp.topology.parking||{}),entrances={};
     const addNode=(x,z,kind,relations)=>{
       const id=`node_${Math.round(x*10)}_${Math.round(z*10)}`;
       if(!nodes[id])nodes[id]={id,kind,x:+x.toFixed(2),z:+z.toFixed(2),relations:relations||[]};
@@ -457,11 +521,17 @@ const WSD={
     });
     for(const line of streets){
       const road=line.box,roadId=road.id;
+      const laneSpecs=Array.isArray(road.laneSpecs)&&road.laneSpecs.length?road.laneSpecs:this.roadLanes(road);
+      for(const ln of laneSpecs)lanes[ln.id]=ln;
       for(const t of [line.lo,line.hi])line.insert(t,'road_endpoint',[roadId]);
       const list=line.ordered();
       for(let i=1;i<list.length;i++){
         const a=list[i-1],b=list[i];
-        addEdge(a,b,'vehicle',{roadId,roadType:road.type,lanes:road.lanes,speedLimit:road.speedLimit});
+        addEdge(a,b,'vehicle',{
+          roadId,roadType:road.type,lanes:road.lanes,direction:road.direction,speedLimit:road.speedLimit,
+          laneIds:laneSpecs.map(l=>l.id),
+          directedLanes:laneSpecs.map(l=>({id:l.id,dir:l.dir,centerOffset:l.centerOffset,width:l.width}))
+        });
         addEdge(a,b,'emergency',{roadId,restricted:false});
         addEdge(a,b,'publicTransport',{roadId,stops:[]});
       }
@@ -478,7 +548,17 @@ const WSD={
         const end=line.insert(t,'sidewalk_node',[roadId,walk.id]);
         const street=streets.find(a=>a.box.id===roadId);
         const tip=street.ordered().find(n=>line.horizontal?n.x===t:n.z===t);
-        if(tip)addEdge(end,tip,'pedestrian',{sidewalkId:walk.id,roadId,crosswalk:true});
+        if(tip){
+          const endCrossId=`cross_end_${walk.id}_${Math.round(t*10)}`;
+          const rdW=line.horizontal?(walk.road.z1-walk.road.z0):(walk.road.x1-walk.road.x0);
+          const swW=Math.max(.5,Number(walk.road.sidewalkWidth)||2);
+          crosswalks[endCrossId]={
+            id:endCrossId,kind:'crosswalk',roadIds:[roadId],
+            geometry:this.boxFromCenter(tip.x,tip.z,line.horizontal?1.6:(rdW+swW*2),line.horizontal?(rdW+swW*2):1.6,0),
+            accessible:true
+          };
+          addEdge(end,tip,'pedestrian',{sidewalkId:walk.id,roadId,crosswalk:true,crosswalkId:endCrossId});
+        }
       }
       for(const street of streets){
         if(street.horizontal===line.horizontal||street.at<=line.lo||street.at>=line.hi||
@@ -487,7 +567,7 @@ const WSD={
         const width=line.horizontal?street.box.x1-street.box.x0:street.box.z1-street.box.z0;
         const mid=line.insert(street.at,'intersection',[walk.id,street.box.id]);
         crosswalks[id]={id,kind:'crosswalk',roadIds:[roadId,street.box.id],
-          geometry:this.boxFromCenter(mid.x,mid.z,line.horizontal?width:1.2,line.horizontal?1.2:width,0),accessible:true};
+          geometry:this.boxFromCenter(mid.x,mid.z,line.horizontal?width:1.6,line.horizontal?1.6:width,0),accessible:true};
       }
     }
     for(const entity of Object.values(this.entities)){
@@ -528,14 +608,55 @@ const WSD={
       const list=line.ordered(),walk=line.box;
       for(let i=1;i<list.length;i++){
         const a=list[i-1],b=list[i];
-        const crossed=roads.find(r=>r.id!==walk.road.id&&
-          (a.x+b.x)/2>r.x0&&(a.x+b.x)/2<r.x1&&(a.z+b.z)/2>r.z0&&(a.z+b.z)/2<r.z1);
-        addEdge(a,b,'pedestrian',{sidewalkId:walk.id,roadId:crossed?.id||walk.road.id,crosswalk:!!crossed,accessible:true});
+        const mx=(a.x+b.x)/2,mz=(a.z+b.z)/2;
+        const crossed=roads.find(r=>r.id!==walk.road.id&&mx>r.x0&&mx<r.x1&&mz>r.z0&&mz<r.z1);
+        let crossId=null;
+        if(crossed){
+          crossId=`cross_${walk.id}_${crossed.id}`;
+          if(!crosswalks[crossId]){
+            const w=Math.max(1.6,Math.abs(b.x-a.x));
+            const d=Math.max(1.6,Math.abs(b.z-a.z));
+            crosswalks[crossId]={id:crossId,kind:'crosswalk',roadIds:[walk.road.id,crossed.id],
+              geometry:this.boxFromCenter(mx,mz,w,d,0),accessible:true};
+          }else{
+            const g=crosswalks[crossId].geometry;
+            g.x0=Math.min(g.x0,Math.min(a.x,b.x)-.6);
+            g.x1=Math.max(g.x1,Math.max(a.x,b.x)+.6);
+            g.z0=Math.min(g.z0,Math.min(a.z,b.z)-.6);
+            g.z1=Math.max(g.z1,Math.max(a.z,b.z)+.6);
+          }
+        }
+        addEdge(a,b,'pedestrian',{sidewalkId:walk.id,roadId:crossed?.id||walk.road.id,crosswalk:!!crossed,crosswalkId:crossId,accessible:true});
       }
+    }
+    // Integrar los callejones peatonales (ALY) como vías peatonales independientes conectadas a las aceras cercanas
+    const sidewalkNodes=Object.values(nodes).filter(n=>n.kind==='sidewalk_node'||n.kind==='intersection');
+    for(const alley of this.alleys()){
+      const horizontal=alley.axis==='x';
+      const midX=+((alley.x0+alley.x1)/2).toFixed(2);
+      const midZ=+((alley.z0+alley.z1)/2).toFixed(2);
+      const nStart=addNode(horizontal?alley.x0:midX,horizontal?midZ:alley.z0,'alley_node',[alley.id]);
+      const nMid=addNode(midX,midZ,'alley_node',[alley.id]);
+      const nEnd=addNode(horizontal?alley.x1:midX,horizontal?midZ:alley.z1,'alley_node',[alley.id]);
+      addEdge(nStart,nMid,'pedestrian',{alleyId:alley.id,alley:true,accessible:true});
+      addEdge(nMid,nEnd,'pedestrian',{alleyId:alley.id,alley:true,accessible:true});
+      const connected=[];
+      for(const endNode of [nStart,nEnd]){
+        let best=null,bestDist=Infinity;
+        for(const swNode of sidewalkNodes){
+          const d=Math.hypot(swNode.x-endNode.x,swNode.z-endNode.z);
+          if(d<bestDist){bestDist=d;best=swNode}
+        }
+        if(best&&bestDist<=28){
+          addEdge(endNode,best,'pedestrian',{alleyId:alley.id,alley:true,accessible:true});
+          connected.push(best.id);
+        }
+      }
+      alleys[alley.id]={...alley,nodeIds:[nStart.id,nMid.id,nEnd.id],connectedSidewalkNodes:connected,accessible:connected.length>0};
     }
     this._accessDirty=false;
     this._routeCache={};
-    sp.topology={nodes,edges,crosswalks,parking,entrances,_roadSignature:roadSignature,_revision:revision};
+    sp.topology={nodes,edges,crosswalks,lanes,alleys,parking,entrances,_roadSignature:roadSignature,_revision:revision};
     this.topology=sp.topology;
     this.rebuildNetworks();
     this.rebuildInfrastructure();
@@ -671,11 +792,25 @@ const WSD={
     const network=this.networks&&this.networks[mode];
     if(!network)return{done:true,route:{ok:false,mode,reason:`Red no disponible: ${mode}`,path:[],roadIds:[]}};
     const nodes=Object.values(network.nodes||{});
+    const crossesRoad=(px,pz,nx,nz)=>{
+      if(mode!=='pedestrian'||typeof this.roadAt!=='function')return false;
+      if(this.roadAt(px,pz))return false;
+      const dist=Math.hypot(nx-px,nz-pz);
+      if(dist<.5)return false;
+      const steps=Math.min(12,Math.max(2,Math.ceil(dist/1.5)));
+      for(let i=1;i<steps;i++){
+        const t=i/steps;
+        if(this.roadAt(px+(nx-px)*t,pz+(nz-pz)*t))return true;
+      }
+      return false;
+    };
     const nearest=point=>{
-      let best=null,bestDistance=Infinity;
+      let best=null,bestScore=Infinity;
       for(const node of nodes){
-        const dx=node.x-point.x,dz=node.z-point.z,distance=dx*dx+dz*dz;
-        if(distance<bestDistance){best=node;bestDistance=distance}
+        const dx=node.x-point.x,dz=node.z-point.z,distSq=dx*dx+dz*dz;
+        if(distSq>=bestScore)continue;
+        const score=distSq+(crossesRoad(point.x,point.z,node.x,node.z)?400:0);
+        if(score<bestScore){best=node;bestScore=score}
       }
       return best;
     };
@@ -690,14 +825,19 @@ const WSD={
       for(const nodeId of Object.keys(network.nodes||{}))adjacency.set(nodeId,[]);
       for(const edge of Object.values(network.edges||{})){
         if(!adjacency.has(edge.a)||!adjacency.has(edge.b))continue;
+        const na=network.nodes[edge.a],nb=network.nodes[edge.b];
+        const cost=na&&nb?Math.max(.1,Math.hypot(nb.x-na.x,nb.z-na.z)):1;
         const roadId=edge.properties&&edge.properties.roadId||edge.roadId||'';
-        adjacency.get(edge.a).push({id:edge.b,roadId});
-        adjacency.get(edge.b).push({id:edge.a,roadId});
+        adjacency.get(edge.a).push({id:edge.b,roadId,cost});
+        adjacency.get(edge.b).push({id:edge.a,roadId,cost});
       }
       graph=this._routeAdjacency[mode]={network,adjacency};
     }
+    const gScore=new Map([[start.id,0]]);
+    const fStart=Math.hypot(goal.x-start.x,goal.z-start.z);
     const search={key,mode,from:{x:from.x,z:from.z},to:{x:to.x,z:to.z},network,adjacency:graph.adjacency,
-      startId:start.id,goalId:goal.id,queue:[start.id],head:0,visited:new Set([start.id]),previous:new Map(),previousRoad:new Map()};
+      startId:start.id,goalId:goal.id,goalNode:goal,open:[{id:start.id,f:fStart}],gScore,
+      closed:new Set(),previous:new Map(),previousRoad:new Map()};
     return{done:false,search};
   },
 
@@ -715,8 +855,16 @@ const WSD={
   advanceRouteSearch(search,maxExpansions=64){
     if(!search)return{done:true,route:{ok:false,reason:'Busqueda de ruta invalida.',path:[],roadIds:[]}};
     let expanded=0;
-    while(search.head<search.queue.length&&expanded<maxExpansions){
-      const id=search.queue[search.head++];
+    const goalNode=search.goalNode;
+    while(search.open.length&&expanded<maxExpansions){
+      let bestIdx=0;
+      for(let i=1;i<search.open.length;i++){
+        if(search.open[i].f<search.open[bestIdx].f)bestIdx=i;
+      }
+      const entry=search.open.splice(bestIdx,1)[0];
+      const id=entry.id;
+      if(search.closed.has(id))continue;
+      search.closed.add(id);
       expanded++;
       if(id===search.goalId){
         const ids=[],roadIds=new Set();let current=id;
@@ -731,14 +879,21 @@ const WSD={
         this.cacheRoute(search.key,route);
         return{done:true,route:this.routeForRequest(route,search.from,search.to),expanded};
       }
+      const curG=search.gScore.get(id)??0;
       for(const edge of search.adjacency.get(id)||[]){
-        if(edge.roadId&&this.isRoadClosed(edge.roadId)||search.visited.has(edge.id))continue;
-        search.visited.add(edge.id);search.previous.set(edge.id,id);
+        if(edge.roadId&&this.isRoadClosed(edge.roadId)||search.closed.has(edge.id))continue;
+        const nextG=curG+(edge.cost||1);
+        const prevG=search.gScore.get(edge.id);
+        if(prevG!==undefined&&nextG>=prevG)continue;
+        search.gScore.set(edge.id,nextG);
+        search.previous.set(edge.id,id);
         if(edge.roadId)search.previousRoad.set(edge.id,edge.roadId);
-        search.queue.push(edge.id);
+        const nextNode=search.network.nodes[edge.id];
+        const h=nextNode&&goalNode?Math.hypot(goalNode.x-nextNode.x,goalNode.z-nextNode.z):0;
+        search.open.push({id:edge.id,f:nextG+h});
       }
     }
-    if(search.head<search.queue.length)return{done:false,expanded};
+    if(search.open.length)return{done:false,expanded};
     const route={ok:false,mode:search.mode,reason:'No existe ruta conectada',path:[],roadIds:[]};
     this.cacheRoute(search.key,route);
     return{done:true,route,expanded};
@@ -2242,10 +2397,10 @@ const WSD={
           rooms:[{id:'sala',name:'Sala/Cocina',zone:'sala_cocina',x0:-4,x1:0,z0:-3,z1:3},{id:'dorm',name:'Dormitorio',zone:'dormitorio',x0:0,x1:4,z0:-3,z1:3}],
           walls:[{x0:-0.1,z0:-3,x1:0.1,z1:0.8}],
           items:[
-            {name:'Estufa',category:'cocina',x:-2.8,z:-2.2,w:1.0,d:0.8,h:0.9,interactDist:0.7},
-            {name:'Nevera',category:'cocina',x:-1.3,z:-2.2,w:0.9,d:0.8,h:1.8,interactDist:0.8},
-            {name:'Cama',category:'dormitorio',x:2.2,z:-1.7,w:2.0,d:1.4,h:0.7,interactDist:0.7},
-            {name:'Armario',category:'dormitorio',x:3.1,z:1.2,w:1.0,d:0.7,h:1.9,interactDist:0.7,rotation:270}
+            {name:'Estufa',category:'cocina',x:-2.75,z:-2.0,w:1.0,d:1.0,h:0.9,interactDist:0.75},
+            {name:'Nevera',category:'cocina',x:-1.25,z:-2.0,w:1.0,d:1.0,h:1.8,interactDist:0.75},
+            {name:'Cama',category:'dormitorio',x:2.0,z:-1.75,w:2.0,d:1.5,h:0.7,interactDist:0.75},
+            {name:'Armario',category:'dormitorio',x:3.0,z:1.25,w:1.0,d:1.0,h:1.9,interactDist:0.75,rotation:270}
           ]
         },
         vivienda_grande:{
@@ -2258,12 +2413,12 @@ const WSD={
           ],
           walls:[{x0:-2.1,z0:-5,x1:-1.9,z1:1},{x0:2.9,z0:-5,x1:3.1,z1:1}],
           items:[
-            {name:'Estufa 4 Hornillas',category:'cocina',x:-5.6,z:-4.1,w:1.2,d:0.8,h:0.9,interactDist:0.8},
-            {name:'Nevera Doble',category:'cocina',x:-3.5,z:-4.1,w:1.0,d:0.9,h:1.9,interactDist:0.85},
-            {name:'Sofá Familiar',category:'sala',x:0.5,z:-3.8,w:2.4,d:1.0,h:0.75,interactDist:0.8},
-            {name:'Smart TV',category:'sala',x:0.5,z:-1.0,w:1.4,d:0.4,h:1.1,interactDist:0.6,rotation:180},
-            {name:'Cama King',category:'dormitorio',x:5.0,z:-3.4,w:2.2,d:1.6,h:0.7,interactDist:0.8},
-            {name:'Escritorio',category:'dormitorio',x:5.2,z:-0.5,w:1.6,d:0.8,h:0.85,interactDist:0.7,rotation:180}
+            {name:'Estufa 4 Hornillas',category:'cocina',x:-5.5,z:-4.0,w:1.5,d:1.0,h:0.9,interactDist:0.75},
+            {name:'Nevera Doble',category:'cocina',x:-3.5,z:-4.0,w:1.0,d:1.0,h:1.9,interactDist:0.75},
+            {name:'Sofá Familiar',category:'sala',x:0.5,z:-3.75,w:2.5,d:1.0,h:0.75,interactDist:0.75},
+            {name:'Smart TV',category:'sala',x:0.5,z:-1.0,w:1.5,d:0.5,h:1.1,interactDist:0.6,rotation:180},
+            {name:'Cama King',category:'dormitorio',x:5.0,z:-3.5,w:2.0,d:1.5,h:0.7,interactDist:0.75},
+            {name:'Escritorio',category:'dormitorio',x:5.0,z:-0.5,w:1.5,d:1.0,h:0.85,interactDist:0.7,rotation:180}
           ]
         },
         colmado:{
@@ -2271,10 +2426,10 @@ const WSD={
           rooms:[{id:'tienda',name:'Área de Ventas',zone:'comercio',x0:-5,x1:5,z0:-3.5,z1:3.5}],
           walls:[],
           items:[
-            {name:'Mostrador y Caja',category:'comercio',x:-2.2,z:-2.2,w:3.2,d:0.9,h:1.05,interactDist:0.8},
-            {name:'Nevera Comercial',category:'comercio',x:3.4,z:-2.3,w:1.8,d:0.9,h:2.0,interactDist:0.85},
-            {name:'Estantería Abarrotes 1',category:'comercio',x:-3.5,z:0.4,w:1.6,d:0.7,h:1.8,interactDist:0.7},
-            {name:'Estantería Abarrotes 2',category:'comercio',x:3.2,z:0.4,w:1.6,d:0.7,h:1.8,interactDist:0.7}
+            {name:'Mostrador y Caja',category:'comercio',x:-2.0,z:-2.25,w:3.0,d:1.0,h:1.05,interactDist:0.75},
+            {name:'Nevera Comercial',category:'comercio',x:3.25,z:-2.25,w:2.0,d:1.0,h:2.0,interactDist:0.75},
+            {name:'Estantería Abarrotes 1',category:'comercio',x:-3.5,z:0.5,w:1.5,d:1.0,h:1.8,interactDist:0.7},
+            {name:'Estantería Abarrotes 2',category:'comercio',x:3.5,z:0.5,w:1.5,d:1.0,h:1.8,interactDist:0.7}
           ]
         },
         taller:{
@@ -2282,10 +2437,93 @@ const WSD={
           rooms:[{id:'bahia',name:'Bahía Mecánica',zone:'taller',x0:-6,x1:6,z0:-4,z1:4}],
           walls:[],
           items:[
-            {name:'Plataforma de calibración',category:'taller',x:0,z:-1.2,w:3.2,d:2.0,h:2.4,interactDist:1.0},
-            {name:'Banco de Herramientas',category:'taller',x:-4.4,z:-2.8,w:2.2,d:0.9,h:1.0,interactDist:0.8},
-            {name:'Banco de bobinas y emisores',category:'taller',x:4.6,z:-2.9,w:1.2,d:0.9,h:1.2,interactDist:0.7},
-            {name:'Estante Repuestos',category:'taller',x:-4.6,z:0.8,w:1.4,d:0.8,h:1.9,interactDist:0.7}
+            {name:'Plataforma de calibración',category:'taller',x:0,z:-1.25,w:3.0,d:2.0,h:2.4,interactDist:1.0},
+            {name:'Banco de Herramientas',category:'taller',x:-4.25,z:-2.75,w:2.0,d:1.0,h:1.0,interactDist:0.75},
+            {name:'Banco de bobinas y emisores',category:'taller',x:4.5,z:-2.75,w:1.5,d:1.0,h:1.2,interactDist:0.7},
+            {name:'Estante Repuestos',category:'taller',x:-4.5,z:0.75,w:1.5,d:1.0,h:1.9,interactDist:0.7}
+          ]
+        },
+        barberia:{
+          w:8,d:6,h:3.4,surface:'tile',
+          rooms:[
+            {id:'corte',name:'Estaciones de Corte',zone:'barberia',x0:-4,x1:1,z0:-3,z1:3},
+            {id:'espera',name:'Espera y Lavado',zone:'espera',x0:1,x1:4,z0:-3,z1:3}
+          ],
+          walls:[],
+          items:[
+            {name:'Espejo de Barbería',category:'barberia',x:-2.25,z:-2.5,w:1.5,d:0.5,h:1.4,interactDist:0.5},
+            {name:'Sillón de Barbería',category:'barberia',x:-2.25,z:-1.0,w:1.0,d:1.0,h:1.15,interactDist:0.75},
+            {name:'Lavacabezas',category:'barberia',x:2.5,z:-2.25,w:1.0,d:1.0,h:0.9,interactDist:0.75},
+            {name:'Sillón de Espera',category:'espera',x:2.25,z:0.75,w:2.0,d:1.0,h:0.75,interactDist:0.75,rotation:180}
+          ]
+        },
+        restaurante:{
+          w:12,d:8,h:3.6,surface:'tile',
+          rooms:[
+            {id:'cocina',name:'Cocina',zone:'cocina',x0:-6,x1:-1,z0:-4,z1:0},
+            {id:'comedor',name:'Comedor',zone:'comedor',x0:-1,x1:6,z0:-4,z1:4}
+          ],
+          walls:[{x0:-1.1,z0:-4,x1:-0.9,z1:0}],
+          items:[
+            {name:'Estufa Comercial',category:'cocina',x:-4.5,z:-3.0,w:1.5,d:1.0,h:1.15,interactDist:0.75},
+            {name:'Nevera Comercial',category:'cocina',x:-2.25,z:-3.0,w:1.0,d:1.0,h:1.9,interactDist:0.75},
+            {name:'Mostrador de Servicio',category:'comedor',x:2.0,z:-3.0,w:3.0,d:1.0,h:1.05,interactDist:0.75},
+            {name:'Mesa de Comedor 1',category:'comedor',x:1.0,z:0.75,w:1.5,d:1.0,h:0.75,interactDist:0.75},
+            {name:'Mesa de Comedor 2',category:'comedor',x:4.0,z:0.75,w:1.5,d:1.0,h:0.75,interactDist:0.75}
+          ]
+        },
+        farmacia:{
+          w:10,d:7,h:3.5,surface:'tile',
+          rooms:[
+            {id:'despacho',name:'Despacho',zone:'farmacia',x0:-5,x1:2,z0:-3.5,z1:3.5},
+            {id:'almacen',name:'Almacén',zone:'almacen',x0:2,x1:5,z0:-3.5,z1:0.5}
+          ],
+          walls:[{x0:1.9,z0:-3.5,x1:2.1,z1:0.5}],
+          items:[
+            {name:'Mostrador de Despacho',category:'farmacia',x:-1.5,z:-2.25,w:3.0,d:1.0,h:1.05,interactDist:0.75},
+            {name:'Estantería de Medicamentos',category:'farmacia',x:-3.5,z:0.5,w:1.5,d:1.0,h:1.9,interactDist:0.75},
+            {name:'Nevera Farmacéutica',category:'almacen',x:3.5,z:-2.25,w:1.0,d:1.0,h:1.8,interactDist:0.75},
+            {name:'Estante de Inventario',category:'almacen',x:3.5,z:1.25,w:1.5,d:1.0,h:1.8,interactDist:0.75,rotation:180}
+          ]
+        },
+        lavanderia:{
+          w:10,d:7,h:3.5,surface:'tile',
+          rooms:[{id:'lavado',name:'Área de Lavado',zone:'lavanderia',x0:-5,x1:5,z0:-3.5,z1:3.5}],
+          walls:[],
+          items:[
+            {name:'Lavadora Industrial 1',category:'lavanderia',x:-3.25,z:-2.25,w:1.5,d:1.0,h:1.2,interactDist:0.75},
+            {name:'Lavadora Industrial 2',category:'lavanderia',x:-1.0,z:-2.25,w:1.5,d:1.0,h:1.2,interactDist:0.75},
+            {name:'Secadora Industrial',category:'lavanderia',x:2.5,z:-2.25,w:1.5,d:1.0,h:1.2,interactDist:0.75},
+            {name:'Mesa de Doblado',category:'lavanderia',x:2.5,z:0.75,w:2.0,d:1.0,h:0.85,interactDist:0.75}
+          ]
+        },
+        clinica:{
+          w:12,d:8,h:3.6,surface:'tile',
+          rooms:[
+            {id:'espera',name:'Recepción y Espera',zone:'espera',x0:-6,x1:0,z0:-4,z1:4},
+            {id:'consultorio',name:'Consultorio',zone:'consultorio',x0:0,x1:6,z0:-4,z1:4}
+          ],
+          walls:[{x0:-0.1,z0:-4,x1:0.1,z1:0.5}],
+          items:[
+            {name:'Recepción Médica',category:'espera',x:-3.0,z:-2.75,w:2.5,d:1.0,h:1.05,interactDist:0.75},
+            {name:'Sillón de Espera',category:'espera',x:-3.5,z:1.0,w:2.0,d:1.0,h:0.75,interactDist:0.75,rotation:180},
+            {name:'Camilla Clínica',category:'consultorio',x:3.0,z:-2.5,w:2.0,d:1.5,h:0.85,interactDist:0.75},
+            {name:'Gabinete Médico',category:'consultorio',x:4.0,z:1.0,w:1.5,d:1.0,h:1.8,interactDist:0.75,rotation:180}
+          ]
+        },
+        cine:{
+          w:14,d:10,h:4.2,surface:'tile',
+          rooms:[
+            {id:'pantalla',name:'Escenario y Pantalla',zone:'pantalla',x0:-7,x1:7,z0:-5,z1:-2},
+            {id:'platea',name:'Platea',zone:'platea',x0:-7,x1:7,z0:-2,z1:5}
+          ],
+          walls:[],
+          items:[
+            {name:'Pantalla Panorámica',category:'cine',x:0,z:-4.25,w:6.0,d:0.5,h:3.0,interactDist:0.75},
+            {name:'Butacas Fila 1 Izq',category:'cine',x:-3.5,z:-1.0,w:3.0,d:1.0,h:0.85,interactDist:0.75},
+            {name:'Butacas Fila 1 Der',category:'cine',x:3.5,z:-1.0,w:3.0,d:1.0,h:0.85,interactDist:0.75},
+            {name:'Butacas Fila 2 Izq',category:'cine',x:-3.5,z:1.5,w:3.0,d:1.0,h:0.85,interactDist:0.75},
+            {name:'Butacas Fila 2 Der',category:'cine',x:3.5,z:1.5,w:3.0,d:1.0,h:0.85,interactDist:0.75}
           ]
         }
       };

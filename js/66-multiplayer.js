@@ -12,6 +12,7 @@ var MP_LOCAL = (function () {
   var _hostConn = null;
   var _remotes = {}; // playerId -> remote state object
   var _sendAccum = 0;
+  var _pendingItemTransfers = {};
   var _worldSyncAccum = 0;
   var _chatLog = [];
   var _manualPc = null;
@@ -133,6 +134,10 @@ var MP_LOCAL = (function () {
       ridingAng: rd ? +curAng.toFixed(2) : 0,
       passengerOf: _passengerOf || '',
       kidsMode: (typeof HOME_LIFE !== 'undefined' && typeof HOME_LIFE.isKidsMode === 'function') ? HOME_LIFE.isKidsMode() : false,
+      invCount: (typeof S !== 'undefined' && Array.isArray(S.inv)) ? S.inv.length : 0,
+      invCap: typeof invCap === 'function' ? invCap() : 8,
+      invW: typeof invW === 'function' ? invW() : 0,
+      maxW: typeof maxW === 'function' ? maxW() : 14,
       parkedVehicles: parked,
       homes: homes,
       shirt: outfit.c || '#3a86ff',
@@ -297,19 +302,59 @@ var MP_LOCAL = (function () {
     } else if (packet.type === 'gift_item' && packet.toId === _myId && packet.itemId) {
       if (typeof addItem === 'function') {
         var reqQty = Math.max(1, Math.min(20, Math.round(Number(packet.qty) || 1)));
+        var inFresh = Array.isArray(packet.freshList) ? packet.freshList : [];
         var added = 0;
+        var rejectedFresh = [];
         for (var qi = 0; qi < reqQty; qi++) {
-          if (!addItem(packet.itemId)) added += 1;
-          else break;
+          var unitF = Number.isFinite(inFresh[qi]) ? inFresh[qi] : undefined;
+          if (!addItem(packet.itemId, unitF !== undefined ? { fresh: unitF } : undefined)) {
+            added += 1;
+          } else {
+            for (var rj = qi; rj < reqQty; rj++) {
+              rejectedFresh.push(Number.isFinite(inFresh[rj]) ? inFresh[rj] : undefined);
+            }
+            break;
+          }
         }
+        var rejected = reqQty - added;
         var itemName = (typeof ITEMS !== 'undefined' && ITEMS[packet.itemId] && ITEMS[packet.itemId].n) || packet.itemId;
         var qtyLabel = added > 1 ? `${itemName} ×${added}` : itemName;
         if (added > 0) {
           if (typeof save === 'function') save();
           if (typeof anm === 'function' && typeof pl !== 'undefined') anm(pl, 'receive', 1.6);
-          if (typeof toast === 'function') toast(`🎁 ${packet.fromName || 'Jugador'} te regaló: ${qtyLabel}${added < reqQty ? ' (tu mochila se llenó)' : ''}.`);
+          if (typeof toast === 'function') toast(`🎁 ${packet.fromName || 'Jugador'} te regaló: ${qtyLabel}${rejected > 0 ? ` (${rejected} devuelto${rejected > 1 ? 's' : ''} por falta de espacio)` : ''}.`);
         } else if (typeof toast === 'function') {
-          toast(`🎁 ${packet.fromName} intentó regalarte ${itemName}, pero tu mochila está llena.`);
+          toast(`🎁 ${packet.fromName} intentó regalarte ${itemName}, pero tu mochila está llena (devuelto al remitente).`);
+        }
+        broadcast({
+          type: 'gift_item_ack',
+          txId: packet.txId || '',
+          fromId: _myId,
+          fromName: (typeof S !== 'undefined' && S.playerName) ? S.playerName : 'Jugador',
+          toId: packet.fromId,
+          itemId: packet.itemId,
+          requested: reqQty,
+          accepted: added,
+          rejected: rejected,
+          rejectedFresh: rejectedFresh
+        });
+      }
+    } else if (packet.type === 'gift_item_ack' && packet.toId === _myId && packet.txId) {
+      var pending = _pendingItemTransfers[packet.txId];
+      if (pending) {
+        delete _pendingItemTransfers[packet.txId];
+        var rejCount = Math.max(0, Math.min(pending.qty, Math.round(Number(packet.rejected) || 0)));
+        if (rejCount > 0 && typeof S !== 'undefined' && Array.isArray(S.inv)) {
+          var rejFresh = Array.isArray(packet.rejectedFresh) ? packet.rejectedFresh : pending.freshList.slice(pending.qty - rejCount);
+          for (var ri = 0; ri < rejCount; ri++) {
+            S.inv.push(pending.itemId);
+            var rf = Number.isFinite(rejFresh[ri]) ? rejFresh[ri] : (Number.isFinite(pending.freshList[pending.qty - rejCount + ri]) ? pending.freshList[pending.qty - rejCount + ri] : 100);
+            if (typeof pushFoodUnit === 'function') pushFoodUnit(pending.itemId, rf);
+          }
+          if (typeof save === 'function') save();
+          if (typeof toast === 'function') {
+            toast(`📦 ${packet.fromName || pending.targetName} no tuvo espacio para ${pending.itemName}${rejCount > 1 ? ' ×' + rejCount : ''}; se devolvió a tu mochila.`);
+          }
         }
       }
     } else if (packet.type === 'chore_done' && packet.fromId !== _myId) {
@@ -571,20 +616,49 @@ var MP_LOCAL = (function () {
     var r = _remotes[targetId];
     if (!r) return 'Jugador no conectado.';
     if (typeof S === 'undefined' || !Array.isArray(S.inv)) return 'Sin inventario.';
+    var itemDef = (typeof ITEMS !== 'undefined' && ITEMS[itemId]) || null;
+    var itemName = (itemDef && itemDef.n) || itemId;
     var want = Math.max(1, Math.min(20, Math.round(Number(qty) || 1)));
+    // Pre-validación contra la capacidad conocida del destinatario para no descontar si está lleno
+    if (Number.isFinite(r.invCap) && Number.isFinite(r.invCount)) {
+      var freeSlots = Math.max(0, r.invCap - r.invCount);
+      if (freeSlots <= 0) return `🎒 ${r.name} tiene la mochila llena (${r.invCount}/${r.invCap}). No se envió ${itemName}.`;
+      want = Math.min(want, freeSlots);
+    }
+    if (Number.isFinite(r.maxW) && Number.isFinite(r.invW)) {
+      var unitW = (itemDef && Number.isFinite(itemDef.w)) ? itemDef.w : 0.5;
+      var freeW = Math.max(0, r.maxW - r.invW);
+      if (unitW > freeW + 0.01) return `🎒 ${r.name} no puede cargar más peso (${r.invW}/${r.maxW} kg). No se envió ${itemName}.`;
+      if (unitW > 0) want = Math.min(want, Math.max(1, Math.floor((freeW + 0.01) / unitW)));
+    }
     var sent = 0;
+    var freshList = [];
     for (var i = 0; i < want; i++) {
       var idx = S.inv.indexOf(itemId);
       if (idx < 0) break;
+      var unitF = (itemDef && itemDef.food && itemDef.perish)
+        ? (typeof takeFoodUnit === 'function' ? takeFoodUnit(itemId) : (S.foodFresh && Number.isFinite(S.foodFresh[itemId]) ? S.foodFresh[itemId] : 100))
+        : undefined;
       S.inv.splice(idx, 1);
+      freshList.push(unitF);
       sent += 1;
     }
     if (sent <= 0) return 'No tienes ese objeto en tu mochila.';
+    if (S.weapon === itemId && !S.inv.includes(itemId)) S.weapon = '';
     if (typeof save === 'function') save();
     if (typeof anm === 'function' && typeof pl !== 'undefined') anm(pl, 'give', 1.4);
-    var itemName = (typeof ITEMS !== 'undefined' && ITEMS[itemId] && ITEMS[itemId].n) || itemId;
-    broadcast({ type: 'gift_item', fromId: _myId, fromName: S.playerName || 'Jugador', toId: targetId, itemId: itemId, qty: sent });
-    return `🎁 Regalaste ${itemName}${sent > 1 ? ' ×' + sent : ''} a ${r.name}.`;
+    var txId = 'mp_' + _myId + '_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+    _pendingItemTransfers[txId] = {
+      targetId: targetId,
+      targetName: r.name,
+      itemId: itemId,
+      itemName: itemName,
+      qty: sent,
+      freshList: freshList.slice(),
+      at: Date.now()
+    };
+    broadcast({ type: 'gift_item', txId: txId, fromId: _myId, fromName: S.playerName || 'Jugador', toId: targetId, itemId: itemId, qty: sent, freshList: freshList });
+    return `🎁 Enviaste ${itemName}${sent > 1 ? ' ×' + sent : ''} a ${r.name}.`;
   }
 
   function openGiveCashDlg(targetId, sourceMode, notice) {
@@ -1439,6 +1513,7 @@ var MP_LOCAL = (function () {
     badgeCount: badgeCount,
     openApp: openApp,
     getRemotes: function () { return _remotes; },
+    getPendingTransfers: function () { return Object.assign({}, _pendingItemTransfers); },
     getState: function () { return { role: _role, roomCode: _roomCode, status: _status, myId: _myId, count: Object.keys(_remotes).length }; }
   };
 })();

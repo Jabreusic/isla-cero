@@ -147,6 +147,7 @@ export const THREE_SPATIAL_UNITS=Object.freeze({
   tableHeight:.75,
   bedHeight:.55,
   fridgeHeight:1.72,
+  freezerHeight:.95,
   stoveHeight:.92,
   toiletHeight:.82,
   sofaHeight:.72
@@ -181,12 +182,15 @@ export function interiorObjectDimensions(object){
   const authoredWidth=Math.max(.1,Number(object&&object.w)||reference&&reference.width||.7);
   const authoredDepth=Math.max(.1,Number(object&&object.d)||reference&&reference.depth||.7);
   const authoredHeight=Math.max(.1,Number(object&&object.h)||0);
-  const minimumKindHeight=kind==='fridge'?THREE_SPATIAL_UNITS.fridgeHeight
-    :kind==='sofa'?THREE_SPATIAL_UNITS.sofaHeight
-      :kind==='door'?THREE_SPATIAL_UNITS.doorHeight
-        :kind==='stairs'?THREE_SPATIAL_UNITS.wallHeight
-          :kind==='toilet'?THREE_SPATIAL_UNITS.toiletHeight
-            :reference&&reference.height||1;
+  const name=String(object&&object.n||'');
+  const isFreezer=kind==='fridge'&&(object?.homeItemId==='congelador'||object?.fixtureEqId==='congelador'||(/congelador/i.test(name)&&!/nevera/i.test(name)));
+  const minimumKindHeight=isFreezer?THREE_SPATIAL_UNITS.freezerHeight
+    :kind==='fridge'?THREE_SPATIAL_UNITS.fridgeHeight
+      :kind==='sofa'?THREE_SPATIAL_UNITS.sofaHeight
+        :kind==='door'?THREE_SPATIAL_UNITS.doorHeight
+          :kind==='stairs'?THREE_SPATIAL_UNITS.wallHeight
+            :kind==='toilet'?THREE_SPATIAL_UNITS.toiletHeight
+              :reference&&reference.height||1;
   return{
     width:authoredWidth,
     height:Math.max(minimumKindHeight,authoredHeight||minimumKindHeight),
@@ -248,4 +252,68 @@ export function interiorObjectVerticalLayout(object,modelKey,model,objects,pose)
     Math.abs(item.z-object.z)<Math.max(.05,(item.d-object.d)/2+.08));
   return{height:model.bounds.y,baseY:surface?Math.max(.65,Number(surface.h)||.8):.78,
     stand:!surface};
+}
+
+export function classifyInteriorDecorProfile(room,buildingName,district){
+  const label=`${room||''} ${buildingName||''}`.toLowerCase();
+  const dist=String(district||'barrio').toLowerCase();
+  let hash=0;
+  for(let i=0;i<label.length;i++)hash=((hash*31)+label.charCodeAt(i))|0;
+  const variant=Math.abs(hash)%4;
+
+  const tier=/ciudad|playa|bahia_norte|centro_norte/.test(dist)?'moderno'
+    :/lomas_oeste|mirador/.test(dist)?'medio':'popular';
+
+  const isHome=/^(casa_|cuarto_|apto_|lomas_home|ensanche_apto|pension_|npc_home_)/.test(room||'')
+    ||/casa|cuarto|apto|vivienda|hogar|pensi[oó]n|residenc|caba[ñn]a|villa|posada/.test(label);
+  const theme=isHome?'home'
+    :/barber|peluquer|sal[oó]n|est[eé]tica/.test(label)?'barber'
+    :/botica|cl[ií]nica|farmac|dispensario|salud/.test(label)?'medical'
+    :/taller|mec[aá]nic|ferreter|repuesto|planta|metales|qu[ií]mica|f[aá]brica/.test(label)?'workshop'
+    :/lavander/.test(label)?'laundry'
+    :/cine|teatro/.test(label)?'cinema'
+    :/club|drink|(?:^|[^a-z])bar(?:$|[^a-z])|cantina|casino|discoteca/.test(label)?'nightlife'
+    :/colmado|ventorrillo|market|bodega|panader|empanada|pica pollo|restaurante|comedor|caf[eé]/.test(label)?'colmado'
+    :'office';
+
+  const curtainColors=tier==='popular'
+    ?['#f59e0b','#38bdf8','#34d399','#fb7185']
+    :tier==='medio'
+      ?['#cbd5e1','#93c5fd','#fde68a','#a7f3d0']
+      :['#f8fafc','#e2e8f0','#bfdbfe','#fef3c7'];
+  const accentColors={
+    home:curtainColors[variant],
+    colmado:['#ef4444','#f59e0b','#16a34a','#0284c7'][variant],
+    barber:'#38bdf8',
+    medical:'#ef4444',
+    workshop:'#f97316',
+    laundry:'#0ea5e9',
+    cinema:'#a855f7',
+    nightlife:'#e879f9',
+    office:'#3b82f6'
+  };
+  const features={
+    home:tier==='popular'
+      ?['family_photos','wall_fan','curtains','weathered_baseboard']
+      :['caribbean_art','bookshelf','curtains','wall_clock'],
+    colmado:['price_board','colmado_calendar','goods_shelves','wall_fan'],
+    barber:['barber_mirror','barber_pole_stripe','style_posters'],
+    medical:['medical_cross','medicine_shelves','sanitary_sign'],
+    workshop:['tool_pegboard','workshop_calendar','hazard_stripe'],
+    laundry:['laundry_rates','detergent_shelf'],
+    cinema:['movie_posters','neon_trim'],
+    nightlife:['neon_trim','bottle_shelves','promo_poster'],
+    office:['corporate_board','clock','framed_poster']
+  }[theme];
+
+  return{
+    theme,tier,variant,
+    palette:{
+      accent:accentColors[theme],
+      curtain:curtainColors[variant],
+      frame:tier==='popular'?'#78350f':'#334155',
+      wear:tier==='popular'?'#a8a29e':null
+    },
+    features
+  };
 }

@@ -21,7 +21,7 @@ const CARIB = (() => {
       st:[
         {k:'vault',n:'🏦 Bóveda Central',x:-4.2,z:-3.65,w:2.2,d:1.4,h:2.1,c:'#334155',sol:1,pieChip:'🔒 Seguridad Máxima',o:()=>CARIB.vaultOpts('banco_boveda','Bóveda Central del Banco',220)},
         {k:'desk',n:'Escritorio de Gerencia',x:4.2,z:-3.8,w:2.2,d:1.0,h:.9,c:'#1e293b',sol:1,o:()=>[['📋 Consultar estado de cuenta',()=>{return `Saldo bancario: $${S.bank||0} · Efectivo: $${S.m}.`}]]},
-        {k:'door',down:1,n:'Salir al Banco',x:0,z:4.0,w:1.5,d:.8,h:2,c:'#475569',sol:1,o:()=>[['🚪 Volver al Banco',()=>{exitFloor();return ''}]]}
+        {k:'door',down:1,n:'Salir al Banco',x:0,z:4.15,w:1.5,d:.5,h:2.1,c:'#475569',sol:0,o:()=>[['🚪 Volver al Banco',()=>{exitFloor();return ''}]]}
       ], npcs:[]
     },
     pawn_trastienda: {
@@ -30,7 +30,7 @@ const CARIB = (() => {
       st:[
         {k:'vault',n:'🔐 Caja Fuerte El Gato',x:-4.4,z:-3.25,w:1.6,d:1.2,h:1.6,c:'#1e293b',sol:1,pieChip:'🔐 Objetos de valor',o:()=>CARIB.vaultOpts('pawn_trastienda','Caja Fuerte de El Gato',120)},
         {k:'vitrina',n:'🪟 Vitrina de Empeños Raros',x:3.8,z:-3.4,w:2.2,d:.9,h:1.3,c:'#a855f7',sol:1,o:()=>[['💎 Ver piezas empeñadas',()=>'Relojes antiguos, cadenas doradas y herramientas usadas a buen precio.']]},
-        {k:'door',down:1,n:'Salir a Empeño El Gato',x:0,z:3.5,w:1.5,d:.8,h:2,c:'#7f5539',sol:1,o:()=>[['🚪 Volver al local',()=>{exitFloor();return ''}]]}
+        {k:'door',down:1,n:'Salir a Empeño El Gato',x:0,z:3.65,w:1.5,d:.5,h:2.1,c:'#7f5539',sol:0,o:()=>[['🚪 Volver al local',()=>{exitFloor();return ''}]]}
       ], npcs:[]
     },
     casino_oficina: {
@@ -39,7 +39,7 @@ const CARIB = (() => {
       st:[
         {k:'vault',n:'🔐 Caja Fuerte Sol Dorado',x:-4.8,z:-3.7,w:2.0,d:1.3,h:1.9,c:'#0f172a',sol:1,pieChip:'💰 Recaudación VIP',o:()=>CARIB.vaultOpts('casino_oficina','Caja Fuerte del Casino',260)},
         {k:'desk',n:'Consola CCTV del Casino',x:4.4,z:-3.85,w:2.2,d:1.0,h:.95,c:'#334155',sol:1,o:()=>[['💻 Desactivar cámaras 3m (USB)',()=>{if(!S.inv.includes('usb'))return 'Necesitas un USB Cero-OS.';S.camOff=tm+180;return '💻 Cámaras del Casino cegadas por 3 minutos.'}]]},
-        {k:'door',down:1,n:'Salir al Casino',x:0,z:4.0,w:1.5,d:.8,h:2,c:'#be185d',sol:1,o:()=>[['🚪 Volver al salón VIP',()=>{exitFloor();return ''}]]}
+        {k:'door',down:1,n:'Salir al Casino',x:0,z:4.15,w:1.5,d:.5,h:2.1,c:'#be185d',sol:0,o:()=>[['🚪 Volver al salón VIP',()=>{exitFloor();return ''}]]}
       ], npcs:[]
     },
     colmado_almacen: {
@@ -48,7 +48,7 @@ const CARIB = (() => {
       st:[
         {k:'fridge',n:'🧊 Cuarto Frío Comercial',x:-4.2,z:-3.3,w:1.8,d:1.1,h:2.0,c:'#38bdf8',sol:1,o:()=>[['🌡️ Revisar temperatura frío',()=>{const p=typeof hasPower==='function'?hasPower('nuevo','barrio'):!BLK;return p?'🧊 Cuarto frío operando a 3°C. Mercancía segura.':'⚠️ Sin electricidad: el cuarto frío se está calentando.'}]]},
         {k:'vault',n:'🔐 Caja Chica del Colmado',x:4.4,z:-3.35,w:1.3,d:1.0,h:1.3,c:'#475569',sol:1,pieChip:'💵 Caja Chica',o:()=>CARIB.vaultOpts('colmado_almacen','Caja Chica de El Nuevo',75)},
-        {k:'door',down:1,n:'Salir al Colmado',x:0,z:3.5,w:1.5,d:.8,h:2,c:'#7f5539',sol:1,o:()=>[['🚪 Volver al mostrador',()=>{exitFloor();return ''}]]}
+        {k:'door',down:1,n:'Salir al Colmado',x:0,z:3.65,w:1.5,d:.5,h:2.1,c:'#7f5539',sol:0,o:()=>[['🚪 Volver al mostrador',()=>{exitFloor();return ''}]]}
       ], npcs:[]
     },
     cafe_cocina: {
@@ -57,7 +57,7 @@ const CARIB = (() => {
       st:[
         {k:'stove',n:'☕ Tostador y Cocina Café Cristal',x:-4.2,z:-3.35,w:1.8,d:1.0,h:1.0,c:'#334155',sol:1,o:()=>[['☕ Preparar café artesanal (+$18 turno rápido)',()=>{if(S.e<12)return 'Estás cansado.';S.e=Math.max(0,S.e-10);S.m+=18;adv(25,'work');return 'Preparas espresso y panini en cocina (+$18).'}]]},
         {k:'fridge',n:'🧊 Nevera de Postres',x:4.3,z:-3.35,w:1.4,d:1.0,h:1.9,c:'#e0f2fe',sol:1,o:()=>[['🧁 Revisar frescura',()=>'Postres y leche fría conservados a 4°C.']]},
-        {k:'door',down:1,n:'Salir a Café Cristal',x:0,z:3.5,w:1.5,d:.8,h:2,c:'#0284c7',sol:1,o:()=>[['🚪 Volver al salón',()=>{exitFloor();return ''}]]}
+        {k:'door',down:1,n:'Salir a Café Cristal',x:0,z:3.65,w:1.5,d:.5,h:2.1,c:'#0284c7',sol:0,o:()=>[['🚪 Volver al salón',()=>{exitFloor();return ''}]]}
       ], npcs:[]
     }
   };
@@ -158,7 +158,7 @@ const CARIB = (() => {
       { n:'Pescador Raúl', x:90, z:-134, pts:[[90,-134],[82,-126]], c:'#0ea5e9', say:'Salió buen pargo esta mañana.' },
       // Ensanche Sur
       { n:'Albañil Junior', x:-14, z:72, pts:[[-14,72],[10,74]], c:'#eab308', say:'Levantando bloques en Ensanche Sur.' },
-      { n:'Doña Carmen Sur', x:14, z:86, pts:[[14,86],[-6,88]], c:'#a855f7', say:'Esperando que pase el camión de basura.' },
+      { n:'Doña Carmen Sur', x:14, z:88, pts:[[14,88],[-6,88]], c:'#a855f7', say:'Esperando que pase el camión de basura.' },
       { n:'Estudiante Luis', x:-8, z:96, pts:[[-8,96],[12,92]], c:'#3b82f6', say:'Voy a coger el concho pal centro.' },
       // Complejo Industrial Sur
       { n:'Ingeniero Industrial', x:68, z:72, pts:[[68,72],[84,78]], c:'#0f172a', say:'Supervisando la planta del sur.' },

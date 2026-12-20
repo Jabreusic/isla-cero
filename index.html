@@ -39,8 +39,8 @@
 <script src="js/03-systems.js?v=63"></script>
 <script src="js/04-floors.js?v=67"></script>
 <script src="js/05-city.js?v=56"></script>
-<script src="js/06-ui.js?v=115"></script>
-<script src="js/07c-gfx-config.js?v=1"></script>
+<script src="js/06-ui.js?v=116"></script>
+<script src="js/07c-gfx-config.js?v=2"></script>
 <script src="js/07-render.js?v=110"></script>
 <script src="js/07a-ground-texture.js?v=1"></script>
 <script src="js/07b-vehicle-physics.js?v=2"></script>
@@ -164,7 +164,7 @@ catch(error){console.error('Motor global de personajes:',error);if(typeof toast=
   const load=()=>loading||(loading=new Promise((resolve,reject)=>{
     const bridge=document.createElement('script');
     bridge.src='js/59-pilot-3d-source.js?v=34';
-    bridge.onload=()=>import('./js/60-pilot-3d.mjs?v=91').then(resolve,reject);
+    bridge.onload=()=>import('./js/60-pilot-3d.mjs?v=94').then(resolve,reject);
     bridge.onerror=()=>reject(new Error('No se pudo cargar el módulo 3D.'));
     document.body.appendChild(bridge);
   }).catch(error=>{loading=null;throw error}));

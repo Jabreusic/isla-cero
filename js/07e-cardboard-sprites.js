@@ -314,7 +314,21 @@ let DR=1,fev=50,sev=5;const DA={0:'sweep',1:'hammer',4:'laundry'};
 const CHARACTER_ANIMATIONS=Object.freeze({idle:0,walk:0,run:0,sit:0,lie:0,crouch:0,tired:0,dance:4,think:3,eat:2.6,drink:2.2,sleep:5,talk:3,doubt:2.8,cheer:2.5,use:2.4,interact:2.4,receive:1.8,give:1.8,wave:2,handshake:2,phone:3,carry:3,pay:2,shower:3,cook:3,wrench:3,hammer:3,sweep:3,laundry:3,wash:2.6,counter:0,swim:0,block:0.6,aim:0,smoke:3,punch:1,hit:1,down:3,fall:1,dazed:2,argue:2,dodge:1,panic:4,slam:1,knock:1,ride:0,sf_stance:0.5,sf_jab_l:0.45,sf_cross_r:0.65,sf_body_l:0.55,sf_body_r:0.65,sf_hook_l:0.72,sf_hook_r:0.78,sf_uppercut:0.82,sf_charge_l:0.96,sf_charge_r:1.06,sf_shove:0.56,sf_feint:0.28,sf_guard_hi:0.7,sf_guard_lo:0.7,sf_dodge_l:0.38,sf_dodge_r:0.38,sf_lean_back:0.36,sf_step_back:0.36,sf_hit_hi:0.36,sf_hit_lo:0.36,sf_stunned:0.75,sf_fatigued:1.15,sf_knockdown:2.0,sf_surrender:2.0,sf_counter:0.5});
 const UPPER_BODY_ANIMATIONS=new Set(['wave','talk','phone','drink','eat','smoke','pay','give','receive','cheer','use','interact','carry','aim','doubt','think','argue','block']);
 const STATIONARY_ANIMATIONS=new Set(['sit','lie','sleep','dance','shower','cook','wrench','hammer','sweep','laundry','wash','counter','swim']);
-function anm(o,a,d){if(!o||!a||((o.t==='dog'||o.species)&&['talk','wave','handshake'].includes(a)))return false;const key=Object.hasOwn(CHARACTER_ANIMATIONS,a)?a:'use';o.aa=key;o.at=tm+(Number.isFinite(d)&&d>0?d:CHARACTER_ANIMATIONS[key]||1);return true}
+function anm(o,a,d){
+  if(!o||!a||((o.t==='dog'||o.species)&&['talk','wave','handshake'].includes(a)))return false;
+  const key=Object.hasOwn(CHARACTER_ANIMATIONS,a)?a:'use';
+  const isPlayer=typeof pl!=='undefined'&&o===pl;
+  const isCritical=key==='down'||key==='fall'||key==='dazed'||key.startsWith('sf_');
+  if(!isPlayer&&!isCritical&&typeof pl!=='undefined'&&pl&&Number.isFinite(pl.x)&&Number.isFinite(pl.z)){
+    const curFloor=(typeof upFloor!=='undefined'&&upFloor&&upFloor.id)
+      ||(typeof inBld!=='undefined'&&inBld&&inBld.int&&inBld.int.id)||'exterior';
+    const npcFloor=o.floorId||o.interiorId;
+    if(npcFloor&&String(npcFloor)!==String(curFloor))return false;
+    const ox=o.px!==undefined?o.px:o.x,oz=o.pz!==undefined?o.pz:o.z;
+    if(Number.isFinite(ox)&&Number.isFinite(oz)&&Math.hypot(ox-pl.x,oz-pl.z)>38)return false;
+  }
+  o.aa=key;o.at=tm+(Number.isFinite(d)&&d>0?d:CHARACTER_ANIMATIONS[key]||1);return true
+}
 function cancelStationaryAnim(o){if(!o||!(o.at>tm))return false;if(STATIONARY_ANIMATIONS.has(o.aa)){o.aa='';o.at=0;return true}return false}
 function resolveEntityAnim(o,opts){
   const cfg=opts||{},mv=!!(cfg.mv!==undefined?cfg.mv:o&&o.mv),talking=!!cfg.talking;

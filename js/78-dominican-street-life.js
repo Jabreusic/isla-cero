@@ -2933,16 +2933,44 @@ var DOMINICAN_LIFE = (function () {
       for (let i = 0; i < RD_SCENES.length && !reacted; i++) {
         const sc = RD_SCENES[i];
         if (sc.kind !== 'platanera' && sc.kind !== 'broken_concho') continue;
+        const st = sc.kind === 'platanera' ? _sceneState(sc) : null;
         for (let j = 0; j < pool.length; j++) {
           const n = pool[j];
           if (!n || n.gone || n.vis === 0 || n.t === 'dog' || n._rdSceneId === sc.id) continue;
+          // Validar ubicación exterior y actividad del NPC (nunca desde un baño ni dentro de un edificio)
+          const npcFloor = String(n.floorId || n.interiorId || 'exterior').toLowerCase();
+          if (npcFloor !== 'exterior' || /bano|baño|restroom|toilet|ducha/.test(npcFloor)) continue;
+          const act = String(n.sAct || (n.L && n.L.gl && n.L.gl.act) || '').toLowerCase();
+          if (act === 'toilet' || act === 'shower' || act === 'sleep' || act === 'dormir' || act === 'med') continue;
+          if (typeof DIALOGUE_WORLD !== 'undefined' && typeof DIALOGUE_WORLD.isNpcInBathroom === 'function' && DIALOGUE_WORLD.isNpcInBathroom(n)) continue;
           const nx = n.px !== undefined ? n.px : n.x;
           const nz = n.pz !== undefined ? n.pz : n.z;
           if (!Number.isFinite(nx) || !Number.isFinite(nz)) continue;
-          if (Math.hypot(nx - sc.x, nz - sc.z) < 14) {
-            const lines = sc.kind === 'platanera'
-              ? PLATANERA_NPC_REACTIONS
-              : (sc.repaired ? CONCHO_FIXED_NPC_REACTIONS : CONCHO_BROKEN_NPC_REACTIONS);
+          if (typeof bldAt === 'function' && bldAt(nx, nz, 0.2)) continue;
+          const dist = Math.hypot(nx - sc.x, nz - sc.z);
+          if (dist >= 14) continue;
+          if (sc.kind === 'platanera') {
+            const hasMoney = !!(n.L && typeof n.L.m === 'number' && n.L.m >= 5);
+            const wantsFood = !!(n.L && (typeof n.L.h !== 'number' || n.L.h < 82));
+            const hasStock = !!(st && (st.stockMangu || 0) > 0);
+            if (hasMoney && wantsFood && hasStock && dist <= 8.5) {
+              // Compra real: se acerca/orienta, paga $5, descuenta inventario y satisface necesidad
+              n.fx = sc.x >= nx ? 1 : -1;
+              n.L.m = Math.max(0, Math.round((n.L.m - 5) * 100) / 100);
+              n.L.h = Math.min(100, (n.L.h || 60) + 18);
+              st.stockMangu = Math.max(0, (st.stockMangu || 0) - 1);
+              if (typeof anm === 'function') { try { anm(n, 'give', 1.6); } catch (_) {} }
+              shout(n, PLATANERA_NPC_REACTIONS[0], 3.4);
+              reacted = true;
+              break;
+            }
+            // Sin dinero/necesidad/stock: solo reacción ambiental al megáfono (no pide 5 plátanos falsos)
+            n.fx = sc.x >= nx ? 1 : -1;
+            shout(n, PLATANERA_NPC_REACTIONS[2], 3.4);
+            reacted = true;
+            break;
+          } else {
+            const lines = sc.repaired ? CONCHO_FIXED_NPC_REACTIONS : CONCHO_BROKEN_NPC_REACTIONS;
             n.fx = sc.x >= nx ? 1 : -1;
             shout(n, _pick(lines), 3.4);
             reacted = true;

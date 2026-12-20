@@ -224,6 +224,16 @@ const BIZ_CATALOG={
   },
 
   // F. Empresas y servicios profesionales
+  barberia:{
+    id:'barberia',cat:'F',n:'Barbería y Estética',ic:'💈',startupCost:950,rentDay:16,spaceInit:16,powerInit:2600,
+    basePrice:16,quality:78,supplier:'dist_general',needsServed:['higiene','servicios_prof'],evolvesTo:null,
+    rolesNeeded:['dependiente','cajero'],
+    reqEquip:['mostrador','caja_reg'],
+    recEquip:['aire_ac','abanico','camaras','extintores'],
+    optEquip:['terminal_pago','estanterias','almacen_basico'],
+    restrictedEquip:{},
+    incompatibleEquip:['freidora_ind','cocina','cuarto_frio','nevera_exh','congelador','mesa_prep','elevador','compresor','soldadura','diag_auto','diag_tech','servidores']
+  },
   oficina_adm:{
     id:'oficina_adm',cat:'F',n:'Empresa de Servicios y Logística',ic:'🏢',startupCost:2100,rentDay:32,spaceInit:24,powerInit:4800,
     basePrice:48,quality:82,supplier:'dist_general',needsServed:['servicios_prof','impresion','ocio'],evolvesTo:null,
@@ -2063,23 +2073,92 @@ const BIZ_ECO={
   syncBusinessFixtures(){
     if(typeof B==='undefined'||typeof CRIM==='undefined')return;
     const records=this.ensure().businesses;
+    const isResidenceBuilding=b=>{
+      if(!b||!b.int)return false;
+      const bid=String(b.int.id||'');
+      const lbl=`${b.n||''} ${bid}`.toLowerCase();
+      return b.sty==='home'
+        ||/^(cuarto|pension_palma|casa_|apto_|torres_sur|cabana_|npc_home_)/.test(bid)
+        ||/casa de cuartos|pensi[oó]n|residencial|vivienda|apartamento|caba[ñn]a/i.test(lbl);
+    };
+    const isBarberLabel=lbl=>/barber[ií]a|peluquer[ií]a|sal[oó]n\s+de\s+belleza|(?:^|[^a-z0-9áéíóúñ])barber(?:$|[^a-z0-9áéíóúñ])/.test(lbl)&&!/panader/.test(lbl);
+    const detachFixture=(list,item)=>{
+      const idx=list.indexOf(item);
+      if(idx>=0)list.splice(idx,1);
+      if(item&&item._collisionRect&&typeof CO!=='undefined'){
+        const ci=CO.indexOf(item._collisionRect);
+        if(ci>=0)CO.splice(ci,1);
+      }
+      if(typeof MOBJ!=='undefined'){
+        const mi=MOBJ.indexOf(item);
+        if(mi>=0)MOBJ.splice(mi,1);
+      }
+      if(typeof ST!=='undefined'){
+        const si=ST.indexOf(item);
+        if(si>=0)ST.splice(si,1);
+      }
+    };
+    // Migración automática de partidas guardadas: limpia negocios ambientales en residencias y barberías mal clasificadas
+    for(const [rid,biz] of Object.entries(records)){
+      if(!biz||!biz.ambientOnly)continue;
+      const b=B.find(x=>x.int?.id===biz.bId);
+      if(!b||!b.int)continue;
+      if(isResidenceBuilding(b)){
+        for(const stale of (b.int.st||[]).filter(s=>s&&s.businessFixture===biz.id))detachFixture(b.int.st,stale);
+        delete records[rid];
+        continue;
+      }
+      const lbl=`${b.n||biz.name||''} ${b.int.id}`.toLowerCase();
+      if(isBarberLabel(lbl)&&biz.type!=='barberia'){
+        biz.type='barberia';
+        biz.cat=BIZ_CATALOG.barberia?BIZ_CATALOG.barberia.cat:'F';
+        if(biz.equipment){
+          delete biz.equipment.cocina;
+          delete biz.equipment.freidora_ind;
+          delete biz.equipment.nevera_exh;
+          delete biz.equipment.congelador;
+        }
+        for(const stale of (b.int.st||[]).filter(s=>s&&s.businessFixture===biz.id&&(s.businessSystem==='kitchen'||s.k==='stove'||s.k==='fridge'))){
+          detachFixture(b.int.st,stale);
+        }
+      }
+    }
     for(const building of B){
       if(!building.int?.id||Object.values(records).some(b=>b.bId===building.int.id))continue;
       const counter=building.int.st?.find(s=>s.seller&&s.o);
       if(!counter)continue;
       const id=`local_${building.int.id}`;
       const label=`${building.n||counter.n} ${building.int.id}`.toLowerCase();
+      if(isResidenceBuilding(building))continue;
+      const isBarber=isBarberLabel(label);
+      const isFood=/restaurante|comedor|caf[eé]|cantina|(?:^|[^a-z0-9áéíóúñ])bar(?:$|[^a-z0-9áéíóúñ])|panader|helader|pica pollo|parador/.test(label);
       const type=/taller|mec[aá]nic|surtidor|gasolin/.test(label)?'taller_mec':
-        /restaurante|comedor|caf[eé]|bar|panader|helader|pica pollo|parador/.test(label)?'restaurante':
+        isBarber?'barberia':
+        isFood?'restaurante':
         /farmacia|botica|cl[ií]nica/.test(label)?'farmacia':
-        /tecnol|cero.?tech|electr[oó]nic/.test(label)?'centro_tech':'colmado';
+        /ferreter|materiales/.test(label)?'ferreteria':
+        /tecnol|cero.?tech|electr[oó]nic/.test(label)?'centro_tech':
+        /banco|cooperativa|instituto|academia|escuela|oficina|consorcio|hotel|cine|teatro/.test(label)?'oficina_adm':'colmado';
       const biz=this.createBusinessRecord(id,type,building.n||counter.n,counter.seller,
         typeof distAt==='function'?distAt(building.x,building.z):'barrio',true);
       biz.bId=building.int.id;biz.ambientOnly=1;biz.cash=150;biz.safeCash=65;
       if(type==='restaurante')biz.equipment.cocina={id:'cocina',durability:100,installedD:S.d};
-      if(/helader|bebida|farmacia|botica|caf[eé]|colmado|market/.test(label))biz.equipment.nevera_exh={id:'nevera_exh',durability:100,installedD:S.d};
+      if(type!=='barberia'&&type!=='oficina_adm'&&/helader|bebida|farmacia|botica|caf[eé]|colmado|market/.test(label))biz.equipment.nevera_exh={id:'nevera_exh',durability:100,installedD:S.d};
       records[id]=biz;
     }
+    const ensureFixtureCollision=(obj,room)=>{
+      obj.sol=1;
+      if(room)return;
+      const rect=[obj.x-obj.w/2,obj.z-obj.d/2,obj.x+obj.w/2,obj.z+obj.d/2];
+      rect.modelOwner=obj;
+      if(obj._collisionRect&&typeof CO!=='undefined'){
+        const ci=CO.indexOf(obj._collisionRect);
+        if(ci>=0)CO.splice(ci,1);
+      }
+      obj._collisionRect=rect;
+      if(typeof CO!=='undefined')CO.push(rect);
+      if(typeof MOBJ!=='undefined'&&!MOBJ.includes(obj))MOBJ.push(obj);
+    };
     for(const biz of Object.values(records)){
       const building=B.find(b=>b.int?.id===biz.bId);
       if(!building||!building.int?.st)continue;
@@ -2089,21 +2168,20 @@ const BIZ_ECO={
           ?building.int.homeFloorId:'';
       const storageFloor=typeof FLOORS!=='undefined'&&annexId?FLOORS[annexId]:null;
       biz.storageFloorId=storageFloor?annexId:'';
-      building.int.st=building.int.st.filter(s=>{
-        if(s.businessFixture===biz.id&&['register','inventory','safe','storage'].includes(s.businessSystem)){
-          return false;
-        }
-        return true;
-      });
+      for(const stale of building.int.st.filter(s=>s.businessFixture===biz.id&&['register','inventory','safe','storage'].includes(s.businessSystem))){
+        detachFixture(building.int.st,stale);
+      }
       const names=[
-        ['display',biz.type==='taller_mec'?'shelf':/nevera|congelador/.test(Object.keys(biz.equipment).join(' '))?'fridge':'vitrine',
-          biz.type==='taller_mec'?'Estante de repuestos':/nevera|congelador/.test(Object.keys(biz.equipment).join(' '))?'Nevera exhibidora':'Vitrina de mercancía',-1.15,0,.8,.6],
+        ['display',
+          biz.type==='taller_mec'?'shelf':biz.type==='barberia'?'shelf':/nevera|congelador/.test(Object.keys(biz.equipment).join(' '))?'fridge':'vitrine',
+          biz.type==='taller_mec'?'Estante de repuestos':biz.type==='barberia'?'Estante de barbería':/nevera|congelador/.test(Object.keys(biz.equipment).join(' '))?'Nevera exhibidora':'Vitrina de mercancía',
+          -1.15,0,.8,biz.type==='barberia'?.5:.6],
         ['register','counter','Caja registradora',.15,-.9,.8,.6],
         ['inventory','desk','PC de inventario',.9,.75,.7,.55],
         ['safe','safe','Caja fuerte',0,-1.0,.75,.65],
         ['storage','shelf','Trastienda y almacén',1.15,-1.0,.8,.6]
       ];
-      if(biz.equipment.cocina||biz.equipment.freidora_ind){
+      if(biz.type!=='barberia'&&(biz.equipment.cocina||biz.equipment.freidora_ind)){
         names.push(['kitchen','stove','Cocina comercial',-1.15,-1.0,.8,.6]);
       }
       const mainCounter=building.int.st.find(s=>s&&(s.seller||s.k==='counter'||s.k==='grille'||s.k==='mesa_negocio')&&!s.businessFixture);
@@ -2152,8 +2230,7 @@ const BIZ_ECO={
         const room=privateBusinessFixture&&storageFloor?storageFloor:null;
         const groundStorage=room?building.int.st.find(s=>s.businessSystem===id&&s.businessFixture===biz.id):null;
         if(groundStorage){
-          building.int.st.splice(building.int.st.indexOf(groundStorage),1);
-          if(typeof ST!=='undefined'){const i=ST.indexOf(groundStorage);if(i>=0)ST.splice(i,1)}
+          detachFixture(building.int.st,groundStorage);
         }
         const target=room?room.st:building.int.st;
         let obj=target.find(s=>s.businessSystem===id&&s.businessFixture===biz.id);
@@ -2193,9 +2270,10 @@ const BIZ_ECO={
           obj={businessFixture:biz.id,businessSystem:id,k,n,
             x:+fx.toFixed(2),z:+fz.toFixed(2),
             w,d,h:id==='safe'?.8:1.05,
-            c:id==='safe'?'#64748b':id==='inventory'?'#334155':id==='display'?'#93c5d5':'#8b6b4a',sol:0,b:building};
+            c:id==='safe'?'#64748b':id==='inventory'?'#334155':id==='display'?'#93c5d5':'#8b6b4a',sol:1,b:building};
           target.push(obj);if(!room&&typeof ST!=='undefined')ST.push(obj);
         }
+        ensureFixtureCollision(obj,room);
         obj.o=()=>{
           const owner=biz.owner==='Jugador';
           const inspect=()=>id==='inventory'?`Inventario: ${biz.invDisplayed} en exhibición y ${biz.invStored} guardadas. Caja: $${biz.cash}.`:

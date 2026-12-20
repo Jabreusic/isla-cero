@@ -246,7 +246,7 @@ var NPC_SPATIAL_MOBILITY={
     if(!npc||typeof WSD==='undefined'||typeof WSD.beginRouteSearch!=='function'
       ||typeof WSD.advanceRouteSearch!=='function')return null;
     const state=this.ensureNpc(npc),from=this.position(npc),goal={x:+gx,z:+gz};
-    const mode=this.decideMode(npc,goal),routingMode=mode==='private_vehicle'||mode==='driving'?'vehicle':'pedestrian';
+    const mode=this.decideMode(npc,goal),routingMode=mode==='driving'?'vehicle':'pedestrian';
     const graphSignature=typeof WSD.topology!=='undefined'&&WSD.topology._roadSignature||'';
     const graphRevision=typeof WSD.topology!=='undefined'&&WSD.topology._revision||0;
     const signature=`${routingMode}:${goal.x.toFixed(1)}:${goal.z.toFixed(1)}:${graphSignature}:${graphRevision}`;
@@ -479,12 +479,134 @@ var NPC_SPATIAL_MOBILITY={
     return units.find(unit=>unit.purpose==='personal'&&(unit.owner===npc.n||unit.driverNpc===npc.n))||null;
   },
 
+  personalTrafficVehicle(npc){
+    const unit=this.personalVehicle(npc);
+    if(!unit||typeof TR==='undefined'||!Array.isArray(TR))return null;
+    let veh=TR.find(v=>v&&(v.vehicleId===unit.id||(v.purpose==='personal'&&v.driverNpc===npc.n)));
+    if(!veh){
+      const ux=Number.isFinite(unit.pos&&unit.pos.x)?unit.pos.x:0;
+      const uz=Number.isFinite(unit.pos&&unit.pos.z)?unit.pos.z:0;
+      veh={
+        ax:'x',dir:1,t:unit.model==='moto'?'moto':'car',c:unit.color||'#3a86ff',
+        laneC:Math.abs(uz)<20?0:-76,off:uz,pos:ux,x:ux,z:uz,
+        mn:-136,mx:102,v:0,sp:unit.model==='deportivo'?9.2:7.2,
+        len:unit.model==='moto'?2.1:unit.model==='pickup'?4.4:3.8,
+        wd:unit.model==='moto'?.65:1.75,
+        hold:0,wait:0,st:'parked',parkEnd:Infinity,
+        k:850+TR.length,n:unit.n,plate:unit.plate,
+        vehicleId:unit.id,driverNpc:npc.n,owner:unit.owner||npc.n,
+        purpose:'personal',persistent:true,trafficRole:'resident',
+        driverStyle:unit.driverStyle||'prudente'
+      };
+      TR.push(veh);
+    }
+    return{unit,veh};
+  },
+
+  syncNpcPosition(npc,x,z){
+    npc.x=x;npc.z=z;
+    if(Number.isFinite(npc.px))npc.px=x;
+    if(Number.isFinite(npc.pz))npc.pz=z;
+    if(npc.L){npc.L.x=x;npc.L.z=z}
+  },
+
+  managePersonalDriving(npc,goal){
+    if(!npc||!npc.L||npc.transitTrip||npc.transportAssignment||npc.publicServiceAssignment||npc.sleepTask)return false;
+    const pair=this.personalTrafficVehicle(npc);
+    if(!pair)return false;
+    const {unit,veh}=pair;
+    const [nx,nz]=this.position(npc);
+    const trip=npc.drivingTrip;
+
+    if(trip&&trip.phase==='driving'){
+      this.syncNpcPosition(npc,veh.x,veh.z);
+      if(unit.pos){unit.pos.x=veh.x;unit.pos.z=veh.z}
+      const distToDest=Math.hypot(veh.x-trip.dest.x,veh.z-trip.dest.z);
+      const routeDone=!veh.wsdRoute||veh.wsdRoute.index>=veh.wsdRoute.waypoints.length-1;
+      if(distToDest<=10||(routeDone&&distToDest<=14)){
+        veh.st='parked';veh.v=0;veh.parkEnd=Infinity;veh.turn=null;veh.trafficYaw=null;
+        veh.autonomousTrip=null;veh.wsdRoute=null;
+        if(unit.pos){unit.pos.x=veh.x;unit.pos.z=veh.z}
+        unit.parked=true;unit.engineOn=false;
+        const exitPt=(typeof vehDoorPt==='function'?vehDoorPt(veh):[veh.x,veh.z+1.6]);
+        const safeExit=this.safeSidewalkPoint(exitPt[0],exitPt[1])||{x:exitPt[0],z:exitPt[1]};
+        this.syncNpcPosition(npc,safeExit.x,safeExit.z);
+        npc.vis=1;npc.mv=0;
+        npc.drivingTrip=null;
+        npc.L.gl=trip.goal;
+        const st=this.ensureNpc(npc);
+        st.mode='walking';st.phase='walking';st.route=null;st.routeSignature='';
+        if(typeof shout==='function')shout(npc,'Ya estacioné; voy a hacer lo mío.',2.0);
+      }
+      return true;
+    }
+
+    if(trip&&trip.phase==='to_vehicle'){
+      const distToVeh=Math.hypot(nx-veh.x,nz-veh.z);
+      if(distToVeh<=4.5){
+        const roads=typeof trafficWsdRoads==='function'?trafficWsdRoads():[];
+        let road=typeof trafficRoadAt==='function'?trafficRoadAt(veh.x,veh.z,veh.ax):null;
+        if(!road&&roads.length){
+          let best=null,bestD=Infinity;
+          for(const r of roads){
+            if(typeof trafficRoadIsClosed==='function'&&trafficRoadIsClosed(r.id))continue;
+            const cx=Math.max(r.x0,Math.min(r.x1,veh.x)),cz=Math.max(r.z0,Math.min(r.z1,veh.z));
+            const d=Math.hypot(cx-veh.x,cz-veh.z);
+            if(d<bestD){bestD=d;best=r}
+          }
+          road=best;
+        }
+        if(road){
+          veh.ax=road.ax;veh.laneC=road.laneC;veh.roadId=road.id;
+          const alongDest=road.ax==='x'?trip.dest.x:trip.dest.z;
+          const alongCur=road.ax==='x'?veh.x:veh.z;
+          veh.dir=alongDest>=alongCur?1:-1;
+          const margin=Math.max(2,veh.len/2+.5);
+          veh.mn=road.mn+margin;veh.mx=road.mx-margin;
+          veh.pos=Math.max(veh.mn,Math.min(veh.mx,alongCur));
+          veh.off=road.laneC+(typeof trafficRoadLaneOffset==='function'?trafficRoadLaneOffset(veh,road,veh.dir,veh.ax):0);
+          veh.x=road.ax==='z'?veh.off:veh.pos;
+          veh.z=road.ax==='z'?veh.pos:veh.off;
+        }
+        veh.st='drive';veh.parkEnd=0;veh.pk=null;veh.v=0;veh.hold=0;veh.wait=0;veh.stallTime=0;
+        veh.autonomousTrip={npcName:npc.n,npc,vehicleId:unit.id,dest:{...trip.dest}};
+        veh.wsdRoute=typeof trafficPlanWsdRoute==='function'?trafficPlanWsdRoute(veh,trip.dest):null;
+        unit.parked=false;unit.engineOn=true;
+        trip.phase='driving';
+        npc.vis=0;npc.mv=0;
+        this.syncNpcPosition(npc,veh.x,veh.z);
+        const st=this.ensureNpc(npc);
+        st.mode='driving';st.phase='driving';
+        if(typeof shout==='function')shout(veh,`${npc.n} enciende su vehículo y sale hacia su destino.`,2.0);
+        return true;
+      }
+      return true;
+    }
+
+    if(!goal||!Number.isFinite(goal.x)||!Number.isFinite(goal.z))return false;
+    const distToGoal=Math.hypot(goal.x-nx,goal.z-nz);
+    const vehDistToGoal=Math.hypot(goal.x-veh.x,goal.z-veh.z);
+    if(distToGoal>18&&vehDistToGoal>14&&veh.st==='parked'&&!veh.autonomousTrip){
+      npc.drivingTrip={
+        phase:'to_vehicle',vehicleId:unit.id,
+        dest:{x:goal.x,z:goal.z,act:goal.act||''},
+        goal:{...goal}
+      };
+      const st=this.ensureNpc(npc);
+      st.mode='walking';st.phase='to_vehicle';st.route=null;st.routeSignature='';
+      return true;
+    }
+    return false;
+  },
+
   decideMode(npc,destination){
     const state=this.ensureNpc(npc);
     const mind=npc&&npc.L&&npc.L.m?npc.L:{m:0};
     const from=this.position(npc),distance=destination?Math.hypot(destination.x-from[0],destination.z-from[1]):0;
+    if(npc&&npc.drivingTrip&&npc.drivingTrip.phase==='driving')return'driving';
+    if(npc&&npc.drivingTrip&&npc.drivingTrip.phase==='to_vehicle')return'walking';
     if(npc&&npc.transportAssignment||npc&&npc.publicServiceAssignment)return'walking';
-    if(this.personalVehicle(npc)&&distance>18)return'private_vehicle';
+    if(this.personalVehicle(npc)&&distance>18&&!(npc&&npc.drivingTrip))return'private_vehicle';
     if(typeof NPC_TRANSIT!=='undefined'){
       const trip=NPC_TRANSIT.destinationFor(npc);
       if(trip&&(npc.L&&npc.L.m||0)>=1&&distance>32)return'public_transport';
@@ -501,7 +623,7 @@ var NPC_SPATIAL_MOBILITY={
     if(!npc||typeof WSD==='undefined'||typeof WSD.findRoute!=='function')return null;
     const state=this.ensureNpc(npc),from=this.position(npc),goal={x:+gx,z:+gz};
     const mode=this.decideMode(npc,goal);
-    const routingMode=mode==='private_vehicle'||mode==='driving'?'vehicle':'pedestrian';
+    const routingMode=mode==='driving'?'vehicle':'pedestrian';
     const signature=`${routingMode}:${goal.x.toFixed(1)}:${goal.z.toFixed(1)}:${typeof WSD.topology!=='undefined'&&WSD.topology._roadSignature||''}:${typeof WSD.topology!=='undefined'&&WSD.topology._revision||0}`;
     if(!force&&state.routeSignature===signature&&state.route)return state.route;
     if(typeof WSD.beginRouteSearch!=='function'||typeof WSD.advanceRouteSearch!=='function'){
@@ -521,27 +643,178 @@ var NPC_SPATIAL_MOBILITY={
     const state=this.ensureNpc(npc);
     if(!state.route||!Array.isArray(state.route.path)||state.route.path.length<2)return{x:gx,z:gz};
     const [x,z]=this.position(npc);
-    if(state.waypointIndex>=state.route.path.length)return{x:gx,z:gz};
-    let index=Math.min(state.waypointIndex,state.route.path.length-1);
-    while(index<state.route.path.length-1&&Math.hypot(state.route.path[index].x-x,state.route.path[index].z-z)<1.0)index++;
+    const path=state.route.path;
+    if(state.waypointIndex>=path.length)return{x:gx,z:gz};
+    let index=Math.min(state.waypointIndex,path.length-1);
+    const onRoad=typeof WSD!=='undefined'&&typeof WSD.roadAt==='function'&&!!WSD.roadAt(x,z);
+    // Avoid backtracking to path[0] when already positioned along the first segment toward path[1]
+    if(index===0&&path.length>=2&&!onRoad){
+      const a=path[0],b=path[1];
+      const segDx=b.x-a.x,segDz=b.z-a.z,segLenSq=segDx*segDx+segDz*segDz;
+      if(segLenSq>.25){
+        const t=((x-a.x)*segDx+(z-a.z)*segDz)/segLenSq;
+        const dToB=Math.hypot(b.x-x,b.z-z),dAB=Math.sqrt(segLenSq);
+        if(t>.1&&dToB<dAB&&!this.stepEntersRoadOffCrosswalk(x,z,b.x,b.z,Math.min(dToB,2.5))){
+          index=1;
+        }
+      }
+    }
+    const canAdvanceTo=nextIdx=>{
+      if(!onRoad)return true;
+      const nextPt=nextIdx<path.length?path[nextIdx]:{x:gx,z:gz};
+      return !this.stepEntersRoadOffCrosswalk(x,z,nextPt.x,nextPt.z,1.2);
+    };
+    while(index<path.length-1&&Math.hypot(path[index].x-x,path[index].z-z)<1.0&&canAdvanceTo(index+1))index++;
+    // Go directly to a nearby goal if closer than the current waypoint (or already closer to goal than waypoint is) and no road lies in between
+    const distToGoal=Math.hypot(gx-x,gz-z);
+    const wpToGoal=Math.hypot(gx-path[index].x,gz-path[index].z);
+    if(!onRoad&&distToGoal<10&&(distToGoal<Math.hypot(path[index].x-x,path[index].z-z)||wpToGoal>distToGoal)
+      &&!this.stepEntersRoadOffCrosswalk(x,z,gx,gz,distToGoal)){
+      state.waypointIndex=path.length;
+      return{x:gx,z:gz};
+    }
+    // If stuck trying to reach an obstructed waypoint (intermediate or final), advance past it
+    const nav=npc._nav;
+    if(!onRoad&&nav&&(nav.stuckT>1.2||(nav.recovers||0)>=3)){
+      if(index<path.length-1&&canAdvanceTo(index+1)){
+        index++;
+        nav.stuckT=0;nav.recovers=0;nav.planAt=NaN;
+      }else if(index===path.length-1&&!this.stepEntersRoadOffCrosswalk(x,z,gx,gz,Math.min(2.5,distToGoal))){
+        state.waypointIndex=path.length;
+        nav.stuckT=0;nav.recovers=0;nav.planAt=NaN;
+        return{x:gx,z:gz};
+      }
+    }
     state.waypointIndex=index;
-    const point=state.route.path[index];
-    if(index===state.route.path.length-1&&point&&Math.hypot(point.x-x,point.z-z)<1){
-      state.waypointIndex=state.route.path.length;
+    const point=path[index];
+    if(index===path.length-1&&point&&Math.hypot(point.x-x,point.z-z)<1&&canAdvanceTo(path.length)){
+      state.waypointIndex=path.length;
       return{x:gx,z:gz};
     }
     if(point)return{x:+point.x,z:+point.z};
     return{x:gx,z:gz};
   },
 
+  crosswalkAt(x,z,margin=.35){
+    if(typeof WSD==='undefined'||!WSD.topology)return null;
+    let list=WSD.topology.crosswalks;
+    if((!list||!Object.keys(list).length)&&typeof WSD.rebuildTopology==='function'){
+      WSD.rebuildTopology();
+      list=WSD.topology.crosswalks;
+    }
+    if(!list)return null;
+    for(const cross of Object.values(list)){
+      const g=cross&&cross.geometry;
+      if(!g)continue;
+      if(x>=g.x0-margin&&x<=g.x1+margin&&z>=g.z0-margin&&z<=g.z1+margin)return cross;
+    }
+    return null;
+  },
+
+  isInCrosswalk(x,z,margin=.35){
+    return !!this.crosswalkAt(x,z,margin);
+  },
+
+  crosswalkGuidePoint(x,z,tx,tz){
+    const cross=this.crosswalkAt(x,z,.4);
+    if(!cross||!cross.geometry)return null;
+    const g=cross.geometry;
+    const horiz=(g.x1-g.x0)>=(g.z1-g.z0);
+    const gx=horiz?Math.max(g.x0,Math.min(g.x1,tx)):(g.x0+g.x1)/2;
+    const gz=horiz?(g.z0+g.z1)/2:Math.max(g.z0,Math.min(g.z1,tz));
+    if(Math.hypot(gx-x,gz-z)>.3)return{x:+gx.toFixed(2),z:+gz.toFixed(2)};
+    return null;
+  },
+
+  safeSidewalkPoint(x,z,tx,tz){
+    if(typeof WSD==='undefined'||typeof WSD.roadAt!=='function')return null;
+    const road=WSD.roadAt(x,z);
+    if(!road)return null;
+    const pad=.65;
+    const biasGoal=Number.isFinite(tx)&&Number.isFinite(tz);
+    const candidates=[
+      {x:road.x0-pad,z,d:biasGoal?Math.hypot(road.x0-pad-tx,z-tz):Math.abs(x-(road.x0-pad))},
+      {x:road.x1+pad,z,d:biasGoal?Math.hypot(road.x1+pad-tx,z-tz):Math.abs(x-(road.x1+pad))},
+      {x,z:road.z0-pad,d:biasGoal?Math.hypot(x-tx,road.z0-pad-tz):Math.abs(z-(road.z0-pad))},
+      {x,z:road.z1+pad,d:biasGoal?Math.hypot(x-tx,road.z1+pad-tz):Math.abs(z-(road.z1+pad))}
+    ].sort((a,b)=>a.d-b.d);
+    for(const c of candidates){
+      if(!WSD.roadAt(c.x,c.z))return{x:+c.x.toFixed(2),z:+c.z.toFixed(2)};
+    }
+    return{x:+candidates[0].x.toFixed(2),z:+candidates[0].z.toFixed(2)};
+  },
+
+  sidewalkApproachForCrosswalk(x,z,road,cross){
+    if(!road||!cross||typeof WSD==='undefined'||typeof WSD.roadAt!=='function')return null;
+    const pad=.75;
+    const horizontal=(road.x1-road.x0)>=(road.z1-road.z0);
+    let ax,az;
+    if(horizontal){
+      az=z<=(road.z0+road.z1)/2?road.z0-pad:road.z1+pad;
+      ax=cross.x;
+    }else{
+      ax=x<=(road.x0+road.x1)/2?road.x0-pad:road.x1+pad;
+      az=cross.z;
+    }
+    const candidates=[{x:ax,z:az}];
+    if(horizontal){
+      candidates.push({x:ax-1.2,z:az},{x:ax+1.2,z:az});
+    }else{
+      candidates.push({x:ax,z:az-1.2},{x:ax,z:az+1.2});
+    }
+    for(const c of candidates){
+      if(!WSD.roadAt(c.x,c.z)||this.isInCrosswalk(c.x,c.z)){
+        return{x:+c.x.toFixed(2),z:+c.z.toFixed(2)};
+      }
+    }
+    return{x:+ax.toFixed(2),z:+az.toFixed(2)};
+  },
+
+  stepEntersRoadOffCrosswalk(x,z,tx,tz,stepDist=.8){
+    if(typeof WSD==='undefined'||typeof WSD.roadAt!=='function')return null;
+    const dx=tx-x,dz=tz-z,dist=Math.hypot(dx,dz);
+    if(dist<1e-4)return null;
+    const probeDist=Math.min(dist,Math.max(stepDist,.85));
+    const steps=Math.max(2,Math.ceil(probeDist/.35));
+    for(let i=1;i<=steps;i++){
+      const t=i/steps;
+      const sx=x+(dx/dist)*probeDist*t;
+      const sz=z+(dz/dist)*probeDist*t;
+      const rd=WSD.roadAt(sx,sz);
+      if(rd&&!this.isInCrosswalk(sx,sz))return{x:sx,z:sz,road:rd};
+    }
+    return null;
+  },
+
   crossBeforeRoad(npc,x,z){
     if(!npc||typeof WSD==='undefined'||typeof WSD.nearestCrosswalk!=='function')return null;
     const road=WSD.roadAt&&WSD.roadAt(x,z);
     if(!road||road.restricted)return null;
-    const cross=WSD.nearestCrosswalk(x,z,18);
+    const cross=WSD.nearestCrosswalk(x,z,18)||WSD.nearestCrosswalk(x,z,48);
     if(!cross)return null;
     const g=cross.geometry;
     return{x:+((g.x0+g.x1)/2).toFixed(2),z:+((g.z0+g.z1)/2).toFixed(2),crosswalkId:cross.id};
+  },
+
+  sanitizePedestrianSpawns(){
+    if(typeof WSD==='undefined'||typeof WSD.roadAt!=='function')return 0;
+    let moved=0;
+    const people=[...(typeof NP!=='undefined'?NP:[]),...(typeof AM!=='undefined'?AM:[])];
+    for(const npc of people){
+      if(!npc||npc.clerk||npc.publicServiceAssignment||npc.transportAssignment)continue;
+      if(npc.transitTrip&&npc.transitTrip.phase==='riding')continue;
+      const [x,z]=this.position(npc);
+      const road=WSD.roadAt(x,z);
+      if(!road||this.isInCrosswalk(x,z))continue;
+      const safe=this.safeSidewalkPoint(x,z);
+      if(!safe)continue;
+      if(Number.isFinite(npc.px))npc.px=safe.x;
+      if(Number.isFinite(npc.pz))npc.pz=safe.z;
+      if(Number.isFinite(npc.x))npc.x=safe.x;
+      if(Number.isFinite(npc.z))npc.z=safe.z;
+      moved++;
+    }
+    return moved;
   },
 
   onMutation(event){
@@ -569,19 +842,24 @@ var NPC_SPATIAL_MOBILITY={
     const people=[...(typeof NP!=='undefined'?NP:[]),...(typeof AM!=='undefined'?AM:[])].filter(n=>n&&n.n&&n.L);
     people.forEach(npc=>{
       const state=this.ensureNpc(npc),goal=npc.L&&npc.L.gl;
+      this.managePersonalDriving(npc,goal);
       this.observeMovement(npc,dt);
+      if(npc.drivingTrip&&npc.drivingTrip.phase==='driving')return;
       if(!goal||typeof WSD==='undefined')return;
-      const destinationX=Number.isFinite(state.destinationX)?state.destinationX:goal.x;
-      const destinationZ=Number.isFinite(state.destinationZ)?state.destinationZ:goal.z;
+      const pair=npc.drivingTrip&&npc.drivingTrip.phase==='to_vehicle'?this.personalTrafficVehicle(npc):null;
+      const targetX=pair?pair.veh.x:goal.x;
+      const targetZ=pair?pair.veh.z:goal.z;
+      const destinationX=Number.isFinite(state.destinationX)?state.destinationX:targetX;
+      const destinationZ=Number.isFinite(state.destinationZ)?state.destinationZ:targetZ;
       const needsRoute=(!state.routeSignature&&!state.pendingRequest&&(!state.retryAt||this.clock()>=state.retryAt))
-        ||Math.hypot(goal.x-destinationX,goal.z-destinationZ)>.5
+        ||Math.hypot(targetX-destinationX,targetZ-destinationZ)>.5
         ||!state.route&&state.retryAt&&this.clock()>=state.retryAt;
       if(needsRoute){
-        state.destinationX=goal.x;state.destinationZ=goal.z;
-        this.plan(npc,goal.x,goal.z,true);
+        state.destinationX=targetX;state.destinationZ=targetZ;
+        this.plan(npc,targetX,targetZ,true);
       }
       if(state.phase==='replanning'){
-        if(!state.pendingRequest&&state.route)this.plan(npc,goal.x,goal.z,true);
+        if(!state.pendingRequest&&state.route)this.plan(npc,targetX,targetZ,true);
       }
     });
   },
@@ -623,8 +901,15 @@ if(typeof WSD!=='undefined'&&typeof WSD.subscribeSpatialMutation==='function'){
 if(typeof navStep==='function'){
   const _npcSpatialOriginalNavStep=navStep;
   navStep=function npcSpatialNavStep(npc,gx,gz,speed,dt){
+    if(npc&&npc.drivingTrip&&npc.drivingTrip.phase==='driving'){
+      return false;
+    }
     if(typeof WSD==='undefined'||!npc||npc.transitTrip&&npc.transitTrip.phase==='riding'){
       return _npcSpatialOriginalNavStep(npc,gx,gz,speed,dt);
+    }
+    if(npc.drivingTrip&&npc.drivingTrip.phase==='to_vehicle'){
+      const pair=NPC_SPATIAL_MOBILITY.personalTrafficVehicle(npc);
+      if(pair){gx=pair.veh.x;gz=pair.veh.z}
     }
     if((npc.clerk||npc.L?.gl?.tx?.coverSeller)&&typeof bldAt==='function'){
       const [x,z]=NPC_SPATIAL_MOBILITY.position(npc),b=bldAt(x,z,.08);
@@ -642,17 +927,83 @@ if(typeof navStep==='function'){
     if(!state.route&&!state.pendingRequest&&(!state.retryAt||NPC_SPATIAL_MOBILITY.clock()>=state.retryAt)){
       NPC_SPATIAL_MOBILITY.plan(npc,gx,gz,true);
     }
-    if(state.route&&state.phase!=='waiting'&&state.phase!=='replanning'){
-      const way=NPC_SPATIAL_MOBILITY.waypoint(npc,gx,gz);
-      const result=_npcSpatialOriginalNavStep(npc,way.x,way.z,speed,dt);
+    const [cx,cz]=NPC_SPATIAL_MOBILITY.position(npc);
+    const stepDist=Math.max(.5,(Number(speed)||1.5)*(Number(dt)||.1));
+    const isPedestrian=state.mode!=='private_vehicle'&&state.mode!=='driving'&&!npc.publicServiceAssignment;
+    const runSafeStep=(tx,tz)=>{
+      if(isPedestrian&&typeof WSD.roadAt==='function'){
+        const curRoad=WSD.roadAt(cx,cz);
+        const inCrossNow=curRoad&&NPC_SPATIAL_MOBILITY.isInCrosswalk(cx,cz);
+        const onRoadNow=curRoad&&!inCrossNow;
+        if(onRoadNow){
+          const escape=NPC_SPATIAL_MOBILITY.safeSidewalkPoint(cx,cz)||NPC_SPATIAL_MOBILITY.crossBeforeRoad(npc,cx,cz);
+          if(escape){
+            if(npc._nav)npc._nav.planAt=NaN;
+            npc._stT=0;
+            const res=_npcSpatialOriginalNavStep(npc,escape.x,escape.z,speed,dt);
+            NPC_SPATIAL_MOBILITY.observeMovement(npc,dt,'navStep');
+            return res;
+          }
+        }
+        const blocked=NPC_SPATIAL_MOBILITY.stepEntersRoadOffCrosswalk(cx,cz,tx,tz,stepDist);
+        if(blocked){
+          if(inCrossNow){
+            const guide=NPC_SPATIAL_MOBILITY.crosswalkGuidePoint(cx,cz,tx,tz);
+            if(guide&&!NPC_SPATIAL_MOBILITY.stepEntersRoadOffCrosswalk(cx,cz,guide.x,guide.z,stepDist)){
+              if(npc._nav)npc._nav.planAt=NaN;
+              const res=_npcSpatialOriginalNavStep(npc,guide.x,guide.z,speed,dt);
+              NPC_SPATIAL_MOBILITY.observeMovement(npc,dt,'navStep');
+              return res;
+            }
+            const exitPt=NPC_SPATIAL_MOBILITY.safeSidewalkPoint(cx,cz,tx,tz);
+            if(exitPt&&Math.hypot(exitPt.x-tx,exitPt.z-tz)<Math.hypot(cx-tx,cz-tz)+1.5
+              &&!NPC_SPATIAL_MOBILITY.stepEntersRoadOffCrosswalk(cx,cz,exitPt.x,exitPt.z,stepDist)){
+              if(npc._nav)npc._nav.planAt=NaN;
+              const res=_npcSpatialOriginalNavStep(npc,exitPt.x,exitPt.z,speed,dt);
+              NPC_SPATIAL_MOBILITY.observeMovement(npc,dt,'navStep');
+              return res;
+            }
+          }
+          const cross=NPC_SPATIAL_MOBILITY.crossBeforeRoad(npc,blocked.x,blocked.z);
+          if(cross&&!NPC_SPATIAL_MOBILITY.stepEntersRoadOffCrosswalk(cx,cz,cross.x,cross.z,stepDist)){
+            const res=_npcSpatialOriginalNavStep(npc,cross.x,cross.z,speed,dt);
+            NPC_SPATIAL_MOBILITY.observeMovement(npc,dt,'navStep');
+            return res;
+          }
+          if(cross){
+            const approach=NPC_SPATIAL_MOBILITY.sidewalkApproachForCrosswalk(cx,cz,blocked.road,cross);
+            if(approach&&Math.hypot(approach.x-cx,approach.z-cz)>.25&&!NPC_SPATIAL_MOBILITY.stepEntersRoadOffCrosswalk(cx,cz,approach.x,approach.z,stepDist)){
+              const res=_npcSpatialOriginalNavStep(npc,approach.x,approach.z,speed,dt);
+              NPC_SPATIAL_MOBILITY.observeMovement(npc,dt,'navStep');
+              return res;
+            }
+          }
+          // Parallel sidewalk slide toward target when no direct crosswalk approach is clear
+          if(blocked.road){
+            const r=blocked.road,pad=.75,horiz=(r.x1-r.x0)>=(r.z1-r.z0);
+            const slideX=horiz?tx:(cx<=(r.x0+r.x1)/2?r.x0-pad:r.x1+pad);
+            const slideZ=horiz?(cz<=(r.z0+r.z1)/2?r.z0-pad:r.z1+pad):tz;
+            if(Math.hypot(slideX-cx,slideZ-cz)>.25&&!NPC_SPATIAL_MOBILITY.stepEntersRoadOffCrosswalk(cx,cz,slideX,slideZ,stepDist)){
+              const res=_npcSpatialOriginalNavStep(npc,slideX,slideZ,speed,dt);
+              NPC_SPATIAL_MOBILITY.observeMovement(npc,dt,'navStep');
+              return res;
+            }
+          }
+          NPC_SPATIAL_MOBILITY.observeMovement(npc,dt,'navStep');
+          return false;
+        }
+      }
+      const perf=typeof window!=='undefined'&&window.ISLA_PERFORMANCE;
+      const res=perf
+        ?perf.measure('navigation.navStep',()=>_npcSpatialOriginalNavStep(npc,tx,tz,speed,dt))
+        :_npcSpatialOriginalNavStep(npc,tx,tz,speed,dt);
       NPC_SPATIAL_MOBILITY.observeMovement(npc,dt,'navStep');
-      return result;
+      return res;
+    };
+    if(state.route&&state.phase!=='replanning'&&(state.phase!=='waiting'||!npc.transitTrip)){
+      const way=NPC_SPATIAL_MOBILITY.waypoint(npc,gx,gz);
+      return runSafeStep(way.x,way.z);
     }
-    const perf=typeof window!=='undefined'&&window.ISLA_PERFORMANCE;
-    const result=perf
-      ?perf.measure('navigation.navStep',()=>_npcSpatialOriginalNavStep(npc,gx,gz,speed,dt))
-      :_npcSpatialOriginalNavStep(npc,gx,gz,speed,dt);
-    NPC_SPATIAL_MOBILITY.observeMovement(npc,dt,'navStep');
-    return result;
+    return runSafeStep(gx,gz);
   };
 }

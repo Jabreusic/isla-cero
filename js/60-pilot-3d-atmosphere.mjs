@@ -347,7 +347,7 @@ export function createDistantBackdrop(THREE,bounds={x0:-38,x1:38,z0:-38,z1:38},l
 
   // Tiny warm city lights on the distant skyline at night
   const beaconMaterial=new THREE.MeshBasicMaterial({
-    color:'#ffcf87',transparent:true,opacity:0,fog:true,toneMapped:false
+    color:'#ffcf87',transparent:true,opacity:0,depthWrite:false,fog:true,toneMapped:false
   });
   const beaconGeo=new THREE.BoxGeometry(1.1,1.1,1.1);
   const beacons=new THREE.InstancedMesh(beaconGeo,beaconMaterial,beaconPositions.length);

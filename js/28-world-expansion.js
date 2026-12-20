@@ -102,33 +102,33 @@ var WORLD_EXP={
 
   // Red vial regional expandida + calles interiores cuadriculadas coherentes por distrito (respetando reservas y playas)
   REGIONAL_ROADS:[
-    {id:'st_v_enlace_oeste',name:'Enlace del Oeste',type:'residencial',lanes:2,speedLimit:35,
+    {id:'st_v_enlace_oeste',name:'Enlace del Oeste',type:'residencial',lanes:1,speedLimit:35,direction:'unidireccional',
       connects:['parque_magico','valle_verde','lomas_oeste','mirador_oeste'],
       x0:-43.2,x1:-39.8,z0:-192,z1:120},
-    {id:'hwy_perif_norte',name:'Autopista Periférica Norte',type:'autopista',lanes:4,speedLimit:90,direction:'bidireccional',restrictions:[],condition:95,capacity:120,connects:['centro_norte','bahia_norte','valle_verde'],x0:-136,x1:87.5,z0:-155.2,z1:-148.8},
+    {id:'hwy_perif_norte',name:'Autopista Periférica Norte',type:'autopista',lanes:2,speedLimit:90,direction:'bidireccional',restrictions:[],condition:95,capacity:120,connects:['centro_norte','bahia_norte','valle_verde'],x0:-136,x1:87.5,z0:-155.2,z1:-148.8},
     {id:'hwy_perif_sur',name:'Carretera Periférica Sur',type:'periferica',lanes:2,speedLimit:70,direction:'bidireccional',restrictions:[],condition:85,capacity:80,connects:['ensanche_sur','parque_ind_sur','lomas_oeste'],x0:-136,x1:100,z0:80.8,z1:87.2},
     {id:'rd_oeste_rural',name:'Carretera Rural del Oeste',type:'rural',lanes:2,speedLimit:55,direction:'bidireccional',restrictions:['camion_pesado'],condition:78,capacity:45,connects:['lomas_oeste','valle_verde','barrio','ciudad'],x0:-91.2,x1:-84.8,z0:-190,z1:118},
     // Calles interiores horizontales Norte (Parque Logístico Norte y Bahía Esmeralda, deteniéndose antes de la playa virgen x=88)
-    {id:'st_int_n1',name:'Calle Interior Norte 1',type:'comercial',lanes:2,speedLimit:40,direction:'bidireccional',restrictions:[],condition:90,capacity:50,connects:['centro_norte','bahia_norte'],x0:-45,x1:87.5,z0:-177.8,z1:-174.2},
-    {id:'st_int_n2',name:'Calle Interior Norte 2',type:'comercial',lanes:2,speedLimit:40,direction:'bidireccional',restrictions:[],condition:90,capacity:50,connects:['centro_norte','bahia_norte'],x0:-45,x1:87.5,z0:-133.8,z1:-130.2},
+    {id:'st_int_n1',name:'Calle Interior Norte 1',type:'comercial',lanes:1,speedLimit:40,direction:'unidireccional',restrictions:[],condition:90,capacity:50,connects:['centro_norte','bahia_norte'],x0:-45,x1:87.5,z0:-177.8,z1:-174.2},
+    {id:'st_int_n2',name:'Calle Interior Norte 2',type:'comercial',lanes:1,speedLimit:40,direction:'unidireccional',restrictions:[],condition:90,capacity:50,connects:['centro_norte','bahia_norte'],x0:-45,x1:87.5,z0:-133.8,z1:-130.2},
     // Calles interiores horizontales Sur (Ensanche Sur y Complejo Industrial Sur)
-    {id:'st_int_s1',name:'Calle Interior Sur 1',type:'residencial',lanes:2,speedLimit:35,direction:'bidireccional',restrictions:[],condition:86,capacity:45,connects:['mirador_oeste','ensanche_sur','parque_ind_sur'],x0:-132,x1:100,z0:58.2,z1:61.8},
-    {id:'st_int_s2',name:'Calle Interior Sur 2',type:'residencial',lanes:2,speedLimit:35,direction:'bidireccional',restrictions:[],condition:86,capacity:45,connects:['mirador_oeste','ensanche_sur','parque_ind_sur'],x0:-132,x1:100,z0:102.2,z1:105.8},
+    {id:'st_int_s1',name:'Calle Interior Sur 1',type:'residencial',lanes:1,speedLimit:35,direction:'unidireccional',restrictions:[],condition:86,capacity:45,connects:['mirador_oeste','ensanche_sur','parque_ind_sur'],x0:-132,x1:100,z0:58.2,z1:61.8},
+    {id:'st_int_s2',name:'Calle Interior Sur 2',type:'residencial',lanes:1,speedLimit:35,direction:'unidireccional',restrictions:[],condition:86,capacity:45,connects:['mirador_oeste','ensanche_sur','parque_ind_sur'],x0:-132,x1:100,z0:102.2,z1:105.8},
     // Calles interiores horizontales Oeste (Lomas del Oeste y acceso rural a Valle Verde sin invadir la Reserva Forestal x:-132..-98)
-    {id:'st_int_w1',name:'Calle Interior Oeste 1',type:'residencial',lanes:2,speedLimit:35,direction:'bidireccional',restrictions:[],condition:82,capacity:40,connects:['lomas_oeste','barrio'],x0:-132,x1:-38,z0:16.2,z1:19.8},
-    {id:'st_int_w2',name:'Camino Rural Valle Verde',type:'rural',lanes:2,speedLimit:40,direction:'bidireccional',restrictions:[],condition:80,capacity:40,connects:['valle_verde','ciudad'],x0:-91,x1:-38,z0:-57.8,z1:-54.2},
-    {id:'st_int_w3',name:'Calle Interior Oeste 3',type:'residencial',lanes:2,speedLimit:35,direction:'bidireccional',restrictions:[],condition:82,capacity:40,connects:['lomas_oeste','valle_verde'],x0:-132,x1:-38,z0:-21.8,z1:-18.2},
+    {id:'st_int_w1',name:'Calle Interior Oeste 1',type:'residencial',lanes:1,speedLimit:35,direction:'unidireccional',restrictions:[],condition:82,capacity:40,connects:['lomas_oeste','barrio'],x0:-132,x1:-38,z0:16.2,z1:19.8},
+    {id:'st_int_w2',name:'Camino Rural Valle Verde',type:'rural',lanes:1,speedLimit:40,direction:'unidireccional',restrictions:[],condition:80,capacity:40,connects:['valle_verde','ciudad'],x0:-91,x1:-38,z0:-57.8,z1:-54.2},
+    {id:'st_int_w3',name:'Calle Interior Oeste 3',type:'residencial',lanes:1,speedLimit:35,direction:'unidireccional',restrictions:[],condition:82,capacity:40,connects:['lomas_oeste','valle_verde'],x0:-132,x1:-38,z0:-21.8,z1:-18.2},
     // Calles verticales interiores en Lomas del Oeste y Valle Verde (cuadrícula navegable que rodea la reserva)
-    {id:'st_v_w_lomas1',name:'Transversal Lomas Oeste 1',type:'residencial',lanes:2,speedLimit:35,direction:'bidireccional',restrictions:[],condition:82,capacity:35,connects:['lomas_oeste'],x0:-117.7,x1:-114.3,z0:-36,z1:120},
-    {id:'st_v_w_lomas2',name:'Transversal Oeste Central',type:'residencial',lanes:2,speedLimit:35,direction:'bidireccional',restrictions:[],condition:82,capacity:35,connects:['lomas_oeste','valle_verde'],x0:-63.7,x1:-60.3,z0:-110,z1:120},
+    {id:'st_v_w_lomas1',name:'Transversal Lomas Oeste 1',type:'residencial',lanes:1,speedLimit:35,direction:'unidireccional',restrictions:[],condition:82,capacity:35,connects:['lomas_oeste'],x0:-117.7,x1:-114.3,z0:-36,z1:120},
+    {id:'st_v_w_lomas2',name:'Transversal Oeste Central',type:'residencial',lanes:1,speedLimit:35,direction:'unidireccional',restrictions:[],condition:82,capacity:35,connects:['lomas_oeste','valle_verde'],x0:-63.7,x1:-60.3,z0:-110,z1:120},
     // Calles verticales interiores en Norte (-192..-114)
-    {id:'st_v_n_c1',name:'Transversal Parque Norte 1',type:'comercial',lanes:2,speedLimit:40,direction:'bidireccional',restrictions:[],condition:88,capacity:40,connects:['centro_norte'],x0:-21.7,x1:-18.3,z0:-192,z1:-112},
-    {id:'st_v_n_c2',name:'Transversal Parque Norte 2',type:'comercial',lanes:2,speedLimit:40,direction:'bidireccional',restrictions:[],condition:88,capacity:40,connects:['centro_norte','bahia_norte'],x0:18.3,x1:21.7,z0:-192,z1:-112},
-    {id:'st_v_n_e1',name:'Transversal Bahía Norte',type:'comercial',lanes:2,speedLimit:35,direction:'bidireccional',restrictions:[],condition:88,capacity:40,connects:['bahia_norte'],x0:54.3,x1:57.7,z0:-192,z1:-112},
+    {id:'st_v_n_c1',name:'Transversal Parque Norte 1',type:'comercial',lanes:1,speedLimit:40,direction:'unidireccional',restrictions:[],condition:88,capacity:40,connects:['centro_norte'],x0:-21.7,x1:-18.3,z0:-192,z1:-112},
+    {id:'st_v_n_c2',name:'Transversal Parque Norte 2',type:'comercial',lanes:1,speedLimit:40,direction:'unidireccional',restrictions:[],condition:88,capacity:40,connects:['centro_norte','bahia_norte'],x0:18.3,x1:21.7,z0:-192,z1:-112},
+    {id:'st_v_n_e1',name:'Transversal Bahía Norte',type:'comercial',lanes:1,speedLimit:35,direction:'unidireccional',restrictions:[],condition:88,capacity:40,connects:['bahia_norte'],x0:54.3,x1:57.7,z0:-192,z1:-112},
     // Calles verticales interiores en Sur (38..122)
-    {id:'st_v_s_c1',name:'Transversal Ensanche 1',type:'residencial',lanes:2,speedLimit:35,direction:'bidireccional',restrictions:[],condition:86,capacity:40,connects:['ensanche_sur'],x0:-21.7,x1:-18.3,z0:38,z1:122},
-    {id:'st_v_s_c2',name:'Transversal Ensanche 2',type:'residencial',lanes:2,speedLimit:35,direction:'bidireccional',restrictions:[],condition:86,capacity:40,connects:['ensanche_sur','parque_ind_sur'],x0:18.3,x1:21.7,z0:38,z1:122},
-    {id:'st_v_s_e1',name:'Transversal Industrial Sur',type:'industrial',lanes:2,speedLimit:40,direction:'bidireccional',restrictions:[],condition:85,capacity:45,connects:['parque_ind_sur'],x0:54.3,x1:57.7,z0:38,z1:122}
+    {id:'st_v_s_c1',name:'Transversal Ensanche 1',type:'residencial',lanes:1,speedLimit:35,direction:'unidireccional',restrictions:[],condition:86,capacity:40,connects:['ensanche_sur'],x0:-21.7,x1:-18.3,z0:38,z1:122},
+    {id:'st_v_s_c2',name:'Transversal Ensanche 2',type:'residencial',lanes:1,speedLimit:35,direction:'unidireccional',restrictions:[],condition:86,capacity:40,connects:['ensanche_sur','parque_ind_sur'],x0:18.3,x1:21.7,z0:38,z1:122},
+    {id:'st_v_s_e1',name:'Transversal Industrial Sur',type:'industrial',lanes:1,speedLimit:40,direction:'unidireccional',restrictions:[],condition:85,capacity:45,connects:['parque_ind_sur'],x0:54.3,x1:57.7,z0:38,z1:122}
   ],
 
   // Áreas naturales protegidas en las nuevas regiones

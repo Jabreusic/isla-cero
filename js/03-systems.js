@@ -1440,13 +1440,42 @@ function socialDailyTick(){if(!S.social)return;
   if(S.d>(S.social.lastCallD||0)+1&&!S.social.favor){
     const friends=Object.keys(S.rel).filter(k=>S.rel[k]>=22&&!isEnemy(k));
     if(friends.length&&Math.random()<.45){const fr=friends[Math.random()*friends.length|0];S.social.lastCallD=S.d;S.social.favor={who:fr,pay:24};msg(fr,`📞 ¡Ey! ¿Qué haces? Pásate a verme cuando puedas: te invito a salir o échame una mano con un favorcito (+$24).`)}}}
-function stashDlg(capIn){const cap=capIn||(upFloor&&upFloor.id==='apto_ciudad'?20:upFloor&&upFloor.id==='casa_barrio'?14:8),o={n:'🧰 Baúl de Tu Vivienda',o:()=>{const ops=[];
-  S.stash.forEach(id=>{const it=ITEMS[id]||{n:id};ops.push([`Sacar al bolsillo: ${it.n}`,()=>{const idx=S.stash.indexOf(id);if(idx<0)return 'Ese objeto ya no está en el baúl.';const err=addItem(id);if(err)return err;S.stash.splice(idx,1);return `Sacaste ${it.n} del baúl.`}])});
-  if(S.stash.length<cap)S.inv.forEach(id=>{const it=ITEMS[id]||{n:id};ops.push([`Guardar en baúl: ${it.n}`,()=>{if(S.stash.length>=cap)return `El baúl está lleno (${cap}/${cap}).`;const idx=S.inv.indexOf(id);if(idx<0)return 'Ya no llevas ese objeto.';S.inv.splice(idx,1);S.stash.push(id);return `Guardaste ${it.n} en tu baúl.`}])});
+function resolveStashHomeId(propId){
+  let raw=propId||'';
+  if(!raw&&typeof upFloor!=='undefined'&&upFloor&&upFloor.id)raw=upFloor.id;
+  if(!raw&&typeof inBld!=='undefined'&&inBld&&inBld.int&&inBld.int.id)raw=inBld.int.id;
+  if(!raw)raw='cuarto_p2';
+  if(raw==='casa_bano'||raw==='casa_extra')return 'casa_barrio';
+  const m=String(raw).match(/^exp_(.+?)_[a-z0-9]+$/i);
+  if(m&&m[1])return m[1];
+  return String(raw);
+}
+function ensureHomeStash(propId){
+  const hid=resolveStashHomeId(propId);
+  if(!S.stashes||typeof S.stashes!=='object'){
+    S.stashes={};
+    if(Array.isArray(S.stash)&&S.stash.length){
+      const legacyHome=S.home&&S.home.ownApto?'apto_ciudad':S.home&&S.home.ownBarrio?'casa_barrio':'cuarto_p2';
+      S.stashes[legacyHome]=S.stash.map(entry=>typeof entry==='string'?{id:entry}:entry).filter(e=>e&&e.id);
+      S.stash=[];
+    }
+  }
+  if(!Array.isArray(S.stashes[hid]))S.stashes[hid]=[];
+  for(let i=0;i<S.stashes[hid].length;i++){
+    if(typeof S.stashes[hid][i]==='string')S.stashes[hid][i]={id:S.stashes[hid][i]};
+  }
+  return {homeId:hid,list:S.stashes[hid]};
+}
+function stashDlg(capIn,propId){
+  const {homeId,list}=ensureHomeStash(propId);
+  const cap=capIn||(homeId==='apto_ciudad'?20:homeId==='casa_barrio'?14:8);
+  const o={n:`🧰 Baúl de Tu Vivienda (${homeId})`,o:()=>{const ops=[];
+  list.forEach((entry,entryIdx)=>{const id=entry.id,it=ITEMS[id]||{n:id};const frTxt=it.food&&it.perish&&Number.isFinite(entry.fresh)?` (${Math.round(entry.fresh)}% fresco)`:'';ops.push([`Sacar al bolsillo: ${it.n}${frTxt}`,()=>{const idx=list.indexOf(entry);if(idx<0)return 'Ese objeto ya no está en el baúl.';const err=addItem(id,Number.isFinite(entry.fresh)?{fresh:entry.fresh}:undefined);if(err)return err;list.splice(idx,1);if(typeof save==='function')save();return `Sacaste ${it.n} del baúl.`}])});
+  if(list.length<cap)S.inv.forEach(id=>{const it=ITEMS[id]||{n:id};ops.push([`Guardar en baúl: ${it.n}`,()=>{if(list.length>=cap)return `El baúl está lleno (${cap}/${cap}).`;const idx=S.inv.indexOf(id);if(idx<0)return 'Ya no llevas ese objeto.';const fresh=it.food&&it.perish?(typeof takeFoodUnit==='function'?takeFoodUnit(id):(S.foodFresh&&Number.isFinite(S.foodFresh[id])?S.foodFresh[id]:100)):undefined;S.inv.splice(idx,1);list.push(Number.isFinite(fresh)?{id,fresh}:{id});if(typeof save==='function')save();return `Guardaste ${it.n} en tu baúl.`}])});
   ops.push([`Esconder $25 bajo el colchón (hay $${S.sCash||0})`,()=>{if(S.m<25)return 'No tienes $25.';if(typeof depositCashToStash==='function'){const r=depositCashToStash('sCash','sIllicitCash',25);if(!r.ok)return 'No tienes $25.';}else{S.m-=25;S.sCash=(S.sCash||0)+25;}return `Dinero escondido en tu casa: $${S.sCash}.`}]);
   if((S.sCash||0)>0)ops.push([`Sacar todo el dinero escondido ($${S.sCash})`,()=>{if(typeof withdrawCashFromStash==='function'){const r=withdrawCashFromStash('sCash','sIllicitCash');if(!r.ok)return 'No hay dinero escondido.';return `Sacaste $${r.moved} de debajo del colchón.`}const g=S.sCash;S.m+=g;S.sCash=0;return `Sacaste $${g} de debajo del colchón.`}]);
   return ops}};
-  show(o,`Espacio usado: ${S.stash.length}/${cap}\n${S.stash.length?'Guardado: '+S.stash.map(id=>(ITEMS[id]||{n:id}).n).join(', '):'Baúl vacío.'}\nDinero escondido bajo el colchón: $${S.sCash||0} (riesgo de hurto si te atrasas con deudas en cuartos sin seguridad).`)}
+  show(o,`Vivienda: ${homeId} · Espacio usado: ${list.length}/${cap}\n${list.length?'Guardado: '+list.map(e=>(ITEMS[e.id]||{n:e.id}).n).join(', '):'Baúl vacío.'}\nDinero escondido bajo el colchón: $${S.sCash||0} (riesgo de hurto si te atrasas con deudas en cuartos sin seguridad).`)}
 
 // ---------- Sistema de Beneficios por Relación con Personajes Claves ----------
 const KEY_NPC_BENEFITS={

@@ -32,7 +32,8 @@ const WORLD_ITEMS={
     const pos=this.spot();
     if(!pos)return {ok:false,msg:'Busca un espacio libre en el suelo.'};
     S.dropSequence=(S.dropSequence||0)+1;
-    (S.groundItems||=[]).push({...pos,room:this.room(),id:'drop-'+S.dropSequence,itemId,fresh:S.foodFresh?.[itemId]});
+    const fresh=typeof takeFoodUnit==='function'?takeFoodUnit(itemId):S.foodFresh?.[itemId];
+    (S.groundItems||=[]).push({...pos,room:this.room(),id:'drop-'+S.dropSequence,itemId,fresh});
     S.inv.splice(index,1);
     if(S.weapon===itemId&&!S.inv.includes(itemId))S.weapon='';
     save();
@@ -41,18 +42,87 @@ const WORLD_ITEMS={
   pick(id){
     const item=this.nearby(1.65).find(o=>o.id===id);
     if(!item||riding)return 'Acércate a pie para recogerlo.';
-    const prior=S.foodFresh?.[item.itemId],error=addItem(item.itemId);
+    const error=addItem(item.itemId,Number.isFinite(item.fresh)?{fresh:item.fresh}:undefined);
     if(error)return error;
-    if(Number.isFinite(item.fresh))S.foodFresh[item.itemId]=Math.min(prior??100,item.fresh);
     S.groundItems.splice(S.groundItems.indexOf(item),1);
     save();
     return 'Recogiste '+ITEMS[item.itemId].n+'.';
+  },
+  iconFor(itemId){
+    const id=String(itemId||'').toLowerCase(),it=typeof ITEMS!=='undefined'?ITEMS[itemId]:null;
+    if(id==='laptop')return '💻';
+    if(/empanada|fritura|chimi|pastel|pan|snack/.test(id))return '🥟';
+    if(/cafe|café|taza/.test(id))return '☕';
+    if(/botellon|galon|cubeta/.test(id))return '💧';
+    if(/tanque_gas|bidon/.test(id))return '🔥';
+    if(/agua|refresco|jugo|cerveza|ron|coco|leche|batida|aceite_cocina/.test(id)||it?.drink)return '🍾';
+    if(it?.food)return '🍽️';
+    if(/botiquin|med|pastill|suero|venda/.test(id)||it?.medicine)return '🩹';
+    if(/powerbank|linterna|pilas|usb|chip|radio|cargador|multimetro|audifonos|bateria_auto/.test(id))return '🔋';
+    if(/escoba|suape|recogedor|esponja/.test(id))return '🧹';
+    if(/olla|sarten|platos|vasos|cubiertos/.test(id))return '🍳';
+    if(/rueda_repuesto|gato_hidraulico|cables_arranque/.test(id))return '🛞';
+    if(/llaves_casa|cartera_propia/.test(id))return '🔑';
+    if(it?.weap)return '🏏';
+    if(it?.tool||/taladro|llave|martillo|destorn|alicate|parche|candado|clavos|tornillos|pintura|fontaneria/.test(id))return '🔧';
+    if(/joya|reloj|oro/.test(id))return '💎';
+    return '📦';
+  },
+  ABANDONED_POOL:[
+    'agua','empanada','pan_agua','chatarra','pilas','parche','cinta_aislante','jabon',
+    'esponja','clavos','tornillos','bolsa_reutilizable','recibo_compra','destornillador','linterna'
+  ],
+  ABANDONED_SPOTS:[
+    {x:-6.5,z:12.5},{x:6.8,z:14.2},{x:19.5,z:4.5},{x:-18.0,z:-4.2},
+    {x:-16.5,z:-56.5},{x:16.5,z:-60.5},{x:62.5,z:-12.5},{x:74.0,z:-64.0},
+    {x:-66.0,z:-14.0},{x:-8.0,z:66.0}
+  ],
+  seedAbandoned(opts={}){
+    S.groundItems=Array.isArray(S.groundItems)?S.groundItems:[];
+    const maxActive=Math.max(1,Number(opts.maxActive)||8);
+    const count=Math.max(1,Number(opts.count)||3);
+    const curDay=S.d||1;
+    // Limpiar comida abandonada totalmente dañada de días anteriores
+    for(let i=S.groundItems.length-1;i>=0;i--){
+      const gi=S.groundItems[i];
+      if(gi&&gi.abandoned&&Number.isFinite(gi.fresh)&&gi.fresh<=0&&(curDay-(gi.spawnedDay||curDay))>=2){
+        S.groundItems.splice(i,1);
+      }
+    }
+    const existingAbandoned=S.groundItems.filter(g=>g&&g.abandoned&&g.room==='outside');
+    const toSpawn=Math.min(count,Math.max(0,maxActive-existingAbandoned.length));
+    if(toSpawn<=0)return [];
+    const pool=this.ABANDONED_POOL.filter(id=>typeof ITEMS!=='undefined'&&ITEMS[id]);
+    if(!pool.length)return [];
+    const spawned=[];
+    const candidates=this.ABANDONED_SPOTS.slice();
+    for(let s=0;s<candidates.length&&spawned.length<toSpawn;s++){
+      const spot=candidates[(curDay*3+s)%candidates.length];
+      if(S.groundItems.some(o=>o.room==='outside'&&Math.hypot(o.x-spot.x,o.z-spot.z)<1.2))continue;
+      if(typeof B!=='undefined'&&B.some(b=>b&&b.int&&Math.abs(spot.x-b.x)<b.w/2+.4&&Math.abs(spot.z-b.z)<b.d/2+.4))continue;
+      const itemId=pool[(curDay*7+s*5+S.groundItems.length)%pool.length];
+      const it=ITEMS[itemId];
+      S.dropSequence=(S.dropSequence||0)+1;
+      const entry={
+        id:'abnd-'+S.dropSequence,
+        room:'outside',
+        x:spot.x,
+        z:spot.z,
+        itemId,
+        fresh:it&&it.food&&it.perish?Math.round(50+((curDay*17+s*11)%40)):undefined,
+        abandoned:true,
+        spawnedDay:curDay
+      };
+      S.groundItems.push(entry);
+      spawned.push(entry);
+    }
+    return spawned;
   },
   draw(list,project){
     for(const item of this.nearby())list.push([item.z,()=>{
       const p=project(item.x,item.z);if(!p)return;
       ctx.save();ctx.textAlign='center';ctx.font='20px system-ui';
-      ctx.fillText(item.itemId==='laptop'?'💻':'📦',p[0],p[1]);ctx.restore();
+      ctx.fillText(this.iconFor(item.itemId),p[0],p[1]);ctx.restore();
     }]);
   }
 };

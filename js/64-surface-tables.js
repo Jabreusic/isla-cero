@@ -157,7 +157,7 @@ var SURFACE_SYS = {
     const result=this.mount(it,key,undefined,{free:true,silent:true});
     if (result.ok) {
       result.entry.inventoryId=id;
-      result.entry.fresh=S.foodFresh?.[id];
+      result.entry.fresh=typeof takeFoodUnit==='function'?takeFoodUnit(id):S.foodFresh?.[id];
       S.inv.splice(index,1);
       save();
     }
@@ -281,9 +281,8 @@ var SURFACE_SYS = {
     if (idx < 0) return { ok: false, msg: 'No hay ningún objeto en esa ranura.' };
     const {inventoryId,fresh}=list[idx];
     if(inventoryId){
-      const prior=S.foodFresh?.[inventoryId],error=addItem(inventoryId);
+      const error=addItem(inventoryId,Number.isFinite(fresh)?{fresh}:undefined);
       if(error)return {ok:false,msg:error};
-      if(Number.isFinite(fresh))S.foodFresh[inventoryId]=Math.min(prior??100,fresh);
     }
     this.revision++;
     const [removed] = list.splice(idx, 1);

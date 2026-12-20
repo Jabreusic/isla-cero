@@ -40,7 +40,7 @@ function defaultGas(){return{tank:{owned:0,level:0,capacity:100,placedAt:''}}}
 const DEFAULT_PHONE_APPS=['id','msg','map','hoy','perfil','mp','appstore','cfg'];
 function defaultMedical(){return{inited:1,ailments:{},history:[],lastTickD:1,lastTickT:420}}
 function defaultFiscal(){return{illicitCash:0,depositDay:0,depositTotal:0,declaredShifts:0,taxDue:0,lastAssessment:0}}
-const D0={m:30,bank:0,banks:{cero:0,coop:0},cards:{cero:0,coop:0},txLog:[],fiscal:defaultFiscal(),economicConfig:defaultEconomicConfig(),ceroTax:0,debt:0,h:75,thirst:100,e:80,y:80,hp:100,t:420,d:1,rent:0,job:0,shifts:0,jobTrack:{lastWorkDay:0,hiredDay:0,missedDays:0,lateDays:0,warnings:0,firedCount:0,firedDay:0},hon:{g:0,p:0,c:0,m:0,k:0},rel:{},news:[],msgs:[],met:{},intro:0,playerName:'Alex',moto:0,fuel:0,car:0,fuel2:0,bet:0,prize:0,fiado:0,fiadoD:0,paidW:0,friDone:0,bill:0,task:null,gigs:0,ch:1,st:{},ev:'',docs:0,inv:['agua'],fridge:[],foodFresh:{},water:defaultWater(),gas:defaultGas(),medical:defaultMedical(),appliances:{},vices:{drunk:0,nic:0,alc:0,craving:0},env:{temp:29,comfort:'normal'},weapon:'',gCash:0,gIllicitCash:0,stash:[],sCash:0,sIllicitCash:0,stashCash:0,stashIllicitCash:0,cheated:false,cheatCount:0,wanted:0,fines:0,charges:[],jail:0,impound:{},inj:'',ill:'',medBill:0,ins:0,bag:'',mask:0,outfit:0,ownedOutfits:[0],closet:[],look:{hs:'short',hc:'#1a1410',bd:'none',ac:'none',cc:'#e63946',sk:'#c68642',gender:'male',hairType:'liso'},biz:{type:'',stock:0,emp:0,cash:0,taxDue:0,protPaid:0,protRefused:0},social:{partner:'',allies:[],enemies:[],favor:null,lastCallD:0},camp:{active:{},done:{},flags:{},decisions:[],clues:[],docs:[],pending:[]},huella:defaultHuella(),eco:defaultEco(),city:defaultCity(),life:defaultLife(),bizEco:defaultBizEco(),crim:defaultCrim(),homeSys:defaultHomeSys(),interiors:defaultInteriors(),vehWorld:defaultVehWorld(),audioCfg:defaultAudioCfg(),combatSys:defaultCombatSys(),phys:defaultPhys(),spatial:defaultSpatial(),worldExp:defaultWorldExp(),infra:defaultInfra(),electricalTopology:defaultElectricalTopology(),obj3d:defaultObj3d(),npcMind:defaultNpcMind(),infoGov:defaultInfoGov(),groom:defaultGroom(),wardrobe:defaultWardrobe(),driveMode:'steer_north',carib:null,nexus:null,patrimonio:null,homeLife:null,familyWorld:null,dailyLife:null,initialLife:null,saveVersion:2,playerPos:null,npcProfiles:{},npcStates:{},idDoc:0,lic:0,perm:0,edu:defaultEdu(),home:{ownBarrio:0,ownApto:0,aptoRent:0},util:{luz:'none',agua:'legal',net:'none',inv:0,tinaco:0,cama:0,fibra:0},grid:{eliteCut:0,watCut:0,netCut:0,fairMode:0},sectors:defaultSectors(),phone:{bat:88,data:120,plan:'prepago',planExp:0,sound:1,installedApps:[...DEFAULT_PHONE_APPS]},vs:{moto:{eng:85,tir:85,oil:80,col:'#2b2d42',turbo:0,alarm:0,glp:0,trunk:['parche'],glove:[]},car:{eng:90,tir:88,oil:85,col:'#8ecae6',turbo:0,alarm:0,glp:0,trunk:['bidon','parche'],glove:['papeles','botiquin']}}};
+const D0={m:30,bank:0,banks:{cero:0,coop:0},cards:{cero:0,coop:0},txLog:[],fiscal:defaultFiscal(),economicConfig:defaultEconomicConfig(),ceroTax:0,debt:0,h:75,thirst:100,e:80,y:80,hp:100,t:420,d:1,rent:0,job:0,shifts:0,jobTrack:{lastWorkDay:0,hiredDay:0,missedDays:0,lateDays:0,warnings:0,firedCount:0,firedDay:0},hon:{g:0,p:0,c:0,m:0,k:0},rel:{},news:[],msgs:[],met:{},intro:0,playerName:'Alex',moto:0,fuel:0,car:0,fuel2:0,bet:0,prize:0,fiado:0,fiadoD:0,paidW:0,friDone:0,bill:0,task:null,gigs:0,ch:1,st:{},ev:'',docs:0,inv:['agua'],fridge:[],foodFresh:{},foodUnits:{},water:defaultWater(),gas:defaultGas(),medical:defaultMedical(),appliances:{},vices:{drunk:0,nic:0,alc:0,craving:0},env:{temp:29,comfort:'normal'},weapon:'',gCash:0,gIllicitCash:0,stash:[],stashes:{},sCash:0,sIllicitCash:0,stashCash:0,stashIllicitCash:0,cheated:false,cheatCount:0,wanted:0,fines:0,charges:[],jail:0,impound:{},inj:'',ill:'',medBill:0,ins:0,bag:'',mask:0,outfit:0,ownedOutfits:[0],closet:[],look:{hs:'short',hc:'#1a1410',bd:'none',ac:'none',cc:'#e63946',sk:'#c68642',gender:'male',hairType:'liso'},biz:{type:'',stock:0,emp:0,cash:0,taxDue:0,protPaid:0,protRefused:0},social:{partner:'',allies:[],enemies:[],favor:null,lastCallD:0},camp:{active:{},done:{},flags:{},decisions:[],clues:[],docs:[],pending:[]},huella:defaultHuella(),eco:defaultEco(),city:defaultCity(),life:defaultLife(),bizEco:defaultBizEco(),crim:defaultCrim(),homeSys:defaultHomeSys(),interiors:defaultInteriors(),vehWorld:defaultVehWorld(),audioCfg:defaultAudioCfg(),combatSys:defaultCombatSys(),phys:defaultPhys(),spatial:defaultSpatial(),worldExp:defaultWorldExp(),infra:defaultInfra(),electricalTopology:defaultElectricalTopology(),obj3d:defaultObj3d(),npcMind:defaultNpcMind(),infoGov:defaultInfoGov(),groom:defaultGroom(),wardrobe:defaultWardrobe(),driveMode:'steer_north',carib:null,nexus:null,patrimonio:null,homeLife:null,familyWorld:null,dailyLife:null,initialLife:null,saveVersion:2,playerPos:null,npcProfiles:{},npcStates:{},idDoc:0,lic:0,perm:0,edu:defaultEdu(),home:{ownBarrio:0,ownApto:0,aptoRent:0},util:{luz:'none',agua:'legal',net:'none',inv:0,tinaco:0,cama:0,fibra:0},grid:{eliteCut:0,watCut:0,netCut:0,fairMode:0},sectors:defaultSectors(),phone:{bat:88,data:120,plan:'prepago',planExp:0,sound:1,installedApps:[...DEFAULT_PHONE_APPS]},vs:{moto:{eng:85,tir:85,oil:80,col:'#2b2d42',turbo:0,alarm:0,glp:0,trunk:['parche'],glove:[]},car:{eng:90,tir:88,oil:85,col:'#8ecae6',turbo:0,alarm:0,glp:0,trunk:['bidon','parche'],glove:['papeles','botiquin']}}};
 D0.worldGen={version:0,seed:0,generated:false,buildingIds:[],report:null};
 D0.sessionId='';
 D0.sessionSeed=null;
@@ -213,7 +213,38 @@ const ITEMS={
   juguete_mascota:{n:'Juguete de mascota',c:12,w:.3,pet:1,d:'Reutilizable: +28 ánimo y +12 vínculo al jugar con mascotas'},
   champu_mascota:{n:'Champú antipulgas',c:10,w:.4,pet:1,d:'+55 higiene animal y elimina pulgas/garrapatas'},
   botiquin_vet:{n:'Kit veterinario básico',c:18,w:.5,pet:1,d:'+45 salud animal, desparasita y cura heridas leves'},
-  collar_mascota:{n:'Collar identificador',c:14,w:.15,pet:1,d:'Collar de seguridad para adoptar y distinguir tu mascota'}
+  collar_mascota:{n:'Collar identificador',c:14,w:.15,pet:1,d:'Collar de seguridad para adoptar y distinguir tu mascota'},
+  // --- Catálogo ampliado de objetos portátiles (Hogar, Cocina, Vehículos, Personal, Construcción, Comercio) ---
+  escoba:{n:'Escoba doméstica',c:10,w:.8,tool:1,d:'Barre polvo y suciedad del suelo en tu vivienda'},
+  suape:{n:'Suape / Trapeador',c:12,w:.9,tool:1,d:'Limpia y desinfecta pisos en casa o negocio'},
+  recogedor:{n:'Recogedor plástico',c:6,w:.4,tool:1,d:'Complemento para barrer y recoger residuos'},
+  esponja:{n:'Esponja de fregar',c:3,w:.1,d:'Insumo de limpieza para trastes y superficies'},
+  platos:{n:'Juego de platos',c:14,w:1.2,d:'Vajilla doméstica para servir comidas en casa'},
+  vasos:{n:'Juego de vasos',c:10,w:.9,d:'Vasos reutilizables para agua, jugos y bebidas'},
+  cubiertos:{n:'Juego de cubiertos',c:11,w:.5,d:'Tenedores, cuchillos y cucharas de cocina'},
+  olla:{n:'Olla de cocina',c:22,w:1.5,tool:1,d:'Utensilio esencial para guisos, arroz y sopas'},
+  sarten:{n:'Sartén antiadherente',c:18,w:1.1,tool:1,d:'Ideal para frituras, huevos y salteados'},
+  aceite_cocina:{n:'Aceite de cocinar',c:9,w:.9,ing:1,d:'Ingrediente básico para freír y sazonar'},
+  azucar:{n:'Funda de azúcar',c:5,w:1.0,ing:1,d:'Endulzante para café, jugos y postres'},
+  pan_agua:{n:'Pan de agua fresco',c:1.5,w:.35,food:1,h:18,e:6,perish:1,d:'Pan criollo crujiente (+18 hambre, +6 energía)'},
+  vegetales:{n:'Bolsa de vegetales frescos',c:7,w:.8,food:1,ing:1,h:14,hp:6,perish:1,d:'Tomate, cebolla y ají para cocinar o comer (+14 hambre, +6 salud)'},
+  rueda_repuesto:{n:'Rueda de repuesto',c:65,w:8.5,part:1,d:'Sustituye un neumático pinchado en carretera'},
+  bateria_auto:{n:'Batería de vehículo 12V',c:78,w:9.0,part:1,d:'Reemplazo eléctrico para arranque del vehículo'},
+  gato_hidraulico:{n:'Gato hidráulico',c:45,w:4.2,tool:1,d:'Eleva el carro para cambiar ruedas o revisar bajos'},
+  cables_arranque:{n:'Cables de arranque (jumper)',c:24,w:1.3,tool:1,d:'Auxilia baterías descargadas en emergencia'},
+  llaves_casa:{n:'Llaves personales',c:8,w:.1,d:'Juego de llaves de tu vivienda y candados'},
+  cartera_propia:{n:'Cartera personal',c:15,w:.2,d:'Guarda tus documentos, tarjetas y recibos ordenados'},
+  audifonos:{n:'Audífonos inalámbricos',c:28,w:.15,d:'Escucha música y mejora el ánimo en trayectos'},
+  cargador_cel:{n:'Cargador convencional USB',c:14,w:.2,tool:1,d:'Recarga el CERO-TEL en cualquier toma eléctrica'},
+  martillo:{n:'Martillo de carpintero',c:16,w:.9,tool:1,d:'Clava, ajusta y repara estructuras de madera'},
+  clavos:{n:'Caja de clavos',c:6,w:.6,part:1,d:'Insumo básico de carpintería y reparaciones'},
+  tornillos:{n:'Caja de tornillos',c:7,w:.6,part:1,d:'Fijación resistente para muebles e instalaciones'},
+  pintura:{n:'Galón de pintura',c:26,w:3.5,part:1,d:'Renueva paredes interiores y fachadas'},
+  piezas_fontaneria:{n:'Piezas de fontanería',c:19,w:1.1,part:1,d:'Codos, sellos y tuberías para reparar fugas'},
+  caja_mercancia:{n:'Caja de mercancía',c:32,w:3.2,val:44,d:'Lote comercial para surtir negocios o vender'},
+  paquete_envio:{n:'Paquete sellado',c:18,w:1.4,d:'Encomienda embalada lista para entrega'},
+  recibo_compra:{n:'Recibo de compra',c:1,w:.05,d:'Comprobante impreso de transacción comercial'},
+  bolsa_reutilizable:{n:'Bolsa reutilizable',c:5,w:.15,d:'Bolsa ecológica para cargar compras del colmado'}
 };
 const APPLIANCES={
   estufa:{n:'🍳 Estufa de Gas/Eléctrica',price:95,d:'Cocina comida caliente en casa ($4 ingredientes → +55 hambre)'},
@@ -302,9 +333,61 @@ const OUTFITS=[
 const invCap=()=>S.bag==='grande'?12:S.bag==='peq'?8:4;
 const maxW=()=>+( (S.bag==='grande'?24:S.bag==='peq'?14:6) + (S.huella&&S.huella.apt?Math.max(0,Math.floor(((S.huella.apt.str||10)-10)/8)):0) + (S.huella&&S.huella.upgrades?((S.huella.upgrades.cardio||0)+(S.huella.upgrades.resistencia||0))*0.7:0) ).toFixed(1);
 const invW=()=>+(S.inv.reduce((a,id)=>a+((ITEMS[id]&&ITEMS[id].w)||.5),0)).toFixed(1);
-function addItem(id){const it=ITEMS[id];if(!it)return 'Objeto desconocido.';if(S.inv.length>=invCap())return `Sin espacio (${S.inv.length}/${invCap()}). Compra una mochila o guarda cosas en tu cuarto/cajuela.`;if(invW()+it.w>maxW()+.01)return `Demasiado peso (${invW()}/${maxW()} kg). Usa una mochila más grande o la cajuela.`;S.inv.push(id);if(it.food&&it.perish)S.foodFresh[id]=100;return ''}
+function isPerishableFood(id){const it=ITEMS[id];return !!(it&&it.food&&it.perish)}
+function syncFoodUnits(id){
+  S.foodFresh=S.foodFresh||{};S.foodUnits=S.foodUnits||{};
+  if(!isPerishableFood(id))return [];
+  const count=(S.inv||[]).filter(x=>x===id).length;
+  let units=Array.isArray(S.foodUnits[id])?S.foodUnits[id].filter(Number.isFinite):[];
+  if(!units.length&&count>0){
+    const seed=Number.isFinite(S.foodFresh[id])?Math.max(0,Math.min(100,S.foodFresh[id])):100;
+    for(let i=0;i<count;i++)units.push(seed);
+  }else{
+    while(units.length<count)units.push(100);
+    while(units.length>count)units.shift();
+  }
+  units.sort((a,b)=>a-b);
+  S.foodUnits[id]=units;
+  if(units.length)S.foodFresh[id]=units[0];
+  return units;
+}
+function getFoodUnitFresh(id){
+  if(!isPerishableFood(id))return 100;
+  const units=syncFoodUnits(id);
+  if(units.length)return units[0];
+  return Number.isFinite(S.foodFresh&&S.foodFresh[id])?S.foodFresh[id]:100;
+}
+function pushFoodUnit(id,fresh=100){
+  if(!isPerishableFood(id))return;
+  S.foodFresh=S.foodFresh||{};S.foodUnits=S.foodUnits||{};
+  const f=Math.max(0,Math.min(100,Number.isFinite(fresh)?fresh:100));
+  const count=(S.inv||[]).filter(x=>x===id).length;
+  const prevCount=Math.max(0,count-1);
+  let units=Array.isArray(S.foodUnits[id])?S.foodUnits[id].filter(Number.isFinite):[];
+  if(!units.length&&prevCount>0){
+    const seed=Number.isFinite(S.foodFresh[id])?Math.max(0,Math.min(100,S.foodFresh[id])):100;
+    for(let i=0;i<prevCount;i++)units.push(seed);
+  }else{
+    while(units.length<prevCount)units.push(100);
+    while(units.length>prevCount)units.shift();
+  }
+  units.push(f);
+  units.sort((a,b)=>a-b);
+  S.foodUnits[id]=units;
+  S.foodFresh[id]=units[0];
+}
+function takeFoodUnit(id){
+  if(!isPerishableFood(id))return 100;
+  const units=syncFoodUnits(id);
+  const val=units.length?units.shift():(Number.isFinite(S.foodFresh&&S.foodFresh[id])?S.foodFresh[id]:100);
+  S.foodUnits[id]=units;
+  if(units.length)S.foodFresh[id]=units[0];
+  else S.foodFresh[id]=val;
+  return val;
+}
+function addItem(id,opts){const it=ITEMS[id];if(!it)return 'Objeto desconocido.';if(S.inv.length>=invCap())return `Sin espacio (${S.inv.length}/${invCap()}). Compra una mochila o guarda cosas en tu cuarto/cajuela.`;if(invW()+it.w>maxW()+.01)return `Demasiado peso (${invW()}/${maxW()} kg). Usa una mochila más grande o la cajuela.`;S.inv.push(id);if(isPerishableFood(id))pushFoodUnit(id,opts&&Number.isFinite(opts.fresh)?opts.fresh:100);return ''}
 function eatFood(id,arr){const list=arr||S.inv,i=list.indexOf(id),it=ITEMS[id];if(i<0||!it||!it.food)return 'No tienes ese alimento.';
-  list.splice(i,1);const fr=it.perish?(S.foodFresh[id]!==undefined?S.foodFresh[id]:100):100;
+  const fr=it.perish?(list===S.inv?takeFoodUnit(id):(S.foodFresh[id]!==undefined?S.foodFresh[id]:100)):100;list.splice(i,1);
   if(fr<=15){addMedicalAilment('intoxicacion_alimentaria',55,'alimento vencido');S.h=Math.min(100,S.h+Math.round((it.h||10)*.3));return `🤢 Comiste ${it.n} dañado (${Math.round(fr)}% frescura). Te dio intoxicación alimentaria.`}
   const nutrition=typeof HUELLA!=='undefined'?HUELLA.bonuses().nutrition:1;
   const mult=fr<50?.65:1;S.h=Math.min(100,S.h+Math.round((it.h||0)*mult*nutrition));S.e=Math.min(100,S.e+Math.round((it.e||0)*mult*nutrition));if(it.hp)S.hp=Math.min(100,(S.hp||0)+Math.round(it.hp*mult));
@@ -1284,9 +1367,138 @@ const relTag=v=>v<=-20?'Enemigo 💀':v<6?'Desconocido':v<20?'Conocido':v<35?'Co
 const isAlly=n=>!!(S.social&&(S.social.allies.includes(n)||S.social.partner===n));
 const isEnemy=n=>!!(S.social&&S.social.enemies.includes(n));
 const p=(n,seller)=>Math.round(n*PM*((S.hon.m>12||S.hon.g>15)?.9:1)*(seller&&isAlly(seller)?.85:1)*(S.y<25?1.15:1)*100)/100;
-function toast(t,opts){const message=formatPCMoneyText(String(t||'').trim());if(!message)return;const alertEl=typeof document!=='undefined'&&document.getElementById?document.getElementById('alertBanner'):null;const isCrit=!!(opts&&opts.sev==='critical')||/^(?:🚨|🚔|🔥|🚑|💥|☠️)|emergencia|redada|suspendidos|despidieron|embargo|corrientazo/i.test(message);const isWarn=!!(opts&&opts.sev==='warn')||/^(?:⚡|⚠️|🤒|🤧)|apagón|multa|sin luz|explotó un transformador/i.test(message);if(alertEl&&(isCrit||isWarn||(opts&&opts.channel==='alert'))){toast.alertQueue=toast.alertQueue||[];if(alertEl.textContent===message||toast.alertQueue.some(q=>q.m===message))return;const sev=isCrit?'critical':'warn';if(!alertEl.hidden&&alertEl.textContent){toast.alertQueue.push({m:message,sev});if(toast.alertQueue.length>3)toast.alertQueue.shift();return}alertEl.dataset.sev=sev;alertEl.textContent=message;alertEl.hidden=false;if(typeof HUD_MANAGER!=='undefined')HUD_MANAGER.sync();clearTimeout(toast.ai);toast.ai=setTimeout(()=>{alertEl.hidden=true;alertEl.textContent='';if(typeof HUD_MANAGER!=='undefined')HUD_MANAGER.sync();const next=toast.alertQueue.shift();if(next)toast(next.m,{channel:'alert',sev:next.sev})},Math.min(4400,Math.max(2600,message.length*42)));return}const el=$('tk');if(!el)return;toast.queue=toast.queue||[];if(el.textContent===message||toast.queue.includes(message))return;if(el.textContent){toast.queue.push(message);if(toast.queue.length>2)toast.queue.shift();return}el.textContent=message;clearTimeout(toast.i);toast.i=setTimeout(()=>{el.textContent='';const next=toast.queue.shift();if(next)toast(next)},Math.min(3200,Math.max(1900,message.length*38)))}
-function news(t){const clean=formatPCMoneyText(String(t||''));S.news.unshift(`Día ${S.d} (${dayN()}): ${clean}`);S.news=S.news.slice(0,8)}
-function msg(from,text){const clean=formatPCMoneyText(String(text||''));S.msgs.unshift({d:S.d,dw:dayN(),from,text:clean,u:1});S.msgs=S.msgs.slice(0,12);const pop=typeof document!=='undefined'&&document.getElementById?document.getElementById('msgPop'):null;if(pop){msg.queue=msg.queue||[];const preview=`${clean.slice(0,68)}${clean.length>68?'…':''}`;const item={from:String(from||'Teléfono'),preview};if(!pop.hidden&&pop.dataset.key===`${item.from}|${item.preview}`)return;if(!pop.hidden){msg.queue.push(item);if(msg.queue.length>3)msg.queue.shift();return}pop.dataset.key=`${item.from}|${item.preview}`;pop.textContent='';const b=document.createElement('b');b.textContent=`📱 ${item.from}`;const sp=document.createElement('span');sp.textContent=item.preview;pop.appendChild(b);pop.appendChild(sp);pop.hidden=false;clearTimeout(msg.t);msg.t=setTimeout(()=>{pop.hidden=true;pop.dataset.key='';const next=msg.queue.shift();if(next){pop.dataset.key=`${next.from}|${next.preview}`;pop.textContent='';const nb=document.createElement('b');nb.textContent=`📱 ${next.from}`;const nsp=document.createElement('span');nsp.textContent=next.preview;pop.appendChild(nb);pop.appendChild(nsp);pop.hidden=false;msg.t=setTimeout(()=>{pop.hidden=true;pop.dataset.key=''},4200)}},4500);return}toast(`📱 ${from}: ${clean.slice(0,52)}${clean.length>52?'…':''}`)}
+function toast(t,opts){
+  const message=formatPCMoneyText(String(t||'').trim());
+  if(!message)return;
+  const o=opts||{};
+  const RANK={critical:4,personal:3,warn:2,normal:1,ambient:0};
+  const priority=(o.priority&&RANK[o.priority]!==undefined)?o.priority
+    :(o.sev==='critical'||/^(?:🚨|🚔|🔥|🚑|💥|☠️)|emergencia|redada|suspendidos|despidieron|embargo|corrientazo/i.test(message))?'critical'
+    :(o.channel==='personal'||/alquiler|desaloj|casera|recibo cero|tu negocio|alarma de/i.test(message))?'personal'
+    :(o.sev==='warn'||/^(?:⚡|⚠️|🤒|🤧)|apagón|multa|sin luz|explotó un transformador/i.test(message))?'warn'
+    :(o.channel==='ambient')?'ambient':'normal';
+  const rank=RANK[priority]??1;
+  toast._seq=(toast._seq||0)+1;
+  const pushPrioritized=(queue,item,maxLen)=>{
+    if(queue.some(q=>(typeof q==='string'?q:q.m)===item.m))return false;
+    queue.push(item);
+    queue.sort((a,b)=>((b.rank??1)-(a.rank??1))||((a.seq||0)-(b.seq||0)));
+    while(queue.length>maxLen)queue.pop();
+    return true;
+  };
+  const alertEl=typeof document!=='undefined'&&document.getElementById?document.getElementById('alertBanner'):null;
+  const isCrit=priority==='critical',isPersonal=priority==='personal',isWarn=priority==='warn';
+  if(alertEl&&(isCrit||isPersonal||isWarn||o.channel==='alert')){
+    toast.alertQueue=toast.alertQueue||[];
+    if(alertEl.textContent===message||toast.alertQueue.some(q=>q.m===message))return;
+    const sev=isCrit?'critical':'warn';
+    if(!alertEl.hidden&&alertEl.textContent){
+      pushPrioritized(toast.alertQueue,{m:message,sev,priority,rank,seq:toast._seq},4);
+      return;
+    }
+    alertEl.dataset.sev=sev;
+    alertEl.dataset.priority=priority;
+    alertEl.textContent=message;
+    alertEl.hidden=false;
+    if(typeof HUD_MANAGER!=='undefined')HUD_MANAGER.sync();
+    clearTimeout(toast.ai);
+    toast.ai=setTimeout(()=>{
+      alertEl.hidden=true;
+      alertEl.textContent='';
+      alertEl.dataset.priority='';
+      if(typeof HUD_MANAGER!=='undefined')HUD_MANAGER.sync();
+      const next=toast.alertQueue.shift();
+      if(next)toast(next.m,{channel:'alert',sev:next.sev,priority:next.priority});
+    },Math.min(4400,Math.max(2600,message.length*42)));
+    return;
+  }
+  const el=$('tk');
+  if(!el)return;
+  toast.queue=toast.queue||[];
+  if(el.textContent===message||toast.queue.some(q=>(typeof q==='string'?q:q.m)===message))return;
+  if(el.textContent){
+    pushPrioritized(toast.queue,{m:message,priority,rank,seq:toast._seq},3);
+    return;
+  }
+  el.textContent=message;
+  clearTimeout(toast.i);
+  toast.i=setTimeout(()=>{
+    el.textContent='';
+    const next=toast.queue.shift();
+    if(next){
+      const nextMsg=typeof next==='string'?next:next.m;
+      const nextPri=typeof next==='string'?'normal':next.priority;
+      toast(nextMsg,{priority:nextPri});
+    }
+  },Math.min(3200,Math.max(1900,message.length*38)));
+}
+const NOTIF_CENTER={
+  RANK:{critical:4,personal:3,warn:2,normal:1,ambient:0},
+  isPhoneDead(){return !!(typeof S!=='undefined'&&S&&S.phone&&Number(S.phone.bat)<=0)},
+  notify(t,opts){return toast(t,opts)},
+  message(from,text,opts){return msg(from,text,opts)},
+  news(t){return news(t)}
+};
+function news(t,opts){
+  const clean=formatPCMoneyText(String(t||'').trim());
+  if(!clean)return false;
+  const o=opts||{};
+  if(o.confirmed===false){
+    if(typeof LIFE!=='undefined'&&typeof LIFE.spreadRumor==='function')LIFE.spreadRumor(o.origin||'Vecino',clean,{domain:o.domain||'barrio'});
+    else if(typeof ECO!=='undefined'&&typeof ECO.addRumor==='function')ECO.addRumor(clean);
+    return false;
+  }
+  const entry=`Día ${S.d} (${dayN()}): ${clean}`;
+  if(S.news[0]===entry)return false;
+  S.news.unshift(entry);
+  S.news=S.news.slice(0,8);
+  if(!Array.isArray(S.confirmedNews))S.confirmedNews=[];
+  S.confirmedNews.unshift({d:S.d,dw:dayN(),text:clean,source:o.source||'world_event',eventId:o.eventId||'',confirmed:true});
+  S.confirmedNews=S.confirmedNews.slice(0,20);
+  return true;
+}
+function flushMsgPop(){
+  const pop=typeof document!=='undefined'&&document.getElementById?document.getElementById('msgPop'):null;
+  if(!pop)return;
+  if(typeof S!=='undefined'&&S&&S.phone&&Number(S.phone.bat)<=0){pop.hidden=true;pop.dataset.key='';return}
+  msg.queue=msg.queue||[];
+  const next=msg.queue.shift();
+  if(!next){pop.hidden=true;pop.dataset.key='';return}
+  pop.dataset.key=next.key;
+  pop.textContent='';
+  const b=document.createElement('b');b.textContent=`📱 ${next.from}`;
+  const sp=document.createElement('span');sp.textContent=next.preview;
+  pop.appendChild(b);pop.appendChild(sp);pop.hidden=false;
+  clearTimeout(msg.t);
+  msg.t=setTimeout(()=>{
+    pop.hidden=true;
+    pop.dataset.key='';
+    if(msg.queue&&msg.queue.length)flushMsgPop();
+  },4200);
+}
+function msg(from,text,opts){
+  const clean=formatPCMoneyText(String(text||'').trim());
+  if(!clean)return;
+  const sender=String(from||'Teléfono');
+  const dupRecent=(S.msgs||[]).slice(0,6).some(m=>m&&m.d===S.d&&m.from===sender&&m.text===clean);
+  if(!dupRecent){
+    S.msgs.unshift({d:S.d,dw:dayN(),from:sender,text:clean,u:1});
+    S.msgs=S.msgs.slice(0,12);
+  }
+  if(typeof S!=='undefined'&&S&&S.phone&&Number(S.phone.bat)<=0)return;
+  const pop=typeof document!=='undefined'&&document.getElementById?document.getElementById('msgPop'):null;
+  if(pop){
+    msg.queue=msg.queue||[];
+    const preview=`${clean.slice(0,68)}${clean.length>68?'…':''}`;
+    const key=`${sender}|${preview}`;
+    if((!pop.hidden&&pop.dataset.key===key)||msg.queue.some(q=>q.key===key))return;
+    msg.queue.push({from:sender,preview,key});
+    if(msg.queue.length>6)msg.queue.shift();
+    if(pop.hidden)flushMsgPop();
+    return;
+  }
+  if(!dupRecent)toast(`📱 ${sender}: ${clean.slice(0,52)}${clean.length>52?'…':''}`,Object.assign({channel:'personal',priority:'personal'},opts||{}));
+}
 function checkCh(){
   const entry=typeof INITIAL_LIFE_DIRECTOR!=='undefined'&&INITIAL_LIFE_DIRECTOR.getCampaignEntry?INITIAL_LIFE_DIRECTOR.getCampaignEntry():null;
   const distName=typeof INITIAL_LIFE_DIRECTOR!=='undefined'&&S.initialLife?INITIAL_LIFE_DIRECTOR.districtLabel(S.initialLife.district):'la isla';

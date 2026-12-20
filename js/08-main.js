@@ -184,7 +184,7 @@ if((v.concho||v.guagua)&&typeof CARIB!=='undefined'&&CARIB.UNIONS[v.union]){cons
 if(v.smoke>tm)smokeFx(x,y-(bus?2.2:tk?1.9:1.15)*s,s);
 if(v.spark>tm){ctx.strokeStyle='#fde047';ctx.lineWidth=Math.max(1.5,s*.07);for(let i=0;i<5;i++){const a2=tm*22+i*1.3;ctx.beginPath();ctx.moveTo(x,y-.9*s);ctx.lineTo(x+Math.cos(a2)*.65*s,y-.9*s+Math.sin(a2)*.45*s);ctx.stroke()}}
 if(v.alarmOn>tm){const on=Math.sin(tm*20)>0,al=T3(m,0,1.5,0);if(al&&on){GL.push([al[0],al[1],s*2.8,'rgba(239,68,68,.65)']);ctx.fillStyle='#ef4444';ctx.beginPath();ctx.arc(al[0],al[1],Math.max(2,.12*s),0,7);ctx.fill()}if(s>10&&Math.sin(tm*5)>0)bub('🚨 ¡BEEP-BEEP!',x,y-2.4*s,s)}
-if(v.wait>1.8&&s>10)bub(v.hold>0?v.say:['¡PIIIII!','¡Muévete, mano!','¡Otro tapón!'][v.k%3],x,y-(bus?3.5:tk?3.3:2.3)*s,s)}
+if(v.wait>(typeof trafficDriverProfile==='function'?trafficDriverProfile(v).hornThreshold:1.8)&&s>10)bub(v.hold>0?v.say:['¡PIIIII!','¡Muévete, mano!','¡Otro tapón!'][v.k%3],x,y-(bus?3.5:tk?3.3:2.3)*s,s)}
 function vehDoorPt(v){const zx=v.ax==='z',off=((v.wd||1.7)/2+.85)*(v.pk?-Math.sign((zx?v.x:v.z)-v.laneC):1);return zx?[v.x+off,v.z]:[v.x,v.z+off]}
 function trafficPoseClear(v,pose,vehicles,people,pad=.25){
   const {x,z}=pose;
@@ -194,10 +194,11 @@ function trafficPoseClear(v,pose,vehicles,people,pad=.25){
   return !people.some(p=>p&&p!==v.out&&!p.gone&&p.x>box.x0&&p.x<box.x1&&p.z>box.z0&&p.z<box.z1);
 }
 function trafficBayPathClear(v,end,vehicles,people){
+  const pad=.35+(typeof trafficDriverProfile==='function'?trafficDriverProfile(v).baySpacePad:0);
   const steps=Math.ceil(Math.hypot(end.x-v.x,end.z-v.z)/.5);
   for(let i=1;i<=steps;i++){
     const x=v.x+(end.x-v.x)*i/steps,z=v.z+(end.z-v.z)*i/steps;
-    if(!trafficPoseClear(v,{...v,x,z},vehicles,people,.35))return false;
+    if(!trafficPoseClear(v,{...v,x,z},vehicles,people,pad))return false;
   }
   return true;
 }
@@ -233,8 +234,336 @@ function departPk(v,vehicles,people){
   if(v.out){v.out.gone=1;v.out=0}
   v.st='drive';v.bayMove={pk,leaving:true};
 }
-function trafficTurnPlan(v,ic){
+var TRAFFIC_DRIVER_PROFILES={
+  prudente:{speedMult:.88,accelMult:.82,brakeMult:1.08,gapMult:1.45,turnSpeedMult:.85,baySpacePad:.3,reactionDelay:.05,hornThreshold:3.4,overtakeWill:.15,yieldBias:1.4,rainCaution:1.35},
+  impaciente:{speedMult:1.08,accelMult:1.18,brakeMult:1.05,gapMult:.72,turnSpeedMult:1.08,baySpacePad:.15,reactionDelay:0,hornThreshold:.85,overtakeWill:.92,yieldBias:.55,rainCaution:.85},
+  rapido:{speedMult:1.24,accelMult:1.38,brakeMult:1.12,gapMult:.85,turnSpeedMult:1.15,baySpacePad:.15,reactionDelay:0,hornThreshold:1.4,overtakeWill:.8,yieldBias:.65,rainCaution:.75},
+  distraido:{speedMult:.94,accelMult:.88,brakeMult:.85,gapMult:1.1,turnSpeedMult:.9,baySpacePad:.35,reactionDelay:.55,hornThreshold:2.8,overtakeWill:.2,yieldBias:.95,rainCaution:1},
+  experimentado:{speedMult:1.05,accelMult:1.1,brakeMult:1.15,gapMult:.95,turnSpeedMult:1.18,baySpacePad:.08,reactionDelay:0,hornThreshold:2.2,overtakeWill:.65,yieldBias:1.05,rainCaution:1.05},
+  novato:{speedMult:.84,accelMult:.78,brakeMult:.92,gapMult:1.35,turnSpeedMult:.72,baySpacePad:.65,reactionDelay:.22,hornThreshold:3.6,overtakeWill:.08,yieldBias:1.35,rainCaution:1.25}
+};
+var TRAFFIC_DRIVER_STYLE_LIST=['prudente','impaciente','rapido','distraido','experimentado','novato'];
+function trafficDriverRole(v){
+  if(!v)return 'particular';
+  if(v.amb||v.cop)return 'emergencia';
+  if(v.t==='moto'||v.t==='bici')return 'motorista';
+  if(v.t==='truck'||v.supplier||v.garbage)return 'camionero';
+  if(v.concho)return 'chofer_concho';
+  if(v.guagua||v.t==='bus')return 'chofer_guagua';
+  return 'particular';
+}
+function trafficDriverStyle(v){
+  if(!v)return 'prudente';
+  if(v.driverStyle&&TRAFFIC_DRIVER_PROFILES[v.driverStyle])return v.driverStyle;
+  if(v.vehicleId&&typeof S!=='undefined'&&S.vehWorld&&S.vehWorld.units&&S.vehWorld.units[v.vehicleId]){
+    const st=S.vehWorld.units[v.vehicleId].driverStyle;
+    if(st&&TRAFFIC_DRIVER_PROFILES[st]){v.driverStyle=st;return st}
+  }
+  if(v.amb||v.cop){v.driverStyle='experimentado';return v.driverStyle}
+  if(v.loco){v.driverStyle=(v.k||0)%2===0?'rapido':'impaciente';return v.driverStyle}
+  if(v.concho){v.driverStyle='impaciente';return v.driverStyle}
+  const idx=Math.abs(Math.floor(v.k||0))%TRAFFIC_DRIVER_STYLE_LIST.length;
+  v.driverStyle=TRAFFIC_DRIVER_STYLE_LIST[idx];
+  return v.driverStyle;
+}
+function trafficDriverProfile(v){
+  const style=trafficDriverStyle(v);
+  const role=trafficDriverRole(v);
+  const base=TRAFFIC_DRIVER_PROFILES[style]||TRAFFIC_DRIVER_PROFILES.prudente;
+  const p={...base,style,role};
+  if(role==='motorista'){
+    p.accelMult*=1.18;p.turnSpeedMult*=1.15;p.gapMult*=.82;p.overtakeWill=Math.min(1,p.overtakeWill+.25);
+  }else if(role==='camionero'){
+    p.accelMult*=.72;p.brakeMult*=.82;p.turnSpeedMult*=.76;p.gapMult*=1.28;p.overtakeWill*=.35;
+  }else if(role==='chofer_concho'){
+    p.accelMult*=1.12;p.speedMult*=1.06;p.hornThreshold*=.75;p.overtakeWill=Math.min(1,p.overtakeWill+.2);
+  }else if(role==='chofer_guagua'){
+    p.accelMult*=.76;p.turnSpeedMult*=.78;p.gapMult*=1.22;p.overtakeWill*=.3;
+  }else if(role==='emergencia'){
+    p.speedMult*=1.22;p.accelMult*=1.25;p.yieldBias=.1;p.overtakeWill=Math.min(1,p.overtakeWill+.3);
+  }
+  return p;
+}
+function trafficOvertakeClear(v,leader,passOff,vehicles,people){
+  const zx=v.ax==='z',dir=v.dir<0?-1:1;
+  const vAlong=zx?v.z:v.x,lAlong=zx?leader.z:leader.x;
+  const passDist=Math.max(12,(lAlong-vAlong)*dir+v.len+(leader.len||3.8)+8);
+  for(const q of vehicles){
+    if(q===v||q===leader||q.down)continue;
+    const qx=q===riding?pl.x:q.x,qz=q===riding?pl.z:q.z;
+    const qAcross=zx?qx:qz,qAlong=zx?qz:qx;
+    if(Math.abs(qAcross-passOff)>(v.wd+(q.wd||1.7))/2+.55)continue;
+    const ahead=(qAlong-vAlong)*dir;
+    const oncoming=q.ax===v.ax&&q.dir!==v.dir;
+    const safetyWindow=oncoming?passDist+Math.max(4,q.v||6)*2.2:passDist;
+    if(ahead>-(v.len+(q.len||3.8))/2-1.5&&ahead<safetyWindow)return false;
+  }
+  const midAlong=vAlong+dir*Math.min(passDist*.5,10);
+  const probe=zx?{...v,x:passOff,z:midAlong,off:passOff}:{...v,x:midAlong,z:passOff,off:passOff};
+  return trafficPoseClear(v,probe,vehicles,people,.25);
+}
+function trafficOvertakeStep(v,curRoad,clearance,vehicles,people,dt,profile){
+  const zx=v.ax==='z',dir=v.dir<0?-1:1;
+  const homeOff=v.laneC+trafficRoadLaneOffset(v,curRoad,v.dir,v.ax);
+  if(v.overtake){
+    const ot=v.overtake;
+    ot.elapsed=(ot.elapsed||0)+dt;
+    const l=ot.leader;
+    const lAlong=l?(zx?l.z:l.x):v.pos-dir*20;
+    const aheadOfLeader=l?((v.pos-lAlong)*dir>(v.len+(l.len||3.8))/2+1.8):true;
+    if(ot.phase==='shift_out'){
+      const safeNow=l&&!l.towed&&trafficOvertakeClear(v,l,ot.passOff,vehicles,people);
+      if(!safeNow&&Math.abs(v.off-homeOff)<.8){ot.phase='shift_back'}
+      else{
+        const delta=ot.passOff-v.off;
+        const step=Math.sign(delta)*Math.min(Math.abs(delta),dt*2.4*profile.turnSpeedMult);
+        const nextOff=v.off+step;
+        const probe=zx?{...v,off:nextOff,x:nextOff,z:v.pos}:{...v,off:nextOff,x:v.pos,z:nextOff};
+        if(trafficPoseClear(v,probe,vehicles,people,.08)){
+          v.off=nextOff;if(zx)v.x=nextOff;else v.z=nextOff;
+        }
+        if(Math.abs(v.off-ot.passOff)<.08)ot.phase='passing';
+      }
+    }else if(ot.phase==='passing'){
+      if(aheadOfLeader||ot.elapsed>8||!l||l.towed)ot.phase='shift_back';
+    }else if(ot.phase==='shift_back'){
+      const delta=homeOff-v.off;
+      const step=Math.sign(delta)*Math.min(Math.abs(delta),dt*2.4*profile.turnSpeedMult);
+      const nextOff=v.off+step;
+      const probe=zx?{...v,off:nextOff,x:nextOff,z:v.pos}:{...v,off:nextOff,x:v.pos,z:nextOff};
+      if(trafficPoseClear(v,probe,vehicles,people,.08)){
+        v.off=nextOff;if(zx)v.x=nextOff;else v.z=nextOff;
+      }
+      if(Math.abs(v.off-homeOff)<.06){
+        v.off=homeOff;if(zx)v.x=homeOff;else v.z=homeOff;
+        v.overtake=null;
+      }
+    }
+    return !!v.overtake;
+  }
+  if(v.turn||v.bayMove||v.yieldingToEmergency)return false;
+  if(curRoad&&curRoad.lanes<=1)return false;
+  const leader=clearance&&clearance.leader;
+  if(!leader||leader.st==='drive'&&leader.dir!==v.dir)return false;
+  if(clearance.gap>9.5||clearance.gap<1.1)return false;
+  const slowLeader=(leader.hold>0||leader.st==='parked'||(leader.v||0)<(v.sp||7)*.62);
+  if(!slowLeader)return false;
+  const willing=profile.overtakeWill>=.45||(leader.hold>0||leader.st==='parked')&&profile.overtakeWill>=.15;
+  if(!willing)return false;
+  if((v.dir>0?v.mx-v.pos:v.pos-v.mn)<18)return false;
+  const oppOff=v.laneC+trafficRoadLaneOffset(v,curRoad,-v.dir,v.ax);
+  if(Math.abs(oppOff-homeOff)<.5)return false;
+  if(!trafficOvertakeClear(v,leader,oppOff,vehicles,people))return false;
+  v.overtake={phase:'shift_out',leader,passOff:oppOff,homeOff,elapsed:0};
+  return true;
+}
+function trafficEmergencyYield(v,curRoad,vehicles,people,dt){
+  if(v.amb||v.cop){v.yieldingToEmergency=0;return false}
+  const zx=v.ax==='z';
+  let activeEm=null;
+  for(const e of vehicles){
+    if(e===v||(!e.amb&&!e.cop)||e.st==='parked'||e.down||e.towed)continue;
+    if(e.ax!==v.ax||e.dir!==v.dir)continue;
+    const along=((zx?v.z-e.z:v.x-e.x)*e.dir);
+    if(along>-2&&along<26&&Math.abs((zx?v.x-e.x:v.z-e.z))<4.5){activeEm=e;break}
+  }
+  if(!activeEm){v.yieldingToEmergency=0;return false}
+  v.yieldingToEmergency=activeEm.k||1;
+  const laneOff=trafficRoadLaneOffset(v,curRoad,v.dir,v.ax);
+  const side=Math.sign(laneOff)||(zx?-v.dir:v.dir);
+  const pullTarget=v.laneC+side*Math.min(3.1-v.wd/2,Math.abs(laneOff)+.95);
+  const delta=pullTarget-v.off;
+  if(Math.abs(delta)>.02){
+    const nextOff=v.off+Math.sign(delta)*Math.min(Math.abs(delta),dt*1.8);
+    const probe=zx?{...v,off:nextOff,x:nextOff,z:v.pos}:{...v,off:nextOff,x:v.pos,z:nextOff};
+    if(trafficPoseClear(v,probe,vehicles,people,.06)){
+      v.off=nextOff;if(zx)v.x=nextOff;else v.z=nextOff;
+    }
+  }
+  return true;
+}
+function trafficYieldCheck(v,curRoad,vehicles,profile){
+  const zx=v.ax==='z',dir=v.dir<0?-1:1;
+  // 1. Calle estrecha de 1 carril: ceder paso ante vehículo contrario
+  if(curRoad&&curRoad.lanes<=1){
+    for(const q of vehicles){
+      if(q===v||q.down||q.st==='parked'||q.ax!==v.ax||q.dir===v.dir)continue;
+      const along=((zx?q.z-v.z:q.x-v.x)*dir);
+      if(along>0&&along<14&&Math.abs((zx?q.x-v.x:q.z-v.z))<2.8){
+        const qProf=trafficDriverProfile(q);
+        const qPriority=!!(q.amb||q.cop)||(qProf.yieldBias<profile.yieldBias)||(qProf.yieldBias===profile.yieldBias&&(q.k||0)<(v.k||0));
+        if(qPriority)return Math.max(0,along-(v.len+(q.len||3.8))/2-2.2);
+      }
+    }
+  }
+  return Infinity;
+}
+function trafficWsdRoads(){
+  if(typeof WSD==='undefined'||typeof WSD.roadNetwork!=='function')return [];
+  const sig=WSD.topology&&WSD.topology._roadSignature||'';
+  if(trafficWsdRoads._sig===sig&&Array.isArray(trafficWsdRoads._cache))return trafficWsdRoads._cache;
+  const raw=WSD.roadNetwork()||[];
+  const list=raw.filter(r=>r&&r.lanes!==0&&r.type!=='peatonal').map(r=>{
+    const dx=r.x1-r.x0,dz=r.z1-r.z0,ax=dx>=dz?'x':'z';
+    return{
+      id:r.id,name:r.name||r.id,ax,
+      laneC:ax==='x'?(r.z0+r.z1)/2:(r.x0+r.x1)/2,
+      mn:ax==='x'?r.x0:r.z0,mx:ax==='x'?r.x1:r.z1,
+      x0:r.x0,x1:r.x1,z0:r.z0,z1:r.z1,
+      lanes:Number.isFinite(r.lanes)?r.lanes:2,
+      width:ax==='x'?dz:dx,
+      direction:r.direction||'bidireccional',
+      speedLimit:r.speedLimit||50
+    };
+  });
+  trafficWsdRoads._sig=sig;trafficWsdRoads._cache=list;trafficWsdRoads._crossings=new Map();
+  return list;
+}
+function trafficRoadIsClosed(roadId){
+  return !!(roadId&&typeof WSD!=='undefined'&&typeof WSD.isRoadClosed==='function'&&WSD.isRoadClosed(roadId));
+}
+function trafficRoadById(roadId){
+  if(!roadId)return null;
+  return trafficWsdRoads().find(r=>r.id===roadId)||null;
+}
+function trafficRoadAt(x,z,preferredAx){
+  const roads=trafficWsdRoads();
+  if(!roads.length)return null;
+  let fallback=null;
+  for(const r of roads){
+    if(x>=r.x0-.75&&x<=r.x1+.75&&z>=r.z0-.75&&z<=r.z1+.75){
+      if(!preferredAx||r.ax===preferredAx)return r;
+      if(!fallback)fallback=r;
+    }
+  }
+  return fallback;
+}
+function trafficRoadLaneOffset(v,road,dir=v.dir,ax=v.ax){
+  if(road&&road.lanes<=1)return 0;
+  return trafficLaneOffset(v,dir,ax);
+}
+function trafficCrossingsForRoad(road){
+  if(!road)return [];
+  const cache=trafficWsdRoads._crossings||(trafficWsdRoads._crossings=new Map());
+  if(cache.has(road.id))return cache.get(road.id);
+  const roads=trafficWsdRoads(),out=[];
+  for(const c of roads){
+    if(c.ax===road.ax)continue;
+    if(road.ax==='z'){
+      if(c.x0<=road.laneC+1.2&&c.x1>=road.laneC-1.2&&c.laneC>=road.mn+2.5&&c.laneC<=road.mx-2.5){
+        out.push({ic:c.laneC,road:c});
+      }
+    }else{
+      if(c.z0<=road.laneC+1.2&&c.z1>=road.laneC-1.2&&c.laneC>=road.mn+2.5&&c.laneC<=road.mx-2.5){
+        out.push({ic:c.laneC,road:c});
+      }
+    }
+  }
+  out.sort((a,b)=>a.ic-b.ic);
+  cache.set(road.id,out);
+  return out;
+}
+var TRAFFIC_TRANSIT_ROUTES={
+  ruta_sur:['barrio','ciudad','lomas_oeste','valle_verde','ensanche_sur'],
+  fenatracero:['barrio','ciudad','centro_norte','bahia_norte','playa'],
+  puerto_union:['puerto','playa','parque_ind_sur','ensanche_sur','barrio']
+};
+function trafficPickDestination(v){
+  if(v.autonomousTrip&&v.autonomousTrip.dest)return v.autonomousTrip.dest;
+  if((v.guagua||v.concho)&&typeof TRANSIT_STOPS!=='undefined'&&Array.isArray(TRANSIT_STOPS)&&TRANSIT_STOPS.length){
+    const seq=TRAFFIC_TRANSIT_ROUTES[v.union]||TRAFFIC_TRANSIT_ROUTES.ruta_sur;
+    if(!Number.isInteger(v.transitStopIdx))v.transitStopIdx=0;
+    const stopId=seq[v.transitStopIdx%seq.length];
+    const stop=TRANSIT_STOPS.find(s=>s.id===stopId)||TRANSIT_STOPS[0];
+    if(stop)return{x:stop.x,z:stop.z,stopId:stop.id};
+  }
+  if(v.pkGoal)return{x:v.pkGoal.x,z:v.pkGoal.z};
+  const roads=trafficWsdRoads().filter(r=>!trafficRoadIsClosed(r.id));
+  if(!roads.length)return null;
+  const pick=roads[(Math.abs(Math.floor((v.k||1)*13+(tm||0)*3+Math.random()*roads.length)))%roads.length];
+  const frac=.2+Math.random()*.6;
+  const along=pick.mn+(pick.mx-pick.mn)*frac;
+  return pick.ax==='x'?{x:along,z:pick.laneC,roadId:pick.id}:{x:pick.laneC,z:along,roadId:pick.id};
+}
+function trafficPlanWsdRoute(v,dest){
+  if(!dest||typeof WSD==='undefined'||typeof WSD.findRoute!=='function')return null;
+  const route=WSD.findRoute({x:v.x,z:v.z},{x:dest.x,z:dest.z},'vehicle');
+  if(!route||!route.ok||!Array.isArray(route.path)||route.path.length<2)return null;
+  const waypoints=[];
+  for(let i=0;i<route.path.length;i++){
+    const pt=route.path[i];
+    if(!waypoints.length||Math.hypot(pt.x-waypoints[waypoints.length-1].x,pt.z-waypoints[waypoints.length-1].z)>2){
+      waypoints.push({x:pt.x,z:pt.z});
+    }
+  }
+  return{
+    dest:{x:dest.x,z:dest.z,stopId:dest.stopId||''},
+    waypoints,index:0,
+    roadIds:Array.isArray(route.roadIds)?route.roadIds.slice():[],
+    revision:(WSD.topology&&WSD.topology._revision)||0
+  };
+}
+function trafficEnsureRoute(v){
+  if(typeof WSD==='undefined'||typeof WSD.findRoute!=='function')return null;
+  const rev=(WSD.topology&&WSD.topology._revision)||0;
+  const route=v.wsdRoute;
+  const invalid=!route||route.revision!==rev||route.index>=route.waypoints.length
+    ||(Array.isArray(route.roadIds)&&route.roadIds.some(id=>trafficRoadIsClosed(id)));
+  if(!invalid){
+    while(route.index<route.waypoints.length-1&&Math.hypot(route.waypoints[route.index].x-v.x,route.waypoints[route.index].z-v.z)<6.5){
+      route.index++;
+    }
+    return route;
+  }
+  const dest=trafficPickDestination(v);
+  if(!dest){v.wsdRoute=null;return null}
+  v.wsdRoute=trafficPlanWsdRoute(v,dest);
+  return v.wsdRoute;
+}
+function trafficTurnPlan(v,ic,crossRoad){
   const ax=v.ax==='z'?'x':'z',g=v.pkGoal;
+  if(crossRoad){
+    if(trafficRoadIsClosed(crossRoad.id))return null;
+    const route=v.wsdRoute;
+    const wp=route&&route.waypoints&&route.waypoints[Math.min(route.index,route.waypoints.length-1)];
+    const curRoad=trafficRoadById(v.roadId)||trafficRoadAt(v.x,v.z,v.ax);
+    const curClosed=curRoad&&trafficRoadIsClosed(curRoad.id);
+    const nearDeadEnd=(v.dir>0?v.mx-ic:ic-v.mn)<12;
+    let wantTurn=false,dir=0;
+    if(wp){
+      const dCross=Math.abs((ax==='x'?wp.z:wp.x)-ic);
+      const alongDelta=(ax==='x'?wp.x:wp.z)-v.laneC;
+      if(dCross<8&&Math.abs(alongDelta)>3.5){wantTurn=true;dir=alongDelta>=0?1:-1}
+      else if(route.waypoints.length>route.index+1){
+        const nxt=route.waypoints[route.index+1];
+        const dNxt=Math.abs((ax==='x'?nxt.z:nxt.x)-ic);
+        const nxtDelta=(ax==='x'?nxt.x:nxt.z)-v.laneC;
+        if(dNxt<8&&Math.abs(nxtDelta)>3.5){wantTurn=true;dir=nxtDelta>=0?1:-1}
+      }
+    }
+    if(!wantTurn&&(curClosed||nearDeadEnd)){
+      wantTurn=true;
+      const roomPos=crossRoad.mx-v.laneC,roomNeg=v.laneC-crossRoad.mn;
+      dir=roomPos>=roomNeg?1:-1;
+    }
+    if(!wantTurn&&!v.autonomousTrip&&!v.guagua&&!v.concho){
+      const direct=g&&g.ax===ax&&Math.abs(g.lane.c-ic)<2;
+      const connector=g&&g.ax===v.ax&&Math.abs(g.lane.c-v.laneC)>2;
+      if(direct||connector){wantTurn=true;dir=(g[ax]>=v.laneC?1:-1)}
+      else if(!route&&Math.random()<.28){wantTurn=true;dir=Math.random()<.5?1:-1}
+    }
+    if(!wantTurn)return null;
+    const margin=Math.max(2,v.len/2+.5);
+    const mn=crossRoad.mn+margin,mx=crossRoad.mx-margin;
+    let pos=v.laneC+dir*4.6;
+    if(pos<mn||pos>mx){
+      dir=-dir;pos=v.laneC+dir*4.6;
+      if(pos<mn||pos>mx)return null;
+    }
+    const off=ic+trafficRoadLaneOffset(v,crossRoad,dir,ax);
+    const end={ax,dir,laneC:ic,off,pos,mn,mx,roadId:crossRoad.id,x:ax==='x'?pos:off,z:ax==='z'?pos:off};
+    return {start:{x:v.x,z:v.z},control:{x:ax==='x'?v.x:off,z:ax==='z'?v.z:off},end,t:0};
+  }
   const direct=g&&g.ax===ax&&g.lane.c===ic;
   const connector=g&&g.ax===v.ax&&g.lane.c!==v.laneC;
   if(!direct&&!connector&&Math.random()>(g ? .12 : .32))return null;
@@ -247,36 +576,95 @@ function trafficTurnPlan(v,ic){
   const end={ax,dir,laneC:ic,off,pos,mn,mx,x:ax==='x'?pos:off,z:ax==='z'?pos:off};
   return {start:{x:v.x,z:v.z},control:{x:ax==='x'?v.x:off,z:ax==='z'?v.z:off},end,t:0};
 }
+function trafficUTurnPlan(v,nextDir,nextOff,road){
+  const zx=v.ax==='z';
+  const pull=Math.min(2.2,Math.max(1.2,(v.mx-v.mn)*.12));
+  const apex=nextDir<0?Math.min(v.mx-.2,v.pos+pull):Math.max(v.mn+.2,v.pos-pull);
+  const endPos=nextDir<0?Math.max(v.mn+.5,Math.min(v.pos,apex-pull)):Math.min(v.mx-.5,Math.max(v.pos,apex+pull));
+  const midOff=Math.abs(nextOff-v.off)<.25?(v.off+(nextDir>0?.85:-.85)):nextOff;
+  const start={x:v.x,z:v.z};
+  const c1=zx?{x:v.off,z:apex}:{x:apex,z:v.off};
+  const c2=zx?{x:midOff,z:apex}:{x:apex,z:midOff};
+  const end={
+    ax:v.ax,dir:nextDir,laneC:v.laneC,off:nextOff,pos:endPos,
+    mn:v.mn,mx:v.mx,roadId:road?road.id:v.roadId||'',
+    x:zx?nextOff:endPos,z:zx?endPos:nextOff
+  };
+  return{start,c1,c2,end,t:0,isUTurn:true};
+}
 function trafficTurnClear(v,plan,vehicles,people){
-  const {start:a,control:b,end:c}=plan;
-  const exit={...v,...c};
-  if(trafficClearance(exit,vehicles.filter(q=>q!==v)).gap<2)return false;
+  const exit={...v,...plan.end};
+  const extraPad=typeof trafficDriverProfile==='function'?trafficDriverProfile(v).baySpacePad*.5:0;
+  if(!plan.isUTurn&&trafficClearance(exit,vehicles.filter(q=>q!==v)).gap<2+extraPad)return false;
+  // Ceder el paso al tráfico que viene de frente hacia la curva antes de iniciar el giro.
+  if(!plan.isUTurn){
+    const mid=trafficCurvePose(v,plan,.5);
+    for(const q of vehicles){
+      if(q===v||q.down||q.st!=='drive'||q.turn)continue;
+      const qx=q===riding?pl.x:q.x,qz=q===riding?pl.z:q.z;
+      const qzx=q.ax==='z',qdir=q.dir<0?-1:1;
+      const along=(qzx?mid.z-qz:mid.x-qx)*qdir;
+      const lateral=Math.abs(qzx?mid.x-qx:mid.z-qz);
+      if(lateral<2.8&&along>0&&along<14&&((q.v||0)>.5||along<8))return false;
+    }
+  }
   // Antes de comprometerse, revisar toda la curva y la salida.
   for(let i=1;i<=10;i++){
-    const t=i/10,pose=trafficCurvePose(v,a,b,c,t);
-    if(!trafficPoseClear(v,pose,vehicles,people,.35))return false;
+    const t=i/10,pose=trafficCurvePose(v,plan,t);
+    if(!trafficPoseClear(v,pose,vehicles,people,(plan.isUTurn?.18:.35)+extraPad))return false;
   }
   return true;
 }
 function trafficCurvePose(v,a,b,c,t){
+  if(a&&typeof a==='object'&&a.start&&a.end){
+    const plan=a,u=b;
+    if(plan.c1&&plan.c2){
+      const mt=1-u;
+      const pt=k=>mt*mt*mt*plan.start[k]+3*mt*mt*u*plan.c1[k]+3*mt*u*u*plan.c2[k]+u*u*u*plan.end[k];
+      const tan=k=>3*mt*mt*(plan.c1[k]-plan.start[k])+6*mt*u*(plan.c2[k]-plan.c1[k])+3*u*u*(plan.end[k]-plan.c2[k]);
+      const tx=tan('x'),tz=tan('z');
+      const trafficYaw=(tx*tx+tz*tz>1e-6)?Math.atan2(tx,tz):(v.trafficYaw||0);
+      return{...v,x:pt('x'),z:pt('z'),trafficYaw};
+    }
+    return trafficCurvePose(v,plan.start,plan.control,plan.end,u);
+  }
   const point=k=>(1-t)**2*a[k]+2*t*(1-t)*b[k]+t*t*c[k];
   const trafficYaw=Math.atan2((1-t)*(b.x-a.x)+t*(c.x-b.x),(1-t)*(b.z-a.z)+t*(c.z-b.z));
   return {...v,x:point('x'),z:point('z'),trafficYaw};
 }
 function trafficTurnStep(v,vehicles,people,dt){
-  const turn=v.turn,{start:a,control:b,end:c}=turn;
-  const speed=Math.min(4,(v.v||0)+3*dt);
-  const tangent=k=>2*((1-turn.t)*(b[k]-a[k])+turn.t*(c[k]-b[k]));
-  const t=Math.min(1,turn.t+speed*dt/Math.max(1,Math.hypot(tangent('x'),tangent('z'))));
-  const probe=trafficCurvePose(v,a,b,c,t);
+  const turn=v.turn;
+  const prof=typeof trafficDriverProfile==='function'?trafficDriverProfile(v):{turnSpeedMult:1,accelMult:1};
+  const maxTurnSpd=(turn.isUTurn?2.4:4)*prof.turnSpeedMult;
+  const speed=Math.min(maxTurnSpd,(v.v||0)+3*prof.accelMult*dt);
+  let tanX=0,tanZ=0;
+  if(turn.c1&&turn.c2){
+    const u=turn.t,mt=1-u;
+    tanX=3*mt*mt*(turn.c1.x-turn.start.x)+6*mt*u*(turn.c2.x-turn.c1.x)+3*u*u*(turn.end.x-turn.c2.x);
+    tanZ=3*mt*mt*(turn.c1.z-turn.start.z)+6*mt*u*(turn.c2.z-turn.c1.z)+3*u*u*(turn.end.z-turn.c2.z);
+  }else{
+    const {start:a,control:b,end:c}=turn;
+    tanX=2*((1-turn.t)*(b.x-a.x)+turn.t*(c.x-b.x));
+    tanZ=2*((1-turn.t)*(b.z-a.z)+turn.t*(c.z-b.z));
+  }
+  const t=Math.min(1,turn.t+speed*dt/Math.max(1,Math.hypot(tanX,tanZ)));
+  const probe=trafficCurvePose(v,turn,t);
   if(!trafficPoseClear(v,probe,vehicles,people,.14)){
     v.v=0;
-    if(turn.t===0){v.turn=null;v.trafficYaw=null}
-    else trafficRecovery(v,dt,false,null);
+    if(turn.t===0){v.turn=null;v.trafficYaw=null;return}
+    // Si lleva >=6s atascado al principio del giro, abortar el giro si el carril recto original está despejado.
+    if(turn.t<.45&&(v.stallTime||0)>=6){
+      const straightProbe={...v,turn:null,trafficYaw:null,x:v.ax==='z'?v.off:v.x,z:v.ax==='z'?v.z:v.off};
+      if(trafficPoseClear(v,straightProbe,vehicles,people,.08)){
+        v.turn=null;v.trafficYaw=null;v.x=straightProbe.x;v.z=straightProbe.z;
+        v.pos=v.ax==='z'?v.z:v.x;v.stallTime=0;v.wait=0;return;
+      }
+    }
+    trafficRecovery(v,dt,false,null);
     return
   }
   turn.t=t;v.x=probe.x;v.z=probe.z;v.trafficYaw=probe.trafficYaw;v.v=speed;v.stallTime=0;
-  if(t===1)Object.assign(v,c,{turn:null,trafficYaw:null,wait:0,shoulderPeer:null});
+  if(t===1)Object.assign(v,turn.end,{turn:null,trafficYaw:null,wait:0,shoulderPeer:null});
 }
 function parkVeh(v,pk){
 const pb=B.find(b=>b.int&&b.int.id===pk.bId);
@@ -358,10 +746,56 @@ function vehicleFootprint(v,x=v.x,z=v.z,pad=0){
   return {x0:b.x0-pad,z0:b.z0-pad,x1:b.x1+pad,z1:b.z1+pad,hx:b.hx+pad,hz:b.hz+pad};
 }
 function vehiclesOverlapAt(a,ax,az,b,bx=b.x,bz=b.z,pad=.08){const A=vehicleCollisionBoxes(a,ax,az,pad/2),B=vehicleCollisionBoxes(b,bx,bz,pad/2);return A.some(aa=>B.some(bb=>aa.x0<bb.x1&&aa.x1>bb.x0&&aa.z0<bb.z1&&aa.z1>bb.z0))}
-function vehicleBlocksAhead(v,q,lookAhead,qx=q.x,qz=q.z){const A=vehicleFootprint(v),B=vehicleFootprint(q,qx,qz),zx=v.ax==='z',dir=v.dir<0?-1:1,along=(zx?qz-v.z:qx-v.x)*dir,lateral=Math.abs(zx?qx-v.x:qz-v.z),vAlong=zx?A.hz:A.hx,vAcross=zx?A.hx:A.hz,qAlong=zx?B.hz:B.hx,qAcross=zx?B.hx:B.hz;return lateral<vAcross+qAcross+.12&&along>-(vAlong+qAlong)&&along<vAlong+qAlong+lookAhead}
+function vehicleObbLaneGap(v,q,qx,qz,pad=.15){
+  const A=vehicleFootprint(v),zx=v.ax==='z',dir=v.dir<0?-1:1;
+  const vHalfAlong=zx?A.hz:A.hx,vHalfAcross=(zx?A.hx:A.hz)+pad;
+  const L=q.len||(q.t==='moto'?1.9:q.t==='bici'?1.8:q.t==='truck'?6:q.t==='bus'?7:3.8);
+  const W=q.wd||(q.t==='moto'?.6:q.t==='bici'?.8:q.t==='truck'?2.1:q.t==='bus'?2.3:1.7);
+  const hL=L/2,hW=W/2,yaw=q.trafficYaw;
+  const fx=Math.sin(yaw),fz=Math.cos(yaw),rx=fz,rz=-fx;
+  let poly=[
+    [qx+fx*hL+rx*hW,qz+fz*hL+rz*hW],
+    [qx+fx*hL-rx*hW,qz+fz*hL-rz*hW],
+    [qx-fx*hL-rx*hW,qz-fz*hL-rz*hW],
+    [qx-fx*hL+rx*hW,qz-fz*hL+rz*hW]
+  ].map(([px,pz])=>[(zx?pz-v.z:px-v.x)*dir,zx?px-v.x:pz-v.z]);
+  const clip=(pts,keep,limit)=>{
+    if(!pts.length)return pts;
+    const out=[];
+    for(let i=0;i<pts.length;i++){
+      const a=pts[i],b=pts[(i+1)%pts.length],ia=keep(a[1]),ib=keep(b[1]);
+      if(ia)out.push(a);
+      if(ia!==ib){
+        const t=(limit-a[1])/((b[1]-a[1])||1e-9);
+        out.push([a[0]+(b[0]-a[0])*t,limit]);
+      }
+    }
+    return out;
+  };
+  poly=clip(poly,c=>c>=-vHalfAcross,-vHalfAcross);
+  poly=clip(poly,c=>c<=vHalfAcross,vHalfAcross);
+  if(!poly.length)return null;
+  let minAlong=Infinity,maxAlong=-Infinity;
+  for(const [al] of poly){if(al<minAlong)minAlong=al;if(al>maxAlong)maxAlong=al}
+  if(maxAlong<-vHalfAlong)return null;
+  if(minAlong<vHalfAlong&&maxAlong<=vHalfAlong)return null;
+  return Math.max(0,minAlong-vHalfAlong);
+}
+function vehicleBlocksAhead(v,q,lookAhead,qx=q.x,qz=q.z){
+  if(Number.isFinite(q.trafficYaw)){
+    const gap=vehicleObbLaneGap(v,q,qx,qz,.12);
+    return gap!==null&&gap<lookAhead;
+  }
+  const A=vehicleFootprint(v),B=vehicleFootprint(q,qx,qz),zx=v.ax==='z',dir=v.dir<0?-1:1,along=(zx?qz-v.z:qx-v.x)*dir,lateral=Math.abs(zx?qx-v.x:qz-v.z),vAlong=zx?A.hz:A.hx,vAcross=zx?A.hx:A.hz,qAlong=zx?B.hz:B.hx,qAcross=zx?B.hx:B.hz;return lateral<vAcross+qAcross+.12&&along>-(vAlong+qAlong)&&along<vAlong+qAlong+lookAhead
+}
 function trafficClearance(v,vehicles){let best=Infinity,leader=null;const A=vehicleFootprint(v),zx=v.ax==='z',dir=v.dir<0?-1:1;
   for(const q of vehicles){if(q===v||q.down)continue;const qx=q===riding?pl.x:q.x,qz=q===riding?pl.z:q.z;
     if(Math.abs(qx-v.x)>32||Math.abs(qz-v.z)>32)continue;
+    if(Number.isFinite(q.trafficYaw)){
+      const gap=vehicleObbLaneGap(v,q,qx,qz,.15);
+      if(gap!==null&&gap<best){best=gap;leader=q}
+      continue;
+    }
     const B=vehicleFootprint(q,qx,qz),lateral=Math.abs(zx?qx-v.x:qz-v.z),width=(zx?A.hx+B.hx:A.hz+B.hz)+.15;
     const merging=q.bayMove?.leaving&&q.ax===v.ax&&q.dir===v.dir&&q.laneC===v.laneC;
     if(!merging&&lateral>=width)continue;const along=(zx?qz-v.z:qx-v.x)*dir;
@@ -385,10 +819,12 @@ function trafficShoulderStep(v,vehicles,people,dt){
       }
     }
   }
-  const baseOff=Math.abs(trafficLaneOffset(v));
-  const side=Math.sign(trafficLaneOffset(v));
-  const passOff=v.shoulderPeer?Math.min(3.05-v.wd/2,baseOff+.85):baseOff;
-  const bias=v.shoulderPeer||!v.k?0:Math.min(.16,baseOff-v.wd/2-.25)*Math.sin(v.pos*.095+v.k*2.4);
+  const laneOff=typeof trafficRoadLaneOffset==='function'&&typeof trafficRoadById==='function'
+    ?trafficRoadLaneOffset(v,trafficRoadById(v.roadId)):trafficLaneOffset(v);
+  const baseOff=Math.abs(laneOff);
+  const side=Math.sign(laneOff);
+  const passOff=v.shoulderPeer?(baseOff>0?Math.min(3.05-v.wd/2,baseOff+.85):.35):baseOff;
+  const bias=v.shoulderPeer||!v.k||baseOff===0?0:Math.min(.16,Math.max(0,baseOff-v.wd/2-.25))*Math.sin(v.pos*.095+v.k*2.4);
   const target=v.laneC+(v.shoulderPeer&&v.off!==v.laneC?Math.sign(v.off-v.laneC):side)*(passOff+bias);
   if(Math.abs(target-v.off)<.01)return;
   const next=v.off+Math.sign(target-v.off)*Math.min(Math.abs(target-v.off),dt*.9);
@@ -406,8 +842,14 @@ function trafficRecovery(v,dt,stoppedAtSignal,leader){
   v.stallTime=(v.stallTime||0)+dt;
   // Una cola normal espera al vehículo de delante; una cola inmóvil también
   // necesita recuperarse si su primer vehículo no consigue avanzar.
-  if(leader&&!leader.towed&&leader.st!=='parked'&&(leader.stallTime||0)<18)return false;
-  if(v.stallTime<18)return false;
+  const stallLimit=v.turn?12:18;
+  if(leader&&!leader.towed&&leader.st!=='parked'&&(leader.stallTime||0)<stallLimit)return false;
+  if(v.stallTime<stallLimit)return false;
+  if(v.persistent||v.driverNpc||v.guagua||v.concho||v.autonomousTrip){
+    v.stallTime=0;v.wait=0;v.hold=0;v.wsdRoute=null;v.shoulderPeer=null;
+    if(v.turn){v.turn=null;v.trafficYaw=null}
+    return false;
+  }
   v.towed=1;
   news(`Una grúa municipal retiró un ${v.t==='bus'?'autobús':v.t==='truck'?'camión':'vehículo'} inmóvil para despejar el tránsito.`);
   return true;
@@ -415,30 +857,271 @@ function trafficRecovery(v,dt,stoppedAtSignal,leader){
 let _slowTickAcc=0;
 function trf(dt){evn(dt);life(dt);cqcTick(dt);if(typeof PHYS!=='undefined')PHYS.tick(dt);if(typeof DOMINICAN_LIFE!=='undefined')DOMINICAN_LIFE.tick(dt);if(typeof CARIB!=='undefined')CARIB.tick(dt);if(typeof NPC_TRANSIT!=='undefined')NPC_TRANSIT.tick(dt);if(typeof ANIMALIA!=='undefined')ANIMALIA.tick(dt);if(typeof MP_LOCAL!=='undefined')MP_LOCAL.tick(dt);if(typeof HOME_LIFE!=='undefined')HOME_LIFE.tick(dt);_slowTickAcc+=dt;if(_slowTickAcc>=.25){const sdt=_slowTickAcc;_slowTickAcc=0;if(typeof EXP_LIFE!=='undefined')EXP_LIFE.tick(sdt);if(typeof INFRA!=='undefined')INFRA.tick(sdt);if(typeof OBJ3D!=='undefined')OBJ3D.tick(sdt);if(typeof NPC_MIND!=='undefined')NPC_MIND.tick(sdt);if(typeof NPC_SPATIAL_MOBILITY!=='undefined')NPC_SPATIAL_MOBILITY.tick(sdt);if(typeof NPC_SOCIAL!=='undefined')NPC_SOCIAL.tick(sdt);if(typeof NPC_SERVICES!=='undefined')NPC_SERVICES.tick(sdt);if(typeof NPC_STREET_FOOD!=='undefined')NPC_STREET_FOOD.tick(sdt);if(typeof WORLD_NEXUS!=='undefined')WORLD_NEXUS.tick(sdt);if(typeof NARRATIVE_DIRECTOR!=='undefined')NARRATIVE_DIRECTOR.tick(sdt);if(typeof DAILY_LIFE_DIRECTOR!=='undefined')DAILY_LIFE_DIRECTOR.tick(sdt);if(typeof PATRIMONIO!=='undefined')PATRIMONIO.tick(sdt);HMN=HUM()}else if(!HMN.length){HMN=HUM()}tev-=dt;pedTick(dt);if(tev<0){tev=75+Math.random()*65;const c=TR.filter(v=>v.t!=='moto'&&v.t!=='bici'&&v.st==='drive'&&(typeof WORLD_ACTIVITY==='undefined'||WORLD_ACTIVITY.tierFor(v)==='full')),v=c[Math.random()*c.length|0];if(v){v.hold=6+Math.random()*6;v.say='¡Se dañó el carro!'}}
 advanceCityTraffic(dt)}
+function trafficSimTier(v){
+  if(typeof pl==='undefined'||!pl)return 'full';
+  const dx=Math.abs(v.x-pl.x),dz=Math.abs(v.z-pl.z);
+  const d=Math.max(dx,dz);
+  if(d<=55)return 'full';
+  if(d<=120)return 'medium';
+  return 'far';
+}
+function trafficAlignToWsdRoad(v,road,dirHint){
+  if(!road)return;
+  v.roadId=road.id;v.ax=road.ax;v.laneC=road.laneC;
+  const margin=Math.max(2,(v.len||3.8)/2+.5);
+  v.mn=road.mn+margin;v.mx=road.mx-margin;
+  if(dirHint===1||dirHint===-1)v.dir=dirHint;
+  const off=road.laneC+trafficRoadLaneOffset(v,road,v.dir,v.ax);
+  v.off=off;
+  if(road.ax==='z'){v.x=off;v.pos=clamp(v.z,v.mn,v.mx);v.z=v.pos}
+  else{v.z=off;v.pos=clamp(v.x,v.mn,v.mx);v.x=v.pos}
+}
+function trafficAdvanceMacro(v,stepDt){
+  // Simulación simplificada P2 para vehículos lejanos (>120m): avanza sobre ruta WSD
+  // preservando destinos, tiempos de viaje, paradas de guagua y viajes autónomos sin O(N^2).
+  if(v.transitStopHold>0){
+    v.transitStopHold=Math.max(0,v.transitStopHold-stepDt);
+    v.v=0;v.stallTime=0;
+    if(v.transitStopHold<=0){
+      v.atStopId='';
+      v.transitStopIdx=((v.transitStopIdx||0)+1);
+      v.wsdRoute=null;
+    }
+    return;
+  }
+  if(v.hold>0){v.hold=Math.max(0,v.hold-stepDt);v.v=0;return}
+  v.turn=null;v.trafficYaw=null;v.overtake=null;v.motoManeuver=null;
+  const route=trafficEnsureRoute(v);
+  const profile=trafficDriverProfile(v);
+  const rainFactor=Math.max(0,Math.min(1,typeof RAIN==='number'?RAIN:0));
+  const macroSpeed=Math.min(6.2,(v.sp||7)*profile.speedMult*(1-rainFactor*.22*profile.rainCaution)*.78);
+  v.v=macroSpeed;
+  if(route&&Array.isArray(route.waypoints)&&route.waypoints.length){
+    let remain=Math.min(1.25,macroSpeed*stepDt);
+    while(remain>0.01&&route.index<route.waypoints.length){
+      const wp=route.waypoints[route.index];
+      const dx=wp.x-v.x,dz=wp.z-v.z,dist=Math.hypot(dx,dz);
+      if(dist<=remain){
+        v.x=wp.x;v.z=wp.z;remain-=dist;route.index++;
+      }else{
+        const ratio=remain/dist;
+        v.x+=dx*ratio;v.z+=dz*ratio;
+        const ax=Math.abs(dx)>=Math.abs(dz)?'x':'z';
+        v.ax=ax;v.dir=(ax==='x'?dx:dz)>=0?1:-1;
+        remain=0;
+      }
+    }
+    const rd=trafficRoadAt(v.x,v.z,v.ax);
+    if(rd){
+      v.roadId=rd.id;v.ax=rd.ax;v.laneC=rd.laneC;
+      const margin=Math.max(2,(v.len||3.8)/2+.5);
+      v.mn=rd.mn+margin;v.mx=rd.mx-margin;
+    }
+    v.pos=v.ax==='z'?v.z:v.x;v.off=v.ax==='z'?v.x:v.z;
+    if((v.guagua||v.concho)&&route.dest&&route.dest.stopId){
+      if(Math.hypot(v.x-route.dest.x,v.z-route.dest.z)<=10.5){
+        v.atStopId=route.dest.stopId;v.transitStopHold=3.0;v.v=0;return;
+      }
+    }
+    if(route.index>=route.waypoints.length&&!v.autonomousTrip){
+      v.wsdRoute=null;
+    }
+    return;
+  }
+  // Respaldo simple sobre el corredor actual si no hay ruta WSD (sin salto lateral)
+  const step=Math.min(1.25,macroSpeed*stepDt);
+  const nextPos=v.pos+v.dir*step;
+  if(nextPos>=v.mx){v.pos=v.mx;v.dir=-1}
+  else if(nextPos<=v.mn){v.pos=v.mn;v.dir=1}
+  else v.pos=nextPos;
+  const targetOff=v.laneC+trafficLaneOffset(v,v.dir,v.ax);
+  if(Math.abs(targetOff-v.off)>.02){
+    v.off+=Math.sign(targetOff-v.off)*Math.min(Math.abs(targetOff-v.off),Math.min(.6,stepDt*2.4));
+  }
+  if(v.ax==='z'){v.x=v.off;v.z=v.pos}else{v.z=v.off;v.x=v.pos}
+}
+function trafficMotoRdStep(v,curRoad,clearance,vehicles,people,dt,profile){
+  // Conducción dominicana de motores (RD):
+  // 1) Filtrado por cualquier hueco entre carriles o por el borde en tapones/tráfico lento.
+  // 2) Subida breve al contén/acera para motoristas impacientes/rápidos/locos cuando la calle
+  //    está trancada y la acera está libre de edificios y peatones (nunca prudentes/novatos).
+  if(v.t!=='moto'&&v.t!=='bici')return false;
+  if(v.turn||v.bayMove||v.yieldingToEmergency)return false;
+  const zx=v.ax==='z',dir=v.dir<0?-1:1;
+  const homeOff=v.laneC+trafficRoadLaneOffset(v,curRoad,v.dir,v.ax);
+  const side=Math.sign(homeOff-v.laneC)||(zx?-dir:dir);
+  const roadHalf=curRoad?curRoad.width/2:3.6;
+
+  if(v.motoManeuver){
+    const m=v.motoManeuver;
+    m.elapsed=(m.elapsed||0)+dt;
+    const l=m.leader;
+    const lAlong=l?(zx?l.z:l.x):v.pos-dir*15;
+    const clearedLeader=!l||l.towed||((v.pos-lAlong)*dir>(v.len+(l.len||3.8))/2+1.2);
+    // Si hay un peatón delante en la acera durante sidewalk_bypass, abortar de inmediato a la calle
+    let pedHazard=false;
+    if(m.kind==='sidewalk_bypass'){
+      for(const p of people){
+        if(!p||p.gone||p===v)continue;
+        const along=(zx?p.z-v.z:p.x-v.x)*dir;
+        const lat=Math.abs(zx?p.x-v.x:p.z-v.z);
+        if(along>-1&&along<7&&lat<1.5){pedHazard=true;break}
+      }
+      if(pedHazard&&!m.warned&&typeof shout==='function'&&Math.hypot(v.x-pl.x,v.z-pl.z)<14){
+        m.warned=true;shout(v,'¡Permiso, permiso, que hay tapón!',1.8);
+      }
+    }
+    if(m.phase==='enter'){
+      if(pedHazard||clearedLeader){m.phase='return'}
+      else{
+        const delta=m.targetOff-v.off;
+        const step=Math.sign(delta)*Math.min(Math.abs(delta),dt*3.4);
+        const nextOff=v.off+step;
+        const probe=zx?{...v,off:nextOff,x:nextOff,z:v.pos}:{...v,off:nextOff,x:v.pos,z:nextOff};
+        const hitBld=typeof bldAt==='function'&&bldAt(probe.x,probe.z,.45);
+        if(!hitBld&&trafficPoseClear(v,probe,vehicles,people,.06)){
+          v.off=nextOff;if(zx)v.x=nextOff;else v.z=nextOff;
+        }else{
+          m.phase='return';
+        }
+        if(Math.abs(v.off-m.targetOff)<.08)m.phase='filter';
+      }
+    }else if(m.phase==='filter'){
+      if(clearedLeader||pedHazard||m.elapsed>5.5)m.phase='return';
+    }else if(m.phase==='return'){
+      const delta=homeOff-v.off;
+      const step=Math.sign(delta)*Math.min(Math.abs(delta),dt*3.2);
+      const nextOff=v.off+step;
+      const probe=zx?{...v,off:nextOff,x:nextOff,z:v.pos}:{...v,off:nextOff,x:v.pos,z:nextOff};
+      if(trafficPoseClear(v,probe,vehicles,people,.05)){
+        v.off=nextOff;if(zx)v.x=nextOff;else v.z=nextOff;
+      }
+      if(Math.abs(v.off-homeOff)<.06){
+        v.off=homeOff;if(zx)v.x=homeOff;else v.z=homeOff;
+        v.motoManeuver=null;
+      }
+    }
+    return !!v.motoManeuver;
+  }
+
+  const leader=clearance&&clearance.leader;
+  if(!leader||clearance.gap>6.5)return false;
+  const slowOrStopped=leader.hold>0||leader.st==='parked'||(leader.v||0)<2.2||v.wait>.45;
+  if(!slowOrStopped)return false;
+
+  // Candidatos de huecos RD:
+  // 1) Filtrado central entre los dos carriles (laneC + side*0.35)
+  // 2) Filtrado pegado al borde derecho del carril (laneC + side*(roadHalf - 0.55))
+  // 3) Subida a la acera/contén (laneC + side*(roadHalf + 0.95)) solo para impaciente/rapido/loco
+  const canUseSidewalk=!!(v.loco||profile.style==='impaciente'||profile.style==='rapido')&&v.t==='moto';
+  const candidates=[
+    {kind:'lane_split',off:v.laneC+side*.35},
+    {kind:'curb_gap',off:v.laneC+side*Math.max(1.2,roadHalf-.5)}
+  ];
+  if(canUseSidewalk&&(v.wait>.7||leader.v<.5||leader.hold>0)){
+    candidates.push({kind:'sidewalk_bypass',off:v.laneC+side*(roadHalf+.95)});
+  }
+  for(const cand of candidates){
+    if(Math.abs(cand.off-v.off)<.35)continue;
+    let clear=true;
+    for(const alongDelta of [0,2.5,5.5]){
+      const testAlong=v.pos+dir*alongDelta;
+      const px=zx?cand.off:testAlong,pz=zx?testAlong:cand.off;
+      if(typeof bldAt==='function'&&bldAt(px,pz,.5)){clear=false;break}
+      const probe={...v,off:cand.off,x:px,z:pz};
+      if(!trafficPoseClear(v,probe,vehicles,people,cand.kind==='sidewalk_bypass'?.45:.08)){clear=false;break}
+    }
+    if(clear){
+      v.motoManeuver={kind:cand.kind,phase:'enter',leader,targetOff:cand.off,homeOff,elapsed:0,warned:false};
+      return true;
+    }
+  }
+  return false;
+}
+function trafficMotoCanRunRed(v,ix,iz,vehicles,roadUsers,profile){
+  // En RD algunos motoristas impacientes/rápidos/locos se vuelan la roja si el cruce está vacío y no hay policía
+  if(v.t!=='moto')return false;
+  if(!v.loco&&profile.style!=='impaciente'&&profile.style!=='rapido')return false;
+  // Si hay una patrulla cerca, respetan el semáforo
+  if(vehicles.some(q=>q&&q.cop&&Math.hypot(q.x-ix,q.z-iz)<26))return false;
+  // Solo si el cruce está completamente libre de vehículos transversales y peatones
+  if(vehicles.some(q=>q!==v&&!q.down&&q.st!=='parked'&&q.ax!==v.ax&&Math.hypot(q.x-ix,q.z-iz)<14))return false;
+  if(roadUsers.some(p=>p&&!p.gone&&Math.hypot(p.x-ix,p.z-iz)<7))return false;
+  return true;
+}
 function advanceCityTraffic(dt){
 const rdObstacles=typeof DOMINICAN_LIFE!=='undefined'&&typeof DOMINICAN_LIFE.getTrafficObstacles==='function'?DOMINICAN_LIFE.getTrafficObstacles():[];
 const trafficVehicles=TR.concat(VH,rdObstacles);
 const roadUsers=(upFloor||riding?[]:[pl]).concat(HMN,PD);
+const lodStats={full:0,medium:0,far:0,total:TR.length};
 for(const v of TR){
   if(v.garbageState){v.v=0;continue}
   if(v.st==='parked'){v.v=0;if(tm>v.parkEnd)departPk(v,trafficVehicles,roadUsers);continue}
-  // Mantener los mismos controles de seguridad incluso fuera de cámara.
-  const distant=Math.abs(v.x-pl.x)>45||Math.abs(v.z-pl.z)>45;
+  const simTier=trafficSimTier(v);
+  lodStats[simTier]++;
+  v.simTier=simTier;
   v.driveElapsed=(v.driveElapsed||0)+dt;
-  if(distant&&v.driveElapsed<.08)continue;
-  const stepDt=Math.min(v.driveElapsed,.1);
+  if(simTier==='far'){
+    if(v.driveElapsed<.2)continue;
+    const macroDt=Math.min(v.driveElapsed,.22);
+    v.driveElapsed=Math.max(0,v.driveElapsed-macroDt);
+    trafficAdvanceMacro(v,macroDt);
+    continue;
+  }
+  if(simTier==='medium'&&v.driveElapsed<.1)continue;
+  const stepDt=Math.min(v.driveElapsed,simTier==='medium'?.15:.1);
   v.driveElapsed=Math.max(0,v.driveElapsed-stepDt);
+  const nearRoadUsers=simTier==='full'?roadUsers:[];
   if(v.bayMove){trafficBayStep(v,v.bayMove.pk,v.bayMove.leaving,trafficVehicles,roadUsers,stepDt);continue}
   if(v.turn){trafficTurnStep(v,trafficVehicles,roadUsers,stepDt);continue}
-  if(v.pkGoal?.occ||(!v.pkGoal&&v.parkCd&&tm>v.parkCd))v.pkGoal=pickPk(v);
+  const curRoad=trafficRoadById(v.roadId)||trafficRoadAt(v.x,v.z,v.ax);
+  if(curRoad){
+    v.roadId=curRoad.id;
+    const roadMargin=Math.max(2,v.len/2+.5);
+    if(curRoad.ax===v.ax){
+      v.mn=Math.max(curRoad.mn+roadMargin,Math.min(v.mn,curRoad.mn+roadMargin));
+      v.mx=Math.min(curRoad.mx-roadMargin,Math.max(v.mx,curRoad.mx-roadMargin));
+    }
+  }
+  if(v.transitStopHold>0){
+    v.transitStopHold=Math.max(0,v.transitStopHold-stepDt);
+    v.v=0;v.stallTime=0;
+    if(v.transitStopHold<=0){
+      v.atStopId='';
+      v.transitStopIdx=((v.transitStopIdx||0)+1);
+      v.wsdRoute=null;
+    }
+    continue;
+  }
+  trafficEnsureRoute(v);
+  if((v.guagua||v.concho)&&v.wsdRoute&&v.wsdRoute.dest&&v.wsdRoute.dest.stopId){
+    const sd=Math.hypot(v.x-v.wsdRoute.dest.x,v.z-v.wsdRoute.dest.z);
+    if(sd<=10.5){
+      v.atStopId=v.wsdRoute.dest.stopId;
+      v.transitStopHold=3.0;
+      v.v=0;v.stallTime=0;
+      continue;
+    }
+  }
+  if(!v.autonomousTrip&&!v.guagua&&!v.concho&&(v.pkGoal?.occ||(!v.pkGoal&&v.parkCd&&tm>v.parkCd)))v.pkGoal=pickPk(v);
   const zx=v.ax==='z',lat=v.wd/2+.25;
-  trafficShoulderStep(v,trafficVehicles,roadUsers,stepDt);
-  const clearance=trafficClearance(v,trafficVehicles);let blk=v.hold>0,atRed=false,signalGap=Infinity;if(blk)v.hold=Math.max(0,v.hold-stepDt);
+  const profile=trafficDriverProfile(v);
+  const yieldingEmergency=trafficEmergencyYield(v,curRoad,trafficVehicles,nearRoadUsers,stepDt);
+  const clearance=trafficClearance(v,trafficVehicles);
+  const motoRdActive=trafficMotoRdStep(v,curRoad,clearance,trafficVehicles,nearRoadUsers,stepDt,profile);
+  const overtaking=!motoRdActive&&trafficOvertakeStep(v,curRoad,clearance,trafficVehicles,nearRoadUsers,stepDt,profile);
+  if(!yieldingEmergency&&!overtaking&&!motoRdActive)trafficShoulderStep(v,trafficVehicles,nearRoadUsers,stepDt);
+  let blk=v.hold>0,atRed=false,signalGap=Infinity;if(blk)v.hold=Math.max(0,v.hold-stepDt);
+  const curRoadClosed=!!(curRoad&&trafficRoadIsClosed(curRoad.id));
+  if(curRoadClosed){v.wsdRoute=null}
   if(!blk){
     // Respetar la huella completa de cada vehículo, incluidos los estacionados.
-    if(clearance.gap<1.2)blk=true;
+    if(!overtaking&&!motoRdActive&&clearance.gap<1.2*Math.max(.85,Math.min(1.25,profile.gapMult)))blk=true;
+    // Prioridad / ceder el paso en calles estrechas
+    const narrowYieldGap=trafficYieldCheck(v,curRoad,trafficVehicles,profile);
+    if(narrowYieldGap<signalGap)signalGap=narrowYieldGap;
     // Los peatones siguen usando una separación de seguridad ligera.
-    for(const q of roadUsers){
+    for(const q of nearRoadUsers){
       if(!q||q.gone||q===v)continue;
       const dx=q.x-v.x,dz=q.z-v.z,along=(zx?dz:dx)*v.dir;
       if(along>0&&Math.abs(zx?dx:dz)<lat+.4){
@@ -446,46 +1129,99 @@ for(const v of TR){
         if(gap<1.2+v.v*.55+v.v*v.v/20){blk=true;signalGap=Math.min(signalGap,gap-.75)}
       }
     }
-    const crossings=zx?[-152,-76,0,84]:[-88,0,76];
+    const wsdCrossings=curRoad?trafficCrossingsForRoad(curRoad):[];
+    const crossings=wsdCrossings.length?wsdCrossings.map(c=>c.ic):(zx?[-152,-76,0,84]:[-88,0,76]);
     for(const ic of crossings){
       const gap=trafficSignalStopGap(v,ic);
       if(gap<0||gap>12)continue;
       const ix=zx?v.laneC:ic,iz=zx?ic:v.laneC;
-      const ph=ICS.some(q=>q[0]===ix&&q[1]===iz)?tlPhase(ix,iz,v.ax):'off';
-      const red=ph==='r'||ph==='y'&&gap>v.v*v.v/20;
+      const hasSignal=ICS.some(q=>q[0]===ix&&q[1]===iz);
+      const ph=hasSignal?tlPhase(ix,iz,v.ax):'off';
+      let red=ph==='r'||ph==='y'&&gap>v.v*v.v/20;
+      if(red&&trafficMotoCanRunRed(v,ix,iz,trafficVehicles,nearRoadUsers,profile))red=false;
       const occupied=TR.some(q=>q!==v&&q.st!=='parked'&&(q.ax!==v.ax||q.turn)&&
         Math.abs(q.x-ix)<4.8&&Math.abs(q.z-iz)<4.8);
-      if(red||occupied||clearance.leader&&clearance.leader.v<.25&&clearance.gap<gap+v.len+7.4){
+      // En cruces sin semáforo, conductores prudentes/novatos ceden si viene alguien con prioridad
+      const unsigYield=!hasSignal&&profile.yieldBias>=1.2&&TR.some(q=>q!==v&&q.st!=='parked'&&q.ax!==v.ax&&
+        Math.hypot(q.x-ix,q.z-iz)<9.5&&(q.v||0)>1.5);
+      if(red||occupied||unsigYield||(!motoRdActive&&clearance.leader&&clearance.leader.v<.25&&clearance.gap<gap+v.len+7.4)){
         signalGap=Math.min(signalGap,gap);atRed=red;
       }
     }
   }
-  const maxSp=((zx&&(Math.abs(v.pos-14)<2.5||Math.abs(v.pos+14)<2.5))?2.8:v.sp)*(1-RAIN*.18);
+  const rainFactor=Math.max(0,Math.min(1,typeof RAIN==='number'?RAIN:0));
+  const roadSpeedCap=curRoad&&curRoad.speedLimit?(curRoad.speedLimit/6.5):Infinity;
+  const baseSp=((zx&&(Math.abs(v.pos-14)<2.5||Math.abs(v.pos+14)<2.5))?2.8:Math.min(v.sp,roadSpeedCap))*profile.speedMult;
+  let maxSp=baseSp*(1-rainFactor*.24*profile.rainCaution)*(overtaking?1.15:1);
+  if(v.motoManeuver&&v.motoManeuver.kind==='sidewalk_bypass')maxSp=Math.min(maxSp,4.2);
   const leaderSpeed=clearance.leader&&clearance.leader.ax===v.ax&&clearance.leader.dir===v.dir?(clearance.leader.v||0):0;
-  const desiredGap=1.7+v.v*(.95+RAIN*.4)+Math.max(0,v.v*v.v-leaderSpeed*leaderSpeed)/20;
-  const followSpeed=Math.max(0,leaderSpeed+(clearance.gap-desiredGap)*.95);
+  const desiredGap=(1.7+v.v*(.95+rainFactor*.85*profile.rainCaution)+Math.max(0,v.v*v.v-leaderSpeed*leaderSpeed)/20)*profile.gapMult;
+  const followSpeed=(overtaking||motoRdActive)?Infinity:Math.max(0,leaderSpeed+(clearance.gap-desiredGap)*.95);
   const goal=v.pkGoal;
-  const toBay=goal&&goal.ax===v.ax&&goal.lane.c===v.laneC&&goal.dir===v.dir&&!(v.parkCd>tm)?(goal[v.ax]-v.pos)*v.dir:Infinity;
+  const toBay=!v.autonomousTrip&&goal&&goal.ax===v.ax&&goal.lane.c===v.laneC&&goal.dir===v.dir&&!(v.parkCd>tm)?(goal[v.ax]-v.pos)*v.dir:Infinity;
   const cruise=maxSp*(.89+.11*Math.sin((v.k||0)*23+v.pos*.037));
-  const target=blk?0:Math.min(cruise,followSpeed,Math.sqrt(14*Math.max(0,signalGap-.25)),toBay>0?Math.max(1,toBay*.86):Infinity);
-  v.v+=clamp(target-v.v,-11*stepDt,3.6*stepDt);
+  let target=blk?0:Math.min(cruise,followSpeed,Math.sqrt(14*Math.max(0,signalGap-.25)),toBay>0?Math.max(1,toBay*.86):Infinity);
+  if(yieldingEmergency)target=Math.min(target,1.2);
+  // Retraso de reacción realista para conductores distraídos/novatos al arrancar
+  if(profile.reactionDelay>0&&v.v<.2&&target>.6&&!blk){
+    v.reactTimer=(v.reactTimer||0)+stepDt;
+    if(v.reactTimer<profile.reactionDelay)target=0;
+  }else if(v.v>=.2||blk){
+    v.reactTimer=0;
+  }
+  const brakeRate=11*profile.brakeMult*(1-rainFactor*.28);
+  const accelRate=3.6*profile.accelMult*(1-rainFactor*.15);
+  v.v+=clamp(target-v.v,-brakeRate*stepDt,accelRate*stepDt);
   v.v=Math.min(v.v,Math.max(0,(Math.min(clearance.gap-.85,signalGap-.2))/Math.max(stepDt,.001)));
   const roadEnd=v.dir>0?v.mx:v.mn;
   v.v=Math.min(v.v,Math.max(0,(roadEnd-v.pos)*v.dir/Math.max(stepDt,.001)));
   let nextPos=v.pos+v.dir*v.v*stepDt,nextX=zx?v.off:nextPos,nextZ=zx?nextPos:v.off;
+  if(curRoadClosed){
+    const aheadRoad=trafficRoadAt(nextX,nextZ,v.ax);
+    if(aheadRoad&&aheadRoad.id===curRoad.id&&trafficRoadIsClosed(aheadRoad.id)){
+      // Si la vía actual fue cerrada, buscar un giro a vía abierta o dar vuelta en U suave para salir.
+      const exitCross=trafficCrossingsForRoad(curRoad).find(c=>!trafficRoadIsClosed(c.road.id)&&Math.abs(c.ic-v.pos)<7);
+      if(exitCross){
+        const plan=trafficTurnPlan(v,exitCross.ic,exitCross.road);
+        if(plan&&trafficTurnClear(v,plan,trafficVehicles,roadUsers)){v.turn=plan;v.v=0;continue}
+      }
+      const nextDir=-v.dir,nextOff=v.laneC+trafficRoadLaneOffset(v,curRoad,nextDir,v.ax);
+      const uplan=trafficUTurnPlan(v,nextDir,nextOff,curRoad);
+      if(trafficTurnClear(v,uplan,trafficVehicles,roadUsers)){v.turn=uplan;v.v=0;continue}
+      nextPos=v.pos;v.v=0;blk=true;
+    }
+  }
   if(trafficVehicles.some(q=>q!==v&&!q.down&&Math.abs((q===riding?pl.x:q.x)-nextX)<10&&Math.abs((q===riding?pl.z:q.z)-nextZ)<10&&vehiclesOverlapAt(v,nextX,nextZ,q,q===riding?pl.x:q.x,q===riding?pl.z:q.z,.08))){nextPos=v.pos;v.v=0;blk=true}
   v.wait=blk&&!atRed&&v.v<.2?v.wait+stepDt:0;v.pos=nextPos;
   if(trafficRecovery(v,stepDt,atRed,clearance.gap<8?clearance.leader:null))continue;
   v[v.ax]=v.pos;
-  for(const ic of (zx?[-152,-76,0,84]:[-88,0,76])){
-    const d=(ic-v.pos)*v.dir;
-    if(d>4.6||d+v.v*stepDt<=4.6||!v.reg&&(zx?![0,-76].includes(ic):![0,76].includes(ic)))continue;
-    const plan=trafficTurnPlan(v,ic);
-    v.turn=plan&&trafficTurnClear(v,plan,trafficVehicles,roadUsers)?plan:null;
-    if(v.turn)break;
+  if(!v.overtake&&!v.motoManeuver){
+    const wsdTurnCrossings=curRoad?trafficCrossingsForRoad(curRoad):[];
+    if(wsdTurnCrossings.length){
+      for(const {ic,road:crossRoad} of wsdTurnCrossings){
+        const d=(ic-v.pos)*v.dir;
+        if(d>4.8||d+v.v*stepDt<=4.2)continue;
+        const plan=trafficTurnPlan(v,ic,crossRoad);
+        v.turn=plan&&trafficTurnClear(v,plan,trafficVehicles,roadUsers)?plan:null;
+        if(v.turn)break;
+      }
+    }else{
+      for(const ic of (zx?[-152,-76,0,84]:[-88,0,76])){
+        const d=(ic-v.pos)*v.dir;
+        if(d>4.6||d+v.v*stepDt<=4.6||!v.reg&&(zx?![0,-76].includes(ic):![0,76].includes(ic)))continue;
+        const plan=trafficTurnPlan(v,ic);
+        v.turn=plan&&trafficTurnClear(v,plan,trafficVehicles,roadUsers)?plan:null;
+        if(v.turn)break;
+      }
+    }
   }
-  if(v.pos>=v.mx-.01||v.pos<=v.mn+.01){const endZ=v.ax==='z',nextDir=v.pos>=v.mx-.01?-1:1,nextOff=v.laneC+trafficLaneOffset(v,nextDir),probe={...v,dir:nextDir,off:nextOff};const px=endZ?nextOff:v.pos,pz=endZ?v.pos:nextOff;
-    if(trafficPoseClear(v,{...probe,x:px,z:pz},trafficVehicles,roadUsers,.5)){v.dir=nextDir;v.off=nextOff;v.v=0;v.shoulderPeer=null}
+  if(!v.turn&&((v.dir>0&&v.pos>=v.mx-2.2)||(v.dir<0&&v.pos<=v.mn+2.2))){
+    const nextDir=v.dir>0?-1:1;
+    const nextOff=v.laneC+trafficRoadLaneOffset(v,curRoad,nextDir,v.ax);
+    const uplan=trafficUTurnPlan(v,nextDir,nextOff,curRoad);
+    if(trafficTurnClear(v,uplan,trafficVehicles,roadUsers)){
+      v.turn=uplan;v.v=Math.min(v.v,1.8);v.shoulderPeer=null;
+    }
   }
   if(v.ax==='z'){v.x=v.off;v.z=v.pos}else{v.z=v.off;v.x=v.pos}
   // Estacionar en la bahía destino libre al llegar
@@ -498,7 +1234,8 @@ for(const v of TR){
     }
   }
   if(!riding&&!upFloor){const box=vehicleFootprint(v,v.x,v.z,.4);if(pl.x>box.x0&&pl.x<box.x1&&pl.z>box.z0&&pl.z<box.z1){const dx=Math.min(pl.x-box.x0,box.x1-pl.x),dz=Math.min(pl.z-box.z0,box.z1-pl.z);if(dx<dz)pl.x=pl.x-v.x<0?box.x0:box.x1;else pl.z=pl.z-v.z<0?box.z0:box.z1}}}
-for(let i=TR.length-1;i>=0;i--)if(TR[i].towed)TR.splice(i,1)}
+for(let i=TR.length-1;i>=0;i--)if(TR[i].towed)TR.splice(i,1);
+advanceCityTraffic.stats=lodStats;}
 function bub(t,x,by,s){const fs=Math.max(8.5,Math.min(12.5,s*.34));ctx.save();ctx.font=`700 ${fs}px system-ui`;
   const words=String(t||'').trim().split(/\s+/),lines=[];let curL='';
   for(const w of words){const nxt=curL?curL+' '+w:w;if(nxt.length>24&&curL){lines.push(curL);curL=w;if(lines.length>=2){curL='';break}}else curL=nxt}
@@ -731,11 +1468,18 @@ function resolveFurnitureModelKey(it){
   if(it.fixtureEqId&&BIZ_FIXTURE_MODEL[it.fixtureEqId])return BIZ_FIXTURE_MODEL[it.fixtureEqId];
   const name=String(it.n||'');
   const bName=String(it.b&&it.b.n||'');
+  const bId=String(it.b&&it.b.int&&it.b.int.id||'');
   const isHome=!!(it.homeFixture||it.homeItemId||it.surfaceVariant==='hogar'
     ||(typeof upFloor!=='undefined'&&upFloor&&HOME_FLOOR_IDS.has(upFloor.id))
-    ||(it.b&&(it.b.sty==='home'||/casa propia|vivienda|hogar|casa de cuartos|pensi[oó]n|torres del sur|apartamento/i.test(bName)))
+    ||(bId&&(HOME_FLOOR_IDS.has(bId)||/^casa_|^apto_|^npc_home_|^lomas_home|^ensanche_apto|^torres_sur|^pension_palma/i.test(bId)))
+    ||(it.b&&(it.b.sty==='home'||/\bcasa\b|vivienda|hogar|residenc|pensi[oó]n|torres del sur|apartamento|caba[ñn]a/i.test(bName)))
     ||/dom[eé]stic|hogar|tu casa|tu cama|privad|familiar|cuarto/i.test(name));
   const k=it.k;
+  if(k==='washer'){
+    if(/secadora|dryer/i.test(name))return 'laundry-dryer';
+    return isHome&&!/autoservicio|lavander|industrial|comercial/i.test(name)?'home-washer':'commercial-washer';
+  }
+  if(k==='chair'&&/pl[aá]stic|colmado|espera/i.test(name))return 'plastic-chair';
   if(k==='fridge'){
     if(/hierba|botica/i.test(name))return 'herb-shelf';
     if(/archivo/i.test(name))return 'filing-cabinet';
@@ -769,6 +1513,8 @@ function resolveFurnitureModelKey(it){
   }
   if(k==='desk'){
     if(/barber|sill[oó]n/i.test(name))return 'barber-chair';
+    if(/pupitre|aula|estudio/i.test(name))return 'school-desk';
+    if(/monitor m[eé]dic|signos vitales/i.test(name))return 'medical-monitor';
     if(/ruleta/i.test(name))return 'roulette-table';
     if(/recepci|admisi|ventanilla|facturaci|dep[oó]sito|enfermer|inscripci/i.test(name))return 'reception-desk';
     if(/\bpc\b|terminal|fibra/i.test(name))return 'desktop-pc';

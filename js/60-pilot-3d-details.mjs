@@ -4,6 +4,10 @@ import {batchStaticMeshes as batchStaticGroupMeshes} from './60-pilot-3d-batchin
 export function createAmbientDetails(THREE,world,heightAt,buildings=[]){
   const root=new THREE.Group();
   const tiles=new Map();
+  const tileColliders=new Map();
+  let colliderVersion=0;
+  let cachedCollidersVersion=-1;
+  let cachedColliders=[];
   const moving=new Set();
   const flat=new THREE.PlaneGeometry(1,1);
   const upright=new THREE.PlaneGeometry(1,1);
@@ -178,20 +182,43 @@ export function createAmbientDetails(THREE,world,heightAt,buildings=[]){
   const trunk=new THREE.CylinderGeometry(.065,.13,1,7);
   const crown=new THREE.IcosahedronGeometry(1,1);
   const boxGeo=new THREE.BoxGeometry(1,1,1);
-  const barrelGeo=new THREE.CylinderGeometry(.34,.34,1,8);
-  const coneGeo=new THREE.ConeGeometry(.24,1,7);
-  const umbrellaGeo=new THREE.ConeGeometry(1.15,.44,8);
+  const barrelGeo=new THREE.CylinderGeometry(.30,.30,1,12);
+  const barrelRibGeo=new THREE.CylinderGeometry(.325,.325,1,12);
+  const barrelLidGeo=new THREE.CylinderGeometry(.315,.315,1,12);
+  const coneGeo=new THREE.CylinderGeometry(.055,.175,1,12);
+  const coneStripeLowGeo=new THREE.CylinderGeometry(.098,.125,1,12);
+  const coneStripeHighGeo=new THREE.CylinderGeometry(.068,.086,1,12);
+  const potGeo=new THREE.CylinderGeometry(.42,.30,1,10);
+  const potRimGeo=new THREE.CylinderGeometry(.46,.43,1,10);
+  const bollardGeo=new THREE.CylinderGeometry(.14,.16,1,10);
+  const bollardRingGeo=new THREE.CylinderGeometry(.152,.158,1,10);
+  const umbrellaGeo=new THREE.ConeGeometry(1.15,.44,10);
+  const umbrellaTopGeo=new THREE.ConeGeometry(.58,.24,10);
   const rockGeo=new THREE.DodecahedronGeometry(1,0);
   const bark=new THREE.MeshLambertMaterial({color:'#76533b'});
   const foliage=['#276140','#498247','#689444'].map(color=>new THREE.MeshLambertMaterial({color}));
   const plastic=new THREE.MeshPhongMaterial({color:'#343b42',shininess:18});
   const crateMat=new THREE.MeshLambertMaterial({color:'#b47a44'});
+  const crateDarkMat=new THREE.MeshLambertMaterial({color:'#7c4a21'});
+  const crateLightMat=new THREE.MeshLambertMaterial({color:'#d49a5a'});
+  const crateLabelMat=new THREE.MeshLambertMaterial({color:'#f5ebd6'});
   const barrelBlue=new THREE.MeshPhongMaterial({color:'#1d6fa5',shininess:22});
+  const barrelBlueDark=new THREE.MeshPhongMaterial({color:'#144c73',shininess:18});
   const barrelRust=new THREE.MeshPhongMaterial({color:'#9a4d2e',shininess:14});
+  const barrelRustDark=new THREE.MeshPhongMaterial({color:'#6e321a',shininess:12});
+  const metalRimMat=new THREE.MeshPhongMaterial({color:'#cbd5e1',shininess:36});
   const coneOrange=new THREE.MeshLambertMaterial({color:'#f97316'});
+  const coneBaseMat=new THREE.MeshLambertMaterial({color:'#1f2937'});
+  const coneWhiteMat=new THREE.MeshLambertMaterial({color:'#f8fafc'});
   const concreteMat=new THREE.MeshLambertMaterial({color:'#94a3b8'});
+  const concreteDarkMat=new THREE.MeshLambertMaterial({color:'#64748b'});
+  const hazardYellowMat=new THREE.MeshLambertMaterial({color:'#facc15'});
   const terracottaMat=new THREE.MeshLambertMaterial({color:'#b95835'});
-  const rockMat=new THREE.MeshLambertMaterial({color:'#7c7f77'});
+  const terracottaLightMat=new THREE.MeshLambertMaterial({color:'#d4754e'});
+  const soilMat=new THREE.MeshLambertMaterial({color:'#4a3222'});
+  const rockMat=new THREE.MeshLambertMaterial({color:'#7c8078'});
+  const rockDarkMat=new THREE.MeshLambertMaterial({color:'#5e625c'});
+  const rockLightMat=new THREE.MeshLambertMaterial({color:'#979b92'});
   const umbrellaMats=['#ef4444','#0ea5e9','#f59e0b','#10b981'].map(color=>new THREE.MeshLambertMaterial({color}));
   const poleWhite=new THREE.MeshLambertMaterial({color:'#e2e8f0'});
   function solid(group,geometry,material,x,y,z,w,h,d,rotY=0){
@@ -199,6 +226,95 @@ export function createAmbientDetails(THREE,world,heightAt,buildings=[]){
     mesh.position.set(x,y,z);mesh.scale.set(w,h,d);
     if(rotY)mesh.rotation.y=rotY;
     group.add(mesh);
+  }
+  function addCollider(list,x,z,hx,hz,kind){
+    list.push({x0:x-hx,z0:z-hz,x1:x+hx,z1:z+hz,kind});
+  }
+  function addBoxCollider(list,x,z,w,d,rot,kind){
+    const c=Math.abs(Math.cos(rot)),s=Math.abs(Math.sin(rot));
+    addCollider(list,x,z,c*(w/2)+s*(d/2),s*(w/2)+c*(d/2),kind);
+  }
+  function localSolid(group,geometry,material,cx,cy,cz,lx,ly,lz,w,h,d,rotY=0){
+    const cos=Math.cos(rotY),sin=Math.sin(rotY);
+    const wx=cx+lx*cos+lz*sin;
+    const wz=cz-lx*sin+lz*cos;
+    solid(group,geometry,material,wx,cy+ly,wz,w,h,d,rotY);
+  }
+  function addCone(group,colliders,x,y,z,scale=1){
+    const h=.62*scale;
+    solid(group,boxGeo,coneBaseMat,x,y+.025*scale,z,.38*scale,.05*scale,.38*scale);
+    solid(group,boxGeo,coneOrange,x,y+.06*scale,z,.32*scale,.03*scale,.32*scale);
+    solid(group,coneGeo,coneOrange,x,y+.05*scale+h/2,z,scale,h,scale);
+    solid(group,coneStripeLowGeo,coneWhiteMat,x,y+.05*scale+h*.40,z,scale*1.02,h*.18,scale*1.02);
+    solid(group,coneStripeHighGeo,coneWhiteMat,x,y+.05*scale+h*.70,z,scale*1.02,h*.14,scale*1.02);
+    addCollider(colliders,x,z,.22*scale,.22*scale,'cone');
+  }
+  function addCrate(group,colliders,x,y,z,s,rot){
+    const inset=s*.88;
+    const rimH=s*.12;
+    const post=s*.12;
+    const edge=s/2-post/2;
+    // Recessed plank core + framing rims + 4 corner posts + mid slat + shipping label
+    solid(group,boxGeo,crateMat,x,y+s/2,z,inset,s*.86,inset,rot);
+    solid(group,boxGeo,crateDarkMat,x,y+rimH/2,z,s,rimH,s,rot);
+    solid(group,boxGeo,crateDarkMat,x,y+s-rimH/2,z,s,rimH,s,rot);
+    for(const sx of [-1,1])for(const sz of [-1,1])
+      localSolid(group,boxGeo,crateDarkMat,x,y,z,sx*edge,s/2,sz*edge,post,s*.78,post,rot);
+    localSolid(group,boxGeo,crateLightMat,x,y,z,0,s*.5,s/2-.01,s*.78,s*.14,.04,rot);
+    localSolid(group,boxGeo,crateLightMat,x,y,z,0,s*.5,-(s/2-.01),s*.78,s*.14,.04,rot);
+    localSolid(group,boxGeo,crateLabelMat,x,y,z,s*.14,s*.64,s/2+.006,s*.28,s*.18,.015,rot);
+    addBoxCollider(colliders,x,z,s,s,rot,'crate');
+  }
+  function addBarrel(group,colliders,x,y,z,rust=false){
+    const bodyMat=rust?barrelRust:barrelBlue;
+    const ribMat=rust?barrelRustDark:barrelBlueDark;
+    solid(group,barrelGeo,bodyMat,x,y+.45,z,1,.90,1);
+    solid(group,barrelRibGeo,ribMat,x,y+.28,z,1,.055,1);
+    solid(group,barrelRibGeo,ribMat,x,y+.62,z,1,.055,1);
+    solid(group,barrelLidGeo,metalRimMat,x,y+.90,z,1,.045,1);
+    solid(group,boxGeo,coneBaseMat,x+.12,y+.93,z+.06,.07,.035,.07);
+    addCollider(colliders,x,z,.34,.34,'barrel');
+  }
+  function addBarrier(group,colliders,x,y,z,rot){
+    // Jersey concrete barrier: wide heavy foot, tapered upper wall, hazard top strip
+    solid(group,boxGeo,concreteDarkMat,x,y+.09,z,1.24,.18,.48,rot);
+    solid(group,boxGeo,concreteMat,x,y+.34,z,1.20,.34,.26,rot);
+    localSolid(group,boxGeo,hazardYellowMat,x,y,z,0,.525,0,1.16,.05,.24,rot);
+    localSolid(group,boxGeo,coneBaseMat,x,y,z,-.32,.53,0,.22,.055,.25,rot);
+    localSolid(group,boxGeo,coneBaseMat,x,y,z,.32,.53,0,.22,.055,.25,rot);
+    addBoxCollider(colliders,x,z,1.24,.48,rot,'barrier');
+  }
+  function addRock(group,colliders,x,y,z,rs,rot,mossy=false){
+    const mainW=rs*1.25,mainH=rs*.72,mainD=rs*1.05;
+    solid(group,rockGeo,rockMat,x,y+mainH*.46,z,mainW,mainH,mainD,rot);
+    const sideOff=rs*.55;
+    localSolid(group,rockGeo,rockDarkMat,x,y,z,sideOff,rs*.24,rs*.18,rs*.68,rs*.48,rs*.62,rot+1.1);
+    localSolid(group,rockGeo,rockLightMat,x,y,z,-rs*.48,rs*.16,-rs*.22,rs*.46,rs*.32,rs*.42,rot+2.4);
+    if(mossy)localSolid(group,crown,foliage[0],x,y,z,rs*.12,mainH*.78,rs*.08,rs*.42,rs*.18,rs*.38,rot);
+    addCollider(colliders,x,z,Math.max(.34,rs*1.05),Math.max(.34,rs*.95),'rock');
+  }
+  function addPlanter(group,colliders,x,y,z,foliageIdx=0){
+    solid(group,potGeo,terracottaMat,x,y+.24,z,1,.48,1);
+    solid(group,potRimGeo,terracottaLightMat,x,y+.48,z,1,.09,1);
+    solid(group,potGeo,soilMat,x,y+.49,z,.88,.04,.88);
+    solid(group,crown,foliage[foliageIdx%foliage.length],x,y+.74,z,.46,.42,.46);
+    solid(group,crown,foliage[(foliageIdx+1)%foliage.length],x+.18,y+.68,z-.12,.30,.28,.30);
+    solid(group,crown,foliage[(foliageIdx+2)%foliage.length],x-.16,y+.66,z+.14,.26,.24,.26);
+    addCollider(colliders,x,z,.44,.44,'planter');
+  }
+  function addBollard(group,colliders,x,y,z){
+    solid(group,bollardRingGeo,concreteDarkMat,x,y+.06,z,1.25,.12,1.25);
+    solid(group,bollardGeo,concreteMat,x,y+.40,z,1,.72,1);
+    solid(group,bollardRingGeo,hazardYellowMat,x,y+.62,z,1.02,.10,1.02);
+    solid(group,crown,concreteDarkMat,x,y+.76,z,.14,.09,.14);
+    addCollider(colliders,x,z,.22,.22,'bollard');
+  }
+  function addBeachUmbrella(group,colliders,x,y,z,colorIdx){
+    solid(group,bollardRingGeo,concreteDarkMat,x,y+.04,z,1.5,.08,1.5);
+    solid(group,trunk,poleWhite,x,y+1.05,z,.65,2.1,.65);
+    solid(group,umbrellaGeo,umbrellaMats[colorIdx%umbrellaMats.length],x,y+2.10,z,1,1,1);
+    solid(group,umbrellaTopGeo,poleWhite,x,y+2.24,z,1,1,1);
+    addCollider(colliders,x,z,.20,.20,'umbrella');
   }
   function districtZone(x,z){
     if(x>=38&&z>=-38)return 'puerto'; // Puerto + Parque Industrial Sur
@@ -210,20 +326,22 @@ export function createAmbientDetails(THREE,world,heightAt,buildings=[]){
     if(z>=-38&&z<=38)return 'barrio';  // Barrio Sur
     return 'urbano';                   // Centro Norte + Ensanche Sur
   }
-  function addTree(group,x,y,z,pick,lush=false){
+  function addTree(group,colliders,x,y,z,pick,lush=false){
     const height=(lush?2.8:2.4)+pick*(lush?1.8:1.3);
     solid(group,trunk,bark,x,y+height/2-.04,z,1,height+.12,1);
     solid(group,crown,foliage[0],x,y+height,z,lush?1.35:1.16,lush?1.2:1.07,lush?1.32:1.13);
     solid(group,crown,foliage[1],x+.32,y+height+.48,z-.14,lush?1.12:.96,lush?.94:.84,lush?1.08:.94);
     if(lush)solid(group,crown,foliage[2],x-.28,y+height+.32,z+.24,.88,.76,.85);
+    addCollider(colliders,x,z,.24,.24,'tree');
   }
-  function addBush(group,x,z,pick){
+  function addBush(group,colliders,x,z,pick){
     for(let j=-1;j<=1;j++){
       const px=x+j*.36,pz=z+j*.21;
       solid(group,crown,foliage[j+1],px,heightAt(px,pz)+.21,pz,.4,.37+pick*.18,.38);
     }
+    addCollider(colliders,x,z,.52,.42,'bush');
   }
-  function streetDetails(group,tile,near,ix,iz){
+  function streetDetails(group,colliders,tile,near,ix,iz){
     const tileCenterZone=districtZone((tile.x0+tile.x1)/2,(tile.z0+tile.z1)/2);
     const count=tileCenterZone==='valle'||tileCenterZone==='lomas'?36:30;
     for(let i=0;i<count;i++){
@@ -242,7 +360,7 @@ export function createAmbientDetails(THREE,world,heightAt,buildings=[]){
         continue;
       }
       const wantTree=(zone==='valle'||zone==='lomas')?(i%3===1):(i%4===1);
-      const margin=wantTree?1.18:.65;
+      const margin=wantTree?1.18:.95;
       if(world.roads.some(b=>inside(b,x,z,margin))||world.sidewalks.some(b=>inside(b,x,z,margin))
          ||blocked(near,x,z,wantTree?1.65:1.1))continue;
       const access=near.some(b=>{
@@ -256,76 +374,72 @@ export function createAmbientDetails(THREE,world,heightAt,buildings=[]){
       if(access)continue;
 
       if(wantTree){
-        addTree(group,x,y,z,pick,zone==='valle'||zone==='lomas');
+        addTree(group,colliders,x,y,z,pick,zone==='valle'||zone==='lomas');
         continue;
       }
 
       if(zone==='puerto'){
         if(pick<.34){
           const s=.68+pick*.45;
-          solid(group,boxGeo,crateMat,x,y+s/2,z,s,s,s,rot);
+          addCrate(group,colliders,x,y,z,s,rot);
         }else if(pick<.68){
-          solid(group,barrelGeo,pick<.5?barrelBlue:barrelRust,x,y+.46,z,1,.92,1);
+          addBarrel(group,colliders,x,y,z,pick>=.5);
         }else if(pick<.86){
-          solid(group,coneGeo,coneOrange,x,y+.32,z,1,.64,1);
+          addCone(group,colliders,x,y,z,1);
         }else{
-          solid(group,boxGeo,concreteMat,x,y+.24,z,1.15,.48,.42,rot);
+          addBarrier(group,colliders,x,y,z,rot);
         }
       }else if(zone==='playa'){
         if(x>82&&pick<.46){
-          // Sombrilla tropical en franja costera
-          solid(group,trunk,poleWhite,x,y+1.05,z,.65,2.1,.65);
-          solid(group,umbrellaGeo,umbrellaMats[i%umbrellaMats.length],x,y+2.12,z,1,1,1);
+          addBeachUmbrella(group,colliders,x,y,z,i);
         }else if(pick<.72){
           const rs=.35+pick*.45;
-          solid(group,rockGeo,rockMat,x,y+rs*.42,z,rs*1.3,rs*.75,rs*1.1,rot);
+          addRock(group,colliders,x,y,z,rs,rot,false);
         }else{
           plane(group,pick<.86?'hibiscus':'flower',x,z,1.05,1.05,pick*Math.PI,true);
         }
       }else if(zone==='valle'||zone==='lomas'){
         if(pick<.45){
-          addBush(group,x,z,pick);
+          addBush(group,colliders,x,z,pick);
         }else if(pick<.72){
           const rs=.4+pick*.55;
-          solid(group,rockGeo,rockMat,x,y+rs*.45,z,rs*1.35,rs*.8,rs*1.15,rot);
+          addRock(group,colliders,x,y,z,rs,rot,true);
         }else if(pick<.88){
           plane(group,'flower',x,z,.95,.95,pick*Math.PI,true);
         }else{
-          solid(group,boxGeo,crateMat,x,y+.34,z,.72,.68,.72,rot);
+          addCrate(group,colliders,x,y,z,.72,rot);
         }
       }else if(zone==='parque'){
         if(pick<.42){
-          solid(group,barrelGeo,terracottaMat,x,y+.28,z,1.15,.56,1.15);
-          solid(group,crown,foliage[i%foliage.length],x,y+.78,z,.5,.46,.5);
+          addPlanter(group,colliders,x,y,z,i);
         }else if(pick<.72){
           plane(group,'flower',x,z,1.05,1.05,pick*Math.PI,true);
         }else{
-          addBush(group,x,z,pick);
+          addBush(group,colliders,x,z,pick);
         }
       }else if(zone==='centro'){
         if(i%4===2){
-          addBush(group,x,z,pick);
+          addBush(group,colliders,x,z,pick);
         }else if(pick<.38){
-          solid(group,barrelGeo,terracottaMat,x,y+.28,z,1.1,.56,1.1);
-          solid(group,crown,foliage[1],x,y+.76,z,.46,.42,.46);
+          addPlanter(group,colliders,x,y,z,1);
         }else if(pick<.68){
-          solid(group,barrelGeo,concreteMat,x,y+.36,z,.42,.72,.42);
+          addBollard(group,colliders,x,y,z);
         }else{
           plane(group,'hibiscus',x,z,1.1,1.1,pick*Math.PI,true);
         }
       }else{
         // Barrio Sur, Centro Norte, Ensanche Sur
         if(i%4===2){
-          addBush(group,x,z,pick);
+          addBush(group,colliders,x,z,pick);
         }else if(pick<.28){
           solid(group,crown,plastic,x,y+.22,z,.26,.27,.25);
           solid(group,crown,plastic,x,y+.49,z,.095,.07,.09);
           plane(group,'paper',x+.31,z+.18,.28,.34,1.2);
+          addCollider(colliders,x,z,.26,.26,'trashbag');
         }else if(pick<.56){
-          solid(group,barrelGeo,terracottaMat,x,y+.26,z,1.05,.52,1.05);
-          solid(group,crown,foliage[0],x,y+.72,z,.44,.4,.44);
+          addPlanter(group,colliders,x,y,z,0);
         }else if(pick<.74){
-          solid(group,coneGeo,coneOrange,x,y+.3,z,.95,.6,0.95);
+          addCone(group,colliders,x,y,z,.95);
         }else{
           plane(group,pick<.88?'hibiscus':'fruitCrate',x,z,1.0,1.0,pick*Math.PI,true);
         }
@@ -334,6 +448,7 @@ export function createAmbientDetails(THREE,world,heightAt,buildings=[]){
   }
   function makeTile(key,tile){
     const group=new THREE.Group();
+    const colliders=[];
     const [ix,iz]=key.split(':').map(Number);
     const centerX=(tile.x0+tile.x1)/2,centerZ=(tile.z0+tile.z1)/2;
     const nearbyBuildings=buildings.filter(b=>b.x+(Number(b.w)||4)/2+4>=tile.x0
@@ -383,21 +498,31 @@ export function createAmbientDetails(THREE,world,heightAt,buildings=[]){
         moving.add(mesh);
       }
     }
-    streetDetails(group,tile,nearbyBuildings,ix,iz);
+    streetDetails(group,colliders,tile,nearbyBuildings,ix,iz);
     group.userData.cullBounds={x:centerX,y:heightAt(centerX,centerZ)+2,z:centerZ,radius:27};
     batchStaticMeshes(group);
-    root.add(group);tiles.set(key,group);
+    root.add(group);tiles.set(key,group);tileColliders.set(key,colliders);colliderVersion++;
   }
   const pending=[];
   return{
     root,tiles,
+    getColliderVersion(){return colliderVersion},
+    getColliders(){
+      if(cachedCollidersVersion!==colliderVersion){
+        const all=[];
+        for(const list of tileColliders.values())for(let i=0;i<list.length;i++)all.push(list[i]);
+        cachedColliders=all;
+        cachedCollidersVersion=colliderVersion;
+      }
+      return cachedColliders;
+    },
     sync(near,defer=false){
       pending.length=0;
       const wanted=new Set();
       for(const {key,bounds:tile} of near){wanted.add(key);if(!tiles.has(key)){if(defer)pending.push({key,tile});else makeTile(key,tile)}}
       for(const [key,group] of tiles)if(!wanted.has(key)){
         group.traverse(o=>{if(o.userData.phase!==undefined)moving.delete(o);if(o.isInstancedMesh)o.dispose()});
-        root.remove(group);tiles.delete(key);
+        root.remove(group);tiles.delete(key);tileColliders.delete(key);colliderVersion++;
       }
     },
     update(time){
@@ -422,9 +547,14 @@ export function createAmbientDetails(THREE,world,heightAt,buildings=[]){
     },
     dispose(){for(const m of Object.values(materials)){m.map.dispose();m.dispose()}
       root.traverse(o=>{if(o.isInstancedMesh)o.dispose()});
-      for(const resource of [trunk,crown,boxGeo,barrelGeo,coneGeo,umbrellaGeo,rockGeo,
-        bark,plastic,crateMat,barrelBlue,barrelRust,coneOrange,concreteMat,terracottaMat,
-        rockMat,poleWhite,...foliage,...umbrellaMats])resource.dispose();
-      flat.dispose();upright.dispose();tiles.clear();moving.clear();root.clear()}
+      for(const resource of [trunk,crown,boxGeo,barrelGeo,barrelRibGeo,barrelLidGeo,
+        coneGeo,coneStripeLowGeo,coneStripeHighGeo,potGeo,potRimGeo,bollardGeo,bollardRingGeo,
+        umbrellaGeo,umbrellaTopGeo,rockGeo,bark,plastic,crateMat,crateDarkMat,crateLightMat,
+        crateLabelMat,barrelBlue,barrelBlueDark,barrelRust,barrelRustDark,metalRimMat,
+        coneOrange,coneBaseMat,coneWhiteMat,concreteMat,concreteDarkMat,hazardYellowMat,
+        terracottaMat,terracottaLightMat,soilMat,rockMat,rockDarkMat,rockLightMat,
+        poleWhite,...foliage,...umbrellaMats])resource.dispose();
+      flat.dispose();upright.dispose();tiles.clear();tileColliders.clear();
+      cachedColliders=[];colliderVersion++;moving.clear();root.clear()}
   };
 }

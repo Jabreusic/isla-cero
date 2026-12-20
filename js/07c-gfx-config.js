@@ -51,12 +51,26 @@ function getPerfProfile(cfgOverride){
   const g=cfgOverride||getGfxCfg(),q=g.quality||'media',ultraLow=q==='ultrabaja',low=ultraLow||q==='baja';
   const high=q==='alta',ultra=q==='ultra';
   const lowFx=!!(g.lowFx||low),crowd=g.crowd||(ultraLow?'minima':low?'reducida':'normal');
-  const fpsCap=Number(g.fpsCap)||0,effFps=fpsCap>0?fpsCap:(ultraLow?24:low?30:0);
+  // Only the rendering budget changes automatically. Simulation settings remain independent.
+  const mobile=typeof isTouchMobileDevice==='function'?isTouchMobileDevice(g):g.display==='movil';
+  const fpsCap=Number(g.fpsCap)||0,effFps=fpsCap>0?fpsCap:(ultraLow?24:low?30:mobile?(ultra?60:high?45:30):0);
+  // GPU budgets are explicit and selectable. Asset sizes and light pool apply on reload.
+  const mobile3D=mobile?{
+    pixelRatioCap:ultraLow?.65:low?.75:ultra?1:high?.95:.85,
+    streamRadius:ultraLow?42:low?52:ultra?102:high?82:64,
+    detailRange:ultraLow?24:low?36:ultra?86:high?64:46,
+    trafficRange:ultraLow?32:low?46:ultra?102:high?82:64,
+    groundTextureLimit:low?1024:ultra?4096:2048,
+    materialPackSize:ultraLow?128:(ultra||high)?512:256,
+    anisotropy:ultra?8:low?2:4,
+    localLightPool:ultra?6:high?4:low?2:3,
+    rainDropLimit:ultraLow?120:low?250:ultra?900:high?650:450
+  }:null;
   const maxGroundDist=ultraLow?48:low?62:ultra?118:high?100:80;
   const maxDrawDist=ultraLow?46:low?60:ultra?120:high?102:82;
   const maxDrawSide=ultraLow?38:low?50:ultra?94:high?82:66;
   return {
-    quality:q,ultraLow,low,lowFx,crowd,fpsCap:effFps,frameMs:effFps>0?(1000/effFps):0,
+    quality:q,ultraLow,low,lowFx,crowd,mobile,mobile3D,fpsCap:effFps,frameMs:effFps>0?(1000/effFps):0,
     groundStepY:low?2:1,groundStepX:(ultraLow||(low&&g.lowFx))?2:1,
     maxGroundDist,maxDrawDist,maxDrawSide,
     npcDrawDist:crowd==='minima'?28:crowd==='reducida'?42:maxDrawDist,

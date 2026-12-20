@@ -1,6 +1,6 @@
 // ISLA CERO — 05: 53 NPCs ambientales, bahías, tráfico, semáforos, ciudad procedural, hitos y props
 // ---------- Barrio denso: casas, cables, regueros, vida ----------
-const AM=[{t:'sit',x:-6.3,z:-16,c:'#8338ec',fx:1,say:'¡Cierro! Dominó.',night:1},{t:'sit',x:-3.9,z:-16,c:'#fb5607',fx:-1,say:'Tú siempre haces trampa.',night:1},{t:'sit',x:5.2,z:14,c:'#ff006e',fx:-1,say:'¿Y la luz, otra vez?'},{t:'sit',x:5.2,z:21,c:'#3a86ff',fx:-1,say:'Ta caro todo, compadre.'},{t:'stand',x:-5.4,z:20,c:'#ffbe0b',fx:1,say:'Esa ropa no se seca nunca.'},{t:'cart',x:-20,z:1.2,pts:[[-20,1.2],[20,-1.2]],sp:.7,int:240,c:'#06d6a0',say:'¡Frío frío, hay fría!'},{t:'kid',x:10,z:-18,pts:[[8,-18],[14,-17],[10,-20.5]],sp:2,int:30,c:'#ffd166',say:'¡Pásala!'},{t:'stand',x:13,z:-25.2,c:'#d00000',fx:-1,say:'¡Hoy sale el 27, mi amor!',clerk:1,h0:8,h1:20},{t:'stand',x:-20.7,z:-22,c:'#14213d',fx:1,say:'Aquí se resuelve todo, mano.',night:1},{t:'stand',x:-20.2,z:-19.5,c:'#ef233c',fx:-1,say:'Ssst... ¿qué buscas?',night:1},{t:'sit',x:20.3,z:22,c:'#4361ee',fx:1,say:'Esta calle no sale en el mapa.',night:1},{t:'dog',x:-6,z:6,pts:[[-6,6],[-9,18],[6,10],[-2,-12],[-8,-4]],sp:1.4,int:45,c:'#a47148',night:1},
+const AM=[{t:'sit',x:-6.3,z:-16,c:'#8338ec',fx:1,say:'¡Cierro! Dominó.',night:1},{t:'sit',x:-3.9,z:-16,c:'#fb5607',fx:-1,say:'Tú siempre haces trampa.',night:1},{t:'sit',x:5.2,z:14,c:'#ff006e',fx:-1,say:'¿Y la luz, otra vez?'},{t:'sit',x:5.2,z:21,c:'#3a86ff',fx:-1,say:'Ta caro todo, compadre.'},{t:'stand',x:-5.4,z:20,c:'#ffbe0b',fx:1,say:'Esa ropa no se seca nunca.'},{t:'cart',x:-20,z:4.4,pts:[[-20,4.4],[20,4.4]],sp:.7,int:240,c:'#06d6a0',say:'¡Frío frío, hay fría!'},{t:'kid',x:10,z:-18,pts:[[8,-18],[14,-17],[10,-20.5]],sp:2,int:30,c:'#ffd166',say:'¡Pásala!'},{t:'stand',x:13,z:-25.2,c:'#d00000',fx:-1,say:'¡Hoy sale el 27, mi amor!',clerk:1,h0:8,h1:20},{t:'stand',x:-20.7,z:-22,c:'#14213d',fx:1,say:'Aquí se resuelve todo, mano.',night:1},{t:'stand',x:-20.2,z:-19.5,c:'#ef233c',fx:-1,say:'Ssst... ¿qué buscas?',night:1},{t:'sit',x:20.3,z:22,c:'#4361ee',fx:1,say:'Esta calle no sale en el mapa.',night:1},{t:'dog',x:-6,z:6,pts:[[-6,6],[-9,18],[6,10],[-2,-12],[-8,-4]],sp:1.4,int:45,c:'#a47148',night:1},
 {t:'stand',x:-10.3,z:9.4,c:'#b56576',fx:-1,say:'Alquiler puntual: $45 la semana.',clerk:1,h0:6,h1:22},
 {t:'stand',x:-12.4,z:-23.7,c:'#f77f00',fx:1,say:'¡Hay mangú caliente y fría!',clerk:1,h0:6,h1:23},
 {t:'stand',x:10.95,z:10.96,c:'#0096c7',fx:1,say:'Tres pesos y agua tibia.',clerk:1,h0:5.5,h1:22},
@@ -40,7 +40,7 @@ const AM=[{t:'sit',x:-6.3,z:-16,c:'#8338ec',fx:1,say:'¡Cierro! Dominó.',night:
 {t:'kid',x:-26,z:26.5,pts:[[-27.5,26],[-24.5,27],[-26,28.5]],sp:1.9,int:25,c:'#f97316',say:'¡Tira de tres, mano!'},
 {t:'stand',x:15,z:-43.5,c:'#e11d48',fx:1,say:'¡Alcalde, basta de obras fantasma!'},
 {t:'sit',x:-22,z:-62,c:'#78350f',fx:1,say:'¡Brillo de zapatos a cinco pesos!'},
-{t:'stand',x:79,z:16,pts:[[78,16],[85,16]],sp:1.3,int:90,c:'#1e293b',fx:1,say:'Zona industrial: casco obligatorio.'},
+{t:'stand',x:80.5,z:16,pts:[[80.5,16],[85,16]],sp:1.3,int:90,c:'#1e293b',fx:1,say:'Zona industrial: casco obligatorio.'},
 {t:'stand',x:95,z:-70,pts:[[94,-70],[95,-76]],sp:1.2,int:85,c:'#ef4444',fx:-1,say:'Mar calmado hoy en Costa Dorada.'},
 {t:'stand',x:26,z:20.2,c:'#0f766e',fx:1,say:'Aquí en la Cooperativa no te ahogamos con comisiones.',clerk:1,h0:7.5,h1:18.5},
 {t:'stand',x:13,z:22.1,c:'#db2777',fx:1,say:'¡Corte limpio, barba perfilada y lentes finos!',clerk:1,h0:8,h1:21},
@@ -306,14 +306,14 @@ for(let x=-136;x<=98;x+=14){bld(x,130+(RN()*4),6.5+RN()*2.5,5.5,4+RN()*4,PALI[RN
 // Barricadas solo en los extremos reales de la isla expandida
 [[-135,0],[-135,-76],[0,-195],[0,123],[76,-195],[76,123]].forEach(([bx,bz])=>{PR.push({x:bx,z:bz,t:6,r:0})});
 const ts=[-33,-25,-17,-9,7,15,23,31];
-for(const s of[-4.7,4.7])ts.forEach((t,i)=>{PO.push([s,t,RN()],[t,s,RN()]);if(i){const u=ts[i-1];for(const hh of[5.7,5.2])WR.push([s,hh,u,s,hh,t,.35],[u,hh,s,t,hh,s,.35])}});
-for(const t of[-25,-9,15,31])WR.push([-4.7,5.4,t,4.7,5.4,t,.5],[t,5.4,-4.7,t,5.4,4.7,.5]);
-for(let z=-106;z<=-44;z+=14)PO.push([-4.7,z,.2],[4.7,z,.2],[71.3,z,.2],[80.7,z,.2]);
-for(let x=44;x<=98;x+=14)PO.push([x,-4.7,.2],[x,4.7,.2],[x,-80.7,.2],[x,-71.3,.2]);
+for(const s of[-3.85,3.85])ts.forEach((t,i)=>{PO.push([s,t,RN()],[t,s,RN()]);if(i){const u=ts[i-1];for(const hh of[5.7,5.2])WR.push([s,hh,u,s,hh,t,.35],[u,hh,s,t,hh,s,.35])}});
+for(const t of[-25,-9,15,31])WR.push([-3.85,5.4,t,3.85,5.4,t,.5],[t,5.4,-3.85,t,5.4,3.85,.5]);
+for(let z=-106;z<=-44;z+=14){if(Math.abs(z+76)<5.5)continue;PO.push([-3.85,z,.2],[3.85,z,.2],[72.15,z,.2],[79.85,z,.2])}
+for(let x=44;x<=98;x+=14){if(Math.abs(x-76)<5.5)continue;PO.push([x,-3.85,.2],[x,3.85,.2],[x,-79.85,.2],[x,-72.15,.2])}
 // Alumbrado coherente en corredores regionales (Norte, Sur y Oeste)
-for(let z=-186;z<=-118;z+=22)PO.push([-4.7,z,.2],[4.7,z,.2],[71.3,z,.2],[80.7,z,.2]);
-for(let z=46;z<=116;z+=22)PO.push([-4.7,z,.2],[4.7,z,.2],[71.3,z,.2],[80.7,z,.2]);
-for(let x=-126;x<=-44;x+=22)PO.push([x,-4.7,.2],[x,4.7,.2]);
+for(let z=-186;z<=-118;z+=22)PO.push([-3.85,z,.2],[3.85,z,.2],[72.15,z,.2],[79.85,z,.2]);
+for(let z=46;z<=116;z+=22)PO.push([-3.85,z,.2],[3.85,z,.2],[72.15,z,.2],[79.85,z,.2]);
+for(let x=-126;x<=-44;x+=22)PO.push([x,-3.85,.2],[x,3.85,.2]);
 for(let x=-32;x<=82;x+=24){PO.push([x,-156.2,.2],[x,88.2,.2])}
 for(let z=-140;z<=72;z+=24){if(Math.abs(z)>8&&Math.abs(z+76)>8)PO.push([-92.2,z,.2])}
 for(let i=0;i<110;i++){let x,z;const b=B[RN()*Math.min(57,B.length)|0];if(RN()<.65){x=b.x+(RN()-.5)*(b.w+2);z=b.z+b.d/2+.7+RN()*1.5}else{x=(RN()-.5)*72;z=(RN()-.5)*72}

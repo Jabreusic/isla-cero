@@ -66,26 +66,18 @@ const PERSONAL_CARE={
         if(!item||!Number.isFinite(item.x)||!Number.isFinite(item.z))return false;
         const iw=(item.w||1)/2,id=(item.d||1)/2;
         return Math.abs(tx-item.x)<iw+.55&&Math.abs(tz-item.z)<id+.65;
-      });
-      if(/^npc_home_/.test(floor.id)){
-        [-5,1,7].forEach((x,index)=>{
-          const z=floor.d/2-2.0;
-          if(overlaps(x,z))return;
-          floor.st.push({
-            k:'toilet',n:`Inodoro · Apto ${101+index}`,i:'Baño funcional disponible para residentes.',
-            x,z,w:.85,d:1.05,h:.82,c:'#f8fafc',sol:1,o:()=>[this.toiletOption()]
-          });
-        });
-        return;
-      }
+      })||(Array.isArray(floor.walls)&&floor.walls.some(w=>{
+        if(!Array.isArray(w)||w.length<4)return false;
+        return tx+.48>w[0]&&tx-.48<w[2]&&tz+.58>w[1]&&tz-.58<w[3];
+      }));
       const bathZone=Array.isArray(floor.zones)?floor.zones.find(zone=>zone&&/baño|bano|bath|ducha/i.test(String(zone.lb||''))):null;
       const shower=floor.st.find(item=>item&&item.k==='shower');
-      // Regla de coherencia: nunca inyectar un inodoro en cocinas, salas o estudios sin zona de baño ni ducha.
+      // Regla de coherencia: nunca inyectar un inodoro en cocinas, salas, pasillos o estudios sin zona de baño ni ducha.
       if(!bathZone&&!shower)return;
       const candidates=[];
       if(bathZone){
         const bx0=bathZone.x+.7,bx1=bathZone.x+bathZone.w-.7,bz0=bathZone.z+.8,bz1=bathZone.z+bathZone.d-.8;
-        candidates.push([bx1,bz0],[bx0,bz0],[bx1,(bz0+bz1)/2],[bx0,(bz0+bz1)/2],[(bx0+bx1)/2,bz1]);
+        candidates.push([bx0,bz1],[bx1,bz0],[bx0,bz0],[bx1,(bz0+bz1)/2],[bx0,(bz0+bz1)/2],[(bx0+bx1)/2,bz1]);
       }
       if(shower){
         candidates.push([shower.x+(shower.w||1.6)/2+.9,shower.z],[shower.x-(shower.w||1.6)/2-.9,shower.z],[shower.x,shower.z+(shower.d||1.2)/2+1.0]);
@@ -169,6 +161,34 @@ const PERSONAL_CARE={
     const industrialLaundry=this.laundryFixture(43,48);
     this.createLocalBusiness('lavanderia_parque_ind_sur','Lavandería Parque Industrial Sur','parque_ind_sur',44,48,'#0ea5e9',industrialLaundry,
       {w:4,d:4,h:3.2});
+    for(const lid of ['lavanderia_bahia_norte','lavanderia_parque_ind_sur']){
+      const lb=B.find(b=>b&&b.int&&b.int.id===lid);
+      if(!lb||!Array.isArray(lb.int.st))continue;
+      const mainWasher=lb.int.st.find(s=>s&&s.k==='washer');
+      if(mainWasher){
+        mainWasher.x=+(lb.x-1.22).toFixed(2);mainWasher.z=+(lb.z-1.1).toFixed(2);
+        mainWasher.w=1.1;mainWasher.d=.85;
+        if(mainWasher._collisionRect){
+          mainWasher._collisionRect[0]=mainWasher.x-mainWasher.w/2;
+          mainWasher._collisionRect[1]=mainWasher.z-mainWasher.d/2;
+          mainWasher._collisionRect[2]=mainWasher.x+mainWasher.w/2;
+          mainWasher._collisionRect[3]=mainWasher.z+mainWasher.d/2;
+        }
+      }
+      const extras=[
+        {k:'washer',n:'Secadora industrial',i:'Secado rápido de ropa para residentes y negocios.',x:+(lb.x).toFixed(2),z:+(lb.z-1.1).toFixed(2),w:1.1,d:.85,h:1.35,c:'#e2e8f0',sol:1},
+        {k:'table',n:'Mesa de doblado',i:'Superficie amplia para doblar ropa y cestas.',x:+(lb.x+1.22).toFixed(2),z:+(lb.z-1.1).toFixed(2),w:1.05,d:.75,h:.85,c:'#cbd5e1',sol:1}
+      ];
+      for(const ex of extras){
+        if(lb.int.st.some(s=>s&&Math.abs(s.x-ex.x)<(s.w+ex.w)/2+.04&&Math.abs(s.z-ex.z)<(s.d+ex.d)/2+.04))continue;
+        ex.b=lb;
+        const rect=[ex.x-ex.w/2,ex.z-ex.d/2,ex.x+ex.w/2,ex.z+ex.d/2];
+        rect.modelOwner=ex;ex._collisionRect=rect;
+        lb.int.st.push(ex);
+        if(typeof CO!=='undefined')CO.push(rect);
+        if(typeof MOBJ!=='undefined')MOBJ.push(ex);
+      }
+    }
 
     const salonFixture={
       k:'desk',n:'Estación de Belleza',i:'Cuidado facial, lavado, corte y peinado.',

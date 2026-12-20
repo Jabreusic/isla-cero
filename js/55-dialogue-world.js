@@ -37,8 +37,96 @@ var DIALOGUE_WORLD={
     const key=String(mood||'calma').toLowerCase();
     return this.MOOD_META[key]||this.MOOD_META.calma;
   },
+  isNpcInBathroom(npc){
+    if(!npc)return false;
+    const fid=String(npc.floorId||npc.interiorId||'').toLowerCase();
+    if(/bano|baño|restroom|toilet|ducha|bath/.test(fid))return true;
+    const act=String(npc.sAct||(npc.L&&npc.L.gl&&npc.L.gl.act)||'').toLowerCase();
+    if(act==='toilet'||act==='shower'||act==='bano'||act==='baño')return true;
+    const pName=String((npc.L&&npc.L.gl&&npc.L.gl.tx&&(npc.L.gl.tx.placeName||npc.L.gl.tx.placeId))||'').toLowerCase();
+    if(/bano|baño|restroom|toilet|ducha/.test(pName))return true;
+    const curFloor=(typeof upFloor!=='undefined'&&upFloor&&upFloor.id)
+      ||(typeof inBld!=='undefined'&&inBld&&inBld.int&&inBld.int.id)||'';
+    if(/bano|baño|restroom|toilet|ducha/.test(String(curFloor).toLowerCase()))return true;
+    if(typeof isPlayerInBathroom==='function'){
+      try{if(isPlayerInBathroom())return true}catch(_){}
+    }
+    return false;
+  },
+  validateDialogueContext(npc,opts={}){
+    if(!npc||!npc.n)return {ok:false,reason:'no_npc',inBathroom:false,busy:false,reply:''};
+    const intent=opts.intent||'casual';
+    const inBathroom=this.isNpcInBathroom(npc);
+    const act=String(npc.sAct||(npc.L&&npc.L.gl&&npc.L.gl.act)||'').toLowerCase();
+    const sleeping=act==='sleep'||act==='dormir'||!!npc.sleepTask;
+    const driving=act==='drive'||act==='conducir'||!!npc.driving;
+    const raidShock=typeof tm==='number'&&npc._raidShockUntil&&tm<npc._raidShockUntil;
+    const busy=inBathroom||sleeping||driving||raidShock;
+    if(inBathroom){
+      return {
+        ok:false,
+        reason:'in_bathroom',
+        inBathroom:true,
+        busy:true,
+        reply:`${npc.n} niega incómodo/a: «Ahora mismo estoy en el baño. Hablamos afuera cuando salga.»`
+      };
+    }
+    if(sleeping&&intent!=='urgent'){
+      return {
+        ok:false,
+        reason:'sleeping',
+        inBathroom:false,
+        busy:true,
+        reply:`${npc.n} está descansando ahora mismo.`
+      };
+    }
+    if(driving&&intent!=='urgent'){
+      return {
+        ok:false,
+        reason:'driving',
+        inBathroom:false,
+        busy:true,
+        reply:`${npc.n} está pendiente del volante ahora mismo.`
+      };
+    }
+    if(raidShock&&(intent==='commercial'||intent==='training')){
+      return {
+        ok:false,
+        reason:'raid_shock',
+        inBathroom:false,
+        busy:true,
+        reply:`${npc.n} todavía está nervioso/a por el asalto y no está atendiendo ahora mismo.`
+      };
+    }
+    if(opts.checkPerception&&typeof pl!=='undefined'&&pl){
+      const curFloor=(typeof upFloor!=='undefined'&&upFloor&&upFloor.id)
+        ||(typeof inBld!=='undefined'&&inBld&&inBld.int&&inBld.int.id)||'exterior';
+      const npcFloor=String(npc.floorId||npc.interiorId||'exterior');
+      if(npcFloor!==String(curFloor)){
+        return {ok:false,reason:'different_floor',inBathroom:false,busy:false,reply:''};
+      }
+      const nx=npc.px!==undefined?npc.px:npc.x,nz=npc.pz!==undefined?npc.pz:npc.z;
+      const dist=Math.hypot((Number(nx)||0)-(Number(pl.x)||0),(Number(nz)||0)-(Number(pl.z)||0));
+      if(dist>(opts.maxDist||12)){
+        return {ok:false,reason:'too_far',inBathroom:false,busy:false,reply:''};
+      }
+    }
+    if(intent==='purchase'){
+      const price=Math.max(0,Number(opts.price)||0);
+      const money=npc.L&&typeof npc.L.m==='number'?npc.L.m:0;
+      if(price>0&&money<price){
+        return {ok:false,reason:'no_money',inBathroom:false,busy:false,reply:''};
+      }
+      if(opts.requireStock&&!(Number(opts.stock)>0)){
+        return {ok:false,reason:'no_stock',inBathroom:false,busy:false,reply:''};
+      }
+    }
+    return {ok:true,reason:'ok',inBathroom:false,busy:false,reply:''};
+  },
   contextualTopics(npc){
     if(!npc||!npc.n)return [];
+    const check=this.validateDialogueContext(npc,{intent:'casual'});
+    if(!check.ok)return [];
     const mind=typeof NPC_MIND!=='undefined'?NPC_MIND.getMind(npc.n,npc):null;
     const profile=typeof LIFE!=='undefined'?LIFE.profile(npc.n):null;
     const role=mind&&mind.occupation||profile&&profile.job&&String(profile.job).toLowerCase();
@@ -162,6 +250,8 @@ var DIALOGUE_WORLD={
   },
   line(npc,topic){
     if(!npc||!npc.n)return '';
+    const ctxCheck=this.validateDialogueContext(npc,{intent:topic==='trabajo'?'commercial':'casual'});
+    if(!ctxCheck.ok)return ctxCheck.reply||'';
     const mind=NPC_MIND.getMind(npc.n,npc),ctx=this.situation(npc,mind),profile=typeof LIFE!=='undefined'?LIFE.profile(npc.n):null;
     const trust=this.relTrust(npc);
     const role=mind.occupation||'residente';
@@ -172,12 +262,15 @@ var DIALOGUE_WORLD={
     const ev=this.EVENTS[S.ev];
     const recentNews=(S.life&&S.life.newsPortal||[]).filter(a=>a&&S.d-a.d<=3);
     const knownFact=(mind.knownFacts||[]).find(f=>f&&f.text&&!String(f.topic).includes('privado'));
+    const knownRumors=(typeof LIFE!=='undefined'&&typeof LIFE.getKnownRumorsFor==='function')
+      ?LIFE.getKnownRumorsFor(npc.n):[];
 
     if(activeTopic==='general'){
       const narCue=typeof NARRATIVE_DIRECTOR!=='undefined'&&typeof NARRATIVE_DIRECTOR.getSubtleCue==='function'?NARRATIVE_DIRECTOR.getSubtleCue(npc):'';
       if(narCue)entries.push(narCue);
       const dlCue=typeof DAILY_LIFE_DIRECTOR!=='undefined'&&typeof DAILY_LIFE_DIRECTOR.getConversationCallback==='function'?DAILY_LIFE_DIRECTOR.getConversationCallback(npc.n,'Jugador'):'';
       if(dlCue)entries.push(dlCue);
+      if(knownRumors.length)entries.push(`Oí comentar por el barrio: ${knownRumors[0].currentText}`);
       if(action&&action.effect==='benefit')entries.push(`Todavía recuerdo que me ayudaste: ${action.detail} Me dio alivio.`);
       if(action&&(action.effect==='harm'||action.effect==='damage'))entries.push(`Sigo molesto por lo que hiciste: ${action.detail}`);
       if(ctx.low)entries.push(...this.NEEDS[ctx.low[0]]);

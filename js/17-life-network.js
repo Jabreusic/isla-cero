@@ -606,6 +606,8 @@ const LIFE={
     const mind=typeof NPC_MIND!=='undefined'?NPC_MIND.getMind(npcName,npc):null;
     if(!mind)return 'No se pudo registrar la transferencia.';
     mind.inventory=Array.isArray(mind.inventory)?mind.inventory:[];
+    const NPC_INV_CAP=16;
+    if(mind.inventory.length>=NPC_INV_CAP)return `${npcName} no tiene espacio para guardar más artículos (${mind.inventory.length}/${NPC_INV_CAP}).`;
     const defaultValue=Math.max(1,Math.floor((Number(item.c)||1)*.65));
     const value=offeredPrice===undefined?defaultValue:Number(offeredPrice);
     if(mode!=='gift'&&mode!=='sell')return 'Tipo de transferencia no válido.';
@@ -618,8 +620,18 @@ const LIFE={
     const available=typeof npcBankAvailable==='function'
       ?npcBankAvailable(npc):Math.max(0,Number(npc.L.m)||0);
     if(mode==='sell'&&(!Number.isFinite(npc.L.m)||npc.L.m<value||available<value))return `${npcName} no tiene suficiente dinero disponible para pagar $${value}.`;
+    const transferredFresh=item.food&&item.perish
+      ?(typeof takeFoodUnit==='function'?takeFoodUnit(itemId):(S.foodFresh&&Number.isFinite(S.foodFresh[itemId])?S.foodFresh[itemId]:100))
+      :undefined;
     S.inv.splice(inventoryIndex,1);
+    if(S.weapon===itemId&&!S.inv.includes(itemId))S.weapon='';
     mind.inventory.push(itemId);
+    if(Number.isFinite(transferredFresh)){
+      mind.foodUnits=mind.foodUnits&&typeof mind.foodUnits==='object'?mind.foodUnits:{};
+      if(!Array.isArray(mind.foodUnits[itemId]))mind.foodUnits[itemId]=[];
+      mind.foodUnits[itemId].push(transferredFresh);
+      mind.foodUnits[itemId].sort((a,b)=>a-b);
+    }
     if(mode==='sell'){
       npc.L.m-=value;
       mind.money=npc.L.m;
@@ -629,12 +641,88 @@ const LIFE={
       this.onPlayerAction('gift_item',npcName,`Le regalaste ${item.n} a ${npcName}.`);
     }
     if(typeof NPC_MIND!=='undefined'){
-      NPC_MIND.remember(mind,mode==='sell'?'compra':'regalo',`${mode==='sell'?'Compré':'Recibí'} ${item.n} ${mode==='sell'?'por $'+value:'como regalo'}.`,1,{itemId});
+      const memMeta=Number.isFinite(transferredFresh)?{itemId,fresh:transferredFresh}:{itemId};
+      NPC_MIND.remember(mind,mode==='sell'?'compra':'regalo',`${mode==='sell'?'Compré':'Recibí'} ${item.n} ${mode==='sell'?'por $'+value:'como regalo'}.`,1,memMeta);
     }
     save();
     return mode==='sell'
       ?`Le vendiste ${item.n} a ${npcName} por $${value}.`
       :`${npcName} recibió ${item.n} como regalo.`;
+  },
+
+  barterWithNpc(npcName,playerItemId,npcItemId){
+    const npc=(typeof NP!=='undefined'?NP:[]).concat(typeof AM!=='undefined'?AM:[])
+      .find(actor=>actor&&actor.n===npcName&&actor.L&&actor.t!=='dog');
+    const pItem=typeof ITEMS!=='undefined'?ITEMS[playerItemId]:null;
+    const nItem=typeof ITEMS!=='undefined'?ITEMS[npcItemId]:null;
+    if(!npc||!pItem||!nItem)return {ok:false,msg:'Trueque no válido.'};
+    if(isEnemy(npcName))return {ok:false,msg:`${npcName} no acepta trueques mientras siga enemistado contigo.`};
+    const mind=typeof NPC_MIND!=='undefined'?NPC_MIND.getMind(npcName,npc):null;
+    if(!mind)return {ok:false,msg:'No se pudo iniciar el trueque.'};
+    if(typeof NPC_SOCIAL!=='undefined'&&typeof NPC_SOCIAL.seedInventory==='function')NPC_SOCIAL.seedInventory(npc,mind);
+    mind.inventory=Array.isArray(mind.inventory)?mind.inventory:[];
+    const pIdx=S.inv.indexOf(playerItemId);
+    const nIdx=mind.inventory.indexOf(npcItemId);
+    if(pIdx<0)return {ok:false,msg:`No llevas ${pItem.n} en tu mochila.`};
+    if(nIdx<0)return {ok:false,msg:`${npcName} ya no tiene ${nItem.n} disponible.`};
+    if(typeof invW==='function'&&typeof maxW==='function'){
+      const nextW=+(invW()-(pItem.w||.5)+(nItem.w||.5)).toFixed(2);
+      if(nextW>maxW()+.01)return {ok:false,msg:`Demasiado peso para recibir ${nItem.n} (${nextW}/${maxW()} kg).`};
+    }
+    const pVal=Math.max(1,Number(pItem.c)||1);
+    const nVal=Math.max(1,Number(nItem.c)||1);
+    const trust=typeof R==='function'?R(npcName):0;
+    const npcWants=typeof NPC_SOCIAL!=='undefined'&&typeof NPC_SOCIAL.wantsNpcItem==='function'&&NPC_SOCIAL.wantsNpcItem(npc,playerItemId);
+    const minRatio=npcWants?.65:(trust>=15?.72:.85);
+    if(pVal<nVal*minRatio){
+      return {ok:false,msg:`${npcName}: «Tu ${pItem.n} ($${pVal}) vale menos que mi ${nItem.n} ($${nVal}). Ofréceme algo más equivalente.»`};
+    }
+    const pFresh=pItem.food&&pItem.perish
+      ?(typeof takeFoodUnit==='function'?takeFoodUnit(playerItemId):(S.foodFresh&&Number.isFinite(S.foodFresh[playerItemId])?S.foodFresh[playerItemId]:100))
+      :undefined;
+    let nFresh=undefined;
+    if(nItem.food&&nItem.perish){
+      const npcUnits=mind.foodUnits&&Array.isArray(mind.foodUnits[npcItemId])?mind.foodUnits[npcItemId]:null;
+      nFresh=npcUnits&&npcUnits.length?npcUnits.shift():100;
+    }
+    S.inv.splice(pIdx,1);
+    mind.inventory.splice(nIdx,1);
+    if(S.weapon===playerItemId&&!S.inv.includes(playerItemId))S.weapon='';
+    S.inv.push(npcItemId);
+    if(Number.isFinite(nFresh)&&typeof pushFoodUnit==='function')pushFoodUnit(npcItemId,nFresh);
+    mind.inventory.push(playerItemId);
+    if(Number.isFinite(pFresh)){
+      mind.foodUnits=mind.foodUnits&&typeof mind.foodUnits==='object'?mind.foodUnits:{};
+      if(!Array.isArray(mind.foodUnits[playerItemId]))mind.foodUnits[playerItemId]=[];
+      mind.foodUnits[playerItemId].push(pFresh);
+      mind.foodUnits[playerItemId].sort((a,b)=>a-b);
+    }
+    this.onPlayerAction('trade',npcName,`Hiciste trueque con ${npcName}: ${pItem.n} por ${nItem.n}.`);
+    if(typeof NPC_MIND!=='undefined'){
+      NPC_MIND.remember(mind,'trueque',`Cambié ${nItem.n} por ${pItem.n}.`,1,{gave:npcItemId,got:playerItemId,fresh:pFresh});
+    }
+    if(typeof save==='function')save();
+    return {ok:true,msg:`🔄 Trueque completado con ${npcName}: entregaste ${pItem.n} y recibiste ${nItem.n}.`};
+  },
+
+  openBarterDlg(npcName){
+    const npc=(typeof NP!=='undefined'?NP:[]).concat(typeof AM!=='undefined'?AM:[])
+      .find(actor=>actor&&actor.n===npcName&&actor.L&&actor.t!=='dog');
+    if(!npc)return 'Personaje no disponible para trueque.';
+    const mind=typeof NPC_MIND!=='undefined'?NPC_MIND.getMind(npcName,npc):null;
+    if(!mind)return 'No se pudo consultar el inventario.';
+    if(typeof NPC_SOCIAL!=='undefined'&&typeof NPC_SOCIAL.seedInventory==='function')NPC_SOCIAL.seedInventory(npc,mind);
+    const npcItems=Array.from(new Set((mind.inventory||[]).filter(id=>ITEMS[id])));
+    const playerItems=Array.from(new Set((S.inv||[]).filter(id=>ITEMS[id])));
+    if(!npcItems.length)return `${npcName} no tiene objetos disponibles para trueque ahora mismo.`;
+    if(!playerItems.length)return 'No llevas ningún objeto en tu mochila para ofrecer en trueque.';
+    const pickNpc=npcItems.map(nid=>[`📦 Pedir ${ITEMS[nid].n} (~$${ITEMS[nid].c||1})`,()=>{
+      const pickPlayer=playerItems.map(pid=>[`🤝 Ofrecer ${ITEMS[pid].n} (~$${ITEMS[pid].c||1})`,()=>this.barterWithNpc(npcName,pid,nid).msg]);
+      show({n:`🔄 Trueque con ${npcName}`,o:()=>pickPlayer},`Elige qué entregar a cambio de ${ITEMS[nid].n}.`);
+      return '';
+    }]);
+    show({n:`🔄 Trueque con ${npcName}`,o:()=>pickNpc},`Elige qué objeto de ${npcName} quieres intercambiar.`);
+    return '';
   },
 
   openItemOffer(npcName,itemId,message,offeredPrice){
@@ -823,17 +911,98 @@ const LIFE={
 
   startRumor(origin,subject,truthText,sentiment,domain,initialKnowers){
     const l=this.ensure();
-    const knowers=Array.from(new Set([origin,...(initialKnowers||[])]));
+    const cleanTruth=String(truthText||'').trim();
+    if(!cleanTruth)return null;
+    const existing=l.rumors.find(r=>r&&r.truth===cleanTruth&&((S.d||1)-(r.d||1))<=2);
+    if(existing){
+      (initialKnowers||[]).forEach(k=>{if(k&&!existing.knownBy.includes(k))existing.knownBy.push(k)});
+      return existing;
+    }
+    const knowers=Array.from(new Set([origin,...(initialKnowers||[])].filter(Boolean)));
     const rum={
       id:`rum_${S.d}_${Math.floor(Math.random()*9999)}`,
-      d:S.d,origin,subject,truth:truthText,currentText:truthText,
+      d:S.d,origin,subject,truth:cleanTruth,currentText:cleanTruth,
       distortion:0,knownBy:knowers,hops:0,
-      sentiment:sentiment||0,domain:domain||'barrio'
+      sentiment:sentiment||0,domain:domain||'barrio',
+      confirmed:false
     };
     l.rumors.unshift(rum);
     l.rumors=l.rumors.slice(0,25);
-    if(typeof ECO!=='undefined')ECO.addRumor(truthText);
+    if(typeof ECO!=='undefined')ECO.addRumor(cleanTruth);
     return rum;
+  },
+
+  spreadRumor(npcName,text,opts){
+    const o=opts||{};
+    return this.startRumor(
+      npcName||'Vecino',
+      o.subject||'Barrio',
+      text,
+      o.sentiment||0,
+      o.domain||'barrio',
+      o.initialKnowers||[npcName]
+    );
+  },
+
+  getKnownRumorsFor(npcName){
+    if(!npcName)return [];
+    const l=this.ensure();
+    return (l.rumors||[]).filter(r=>r&&Array.isArray(r.knownBy)&&r.knownBy.includes(npcName));
+  },
+
+  propagateNearbyRumors(maxPairs){
+    const l=this.ensure();
+    if(!Array.isArray(l.rumors)||!l.rumors.length)return 0;
+    const actors=[];
+    if(typeof NP!=='undefined'&&Array.isArray(NP))actors.push(...NP);
+    if(typeof AM!=='undefined'&&Array.isArray(AM))actors.push(...AM);
+    const live=actors.filter(a=>a&&a.n&&a.vis!==0&&!a.gone&&a.t!=='dog'&&a.t!=='kid');
+    if(live.length<2)return 0;
+    let passed=0;
+    const limit=maxPairs||3;
+    for(let i=0;i<live.length&&passed<limit;i++){
+      const a=live[i];
+      const aFloor=String(a.floorId||a.interiorId||'exterior');
+      const aAct=String(a.sAct||(a.L&&a.L.gl&&a.L.gl.act)||'').toLowerCase();
+      if(aAct==='toilet'||aAct==='sleep'||aAct==='dormir'||/bano|baño|toilet/.test(aFloor))continue;
+      const aRumors=l.rumors.filter(r=>r&&r.hops<5&&r.knownBy.length<16&&r.knownBy.includes(a.n));
+      if(!aRumors.length)continue;
+      const ax=a.px!==undefined?a.px:a.x,az=a.pz!==undefined?a.pz:a.z;
+      for(let j=0;j<live.length&&passed<limit;j++){
+        if(i===j)continue;
+        const b=live[j];
+        const bFloor=String(b.floorId||b.interiorId||'exterior');
+        if(bFloor!==aFloor)continue;
+        const bAct=String(b.sAct||(b.L&&b.L.gl&&b.L.gl.act)||'').toLowerCase();
+        if(bAct==='toilet'||bAct==='sleep'||bAct==='dormir')continue;
+        const bx=b.px!==undefined?b.px:b.x,bz=b.pz!==undefined?b.pz:b.z;
+        if(Math.hypot(ax-bx,az-bz)>10)continue;
+        const rum=aRumors.find(r=>!r.knownBy.includes(b.n));
+        if(!rum)continue;
+        rum.knownBy.push(b.n);
+        rum.hops++;
+        const pr=this.profile(a.n);
+        if(pr&&pr.traits&&(pr.traits.gossip>=55||pr.traits.impulsive>=60)){
+          rum.distortion=Math.min(3,(rum.distortion||0)+1);
+          if(rum.distortion===1)rum.currentText=`Dicen por ahí que ${rum.truth.toLowerCase()} (y la cosa fue más seria).`;
+          else if(rum.distortion>=2)rum.currentText=`¡Escándalo en el bloque! Aseguran que ${rum.truth.toLowerCase()} y medio barrio lo vio.`;
+        }
+        if(typeof NPC_MIND!=='undefined'&&typeof NPC_MIND.getMind==='function'){
+          try{
+            const mind=NPC_MIND.getMind(b.n,b);
+            if(mind){
+              mind.knownFacts=Array.isArray(mind.knownFacts)?mind.knownFacts:[];
+              if(!mind.knownFacts.some(f=>f&&f.rumorId===rum.id)){
+                mind.knownFacts.unshift({topic:'rumor',rumorId:rum.id,text:rum.currentText,from:a.n,d:S.d||1});
+                mind.knownFacts=mind.knownFacts.slice(0,12);
+              }
+            }
+          }catch(_){}
+        }
+        passed++;
+      }
+    }
+    return passed;
   },
 
   propagateRumors(){
@@ -954,14 +1123,37 @@ const LIFE={
     return post;
   },
 
-  // ---------- Portal de Noticias Diario Cero (basado en hechos reales del mundo) ----------
-  publishArticle(cat,title,summary,refKey){
+  // ---------- Portal de Noticias Diario Cero (basado en hechos confirmados del mundo) ----------
+  publishArticle(cat,title,summary,refKey,meta){
     const l=this.ensure();
     if(refKey&&l.newsPortal.some(a=>a.refKey===refKey))return null;
-    const art={id:`art_${S.d}_${l.newsPortal.length}`,d:S.d,cat:cat||'local',title,summary,refKey:refKey||''};
+    const m=meta||{};
+    const art={
+      id:`art_${S.d}_${l.newsPortal.length}`,
+      d:S.d,
+      cat:cat||'local',
+      title,
+      summary,
+      refKey:refKey||'',
+      confirmed:m.confirmed!==false,
+      source:m.source||'world_state',
+      eventId:m.eventId||''
+    };
     l.newsPortal.unshift(art);
     l.newsPortal=l.newsPortal.slice(0,40);
     return art;
+  },
+
+  publishConfirmedNews(evt){
+    if(!evt||!evt.title||!evt.verified)return null;
+    if(!evt.refKey&&!evt.eventId)return null;
+    return this.publishArticle(
+      evt.cat||'local',
+      evt.title,
+      evt.summary||evt.title,
+      evt.refKey||`ev_${evt.eventId}`,
+      {confirmed:true,source:evt.source||'confirmed_event',eventId:evt.eventId||''}
+    );
   },
 
   syncWorldNews(){
@@ -991,7 +1183,33 @@ const LIFE={
       Object.entries(S.eco.bizSec).forEach(([bId,bs])=>{
         if(bs.incidents>=1){
           const b=B.find(x=>x.int&&x.int.id===bId),nm=b?b.n:bId;
-          this.publishArticle('seguridad',`Tensión comercial en ${nm} tras incidentes recientes`,`La administración reforzó vigilancia y los clientes debaten en redes sobre la seguridad del local.`,`eco_biz_${bId}_${bs.incidents}`);
+          this.publishConfirmedNews({
+            verified:true,cat:'seguridad',source:'eco_biz',
+            title:`Tensión comercial en ${nm} tras incidentes recientes`,
+            summary:`La administración reforzó vigilancia y los clientes debaten en redes sobre la seguridad del local.`,
+            refKey:`eco_biz_${bId}_${bs.incidents}`
+          });
+        }
+      });
+    }
+    // Eventos confirmados de WORLD_NEXUS (cortes eléctricos, robos con pérdida confirmada, basura crítica)
+    if(S.nexus&&Array.isArray(S.nexus.chainLog)){
+      S.nexus.chainLog.slice(0,12).forEach(ev=>{
+        if(!ev||!ev.id||!ev.signal)return;
+        if(ev.signal==='security_drop'&&ev.data&&(ev.data.cashLoss>0||ev.data.stolen>0)){
+          this.publishConfirmedNews({
+            verified:true,cat:'seguridad',source:'world_nexus',eventId:ev.id,
+            title:`Reporte confirmado: ${ev.summary}`,
+            summary:`Autoridades y vecinos confirmaron el incidente en ${typeof DINFO!=='undefined'&&DINFO[ev.district]?DINFO[ev.district].n:ev.district}.`,
+            refKey:`nx_${ev.id}`
+          });
+        }else if(ev.signal==='power_cut'){
+          this.publishConfirmedNews({
+            verified:true,cat:'sucesos',source:'world_nexus',eventId:ev.id,
+            title:`Apagón confirmado en ${typeof DINFO!=='undefined'&&DINFO[ev.district]?DINFO[ev.district].n:ev.district}`,
+            summary:`Se registró caída de suministro eléctrico en el distrito; brigadas evalúan la falla.`,
+            refKey:`nx_${ev.id}`
+          });
         }
       });
     }
@@ -1958,6 +2176,7 @@ const LIFE={
     if(l.lastHourKey===key)return;
     l.lastHourKey=key;
     this.processPendingReplies();
+    this.propagateNearbyRumors(3);
   },
 
   // ---------- UI: CeroRed (Red Social), Diario Cero (Noticias) y Cero-Chat (Mensajería) ----------

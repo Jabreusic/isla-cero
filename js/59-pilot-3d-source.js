@@ -561,6 +561,7 @@ window.ISLA_PILOT_SOURCE={
       });
     }
     const vehicles=VH.concat(typeof TR!=='undefined'?TR:[]);
+    if(typeof NOISE_EV!=='undefined'&&NOISE_EV&&NOISE_EV.car&&!vehicles.includes(NOISE_EV.car))vehicles.push(NOISE_EV.car);
     if(riding&&!vehicles.includes(riding))vehicles.push(riding);
     const playerTalking=typeof cur!=='undefined'&&!!(cur&&cur.k!==undefined);
     const playerSprinting=!!((typeof run!=='undefined'&&run)

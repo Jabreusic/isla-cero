@@ -159,9 +159,11 @@
 
   // prop:13 Cono vial + caja eléctrica baja
   add('prop:13', .95, .95, .55, [
-    part('cone-base', -.26, .04, .06, .34, .08, .34, '#ea580c', '#c2410c', '#fb923c'),
-    part('cone-body', -.26, .36, .06, .22, .56, .22, '#f97316', '#ea580c', '#fb923c', { shape: 'cylinder', segments: 8, layer: 1 }),
-    part('cone-stripe', -.26, .42, .06, .24, .12, .24, '#f8fafc', '#e2e8f0', '#ffffff', { shape: 'cylinder', segments: 8, layer: 2 }),
+    part('cone-pad', -.26, .025, .06, .38, .05, .38, '#1f2937', '#111827', '#334155'),
+    part('cone-base', -.26, .065, .06, .32, .03, .32, '#ea580c', '#c2410c', '#fb923c', { layer: 1 }),
+    part('cone-body', -.26, .37, .06, .30, .58, .30, '#f97316', '#ea580c', '#fb923c', { shape: 'cone', topRadius: .14, segments: 12, layer: 1 }),
+    part('cone-stripe', -.26, .34, .06, .235, .11, .235, '#f8fafc', '#e2e8f0', '#ffffff', { shape: 'cone', topRadius: .39, segments: 12, layer: 2 }),
+    part('cone-stripe-top', -.26, .51, .06, .165, .085, .165, '#f8fafc', '#e2e8f0', '#ffffff', { shape: 'cone', topRadius: .38, segments: 12, layer: 2 }),
     part('elec-box', .24, .47, -.04, .48, .92, .42, '#475569', '#334155', '#64748b'),
     part('elec-door', .24, .47, .18, .38, .76, .02, '#64748b', '#475569', '#94a3b8', { layer: 2 })
   ]);

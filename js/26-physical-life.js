@@ -76,7 +76,7 @@ const PHYS={
     if(!S.phys||typeof S.phys!=='object')S.phys=defaultPhys();
     const ph=S.phys;
     if(!ph.storages)ph.storages=defaultPhys().storages;
-    ['cuarto_p2','casa_barrio','apto_ciudad'].forEach(fid=>{
+    Object.keys(STORAGE_CAPS).forEach(fid=>{
       if(!ph.storages[fid])ph.storages[fid]={nevera:[],congelador:[],despensa:[],general:[]};
       ['nevera','congelador','despensa','general'].forEach(k=>{
         if(!Array.isArray(ph.storages[fid][k]))ph.storages[fid][k]=[];
@@ -286,9 +286,19 @@ const PHYS={
     return 0.75;
   },
 
-  addFoodToStorage(fid,storageType,itemId,qty){
+  ensureHomeStorage(fid){
     const ph=this.ensure();
-    const homeSt=ph.storages[fid];
+    const id=fid||'cuarto_p2';
+    if(!ph.storages[id])ph.storages[id]={nevera:[],congelador:[],despensa:[],general:[]};
+    ['nevera','congelador','despensa','general'].forEach(k=>{
+      if(!Array.isArray(ph.storages[id][k]))ph.storages[id][k]=[];
+    });
+    return ph.storages[id];
+  },
+
+  addFoodToStorage(fid,storageType,itemId,qty,freshIn){
+    const ph=this.ensure();
+    const homeSt=this.ensureHomeStorage(fid);
     if(!homeSt||!homeSt[storageType])return {ok:false,msg:'Almacenamiento no válido.'};
     const cap=(STORAGE_CAPS[fid]&&STORAGE_CAPS[fid][storageType])||8;
     const count=qty||1;
@@ -302,7 +312,11 @@ const PHYS={
     const baseShelf=this.baseShelfDays(itemId);
     const hasPwr=typeof homePower==='function'?homePower(fid):true;
     const effShelf=Math.max(1,baseShelf*this.storageMult(storageType,hasPwr));
-    const curFresh=S.foodFresh&&typeof S.foodFresh[itemId]==='number'?clamp(S.foodFresh[itemId],0,100):100;
+    const curFresh=Number.isFinite(freshIn)
+      ?clamp(freshIn,0,100)
+      :(typeof getFoodUnitFresh==='function'&&Array.isArray(S.inv)&&S.inv.includes(itemId)
+        ?clamp(getFoodUnitFresh(itemId),0,100)
+        :(S.foodFresh&&typeof S.foodFresh[itemId]==='number'?clamp(S.foodFresh[itemId],0,100):100));
     const initAge=Math.round(effShelf*(1-curFresh/100)*100)/100;
     const initState=curFresh<=15?'vencido':curFresh<50?'maduro':'fresco';
     const entry={
@@ -312,6 +326,7 @@ const PHYS={
       boughtDay:S.d||1,
       shelfDays:baseShelf,
       ageDays:initAge,
+      fresh:+curFresh.toFixed(2),
       state:initState,
       storageType
     };
@@ -320,28 +335,36 @@ const PHYS={
   },
 
   withdrawFoodFromStorage(fid,storageType,uid){
-    const ph=this.ensure();
-    const list=ph.storages[fid]&&ph.storages[fid][storageType];
+    const homeSt=this.ensureHomeStorage(fid);
+    const list=homeSt&&homeSt[storageType];
     if(!list)return {ok:false,msg:'Almacenamiento no encontrado.'};
     const idx=list.findIndex(x=>x.uid===uid);
     if(idx<0)return {ok:false,msg:'Artículo no encontrado.'};
     const entry=list[idx];
+    const hasPwr=typeof homePower==='function'?homePower(fid):true;
+    const effShelf=Math.max(1,(entry.shelfDays||this.baseShelfDays(entry.id))*this.storageMult(storageType,hasPwr));
+    const withdrawnFresh=Number.isFinite(entry.fresh)
+      ?clamp(entry.fresh,0,100)
+      :(Number.isFinite(entry.ageDays)
+        ?clamp(Math.round((1-entry.ageDays/effShelf)*10000)/100,0,100)
+        :(entry.state==='vencido'?0:entry.state==='maduro'?45:100));
     const hadSame=Array.isArray(S.inv)&&S.inv.includes(entry.id);
     if(typeof addItem==='function'){
-      const err=addItem(entry.id);
+      const err=addItem(entry.id,{fresh:withdrawnFresh});
       if(err)return {ok:false,msg:err};
-    }else S.inv.push(entry.id);
-    const withdrawnFresh=entry.state==='vencido'?0:entry.state==='maduro'?45:100;
-    S.foodFresh=S.foodFresh||{};
-    S.foodFresh[entry.id]=hadSame&&typeof S.foodFresh[entry.id]==='number'?Math.min(S.foodFresh[entry.id],withdrawnFresh):withdrawnFresh;
+    }else{
+      S.inv.push(entry.id);
+      S.foodFresh=S.foodFresh||{};
+      S.foodFresh[entry.id]=hadSame&&typeof S.foodFresh[entry.id]==='number'?Math.min(S.foodFresh[entry.id],withdrawnFresh):withdrawnFresh;
+    }
     if((entry.qty||1)>1)entry.qty--;
     else list.splice(idx,1);
-    return {ok:true,entry,msg:`Retiraste ${(ITEMS[entry.id]||{n:entry.id}).n} (${entry.state}) a tu inventario.`};
+    return {ok:true,entry,fresh:withdrawnFresh,msg:`Retiraste ${(ITEMS[entry.id]||{n:entry.id}).n} (${entry.state}) a tu inventario.`};
   },
 
   eatFromStorage(fid,storageType,uid){
-    const ph=this.ensure();
-    const list=ph.storages[fid]&&ph.storages[fid][storageType];
+    const homeSt=this.ensureHomeStorage(fid);
+    const list=homeSt&&homeSt[storageType];
     if(!list)return {ok:false,msg:'Almacenamiento no encontrado.'};
     const idx=list.findIndex(x=>x.uid===uid);
     if(idx<0)return {ok:false,msg:'Artículo no encontrado.'};
@@ -349,11 +372,10 @@ const PHYS={
     if(!it||!it.food)return {ok:false,msg:'Ese producto no se come directamente; cocínalo primero.'};
     const prevFresh=S.foodFresh&&Object.prototype.hasOwnProperty.call(S.foodFresh,entry.id)?S.foodFresh[entry.id]:undefined;
     S.foodFresh=S.foodFresh||{};
-    S.foodFresh[entry.id]=entry.state==='vencido'?0:entry.state==='maduro'?45:100;
+    S.foodFresh[entry.id]=Number.isFinite(entry.fresh)?clamp(entry.fresh,0,100):(entry.state==='vencido'?0:entry.state==='maduro'?45:100);
     let msgOut=`Comiste ${it.n} (${entry.state}).`;
     if(typeof eatFood==='function'){
-      S.inv.push(entry.id);
-      msgOut=eatFood(entry.id);
+      msgOut=eatFood(entry.id,[entry.id]);
     }else{
       const gain=entry.state==='vencido'?Math.round((it.h||15)*.3):entry.state==='maduro'?Math.round((it.h||15)*.65):(it.h||15);
       S.h=Math.min(100,(S.h||0)+gain);
@@ -377,8 +399,9 @@ const PHYS={
           const effShelf=Math.max(1,(item.shelfDays||3)*mult);
           item.ageDays=(item.ageDays||0)+1;
           const ratio=item.ageDays/effShelf;
-          if(ratio>=1)item.state='vencido';
-          else if(ratio>=0.65)item.state='maduro';
+          item.fresh=Math.max(0,Math.round((1-ratio)*10000)/100);
+          if(ratio>=1||item.fresh<=15)item.state='vencido';
+          else if(ratio>=0.65||item.fresh<50)item.state='maduro';
           else item.state='fresco';
           if(prevState!=='vencido'&&item.state==='vencido'){
             spoiledNames.push((ITEMS[item.id]||{n:item.id}).n);
@@ -408,9 +431,8 @@ const PHYS={
     S.m-=total;
     for(let i=0;i<count;i++){
       if(typeof addItem==='function'){const err=addItem(itemId);if(err){S.m+=unitPrice;return {ok:false,msg:err}}}
-      else S.inv.push(itemId);
+      else{S.inv.push(itemId);if(typeof pushFoodUnit==='function')pushFoodUnit(itemId,100)}
     }
-    S.foodFresh[itemId]=100;
     if(typeof AUDIO!=='undefined')AUDIO.play('ui_buy');
     return {ok:true,msg:`🛒 Compraste ${it.n} (x${count}) en ${bizName||'Colmado'} por $${total}. Llévalo a tu nevera.`};
   },
@@ -435,7 +457,7 @@ const PHYS={
   openStorageDlg(flId,mode='fridge',activeTab='',selectedSide='',selectedKey='',notice=''){
     const ph=this.ensure();
     const fid=flId||(upFloor&&upFloor.id)||'cuarto_p2';
-    const conts=ph.storages[fid]||ph.storages.cuarto_p2;
+    const conts=this.ensureHomeStorage(fid);
     const caps=STORAGE_CAPS[fid]||STORAGE_CAPS.cuarto_p2;
     const pwr=typeof homePower==='function'?homePower(fid):true;
     const isPantry=mode==='pantry';
@@ -535,8 +557,10 @@ const PHYS={
         for(let i=0;i<count;i++){
           const idx=S.inv.indexOf(selectedKey);
           if(idx<0)break;
-          const r=this.addFoodToStorage(fid,curTab,selectedKey,1);
+          const unitFresh=typeof getFoodUnitFresh==='function'?getFoodUnitFresh(selectedKey):undefined;
+          const r=this.addFoodToStorage(fid,curTab,selectedKey,1,unitFresh);
           if(!r.ok){msg=r.msg;break}
+          if(typeof takeFoodUnit==='function')takeFoodUnit(selectedKey);
           S.inv.splice(idx,1);moved++;msg=r.msg;
         }
         if(moved>1)msg=`Guardaste ×${moved} ${(ITEMS[selectedKey]||{n:selectedKey}).n} en ${curTab}.`;
@@ -566,9 +590,8 @@ const PHYS={
   },
 
   quoteFridgeGroceries(flId,pack='full'){
-    const ph=this.ensure();
     const fid=flId||(upFloor&&upFloor.id)||'cuarto_p2';
-    const conts=ph.storages[fid]||ph.storages.cuarto_p2;
+    const conts=this.ensureHomeStorage(fid);
     const caps=STORAGE_CAPS[fid]||STORAGE_CAPS.cuarto_p2;
     const used=(conts.nevera||[]).reduce((a,x)=>a+(x.qty||1),0);
     const freeSlots=Math.max(0,(caps.nevera||8)-used);
@@ -777,7 +800,8 @@ const PHYS={
     o.status='entregado';
     o.items.forEach(id=>{
       S.inv.push(id);
-      if(ITEMS[id]&&ITEMS[id].perish)S.foodFresh[id]=100;
+      if(typeof pushFoodUnit==='function')pushFoodUnit(id,100);
+      else if(ITEMS[id]&&ITEMS[id].perish)S.foodFresh[id]=S.foodFresh&&Number.isFinite(S.foodFresh[id])?Math.min(S.foodFresh[id],100):100;
     });
     const cr=ph.npcCouriers[o.courierName];
     if(cr){cr.busy=0;cr.orderId='';cr.deliveries++;cr.earnings+=o.fee}
@@ -1319,7 +1343,7 @@ const PHYS={
           sol:1,b:hb,customDecor:1,decorUid:item.uid,
           o:()=>[
             [item.on?`🔌 Apagar ${item.name}`:`⚡ Encender / Usar ${item.name}`,()=>{item.on=item.on?0:1;if(typeof anm==='function')anm(pl,'use',1.1);if(typeof AUDIO!=='undefined')AUDIO.play('ui_click');return `${item.name}: ${item.on?'🟢 Encendido y funcionando':'⚫ Apagado'}.`}],
-            [`📐 Mover ${item.name} a otra posición`,()=>{this.removeDecorItem('casa_barrio',item.uid,true);this.startDecorPlace('casa_barrio',item.itemId,item.name,item.c,item.k);return ''}],
+            [`📐 Mover ${item.name} a otra posición`,()=>{this.startDecorPlace('casa_barrio',item.itemId,item.name,item.c,item.k,item.w,item.d,item.h,{decorUid:item.uid,ignoreUid:item.uid,origRot:item.rot||0});return ''}],
             [`📦 Guardar ${item.name} en almacenamiento`,()=>{const r=this.removeDecorItem('casa_barrio',item.uid,false);toast(r.msg);return ''}]
           ]
         };
@@ -1346,7 +1370,7 @@ const PHYS={
             k:item.k||'table',n:item.name,x:item.x,z:item.z,w:item.w||1.1,d:item.d||0.8,h:item.h||0.95,c:item.c||'#38bdf8',rot:item.rot||0,
             sol:1,customDecor:1,decorUid:item.uid,pieChip:'📐 Mueble colocado',
             o:()=>[
-              [`📐 Mover ${item.name}`,()=>{this.removeDecorItem(fid,item.uid,true);this.startDecorPlace(fid,item.itemId,item.name,item.c,item.k,item.w,item.d,item.h);return ''},'pri'],
+              [`📐 Mover ${item.name}`,()=>{this.startDecorPlace(fid,item.itemId,item.name,item.c,item.k,item.w,item.d,item.h,{decorUid:item.uid,ignoreUid:item.uid,origRot:item.rot||0});return ''},'pri'],
               [`📦 Guardar ${item.name}`,()=>{const r=this.removeDecorItem(fid,item.uid,false);toast(r.msg);return ''}]
             ]
           });
@@ -1380,9 +1404,8 @@ const PHYS={
           x:item.x,z:item.z,w:item.w||1,d:item.d||.8,h:item.h||.9,c:item.c||'#64748b',rot:item.rot||0,
           sol:1,b,customDecor:1,regionalDecor:1,decorUid:item.uid,
           o:()=>[[item.on?'Apagar / usar':'Encender / usar',()=>{item.on=item.on?0:1;save();return `${item.name}: ${item.on?'encendido':'apagado'}.`}],
-            ['Guardar mueble',()=>{this.removeDecorItem(pid,item.uid,true);
-              if(typeof HOME!=='undefined')HOME.ensure().storage.push({itemId:item.itemId,propId:pid});
-              save();return `${item.name} guardado.`}]]};
+            [`📐 Mover ${item.name||item.itemId}`,()=>{this.startDecorPlace(pid,item.itemId,item.name||item.itemId,item.c,item.k,item.w,item.d,item.h,{decorUid:item.uid,ignoreUid:item.uid,origRot:item.rot||0});return ''}],
+            ['Guardar mueble',()=>{const r=this.removeDecorItem(pid,item.uid,false);return r.msg||`${item.name} guardado.`}]]};
         b.int.st.push(o);
         if(typeof ST!=='undefined')ST.push(o);
         if(typeof MOBJ!=='undefined')MOBJ.push(o);
@@ -1460,7 +1483,25 @@ const PHYS={
   startDecorPlace(propId,itemId,itemName,color,k,w,d,h,extra){
     closeDlg();
     const meta=extra||{};
-    this.decorMode={active:true,propId:propId||'casa_barrio',itemId,itemName:itemName||itemId,color:color||'#38bdf8',k:k||'table',w:w||1.1,d:d||0.8,h:h||0.95,rot:0,storageIdx:meta.storageIdx,fromInv:!!meta.fromInv,homePlacedUid:meta.homePlacedUid||'',bizId:meta.bizId||'',bizEqId:meta.bizEqId||'',ignoreUid:meta.ignoreUid||''};
+    this.decorMode={
+      active:true,
+      propId:propId||'casa_barrio',
+      itemId,
+      itemName:itemName||itemId,
+      color:color||'#38bdf8',
+      k:k||'table',
+      w:Number.isFinite(w)&&w>0?w:1.1,
+      d:Number.isFinite(d)&&d>0?d:0.8,
+      h:Number.isFinite(h)&&h>0?h:0.95,
+      rot:Number.isFinite(meta.origRot)?((meta.origRot%360)+360)%360:0,
+      storageIdx:meta.storageIdx,
+      fromInv:!!meta.fromInv,
+      homePlacedUid:meta.homePlacedUid||'',
+      decorUid:meta.decorUid||'',
+      bizId:meta.bizId||'',
+      bizEqId:meta.bizEqId||'',
+      ignoreUid:meta.ignoreUid||''
+    };
     this.wakeHud(12);
     toast(`📐 Modo Colocación 3D: muévete donde quieras poner ${this.decorMode.itemName}, pulsa Acción/E para instalar (R rotar · Esc cancelar).`);
     return {ok:true};
@@ -1535,6 +1576,35 @@ const PHYS={
       if(typeof AUDIO!=='undefined')AUDIO.play('ui_buy');
       return Object.assign({x:pv.x,z:pv.z},res);
     }
+    // 2b. Mover libremente un mueble personalizado ya colocado (ph.homeDecor[pid].placed) sin eliminarlo antes de confirmar
+    if(this.decorMode.decorUid){
+      ph.homeDecor=ph.homeDecor||{};
+      const origPid=this.decorMode.propId||pid;
+      const srcDec=ph.homeDecor[origPid];
+      const srcList=srcDec&&Array.isArray(srcDec.placed)?srcDec.placed:null;
+      const idx=srcList?srcList.findIndex(x=>x.uid===this.decorMode.decorUid):-1;
+      if(idx>=0){
+        const existing=srcList[idx];
+        existing.x=pv.x;
+        existing.z=pv.z;
+        existing.w=this.decorMode.w;
+        existing.d=this.decorMode.d;
+        existing.h=this.decorMode.h;
+        existing.rot=rot;
+        existing.inFloor=pv.inFloor||'';
+        if(origPid!==pid){
+          srcList.splice(idx,1);
+          if(!ph.homeDecor[pid])ph.homeDecor[pid]={wc:'#fef3c7',fl:'wood',placed:[]};
+          ph.homeDecor[pid].placed.push(existing);
+        }
+        this.decorMode.active=false;
+        this.syncHomeBuilding();
+        if(typeof save==='function')save();
+        if(typeof anm==='function')anm(pl,'hammer',1.2);
+        if(typeof AUDIO!=='undefined')AUDIO.play('ui_buy');
+        return {ok:true,uid:existing.uid,x:pv.x,z:pv.z,msg:`📐 Moviste ${existing.name||this.decorMode.itemName} a (${pv.x}, ${pv.z}).`};
+      }
+    }
     // 3. Colocar o mover libremente el Botellón de Agua 3D
     if(!regional&&this.decorMode.itemId==='botellon_agua'&&typeof placeBotellonAtHome==='function'){
       this.decorMode.active=false;
@@ -1552,7 +1622,8 @@ const PHYS={
       return {ok:true,x:pv.x,z:pv.z,msg};
     }
     // 5. Instalar un objeto guardado en S.homeSys.storage directamente en pr.placed con su coordenada exacta
-    if(!regional&&(!groundHome||HOME_CATALOG[this.decorMode.itemId])&&Number.isInteger(this.decorMode.storageIdx)&&typeof HOME!=='undefined'&&typeof HOME.placeStoredItemAtWorldPos==='function'&&S.homeSys&&Array.isArray(S.homeSys.storage)&&S.homeSys.storage[this.decorMode.storageIdx]){
+    const storedEntry=Number.isInteger(this.decorMode.storageIdx)&&S.homeSys&&Array.isArray(S.homeSys.storage)?S.homeSys.storage[this.decorMode.storageIdx]:null;
+    if(!regional&&storedEntry&&!storedEntry.decor&&(!groundHome||HOME_CATALOG[this.decorMode.itemId])&&typeof HOME!=='undefined'&&typeof HOME.placeStoredItemAtWorldPos==='function'){
       const res=HOME.placeStoredItemAtWorldPos(this.decorMode.storageIdx,pid,pv.x,pv.z,rot);
       if(!res.ok&&groundHome)return res;
       if(res.ok){
@@ -1569,7 +1640,7 @@ const PHYS={
       uid,itemId:this.decorMode.itemId,name:this.decorMode.itemName,inFloor:pv.inFloor||'',
       k:this.decorMode.k,c:this.decorMode.color,x:pv.x,z:pv.z,w:this.decorMode.w,d:this.decorMode.d,h:this.decorMode.h,rot,on:1
     });
-    if((regional||groundHome)&&Number.isInteger(this.decorMode.storageIdx)&&S.homeSys&&Array.isArray(S.homeSys.storage))S.homeSys.storage.splice(this.decorMode.storageIdx,1);
+    if(storedEntry&&Number.isInteger(this.decorMode.storageIdx)&&S.homeSys&&Array.isArray(S.homeSys.storage))S.homeSys.storage.splice(this.decorMode.storageIdx,1);
     if(regional&&this.decorMode.fromInv&&Array.isArray(S.inv)){
       const at=S.inv.indexOf(this.decorMode.itemId);if(at>=0)S.inv.splice(at,1);
     }
@@ -1581,15 +1652,36 @@ const PHYS={
     return {ok:true,uid,x:pv.x,z:pv.z,msg:`✅ Instalaste ${this.decorMode.itemName} en 3D en (${pv.x}, ${pv.z}).`};
   },
 
-  removeDecorItem(propId,uid,silent){
+  removeDecorItem(propId,uid,silent,opts){
     const ph=this.ensure();
-    const dec=ph.homeDecor&&ph.homeDecor[propId||'casa_barrio'];
+    const pid=propId||'casa_barrio';
+    const dec=ph.homeDecor&&ph.homeDecor[pid];
     if(!dec||!Array.isArray(dec.placed))return {ok:false,msg:'No encontrado.'};
     const idx=dec.placed.findIndex(x=>x.uid===uid);
     if(idx<0)return {ok:false,msg:'Objeto no encontrado.'};
     const rem=dec.placed.splice(idx,1)[0];
+    const storeToHome=(opts&&opts.store!==undefined)?!!opts.store:!silent;
+    if(storeToHome&&typeof HOME!=='undefined'&&typeof HOME.ensure==='function'){
+      const h=HOME.ensure();
+      if(h&&Array.isArray(h.storage)){
+        h.storage.push({
+          itemId:rem.itemId,
+          propId:pid,
+          boughtD:S.d||1,
+          decor:{
+            n:rem.name||rem.itemId,
+            k:rem.k||'table',
+            c:rem.c||'#38bdf8',
+            w:Number.isFinite(rem.w)&&rem.w>0?rem.w:1.1,
+            d:Number.isFinite(rem.d)&&rem.d>0?rem.d:0.8,
+            h:Number.isFinite(rem.h)&&rem.h>0?rem.h:0.95
+          }
+        });
+      }
+    }
     this.syncHomeBuilding();
-    return {ok:true,msg:silent?'':`📦 Guardaste ${rem.name} en tu almacenamiento.`};
+    if(storeToHome&&typeof save==='function')save();
+    return {ok:true,removed:rem,stored:storeToHome,msg:silent?'':`📦 Guardaste ${rem.name} en tu almacenamiento.`};
   },
 
   openHomeDesignDlg(propId,tab='colocar',notice=''){

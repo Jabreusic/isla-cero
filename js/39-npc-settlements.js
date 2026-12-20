@@ -86,15 +86,29 @@ const NPC_SETTLEMENTS={
         {x:-10,z:-8,w:6.6,d:7, c:'#d6a77a',lb:'Apto 101'},
         {x:-3.4,z:-8,w:6.6,d:7,c:'#cbd5e1',lb:'Apto 102'},
         {x:3.2,z:-8,w:6.8,d:7,c:'#bae6fd',lb:'Apto 103'},
-        {x:-10,z:-1,w:20,d:9, c:'#e7e5e4',lb:'Pasillo y áreas comunes'}
+        {x:-10,z:3,w:4,d:5, c:'#cffafe',lb:'Baño compartido'},
+        {x:-10,z:-1,w:20,d:4, c:'#e7e5e4',lb:'Pasillo y áreas comunes'},
+        {x:-6,z:3,w:16,d:5, c:'#e7e5e4',lb:'Hall de entrada'}
       ],
-      walls:[[-3.5,-8,-3.25,-1.2,2.5,'#c4b5a5'],[3.1,-8,3.35,-1.2,2.5,'#c4b5a5']],
+      walls:[
+        [-3.5,-8,-3.25,-1.0,2.5,'#c4b5a5'],
+        [3.1,-8,3.35,-1.0,2.5,'#c4b5a5'],
+        [-10,-1.25,-7.4,-1.0,2.5,'#c4b5a5'],
+        [-6.0,-1.25,-3.25,-1.0,2.5,'#c4b5a5'],
+        [-3.25,-1.25,-0.8,-1.0,2.5,'#c4b5a5'],
+        [0.6,-1.25,3.35,-1.0,2.5,'#c4b5a5'],
+        [3.35,-1.25,5.9,-1.0,2.5,'#c4b5a5'],
+        [7.3,-1.25,10,-1.0,2.5,'#c4b5a5'],
+        [-10,2.85,-6,3.1,2.5,'#c4b5a5'],
+        [-6.15,3.1,-5.9,4.2,2.5,'#c4b5a5'],
+        [-6.15,5.6,-5.9,8,2.5,'#c4b5a5']
+      ],
       st:[
         {k:'bed',n:'Cama y descanso Apto 101',x:-7,z:-5,w:2.1,d:1.4,h:.65,c:'#2563eb',sol:1},
         {k:'bed',n:'Cama y descanso Apto 102',x:0,z:-5,w:2.1,d:1.4,h:.65,c:'#0f766e',sol:1},
         {k:'bed',n:'Cama y descanso Apto 103',x:7,z:-5,w:2.1,d:1.4,h:.65,c:'#0284c7',sol:1},
         {k:'table',n:'Comedor comunitario',x:0,z:2,w:2.3,d:1.1,h:.75,c:'#92400e',sol:1},
-        {k:'stairs',down:1,n:'Salir de la residencia',x:0,z:7.1,w:1.4,d:1.0,h:1.9,c:'#92400e',sol:1,
+        {k:'door',down:1,n:'🚪 Puerta · Salir de la residencia',x:0,z:7.65,w:1.4,d:.5,h:2.1,c:'#7f5539',sol:0,
           o:()=>[['🚪 Salir al exterior',()=>{exitFloor();return''}]]}
       ],
       npcs:[]
@@ -118,10 +132,11 @@ const NPC_SETTLEMENTS={
     if(!hasDoor){
       const side=building.int.entrySide||'north';
       const dx=side==='east'?1:side==='west'?-1:0,dz=side==='north'?1:side==='south'?-1:0;
+      // Puerta interior pegada a la pared opuesta a la entrada (nunca en medio de la puerta principal)
       building.int.st.push({
-        k:'stairs',n:`🚪 Entrada · ${label}`,i:`Acceso al interior residencial de ${label}.`,
-        x:building.x+dx*(building.w/2-.45),z:building.z+dz*(building.d/2-.45),
-        w:dx?.7:1.2,d:dx?1.2:.7,h:2.0,c:'#92400e',sol:0,homeFloorId:floorId,
+        k:'door',n:`🚪 Puerta · ${label}`,i:`Acceso al interior residencial de ${label}.`,
+        x:+(building.x-dx*(building.w/2-.36)).toFixed(2),z:+(building.z-dz*(building.d/2-.36)).toFixed(2),
+        w:dx?.45:1.35,d:dx?1.35:.45,h:2.1,c:'#7f5539',sol:0,homeFloorId:floorId,
         o:()=>[[`🚪 Entrar a ${label}`,()=>{enterFloor(floorId);return''}]]
       });
     }

@@ -2,25 +2,35 @@
 const FLOORS={
   pension_palma_p2:{id:'pension_palma_p2',n:'🏡 Pensión La Palma · 2.º Piso',w:16,d:10,h:3.4,wc:'#ccfbf1',sp:[0,2.3],win:'#99f6e4',
     zones:[{x:-8,z:-5,w:5.8,d:6.6,c:'#99f6e4',lb:'Cuarto Palma 1'},{x:-2.2,z:-5,w:4.6,d:6.6,c:'#bae6fd',lb:'Baño Limpio'},{x:2.4,z:-5,w:5.6,d:6.6,c:'#fef3c7',lb:'Cuarto Palma 2'},{x:-8,z:1.6,w:16,d:3.4,c:'#cbd5e1',lb:'Pasillo'}],
-    walls:[[-2.35,-5,-2.05,1.5,2.7,'#94a3b8'],[2.25,-5,2.55,1.5,2.7,'#94a3b8']],
+    walls:[
+      [-2.35,-5,-2.05,1.7,2.7,'#94a3b8'],[2.25,-5,2.55,1.7,2.7,'#94a3b8'],
+      [-8,1.45,-5.8,1.7,2.7,'#94a3b8'],[-4.4,1.45,-2.05,1.7,2.7,'#94a3b8'],
+      [-2.05,1.45,-0.6,1.7,2.7,'#94a3b8'],[0.8,1.45,2.55,1.7,2.7,'#94a3b8'],
+      [2.55,1.45,4.5,1.7,2.7,'#94a3b8'],[5.9,1.45,8,1.7,2.7,'#94a3b8']
+    ],
     st:[
       {k:'bed',n:'Cama Pensión Palma 1',i:'Cama ventilada y económica para inquilinos.',x:-6.2,z:-3.5,w:2.2,d:1.5,h:.65,c:'#0d9488',sol:1,o:()=>[['Dormir en Pensión La Palma',()=>sleepHome('cuarto_p2')]]},
       {k:'wardrobe',n:'Armario Pensión',i:'Guarda y cambia tu ropa.',x:-3.3,z:-4.1,w:1.1,d:.8,h:1.85,c:'#0f766e',sol:1,o:()=>[['👕 Armario de Ropa',()=>{closetDlg();return ''}]]},
-      {k:'chest',n:'Baúl Pensión',i:'Guarda pertenencias bajo llave.',x:-4.45,z:-4.1,w:.9,d:.7,h:.65,c:'#115e59',sol:1,o:()=>[['🧰 Abrir baúl (8 esp)',()=>{stashDlg(8);return ''}]]},
+      {k:'chest',n:'Baúl Pensión',i:'Guarda pertenencias bajo llave.',x:-4.45,z:-4.1,w:.9,d:.7,h:.65,c:'#115e59',sol:1,o:()=>[['🧰 Abrir baúl (8 esp)',()=>{stashDlg(8,'pension_palma_p2');return ''}]]},
       {k:'shower',n:'Ducha Pensión Palma',i:'Agua fresca para inquilinos.',x:-.9,z:-3.7,w:1.6,d:1.2,h:2.2,c:'#38bdf8',sol:1,o:()=>[['Ducharte en Pensión La Palma',()=>washHome('cuarto_p2')]]},
       {k:'toilet',n:'Inodoro Pensión Palma',i:'Baño funcional compartido.',x:1.2,z:-3.7,w:.85,d:1.0,h:.82,c:'#f8fafc',sol:1,o:()=>[typeof PERSONAL_CARE!=='undefined'&&PERSONAL_CARE.toiletOption?PERSONAL_CARE.toiletOption():['🚽 Usar inodoro',()=>{adv(5);return 'Usaste el baño de Pensión La Palma.'}]]},
       {k:'bed',n:'Cama Pensión Palma 2',x:6.2,z:-3.5,w:2.2,d:1.5,h:.65,c:'#14b8a6',sol:1},
       {k:'table',n:'Mesa comunitaria',i:'Mesa del piso; puedes colocar aquí tu botellón de agua.',x:4.2,z:-3.8,w:1.2,d:.85,h:.72,c:'#a47148',sol:1,o:()=>[...(S.inv.includes('botellon_agua')?[['💧 Colocar Botellón de Agua aquí',()=>placeBotellonAtHome('pension_palma_p2')]]:[]),...(S.water&&S.water.containers&&S.water.containers.botellon&&S.water.containers.botellon.placedAt==='pension_palma_p2'?[[`💧 Beber del Botellón (${(S.water.containers.botellon.level||0).toFixed(1)}/${S.water.containers.botellon.capacity||18.9} L)`,()=>drinkHomeBotellon('pension_palma_p2')],['📦 Recoger Botellón al inventario',()=>pickUpBotellonFromHome('pension_palma_p2')]]:[])]},
-      {k:'stairs',down:1,n:'Bajar a Recepción',i:'Regresa a la planta baja de Pensión La Palma.',x:0,z:3.8,w:1.5,d:1.2,h:1.9,c:'#0f766e',sol:1,o:()=>[['🚪 Bajar a Pensión La Palma',()=>{exitFloor();return ''}]]}
+      {k:'door',down:1,n:'🚪 Puerta · Bajar a Recepción',i:'Regresa a la planta baja de Pensión La Palma.',x:0,z:4.65,w:1.4,d:.5,h:2.1,c:'#0f766e',sol:0,o:()=>[['🚪 Bajar a Pensión La Palma',()=>{exitFloor();return ''}]]}
     ],
     npcs:[]},
   cuarto_p2:{id:'cuarto_p2',n:'🏠 Casa de cuartos · 2.º Piso',w:16,d:10,h:3.4,wc:'#f3e2c3',sp:[0,2.3],win:'#8fd3ff',
     zones:[{x:-8,z:-5,w:5.8,d:6.6,c:'#b38052',lb:'Tu Cuarto'},{x:-2.2,z:-5,w:4.6,d:6.6,c:'#bfeaf5',lb:'Baño'},{x:2.4,z:-5,w:5.6,d:6.6,c:'#e8d5b7',lb:'Cuarto de Pablo'},{x:-8,z:1.6,w:16,d:3.4,c:'#9c6b43',lb:'Pasillo'}],
-    walls:[[-2.35,-5,-2.05,1.5,2.7,'#d9c5a0'],[2.25,-5,2.55,1.5,2.7,'#d9c5a0']],
+    walls:[
+      [-2.35,-5,-2.05,1.7,2.7,'#d9c5a0'],[2.25,-5,2.55,1.7,2.7,'#d9c5a0'],
+      [-8,1.45,-5.8,1.7,2.7,'#d9c5a0'],[-4.4,1.45,-2.05,1.7,2.7,'#d9c5a0'],
+      [-2.05,1.45,-0.6,1.7,2.7,'#d9c5a0'],[0.8,1.45,2.55,1.7,2.7,'#d9c5a0'],
+      [2.55,1.45,4.5,1.7,2.7,'#d9c5a0'],[5.9,1.45,8,1.7,2.7,'#d9c5a0']
+    ],
     st:[
       {k:'bed',n:'Tu cama privada',i:'Colchón con ventana al barrio y más paz.',x:-6.2,z:-3.5,w:2.2,d:1.5,h:.65,c:'#3a86ff',sol:1,o:()=>[['Dormir en tu cuarto',()=>sleepHome('cuarto_p2')]]},
       {k:'wardrobe',n:'Armario de Ropa',i:'Guarda y cambia tu vestimenta.',x:-3.3,z:-4.1,w:1.1,d:.8,h:1.85,c:'#8d5524',sol:1,o:()=>[['👕 Armario de Ropa',()=>{closetDlg();return ''}]]},
-      {k:'chest',n:'Baúl y Colchón',i:'Guarda objetos y ahorros bajo llave.',x:-4.45,z:-4.1,w:.9,d:.7,h:.65,c:'#78350f',sol:1,o:()=>[['🧰 Abrir baúl y colchón (8 esp)',()=>{stashDlg(8);return ''}]]},
+      {k:'chest',n:'Baúl y Colchón',i:'Guarda objetos y ahorros bajo llave.',x:-4.45,z:-4.1,w:.9,d:.7,h:.65,c:'#78350f',sol:1,o:()=>[['🧰 Abrir baúl y colchón (8 esp)',()=>{stashDlg(8,'cuarto_p2');return ''}]]},
       {k:'fridge',n:'Nevera y Congelador',i:'Conserva alimentos en frío (requiere electricidad).',x:-3.1,z:-2.1,w:.9,d:.78,h:1.65,c:'#dbeafe',sol:1,o:()=>[['🧊 Abrir Nevera y Congelador',()=>{fridgeDlg('cuarto_p2');return ''}]]},
       {k:'stove',n:'Estufa Compacta',i:'Cocina comidas y gestiona electrodomésticos.',x:-3.1,z:-1.0,w:.9,d:.75,h:.92,c:'#94a3b8',sol:1,o:()=>[['🍳 Estufa / Cocina Física (Preparar comidas)',()=>{craftDlg('cook','cocina');return ''}],['🏠 Electrodomésticos del Hogar',()=>{homeApplianceDlg('cuarto_p2');return ''}],...(S.inv.includes('tanque_gas')?[['🔥 Conectar Tanque de Gas GLP 3D aquí',()=>placeGasTankAtHome('cuarto_p2')]]:[])]},
       {k:'shelf',n:'Despensa / Alacena',i:'Almacenamiento seco de víveres (sin electricidad).',x:-3.1,z:.1,w:.9,d:.7,h:1.4,c:'#b45309',sol:1,o:()=>[['🥫 Abrir Despensa / Alacena',()=>{pantryDlg('cuarto_p2');return ''}],...(S.inv.includes('botellon_agua')?[['💧 Colocar Botellón de Agua 3D aquí',()=>placeBotellonAtHome('cuarto_p2')]]:[]),...(S.water&&S.water.containers&&S.water.containers.botellon&&S.water.containers.botellon.placedAt==='cuarto_p2'?[[`💧 Beber del Botellón (${(S.water.containers.botellon.level||0).toFixed(1)}/${S.water.containers.botellon.capacity||18.9} L)`,()=>drinkHomeBotellon('cuarto_p2')]]:[])]},
@@ -31,15 +41,19 @@ const FLOORS={
       {k:'bed',n:'Cama de Pablo',x:6.2,z:-3.5,w:2.2,d:1.5,h:.65,c:'#2a9d8f',sol:1},
       {k:'table',n:'Mesa de estudio',x:3.7,z:-3.8,w:1.2,d:.85,h:.72,c:'#c68642',sol:1},
       {k:'wardrobe',n:'Ropero de Pablo',x:7.0,z:-.3,w:1.0,d:.8,h:1.8,c:'#6f4e37',sol:1},
-      {k:'stairs',down:1,n:'Bajar al 1.er Piso',i:'Regresa a la planta baja de Casa de cuartos.',x:0,z:3.8,w:1.5,d:1.2,h:1.9,c:'#8d5524',sol:1,o:()=>{const po=typeof PHYS!=='undefined'?PHYS.pendingDoorOrder('cuarto_p2'):null;return [...(po?[[`🛵 Recibir delivery en la puerta (${po.bizName})`,()=>PHYS.collectFoodOrder(po.id).msg]]:[]),['Bajar a Casa de cuartos',()=>{exitFloor();return ''}]]}}],
+      {k:'door',down:1,n:'🚪 Puerta · Bajar al 1.er Piso',i:'Regresa a la planta baja de Casa de cuartos.',x:0,z:4.65,w:1.4,d:.5,h:2.1,c:'#8d5524',sol:0,o:()=>{const po=typeof PHYS!=='undefined'?PHYS.pendingDoorOrder('cuarto_p2'):null;return [...(po?[[`🛵 Recibir delivery en la puerta (${po.bizName})`,()=>PHYS.collectFoodOrder(po.id).msg]]:[]),['Bajar a Casa de cuartos',()=>{exitFloor();return ''}]]}}],
     npcs:[{n:'Inquilino Pablo',k:360,c:'#2a9d8f',x:4.7,z:-.6,fx:-1,d:'Pablo estudia a la luz de una bombilla que parpadea.',o:()=>[['Hablar con Pablo',()=>'Pablo suspira: «El cuarto cuesta $45 por semana y el Consorcio nos corta el agua y la luz para dársela al Casino. Si ahorras, cómprate un tinaco o tu propia casa en Barrio Sur.»'],['Compartir agua (+Confianza)',()=>{const i=S.inv.indexOf('agua');if(i<0)return 'No llevas agua fría encima.';S.inv.splice(i,1);H('g',3);addR('Inquilino Pablo',8);return 'Pablo te sonríe: «¡Qué detalle, mano! Si algún día necesitas un dato del barrio, cuenta conmigo.»'}]]}]},
   casa_barrio:{id:'casa_barrio',n:'🏡 Tu Casa Propia · Barrio Sur',w:16,d:10,h:3.5,wc:'#fef3c7',sp:[0,2.2],win:'#93c5fd',
     zones:[{x:-8,z:-5,w:6.2,d:6.6,c:'#c28b5b',lb:'Dormitorio'},{x:-1.8,z:-5,w:4.2,d:6.6,c:'#bae6fd',lb:'Baño Privado'},{x:2.4,z:-5,w:5.6,d:6.6,c:'#fde68a',lb:'Sala y Oficina'},{x:-8,z:1.6,w:16,d:3.4,c:'#d6a77a',lb:'Galería'}],
-    walls:[[-1.95,-5,-1.65,1.5,2.8,'#e5cfa8'],[2.25,-5,2.55,1.5,2.8,'#e5cfa8']],
+    walls:[
+      [-1.95,-5,-1.65,1.7,2.8,'#e5cfa8'],[2.25,-5,2.55,1.7,2.8,'#e5cfa8'],
+      [-8,1.45,-5.6,1.7,2.8,'#e5cfa8'],[-4.2,1.45,-1.65,1.7,2.8,'#e5cfa8'],
+      [-1.65,1.45,-0.4,1.7,2.8,'#e5cfa8'],[1.0,1.45,2.55,1.7,2.8,'#e5cfa8']
+    ],
     st:[
       {k:'bed',n:'Tu Cama Propia',i:'Sin casera ni alquiler semanal.',x:-5.6,z:-3.2,w:2.4,d:1.6,h:.68,c:'#2563eb',sol:1,o:()=>[['Dormir en Tu Casa Propia',()=>sleepHome('casa_barrio')]]},
       {k:'wardrobe',n:'Armario de Ropa',i:'Guarda y cambia tu vestimenta.',x:-3.1,z:-3.9,w:1.2,d:.85,h:1.85,c:'#78350f',sol:1,o:()=>[['👕 Armario de Ropa',()=>{closetDlg();return ''}]]},
-      {k:'chest',n:'Baúl Doméstico',i:'Guarda objetos y ahorros bajo llave.',x:-6.9,z:-.9,w:1.1,d:.75,h:.68,c:'#92400e',sol:1,o:()=>[['🧰 Abrir baúl (14 esp) y colchón',()=>{stashDlg(14);return ''}]]},
+      {k:'chest',n:'Baúl Doméstico',i:'Guarda objetos y ahorros bajo llave.',x:-6.9,z:-.9,w:1.1,d:.75,h:.68,c:'#92400e',sol:1,o:()=>[['🧰 Abrir baúl (14 esp) y colchón',()=>{stashDlg(14,'casa_barrio');return ''}]]},
       {k:'bench',n:'Mesa de Trabajo Doméstica',i:'Fabrica herramientas y gestiona electrodomésticos.',x:-3.2,z:-.9,w:1.15,d:.75,h:.88,c:'#64748b',sol:1,o:()=>[['🛠️ Mesa de Trabajo Doméstica (Herramientas)',()=>{craftDlg('tool','mesa_trabajo');return ''}],['🏠 Electrodomésticos del Hogar',()=>{homeApplianceDlg('casa_barrio');return ''}]]},
       {k:'shower',n:'Ducha Privada',i:'Ducha privada (instala Cisterna para ser inmune a cortes).',x:-.6,z:-3.7,w:1.6,d:1.2,h:2.2,c:'#0ea5e9',sol:1,o:()=>[['Ducharte en tu baño privado',()=>washHome('casa_barrio')]]},
       {k:'toilet',n:'Inodoro Privado',i:'Baño privado de Tu Casa Propia.',x:1.4,z:-3.7,w:.85,d:1.0,h:.82,c:'#f8fafc',sol:1,o:()=>[typeof PERSONAL_CARE!=='undefined'&&PERSONAL_CARE.toiletOption?PERSONAL_CARE.toiletOption():['🚽 Usar inodoro',()=>{adv(5);return 'Usaste tu baño privado.'}]]},
@@ -49,14 +63,14 @@ const FLOORS={
       {k:'shelf',n:'Despensa / Alacena',i:'Almacenamiento seco de víveres (sin electricidad).',x:3.25,z:-.4,w:.95,d:.75,h:1.45,c:'#b45309',sol:1,o:()=>[['🥫 Abrir Despensa / Alacena',()=>{pantryDlg('casa_barrio');return ''}],...(S.inv.includes('botellon_agua')?[['💧 Colocar Botellón de Agua 3D aquí',()=>placeBotellonAtHome('casa_barrio')]]:[])]},
       {k:'desk',n:'Oficina PC, Cargador y Servicios',i:'Panel de Luz/Agua/Internet, carga tu móvil, estudio online y trabajo remoto (+$58).',x:5.6,z:-3.5,w:2.4,d:1,h:.95,c:'#1e3a8a',sol:1,o:()=>[['🔌 Panel de Servicios y Mejoras (Inversor/Cisterna/Fibra)',()=>{utilDlg('casa_barrio');return ''}],['🔋 Cargar CERO-TEL (gratis con luz)',()=>chargePhone(0,'casa_barrio')],['💻 Trabajo remoto freelance (+$58 + bonos)',()=>remoteWork('casa_barrio')],['🎓 Estudiar cursos online (Cero-Net)',()=>{eduDlg(true);return ''}]]},
       {k:'sofa',n:'Sofá familiar',x:5.4,z:.4,w:2.4,d:1,h:.5,c:'#ea580c',sol:1},
-      {k:'door',down:1,n:'Salir a Barrio Sur',i:'Puerta principal hacia tu calle.',x:0,z:3.9,w:1.4,d:.9,h:2,c:'#7f5539',sol:1,o:()=>{const po=typeof PHYS!=='undefined'?PHYS.pendingDoorOrder('casa_barrio'):null;return [...(po?[[`🛵 Abrir puerta y recibir delivery (${po.bizName})`,()=>PHYS.collectFoodOrder(po.id).msg]]:[]),['Salir a Barrio Sur',()=>{if(typeof HOME!=='undefined')HOME.exitProperty();else exitFloor();return ''}]]}}],
+      {k:'door',down:1,n:'Salir a Barrio Sur',i:'Puerta principal hacia tu calle.',x:0,z:4.65,w:1.4,d:.5,h:2.1,c:'#7f5539',sol:0,o:()=>{const po=typeof PHYS!=='undefined'?PHYS.pendingDoorOrder('casa_barrio'):null;return [...(po?[[`🛵 Abrir puerta y recibir delivery (${po.bizName})`,()=>PHYS.collectFoodOrder(po.id).msg]]:[]),['Salir a Barrio Sur',()=>{if(typeof HOME!=='undefined')HOME.exitProperty();else exitFloor();return ''}]]}}],
     npcs:[]},
   casa_bano:{id:'casa_bano',n:'🚿 Baño Privado · Tu Casa',w:10,d:8,h:3.2,wc:'#e0f2fe',sp:[0,2.1],win:'#bae6fd',
     zones:[{x:-5,z:-4,w:10,d:8,c:'#cffafe',lb:'Baño Privado'}],walls:[],
     st:[
       {k:'shower',n:'Ducha Privada 24/7',i:'Agua limpia para recuperar higiene y frescura.',x:-2.6,z:-2.4,w:1.9,d:1.4,h:2.2,c:'#0ea5e9',sol:1,o:()=>[['🚿 Ducharte (+higiene y frescura)',()=>washHome('casa_barrio')]]},
       {k:'sink',n:'Lavamanos y Botiquín',i:'Lávate la cara o usa remedios guardados.',x:2.4,z:-2.5,w:1.5,d:.85,h:.95,c:'#38bdf8',sol:1,o:()=>[['🧼 Lavarte la cara (+25 higiene · 5m)',()=>{S.y=Math.min(100,S.y+25);adv(5);return 'Te refrescas en tu lavamanos (+25 higiene).'}]]},
-      {k:'door',down:1,n:'Volver a la Sala',i:'Camina hacia la puerta para salir sin menú.',x:0,z:3.5,w:1.5,d:.8,h:2,c:'#7f5539',sol:1,o:()=>[['🚪 Volver a la sala',()=>{exitFloor();return ''}]]}],
+      {k:'door',down:1,n:'Volver a la Sala',i:'Camina hacia la puerta para salir sin menú.',x:0,z:3.65,w:1.5,d:.5,h:2.1,c:'#7f5539',sol:0,o:()=>[['🚪 Volver a la sala',()=>{exitFloor();return ''}]]}],
     npcs:[]},
   casa_extra:{id:'casa_extra',n:'🛏️ Cuarto Extra · Ampliación de Tu Casa',w:12,d:8,h:3.3,wc:'#fef3c7',sp:[0,2.1],win:'#fde68a',
     zones:[{x:-6,z:-4,w:6,d:8,c:'#d6a77a',lb:'Habitación Extra'},{x:0,z:-4,w:6,d:8,c:'#e2e8f0',lb:'Estudio / Vestidor'}],walls:[],
@@ -64,15 +78,19 @@ const FLOORS={
       {k:'bed',n:'Cama Extra / Invitados',i:'Habitación adicional construida con tu ampliación.',x:-3.5,z:-2.2,w:2.3,d:1.5,h:.68,c:'#0d9488',sol:1,o:()=>[['🛌 Descansar en el Cuarto Extra',()=>sleepHome('casa_barrio')]]},
       {k:'desk',n:'Escritorio Privado Ampliado',i:'Espacio tranquilo para trabajo remoto (+bono) y estudio.',x:2.6,z:-2.3,w:2.0,d:.95,h:.9,c:'#1e3a8a',sol:1,o:()=>[['💻 Trabajo remoto tranquilo (pago a banco)',()=>remoteWork('casa_barrio')],['🎓 Estudiar cursos online',()=>{eduDlg(true);return ''}]]},
       {k:'wardrobe',n:'Armario Extendido',i:'Vestidor privado de tu cuarto ampliado.',x:4.6,z:-2.3,w:1.1,d:.85,h:1.85,c:'#78350f',sol:1,o:()=>[['👕 Armario Extendido',()=>{closetDlg();return ''}]]},
-      {k:'door',down:1,n:'Volver a la Sala',i:'Camina hacia la puerta para salir sin menú.',x:0,z:3.5,w:1.5,d:.8,h:2,c:'#7f5539',sol:1,o:()=>[['🚪 Volver a la sala principal',()=>{exitFloor();return ''}]]}],
+      {k:'door',down:1,n:'Volver a la Sala',i:'Camina hacia la puerta para salir sin menú.',x:0,z:3.65,w:1.5,d:.5,h:2.1,c:'#7f5539',sol:0,o:()=>[['🚪 Volver a la sala principal',()=>{exitFloor();return ''}]]}],
     npcs:[]},
   apto_ciudad:{id:'apto_ciudad',n:'🏢 Residencial Mirador · Apartamento VIP',w:18,d:11,h:3.8,wc:'#e0f2fe',sp:[0,2.3],win:'#38bdf8',
     zones:[{x:-9,z:-5.5,w:6.8,d:7.2,c:'#334155',lb:'Suite Principal'},{x:-2.2,z:-5.5,w:4.4,d:7.2,c:'#cffafe',lb:'Baño Spa'},{x:2.2,z:-5.5,w:6.8,d:7.2,c:'#e2e8f0',lb:'Estudio Fibra'},{x:-9,z:1.7,w:18,d:3.8,c:'#cbd5e1',lb:'Recibidor VIP'}],
-    walls:[[-2.35,-5.5,-2.05,1.6,3.1,'#94a3b8'],[2.05,-5.5,2.35,1.6,3.1,'#94a3b8']],
+    walls:[
+      [-2.35,-5.5,-2.05,1.8,3.1,'#94a3b8'],[2.05,-5.5,2.35,1.8,3.1,'#94a3b8'],
+      [-9,1.55,-6.2,1.8,3.1,'#94a3b8'],[-4.8,1.55,-2.05,1.8,3.1,'#94a3b8'],
+      [-2.05,1.55,-0.7,1.8,3.1,'#94a3b8'],[0.7,1.55,2.35,1.8,3.1,'#94a3b8']
+    ],
     st:[
       {k:'bed',n:'Cama King VIP',i:'Aire acondicionado 24/7 con planta del edificio.',x:-6.4,z:-3.5,w:2.8,d:1.8,h:.72,c:'#0284c7',sol:1,o:()=>[['Dormir en Apartamento VIP (100% + 30 salud)',()=>sleepHome('apto_ciudad')]]},
       {k:'wardrobe',n:'Armario VIP',i:'Guardarropa de lujo de tu apartamento.',x:-3.3,z:-4.1,w:1.3,d:.85,h:1.95,c:'#0f172a',sol:1,o:()=>[['👕 Armario de Ropa',()=>{closetDlg();return ''}]]},
-      {k:'vault',n:'Caja Fuerte VIP',i:'Caja fuerte blindada de 20 espacios.',x:-7.6,z:-1.0,w:1.0,d:.8,h:1.15,c:'#334155',sol:1,o:()=>[['🧰 Abrir caja fuerte (20 esp)',()=>{stashDlg(20);return ''}]]},
+      {k:'vault',n:'Caja Fuerte VIP',i:'Caja fuerte blindada de 20 espacios.',x:-7.6,z:-1.0,w:1.0,d:.8,h:1.15,c:'#334155',sol:1,o:()=>[['🧰 Abrir caja fuerte (20 esp)',()=>{stashDlg(20,'apto_ciudad');return ''}]]},
       {k:'shower',n:'Ducha Spa 24/7',i:'Agua caliente con presión VIP sin cortes jamás.',x:-.9,z:-3.9,w:1.7,d:1.3,h:2.3,c:'#22d3ee',sol:1,o:()=>[['Ducharte (presión VIP +95 higiene)',()=>washHome('apto_ciudad')]]},
       {k:'toilet',n:'Inodoro Spa',i:'Baño privado de lujo en Residencial Mirador.',x:1.2,z:-3.9,w:.85,d:1.0,h:.82,c:'#f8fafc',sol:1,o:()=>[typeof PERSONAL_CARE!=='undefined'&&PERSONAL_CARE.toiletOption?PERSONAL_CARE.toiletOption():['🚽 Usar inodoro',()=>{adv(5);return 'Usaste el baño Spa.'}]]},
       {k:'sink',n:'Lavamanos Spa',i:'Lavamanos de mármol con espejo iluminado.',x:1.2,z:-1.2,w:.95,d:.7,h:.95,c:'#e0f2fe',sol:1,o:()=>[['🧼 Lavarte la cara (+25 higiene · 5m)',()=>{S.y=Math.min(100,S.y+25);adv(5);return 'Te refrescas en tu baño Spa (+25 higiene).'}]]},
@@ -81,7 +99,7 @@ const FLOORS={
       {k:'shelf',n:'Despensa VIP',i:'Alacena seca de víveres y bebidas.',x:3.2,z:-.35,w:.95,d:.75,h:1.5,c:'#92400e',sol:1,o:()=>[['🥫 Abrir Despensa VIP',()=>{pantryDlg('apto_ciudad');return ''}],...(S.inv.includes('botellon_agua')?[['💧 Colocar Botellón de Agua 3D aquí',()=>placeBotellonAtHome('apto_ciudad')]]:[])]},
       {k:'desk',n:'Estación Fibra y Cargador',i:'Trabajo remoto corporativo (+$75 + bonos), aula virtual, carga rápida y servicios VIP.',x:6.2,z:-3.6,w:2.6,d:1,h:1,c:'#1e3a8a',sol:1,o:()=>[['🔋 Cargar CERO-TEL (gratis 24/7)',()=>chargePhone(0,'apto_ciudad')],['💻 Trabajo remoto VIP (+$75 + bonos)',()=>remoteWork('apto_ciudad')],['🎓 Estudiar cursos online (Fibra VIP)',()=>{eduDlg(true);return ''}],['🔌 Ver servicios VIP 24/7',()=>{utilDlg('apto_ciudad');return ''}]]},
       {k:'sofa',n:'Sala panorámica',x:6.2,z:.4,w:2.6,d:1.1,h:.52,c:'#0284c7',sol:1},
-      {k:'stairs',down:1,n:'Bajar al Lobby',i:'Ascensor privado a Distrito Central.',x:0,z:4.2,w:1.5,d:1.1,h:2.3,c:'#0284c7',sol:1,o:()=>{const po=typeof PHYS!=='undefined'?PHYS.pendingDoorOrder('apto_ciudad'):null;return [...(po?[[`🛵 Recibir delivery en recepción (${po.bizName})`,()=>PHYS.collectFoodOrder(po.id).msg]]:[]),['Salir a Distrito Central',()=>{exitFloor();return ''}]]}}],
+      {k:'door',down:1,n:'🚪 Puerta · Bajar al Lobby',i:'Ascensor privado a Distrito Central.',x:0,z:5.15,w:1.4,d:.5,h:2.1,c:'#0284c7',sol:0,o:()=>{const po=typeof PHYS!=='undefined'?PHYS.pendingDoorOrder('apto_ciudad'):null;return [...(po?[[`🛵 Recibir delivery en recepción (${po.bizName})`,()=>PHYS.collectFoodOrder(po.id).msg]]:[]),['Salir a Distrito Central',()=>{exitFloor();return ''}]]}}],
     npcs:[]},
   rosa_back:{id:'rosa_back',n:'🛒 Colmado de Rosa · Trastienda',w:14,d:9,h:3.2,wc:'#f5e6cc',sp:[-4.6,1.8],win:'#d9b689',
     zones:[{x:-7,z:-4.5,w:7.5,d:9,c:'#9ca3af',lb:'Almacén'},{x:.5,z:-4.5,w:6.5,d:9,c:'#f3e4c6',lb:'Oficina de Rosa'}],
@@ -91,7 +109,7 @@ const FLOORS={
       {k:'fridge',n:'Congelador trasero',x:-1.8,z:-3.2,w:1.5,d:1,h:1.7,c:'#dbeafe',sol:1},
       {k:'desk',n:'Libreta de Gastos de Rosa',i:'Cuentas del colmado, recibos eléctricos y cuota semanal.',x:3.8,z:-2.8,w:2.2,d:1,h:.95,c:'#8d5524',sol:1,o:()=>[['Revisar libreta de protección y gastos',()=>{S.st.sawProt=1;checkCh();return 'En la libreta ves los números reales: $65 semanales a Mikey por «protección», $95 al Consorcio Cero por luz que se va tres veces a la semana, y una lista larga de vecinos a los que Rosa sigue fiando aunque apenas le alcance.'}]]},
       {k:'sofa',n:'Sofá viejo',i:'Un sillón gastado donde Rosa descansa a ratos.',x:4.4,z:.6,w:2.2,d:1,h:.48,c:'#e76f51',sol:1,o:()=>[['Sentarte a descansar 30m (+18 energía)',()=>{adv(30,'sleep');S.e=Math.min(100,S.e+18);return 'Respiras un rato lejos del ruido de la calle (+18 energía).'}]]},
-      {k:'door',down:1,n:'Salir al Colmado',i:'Vuelve al mostrador principal de Rosa.',x:-4.8,z:3.5,w:1.2,d:.8,h:1.9,c:'#7f5539',sol:1,o:()=>[['Volver al Colmado de Rosa',()=>{exitFloor();return ''}]]}],
+      {k:'door',down:1,n:'Salir al Colmado',i:'Vuelve al mostrador principal de Rosa.',x:-4.8,z:4.15,w:1.3,d:.5,h:2.1,c:'#7f5539',sol:0,o:()=>[['Volver al Colmado de Rosa',()=>{exitFloor();return ''}]]}],
     npcs:[]},
   taller_back:{id:'taller_back',n:'🔧 Taller de Chino · Altillo y Repuestos',w:15,d:9.5,h:3.3,wc:'#cbd5e1',sp:[-5.2,1.8],win:'#94a3b8',
     zones:[{x:-7.5,z:-4.75,w:8,d:9.5,c:'#7c838d',lb:'Emisores y repuestos'},{x:.5,z:-4.75,w:7,d:9.5,c:'#9c6b43',lb:'Oficina de Chino'}],
@@ -104,7 +122,7 @@ const FLOORS={
       {k:'hover_parts',n:'Bobinas y emisores usados',x:-1.2,z:-3.1,w:1.3,d:1.2,h:1.2,c:'#334155',sol:1},
       {k:'desk',n:'Catálogo de usados',i:'Precios de vehículos y notas del taller.',x:4.2,z:-3.1,w:2.2,d:1,h:.95,c:'#64748b',sol:1,o:()=>[['Leer notas del taller',()=>'«Nota de Chino: La moto usada sale en $650 y el sedán usado en $2400. Si el motor o los emisores fallan, el vehículo aterriza. Revisa aceite y calibración antes de salir; lleva los papeles en la guantera.»']]},
       {k:'sofa',n:'Sofá del altillo',i:'Huele a grasa, pero sirve para estirar las piernas.',x:4.5,z:.8,w:2.4,d:1,h:.48,c:'#2a9d8f',sol:1,o:()=>[['Descansar 30m (+20 energía)',()=>{adv(30,'sleep');S.e=Math.min(100,S.e+20);return 'Te echas un sueñito rápido en el altillo (+20 energía).'}]]},
-      {k:'stairs',down:1,n:'Bajar al Taller',i:'Vuelve al área principal del taller.',x:-5.4,z:3.6,w:1.4,d:1.2,h:1.9,c:'#64748b',sol:1,o:()=>[['Bajar al Taller de Chino',()=>{exitFloor();return ''}]]}],
+      {k:'door',down:1,n:'🚪 Puerta · Bajar al Taller',i:'Vuelve al área principal del taller.',x:-5.4,z:4.4,w:1.4,d:.5,h:2.1,c:'#64748b',sol:0,o:()=>[['Bajar al Taller de Chino',()=>{exitFloor();return ''}]]}],
     npcs:[]},
   consorcio_p2:{id:'consorcio_p2',n:'🏢 Torre Consorcio Cero · Piso 18',w:18,d:11,h:3.8,wc:'#dbeafe',sp:[-6.6,2.1],win:'#38bdf8',
     zones:[{x:-9,z:-5.5,w:9,d:11,c:'#e2e8f0',lb:'Oficinas Ejecutivas'},{x:0,z:-5.5,w:9,d:11,c:'#334155',lb:'Sala de Servidores'}],
@@ -118,7 +136,7 @@ const FLOORS={
         ['💻 Hackear red de cámaras de Isla Cero (USB · 3m)',()=>hackTarget('cams','consorcio')],
         ['Ver estado de la red',()=>BLK?'⚠️ Subestación caída: apagón activo en la isla.':`✅ Red operando con margen tarifario óptimo. Cámaras: ${tm<camOff?'⚠️ DESCONECTADAS':'🔴 Activas'}.`]]},
       {k:'server',n:'Archivo Maestro Cifrado',i:'Respaldo central de contratos del Consorcio.',x:6.4,z:-3.8,w:1.6,d:1.1,h:2.3,c:'#0f172a',sol:1,o:()=>[['Descargar documentos del Consorcio',consDocs]]},
-      {k:'stairs',down:1,n:'Bajar al Lobby',i:'Ascensor de regreso a planta baja.',x:-6.8,z:4.2,w:1.4,d:1.1,h:2.3,c:'#0284c7',sol:1,o:()=>[['Bajar a Recepción Consorcio',()=>{exitFloor();return ''}]]}],
+      {k:'door',down:1,n:'🚪 Puerta · Bajar al Lobby',i:'Ascensor de regreso a planta baja.',x:-6.8,z:5.15,w:1.4,d:.5,h:2.1,c:'#0284c7',sol:0,o:()=>[['Bajar a Recepción Consorcio',()=>{exitFloor();return ''}]]}],
     npcs:[{n:'Ing. Morales',k:361,c:'#1e3a8a',x:-4.2,z:-.4,fx:1,d:'Morales mira gráficos de tarifas eléctricas en su tableta.',o:()=>[['Hablar con Ing. Morales',()=>'Morales ajusta sus lentes: «Técnicamente no hay apagones, ciudadano. Son "pausas programadas de monetización energética".»']]}]},
   hotel_p2:{id:'hotel_p2',n:'🌴 Hotel Sol Dorado · Planta de Suites',w:18,d:11,h:3.6,wc:'#fef9c3',sp:[0,2.2],win:'#22d3ee',
     zones:[{x:-9,z:-5.5,w:11,d:7.5,c:'#991b1b',lb:'Suite Presidencial'},{x:-9,z:2,w:11,d:3.5,c:'#fde68a',lb:'Pasillo Suites'},{x:2,z:-5.5,w:7,d:11,c:'#cbd5e1',lb:'Cuarto de Servicio'}],
@@ -130,7 +148,7 @@ const FLOORS={
       {k:'sofa',n:'Salón con vista al mar',x:-1,z:-3.5,w:2.3,d:1,h:.5,c:'#0891b2',sol:1},
       {k:'shower',n:'Jacuzzi / Ducha VIP',i:'Aguas termales artificiales de hotel.',x:-7.6,z:-3.4,w:1.6,d:1.3,h:2.2,c:'#38bdf8',sol:1,o:()=>[['Ducha rápida de cortesía $12 (+85 higiene)',()=>buy(12,'y',85,'Jabón de coco importado y toalla tibia.')]]},
       {k:'table',n:'Mesa de lavandería',i:'Sábanas amontonadas y un cartel: «Sonría: las cámaras graban».',x:5.6,z:-3.4,w:2.4,d:1,h:.85,c:'#94a3b8',sol:1,o:()=>[['Ayudar en lavandería (+$24)',()=>{if(S.st.hotHelp===S.d)return 'Ya cubriste el apoyo de lavandería hoy.';if(S.e<16)return 'Estás agotado.';S.st.hotHelp=S.d;S.m+=24;S.e=Math.max(0,S.e-15);S.y=Math.max(0,S.y-6);H('g',2);H('m',1);adv(60,'work');return 'Doblas montañas de sábanas mientras el aire acondicionado no llega a este cuarto. +$24.'}]]},
-      {k:'stairs',down:1,n:'Bajar al Lobby',i:'Ascensor dorado de regreso a recepción.',x:0,z:4.2,w:1.5,d:1.1,h:2.3,c:'#d97706',sol:1,o:()=>[['Bajar a Hotel Sol Dorado',()=>{exitFloor();return ''}]]}],
+      {k:'door',down:1,n:'🚪 Puerta · Bajar al Lobby',i:'Ascensor dorado de regreso a recepción.',x:0,z:5.15,w:1.4,d:.5,h:2.1,c:'#d97706',sol:0,o:()=>[['Bajar a Hotel Sol Dorado',()=>{exitFloor();return ''}]]}],
     npcs:[
       {n:'Huésped VIP',k:363,c:'#eab308',x:-2.6,z:2.7,fx:-1,d:'Un turista adinerado toma fotos desde la suite.',o:()=>[['Ofrecer tour «auténtico» por la isla (+$45)',()=>{if(S.st.vipTour===S.d)return 'Ya le vendiste un tour hoy.';if(S.e<15)return 'Estás demasiado cansado.';S.st.vipTour=S.d;S.m+=45;S.e=Math.max(0,S.e-12);H('m',2);adv(45,'work');return 'Queda fascinado con tus historias de Barrio Sur y te suelta $45 en efectivo.'}]]},
       {n:'Mozo Andrés',k:362,c:'#475569',x:5.4,z:-.8,fx:-1,d:'Andrés descansa cinco minutos escondido en el cuarto de servicio.',o:()=>[['Hablar con Mozo Andrés',()=>'Andrés baja la voz: «Una noche aquí cuesta $110 y a nosotros nos pagan menos de la mitad por todo el turno. Pero no lo digas en recepción.»']]}]},
@@ -150,7 +168,7 @@ const FLOORS={
         ...(S.impound.moto?[['🛵 Retirar moto incautada ($45)',()=>unimpound('moto')]]:[]),
         ...(S.impound.car?[['🚘 Retirar carro incautado ($75)',()=>unimpound('car')]]:[]),
         ...(!S.impound.moto&&!S.impound.car?[['Consultar vehículos incautados',()=>'No tienes ningún vehículo en el depósito policial.']]:[])]},
-      {k:'door',down:1,n:'Salir a Recepción',i:'Regresa a la recepción de la Comisaría.',x:5.2,z:4.1,w:1.3,d:.9,h:2,c:'#1e3a8a',sol:1,o:()=>[['Salir a la Comisaría',()=>{if(S.jail>0)return `Sigues bajo custodia (${S.jail}h restantes). Paga fianza, llama a un contacto o cumple condena en la mesa penitenciaria.`;exitFloor();return ''}]]}],
+      {k:'door',down:1,n:'Salir a Recepción',i:'Regresa a la recepción de la Comisaría.',x:5.2,z:5.15,w:1.3,d:.5,h:2.1,c:'#1e3a8a',sol:0,o:()=>[['Salir a la Comisaría',()=>{if(S.jail>0)return `Sigues bajo custodia (${S.jail}h restantes). Paga fianza, llama a un contacto o cumple condena en la mesa penitenciaria.`;exitFloor();return ''}]]}],
     npcs:[{n:'Preso Ramón',k:364,c:'#ea580c',x:-6.6,z:-.5,fx:1,d:'Ramón lleva dos días aquí por no pagar una multa de la AMET.',o:()=>[['Hablar con Ramón',()=>'Ramón se ríe sin ganas: «Me metieron aquí por no tener seguro en la moto. Si puedes, llama a Vargas o a tu barrio.»']]}]},
   clinica_p2:{id:'clinica_p2',n:'🏥 Clínica Consorcio · Emergencias',w:18,d:11,h:3.6,wc:'#f0fdfa',sp:[5.2,2.2],win:'#99f6e4',
     zones:[{x:-9,z:-5.5,w:11,d:7.3,c:'#e0f2fe',lb:'Sala de Emergencias'},{x:2,z:-5.5,w:7,d:7.3,c:'#f1f5f9',lb:'Caja y Seguros'},{x:-9,z:1.8,w:18,d:3.7,c:'#cbd5e1',lb:'Pasillo Clínico'}],
@@ -162,7 +180,7 @@ const FLOORS={
       {k:'desk',n:'Caja de Facturación',i:'Paga facturas médicas o contrata el Seguro Médico Cero.',x:5.4,z:-3.3,w:3,d:1,h:1,c:'#0f766e',sol:1,o:()=>[
         [S.ins>=S.d?`Seguro activo hasta día ${S.ins}`:'Contratar Seguro Médico Cero ($45 / 7d)',buyIns],
         ...(S.medBill>0?[[`Pagar factura médica ($${S.medBill})`,payMedBill]]:[])]},
-      {k:'stairs',down:1,n:'Bajar a Admisión',i:'Regresa a la planta baja de la Clínica.',x:5.2,z:4.1,w:1.4,d:1.1,h:2.2,c:'#0d9488',sol:1,o:()=>[['Bajar a Clínica Consorcio Cero',()=>{exitFloor();return ''}]]}],
+      {k:'door',down:1,n:'🚪 Puerta · Bajar a Admisión',i:'Regresa a la planta baja de la Clínica.',x:5.2,z:5.15,w:1.4,d:.5,h:2.1,c:'#0d9488',sol:0,o:()=>[['Bajar a Clínica Consorcio Cero',()=>{exitFloor();return ''}]]}],
     npcs:[{n:'Enfermero Luis',k:365,c:'#f8fafc',x:-1.8,z:-.4,fx:1,d:'Luis revisa una tabla de costos con cara de agotamiento.',o:()=>[['Hablar con Luis',()=>`Luis niega con la cabeza: «Aquí la consulta y el tratamiento cuestan $${p(55+(BLK?15:0))} sin seguro; con el Seguro Médico Cero, $8. Para golpes, Doña Milagros te atiende en Barrio Sur por $${p(12)}. Si es una fractura, ven acá.»`]]}]},
   ayuntamiento_p2:{id:'ayuntamiento_p2',n:'🏛️ Ayuntamiento · Despacho del Alcalde',w:18,d:11,h:3.8,wc:'#fef3c7',sp:[0,2.3],win:'#bae6fd',
     zones:[{x:-9,z:-5.5,w:10,d:7.2,c:'#7f1d1d',lb:'Despacho Alcalde'},{x:1,z:-5.5,w:8,d:7.2,c:'#e2e8f0',lb:'Licitaciones y Archivo'},{x:-9,z:1.7,w:18,d:3.8,c:'#d6c7a9',lb:'Galería de Retratos'}],
@@ -176,20 +194,25 @@ const FLOORS={
       {k:'chest',n:'Archivo de Licitaciones Amañadas',i:'Carpetas de obras fantasma, sobreprecios y desvíos de Cero-Agua.',x:5.4,z:-3.6,w:2.4,d:1,h:1.05,c:'#334155',sol:1,o:()=>[
         ...(!S.st.muniDocs?[['📸 Fotografiar pruebas de corrupción municipal',()=>{S.st.muniDocs=1;H('c',2);toast('📸 Pruebas municipales guardadas: llévalas a Sofía (Prensa) o negocia con el Alcalde.');return 'Fotografías cheques a empresas fantasma y desvíos del acueducto. Puedes entregárselas a Sofía, periodista (+$160, +20 Barrio) o vendérselas al Alcalde (+$220).'}]]:[['Ver estado de pruebas',()=>S.st.muniSold?'Ya decidiste el destino de las pruebas municipales.':'Tienes las fotos de corrupción municipal: llévalas a Sofía, periodista o negocia con Don Aurelio.']]),
         ['🗳️ Firmar acta de «obra fantasma» (+$140 · -12 Barrio)',()=>mayorDeal('kickback')]]},
-      {k:'stairs',down:1,n:'Bajar a Ventanilla Municipal',i:'Escalinata de mármol hacia planta baja.',x:0,z:4.2,w:1.6,d:1.1,h:2.3,c:'#92400e',sol:1,o:()=>[['Bajar a Planta Baja del Ayuntamiento',()=>{exitFloor();return ''}]]}],
+      {k:'door',down:1,n:'🚪 Puerta · Bajar a Ventanilla Municipal',i:'Escalinata de mármol hacia planta baja.',x:0,z:5.15,w:1.5,d:.5,h:2.1,c:'#92400e',sol:0,o:()=>[['Bajar a Planta Baja del Ayuntamiento',()=>{exitFloor();return ''}]]}],
     npcs:[
       {n:'Alcalde Don Aurelio',k:366,c:'#1e293b',x:-5,z:-1.6,fx:1,d:'Don Aurelio ensaya un discurso frente a un espejo dorado.',o:()=>[['Hablar con el Alcalde',()=>'Don Aurelio te palmotea el hombro: «¡Ciudadano! Inauguramos ayer un puente invisible en Barrio Sur y hoy inauguramos la foto del puente. ¿Vienes a aportar a la campaña?»'],['🤝 «Aporte de Campaña» ($120 · limpia expediente)',()=>mayorDeal('clean')],['⚖️ Exigir agua y luz para Barrio Sur',()=>mayorDeal('obra')]]},
       {n:'Contratista Tapia',k:367,c:'#475569',x:4.4,z:-.9,fx:-1,d:'Tapia sostiene planos en blanco valorados en cuatro millones.',o:()=>[['Hablar con Contratista Tapia',()=>'Tapia guiña un ojo: «¿Asfalto? No, mi hijo, lo que deja billete es presupuestar el bache tres veces al año.»'],['🗳️ Firmar obra fantasma (+$140)',()=>mayorDeal('kickback')]]}]},
   torres_sur:{id:'torres_sur',n:'🏢 Torres del Sur · Pasillo de Apartamentos',w:18,d:10,h:3.4,wc:'#e2e8f0',sp:[0,2.4],win:'#cbd5e1',
     zones:[{x:-9,z:-5,w:6,d:6.2,c:'#fde68a',lb:'Apto 101 · Luis'},{x:-3,z:-5,w:6,d:6.2,c:'#bae6fd',lb:'Apto 102 · Elena'},{x:3,z:-5,w:6,d:6.2,c:'#dcfce7',lb:'Apto 103 · Alquiler'},{x:-9,z:1.2,w:18,d:3.8,c:'#cbd5e1',lb:'Pasillo Común'}],
-    walls:[[-3.1,-5,-2.9,1.2,2.8,'#94a3b8'],[2.9,-5,3.1,1.2,2.8,'#94a3b8']],
+    walls:[
+      [-3.1,-5,-2.9,1.3,2.8,'#94a3b8'],[2.9,-5,3.1,1.3,2.8,'#94a3b8'],
+      [-9,1.05,-6.65,1.3,2.8,'#94a3b8'],[-5.35,1.05,-2.9,1.3,2.8,'#94a3b8'],
+      [-2.9,1.05,-0.65,1.3,2.8,'#94a3b8'],[0.65,1.05,3.1,1.3,2.8,'#94a3b8'],
+      [3.1,1.05,5.35,1.3,2.8,'#94a3b8'],[6.65,1.05,9,1.3,2.8,'#94a3b8']
+    ],
     st:[
       {k:'bed',n:'Cama Apto 101',i:'Cama del apartamento 101.',x:-6,z:-2.2,w:2.2,d:1.5,h:.68,c:'#2563eb',sol:1},
       {k:'bed',n:'Cama Apto 102',i:'Cama del apartamento 102.',x:0,z:-2.2,w:2.2,d:1.5,h:.68,c:'#0f766e',sol:1},
       {k:'door',n:'🚪 Apto 101 (Panadero Don Luis)',i:'Vivienda privada del Panadero Don Luis.',x:-6,z:1.2,w:1.3,d:.6,h:2.1,c:'#b45309',sol:0,o:()=>[['🚪 Tocar puerta Apto 101',()=>R('Panadero Don Luis')>=10?'Don Luis te invita un café y conversan sobre el barrio (+5 energía).':'Don Luis responde desde adentro: «Ahora estoy descansando, nos vemos en la panadería.»']]},
       {k:'door',n:'🚪 Apto 102 (Elena, recepción)',i:'Vivienda privada de Elena.',x:0,z:1.2,w:1.3,d:.6,h:2.1,c:'#0284c7',sol:0,o:()=>[['🚪 Tocar puerta Apto 102',()=>R('Elena, recepción')>=12?'Elena te recibe brevemente y comparte consejos sobre empleos en Distrito Central.':'Nadie abre en el Apto 102 (requiere confianza con Elena).']]},
       {k:'bed',n:'🛏️ Apto 103 (Disponible · $95/7d)',i:'Apartamento independiente en Barrio Sur con cama y cocina.',x:6,z:-2.2,w:2.2,d:1.5,h:.68,c:'#059669',sol:1,o:()=>[S.st.torresRent>=S.d?['🛌 Dormir en Apto 103',()=>sleepHome('cuarto_p2')]:['🔑 Alquilar Apto 103 ($95 / 7 días)',()=>{if(S.m<95)return 'Necesitas $95 para alquilar el Apto 103.';S.m-=95;S.st.torresRent=Math.max(S.st.torresRent||0,S.d)+7;return `✅ Alquilaste Apto 103 en Torres del Sur hasta el día ${S.st.torresRent}.`}]]},
-      {k:'stairs',down:1,n:'Bajar al Lobby',i:'Escaleras hacia la entrada de Torres del Sur.',x:0,z:3.8,w:1.5,d:1.0,h:2.1,c:'#475569',sol:1,o:()=>[['🚪 Bajar al Lobby',()=>{exitFloor();return ''}]]}],
+      {k:'door',down:1,n:'🚪 Puerta · Bajar al Lobby',i:'Escaleras hacia la entrada de Torres del Sur.',x:0,z:4.65,w:1.4,d:.5,h:2.1,c:'#475569',sol:0,o:()=>[['🚪 Bajar al Lobby',()=>{exitFloor();return ''}]]}],
     npcs:[{n:'Administradora Lucía',k:368,c:'#64748b',x:-7.2,z:2.5,fx:1,d:'Lucía revisa los contratos de alquiler de Torres del Sur.',o:()=>[['Hablar con Lucía',()=>'Lucía: «Aquí cada inquilino tiene su apartamento y privacidad. El Apto 103 está disponible por $95 a la semana.»']]}]},
   casa_carmen:{id:'casa_carmen',n:'🏡 Casa de Doña Carmen · Barrio Sur',w:12,d:8,h:3.2,wc:'#ffedd5',sp:[0,2.1],win:'#fde68a',
     zones:[{x:-6,z:-4,w:6,d:8,c:'#fed7aa',lb:'Sala'},{x:0,z:-4,w:6,d:8,c:'#fef3c7',lb:'Cocina de Carmen'}],walls:[],
@@ -197,8 +220,26 @@ const FLOORS={
       {k:'bed',n:'Cama de hogar familiar',i:'Cama de la vivienda de Doña Carmen.',x:-4.8,z:-3.1,w:2.0,d:1.4,h:.65,c:'#be123c',sol:1},
       {k:'sofa',n:'Sofá de Doña Carmen',x:-3.2,z:-1.5,w:2.2,d:1.0,h:.55,c:'#ea580c',sol:1},
       {k:'table',n:'Mesa con café colado',i:'Doña Carmen siempre tiene café recién hecho para sus amigos.',x:2.6,z:-1.8,w:1.6,d:1.0,h:.78,c:'#92400e',sol:1,o:()=>[['☕ Aceptar tacita de café (+15 energía)',()=>{S.e=Math.min(100,S.e+15);adv(10);return 'Doña Carmen te sirve un cafecito colado bien bueno (+15 energía).'}]]},
-      {k:'door',down:1,n:'Salir a Barrio Sur',x:0,z:3.4,w:1.4,d:.8,h:2.0,c:'#7f5539',sol:1,o:()=>[['🚪 Salir a la calle',()=>{exitFloor();return ''}]]}],
-    npcs:[{n:'Vecina Carmen',k:369,c:'#f97316',x:-1.2,z:-.8,fx:1,d:'Doña Carmen te recibe con una sonrisa.',o:()=>[['Conversar con Doña Carmen',()=>{addR('Vecina Carmen',2);return 'Doña Carmen: «Esta es tu casa también cuando necesites un consejo, muchacho.»'}]]}]}
+      {k:'door',down:1,n:'Salir a Barrio Sur',x:0,z:3.65,w:1.4,d:.5,h:2.1,c:'#7f5539',sol:0,o:()=>[['🚪 Salir a la calle',()=>{exitFloor();return ''}]]}],
+    npcs:[{n:'Vecina Carmen',k:369,c:'#f97316',x:-1.2,z:-.8,fx:1,d:'Doña Carmen te recibe con una sonrisa.',o:()=>[['Conversar con Doña Carmen',()=>{addR('Vecina Carmen',2);return 'Doña Carmen: «Esta es tu casa también cuando necesites un consejo, muchacho.»'}]]}]},
+  cine_sala:{id:'cine_sala',n:'🎬 Sala de Proyección · Cine-Teatro Cero',w:16,d:14,h:4.4,wc:'#1e1b4b',sp:[0,5.2],win:'#312e81',
+    zones:[
+      {x:-8,z:-7,w:16,d:3,c:'#0f172a',lb:'Pantalla y Escenario'},
+      {x:-8,z:-4,w:16,d:8,c:'#312e81',lb:'Platea y Butacas'},
+      {x:-8,z:4,w:16,d:3,c:'#1e293b',lb:'Cabina de Proyección'}
+    ],
+    walls:[[-8,3.9,-1.8,4.15,2.6,'#334155'],[1.8,3.9,8,4.15,2.6,'#334155']],
+    st:[
+      {k:'tv',n:'Pantalla de Cine',i:'Pantalla panorámica de proyección caribeña.',x:0,z:-6.2,w:7.6,d:.45,h:3.1,c:'#e2e8f0',sol:1,o:()=>[['🎬 Disfrutar la función ($14 · +32 energía)',()=>{const c=p(14);if(S.m<c)return `Necesitas $${c}.`;S.m-=c;S.e=Math.min(100,S.e+32);S.hp=Math.min(100,S.hp+10);adv(110);return 'Disfrutas la película en pantalla grande (+32 energía, +10 salud).'}]]},
+      {k:'sofa',n:'Butacas Fila A (Izquierda)',x:-4.4,z:-2.2,w:3.4,d:.9,h:.85,c:'#991b1b',sol:1},
+      {k:'sofa',n:'Butacas Fila A (Derecha)',x:4.4,z:-2.2,w:3.4,d:.9,h:.85,c:'#991b1b',sol:1},
+      {k:'sofa',n:'Butacas Fila B (Izquierda)',x:-4.4,z:0,w:3.4,d:.9,h:.85,c:'#991b1b',sol:1},
+      {k:'sofa',n:'Butacas Fila B (Derecha)',x:4.4,z:0,w:3.4,d:.9,h:.85,c:'#991b1b',sol:1},
+      {k:'sofa',n:'Butacas Fila C (Izquierda)',x:-4.4,z:2.2,w:3.4,d:.9,h:.85,c:'#991b1b',sol:1},
+      {k:'sofa',n:'Butacas Fila C (Derecha)',x:4.4,z:2.2,w:3.4,d:.9,h:.85,c:'#991b1b',sol:1},
+      {k:'desk',n:'Consola de Proyección',i:'Proyector digital y controles de sonido de la sala.',x:-5.4,z:5.6,w:2.2,d:.9,h:1.05,c:'#475569',sol:1},
+      {k:'door',down:1,n:'🚪 Puerta · Salir al Vestíbulo',x:0,z:6.65,w:1.5,d:.5,h:2.1,c:'#4c1d95',sol:0,o:()=>[['🚪 Volver al Vestíbulo',()=>{exitFloor();return ''}]]}],
+    npcs:[]}
 };
 function enterFloor(id,forceBypass){
   const fl=FLOORS[id];if(!fl)return;
@@ -299,8 +340,34 @@ function openNpcChoiceList(npc,title,choices,emptyMessage){
   const options=choices.length?choices.concat([['← Volver',back,'cls']]):[['← Volver',()=>emptyMessage,'cls']];
   show({n:npc.n,pts:npc.pts,x:npc.x,z:npc.z,_pieNav:1,o:()=>options},title);
 }
+function isNpcDialogueBlocked(n,intent){
+  if(!n)return {blocked:false,reply:''};
+  if(typeof DIALOGUE_WORLD!=='undefined'&&typeof DIALOGUE_WORLD.validateDialogueContext==='function'){
+    const res=DIALOGUE_WORLD.validateDialogueContext(n,{intent:intent||'casual'});
+    if(!res.ok)return {blocked:true,reason:res.reason,inBathroom:!!res.inBathroom,reply:res.reply};
+  }
+  const fid=String(n.floorId||n.interiorId||'').toLowerCase();
+  const act=String(n.sAct||(n.L&&n.L.gl&&n.L.gl.act)||'').toLowerCase();
+  const curF=String((typeof upFloor!=='undefined'&&upFloor&&upFloor.id)||(typeof inBld!=='undefined'&&inBld&&inBld.int&&inBld.int.id)||'').toLowerCase();
+  if(/bano|baño|restroom|toilet|ducha/.test(fid)||/bano|baño|restroom|toilet|ducha/.test(curF)||act==='toilet'||act==='shower'){
+    return {blocked:true,reason:'in_bathroom',inBathroom:true,reply:`${n.n} niega incómodo/a: «Ahora mismo estoy en el baño. Hablamos afuera cuando salga.»`};
+  }
+  if(typeof tm==='number'&&n._raidShockUntil&&tm<n._raidShockUntil&&(intent==='commercial'||intent==='training')){
+    return {blocked:true,reason:'raid_shock',inBathroom:false,reply:`${n.n} todavía está nervioso/a por el asalto y no está atendiendo ahora mismo.`};
+  }
+  return {blocked:false,reply:''};
+}
 gen=function(n){
-  const options=npcOptionsWithItemTransfers(n).filter(([label])=>label!=='Ayudar (cargar cajas)');
+  const ctxGate=isNpcDialogueBlocked(n,'casual');
+  if(ctxGate.blocked&&ctxGate.inBathroom){
+    return [['💬 Disculparme y esperar afuera',()=>ctxGate.reply]];
+  }
+  const commercialGate=isNpcDialogueBlocked(n,'commercial');
+  const options=npcOptionsWithItemTransfers(n).filter(([label])=>{
+    if(label==='Ayudar (cargar cajas)')return false;
+    if(commercialGate.blocked&&/inventario|mentor|enseñ|formaci|trabajo|encargo|fiado|comprar/i.test(String(label||'')))return false;
+    return true;
+  });
   const crimeMemory=S.npcMind?.agents?.[n.n];
   const recognizesRobber=()=>!S.mask&&crimeMemory?.lastRobbery?.masked===false;
   if(crimeMemory?.lastRobbery||crimeMemory?.bankRobberyDay){
@@ -405,6 +472,10 @@ gen=function(n){
         }).filter(Boolean);
         openNpcChoiceList(n,'¿Qué objeto quieres ofrecer?',choices,'No llevas ningún objeto que puedas vender.');
         return '';
+      }],
+      ['🔄 Trueque directo',()=>{
+        const res=LIFE.openBarterDlg(n.n);
+        return res||'';
       }]
     );
     const itemIds=Array.from(new Set(S.inv));
@@ -428,4 +499,9 @@ const NP=[
 {n:'El Capitán',c:'#475569',pts:[[98,-6],[96,8]],d:'El Capitán sabe qué contenedor no pasa por aduana.',x:()=>[...(!S.task?[['Mover caja sin sello al Callejón (+$85)',()=>{S.task={k:'drop',t:'Carga sin sello a El Flaco',to:'El Flaco',from:'El Capitán',pay:85,d:'Lleva la caja portuaria sin sello a El Flaco en Barrio Sur ($85).'};return 'El Capitán señala un bulto: «Llévalo a El Flaco en el callejón de Barrio Sur. $85 en mano.»'}]]:[])]},
 {n:'Camila, hotel',c:'#f43f5e',pts:[[61,-87],[68,-79]],d:'Camila organiza turnos en Sol Dorado entre sonrisas agotadas.',x:()=>[['Trabajar en Hotel Sol Dorado',workHotel],...(!S.task?[['Envío VIP al Banco Central (+$46)',()=>{S.task={k:'taxi',t:'Sobre VIP al Banco de Cero',to:null,destN:'Banco de Cero',x:15,z:-84,pay:46,d:'Entrega el sobre VIP en Banco de Cero ($46).'};return 'Camila te pasa un sobre dorado para el Banco de Cero. Paga $46 al llegar.'}]]:[])]},
 {n:'Turista Leo',c:'#eab308',pts:[[96,-64],[95,-82]],d:'«¡Wow, qué auténtico todo aquí, bro!»',x:()=>[['Vender artesanía/tour del barrio (+$30)',()=>{if(S.e<12)return 'Estás muy cansado para guiar turistas.';S.e=Math.max(0,S.e-12);S.m+=30;addR('Turista Leo',6);H('m',2);adv(45,'work');return 'Le cuentas tres historias exageradas de la isla. ¡Te suelta $30 de propina!'}]]}];
-NP.forEach((n,i)=>{n.x0=n.x;n.idx=i;n.k=i<5?i:i+40;n.px=n.pts[0][0];n.pz=n.pts[0][1];n.vis=1;n.fx=1;n.mv=0;n.o=()=>gen(n).concat(n.x0())});
+NP.forEach((n,i)=>{n.x0=n.x;n.idx=i;n.k=i<5?i:i+40;n.px=n.pts[0][0];n.pz=n.pts[0][1];n.vis=1;n.fx=1;n.mv=0;n.o=()=>{
+  const gate=isNpcDialogueBlocked(n,'commercial');
+  if(gate.blocked&&gate.inBathroom)return gen(n);
+  if(gate.blocked)return gen(n);
+  return gen(n).concat(n.x0());
+}});

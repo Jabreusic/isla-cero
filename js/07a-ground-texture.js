@@ -278,45 +278,93 @@ function paintBaseWorldGround(){
   tg.fillStyle=_patGrass;rr(-136,38,98,86);
   paintDistrictTransitions();
   // PASADA 1: TODAS las aceras y arcenes primero (nunca cortan el asfalto en intersecciones)
-  tg.fillStyle='#e2d6b8';
-  rr(-5.0,-196,10.0,320); // Av. Oeste (N-S)
-  rr(71.0,-196,10.0,320); // Av. Este (N-S)
-  rr(-136,-5.0,240,10.0); // Av. Sur (E-O)
-  rr(-136,-81.0,225,10.0); // Av. Norte (E-O, respeta playa Costa Dorada)
+  const wsdRoads=(typeof WSD!=='undefined'&&typeof WSD.roadNetwork==='function')?WSD.roadNetwork():null;
+  const wsdSidewalks=(typeof WSD!=='undefined'&&typeof WSD.sidewalks==='function')?WSD.sidewalks():null;
+  const roadStyleById={
+    road_ns_west:{sw:'#e2d6b8',rd:'#4b4f5c'},road_ns_east:{sw:'#e2d6b8',rd:'#4b4f5c'},
+    road_ew_south:{sw:'#e2d6b8',rd:'#4b4f5c'},road_ew_north:{sw:'#e2d6b8',rd:'#4b4f5c'},
+    hwy_perif_norte:{sw:'#cfd6df',rd:'#464d5c'},hwy_perif_sur:{sw:'#d6cab0',rd:'#505563'},
+    rd_oeste_rural:{sw:'#b5a384',rd:'#5c6168'},
+    st_v_enlace_oeste:{sw:'#d4c7ad',rd:'#565b66'},st_v_w_lomas1:{sw:'#d4c7ad',rd:'#565b66'},
+    st_v_w_lomas2:{sw:'#cfc3ab',rd:'#565b66'},st_v_n_c1:{sw:'#cfd6df',rd:'#505663'},
+    st_v_n_c2:{sw:'#cfd6df',rd:'#505663'},st_v_n_e1:{sw:'#ebe0c8',rd:'#525b68'},
+    st_v_s_c1:{sw:'#d8ccb2',rd:'#555a66'},st_v_s_c2:{sw:'#d8ccb2',rd:'#555a66'},
+    st_v_s_e1:{sw:'#9aa2ad',rd:'#444954'},st_int_n1:{sw:'#cfd6df',rd:'#505663'},
+    st_int_n2:{sw:'#cfd6df',rd:'#505663'},st_int_s1:{sw:'#d8ccb2',rd:'#555a66'},
+    st_int_s2:{sw:'#d8ccb2',rd:'#555a66'},st_int_w1:{sw:'#d4c7ad',rd:'#565b66'},
+    st_int_w2:{sw:'#b5a384',rd:'#5c6168'},st_int_w3:{sw:'#d4c7ad',rd:'#565b66'}
+  };
+  if(wsdRoads&&wsdSidewalks&&wsdRoads.length){
+    for(const sw of wsdSidewalks){
+      const st=roadStyleById[sw.road&&sw.road.id];
+      tg.fillStyle=(st&&st.sw)||'#d8ccb2';
+      rr(sw.x0,sw.z0,sw.x1-sw.x0,sw.z1-sw.z0);
+    }
+  }else{
+    tg.fillStyle='#e2d6b8';
+    rr(-5.0,-196,10.0,320);rr(71.0,-196,10.0,320);rr(-136,-5.0,240,10.0);rr(-136,-81.0,225,10.0);
+    tg.fillStyle='#cfd6df';rr(-136,-156.4,223.5,9.0);
+    tg.fillStyle='#d6cab0';rr(-136,79.6,236,9.0);
+    tg.fillStyle='#b5a384';rr(-92.4,-192,9.0,312);
+    for(const[gx,z0,len,swCol]of INT_V_ROADS){tg.fillStyle=swCol;rr(gx-2.6,z0,5.2,len)}
+    for(const[gz,x0,len,swCol]of INT_H_ROADS){tg.fillStyle=swCol;rr(x0,gz-2.5,len,5.0)}
+  }
   // Aceras diferenciadas por distrito sobre avenidas principales
-  tg.fillStyle='#dce6f2';rr(-5.0,-112,10.0,74);rr(-38,-81.0,76,10.0); // Distrito Central (titanio 2041)
-  tg.fillStyle='#9ca3af';rr(71.0,-38,10.0,162);rr(38,-5.0,66,10.0); // Zona Industrial + Ind. Sur (hormigón pesado)
-  tg.fillStyle='#f0dfc2';rr(71.0,-196,10.0,158);rr(38,-81.0,51,10.0); // Costa Dorada + Bahía Esmeralda (paseo costero)
-  tg.fillStyle='#b5a384';rr(-136,-81.0,98,10.0); // Valle Verde (arcén rural)
-  // Aceras de carreteras periféricas
-  tg.fillStyle='#cfd6df';rr(-136,-156.4,223.5,9.0); // Periférica Norte (hasta x=87.5)
-  tg.fillStyle='#d6cab0';rr(-136,79.6,236,9.0); // Periférica Sur
-  tg.fillStyle='#b5a384';rr(-92.4,-192,9.0,312); // Carretera Rural Oeste
-  // Aceras de calles interiores
-  for(const[gx,z0,len,swCol]of INT_V_ROADS){tg.fillStyle=swCol;rr(gx-2.6,z0,5.2,len)}
-  for(const[gz,x0,len,swCol]of INT_H_ROADS){tg.fillStyle=swCol;rr(x0,gz-2.5,len,5.0)}
+  tg.fillStyle='#dce6f2';rr(-5.6,-112,11.2,74);rr(-38,-81.6,76,11.2); // Distrito Central (titanio 2041)
+  tg.fillStyle='#9ca3af';rr(70.4,-38,11.2,162);rr(38,-5.6,66,11.2); // Zona Industrial + Ind. Sur (hormigón pesado)
+  tg.fillStyle='#f0dfc2';rr(70.4,-196,11.2,158);rr(38,-81.6,51,11.2); // Costa Dorada + Bahía Esmeralda (paseo costero)
+  tg.fillStyle='#b5a384';rr(-136,-81.6,98,11.2); // Valle Verde (arcén rural)
+  // Transiciones suaves de aceras entre distritos (banda de 12 m sin cortes bruscos)
+  const paintCorridorBlend=(alongAxis,seam,crossStart,crossSize,halfLen,colNeg,colPos)=>{
+    const x0=alongAxis==='x'?seam-halfLen:crossStart,z0=alongAxis==='x'?crossStart:seam-halfLen;
+    const x1=alongAxis==='x'?seam+halfLen:crossStart,z1=alongAxis==='x'?crossStart:seam+halfLen;
+    const g=tg.createLinearGradient(X(x0),Z(z0),X(x1),Z(z1));
+    g.addColorStop(0,colNeg);g.addColorStop(1,colPos);
+    tg.fillStyle=g;
+    if(alongAxis==='x')rr(seam-halfLen,crossStart,halfLen*2,crossSize);
+    else rr(crossStart,seam-halfLen,crossSize,halfLen*2);
+  };
+  paintCorridorBlend('z',-112,-5.6,11.2,6,'#e2d6b8','#dce6f2');   // Av. Oeste: Norte <-> Distrito Central
+  paintCorridorBlend('z',-38,-5.6,11.2,6,'#dce6f2','#e2d6b8');    // Av. Oeste: Distrito Central <-> Barrio Sur
+  paintCorridorBlend('z',-38,70.4,11.2,6,'#f0dfc2','#9ca3af');    // Av. Este: Costa Dorada <-> Industrial
+  paintCorridorBlend('x',-38,-81.6,11.2,6,'#b5a384','#dce6f2');   // Av. Norte: Valle Verde <-> Distrito Central
+  paintCorridorBlend('x',38,-81.6,11.2,6,'#dce6f2','#f0dfc2');    // Av. Norte: Distrito Central <-> Costa Dorada
+  paintCorridorBlend('x',38,-5.6,11.2,6,'#e2d6b8','#9ca3af');     // Av. Sur: Barrio Sur <-> Industrial
   // Losetas y juntas de expansión en aceras principales
   tg.fillStyle=_patPave;
-  rr(-5.0,-196,10.0,320);rr(71.0,-196,10.0,320);rr(-136,-5.0,240,10.0);rr(-136,-81.0,225,10.0);
+  rr(-5.6,-196,11.2,320);rr(70.4,-196,11.2,320);rr(-136,-5.6,240,11.2);rr(-136,-81.6,225,11.2);
   rr(-136,-156.4,223.5,9.0);rr(-136,79.6,236,9.0);rr(-92.4,-192,9.0,312);
 
-  // PASADA 2: TODO el asfalto continuo (cruce perfecto en TODAS las intersecciones de la isla)
-  for(const[gx,z0,len,,rdCol]of INT_V_ROADS){tg.fillStyle=rdCol;rr(gx-1.7,z0,3.4,len)}
-  for(const[gz,x0,len,,rdCol]of INT_H_ROADS){tg.fillStyle=rdCol;rr(x0,gz-1.6,len,3.2)}
-  // Carreteras periféricas
-  tg.fillStyle='#464d5c';rr(-136,-155,223.5,6.2); // Autopista Periférica Norte
-  tg.fillStyle='#505563';rr(-136,81,236,6.2); // Carretera Periférica Sur
-  tg.fillStyle='#5c6168';rr(-91,-192,6.2,312); // Carretera Rural Oeste
-  // 4 Avenidas principales
-  tg.fillStyle='#4b4f5c';rr(-3.4,-196,6.8,320);rr(72.6,-196,6.8,320);rr(-136,-3.4,240,6.8);rr(-136,-79.4,225,6.8);
-  // Asfalto diferenciado por distrito en avenidas principales
-  tg.fillStyle='#3f444e';rr(72.6,-38,6.8,162);rr(38,-3.4,66,6.8); // Industrial (asfalto pesado)
-  tg.fillStyle='#4c566a';rr(72.6,-196,6.8,158);rr(38,-79.4,51,6.8); // Costero (Costa Dorada + Bahía)
-  tg.fillStyle='#243042';rr(-3.4,-112,6.8,74);rr(-38,-79.4,76,6.8); // Distrito Central 2041 (obsidiana)
+  // PASADA 2: TODO el asfalto continuo directamente desde la geometría real de WSD.roadNetwork()
+  if(wsdRoads&&wsdRoads.length){
+    for(const rd of wsdRoads){
+      const st=roadStyleById[rd.id];
+      tg.fillStyle=(st&&st.rd)||(rd.type==='avenida'?'#4b4f5c':'#555a66');
+      rr(rd.x0,rd.z0,rd.x1-rd.x0,rd.z1-rd.z0);
+    }
+  }else{
+    for(const[gx,z0,len,,rdCol]of INT_V_ROADS){tg.fillStyle=rdCol;rr(gx-1.7,z0,3.4,len)}
+    for(const[gz,x0,len,,rdCol]of INT_H_ROADS){tg.fillStyle=rdCol;rr(x0,gz-1.8,len,3.6)}
+    tg.fillStyle='#464d5c';rr(-136,-155.2,223.5,6.4);
+    tg.fillStyle='#505563';rr(-136,80.8,236,6.4);
+    tg.fillStyle='#5c6168';rr(-91.2,-190,6.4,308);
+    tg.fillStyle='#4b4f5c';rr(-3.6,-196,7.2,320);rr(72.4,-196,7.2,320);rr(-136,-3.6,240,7.2);rr(-136,-79.6,225,7.2);
+  }
+  // Asfalto diferenciado por distrito en avenidas principales (exactamente 7.2 m)
+  tg.fillStyle='#3f444e';rr(72.4,-38,7.2,162);rr(38,-3.6,66,7.2); // Industrial (asfalto pesado)
+  tg.fillStyle='#4c566a';rr(72.4,-196,7.2,158);rr(38,-79.6,51,7.2); // Costero (Costa Dorada + Bahía)
+  tg.fillStyle='#243042';rr(-3.6,-112,7.2,74);rr(-38,-79.6,76,7.2); // Distrito Central 2041 (obsidiana)
+  // Transiciones suaves de asfalto en fronteras entre distritos (banda de 14 m)
+  paintCorridorBlend('z',-112,-3.6,7.2,7,'#4b4f5c','#243042');    // Av. Oeste: Norte <-> Distrito Central 2041
+  paintCorridorBlend('z',-38,-3.6,7.2,7,'#243042','#4b4f5c');     // Av. Oeste: Distrito Central 2041 <-> Barrio Sur
+  paintCorridorBlend('z',-38,72.4,7.2,7,'#4c566a','#3f444e');     // Av. Este: Costa Dorada <-> Industrial
+  paintCorridorBlend('x',-38,-79.6,7.2,7,'#4b4f5c','#243042');    // Av. Norte: Valle Verde <-> Distrito Central 2041
+  paintCorridorBlend('x',38,-79.6,7.2,7,'#243042','#4c566a');     // Av. Norte: Distrito Central 2041 <-> Costa Dorada
+  paintCorridorBlend('x',38,-3.6,7.2,7,'#4b4f5c','#3f444e');      // Av. Sur: Barrio Sur <-> Industrial
   // Grano mineral del asfalto + huellas suaves de rodadura + bisel de bordillo en avenidas
   tg.fillStyle=_patAsphalt;
-  rr(-3.4,-196,6.8,320);rr(72.6,-196,6.8,320);rr(-136,-3.4,240,6.8);rr(-136,-79.4,225,6.8);
-  rr(-136,-155,223.5,6.2);rr(-136,81,236,6.2);rr(-91,-192,6.2,312);
+  rr(-3.6,-196,7.2,320);rr(72.4,-196,7.2,320);rr(-136,-3.6,240,7.2);rr(-136,-79.6,225,7.2);
+  rr(-136,-155.2,223.5,6.4);rr(-136,80.8,236,6.4);rr(-91.2,-190,6.4,308);
   tg.fillStyle='rgba(15,23,42,.11)';
   for(const lx of[-2.2,-1.1,1.1,2.2]){rr(lx-.18,-196,.36,320);rr(76+lx-.18,-196,.36,320)}
   for(const lz of[-2.2,-1.1,1.1,2.2]){rr(-136,lz-.18,240,.36);rr(-136,-76+lz-.18,225,.36)}

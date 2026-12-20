@@ -1630,10 +1630,16 @@
       // 1) Evaluar 3 candidatas aleatorias cercanas al jugador (sin colar situaciones de NPC al jugador)
       if (canSpawnMore('full')) {
         const [px, pz] = getPlayerPos();
+        const curFloor = getCurrentFloorId();
         const nearNpcs = getAllLiveNpcs().filter(n => {
           if (isNpcEssentialBusy(n)) return false;
+          if (String(n.floorId || 'exterior') !== curFloor) return false;
           const [nx, nz] = getNpcPos(n);
-          return Math.hypot(nx - px, nz - pz) <= 22;
+          if (Math.hypot(nx - px, nz - pz) > 22) return false;
+          if (curFloor === 'exterior' && typeof global.buildingOccludesSegment === 'function') {
+            try { if (global.buildingOccludesSegment(px, pz, nx, nz)) return false; } catch (_) {}
+          }
+          return true;
         });
         for (let k = 0; k < 3; k++) {
           const def = pick(catalog);
@@ -1652,7 +1658,8 @@
             eventName: 'world_scan',
             subject,
             x: sx,
-            z: sz
+            z: sz,
+            floorId: curFloor
           });
           if (sit) break;
         }
@@ -1683,18 +1690,27 @@
       if (_nexusBound) return;
       if (global.WORLD_NEXUS && typeof global.WORLD_NEXUS.on === 'function') {
         _nexusBound = true;
-        global.WORLD_NEXUS.on('*', (signal, payload) => {
-          if (!signal) return;
+        global.WORLD_NEXUS.on('*', (evtOrSignal, payloadOrNx) => {
+          const isObj = evtOrSignal && typeof evtOrSignal === 'object';
+          const signal = isObj ? evtOrSignal.signal : evtOrSignal;
+          const payload = isObj ? evtOrSignal : payloadOrNx;
+          if (!signal || typeof signal !== 'string') return;
           if (['power_cut', 'trash_overflow', 'stock_depleted', 'social_tension_peak', 'relief_event'].includes(signal)) {
             const [px, pz] = getPlayerPos();
+            const curFloor = getCurrentFloorId();
+            const dist = (payload && payload.district) || getCurrentDistrict(px, pz);
             const nearNpc = getAllLiveNpcs().find(n => {
+              if (String(n.floorId || 'exterior') !== curFloor) return false;
               const [nx, nz] = getNpcPos(n);
               return Math.hypot(nx - px, nz - pz) <= 24;
             });
             emit(signal, {
               subject: nearNpc ? nearNpc.n : 'Vecindario',
-              district: payload && payload.district,
-              cause: `world_nexus:${signal}`
+              district: dist,
+              floorId: nearNpc ? String(nearNpc.floorId || 'exterior') : 'exterior',
+              cause: `world_nexus:${signal}`,
+              sourceId: payload && payload.sourceId,
+              causeId: payload && payload.id
             });
           }
         });
@@ -1772,10 +1788,21 @@
     // =========================================================================
     // 9. INTERVENCIÓN DEL JUGADOR E INTERACCIONES CONTEXTUALES
     // =========================================================================
-    function intervene(instanceId, actionType) {
+    function intervene(instanceId, actionType, opts) {
       const dl = ensure();
       const sit = dl.active.find(a => a.id === instanceId);
       if (!sit) return { ok: false, message: 'La situación ya terminó.' };
+      const curFloor = getCurrentFloorId();
+      const sitFloor = String(sit.floorId || 'exterior');
+      if (sitFloor !== curFloor) {
+        return { ok: false, message: 'No puedes intervenir desde otra planta o interior.' };
+      }
+      if (opts && opts.maxDist) {
+        const [px, pz] = getPlayerPos();
+        if (Math.hypot((sit.x || 0) - px, (sit.z || 0) - pz) > opts.maxDist) {
+          return { ok: false, message: 'Estás demasiado lejos para intervenir.' };
+        }
+      }
       sit.playerIntervention = {
         action: actionType || 'ayudar',
         time: Math.round((global.S && global.S.t) || 0)
@@ -1786,22 +1813,30 @@
         try { global.anm(global.pl, 'give', 2.0); } catch (_) {}
       }
       if (typeof global.toast === 'function') {
-        try { global.toast(`🤝 Interviniste en: ${sit.title}`); } catch (_) {}
+        try { global.toast(`🤝 Interviniste en: ${sit.title}`, { channel: 'personal', priority: 'normal' }); } catch (_) {}
       }
       notify('intervened', sit);
       return { ok: true, situation: sit };
     }
 
-    function getNearbyActionable(x, z, maxDist) {
+    function getNearbyActionable(x, z, maxDist, floorIdOverride) {
       const dl = ensure();
       const r = maxDist || 8;
       const [px, pz] = (typeof x === 'number' && typeof z === 'number') ? [x, z] : getPlayerPos();
-      return dl.active.filter(sit =>
-        sit.mode !== 'simplified' &&
-        !sit.playerIntervention &&
-        sit.stageIdx >= 2 && sit.stageIdx <= 4 &&
-        Math.hypot(sit.x - px, sit.z - pz) <= r
-      );
+      const curFloor = floorIdOverride !== undefined ? String(floorIdOverride || 'exterior') : getCurrentFloorId();
+      return dl.active.filter(sit => {
+        if (sit.mode === 'simplified' || sit.playerIntervention) return false;
+        if (sit.stageIdx < 2 || sit.stageIdx > 4) return false;
+        const sitFloor = String(sit.floorId || 'exterior');
+        if (sitFloor !== curFloor) return false;
+        if (Math.hypot(sit.x - px, sit.z - pz) > r) return false;
+        if (curFloor === 'exterior' && typeof global.buildingOccludesSegment === 'function') {
+          try {
+            if (global.buildingOccludesSegment(px, pz, sit.x, sit.z)) return false;
+          } catch (_) {}
+        }
+        return true;
+      });
     }
 
     // =========================================================================
