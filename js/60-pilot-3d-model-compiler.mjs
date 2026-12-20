@@ -99,47 +99,77 @@ function releaseGeometry(key) {
   trimCache();
 }
 
-function appendGroup(batch, mesh, group, material, matrix) {
-  const geometry = mesh.geometry;
+const _scratchNormalMatrix = new THREE.Matrix3();
+const _scratchPoint = new THREE.Vector3();
+const _scratchDirection = new THREE.Vector3();
+const _scratchRootInverse = new THREE.Matrix4();
+
+function countRecordVertices(record) {
+  const geometry = record.mesh.geometry;
   const position = geometry.getAttribute('position');
-  const normal = geometry.getAttribute('normal');
   const index = geometry.getIndex();
-  const start = Math.max(0, group.start);
-  const end = Math.min(group.start + group.count, index ? index.count : position.count);
-  const normalMatrix = new THREE.Matrix3().getNormalMatrix(matrix);
-  const point = new THREE.Vector3();
-  const direction = new THREE.Vector3();
-  const color = material.color;
-  for (let offset = start; offset + 2 < end; offset += 3) {
-    for (let vertex = 0; vertex < 3; vertex++) {
-      const sourceIndex = index ? index.getX(offset + vertex) : offset + vertex;
-      point.fromBufferAttribute(position, sourceIndex).applyMatrix4(matrix);
-      direction.fromBufferAttribute(normal, sourceIndex).applyNormalMatrix(normalMatrix);
-      batch.positions.push(point.x, point.y, point.z);
-      batch.normals.push(direction.x, direction.y, direction.z);
-      batch.colors.push(color.r, color.g, color.b);
-    }
-    batch.triangles++;
-  }
+  const start = Math.max(0, record.group.start);
+  const end = Math.min(record.group.start + record.group.count, index ? index.count : position.count);
+  const triangles = Math.floor(Math.max(0, end - start) / 3);
+  return triangles * 3;
 }
 
 function buildGeometry(records) {
-  const batch = { positions: [], normals: [], colors: [], triangles: 0 };
-  for (const record of records) {
-    appendGroup(batch, record.mesh, record.group, record.material, record.matrix);
+  let totalVertices = 0;
+  for (let i = 0; i < records.length; i++) {
+    totalVertices += countRecordVertices(records[i]);
   }
-  if (!batch.triangles) return null;
+  if (!totalVertices) return null;
+
+  const positions = new Float32Array(totalVertices * 3);
+  const normals = new Float32Array(totalVertices * 3);
+  const colors = new Float32Array(totalVertices * 3);
+  let writeOffset = 0;
+
+  for (let r = 0; r < records.length; r++) {
+    const { mesh, group, material, matrix } = records[r];
+    const geometry = mesh.geometry;
+    const position = geometry.getAttribute('position');
+    const normal = geometry.getAttribute('normal');
+    const index = geometry.getIndex();
+    const start = Math.max(0, group.start);
+    const end = Math.min(group.start + group.count, index ? index.count : position.count);
+    _scratchNormalMatrix.getNormalMatrix(matrix);
+    const color = material.color;
+    const cr = color.r;
+    const cg = color.g;
+    const cb = color.b;
+    for (let offset = start; offset + 2 < end; offset += 3) {
+      for (let vertex = 0; vertex < 3; vertex++) {
+        const sourceIndex = index ? index.getX(offset + vertex) : offset + vertex;
+        _scratchPoint.fromBufferAttribute(position, sourceIndex).applyMatrix4(matrix);
+        _scratchDirection.fromBufferAttribute(normal, sourceIndex).applyNormalMatrix(_scratchNormalMatrix);
+        positions[writeOffset] = _scratchPoint.x;
+        positions[writeOffset + 1] = _scratchPoint.y;
+        positions[writeOffset + 2] = _scratchPoint.z;
+        normals[writeOffset] = _scratchDirection.x;
+        normals[writeOffset + 1] = _scratchDirection.y;
+        normals[writeOffset + 2] = _scratchDirection.z;
+        colors[writeOffset] = cr;
+        colors[writeOffset + 1] = cg;
+        colors[writeOffset + 2] = cb;
+        writeOffset += 3;
+      }
+    }
+  }
+
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(batch.positions, 3));
-  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(batch.normals, 3));
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(batch.colors, 3));
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geometry.computeBoundingSphere();
   return geometry;
 }
 
 export function compileStaticMeshes(root, exclude = () => false, facade = false) {
   root.updateMatrixWorld(true);
-  const rootInverse = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  _scratchRootInverse.copy(root.matrixWorld).invert();
+  const rootInverse = _scratchRootInverse;
   const batches = new Map();
   const sourceMeshes = new Set();
   const transforms = new WeakMap();

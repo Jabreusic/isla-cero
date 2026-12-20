@@ -560,11 +560,20 @@ window.ISLA_PILOT_SOURCE={
         tired:S.e<20||!!S.inj,sprinting:playerSprinting,aiming:playerAiming})
       :((typeof tm!=='undefined'&&pl.at>tm)?pl.aa:riding?'ride':pl.pose?pl.pose:(S.e<20||S.inj)?'tired':
         pl.mv?(playerSprinting?'run':'walk'):'idle');
+    let peers=[];
+    if(typeof MP_LOCAL!=='undefined'){
+      const remotes=MP_LOCAL.getRemotes();
+      if(remotes){
+        const floorId=upFloor?.id||null;
+        for(const key in remotes){
+          const r=remotes[key];
+          if(r&&(r.floorId||null)===floorId&&Number.isFinite(r.x)&&Number.isFinite(r.z))peers.push(r);
+        }
+      }
+    }
     return{
       player:pl,
-      peers:typeof MP_LOCAL==='undefined'?[]:Object.values(MP_LOCAL.getRemotes())
-        .filter(r=>r&&(r.floorId||null)===(upFloor?.id||null)
-          &&Number.isFinite(r.x)&&Number.isFinite(r.z)),
+      peers,
       playerActivity,
       district,
       canRender3D:covered&&(!upFloor||!!roomId),

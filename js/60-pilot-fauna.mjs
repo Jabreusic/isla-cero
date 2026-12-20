@@ -1,7 +1,8 @@
 import * as THREE from '../vendor/three/package/build/three.module.js';
+import {compileStaticMeshes} from './60-pilot-3d-model-compiler.mjs?v=3';
 
-const oval=new THREE.SphereGeometry(1,10,8);
-const point=new THREE.ConeGeometry(1,1,7);
+const oval=new THREE.SphereGeometry(1,8,6);
+const point=new THREE.ConeGeometry(1,1,6);
 
 // Local +X faces forward. The foot plane stays at y=0 even when resting.
 export function createFauna(a,material){
@@ -41,6 +42,9 @@ export function createFauna(a,material){
   }
   const tail=crab?null:part(-.46,y+(lizard?0:.1),0,lizard?.42:.23,.06,.067,accent);
   if(tail)tail.rotation.z=lizard?0:cat?-.96:-.49;
+  const animated=new Set([...wings,...legs.map(entry=>entry.leg)]);
+  if(tail)animated.add(tail);
+  compileStaticMeshes(root,mesh=>animated.has(mesh));
   let lastX=a.x,lastZ=a.z;
   root.rotation.y=a.fx<0?Math.PI:0;
   return {root,update(now,flight){

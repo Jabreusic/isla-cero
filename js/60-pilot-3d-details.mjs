@@ -279,6 +279,7 @@ export function createAmbientDetails(THREE,world,heightAt,buildings=[]){
         makeTile(key,tile);
       }
       for(const mesh of moving){
+        if(!mesh.parent||!mesh.parent.visible)continue;
         const t=time*.001+mesh.userData.phase;
         if(mesh.userData.flutter){
           mesh.position.y=mesh.userData.baseY+.1+.12*Math.sin(t*2);

@@ -138,7 +138,7 @@ const state={active:false,legacyInterior:false,top:false,orbitCamera:false,orbit
   protagonistCopies:[],protagonistLastPosition:null,
   vehicles:null,worldGroup:null,houseExterior:null,interiorGroup:null,
   groundCanvas:null,groundTexture:null,groundDetailTexture:null,groundMaterial:null,groundShader:null,groundRevision:-1,missingModelWarnings:new Set(),
-  terrainTiles:new Map(),sceneryGroups:[],ambientDetails:null,streamRadius:155,lastTerrainX:Infinity,lastTerrainZ:Infinity,
+  terrainTiles:new Map(),sceneryGroups:[],ambientDetails:null,streamRadius:155,detailRange:100,trafficRange:100,lastTerrainX:Infinity,lastTerrainZ:Infinity,
   roomId:'',roomFloorInfo:null,roomSignature:'',cameraRoom:'',exploreTargetId:'',explorePlaces:[],exploreMarker:null,lastExploreHud:0,trafficHeads:[],streetLamps:[],
   roomGroundY:0,visibleInteriorId:'',visibleInteriorBuilding:null,facadeCutawayGroup:null,
   uboxLights:[],parkLights:[],stationLights:[],localLights:[],fillLight:null,skyDome:null,backdrop:null,
@@ -509,7 +509,9 @@ function updateStorefrontGlass(frame,delta){
     if(!glass)continue;
     const near=!!visibleId&&group.userData.interiorId===visibleId;
     const targetOpacity=storefrontGlassOpacity(near,near&&inside);
-    glass.material.opacity+=(targetOpacity-glass.material.opacity)*blend;
+    const diff=targetOpacity-glass.material.opacity;
+    if(Math.abs(diff)>.001)glass.material.opacity+=diff*blend;
+    else if(glass.material.opacity!==targetOpacity)glass.material.opacity=targetOpacity;
   }
 }
 
@@ -617,10 +619,11 @@ function updateInteriorWallTransparency(camera){
     }
   }
 }
+const _scratchColor=new THREE.Color();
 function modelColor(color,body){
   if(color==='@body')return body;
-  if(color==='@body-dark')return `#${new THREE.Color(body).multiplyScalar(.72).getHexString()}`;
-  if(color==='@body-light')return `#${new THREE.Color(body).multiplyScalar(1.16).getHexString()}`;
+  if(color==='@body-dark')return `#${_scratchColor.set(body).multiplyScalar(.72).getHexString()}`;
+  if(color==='@body-light')return `#${_scratchColor.set(body).multiplyScalar(1.16).getHexString()}`;
   return color||body;
 }
 function wedgeGeometry(slope){
@@ -841,6 +844,7 @@ function syncInterior(room='casa_barrio_ground',building=null){
           restoreExteriorCutaway(state.houseExterior);
           state.facadeCutawayGroup=null;
         }
+        releaseCompiledMeshes(state.houseExterior);
         state.scene.remove(state.houseExterior);
       }
       state.houseExterior=new THREE.Group();
@@ -876,6 +880,11 @@ function syncInterior(room='casa_barrio_ground',building=null){
           wall.userData.exteriorShellSide=section.side;
         }
       }
+      compileStaticMeshes(state.houseExterior,mesh=>{
+        const data=mesh.userData;
+        if(data.exteriorWall&&!data.exteriorShellSide&&!data.exteriorFacadeSide)return true;
+        return Object.keys(data).some(k=>!['exteriorWall','exteriorRoof','exteriorFacadeSide','exteriorShellSide'].includes(k));
+      },true);
     }
   }
   const roomBuilding=building||(room==='casa_barrio_ground'?house:null);
@@ -896,6 +905,7 @@ function syncInterior(room='casa_barrio_ground',building=null){
   disposeInteriorWallMaterials();
   state.interiorWallColliders=[];
   state.flights=[];
+  releaseCompiledMeshes(state.interiorGroup);
   state.interiorGroup.clear();
   const g=state.interiorGroup;
   box(g,floor.cx,-.04,floor.cz,floor.w,.08,floor.d,'#8c6b4e');
@@ -1000,6 +1010,13 @@ function syncInterior(room='casa_barrio_ground',building=null){
       box(fallback,0,dims.y/2,0,dims.x,dims.y,dims.z,o.c||'#64748b');
     }
   }
+  compileStaticMeshes(g,mesh=>{
+    if(mesh===state.floorSurface||mesh.material===ledDiffuserMaterial)return true;
+    for(let parent=mesh.parent;parent&&parent!==g;parent=parent.parent){
+      if(parent.name&&parent.name.startsWith('interior-wall-'))return true;
+    }
+    return false;
+  });
 }
 function refreshGroundTexture(force=false){
   const data=source.groundTexture(),bounds=state.world.bounds;
@@ -1147,6 +1164,54 @@ function addExploreMarker(){
   state.worldGroup.add(marker);
   state.exploreMarker=marker;
 }
+const palmTrunkGeometry=new THREE.CylinderGeometry(.11,.19,3.4,7);
+const lampBulbGeometry=new THREE.SphereGeometry(.11,8,6);
+const trafficBulbGeometry=new THREE.SphereGeometry(.14,8,6);
+const overheadWireMaterial=new THREE.MeshBasicMaterial({color:'#1a1410',toneMapped:false});
+const overheadFlagMaterial=new THREE.MeshBasicMaterial({
+  vertexColors:true,side:THREE.DoubleSide,toneMapped:false
+});
+
+function mergeSimpleGeometries(geometries,withColors=false){
+  let totalVertices=0,totalIndices=0;
+  for(const g of geometries){
+    const pos=g.getAttribute('position');
+    if(!pos)continue;
+    totalVertices+=pos.count;
+    totalIndices+=g.index?g.index.count:pos.count;
+  }
+  if(!totalVertices)return null;
+  const positions=new Float32Array(totalVertices*3);
+  const colors=withColors?new Float32Array(totalVertices*3):null;
+  const indices=new Uint32Array(totalIndices);
+  let vOffset=0,iOffset=0;
+  for(const g of geometries){
+    const pos=g.getAttribute('position');
+    if(!pos)continue;
+    positions.set(pos.array,vOffset*3);
+    if(colors){
+      const col=g.getAttribute('color');
+      if(col)colors.set(col.array,vOffset*3);
+    }
+    if(g.index){
+      const src=g.index.array;
+      for(let i=0;i<src.length;i++)indices[iOffset+i]=src[i]+vOffset;
+      iOffset+=src.length;
+    }else{
+      for(let i=0;i<pos.count;i++)indices[iOffset+i]=vOffset+i;
+      iOffset+=pos.count;
+    }
+    vOffset+=pos.count;
+    g.dispose();
+  }
+  const merged=new THREE.BufferGeometry();
+  merged.setAttribute('position',new THREE.BufferAttribute(positions,3));
+  if(colors)merged.setAttribute('color',new THREE.BufferAttribute(colors,3));
+  merged.setIndex(new THREE.BufferAttribute(indices,1));
+  merged.computeBoundingSphere();
+  return merged;
+}
+
 function addStreetScenery(){
   const world=state.world,group=state.worldGroup;
   for(const [x,z] of world.palms){
@@ -1155,7 +1220,7 @@ function addStreetScenery(){
     palm.userData.performanceId=`palm:${x}:${z}`;
     palm.userData.performanceLabel='palm';
     palm.position.set(x,terrainHeightAt(x,z),z);
-    const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.11,.19,3.4,7),material('#a47148'));
+    const trunk=new THREE.Mesh(palmTrunkGeometry,material('#a47148'));
     trunk.position.y=1.7;
     palm.add(trunk);
     for(let i=0;i<6;i++){
@@ -1165,11 +1230,11 @@ function addStreetScenery(){
       leaf.rotation.y=angle;
       leaf.rotation.x=-.28;
     }
+    compileStaticMeshes(palm);
     setCullBounds(palm,0,2,0,4);
     group.add(palm);
     state.sceneryGroups.push(palm);
   }
-  const lampBulbGeometry=new THREE.SphereGeometry(.11,8,6);
   for(const [x,z,variant] of world.poles){
     const pole=new THREE.Group();
     pole.userData.performanceCategory='infrastructure';
@@ -1179,28 +1244,31 @@ function addStreetScenery(){
     pole.position.set(x,groundY,z);
     box(pole,0,3,0,.23,6,.23,'#6b4a2e');
     box(pole,0,5.86,0,1.8,.17,.19,'#6b4a2e');
+    let bulb=null,halo=null;
     if(variant<.5){
       box(pole,.32,5.95,0,.5,.11,.24,'#ddd6b5');
-      const bulb=new THREE.Mesh(lampBulbGeometry,streetLampBulbMaterial.clone());
-      bulb.position.set(.32,5.82,.08);
-      pole.add(bulb);
-      const halo=new THREE.Sprite(lampHaloMaterial.clone());
-      halo.position.set(.32,5.82,.08);
-      halo.scale.set(4,4,1);
-      pole.add(halo);
       const lampSeed=windowHash(`${x.toFixed(2)}:${z.toFixed(2)}`);
       const wear=lampSeed%100<24 ? .25+((lampSeed>>>8)%55)/100 : 0;
+      const shared=wear===0;
+      bulb=new THREE.Mesh(lampBulbGeometry,shared?streetLampBulbMaterial:streetLampBulbMaterial.clone());
+      bulb.position.set(.32,5.82,.08);
+      pole.add(bulb);
+      halo=new THREE.Sprite(shared?lampHaloMaterial:lampHaloMaterial.clone());
+      halo.position.set(.32,5.82,.08);
+      halo.scale.set(4,4,1);
+      halo.visible=false;
+      pole.add(halo);
       state.streetLamps.push({
         x:x+.32,y:groundY+5.82,z:z+.08,color:'#ffc987',intensity:8,distance:20.5,
-        bulb,halo,wear,phase:(lampSeed>>>16)/0xffff*Math.PI*2,flicker:1
+        bulb,halo,wear,shared,phase:(lampSeed>>>16)/0xffff*Math.PI*2,flicker:1
       });
     }
     if(variant>.55)box(pole,.43,5.2,0,.5,.7,.3,'#8d99ae');
+    compileStaticMeshes(pole,mesh=>mesh===bulb||mesh===halo);
     setCullBounds(pole,0,3,0,4);
     group.add(pole);
     state.sceneryGroups.push(pole);
   }
-  const bulbGeometry=new THREE.SphereGeometry(.14,8,6);
   for(const light of world.trafficLights){
     const signal=new THREE.Group();
     signal.userData.performanceCategory='infrastructure';
@@ -1212,14 +1280,16 @@ function addStreetScenery(){
     box(signal,0,2.3,0,.2,4.6,.2,'#334155');
     box(signal,direction*.62,4.5,0,1.25,.16,.2,'#334155');
     box(signal,direction*.85,3.84,0,.52,1.22,.35,'#0f172a');
-    const bulbs={};
+    const bulbs={},bulbMeshes=new Set();
     for(const [phase,y,color] of [['r',4.2,'#ef4444'],['y',3.84,'#facc15'],['g',3.48,'#22c55e']]){
-      const bulb=new THREE.Mesh(bulbGeometry,material('#1e293b'));
+      const bulb=new THREE.Mesh(trafficBulbGeometry,material('#1e293b'));
       bulb.position.set(direction*.85,y,.2);
       signal.add(bulb);
+      bulbMeshes.add(bulb);
       bulbs[phase]={mesh:bulb,color,
         x:light.x+direction*.85,y:groundY+y,z:light.z+.2};
     }
+    compileStaticMeshes(signal,mesh=>bulbMeshes.has(mesh));
     group.add(signal);
     setCullBounds(signal,0,2.5,0,4);
     state.sceneryGroups.push(signal);
@@ -1242,7 +1312,7 @@ function createLocalLightPool(){
   }
 }
 function addElectricalServiceDrops(){
-  const wireMaterial=new THREE.MeshBasicMaterial({color:'#1a1410',toneMapped:false});
+  const chunks=new Map();
   for(const drop of state.world.serviceDrops||[]){
     const start=new THREE.Vector3(drop.pole.x,drop.pole.y,drop.pole.z);
     const end=new THREE.Vector3(drop.ubox.x,drop.ubox.y,drop.ubox.z);
@@ -1250,24 +1320,33 @@ function addElectricalServiceDrops(){
     end.y+=terrainHeightAt(end.x,end.z);
     const length=Math.hypot(end.x-start.x,end.z-start.z);
     if(length<.1)continue;
-    const control=new THREE.Vector3((start.x+end.x)/2,
-      Math.max(start.y,end.y)-length*.16,
-      (start.z+end.z)/2);
+    const mx=(start.x+end.x)/2,mz=(start.z+end.z)/2;
+    const control=new THREE.Vector3(mx,Math.max(start.y,end.y)-length*.16,mz);
     const curve=new THREE.QuadraticBezierCurve3(start,control,end);
-    const cable=new THREE.Mesh(new THREE.TubeGeometry(curve,
-      Math.max(10,Math.ceil(length*2)),.014,4,false),wireMaterial);
-    cable.name=`service-drop-${drop.boxId}`;
+    const geometry=new THREE.TubeGeometry(curve,Math.max(8,Math.ceil(length*1.5)),.014,4,false);
+    const key=`${Math.floor(mx/48)}:${Math.floor(mz/48)}`;
+    let bucket=chunks.get(key);
+    if(!bucket){bucket=[];chunks.set(key,bucket)}
+    bucket.push(geometry);
+  }
+  for(const [key,geometries] of chunks){
+    const merged=mergeSimpleGeometries(geometries,false);
+    if(!merged)continue;
+    const cable=new THREE.Mesh(merged,overheadWireMaterial);
+    cable.name=`service-drops-${key}`;
     cable.userData.performanceCategory='infrastructure';
-    cable.userData.performanceId=drop.id;
-    cable.userData.performanceLabel='individual electrical service drop';
-    setCullBounds(cable,(start.x+end.x)/2,(start.y+end.y)/2,(start.z+end.z)/2,length*.65+1);
+    cable.userData.performanceId=`service-drops:${key}`;
+    cable.userData.performanceLabel='electrical service drops';
+    const sphere=merged.boundingSphere;
+    setCullBounds(cable,sphere.center.x,sphere.center.y,sphere.center.z,sphere.radius+1);
     state.worldGroup.add(cable);
     state.sceneryGroups.push(cable);
   }
 }
 function addOverheadWires(){
-  const wireMaterial=new THREE.MeshBasicMaterial({color:'#1a1410',toneMapped:false});
-  const pennantColors=['#ff006e','#f8fafc','#ffbe0b'];
+  const pennantColors=['#ff006e','#f8fafc','#ffbe0b'].map(hex=>new THREE.Color(hex));
+  const wireChunks=new Map();
+  const flagChunks=new Map();
   for(const wire of state.world.wires){
     const start=new THREE.Vector3(wire[0],wire[1],wire[2]);
     const end=new THREE.Vector3(wire[3],wire[4],wire[5]);
@@ -1275,41 +1354,54 @@ function addOverheadWires(){
     end.y+=terrainHeightAt(end.x,end.z);
     const length=Math.hypot(end.x-start.x,end.z-start.z);
     if(length<.1)continue;
-    const control=new THREE.Vector3((start.x+end.x)/2,
-      (start.y+end.y)/2-(Math.max(0,Number(wire[6])||0)*length*.24),
-      (start.z+end.z)/2);
+    const mx=(start.x+end.x)/2,mz=(start.z+end.z)/2;
+    const control=new THREE.Vector3(mx,
+      (start.y+end.y)/2-(Math.max(0,Number(wire[6])||0)*length*.24),mz);
     const curve=new THREE.QuadraticBezierCurve3(start,control,end);
-    const cable=new THREE.Mesh(new THREE.TubeGeometry(curve,
-      Math.max(8,Math.min(32,Math.ceil(length*2))),.018,3,false),wireMaterial);
-    cable.userData.performanceCategory='infrastructure';
-    cable.userData.performanceId=`wire:${start.x}:${start.z}:${end.x}:${end.z}`;
-    cable.userData.performanceLabel='overhead cable';
-    setCullBounds(cable,(start.x+end.x)/2,(start.y+end.y)/2,(start.z+end.z)/2,length*.65+2);
-    state.worldGroup.add(cable);
-    state.sceneryGroups.push(cable);
+    const key=`${Math.floor(mx/48)}:${Math.floor(mz/48)}`;
+    let wireBucket=wireChunks.get(key);
+    if(!wireBucket){wireBucket=[];wireChunks.set(key,wireBucket)}
+    wireBucket.push(new THREE.TubeGeometry(curve,
+      Math.max(6,Math.min(20,Math.ceil(length*1.4))),.018,3,false));
     if(!wire[7])continue;
-    const positions=[],colors=[];
+    let flagBucket=flagChunks.get(key);
+    if(!flagBucket){flagBucket={positions:[],colors:[]};flagChunks.set(key,flagBucket)}
     const dx=end.x-start.x,dz=end.z-start.z;
     const halfWidth=.11;
     for(let i=0;i<3;i++){
       const point=curve.getPoint((i+1)/4);
       const px=-dz/length*halfWidth,pz=dx/length*halfWidth;
-      positions.push(point.x-px,point.y,point.z-pz,
+      flagBucket.positions.push(point.x-px,point.y,point.z-pz,
         point.x+px,point.y,point.z+pz,point.x,point.y-.32,point.z);
-      const color=new THREE.Color(pennantColors[i]);
-      for(let j=0;j<3;j++)colors.push(color.r,color.g,color.b);
+      const color=pennantColors[i];
+      for(let j=0;j<3;j++)flagBucket.colors.push(color.r,color.g,color.b);
     }
+  }
+  for(const [key,geometries] of wireChunks){
+    const merged=mergeSimpleGeometries(geometries,false);
+    if(!merged)continue;
+    const cable=new THREE.Mesh(merged,overheadWireMaterial);
+    cable.userData.performanceCategory='infrastructure';
+    cable.userData.performanceId=`wires:${key}`;
+    cable.userData.performanceLabel='overhead cables';
+    const sphere=merged.boundingSphere;
+    setCullBounds(cable,sphere.center.x,sphere.center.y,sphere.center.z,sphere.radius+1);
+    state.worldGroup.add(cable);
+    state.sceneryGroups.push(cable);
+  }
+  for(const [key,bucket] of flagChunks){
+    if(!bucket.positions.length)continue;
     const geometry=new THREE.BufferGeometry();
-    geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
-    geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
-    const flags=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({
-      vertexColors:true,side:THREE.DoubleSide,toneMapped:false
-    }));
+    geometry.setAttribute('position',new THREE.Float32BufferAttribute(bucket.positions,3));
+    geometry.setAttribute('color',new THREE.Float32BufferAttribute(bucket.colors,3));
+    geometry.computeBoundingSphere();
+    const flags=new THREE.Mesh(geometry,overheadFlagMaterial);
     flags.userData.performanceCategory='signage';
-    flags.userData.performanceId=`flags:${start.x}:${start.z}:${end.x}:${end.z}`;
+    flags.userData.performanceId=`flags:${key}`;
     flags.userData.performanceLabel='overhead flags';
+    const sphere=geometry.boundingSphere;
+    setCullBounds(flags,sphere.center.x,sphere.center.y,sphere.center.z,sphere.radius+1);
     state.worldGroup.add(flags);
-    setCullBounds(flags,(start.x+end.x)/2,(start.y+end.y)/2,(start.z+end.z)/2,length*.65+2);
     state.sceneryGroups.push(flags);
   }
 }
@@ -2033,6 +2125,9 @@ function initialize(){
     console.error('Vista 3D no disponible:',error);
     for(const groups of [state.buildingGroups,state.objectGroups,state.vehicleGroups])
       for(const group of groups.values())releaseCompiledMeshes(group);
+    if(state.houseExterior)releaseCompiledMeshes(state.houseExterior);
+    if(state.interiorGroup)releaseCompiledMeshes(state.interiorGroup);
+    for(const card of state.animalCards.values())releaseCompiledMeshes(card.sprite);
     if(state.renderer){state.renderer.dispose();state.renderer=null}
     if(state.contextualIndicator){
       state.scene?.remove(state.contextualIndicator);
@@ -2169,15 +2264,22 @@ function syncRider(group,v,player,w,l,angle){
     card.lastStateKey=key;
   }
 }
+const _seenVehicles=new Set();
+const _fallbackVehicles=[];
 function syncVehicleModels(vehicles,ridingVehicle=null,vehicleHeading=null,player=null){
-  const seen=new Set(),fallback=[];
+  _seenVehicles.clear();
+  _fallbackVehicles.length=0;
+  const maxActiveRange=state.top?Infinity:(state.trafficRange||100)+20;
+  const maxActiveRangeSq=maxActiveRange*maxActiveRange;
+  const camX=state.camera?state.camera.position.x:(player?player.x:0);
+  const camZ=state.camera?state.camera.position.z:(player?player.z:0);
   for(const vehicle of vehicles){
     const x=Number(vehicle.x),z=Number(vehicle.z);
     if(!Number.isFinite(x)||!Number.isFinite(z)||!source.isPilotPoint(x,z))continue;
     const updateStarted=performance.now();
     const model=source.model(`vehicle:${vehicle.t}`);
-    if(!model){fallback.push(vehicle);continue}
-    seen.add(vehicle);
+    if(!model){_fallbackVehicles.push(vehicle);continue}
+    _seenVehicles.add(vehicle);
     const width=Math.max(.1,Number(vehicle.wd)||model.bounds.x);
     const length=Math.max(.1,Number(vehicle.len)||model.bounds.z);
     const signature=[vehicle.t,width,length,vehicle.c].join('|');
@@ -2236,6 +2338,11 @@ function syncVehicleModels(vehicles,ridingVehicle=null,vehicleHeading=null,playe
       state.scene.add(group);
       state.vehicleGroups.set(vehicle,group);
     }
+    const dxCam=x-camX,dzCam=z-camZ;
+    if(vehicle!==ridingVehicle&&dxCam*dxCam+dzCam*dzCam>maxActiveRangeSq){
+      group.position.set(x,group.position.y,z);
+      continue;
+    }
     const direction=vehicle.dir<0?-1:1;
     const angle=vehicle===ridingVehicle&&Number.isFinite(vehicleHeading)
       ?vehicleHeading
@@ -2260,13 +2367,13 @@ function syncVehicleModels(vehicles,ridingVehicle=null,vehicleHeading=null,playe
     }
   }
   for(const [vehicle,group] of state.vehicleGroups){
-    if(seen.has(vehicle))continue;
+    if(_seenVehicles.has(vehicle))continue;
     releaseRider(group);
     releaseCompiledMeshes(group);
     state.scene.remove(group);
     state.vehicleGroups.delete(vehicle);
   }
-  fillInstances(state.vehicles,fallback,'vehicle',ridingVehicle,vehicleHeading);
+  fillInstances(state.vehicles,_fallbackVehicles,'vehicle',ridingVehicle,vehicleHeading);
 }
 function createCharacterCard(){
   const buildStarted=performance.now();
@@ -2324,7 +2431,8 @@ function releaseCharacterCard(card){
   }
   card.sprite.material.dispose();
   card.texture.dispose();
-  card.shadow.material.dispose();
+  if(card.shadow.material!==shadowMaterial&&card.shadow.material!==animalShadowMaterial)
+    card.shadow.material.dispose();
 }
 function characterCardStateKey(character,player=false){
   const look=character.L||{};
@@ -2401,6 +2509,8 @@ const characterCardGeometry=new THREE.PlaneGeometry(1,1);
 const shadowGeometry=new THREE.PlaneGeometry(1,1);
 const shadowMaterial=new THREE.MeshBasicMaterial({map:shadowTexture,transparent:true,
   depthWrite:false,toneMapped:false});
+const animalShadowMaterial=new THREE.MeshBasicMaterial({map:shadowTexture,transparent:true,
+  opacity:.65,depthWrite:false,toneMapped:false});
 function createSpeechCard(){
   const canvas=document.createElement('canvas');
   canvas.width=320;
@@ -2471,8 +2581,8 @@ function paintSpeechCard(card,text){
   if(window.ISLA_PERFORMANCE)window.ISLA_PERFORMANCE.recordTextureUpdate();
   card.text=text;
 }
-function createCharacterShadow(){
-  const shadow=new THREE.Mesh(shadowGeometry,shadowMaterial.clone());
+function createCharacterShadow(mat=shadowMaterial){
+  const shadow=new THREE.Mesh(shadowGeometry,mat);
   shadow.rotation.x=-Math.PI/2;
   shadow.position.y=.17;
   shadow.scale.set(1.45,.62,1);
@@ -2572,24 +2682,23 @@ function updateCharacters(frame,now,daylight,delta){
     player.lastStateKey=playerStateKey;
   }
   player.lastWorldPosition={x:frame.player.x,z:frame.player.z};
-  const seen=new Set();
-  for(const npc of [...frame.npcs,...(frame.peers||[])]){
-    const peer=frame.peers?.includes(npc);
+  _seenCharacters.clear();
+  const processCharacter=(npc,peer)=>{
     if(peer)npc.remotePlayer=true;
-    if(npc.gone||npc.dead||npc.vis===0||npc.vis===false)continue;
-    if(npc.t==='dog'||npc.species)continue;
+    if(npc.gone||npc.dead||npc.vis===0||npc.vis===false)return;
+    if(npc.t==='dog'||npc.species)return;
     const x=Number(npc.px??npc.x),z=Number(npc.pz??npc.z);
-    if(!Number.isFinite(x)||!Number.isFinite(z))continue;
+    if(!Number.isFinite(x)||!Number.isFinite(z))return;
     if(frame.upperFloor){
       const room=state.roomFloorInfo;
-      if(!room||Math.abs(x-room.cx)>room.w/2||Math.abs(z-room.cz)>room.d/2)continue;
+      if(!room||Math.abs(x-room.cx)>room.w/2||Math.abs(z-room.cz)>room.d/2)return;
     }else{
-      if(!cameraFrustum.inCharacterRange(x,z))continue;
+      if(!cameraFrustum.inCharacterRange(x,z))return;
       const atSea=npc.t==='swim'&&state.world.waterAreas.some(a=>
         x>=a.x0&&x<=a.x1&&z>=a.z0&&z<=a.z1);
-      if(!atSea&&!source.isPilotPoint(x,z))continue;
+      if(!atSea&&!source.isPilotPoint(x,z))return;
     }
-    seen.add(npc);
+    _seenCharacters.add(npc);
     let card=state.characterCards.get(npc);
     if(!card){
       card=acquireCharacterCard();
@@ -2618,7 +2727,7 @@ function updateCharacters(frame,now,daylight,delta){
     const becameVisible=visible&&!card.wasVisible;
     card.sprite.visible=visible;
     card.wasVisible=visible;
-    if(!visible)continue;
+    if(!visible)return;
     const view=resolveCardView({
       x,z,eightWay:true,worldYaw:card.travelYaw,
       camX:state.camera.position.x,camZ:state.camera.position.z
@@ -2643,50 +2752,64 @@ function updateCharacters(frame,now,daylight,delta){
       card.lastViewKey=view.key;
       card.lastStateKey=stateKey;
     }
-  }
+  };
+  for(let i=0;i<frame.npcs.length;i++)processCharacter(frame.npcs[i],false);
+  if(frame.peers&&frame.peers.length)
+    for(let i=0;i<frame.peers.length;i++)processCharacter(frame.peers[i],true);
   for(const [npc,card] of state.characterCards){
-    if(seen.has(npc))continue;
+    if(_seenCharacters.has(npc))continue;
     releaseCharacterCard(card);
     state.characterCards.delete(npc);
   }
 }
+const _seenCharacters=new Set();
+const _seenAnimals=new Set();
 function updateAnimals(frame,now){
   const focusX=state.orbitCamera?state.camera.position.x:frame.player.x;
   const focusZ=state.orbitCamera?state.camera.position.z:frame.player.z;
-  const seen=new Set();
-  const dogs=frame.npcs.filter(n=>n.t==='dog'&&n.vis!==0&&!n.gone);
-  for(const animal of frame.animals.concat(dogs)){
+  _seenAnimals.clear();
+  const processAnimal=animal=>{
     const x=Number(animal.x),z=Number(animal.z);
-    if(!Number.isFinite(x)||!Number.isFinite(z))continue;
+    if(!Number.isFinite(x)||!Number.isFinite(z))return;
     if(frame.upperFloor){
       const floor=animal.inFloor==='casa_barrio'?'casa_barrio_ground':animal.inFloor;
-      if(floor!==frame.roomId||Math.hypot(x-focusX,z-focusZ)>22)continue;
+      if(floor!==frame.roomId||Math.hypot(x-focusX,z-focusZ)>22)return;
     }else if((animal.inFloor&&(!frame.insideRoom
       ||(animal.inFloor==='casa_barrio'?'casa_barrio_ground':animal.inFloor)!==frame.roomId))
       ||!source.isPilotPoint(x,z)||
-      !cameraFrustum.inCharacterRange(x,z))continue;
-    seen.add(animal);
+      !cameraFrustum.inCharacterRange(x,z))return;
+    _seenAnimals.add(animal);
     let card=state.animalCards.get(animal);
     if(!card){
       const model=createFauna(animal,material);
-      card={sprite:model.root,shadow:createCharacterShadow(),update:model.update};
+      const isBird=animal.species==='ave';
+      const shadowMat=isBird?animalShadowMaterial.clone():animalShadowMaterial;
+      card={sprite:model.root,shadow:createCharacterShadow(shadowMat),update:model.update,isBird};
       setCullBounds(card.sprite,0,.45,0,1.25);
       state.animalCards.set(animal,card);
       state.scene.add(card.sprite,card.shadow);
     }
-    const flight=animal.species==='ave'?Math.max(0,Number(animal.yOff)||0):0;
+    const flight=card.isBird?Math.max(0,Number(animal.yOff)||0):0;
     const ground=groundYForPosition(frame,x,z);
     card.sprite.position.set(x,ground+flight,z);
-    card.update(now,flight);
     card.shadow.position.set(x,ground+.035,z);
+    if(!cameraSees(card.sprite))return;
+    card.update(now,flight);
     card.shadow.rotation.z=card.sprite.rotation.y;
-    card.shadow.material.opacity=.65/(1+flight);
+    if(card.isBird)card.shadow.material.opacity=.65/(1+flight);
     card.shadow.scale.set(1.25*(animal.size||1),.61*(animal.size||1),1);
+  };
+  for(let i=0;i<frame.animals.length;i++)processAnimal(frame.animals[i]);
+  for(let i=0;i<frame.npcs.length;i++){
+    const n=frame.npcs[i];
+    if(n.t==='dog'&&n.vis!==0&&!n.gone)processAnimal(n);
   }
   for(const [animal,card] of state.animalCards){
-    if(seen.has(animal))continue;
+    if(_seenAnimals.has(animal))continue;
+    releaseCompiledMeshes(card.sprite);
     state.scene.remove(card.sprite,card.shadow);
-    card.shadow.material.dispose();
+    if(card.shadow.material!==animalShadowMaterial&&card.shadow.material!==shadowMaterial)
+      card.shadow.material.dispose();
     state.animalCards.delete(animal);
   }
 }
@@ -2930,11 +3053,39 @@ function updateLighting(frame,now){
   state.renderer.toneMappingExposure=atmo.exposure;
 
   const lightsOn=atmo.cityLightsFactor;
-  for(const lamp of state.streetLamps){
-    lamp.flicker=computeStreetLampFlicker(lamp.wear,lamp.phase,now*.001);
-    lamp.bulb.material.emissiveIntensity=lightsOn*3.8*lamp.flicker;
-    lamp.halo.material.opacity=lightsOn*1.15*lamp.flicker;
-    lamp.halo.visible=lamp.halo.material.opacity>.005;
+  if(state.streetLamps.length){
+    const lampsActive=lightsOn>.005;
+    if(typeof streetLampBulbMaterial!=='undefined'){
+      streetLampBulbMaterial.emissiveIntensity=lightsOn*3.8;
+      lampHaloMaterial.opacity=lightsOn*1.15;
+    }
+    if(lampsActive){
+      const seconds=now*.001;
+      for(let i=0;i<state.streetLamps.length;i++){
+        const lamp=state.streetLamps[i];
+        if(lamp.shared){
+          lamp.flicker=1;
+          lamp.halo.visible=true;
+        }else{
+          lamp.flicker=computeStreetLampFlicker(lamp.wear,lamp.phase,seconds);
+          lamp.bulb.material.emissiveIntensity=lightsOn*3.8*lamp.flicker;
+          lamp.halo.material.opacity=lightsOn*1.15*lamp.flicker;
+          lamp.halo.visible=lamp.halo.material.opacity>.005;
+        }
+      }
+      state.streetLampsLit=true;
+    }else if(state.streetLampsLit!==false){
+      for(let i=0;i<state.streetLamps.length;i++){
+        const lamp=state.streetLamps[i];
+        lamp.flicker=1;
+        lamp.halo.visible=false;
+        if(!lamp.shared){
+          lamp.bulb.material.emissiveIntensity=0;
+          lamp.halo.material.opacity=0;
+        }
+      }
+      state.streetLampsLit=false;
+    }
   }
   buildingWindowLitMaterial.emissiveIntensity=lightsOn*2.2;
   ledDiffuserMaterial.emissiveIntensity=.04+1.66*state.fixturePower;
@@ -2996,40 +3147,79 @@ function updateLocalLights(frame,atmo,now){
     }
     return;
   }
-  const sources=[];
-  const addSource=source=>{
-    if(lightsOn<.02&&source.dayFactor===0)return;
-    const dx=source.x-frame.player.x,dz=source.z-frame.player.z;
-    const distanceSquared=dx*dx+dz*dz;
-    if(distanceSquared>source.distance*source.distance)return;
-    sources.push({...source,distanceSquared});
+  const topCount=state.localLights.length;
+  const topDist=state._localLightDist||(state._localLightDist=new Float64Array(topCount));
+  const topSlots=state._localLightSlots||(state._localLightSlots=Array.from({length:topCount},()=>({
+    x:0,y:0,z:0,color:'#ffc987',intensity:0,distance:0,dayFactor:0
+  })));
+  let found=0;
+  const px=frame.player.x,pz=frame.player.z;
+  const consider=(x,y,z,color,intensity,distance,dayFactor)=>{
+    if(lightsOn<.02&&dayFactor===0)return;
+    const dx=x-px,dz=z-pz;
+    const d2=dx*dx+dz*dz;
+    if(d2>distance*distance)return;
+    let insertAt=found;
+    if(found<topCount){
+      found++;
+    }else if(d2>=topDist[topCount-1]){
+      return;
+    }else{
+      insertAt=topCount-1;
+    }
+    while(insertAt>0&&d2<topDist[insertAt-1]){
+      topDist[insertAt]=topDist[insertAt-1];
+      const dst=topSlots[insertAt],src=topSlots[insertAt-1];
+      dst.x=src.x;dst.y=src.y;dst.z=src.z;dst.color=src.color;
+      dst.intensity=src.intensity;dst.distance=src.distance;dst.dayFactor=src.dayFactor;
+      insertAt--;
+    }
+    topDist[insertAt]=d2;
+    const slot=topSlots[insertAt];
+    slot.x=x;slot.y=y;slot.z=z;slot.color=color;
+    slot.intensity=intensity;slot.distance=distance;slot.dayFactor=dayFactor;
   };
   if(state.visibleInteriorBuilding){
     const building=state.visibleInteriorBuilding;
-    addSource({x:building.x,y:state.roomGroundY+2.4,z:building.z,
-      color:atmo.blackout?'#94a3b8':'#ffdfad',
-      intensity:atmo.blackout?.55:2.1,distance:13,dayFactor:1});
+    consider(building.x,state.roomGroundY+2.4,building.z,
+      atmo.blackout?'#94a3b8':'#ffdfad',atmo.blackout?.55:2.1,13,1);
   }
-  if(lightsOn>=.02)for(const lamp of state.streetLamps)
-    addSource({...lamp,intensity:lamp.intensity*lamp.flicker,dayFactor:0});
-  for(const light of state.uboxLights)addSource({...light,dayFactor:.35});
-  for(const light of state.parkLights)
-    addSource({...light,intensity:light.intensity*(.9+.1*Math.sin(now*.0018+light.phase)),dayFactor:0});
-  if(!atmo.blackout)for(const light of state.stationLights)addSource(light);
+  if(lightsOn>=.02)for(let i=0;i<state.streetLamps.length;i++){
+    const lamp=state.streetLamps[i];
+    consider(lamp.x,lamp.y,lamp.z,lamp.color,lamp.intensity*lamp.flicker,lamp.distance,0);
+  }
+  for(let i=0;i<state.uboxLights.length;i++){
+    const l=state.uboxLights[i];
+    consider(l.x,l.y,l.z,l.color,l.intensity,l.distance,.35);
+  }
+  if(lightsOn>=.02)for(let i=0;i<state.parkLights.length;i++){
+    const l=state.parkLights[i];
+    consider(l.x,l.y,l.z,l.color,l.intensity*(.9+.1*Math.sin(now*.0018+l.phase)),l.distance,0);
+  }
+  if(!atmo.blackout)for(let i=0;i<state.stationLights.length;i++){
+    const l=state.stationLights[i];
+    consider(l.x,l.y,l.z,l.color,l.intensity,l.distance,l.dayFactor||0);
+  }
   if(!atmo.blackout){
-    for(const head of state.trafficHeads){
+    for(let i=0;i<state.trafficHeads.length;i++){
+      const head=state.trafficHeads[i];
       const phase=source.trafficPhase(head.light),bulb=head.bulbs[phase];
-      if(bulb)addSource({x:bulb.x,y:bulb.y,z:bulb.z,color:bulb.color,
-        intensity:1.9,distance:7.5,dayFactor:.28});
+      if(bulb)consider(bulb.x,bulb.y,bulb.z,bulb.color,1.9,7.5,.28);
     }
   }
-  if(lightsOn>=.02)for(const window of state.buildingWindowSources)
-    addSource({...window,intensity:2.2,distance:10,dayFactor:0});
+  if(lightsOn>=.02)for(let i=0;i<state.buildingWindowSources.length;i++){
+    const w=state.buildingWindowSources[i];
+    consider(w.x,w.y,w.z,w.color,2.2,10,0);
+  }
   if(atmo.night>.08){
-    for(const vehicle of frame.vehicles){
+    const dayFactor=atmo.blackout?.7:0;
+    for(let i=0;i<frame.vehicles.length;i++){
+      const vehicle=frame.vehicles[i];
       if(vehicle.down||vehicle.out)continue;
       const x=Number(vehicle.x),z=Number(vehicle.z);
       if(!Number.isFinite(x)||!Number.isFinite(z))continue;
+      const dx=x-px,dz=z-pz;
+      if(dx*dx+dz*dz>484)continue;
       const width=Math.max(.1,Number(vehicle.wd)||1.7);
       const length=Math.max(.1,Number(vehicle.len)||3.8);
       const direction=vehicle.dir<0?-1:1;
@@ -3038,29 +3228,28 @@ function updateLocalLights(frame,atmo,now){
         :Number.isFinite(vehicle.trafficYaw)?vehicle.trafficYaw:(vehicle.ax||'x')==='x'?direction*Math.PI/2:direction<0?Math.PI:0;
       const board=vehicle.t==='moto'||vehicle.t==='bici';
       const front=board?.55:length/2+.35;
-      for(const side of board?[0]:[-1,1]){
-        const offset=side*width*.32;
-        addSource({
-          x:x+Math.cos(angle)*offset+Math.sin(angle)*front,
-          y:terrainHeightAt(x,z)+(board?1.49:.85),
-          z:z-Math.sin(angle)*offset+Math.cos(angle)*front,
-          color:'#fff0bd',intensity:2.6,distance:17,
-          dayFactor:atmo.blackout?.7:0
-        });
+      const groundY=terrainHeightAt(x,z)+(board?1.49:.85);
+      const cosA=Math.cos(angle),sinA=Math.sin(angle);
+      if(board){
+        consider(x+sinA*front,groundY,z+cosA*front,'#fff0bd',2.6,17,dayFactor);
+      }else{
+        const halfW=width*.32;
+        consider(x-cosA*halfW+sinA*front,groundY,z+sinA*halfW+cosA*front,'#fff0bd',2.6,17,dayFactor);
+        consider(x+cosA*halfW+sinA*front,groundY,z-sinA*halfW+cosA*front,'#fff0bd',2.6,17,dayFactor);
       }
     }
   }
-  sources.sort((a,b)=>a.distanceSquared-b.distanceSquared);
-  for(let i=0;i<state.localLights.length;i++){
-    const light=state.localLights[i],source=sources[i];
-    if(!source){
+  for(let i=0;i<topCount;i++){
+    const light=state.localLights[i];
+    if(i>=found){
       light.intensity=0;
       continue;
     }
-    light.position.set(source.x,source.y,source.z);
-    light.color.set(source.color);
-    light.distance=source.distance;
-    light.intensity=source.intensity*(source.dayFactor+(1-source.dayFactor)*lightsOn);
+    const s=topSlots[i];
+    light.position.set(s.x,s.y,s.z);
+    light.color.set(s.color);
+    light.distance=s.distance;
+    light.intensity=s.intensity*(s.dayFactor+(1-s.dayFactor)*lightsOn);
   }
 }
 let terrainCameraLift=0;
