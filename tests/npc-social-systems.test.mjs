@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const socialSource=readFileSync(new URL('../js/57-npc-social-systems.js',import.meta.url),'utf8');
 const transitSource=readFileSync(new URL('../js/58-npc-public-transit.js',import.meta.url),'utf8');
 const mainSource=readFileSync(new URL('../js/08-main.js',import.meta.url),'utf8');
-const renderSource=readFileSync(new URL('../js/07-render.js',import.meta.url),'utf8');
+const renderSource=readFileSync(new URL('../js/07d-world-simulation.js',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../js/07-render.js',import.meta.url),'utf8');
 
 function socialWorld({playerItems=[],npcList=[],minds={},items={}}={}){
   const S={d:2,t:720,m:20,inv:playerItems,npcSocial:null,npcMind:{agents:minds}};

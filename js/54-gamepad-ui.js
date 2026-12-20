@@ -14,6 +14,42 @@ function gamepadNextIndex(items,current,dx,dy){
   });
   return best;
 }
+function detectGamepadFamily(pad){
+  const id=String(pad&&pad.id||'');
+  if(/xbox|xinput|045e/i.test(id))return 'xbox';
+  if(/dualshock|dualsense|playstation|ps[345]|054c|sony|^wireless controller\b/i.test(id))return 'playstation';
+  return 'xbox';
+}
+function getGamepadLabels(pad){
+  if(detectGamepadFamily(pad)==='playstation'){
+    return {
+      family:'playstation',
+      confirm:'×',
+      cancel:'○',
+      secondary:'□',
+      backpack:'△',
+      l1:'L1',
+      r1:'R1',
+      l2:'L2',
+      r2:'R2',
+      options:'Options',
+      touchpad:'Panel táctil'
+    };
+  }
+  return {
+    family:'xbox',
+    confirm:'A',
+    cancel:'B',
+    secondary:'X',
+    backpack:'Y',
+    l1:'LB',
+    r1:'RB',
+    l2:'LT',
+    r2:'RT',
+    options:'Start',
+    touchpad:'Mapa'
+  };
+}
 const GAMEPAD_UI=(()=>{
   let selected=null,selectionKey='',nextMove=0,lastDirection='',lastView=null;
   const hints=$('padHints');
@@ -64,19 +100,39 @@ const GAMEPAD_UI=(()=>{
     const next=tabs[(active+dir+tabs.length)%tabs.length];
     next.click();selectionKey='';selected=null;sync();return true;
   }
-  function updateHints(){
+  function updateHints(pad){
     if(!hints)return;
     hints.hidden=false;
+    const b=getGamepadLabels(pad);
     const dMode=typeof getDriveMode==='function'?getDriveMode():'arcade';
     const inFight=typeof STREET_FIGHT_ENGINE!=='undefined'&&STREET_FIGHT_ENGINE.isActive();
-    const text=cur?cur._storeView?'✚ / stick Elegir  ·  A Abrir / comprar  ·  B Volver  ·  LB/RB Sección':cur.invModal?'✚ / stick Elegir  ·  A Abrir / usar  ·  B Volver  ·  LB/RB Categoría':cur.phone?'✚ / stick Elegir  ·  A Abrir  ·  B Atrás':!$('pie').hidden?'✚ / stick Elegir  ·  A Confirmar  ·  B Volver':'✚ / stick Elegir  ·  A Confirmar  ·  B Cerrar':inFight?'Stick Desplazar/Esquivar  ·  X Puño izq  ·  Y Puño der  ·  LB Guardia  ·  B Esquivar  ·  RB Empujar':riding?(dMode==='rotary'?'Stick Girar  ·  RT Acelerar  ·  LT Frenar  ·  Y Modo aéreo  ·  B Bajar':'Stick Mover  ·  LB Drift  ·  Y Modo aéreo  ·  B Bajar'):`Stick Mover  ·  RT Correr  ·  A ${tgt?.n?String(tgt.n).slice(0,34):'Acción'}  ·  X Mochila  ·  Start Teléfono`;
+    const ctxSel=typeof window!=='undefined'&&window.ISLA_CONTEXTUAL_INTERACTIONS?window.ISLA_CONTEXTUAL_INTERACTIONS.selected:null;
+    const primaryLabel=ctxSel&&ctxSel.primaryAvailable&&ctxSel.primary?.label
+      ?String(ctxSel.primary.label).slice(0,26)
+      :(tgt?.n?String(tgt.n).slice(0,26):'Acción');
+    const secondaryLabel=ctxSel&&ctxSel.secondaryAvailable&&(ctxSel.secondary?.buttonLabel||ctxSel.secondary?.label)
+      ?String(ctxSel.secondary.buttonLabel||ctxSel.secondary.label).slice(0,22)
+      :'';
+    const hasTouchpad=!!(pad&&pad.buttons&&pad.buttons.length>17);
+    const text=cur
+      ?(cur._storeView?`✚ / Stick Elegir  ·  ${b.confirm} Abrir/comprar  ·  ${b.cancel} Volver  ·  ${b.l1}/${b.r1} Sección`
+        :cur.invModal?`✚ / Stick Elegir  ·  ${b.confirm} Abrir/usar  ·  ${b.cancel} Volver  ·  ${b.l1}/${b.r1} Categoría`
+        :cur.phone?`✚ / Stick Elegir  ·  ${b.confirm} Abrir  ·  ${b.cancel} Atrás`
+        :!$('pie').hidden?`✚ / Stick Elegir  ·  ${b.confirm} Confirmar  ·  ${b.cancel} Volver`
+        :`✚ / Stick Elegir  ·  ${b.confirm} Confirmar  ·  ${b.cancel} Cerrar`)
+      :inFight?`Stick Mover  ·  ${b.secondary} Puño izq  ·  ${b.backpack} Puño der  ·  ${b.l2} Guardia  ·  ${b.cancel} Esquivar  ·  ${b.r1} Empujar`
+      :riding?(dMode==='rotary'
+        ?`Stick Girar  ·  ${b.r2} Acelerar  ·  ${b.l2} Frenar  ·  ${b.l1}/${b.r1} Marchas  ·  ${b.backpack} Modo  ·  ${b.cancel} Bajar`
+        :`Stick Mover  ·  ${b.r2} Acelerar  ·  ${b.l2} Frenar  ·  ${b.l1} Drift  ·  ${b.backpack} Modo  ·  ${b.cancel} Bajar`)
+      :`Stick Mover  ·  ${b.r2} Correr  ·  ${b.confirm} ${primaryLabel}${secondaryLabel?`  ·  ${b.secondary} ${secondaryLabel}`:''}  ·  ${b.backpack} Mochila  ·  ${b.options} Menú${hasTouchpad?`  ·  ${b.touchpad} Mapa`:''}`;
     if(hints.textContent!==text)hints.textContent=text;
   }
   function update(pad,edge){
-    updateHints();
+    updateHints(pad);
     if(!cur){if(selected)focus(null);lastView=null;return}
     if(lastView!==cur){selectionKey='';selected=null;lastView=cur}
     let items=sync();
+    if(edge(9)){back();return}
     if(edge(4)&&cycleTab(-1))return;
     if(edge(5)&&cycleTab(1))return;
     if(edge(1)){back();return}
@@ -94,5 +150,5 @@ const GAMEPAD_UI=(()=>{
     if(next>=0)focus(items[next]);
   }
   function disconnect(){if(hints)hints.hidden=true;if(selected)focus(null);lastView=null;lastDirection=''}
-  return{update,disconnect};
+  return{update,disconnect,detectGamepadFamily,getGamepadLabels};
 })();

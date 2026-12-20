@@ -40,6 +40,80 @@ var HUD_MINIMAP = (() => {
   let _currentSpan = WALK_SPAN;
   let _lastRenderMs = 0;
 
+  // Índice espacial ligero (celdas 2D) para evitar recorrer todas las entidades y edificios en cada frame
+  const SPATIAL_CELL = 36;
+  let _entityIndex = { sourceRef: null, count: -1, cells: new Map() };
+  let _landmarkIndex = { sourceRef: null, count: -1, cells: new Map() };
+
+  function cellKey(cx, cz) {
+    return `${cx},${cz}`;
+  }
+
+  function rebuildEntityIndex(entitiesObj) {
+    const cells = new Map();
+    const list = entitiesObj ? Object.values(entitiesObj) : [];
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i];
+      if (!e || !Number.isFinite(e.x) || !Number.isFinite(e.z)) continue;
+      const gx = Math.floor(e.x / SPATIAL_CELL);
+      const gz = Math.floor(e.z / SPATIAL_CELL);
+      const key = cellKey(gx, gz);
+      let bucket = cells.get(key);
+      if (!bucket) { bucket = []; cells.set(key, bucket); }
+      bucket.push(e);
+    }
+    _entityIndex = { sourceRef: entitiesObj, count: list.length, cells };
+    return _entityIndex;
+  }
+
+  function rebuildLandmarkIndex(buildingsArr) {
+    const cells = new Map();
+    const list = Array.isArray(buildingsArr) ? buildingsArr : [];
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i];
+      if (!b || !b.int || !b.int.id || !Number.isFinite(b.x) || !Number.isFinite(b.z)) continue;
+      const col = landmarkColorForId(b.int.id);
+      if (!col) continue;
+      const gx = Math.floor(b.x / SPATIAL_CELL);
+      const gz = Math.floor(b.z / SPATIAL_CELL);
+      const key = cellKey(gx, gz);
+      let bucket = cells.get(key);
+      if (!bucket) { bucket = []; cells.set(key, bucket); }
+      bucket.push({ x: b.x, z: b.z, col, id: b.int.id });
+    }
+    _landmarkIndex = { sourceRef: buildingsArr, count: list.length, cells };
+    return _landmarkIndex;
+  }
+
+  function queryCells(cells, minX, minZ, maxX, maxZ, visitor) {
+    const x0 = Math.floor(minX / SPATIAL_CELL);
+    const x1 = Math.floor(maxX / SPATIAL_CELL);
+    const z0 = Math.floor(minZ / SPATIAL_CELL);
+    const z1 = Math.floor(maxZ / SPATIAL_CELL);
+    for (let gx = x0; gx <= x1; gx++) {
+      for (let gz = z0; gz <= z1; gz++) {
+        const bucket = cells.get(cellKey(gx, gz));
+        if (!bucket) continue;
+        for (let i = 0; i < bucket.length; i++) visitor(bucket[i]);
+      }
+    }
+  }
+
+  function queryNearbyEntities(cx, cz, radius, entitiesObj) {
+    const src = entitiesObj || (typeof WSD !== 'undefined' ? WSD.entities : null);
+    if (!src) return [];
+    const keysLen = Object.keys(src).length;
+    if (_entityIndex.sourceRef !== src || _entityIndex.count !== keysLen) {
+      rebuildEntityIndex(src);
+    }
+    const out = [];
+    const r = Math.max(1, Number(radius) || 50);
+    queryCells(_entityIndex.cells, cx - r, cz - r, cx + r, cz + r, e => {
+      if (e.x >= cx - r && e.x <= cx + r && e.z >= cz - r && e.z <= cz + r) out.push(e);
+    });
+    return out;
+  }
+
   function clampVal(v, a, b) {
     return Math.max(a, Math.min(b, v));
   }
@@ -230,17 +304,22 @@ var HUD_MINIMAP = (() => {
           g.fillRect(mx(rd.x0), mz(rd.z0), rw, rh);
         }
       }
-      // Edificios
+      // Edificios (consulta espacial por celdas en vez de recorrer todo el mundo)
       if (WSD.entities) {
-        for (const e of Object.values(WSD.entities)) {
-          if (e.x < cx - half - 10 || e.x > cx + half + 10 || e.z < cz - half - 10 || e.z > cz + half + 10) continue;
+        const eCount = Object.keys(WSD.entities).length;
+        if (_entityIndex.sourceRef !== WSD.entities || _entityIndex.count !== eCount) {
+          rebuildEntityIndex(WSD.entities);
+        }
+        const padSpan = half + 10;
+        queryCells(_entityIndex.cells, cx - padSpan, cz - padSpan, cx + padSpan, cz + padSpan, e => {
+          if (e.x < cx - padSpan || e.x > cx + padSpan || e.z < cz - padSpan || e.z > cz + padSpan) return;
           const bw = Math.max(3, mx(e.bounds.x1) - mx(e.bounds.x0));
           const bd = Math.max(3, mz(e.bounds.z1) - mz(e.bounds.z0));
           g.fillStyle = e.category === 'institucional' ? '#60a5fa' :
                         e.category === 'industrial' ? '#f59e0b' :
                         e.category === 'residencial' ? '#34d399' : '#94a3b8';
           g.fillRect(mx(e.x) - bw / 2, mz(e.z) - bd / 2, bw, bd);
-        }
+        });
       }
     } else if (typeof B !== 'undefined' && Array.isArray(B)) {
       // Fallback si WSD aún no pobló entidades
@@ -251,52 +330,56 @@ var HUD_MINIMAP = (() => {
       }
     }
 
-    // 3. Marcadores de lugares importantes
+    // 3. Marcadores de lugares importantes (índice espacial)
     if (typeof B !== 'undefined' && Array.isArray(B)) {
-      for (const b of B) {
-        if (!b || !b.int || !b.int.id) continue;
-        const col = landmarkColorForId(b.int.id);
-        if (!col) continue;
-        if (b.x < cx - half || b.x > cx + half || b.z < cz - half || b.z > cz + half) continue;
-        const px = mx(b.x), py = mz(b.z);
-        g.fillStyle = col;
+      if (_landmarkIndex.sourceRef !== B || _landmarkIndex.count !== B.length) {
+        rebuildLandmarkIndex(B);
+      }
+      queryCells(_landmarkIndex.cells, cx - half, cz - half, cx + half, cz + half, lm => {
+        if (lm.x < cx - half || lm.x > cx + half || lm.z < cz - half || lm.z > cz + half) return;
+        const px = mx(lm.x), py = mz(lm.z);
+        g.fillStyle = lm.col;
         g.strokeStyle = '#0f172a';
         g.lineWidth = 1.4;
         g.beginPath();
         g.arc(px, py, 2.8, 0, Math.PI * 2);
         g.fill();
         g.stroke();
-      }
+      });
     }
 
-    // 4. Ruta GPS activa desde NAV_HUD
-    if (typeof NAV_HUD !== 'undefined' && typeof NAV_HUD.resolveGpsTarget === 'function') {
-      const target = NAV_HUD.resolveGpsTarget({ noAutoClear: true });
+    // 4. Ruta GPS activa compartida desde NAV_HUD (evita recalcular ruta por separado)
+    if (typeof NAV_HUD !== 'undefined' && (typeof NAV_HUD.getSharedGpsState === 'function' || typeof NAV_HUD.resolveGpsTarget === 'function')) {
+      const target = typeof NAV_HUD.getSharedGpsState === 'function'
+        ? NAV_HUD.getSharedGpsState({ noAutoClear: true, now })
+        : NAV_HUD.resolveGpsTarget({ noAutoClear: true });
       if (target && Number.isFinite(target.x) && Number.isFinite(target.z)) {
         const style = typeof NAV_HUD.styleForKind === 'function'
           ? NAV_HUD.styleForKind(target.kind)
           : { color: '#38bdf8' };
-        const routeCol = style.color || '#38bdf8';
+        const routeCol = target.color || style.color || '#38bdf8';
 
-        // Trazar ruta de waypoints si existe
-        if (typeof NAV_HUD.computeRoute === 'function') {
+        // Reutiliza waypoints ya calculados por NAV_HUD; solo cae a computeRoute si no vinieron adjuntos
+        let waypoints = Array.isArray(target.waypoints) && target.waypoints.length >= 2 ? target.waypoints : null;
+        if (!waypoints && typeof NAV_HUD.computeRoute === 'function') {
           const route = NAV_HUD.computeRoute(pl, target);
-          if (route && Array.isArray(route.waypoints) && route.waypoints.length >= 2) {
-            g.save();
-            g.strokeStyle = routeCol;
-            g.lineWidth = 2.6;
-            g.lineCap = 'round';
-            g.lineJoin = 'round';
-            g.beginPath();
-            for (let i = 0; i < route.waypoints.length; i++) {
-              const wp = route.waypoints[i];
-              const wx = mx(wp.x), wy = mz(wp.z);
-              if (i === 0) g.moveTo(wx, wy);
-              else g.lineTo(wx, wy);
-            }
-            g.stroke();
-            g.restore();
+          if (route && Array.isArray(route.waypoints) && route.waypoints.length >= 2) waypoints = route.waypoints;
+        }
+        if (waypoints) {
+          g.save();
+          g.strokeStyle = routeCol;
+          g.lineWidth = 2.6;
+          g.lineCap = 'round';
+          g.lineJoin = 'round';
+          g.beginPath();
+          for (let i = 0; i < waypoints.length; i++) {
+            const wp = waypoints[i];
+            const wx = mx(wp.x), wy = mz(wp.z);
+            if (i === 0) g.moveTo(wx, wy);
+            else g.lineTo(wx, wy);
           }
+          g.stroke();
+          g.restore();
         }
 
         // Pin de destino (o flecha en el borde si queda fuera del radio)
@@ -433,6 +516,7 @@ var HUD_MINIMAP = (() => {
     resolvePlayerHeading,
     normalizeRemotes,
     getRoadList,
+    queryNearbyEntities,
     setEnabled,
     isEnabled,
     expand,

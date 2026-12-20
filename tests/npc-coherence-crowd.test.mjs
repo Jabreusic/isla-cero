@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createContext, runInContext } from 'node:vm';
 import test from 'node:test';
 
-const renderSrc=readFileSync(new URL('../js/07-render.js',import.meta.url),'utf8');
+const renderSrc=readFileSync(new URL('../js/07d-world-simulation.js',import.meta.url),'utf8')+'\n'+readFileSync(new URL('../js/07-render.js',import.meta.url),'utf8');
 const activitySrc=readFileSync(new URL('../js/44-world-activity.js',import.meta.url),'utf8');
 
 function createNpcDecisionHarness(){

@@ -16,10 +16,10 @@ function extractBlock(source, startMarker, endMarker) {
 }
 
 function createDrivingHarness() {
-  const renderSrc = fs.readFileSync(path.join(root, 'js/07-render.js'), 'utf8');
+  const vehicleSrc = fs.readFileSync(path.join(root, 'js/07b-vehicle-physics.js'), 'utf8');
   const mainSrc = fs.readFileSync(path.join(root, 'js/08-main.js'), 'utf8');
 
-  const drivingCode = extractBlock(renderSrc, 'function wrapAng(', 'function rider(');
+  const drivingCode = vehicleSrc.slice(vehicleSrc.indexOf('function wrapAng('));
   const aerialCode = extractBlock(mainSrc, 'const AERIAL_CAM=', 'function draw(){');
 
   const drawCalls = [];

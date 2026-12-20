@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
 test('an NPC replies immediately and discards stale ambient speech',()=>{
-  const source=readFileSync(new URL('../js/07-render.js',import.meta.url),'utf8');
+  const source=readFileSync(new URL('../js/07d-world-simulation.js',import.meta.url),'utf8');
   const speech=source.slice(source.indexOf('function showNextNpcSpeech('),source.indexOf('function variedShout('));
   const ctx=vm.createContext({tm:10,pl:{},console});
   vm.runInContext(speech,ctx);
@@ -32,7 +32,7 @@ test('notifications retain consecutive distinct results without replacing the cu
 });
 
 test('ambient NPC chatter is blocked while the player is talking to that NPC',()=>{
-  const source=readFileSync(new URL('../js/07-render.js',import.meta.url),'utf8');
+  const source=readFileSync(new URL('../js/07d-world-simulation.js',import.meta.url),'utf8');
   const speech=source.slice(source.indexOf('function showNextNpcSpeech('),source.indexOf('function variedShout('));
   const npc={n:'Doña Rosa',L:{},sh:'¡Buen día! ¿Qué tal?',sht:14,_speechQueue:[{text:'Voy a buscar agua',duration:2,expiresAt:30,priority:false}]};
   const ctx=vm.createContext({tm:10,pl:{},cur:{n:'Doña Rosa',actor:npc,deepConversation:true},console});

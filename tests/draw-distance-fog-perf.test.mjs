@@ -6,7 +6,7 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const renderSrc = fs.readFileSync(path.join(root, 'js/07-render.js'), 'utf8');
+const renderSrc = fs.readFileSync(path.join(root, 'js/07c-gfx-config.js'), 'utf8') + '\n' + fs.readFileSync(path.join(root, 'js/07-render.js'), 'utf8');
 const mainSrc = fs.readFileSync(path.join(root, 'js/08-main.js'), 'utf8');
 const runtimeSrc = fs.readFileSync(path.join(root, 'js/37-model-editor-runtime.js'), 'utf8');
 

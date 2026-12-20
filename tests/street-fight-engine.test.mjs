@@ -243,7 +243,7 @@ test('6. Modalidades deportivas y carrera completa en el Gimnasio de Boxeo', () 
 });
 
 test('7. Animaciones 2D/3D y cableado en index.html', () => {
-  const renderSrc = fs.readFileSync(path.join(ROOT, 'js', '07-render.js'), 'utf8');
+  const renderSrc = fs.readFileSync(path.join(ROOT, 'js', '07e-cardboard-sprites.js'), 'utf8');
   const protagSrc = fs.readFileSync(path.join(ROOT, 'js', '61-pilot-protagonist.mjs'), 'utf8');
   const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 

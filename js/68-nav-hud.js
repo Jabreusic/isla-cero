@@ -18,6 +18,17 @@ var NAV_HUD = (() => {
   };
 
   const _arrivalNotified = { routeId: '', at: 0 };
+  const SHARED_GPS_TTL_MS = 110;
+  let _sharedGpsCache = {
+    valid: false,
+    at: 0,
+    x: NaN,
+    z: NaN,
+    spaceKey: '',
+    routeSig: '',
+    target: null,
+    computations: 0
+  };
   let _routeState = {
     key: '',
     mode: 'pedestrian',
@@ -30,9 +41,15 @@ var NAV_HUD = (() => {
     targetZ: 0
   };
 
+  function invalidateSharedGps() {
+    _sharedGpsCache.valid = false;
+    _sharedGpsCache.target = null;
+  }
+
   function resetSession() {
     _arrivalNotified.routeId = '';
     _arrivalNotified.at = 0;
+    invalidateSharedGps();
     _routeState = {
       key: '',
       mode: 'pedestrian',
@@ -398,12 +415,14 @@ var NAV_HUD = (() => {
     state.phone.route = norm.placeId || norm.id;
     state.phone.routeSource = 'personal';
     _routeState.computedAt = 0;
+    invalidateSharedGps();
     if (!opts.silent && typeof save === 'function') save();
     return true;
   }
 
   // API unificada que cubre tanto NAV_HUD.setGpsTarget(...) como NAV_HUD.setGpsRoute(...)
   function setGpsTarget(spec, opts = {}) {
+    invalidateSharedGps();
     const state = opts.S || (typeof S !== 'undefined' ? S : null);
     if (!state) return false;
     if (!state.phone) state.phone = {};
@@ -428,6 +447,7 @@ var NAV_HUD = (() => {
       radius: norm.radius
     };
     _routeState.computedAt = 0;
+    invalidateSharedGps();
     if (!opts.silent && typeof save === 'function') save();
     return true;
   }
@@ -455,6 +475,7 @@ var NAV_HUD = (() => {
   }
 
   function clearGpsRoute(opts = {}) {
+    invalidateSharedGps();
     const state = opts.S || (typeof S !== 'undefined' ? S : null);
     if (!state || !state.phone) return false;
     let cleared = false;
@@ -1276,6 +1297,39 @@ var NAV_HUD = (() => {
     }
   }
 
+  function getSharedGpsState(opts = {}) {
+    const state = opts.S || (typeof S !== 'undefined' ? S : null);
+    const player = opts.pl || (typeof pl !== 'undefined' ? pl : null);
+    if (!state) return null;
+    const now = typeof opts.now === 'number' ? opts.now : (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
+    const px = player && Number.isFinite(player.x) ? player.x : 0;
+    const pz = player && Number.isFinite(player.z) ? player.z : 0;
+    const curFloorId = (opts.upFloor !== undefined ? opts.upFloor : (typeof upFloor !== 'undefined' ? upFloor : null))?.id || '';
+    const curBldId = (opts.inBld !== undefined ? opts.inBld : (typeof inBld !== 'undefined' ? inBld : null))?.int?.id || '';
+    const mode = currentTravelMode();
+    const pr = state.phone && state.phone.personalRoute;
+    const routeSig = `${pr ? `${pr.id || ''}:${Math.round(pr.x || 0)},${Math.round(pr.z || 0)}` : ''}|${state.phone?.route || ''}|${state.task?.t || ''}|${state.ch || 0}`;
+    const spaceKey = `${curFloorId}|${curBldId}|${mode}`;
+    const allowReuse = !opts.force && _sharedGpsCache.valid &&
+      (now - _sharedGpsCache.at) < SHARED_GPS_TTL_MS &&
+      Math.hypot(px - _sharedGpsCache.x, pz - _sharedGpsCache.z) < 0.45 &&
+      _sharedGpsCache.spaceKey === spaceKey &&
+      _sharedGpsCache.routeSig === routeSig &&
+      (opts.noAutoClear || !_sharedGpsCache.target || (_sharedGpsCache.target.dist ?? 999) > 6.5);
+    if (allowReuse) return _sharedGpsCache.target;
+
+    const target = resolveGpsTarget(opts);
+    _sharedGpsCache.valid = true;
+    _sharedGpsCache.at = now;
+    _sharedGpsCache.x = px;
+    _sharedGpsCache.z = pz;
+    _sharedGpsCache.spaceKey = spaceKey;
+    _sharedGpsCache.routeSig = routeSig;
+    _sharedGpsCache.target = target;
+    _sharedGpsCache.computations++;
+    return target;
+  }
+
   return {
     MARKER_STYLES,
     styleForKind,
@@ -1284,6 +1338,9 @@ var NAV_HUD = (() => {
     currentTravelMode,
     travelModeLabel,
     resetSession,
+    invalidateSharedGps,
+    getSharedGpsState,
+    getSharedGpsStats() { return { computations: _sharedGpsCache.computations, valid: _sharedGpsCache.valid }; },
     computeRoute,
     resolveSpatialGuidance,
     setGpsTarget,

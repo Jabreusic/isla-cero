@@ -51,7 +51,7 @@ test('un policía desconfiado rechaza sobornos mientras otro los acepta',()=>{
   assert.equal(cleared,1);
 });
 test('la patrulla pierde contacto tras paredes, en interiores y a distancia en callejones',()=>{
-  const src=readFileSync(new URL('../js/07-render.js',import.meta.url),'utf8');
+  const src=readFileSync(new URL('../js/07d-world-simulation.js',import.meta.url),'utf8');
   const sees=new Function('pl','inBld','buildingOccludesSegment',
     src.slice(src.indexOf('function patrolSees('),src.indexOf('function copTick('))+';return patrolSees');
   const cop={x:0,z:0,fm:'f',trackingUntil:0};

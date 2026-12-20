@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createContext, runInContext } from 'node:vm';
 import test from 'node:test';
 
-const renderSource = readFileSync(new URL('../js/07-render.js', import.meta.url), 'utf8');
+const renderSource = readFileSync(new URL('../js/07c-gfx-config.js', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../js/07-render.js', import.meta.url), 'utf8');
 
 function extractFn(source, name) {
   const start = source.indexOf(`function ${name}(`);

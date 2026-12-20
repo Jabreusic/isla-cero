@@ -599,6 +599,8 @@
     startCapture,
     stopCapture,
     exportCapture,
+    togglePanel,
+    isPanelVisible() { return !!(panel && panel.style.display !== 'none'); },
     get recording() { return recording; },
     get scenario() { return scenario; }
   };

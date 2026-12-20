@@ -16,8 +16,9 @@ function styleKey(material, mesh) {
   return [
     material.type, material.side, material.specular && colorKey(material.specular),
     material.shininess, material.flatShading, material.wireframe, material.toneMapped,
-    material.fog, material.depthTest, material.depthWrite, mesh.renderOrder,
-    mesh.layers.mask, mesh.castShadow, mesh.receiveShadow
+    material.fog, material.depthTest, material.depthWrite,
+    material.userData && material.userData.buildingSurface || '',
+    mesh.renderOrder, mesh.layers.mask, mesh.castShadow, mesh.receiveShadow
   ].join('|');
 }
 
@@ -28,13 +29,14 @@ function materialCompatible(material) {
 }
 
 function makeMergedMaterial(source) {
+  const bldSurface = source.userData && source.userData.buildingSurface || '';
   const key = [
     source.type, source.side, source.specular && colorKey(source.specular),
     source.shininess, source.flatShading, source.wireframe, source.toneMapped,
-    source.fog, source.depthTest, source.depthWrite
+    source.fog, source.depthTest, source.depthWrite, bldSurface
   ].join('|');
   if (!compiledMaterials.has(key)) {
-    compiledMaterials.set(key, new THREE.MeshPhongMaterial({
+    const merged = new THREE.MeshPhongMaterial({
       color: 0xffffff,
       vertexColors: true,
       specular: source.specular,
@@ -46,7 +48,14 @@ function makeMergedMaterial(source) {
       fog: source.fog,
       depthTest: source.depthTest,
       depthWrite: source.depthWrite
-    }));
+    });
+    if (bldSurface && typeof source.userData.applyBuildingShader === 'function') {
+      merged.userData.buildingSurface = bldSurface;
+      merged.userData.applyBuildingShader = source.userData.applyBuildingShader;
+      merged.onBeforeCompile = source.userData.applyBuildingShader;
+      merged.customProgramCacheKey = () => `isla-building-3d-${bldSurface}-v1`;
+    }
+    compiledMaterials.set(key, merged);
   }
   return compiledMaterials.get(key);
 }

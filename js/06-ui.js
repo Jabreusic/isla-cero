@@ -747,9 +747,9 @@ function phoneCheatMenu(){
       ...['car','moto','truck','bus'].map((type,index)=>[['Carro','Motocicleta','Camión','Autobús'][index],()=>cheatSpawnVehicle(type)]),
       ['Volver a trucos',()=>{phoneCheatMenu();return ''}]
     ]},'El vehículo aparece estacionado cerca y sin seguro.');return ''},'pri'],
-    [`🎥 Controles de cámara: ${cheatDebugUi().cameraControls?'ON':'OFF'}`,()=>cheatToggleDebugUi('cameraControls')],
+    [`🎥 Controles de cámara (Ajustes): ${cheatDebugUi().cameraControls?'ON':'OFF'}`,()=>cheatToggleDebugUi('cameraControls')],
     [`🕹️ Stick derecho: ${cheatDebugUi().lookStick?'ON':'OFF'}`,()=>cheatToggleDebugUi('lookStick')],
-    [`🧪 Opciones de personaje: ${cheatDebugUi().protagonistLab?'ON':'OFF'}`,()=>cheatToggleDebugUi('protagonistLab')],
+    [`🧪 Laboratorio de personaje (?dev=1): ${cheatDebugUi().protagonistLab?'ON':'OFF'}`,()=>cheatToggleDebugUi('protagonistLab')],
     ['💵 Recibir PC$10,000',()=>{markCheatedSession();S.m=(Number(S.m)||0)+100;save();return 'Recibiste PC$10,000 en efectivo.'}],
     ['❤️ Restaurar salud',()=>{markCheatedSession();S.hp=100;save();return 'Salud restaurada al 100%.'}],
     ['✨ Rellenar necesidades',()=>{markCheatedSession();S.h=100;S.thirst=100;S.e=100;S.y=100;save();return 'Hambre, sed, energía e higiene al máximo.'}],
@@ -1273,6 +1273,52 @@ function appInternet(sec){if(S.phone.bat<=0){phoneDeadScreen();return}
   const nav=`<div class="web-chrome"><span>🔒</span><strong>cero.net/${tab==='home'?'inicio':tab}</strong><small>${Math.round(S.phone.data||0)} MB</small></div><div class="web-tabs">${links.map(([id,label])=>`<button type="button" class="${tab===id?'on':''}" onclick="phoneNavigate('${id}')">${label}</button>`).join('')}</div>`;
   show({n:'Internet',phone:1,o:()=>[]},titles[tab],nav+content)
 }
+function cameraSettingsDlg(fromStart,returnToSettings){
+  const pilot=window.ISLA_PILOT_3D;
+  const cam=pilot&&typeof pilot.getCameraSettings==='function'
+    ?pilot.getCameraSettings()
+    :{mode:'orbit',presetLabel:'Media',smartLock:true,lookStick:!!cheatDebugUi().lookStick,cameraControls:!!cheatDebugUi().cameraControls};
+  const modeLb={orbit:'Libre GTA',classic:'Clásica',top:'Cenital'};
+  const html=`<div class="card"><h4><span>🎥 Cámara 3D</span><span>${esc(modeLb[cam.mode]||cam.mode)}</span></h4><div class="kv">`
+    +`<div class="kvi"><small>Modo de cámara</small><strong>${esc(modeLb[cam.mode]||cam.mode)}</strong></div>`
+    +`<div class="kvi"><small>Distancia</small><strong>${esc(cam.presetLabel||'Media')}</strong></div>`
+    +`<div class="kvi"><small>Bloqueo contra paredes</small><strong>${cam.smartLock?'Activo':'Desactivado'}</strong></div>`
+    +`<div class="kvi"><small>Stick táctil derecho</small><strong>${cam.lookStick?'Visible':'Oculto'}</strong></div>`
+    +`<div class="kvi"><small>Barra rápida en pantalla</small><strong>${cam.cameraControls?'Visible':'Oculta'}</strong></div></div></div>`;
+  show({n:'🎥 Cámara 3D',phone:fromStart?0:1,o:()=>[
+    [`🧭 Modo: ${modeLb[cam.mode]||cam.mode} (Cambiar)`,()=>{
+      if(!pilot){toast('La vista 3D todavía se está cargando.');return ''}
+      if(cam.mode==='orbit')pilot.setTopCamera?.(true);
+      else if(cam.mode==='top'){pilot.setTopCamera?.(false);pilot.setOrbitCamera?.(false)}
+      else{pilot.setTopCamera?.(false);pilot.setOrbitCamera?.(true)}
+      cameraSettingsDlg(fromStart,returnToSettings);return '';
+    }],
+    [`📏 Distancia de cámara: ${cam.presetLabel||'Media'} (Cambiar)`,()=>{
+      if(pilot?.cycleCameraPreset)pilot.cycleCameraPreset();
+      cameraSettingsDlg(fromStart,returnToSettings);return '';
+    }],
+    [`🔒 Bloqueo inteligente contra paredes: ${cam.smartLock?'ON':'OFF'}`,()=>{
+      if(pilot?.setSmartLock)pilot.setSmartLock(!cam.smartLock);
+      cameraSettingsDlg(fromStart,returnToSettings);return '';
+    }],
+    ['🎯 Centrar cámara detrás del personaje',()=>{
+      if(pilot?.recenterCamera)pilot.recenterCamera();
+      toast('🎯 Cámara centrada.');
+      cameraSettingsDlg(fromStart,returnToSettings);return '';
+    }],
+    [`🕹️ Stick táctil de cámara: ${cam.lookStick?'Visible':'Oculto'}`,()=>{
+      const next=!cam.lookStick;
+      if(pilot?.setDebugUi)pilot.setDebugUi('lookStick',next);
+      cameraSettingsDlg(fromStart,returnToSettings);return '';
+    }],
+    [`🎛️ Barra rápida de cámara en HUD: ${cam.cameraControls?'Visible':'Oculta'}`,()=>{
+      const next=!cam.cameraControls;
+      if(pilot?.setDebugUi)pilot.setDebugUi('cameraControls',next);
+      cameraSettingsDlg(fromStart,returnToSettings);return '';
+    }],
+    ['← Volver a Gráficos y Ajustes',()=>{gfxDlg(fromStart,returnToSettings);return ''}]
+  ]},'Configura el comportamiento de la cámara 3D sin llenar el HUD de botones experimentales.',html);
+}
 function gfxDlg(fromStart,returnToSettings){
   const g=typeof getGfxCfg==='function'?getGfxCfg():{quality:'media',display:'auto',fpsCap:0,lowFx:false,crowd:'normal',characterRenderer:'canvas'};
   const perf=typeof getPerfProfile==='function'?getPerfProfile(g):{fpsCap:0,lowFx:!!g.lowFx,crowd:g.crowd||'normal',ultraLow:g.quality==='ultrabaja'};
@@ -1364,6 +1410,18 @@ function gfxDlg(fromStart,returnToSettings){
     [isFs?'🗗 Salir de Pantalla Completa':'⛶ Activar Pantalla Completa',()=>{if(isFs){if(typeof exitGameFullscreen==='function')exitGameFullscreen();else try{document.exitFullscreen()}catch(e){}}else{if(typeof requestGameFullscreen==='function')requestGameFullscreen();else try{if(document.documentElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen({navigationUI:'hide'})}catch(e){}}setTimeout(()=>{if(typeof rs==='function')rs();gfxDlg(fromStart,returnToSettings)},240);return ''}],
     [`📱 Pantalla Completa Auto (Móvil): ${autoFs?'Activa':'Desactivada'}`,()=>{g.autoFullscreen=!autoFs;if(typeof _userExitedFullscreen!=='undefined')_userExitedFullscreen=!g.autoFullscreen;saveG(g);if(g.autoFullscreen&&typeof requestGameFullscreen==='function')requestGameFullscreen();toast(g.autoFullscreen?'📱 Pantalla completa automática activada en móvil (oculta barras del sistema)':'📱 Pantalla completa automática desactivada');gfxDlg(fromStart,returnToSettings);return ''}],
     [`👁️ HUD en Pantalla: ${(typeof PHYS!=='undefined'&&PHYS.hudState.mode==='always')?'Siempre Visible':'Inteligente (estilo RDR2)'}`,()=>{if(typeof PHYS!=='undefined'){const nm=PHYS.setHudMode(PHYS.hudState.mode==='always'?'smart':'always');toast(nm==='smart'?'👁️ HUD Inteligente (RDR2) activado · Pulsa Alt o I para consultar':'👁️ HUD Siempre Visible activado')}gfxDlg(fromStart,returnToSettings);return ''}],
+    ['🎥 Cámara 3D (Modo, distancia, bloqueo y stick)',()=>{cameraSettingsDlg(fromStart,returnToSettings);return ''}],
+    [`📊 Monitor de rendimiento: ${window.ISLA_PERFORMANCE&&window.ISLA_PERFORMANCE.isPanelVisible?.()?'Visible':window.ISLA_PERFORMANCE?'Disponible':'Inactivo (activación voluntaria)'}`,()=>{
+      if(window.ISLA_PERFORMANCE&&typeof window.ISLA_PERFORMANCE.togglePanel==='function'){
+        window.ISLA_PERFORMANCE.togglePanel();
+        gfxDlg(fromStart,returnToSettings);
+      }else{
+        const url=new URL(location.href);
+        url.searchParams.set('perf','1');
+        location.href=url.toString();
+      }
+      return '';
+    }],
     ['🔊 Activar y Probar Sonido (Audio 3D)',()=>{S.phone.sound=1;if(typeof AUDIO!=='undefined'){AUDIO.unlock();AUDIO.setVolume('master',Math.max(0.75,AUDIO.cfg().master||0.8));AUDIO.play('mission_done');AUDIO.playNpcVoice('Doña Rosa','greet')}toast('🔊 Sonido activado y probado.');gfxDlg(fromStart,returnToSettings);return ''}],
     ['← Volver a Ajustes',()=>{if(fromStart){if(returnToSettings)startSettings();else startScreen()}else appAjustes();return ''}]
   ]},'Configura calidad gráfica, modo celular viejo/lento, límite de FPS, efectos, densidad de NPCs y pantalla.',html)}
@@ -1450,6 +1508,7 @@ function appAjustes(allowDead){
   show({n:isDead?'⚙️ Ajustes del Juego':'⚙️ Configuración · CERO-TEL',phone:1,o:()=>[
     ...(typeof AUDIO!=='undefined'?[['🎚️ Mezclador de Audio, Ambiente y Radio',()=>{AUDIO.openAudioCfgDlg();return ''}]]:[]),
     ['🖥️ Gráficos, Rendimiento y Modo Celular Viejo',()=>{gfxDlg(false);return ''}],
+    ['🎥 Cámara 3D',()=>{cameraSettingsDlg(false);return ''}],
     [S.phone.sound?'🔇 Silenciar notificaciones':'🔊 Activar notificaciones',()=>{S.phone.sound=S.phone.sound?0:1;appAjustes(allowDead);return ''}],
     [isLight?'🌙 Tema del juego: oscuro':'☀️ Tema del juego: claro',()=>{setTheme(isLight?'dark':'light');appAjustes(allowDead);return ''}],
     ...(!isDead?[['📡 Comprar Paquete de Datos',()=>{dataPackDlg('CERO-TEL',true);return ''}]]:[]),
@@ -2321,43 +2380,98 @@ $('tabs').hidden=true}
 
 // ---------- Controles ----------
 let jv={x:0,y:0},jid=null,run=false;const K={},js=$('js'),kn=$('kn');
-let gpMove={x:0,y:0},gpDrive={steer:0,gas:0,brake:0},gpButtons=[];
+let gpMove={x:0,y:0},gpDrive={steer:0,gas:0,brake:0},gpButtons=[],gpGuardHeld=false;
+function releaseGamepadGuard(){
+  if(!gpGuardHeld)return;
+  gpGuardHeld=false;
+  if(typeof COMBAT!=='undefined'&&typeof COMBAT.block==='function')COMBAT.block(false);
+}
+function triggerGamepadInteraction(slot){
+  const rt=typeof window!=='undefined'?window.ISLA_CONTEXTUAL_RUNTIME:null;
+  const reg=typeof window!=='undefined'?window.ISLA_CONTEXTUAL_INTERACTIONS:null;
+  const selected=rt?rt.getSelected():(reg?reg.selected:null);
+  if(slot==='primary'){
+    if(selected&&selected.primaryAvailable){
+      if(rt&&typeof rt.execute==='function')rt.execute('primary');
+      else if(reg&&typeof reg.execute==='function')reg.execute('primary');
+      return true;
+    }
+    if(typeof act==='function')act();
+    return true;
+  }
+  if(slot==='secondary'){
+    if(selected&&selected.secondaryAvailable){
+      if(rt&&typeof rt.execute==='function')rt.execute('secondary');
+      else if(reg&&typeof reg.execute==='function')reg.execute('secondary');
+      return true;
+    }
+    return false;
+  }
+  return false;
+}
 function pollGamepad(){
   const pads=typeof navigator!=='undefined'&&navigator.getGamepads?navigator.getGamepads():[],pad=Array.from(pads||[]).find(p=>p&&p.mapping==='standard');
   const pilot3d=window.ISLA_PILOT_3D;
-  if(!pad){gpMove={x:0,y:0};gpDrive={steer:0,gas:0,brake:0};gpButtons=[];if(pilot3d){pilot3d.gamepadConnected=false;pilot3d.gamepadLook.x=0;pilot3d.gamepadLook.y=0}document.body.classList.remove('gamepad-mode');if(typeof GAMEPAD_UI!=='undefined')GAMEPAD_UI.disconnect();return}
+  if(!pad){
+    releaseGamepadGuard();
+    gpMove={x:0,y:0};gpDrive={steer:0,gas:0,brake:0};gpButtons=[];
+    if(pilot3d){pilot3d.gamepadConnected=false;pilot3d.gamepadLook.x=0;pilot3d.gamepadLook.y=0}
+    document.body.classList.remove('gamepad-mode');
+    if(typeof GAMEPAD_UI!=='undefined')GAMEPAD_UI.disconnect();
+    return;
+  }
   document.body.classList.add('gamepad-mode');
   const axis=v=>Math.abs(v||0)>.18?Math.sign(v)*(Math.abs(v)-.18)/.82:0;
   gpMove={x:axis(pad.axes[0]),y:axis(pad.axes[1])};
   if(pilot3d){pilot3d.gamepadConnected=true;pilot3d.gamepadLook.x=cur?0:axis(pad.axes[2]);pilot3d.gamepadLook.y=cur?0:axis(pad.axes[3])}
   const pressed=i=>!!(pad.buttons[i]&&pad.buttons[i].pressed),edge=i=>pressed(i)&&!gpButtons[i];
-  gpDrive={steer:gpMove.x,gas:pad.buttons[7]?.value||0,brake:pad.buttons[6]?.value||0};
+  const triggerVal=i=>Number(pad.buttons[i]?.value||0);
+  gpDrive={steer:gpMove.x,gas:triggerVal(7),brake:triggerVal(6)};
+  const inFight=typeof STREET_FIGHT_ENGINE!=='undefined'&&STREET_FIGHT_ENGINE.isActive()&&!riding;
   if(cur){
+    releaseGamepadGuard();
     if(typeof GAMEPAD_UI!=='undefined')GAMEPAD_UI.update(pad,edge);
   }else{
     if(typeof GAMEPAD_UI!=='undefined')GAMEPAD_UI.update(pad,edge);
-    if(typeof STREET_FIGHT_ENGINE!=='undefined'&&STREET_FIGHT_ENGINE.isActive()&&!riding){
+    if(inFight){
       if(edge(2))COMBAT.attack('light');
       if(edge(3))COMBAT.attack('heavy');
       if(edge(1))COMBAT.dodge();
       if(edge(5))COMBAT.attack('shove');
       if(edge(0))COMBAT.attack('feint');
-      const lbDown=!!(pad.buttons[4]&&pad.buttons[4].pressed);
-      if(lbDown&&!gpButtons[4])COMBAT.block(true);
-      else if(!lbDown&&gpButtons[4])COMBAT.block(false);
+      const guardDown=pressed(6)||triggerVal(6)>.25||pressed(4);
+      if(guardDown&&!gpGuardHeld){gpGuardHeld=true;COMBAT.block(true)}
+      else if(!guardDown&&gpGuardHeld){releaseGamepadGuard()}
     }else{
-      if(edge(0))act();
-      if(edge(1)&&riding)dismount2();
-      if(edge(2)&&!riding)invDlg();
-      if(edge(3)&&!riding)emoteDlg();
-      if(edge(3)&&riding&&typeof toggleDriveMode==='function')toggleDriveMode();
-      if(edge(4)&&riding)shift(-1);
-      if(edge(5)&&riding)shift(1);
+      releaseGamepadGuard();
+      if(riding){
+        if(edge(0))triggerGamepadInteraction('primary');
+        if(edge(1))dismount2();
+        if(edge(3)&&typeof toggleDriveMode==='function')toggleDriveMode();
+        const dMode=typeof getDriveMode==='function'?getDriveMode():'arcade';
+        if(dMode==='rotary'){
+          if(edge(4))shift(-1);
+          if(edge(5))shift(1);
+        }
+        if(edge(8))toggleEng();
+      }else{
+        if(edge(0))triggerGamepadInteraction('primary');
+        if(edge(2))triggerGamepadInteraction('secondary');
+        if(edge(1)){
+          if(typeof COMBAT!=='undefined'&&COMBAT.live&&COMBAT.live.active)COMBAT.dodge();
+          else if(typeof cancelStationaryAnim==='function'&&typeof pl!=='undefined')cancelStationaryAnim(pl);
+        }
+        if(edge(3))invDlg();
+        if((edge(4)||edge(5))&&window.ISLA_CONTEXTUAL_RUNTIME&&window.ISLA_CONTEXTUAL_RUNTIME.getCandidates().length>1){
+          window.ISLA_CONTEXTUAL_RUNTIME.cycle();
+        }
+        if(edge(8))openApp('map');
+      }
     }
-    if(edge(8)&&riding)toggleEng();
+    if(edge(17))openApp('map');
     if(edge(9))menu();
   }
-  gpButtons=pad.buttons.map(b=>b.pressed);
+  gpButtons=pad.buttons.map(b=>!!b.pressed);
 }
 function mv(e){const r=js.getBoundingClientRect();let dx=(e.clientX-r.left-r.width/2)/(r.width/2),dy=(e.clientY-r.top-r.height/2)/(r.height/2);const l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l}jv={x:dx,y:dy};kn.style.transform=`translate(${dx*35}px,${dy*35}px)`}
 js.addEventListener('pointerdown',e=>{jid=e.pointerId;js.setPointerCapture(jid);mv(e)});js.addEventListener('pointermove',e=>{if(e.pointerId===jid)mv(e)});

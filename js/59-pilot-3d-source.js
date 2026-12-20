@@ -565,7 +565,7 @@ window.ISLA_PILOT_SOURCE={
     const playerTalking=typeof cur!=='undefined'&&!!(cur&&cur.k!==undefined);
     const playerSprinting=!!((typeof run!=='undefined'&&run)
       ||(typeof K!=='undefined'&&K.shift)
-      ||(typeof gpButtons!=='undefined'&&(gpButtons[6]||gpButtons[7])))&&!S.inj;
+      ||(typeof gpButtons!=='undefined'&&gpButtons[7]))&&!S.inj;
     const playerAiming=typeof COMBAT!=='undefined'&&!!(COMBAT.live&&COMBAT.live.aiming);
     const playerActivity=typeof resolveEntityAnim==='function'
       ?resolveEntityAnim(pl,{mv:pl.mv,talking:playerTalking,riding:!!riding,

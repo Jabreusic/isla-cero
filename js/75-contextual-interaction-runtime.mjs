@@ -97,6 +97,12 @@ async function execute(name){
   try{return await registry.execute(name)}
   catch(error){reportActionError(error);return false}
 }
+window.ISLA_CONTEXTUAL_RUNTIME={
+  execute,
+  cycle(){registry.cycle();render();return registry.selected},
+  getSelected(){return registry.selected},
+  getCandidates(){return registry.candidates}
+};
 
 primaryButton.addEventListener('click',event=>{
   event.preventDefault();event.stopPropagation();execute('primary');

@@ -6,7 +6,7 @@ import test from 'node:test';
 const stateSource = readFileSync(new URL('../js/01-state.js', import.meta.url), 'utf8');
 const systemsSource = readFileSync(new URL('../js/03-systems.js', import.meta.url), 'utf8');
 const uiSource = readFileSync(new URL('../js/06-ui.js', import.meta.url), 'utf8');
-const renderSource = readFileSync(new URL('../js/07-render.js', import.meta.url), 'utf8');
+const renderSource = readFileSync(new URL('../js/07e-cardboard-sprites.js', import.meta.url), 'utf8');
 
 function extractRange(src, startMarker, endMarker) {
   const s = src.indexOf(startMarker);

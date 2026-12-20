@@ -10,18 +10,28 @@ function posterMaterial(kind){
       market:['OFERTA','HOY','#aa3527','#ffe9a3']
     }[kind];
     const canvas=document.createElement('canvas');
-    canvas.width=192;canvas.height=288;
+    canvas.width=256;canvas.height=384;
     const ctx=canvas.getContext('2d');
-    ctx.fillStyle=paper;ctx.fillRect(0,0,192,288);
-    ctx.fillStyle=color;ctx.fillRect(8,8,176,272);
-    ctx.fillStyle=paper;ctx.font='900 34px Arial';ctx.textAlign='center';
-    ctx.fillText(title,96,55,160);
-    ctx.beginPath();ctx.arc(96,136,60,0,Math.PI*2);ctx.fill();
+    const paperGrad=ctx.createLinearGradient(0,0,256,384);
+    paperGrad.addColorStop(0,paper);paperGrad.addColorStop(1,'#e6d8b5');
+    ctx.fillStyle=paperGrad;ctx.fillRect(0,0,256,384);
+    const bodyGrad=ctx.createLinearGradient(0,10,0,374);
+    bodyGrad.addColorStop(0,color);bodyGrad.addColorStop(1,'#1a1d24');
+    ctx.fillStyle=bodyGrad;ctx.fillRect(10,10,236,364);
+    ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=3;ctx.strokeRect(16,16,224,352);
+    ctx.fillStyle=paper;ctx.font='900 44px Arial, sans-serif';ctx.textAlign='center';
+    ctx.fillText(title,128,72,208);
+    ctx.beginPath();ctx.arc(128,180,78,0,Math.PI*2);ctx.fill();
     ctx.fillStyle=color;
-    for(let i=0;i<7;i++)ctx.fillRect(33,135+i*9,126,2+i);
-    ctx.fillStyle=paper;ctx.font='bold 23px Arial';ctx.fillText(subtitle,96,237,160);
-    for(let i=0;i<8;i++)ctx.fillRect(17+i*20,257,15,30);
+    for(let i=0;i<7;i++)ctx.fillRect(46,178+i*12,164,3+i);
+    ctx.fillStyle=paper;ctx.font='bold 30px Arial, sans-serif';ctx.fillText(subtitle,128,314,208);
+    for(let i=0;i<8;i++)ctx.fillRect(24+i*27,340,19,36);
+    for(let i=0;i<180;i++){
+      ctx.fillStyle=i%2?'rgba(255,255,255,.045)':'rgba(0,0,0,.045)';
+      ctx.fillRect((i*67)%256,(i*113)%384,3,3);
+    }
     const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;
+    map.anisotropy=4;
     posters.set(kind,new THREE.MeshLambertMaterial({map}));
   }
   return posters.get(kind);
@@ -31,14 +41,24 @@ function signMaterial(label,background){
   const key=label+'|'+background;
   if(!signs.has(key)){
     const canvas=document.createElement('canvas');
-    canvas.width=768;canvas.height=96;
+    canvas.width=1024;canvas.height=128;
     const ctx=canvas.getContext('2d');
-    ctx.fillStyle=background;ctx.fillRect(0,0,768,96);
-    ctx.fillStyle='#fff9e8';ctx.font='900 65px Arial, sans-serif';
+    const bg=ctx.createLinearGradient(0,0,0,128);
+    bg.addColorStop(0,background);bg.addColorStop(.55,background);bg.addColorStop(1,'#111827');
+    ctx.fillStyle=bg;ctx.fillRect(0,0,1024,128);
+    // Brillo superior sutil + marco biselado arquitectónico
+    ctx.fillStyle='rgba(255,255,255,.12)';ctx.fillRect(0,0,1024,34);
+    ctx.strokeStyle='rgba(255,249,232,.48)';ctx.lineWidth=4;ctx.strokeRect(8,8,1008,112);
+    for(const [rx,ry] of [[22,22],[1002,22],[22,106],[1002,106]]){
+      ctx.fillStyle='rgba(255,249,232,.6)';ctx.beginPath();ctx.arc(rx,ry,4,0,Math.PI*2);ctx.fill();
+    }
+    ctx.font='900 78px Arial, sans-serif';
     ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.fillText(label,384,51,726);
+    ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillText(label,516,70,940);
+    ctx.fillStyle='#fff9e8';ctx.fillText(label,512,66,940);
     const map=new THREE.CanvasTexture(canvas);
     map.colorSpace=THREE.SRGBColorSpace;
+    map.anisotropy=8;
     signs.set(key,new THREE.MeshBasicMaterial({map,toneMapped:false}));
   }
   return signs.get(key);
@@ -49,8 +69,9 @@ export function addNativeFacade(shell,width,depth,height,door,style,open,box){
   const {trim,frame,kind,label}=style;
   const home=kind==='home',workshop=kind==='garage',market=kind==='market';
   const front=depth/2,span=(width-door)/2;
-  function face(x,y,z,w,h,d,color){
-    const m=box(shell,x,y,front+z,w,h,d,color);
+  const defaultWallSurface=style.central?'modern':workshop?'industrial':'stucco';
+  function face(x,y,z,w,h,d,color,surface=defaultWallSurface){
+    const m=box(shell,x,y,front+z,w,h,d,color,surface);
     m.userData.exteriorFacadeSide='north';
     return m;
   }
@@ -62,12 +83,12 @@ export function addNativeFacade(shell,width,depth,height,door,style,open,box){
       const w=span*.68,h=home?1.05:workshop?.7:1.24;
       const y=workshop?1.69:1.43;
       face(x,y,.05,w+.14,h+.14,.12,frame);
-      face(x,y,.12,w,h,.05,home?'#385566':'#315367');
+      face(x,y,.12,w,h,.05,home?'#385566':'#315367','glass');
       face(x,y-h/2-.08,.17,w+.26,.095,.34,frame);
       if(home||!kind){
-        for(let j=-2;j<=2;j++)face(x,y+j*h/5,.18,w,.065,.085,frame).rotation.x=-.32;
+        for(let j=-2;j<=2;j++)face(x,y+j*h/5,.18,w,.065,.085,frame,'wood').rotation.x=-.32;
         if(home)for(const edge of [-1,1])
-          face(x+edge*(w/2+.14),y,.1,.18,h+.18,.12,trim);
+          face(x+edge*(w/2+.14),y,.1,.18,h+.18,.12,trim,'wood');
       }else{
         face(x,y,.16,.055,h,.075,frame);
         face(x,y+h*.24,.16,w,.055,.075,frame);
@@ -81,16 +102,16 @@ export function addNativeFacade(shell,width,depth,height,door,style,open,box){
     }
     if(home){
       const side=sign>0?'east':'west';
-      for(const [offset,h,d,c] of [[.04,1.27,1.52,frame],[.09,1.12,1.36,'#476476'],[.13,1.12,.07,frame]]){
-        const window=box(shell,sign*(width/2+offset),1.48,0,.085,h,d,c);
+      for(const [offset,h,d,c,surf] of [[.04,1.27,1.52,frame,'wood'],[.09,1.12,1.36,'#476476','glass'],[.13,1.12,.07,frame,'wood']]){
+        const window=box(shell,sign*(width/2+offset),1.48,0,.085,h,d,c,surf);
         window.userData.exteriorFacadeSide=side;
       }
     }
   }
   if(!open){
-    face(0,1.1,.045,door,2.2,.11,home?trim:'#596774');
-    if(home)face(door*.34,1.04,.14,.09,.09,.1,'#e5b245');
-    else for(let i=1;i<12;i++)face(0,i*.18,.108,door,.025,.025,'#93a3ab');
+    face(0,1.1,.045,door,2.2,.11,home?trim:'#596774',home?'wood':'industrial');
+    if(home)face(door*.34,1.04,.14,.09,.09,.1,'#e5b245','modern');
+    else for(let i=1;i<12;i++)face(0,i*.18,.108,door,.025,.025,'#93a3ab','industrial');
   }
   if(workshop){
     face(0,2.34,.18,door+.4,.27,.4,'#394654');
@@ -134,12 +155,12 @@ export function addNativeFacade(shell,width,depth,height,door,style,open,box){
       face(0,y-rise/2,.085,width+.12,.12,.22,frame);
       for(let i=0;i<cols;i++){
         const x=step*(i-(cols-1)/2),w=step*(office?.92:.68);
-        face(x,y,.05,w+.11,h+.12,.125,trim);
-        face(x,y,.11,w,h,.065,(row+i)%3?'#345468':'#537a84');
-        face(x,y,.155,.055,h,.075,frame);
+        face(x,y,.05,w+.11,h+.12,.125,trim,'modern');
+        face(x,y,.11,w,h,.065,(row+i)%3?'#345468':'#537a84','glass');
+        face(x,y,.155,.055,h,.075,frame,'modern');
         if(kind==='residence'){
-          face(x,y-h/2,.29,w+.28,.11,.65,frame);
-          face(x,y-h/2+.32,.57,w+.28,.58,.08,trim);
+          face(x,y-h/2,.29,w+.28,.11,.65,frame,'modern');
+          face(x,y-h/2+.32,.57,w+.28,.58,.08,trim,'modern');
         }
       }
       for(const sign of [-1,1]){
@@ -147,8 +168,8 @@ export function addNativeFacade(shell,width,depth,height,door,style,open,box){
         for(let i=0;i<count;i++){
           const z=(i-(count-1)/2)*depth/count;
           const side=sign<0?'west':'east';
-          box(shell,sign*(width/2+.045),y,z,.12,h+.14,1.5,frame).userData.exteriorFacadeSide=side;
-          box(shell,sign*(width/2+.11),y,z,.065,h,1.35,'#3c5663').userData.exteriorFacadeSide=side;
+          box(shell,sign*(width/2+.045),y,z,.12,h+.14,1.5,frame,'modern').userData.exteriorFacadeSide=side;
+          box(shell,sign*(width/2+.11),y,z,.065,h,1.35,'#3c5663','glass').userData.exteriorFacadeSide=side;
         }
       }
     }
@@ -173,7 +194,7 @@ export function addNativeFacade(shell,width,depth,height,door,style,open,box){
       face((i-(count-1)/2)*width/(count+1),height-.28,.04,.56,.14,.1,trim);
   }
   for(const side of [-1,1]){
-    box(shell,0,height+.34,side*(depth/2-.05),width,.22,.14,frame).userData.exteriorRoof=true;
-    box(shell,side*(width/2-.05),height+.34,0,.14,.22,depth,frame).userData.exteriorRoof=true;
+    box(shell,0,height+.34,side*(depth/2-.05),width,.22,.14,frame,'roof').userData.exteriorRoof=true;
+    box(shell,side*(width/2-.05),height+.34,0,.14,.22,depth,frame,'roof').userData.exteriorRoof=true;
   }
 }

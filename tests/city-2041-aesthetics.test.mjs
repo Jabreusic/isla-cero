@@ -113,7 +113,8 @@ test('las calles regionales respetan la playa virgen de Bahía Esmeralda y la Re
   }
   assert.ok(roads.some(r=>r.id==='st_v_w_lomas1'),'Lomas del Oeste tiene transversal vertical 1');
   assert.ok(roads.some(r=>r.id==='st_v_w_lomas2'),'Oeste tiene transversal vertical central');
-  assert.ok(renderSrc.indexOf('// PASADA 1:')<renderSrc.indexOf('// PASADA 2:'),'las aceras se pintan antes que el asfalto');
-  assert.ok(renderSrc.indexOf('// PASADA 2:')<renderSrc.indexOf('// PASADA 3:'),'el asfalto se pinta antes que la señalización');
-  assert.ok(!renderSrc.includes("tg.fillStyle='#595d66'"),'se eliminaron los bloques grises heredados sobre regiones de expansión');
+  const groundSrc=readFileSync(new URL('../js/07a-ground-texture.js',import.meta.url),'utf8');
+  assert.ok(groundSrc.indexOf('// PASADA 1:')<groundSrc.indexOf('// PASADA 2:'),'las aceras se pintan antes que el asfalto');
+  assert.ok(groundSrc.indexOf('// PASADA 2:')<groundSrc.indexOf('// PASADA 3:'),'el asfalto se pinta antes que la señalización');
+  assert.ok(!groundSrc.includes("tg.fillStyle='#595d66'"),'se eliminaron los bloques grises heredados sobre regiones de expansión');
 });

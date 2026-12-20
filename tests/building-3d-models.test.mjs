@@ -25,11 +25,14 @@ for (const file of ['js/36-model-editor-data.js', 'js/36-building-models.js', 'j
   vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), scope);
 }
 
+const spriteSrc = fs.readFileSync(path.join(root, 'js/07e-cardboard-sprites.js'), 'utf8');
 const renderSrc = fs.readFileSync(path.join(root, 'js/07-render.js'), 'utf8');
-const rStart = renderSrc.indexOf('function resolveBuildingModelKey(b){');
-const rEnd = renderSrc.indexOf('function house(b,x,y,s,f,night){', rStart);
-assert.ok(rStart > 0 && rEnd > rStart, 'resolveBuildingModelKey found');
-vm.runInContext(renderSrc.slice(rStart, rEnd), scope);
+const kStart = spriteSrc.indexOf('function resolveBuildingModelKey(b){');
+const kEnd = spriteSrc.indexOf('window.ISLA_CHARACTER_DRAW=', kStart);
+const dStart = renderSrc.indexOf('function dominicanFacade(b,n){');
+const dEnd = renderSrc.indexOf('function house(b,x,y,s,f,night){', dStart);
+assert.ok(kStart > 0 && kEnd > kStart && dStart > 0 && dEnd > dStart, 'resolveBuildingModelKey found');
+vm.runInContext(spriteSrc.slice(kStart, kEnd) + '\n' + renderSrc.slice(dStart, dEnd), scope);
 
 test('las marquesinas de combustible llevan paneles LED bajo el techo', () => {
   for (const key of ['fuel-station', 'gas-plant']) {

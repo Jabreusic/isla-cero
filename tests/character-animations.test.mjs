@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
-const render=readFileSync(new URL('../js/07-render.js',import.meta.url),'utf8');
-const registry=render.slice(render.indexOf('const CHARACTER_ANIMATIONS='),render.indexOf('initLife();',render.indexOf('const CHARACTER_ANIMATIONS=')));
-const poses=render.slice(render.indexOf('function pose('),render.indexOf('let CQC=',render.indexOf('function pose(')));
+const render=readFileSync(new URL('../js/07e-cardboard-sprites.js',import.meta.url),'utf8');
+const registry=render.slice(render.indexOf('const CHARACTER_ANIMATIONS='),render.indexOf('function limb(',render.indexOf('const CHARACTER_ANIMATIONS=')));
+const poses=render.slice(render.indexOf('function pose('),render.indexOf('function limbF(',render.indexOf('function pose(')));
 const context=vm.createContext({tm:0,Math});
 vm.runInContext(`${registry}\n${poses}\nglobalThis.animationApi={anm,cancelStationaryAnim,resolveEntityAnim,pose,types:CHARACTER_ANIMATIONS,upperBody:UPPER_BODY_ANIMATIONS,stationary:STATIONARY_ANIMATIONS};`,context);
 const {anm,cancelStationaryAnim,resolveEntityAnim,pose,types,upperBody,stationary}=context.animationApi;

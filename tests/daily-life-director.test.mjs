@@ -500,7 +500,7 @@ test('Experimentos 201–225: persistencia save/load, determinismo por semilla, 
   assert.match(readFile('index.html'), /79-daily-life-lab\.js/, 'Exp 220: lab en index.html');
   assert.match(readFile('js/01-state.js'), /dailyLife:null/, 'Exp 221: S.dailyLife en D0');
   assert.match(readFile('js/06-ui.js'), /DAILY_LIFE_DIRECTOR\.dailyTick/, 'Exp 222: dailyTick en newDay()');
-  assert.match(readFile('js/07-render.js'), /vehicle_fuel_empty/, 'Exp 223: hook sin gasolina en ride2()');
+  assert.match(readFile('js/07b-vehicle-physics.js'), /vehicle_fuel_empty/, 'Exp 223: hook sin gasolina en ride2()');
   assert.match(readFile('js/08-main.js'), /DAILY_LIFE_DIRECTOR\.tick/, 'Exp 224: tick en trf()');
   assert.match(readFile('js/55-dialogue-world.js'), /DAILY_LIFE_DIRECTOR\.getConversationCallback/, 'Exp 225: recuerdos en DIALOGUE_WORLD');
 });

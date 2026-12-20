@@ -86,10 +86,10 @@ test('updateLocalLights selects the 4 closest lights without allocating a sorted
     buildingWindowSources: []
   };
 
-  const updateLocalLights = new Function('state', 'source', 'insideGroundFloorStructure', 'terrainHeightAt', `
+  const updateLocalLights = new Function('state', 'source', 'insideGroundFloorStructure', 'terrainHeightAt', 'updatePlayerFlashlight', `
     ${code.slice(start, end)}
     return updateLocalLights;
-  `)(state, { trafficPhase: () => 'g' }, () => false, () => 0);
+  `)(state, { trafficPhase: () => 'g' }, () => false, () => 0, () => {});
 
   updateLocalLights({ player: { x: 0, z: 0 }, upperFloor: false, vehicles: [] }, { cityLightsFactor: 1, night: 1, blackout: false }, 1000);
   assert.deepEqual(localLights.map(l => l.position.x), [2, 4, 6, 8]);
