@@ -38,7 +38,7 @@ var HUD_MANAGER = (() => {
       driving: false,
       combat: false,
       work: false,
-      minimap: false,
+      minimap: true,
       cameraStick: true
     }),
     driving: Object.freeze({
@@ -234,8 +234,7 @@ var HUD_MANAGER = (() => {
         COMBAT &&
         COMBAT.live &&
         (COMBAT.live.active || COMBAT.live.aiming)) ||
-      (typeof CQC !== 'undefined' && CQC && CQC.active) ||
-      (cqcEl && !cqcEl.hidden)
+      (typeof CQC !== 'undefined' && CQC && CQC.active)
     );
 
     const isDriving = !!(

@@ -1300,7 +1300,6 @@ body.dlg-open #hudMinimap,
 body.deep-conversation #hudMinimap,
 body.street-fight-active #hudMinimap,
 body.hud-ctx-combat #hudMinimap,
-body.hud-ctx-interior #hudMinimap,
 body.hud-ctx-work #hudMinimap,
 body.hud-ctx-conversation #hudMinimap,
 body.hud-ctx-shopping #hudMinimap{

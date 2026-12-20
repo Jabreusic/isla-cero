@@ -67,3 +67,42 @@ test('index.html and styles.css wire #hudMinimap in 100-130px mobile range and l
   assert.match(cssSource, /#hudMinimap\{[\s\S]*width:112px;[\s\S]*height:112px/);
   assert.match(cssSource, /body\.hud-ctx-combat #hudMinimap/);
 });
+
+test('HUD_MINIMAP reads pl.facingYaw and driving ang with correct North-up canvas rotation', () => {
+  const MM = loadMinimap();
+  const eps = 1e-6;
+  // Norte: dx=0, dz=-1 -> facingYaw = PI -> canvasRot = 0 (arriba)
+  assert.ok(Math.abs(MM.resolvePlayerHeading({ isDriving: false, player: { facingYaw: Math.PI } }) - 0) < eps);
+  // Este: dx=1, dz=0 -> facingYaw = PI/2 -> canvasRot = +PI/2 (derecha)
+  assert.ok(Math.abs(MM.resolvePlayerHeading({ isDriving: false, player: { facingYaw: Math.PI / 2 } }) - Math.PI / 2) < eps);
+  // Sur: dx=0, dz=1 -> facingYaw = 0 -> canvasRot = PI (abajo)
+  assert.ok(Math.abs(MM.resolvePlayerHeading({ isDriving: false, player: { facingYaw: 0 } }) - Math.PI) < eps);
+  // Conduciendo al Este: ang = PI/2 -> canvasRot = +PI/2
+  assert.ok(Math.abs(MM.resolvePlayerHeading({ isDriving: true, ang: Math.PI / 2, player: { facingYaw: 0 } }) - Math.PI / 2) < eps);
+});
+
+test('HUD_MINIMAP normalizes multiplayer remotes from object map or array', () => {
+  const MM = loadMinimap();
+  const fromObj = MM.normalizeRemotes({
+    p1: { name: 'Ana', x: 10, z: -5 },
+    p2: { name: 'Luis', x: 22, z: 8 }
+  });
+  assert.equal(fromObj.length, 2);
+  assert.equal(fromObj[0].id, 'p1');
+  assert.equal(fromObj[0].name, 'Ana');
+
+  const fromArr = MM.normalizeRemotes([{ id: 'p3', name: 'Sol', x: 1, z: 2 }]);
+  assert.equal(fromArr.length, 1);
+  assert.equal(fromArr[0].id, 'p3');
+});
+
+test('HUD_MINIMAP prefers WSD.roadNetwork() over static WSD.ROADS', () => {
+  const MM = loadMinimap();
+  const fullNet = [{ id: 'core' }, { id: 'regional_1' }];
+  const wsdMock = {
+    ROADS: [{ id: 'core' }],
+    roadNetwork: () => fullNet
+  };
+  assert.equal(MM.getRoadList(wsdMock).length, 2);
+  assert.equal(MM.getRoadList({ ROADS: [{ id: 'only_core' }] }).length, 1);
+});

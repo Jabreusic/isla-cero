@@ -95,22 +95,65 @@ var HUD_MINIMAP = (() => {
       const st = HUD_MANAGER.getState();
       if (st && st.controls && st.controls.minimap === false) return false;
     }
-    if ((typeof inBld !== 'undefined' && inBld) || (typeof upFloor !== 'undefined' && upFloor)) {
-      return false;
-    }
-    return typeof pl !== 'undefined' && pl && Number.isFinite(pl.x) && Number.isFinite(pl.z);
+    const anchor = resolveAnchorPoint();
+    return !!(anchor && Number.isFinite(anchor.x) && Number.isFinite(anchor.z));
   }
 
-  function resolvePlayerHeading() {
-    if (typeof riding !== 'undefined' && riding && typeof ang === 'number' && Number.isFinite(ang)) {
-      return ang;
+  function resolveAnchorPoint() {
+    if (typeof upFloor !== 'undefined' && upFloor && typeof retPos !== 'undefined' && retPos &&
+        Number.isFinite(retPos.x) && Number.isFinite(retPos.z)) {
+      return { x: retPos.x, z: retPos.z, indoors: true };
     }
-    if (typeof pl !== 'undefined' && pl) {
-      if (Number.isFinite(pl.a)) return pl.a;
-      if (Number.isFinite(pl.ang)) return pl.ang;
-      if (Number.isFinite(pl.dir)) return pl.dir;
+    if (typeof pl !== 'undefined' && pl && Number.isFinite(pl.x) && Number.isFinite(pl.z)) {
+      return { x: pl.x, z: pl.z, indoors: !!(typeof inBld !== 'undefined' && inBld) };
     }
-    return 0;
+    return null;
+  }
+
+  function resolvePlayerHeading(opts) {
+    const isDriving = opts && opts.isDriving !== undefined
+      ? !!opts.isDriving
+      : (typeof riding !== 'undefined' && !!riding);
+    const driveAng = opts && opts.ang !== undefined
+      ? opts.ang
+      : (typeof ang === 'number' ? ang : NaN);
+    const player = opts && opts.player !== undefined
+      ? opts.player
+      : (typeof pl !== 'undefined' ? pl : null);
+
+    let yaw = Math.PI; // Por defecto apuntando al Norte (-z)
+    if (isDriving && Number.isFinite(driveAng)) {
+      yaw = driveAng;
+    } else if (player) {
+      if (Number.isFinite(player.facingYaw)) yaw = player.facingYaw;
+      else if (Number.isFinite(player.yaw)) yaw = player.yaw;
+      else if (Number.isFinite(player.a)) yaw = player.a;
+      else if (Number.isFinite(player.ang)) yaw = player.ang;
+    }
+    // En Isla Cero: yaw = atan2(dx, dz) -> 0 = Sur (+z), PI/2 = Este (+x), PI = Norte (-z).
+    // La flecha del canvas apunta hacia arriba (-y = Norte) en ángulo 0 -> rotación = PI - yaw.
+    return Math.PI - yaw;
+  }
+
+  function normalizeRemotes(remotes) {
+    if (!remotes) return [];
+    if (Array.isArray(remotes)) return remotes;
+    if (typeof remotes === 'object') {
+      return Object.entries(remotes).map(([id, data]) => (
+        data && typeof data === 'object' ? Object.assign({ id }, data) : null
+      )).filter(Boolean);
+    }
+    return [];
+  }
+
+  function getRoadList(wsdObj) {
+    const w = wsdObj || (typeof WSD !== 'undefined' ? WSD : null);
+    if (!w) return [];
+    if (typeof w.roadNetwork === 'function') {
+      const net = w.roadNetwork();
+      if (Array.isArray(net)) return net;
+    }
+    return Array.isArray(w.ROADS) ? w.ROADS : [];
   }
 
   function draw(nowMs) {
@@ -146,8 +189,9 @@ var HUD_MINIMAP = (() => {
     _currentSpan += (targetSpan - _currentSpan) * 0.22;
     const span = _currentSpan;
     const half = span / 2;
-    const cx = pl.x;
-    const cz = pl.z;
+    const anchor = resolveAnchorPoint() || { x: 0, z: 0, indoors: false };
+    const cx = anchor.x;
+    const cz = anchor.z;
 
     g.save();
     g.scale(dpr, dpr);
@@ -175,10 +219,11 @@ var HUD_MINIMAP = (() => {
           g.fillRect(mx(pr.x0), mz(pr.z0), mx(pr.x1) - mx(pr.x0), mz(pr.z1) - mz(pr.z0));
         }
       }
-      // Red vial completa
-      if (Array.isArray(WSD.ROADS)) {
+      // Red vial territorial completa (núcleo + carreteras regionales/dinámicas)
+      const roads = getRoadList(WSD);
+      if (roads.length) {
         g.fillStyle = '#1e293b';
-        for (const rd of WSD.ROADS) {
+        for (const rd of roads) {
           if (rd.x1 < cx - half || rd.x0 > cx + half || rd.z1 < cz - half || rd.z0 > cz + half) continue;
           const rw = Math.max(2, mx(rd.x1) - mx(rd.x0));
           const rh = Math.max(2, mz(rd.z1) - mz(rd.z0));
@@ -281,22 +326,20 @@ var HUD_MINIMAP = (() => {
       }
     }
 
-    // 5. Jugadores remotos (multijugador)
+    // 5. Jugadores remotos (multijugador: soporta objeto diccionario de MP_LOCAL y array)
     if (typeof MP_LOCAL !== 'undefined' && typeof MP_LOCAL.getRemotes === 'function') {
-      const remotes = MP_LOCAL.getRemotes();
-      if (Array.isArray(remotes)) {
-        for (const r of remotes) {
-          if (!r || !Number.isFinite(r.x) || !Number.isFinite(r.z)) continue;
-          const rx = mx(r.x), ry = mz(r.z);
-          if (rx < 2 || rx > cssSize - 2 || ry < 2 || ry > cssSize - 2) continue;
-          g.fillStyle = (typeof NAV_HUD !== 'undefined' && NAV_HUD.playerColor) ? NAV_HUD.playerColor(r.id || r.name) : '#f472b6';
-          g.strokeStyle = '#0f172a';
-          g.lineWidth = 1.2;
-          g.beginPath();
-          g.arc(rx, ry, 3, 0, Math.PI * 2);
-          g.fill();
-          g.stroke();
-        }
+      const remotes = normalizeRemotes(MP_LOCAL.getRemotes());
+      for (const r of remotes) {
+        if (!r || !Number.isFinite(r.x) || !Number.isFinite(r.z)) continue;
+        const rx = mx(r.x), ry = mz(r.z);
+        if (rx < 2 || rx > cssSize - 2 || ry < 2 || ry > cssSize - 2) continue;
+        g.fillStyle = (typeof NAV_HUD !== 'undefined' && NAV_HUD.playerColor) ? NAV_HUD.playerColor(r.id || r.name) : '#f472b6';
+        g.strokeStyle = '#0f172a';
+        g.lineWidth = 1.2;
+        g.beginPath();
+        g.arc(rx, ry, 3, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
       }
     }
 
@@ -330,12 +373,12 @@ var HUD_MINIMAP = (() => {
 
     g.restore();
 
-    // Actualizar etiqueta de zoom automático al conducir
+    // Actualizar etiqueta de zoom automático al conducir o estado interior
     const badge = document.getElementById('hudMinimapMode');
     if (badge) {
-      badge.textContent = isDriving ? '🚗' : '🗺️';
+      badge.textContent = isDriving ? '🚗' : anchor.indoors ? '🏠' : '🗺️';
     }
-    wrap.dataset.zoom = isDriving ? 'drive' : 'walk';
+    wrap.dataset.zoom = isDriving ? 'drive' : anchor.indoors ? 'interior' : 'walk';
     return true;
   }
 
@@ -387,6 +430,9 @@ var HUD_MINIMAP = (() => {
     worldToMini,
     clampEdgePoint,
     landmarkColorForId,
+    resolvePlayerHeading,
+    normalizeRemotes,
+    getRoadList,
     setEnabled,
     isEnabled,
     expand,
