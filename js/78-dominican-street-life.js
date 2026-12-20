@@ -1835,6 +1835,53 @@ var CERO_ENCOUNTER_DIRECTOR = (function () {
     }
   }
 
+  function recordCombatOutcome(foeName, playerWon, reason) {
+    const st = ensure();
+    const day = (typeof S !== 'undefined' && S && S.d) ? S.d : 1;
+    const norm = s => String(s || '').trim().toLowerCase();
+    const targetNorm = norm(foeName);
+    const cat = _catalog();
+    let matchedChar = null;
+    if (targetNorm) {
+      matchedChar = cat.find(c => norm(c.name) === targetNorm || norm(c.id) === targetNorm)
+        || cat.find(c => norm(c.name).includes(targetNorm) || targetNorm.includes(norm(c.name)));
+    }
+    if (!matchedChar) {
+      // Buscar si algún encuentro activo involucra un combate/confrontación
+      const activeId = Object.keys(st.records || {}).find(id => st.records[id] && st.records[id].state === STATES.ACTIVE);
+      if (activeId) matchedChar = _byId(activeId);
+    }
+    if (!matchedChar) {
+      if (!st.combatLog) st.combatLog = [];
+      st.combatLog.push({ day, foeName: foeName || 'desconocido', playerWon: !!playerWon, reason: reason || '' });
+      if (st.combatLog.length > 40) st.combatLog.shift();
+      return { ok: true, matched: false, foeName: foeName || '' };
+    }
+    const rec = getRecord(matchedChar.id);
+    if (!rec.history) rec.history = [];
+    const entry = {
+      day,
+      type: 'combat_outcome',
+      foeName: foeName || matchedChar.name,
+      playerWon: !!playerWon,
+      reason: reason || (playerWon ? 'ko' : 'defeat')
+    };
+    rec.history.push(entry);
+    if (rec.history.length > 20) rec.history.shift();
+    rec.combatOutcome = entry;
+    rec.lastInteractionDay = day;
+    if (typeof rec.trust === 'number') {
+      rec.trust = Math.max(-100, Math.min(100, rec.trust + (playerWon ? -6 : -2)));
+    }
+    if (rec.state === STATES.ACTIVE && playerWon) {
+      rec.combatWon = true;
+      if (rec.stage === STAGES.OBJECTIVE || rec.stage === STAGES.INTERACTION) {
+        rec.stage = STAGES.RESOLUTION;
+      }
+    }
+    return { ok: true, matched: true, charId: matchedChar.id, charName: matchedChar.name, state: rec.state, entry };
+  }
+
   return {
     STATES: STATES,
     STATE_LABELS: STATE_LABELS,
@@ -1863,6 +1910,7 @@ var CERO_ENCOUNTER_DIRECTOR = (function () {
     tradeWithMerchant: tradeWithMerchant,
     checkObjectiveProgress: checkObjectiveProgress,
     completeObjective: completeObjective,
+    recordCombatOutcome: recordCombatOutcome,
     buildEncounterOptions: buildEncounterOptions,
     syncWorldActors: syncWorldActors,
     tick: tick,
@@ -1872,6 +1920,7 @@ var CERO_ENCOUNTER_DIRECTOR = (function () {
 
 if (typeof window !== 'undefined') {
   window.CERO_ENCOUNTER_DIRECTOR = CERO_ENCOUNTER_DIRECTOR;
+  window.CRUCES_DE_CERO = CERO_ENCOUNTER_DIRECTOR;
 }
 
 // =============================================================================

@@ -2733,3 +2733,4 @@ const BIZ_ECO={
     }
   }
 };
+if(typeof window!=='undefined')window.BIZ_ECO=BIZ_ECO;

@@ -318,7 +318,7 @@ const COMBAT={
     if(!npc)return {ok:false,msg:'No hay ningún objetivo cerca.'};
     this.ensure();
     if(typeof STREET_FIGHT_ENGINE!=='undefined'){
-      const res=STREET_FIGHT_ENGINE.startFight(npc,opts||{});
+      const res=STREET_FIGHT_ENGINE.startFight(npc,Object.assign({playerActor:pl,stateOverride:S},opts||{}));
       const ses=res.session;
       this.live.active=true;
       this.live.target=npc;
@@ -738,6 +738,7 @@ const COMBAT={
       if(!STREET_FIGHT_ENGINE.isActive()){
         lv.active=false;
         lv.target=null;
+        CQC=null;
         if(STREET_FIGHT_ENGINE.lastResult&&STREET_FIGHT_ENGINE.lastResult.msg){
           this.setActionMsg(STREET_FIGHT_ENGINE.lastResult.msg);
         }
@@ -1237,3 +1238,4 @@ const COMBAT={
 
 // Inicializar estado de armamento NPC al cargar el módulo
 COMBAT.ensure();
+if(typeof window!=='undefined')window.COMBAT=COMBAT;

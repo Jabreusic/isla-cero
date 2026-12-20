@@ -183,3 +183,4 @@ function appPerfil(sub){if(S.phone&&S.phone.bat<=0){phoneDeadScreen();return}
     }),
     ['← Pantalla de Inicio',()=>{menu('home');return ''}]
   ]},body,html)}
+if(typeof window!=='undefined')window.HUELLA=HUELLA;

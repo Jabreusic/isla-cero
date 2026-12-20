@@ -858,3 +858,4 @@ const AUDIO={
     ]},'Configura volúmenes independientes, audio espacial y emisoras de radio.',html);
   }
 };
+if(typeof window!=='undefined')window.AUDIO=AUDIO;

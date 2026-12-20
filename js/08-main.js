@@ -994,6 +994,18 @@ function applyDeepConversationCamera(cx,cz0){
   }
   return[camera.baseCx+(focusX-camera.baseCx)*ease,camera.baseCz0+(focusZ-camera.baseCz0)*ease];
 }
+function applyStreetFightCamera(cx,cz0){
+  if(typeof STREET_FIGHT_ENGINE==='undefined'||!STREET_FIGHT_ENGINE.isActive())return[cx,cz0];
+  const cam=STREET_FIGHT_ENGINE.getCameraContext&&STREET_FIGHT_ENGINE.getCameraContext();
+  if(!cam||!cam.playerPos||!cam.enemyPos)return[cx,cz0];
+  const blend=clamp(cam.blend||0,0,1);
+  const ease=blend*blend*(3-2*blend);
+  const midX=(cam.playerPos.x+cam.enemyPos.x)*0.5;
+  const midZ=(cam.playerPos.z+cam.enemyPos.z)*0.5;
+  const sep=Math.hypot(cam.enemyPos.x-cam.playerPos.x,cam.enemyPos.z-cam.playerPos.z);
+  const targetCz0=Math.max(midZ+Math.max(3.6,sep*1.25+2.6),cam.playerPos.z+2.2);
+  return[cx+(midX-cx)*ease,cz0+(targetCz0-cz0)*ease];
+}
 function drawFloorDivider(w){
   const [x0,z0,x1,z1,h,color]=w,ww=x1-x0,dd=z1-z0,x=(x0+x1)/2,z=(z0+z1)/2;
   const alongZ=dd>=ww,trim=sh(color,.62),highlight=sh(color,1.18);
@@ -1010,7 +1022,7 @@ function drawFloorDivider(w){
 function drawFloor(f,night){const fl=upFloor,hw=fl.w/2,hd=fl.d/2,h=fl.h;
 if(draw.cx===undefined){draw.cx=pl.x;draw.cz=pl.z}draw.cx+=(pl.x-draw.cx)*.14;draw.cz+=(pl.z-draw.cz)*.14;
 let cx=draw.cx,cz0=draw.cz+D;
-const conversationCamera=applyDeepConversationCamera(cx,cz0);cx=conversationCamera[0];cz0=conversationCamera[1];CX=cx;CZ0=cz0;
+const conversationCamera=applyDeepConversationCamera(cx,cz0);cx=conversationCamera[0];cz0=conversationCamera[1];const sfCamera=applyStreetFightCamera(cx,cz0);cx=sfCamera[0];cz0=sfCamera[1];CX=cx;CZ0=cz0;
 const bg=ctx.createLinearGradient(0,0,0,SH);bg.addColorStop(0,'#171b26');bg.addColorStop(1,'#0b0e16');ctx.fillStyle=bg;ctx.fillRect(0,0,SW,SH);
 ctx.save();ctx.strokeStyle=OL;ctx.lineWidth=1.5;
 // Piso 3D por cuarto / zona con patrón de losetas o tablones de madera en perspectiva
@@ -1522,7 +1534,7 @@ const baseHor=lerpc(lerpc([24,36,64],[164,224,252],f),[255,168,108],twi*.75);
 const skTop=RAIN>.05?lerpc(baseTop,[64,78,96],RAIN*.65):baseTop;
 const sk=RAIN>.05?lerpc(baseHor,[128,144,162],RAIN*.6):baseHor,pz=pl.z;
 if(draw.cx===undefined){draw.cx=pl.x;draw.cz=pz}draw.cx+=(pl.x-draw.cx)*.12;draw.cz+=(pz-draw.cz)*.12;let cx=draw.cx,cz0=draw.cz+D;
-const conversationCamera=applyDeepConversationCamera(cx,cz0);cx=conversationCamera[0];cz0=conversationCamera[1];CX=cx;CZ0=cz0;
+const conversationCamera=applyDeepConversationCamera(cx,cz0);cx=conversationCamera[0];cz0=conversationCamera[1];const sfCamera=applyStreetFightCamera(cx,cz0);cx=sfCamera[0];cz0=sfCamera[1];CX=cx;CZ0=cz0;
 // Cielo caribeño con gradiente de 3 paradas
 const gr=ctx.createLinearGradient(0,0,0,hy+4);
 gr.addColorStop(0,rgb(skTop));gr.addColorStop(.62,rgb(lerpc(skTop,sk,.55)));gr.addColorStop(1,rgb(sk));
@@ -1892,6 +1904,7 @@ pl.mv=1;upFloor?colFloor(pl,.38):col(pl,inBld?.36:.5,false,prevX,prevZ)}else{pl.
 if(typeof AUDIO!=='undefined')AUDIO.updateFootsteps(dt);
 if(tm>hngCd){if(S.ill){hngCd=tm+16;shout(pl,'¡Cof, cof! Tengo fiebre...',2.4)}else if(S.inj){hngCd=tm+16;shout(pl,'¡Ay, cómo me duele la pierna!',2.4)}else if(S.h<20){hngCd=tm+14;shout(pl,'Me ruge la barriga...',2.5)}}
 if(!upFloor&&S.task&&S.task.k==='guide'&&Math.hypot(pl.x-S.task.x,pl.z-S.task.z)<3.2){toast(`📍 Llegaste: ${S.task.t}`);S.task=null}
+if(!upFloor&&typeof INITIAL_LIFE_DIRECTOR!=='undefined'&&typeof INITIAL_LIFE_DIRECTOR.tickOpeningActivity==='function')INITIAL_LIFE_DIRECTOR.tickOpeningActivity(dt);
 if(!upFloor&&S.task&&S.task.k==='taxi'&&Math.hypot(pl.x-S.task.x,pl.z-S.task.z)<2.5){const tk=S.task;S.m+=tk.pay;S.e=Math.max(0,S.e-5);S.gigs++;H('g',2);H('m',2);S.task=null;anm(pl,'cheer',1.4);news(`Completaste una carrera hasta ${tk.destN}.`);toast(`🛵 ¡Entrega completada en ${tk.destN}! +$${tk.pay}`);checkCh()}
 if(!upFloor){const previousBld=inBld;inBld=null;for(const b of B){if(!b.int)continue;if(b.openAir){b.open=1;continue}if(Math.abs(b.x-pl.x)>36||Math.abs(b.z-pl.z)>36){if(b.open)b.open=0;continue}if(!Number.isFinite(b.open))b.open=0;const dw=b.int.dw||1.8,side=b.int.entrySide||'north',x0=b.x-b.w/2,x1=b.x+b.w/2,z0=b.z-b.d/2,z1=b.z+b.d/2,cls=bldClosed(b),margin=previousBld===b?.18:.04,alreadyIn=pl.x>x0-margin&&pl.x<x1+margin&&pl.z>z0-margin&&pl.z<z1+margin;
 const atDoor=side==='south'?Math.abs(pl.x-b.x)<dw/2+.55&&pl.z<=z0&&pl.z>z0-.85
@@ -1956,6 +1969,7 @@ if(!window.ISLA_PERFORMANCE||window.ISLA_PERFORMANCE.isEnabled('rendering')){
     lastDraw=now;
   }
 }
+if(typeof syncStreetFightHud3D==='function')syncStreetFightHud3D(pilotRendering);
 if(cur&&$('pie')&&!$('pie').hidden&&typeof updatePiePos==='function')updatePiePos(cur);
 if(hudNow){const hh=Math.floor(S.t/60),mm=Math.floor(S.t%60),blkSt=typeof blackoutStatus==='function'?blackoutStatus(pl.x,pl.z):{scope:BLK?'island':'none',label:'',shortLabel:'',hereNoPower:!!BLK},wI=(blkSt.scope==='island'||blkSt.hereNoPower)?'⚡':RAIN>.25?'🌧️':(hh<6||hh>=19)?'🌙':(hh>=17)?'🌅':'☀️';
 const mb=typeof moneyBreakdown==='function'?moneyBreakdown():{cleanCash:S.m||0,bankTotal:S.bank||0,illicit:0};setHudText($('mo'),'mo',`💵 ${formatPCAmount(mb.cleanCash)}`);const bankHud=$('bankHud');setHudText(bankHud,'bankHud',`🏦 ${formatPCAmount(mb.bankTotal)}`);const illicitHud=$('illicitHud');if(illicitHud){illicitHud.hidden=!(mb.illicit>0);if(!illicitHud.hidden)setHudText(illicitHud,'illicitHud',`🕵️ ${formatPCAmount(mb.illicit)}`)}const tiEl=$('ti'),blkSuffix=blkSt.scope==='island'?' · Apagón isla':(blkSt.hereNoPower?' · Sin luz aquí':'');setHudText(tiEl,'ti',`${wI} ${S.env&&S.env.temp?S.env.temp+'°C ':''}${dayN()} ${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}${blkSuffix}`);if(tiEl)tiEl.title=blkSt.label||'';const totDebt=typeof PHYS!=='undefined'?PHYS.totalDebt():(S.debt||0);
@@ -1986,4 +2000,61 @@ if($('dhMode'))$('dhMode').addEventListener('click',()=>{if(typeof cycleDriveMod
 if($('dhEng'))$('dhEng').addEventListener('click',()=>{if(typeof toggleEng==='function')toggleEng()});
 if($('dhHorn'))$('dhHorn').addEventListener('click',()=>{if(typeof honkHorn==='function')honkHorn()});
 if($('dhExit'))$('dhExit').addEventListener('click',()=>{if(typeof dismount2==='function')dismount2()});
+// --- Puente explícito de estado global (P0) para motores y directores (window.S, pl, NP, AM, etc.) ---
+(() => {
+  if (typeof window === 'undefined') return;
+  const bind = (name, getter, setter) => {
+    try {
+      const desc = { configurable: true, enumerable: true, get: getter };
+      if (setter) desc.set = setter;
+      Object.defineProperty(window, name, desc);
+    } catch (_) {}
+  };
+  bind('S', () => S, v => { S = v; });
+  bind('pl', () => pl);
+  bind('NP', () => NP);
+  bind('AM', () => AM);
+  bind('inBld', () => inBld, v => { inBld = v; });
+  bind('upFloor', () => upFloor, v => { upFloor = v; });
+  bind('riding', () => riding, v => { riding = v; });
+  bind('BLK', () => BLK, v => { BLK = !!v; });
+  bind('RAIN', () => RAIN, v => { RAIN = Number(v) || 0; });
+  bind('tm', () => tm, v => { tm = Number(v) || 0; });
+  bind('CQC', () => CQC, v => { CQC = v; });
+  bind('SW', () => SW, v => { SW = Number(v) || SW; });
+  bind('SH', () => SH, v => { SH = Number(v) || SH; });
+  bind('WSIZE', () => WSIZE);
+  bind('curDist', () => curDist, v => { curDist = v; });
+  bind('H', () => H);
+  bind('ITEMS', () => ITEMS);
+  if (typeof PLAYER_LIFE !== 'undefined') window.PLAYER_LIFE = PLAYER_LIFE;
+})();
+// --- Overlay 2D de HUD de combate cuando el renderizador 3D (ISLA_PILOT_3D) está activo ---
+let _sfHudCanvas = null, _sfHudCtx = null;
+function syncStreetFightHud3D(pilotRendering) {
+  const active = !!(pilotRendering && typeof STREET_FIGHT_ENGINE !== 'undefined' && STREET_FIGHT_ENGINE.isActive() && typeof document !== 'undefined');
+  if (!active) {
+    if (_sfHudCanvas) _sfHudCanvas.style.display = 'none';
+    return;
+  }
+  if (!_sfHudCanvas) {
+    _sfHudCanvas = document.createElement('canvas');
+    _sfHudCanvas.id = 'sfHudCanvas';
+    Object.assign(_sfHudCanvas.style, {
+      position: 'fixed', inset: '0', width: '100%', height: '100%',
+      zIndex: '3', pointerEvents: 'none', display: 'block'
+    });
+    document.body.appendChild(_sfHudCanvas);
+    _sfHudCtx = _sfHudCanvas.getContext('2d');
+  }
+  const w = Math.max(320, Math.round(window.innerWidth || SW || 800));
+  const h = Math.max(240, Math.round(window.innerHeight || SH || 600));
+  if (_sfHudCanvas.width !== w || _sfHudCanvas.height !== h) {
+    _sfHudCanvas.width = w;
+    _sfHudCanvas.height = h;
+  }
+  _sfHudCanvas.style.display = 'block';
+  _sfHudCtx.clearRect(0, 0, w, h);
+  STREET_FIGHT_ENGINE.drawCombatHud(_sfHudCtx);
+}
 if(!modelCatalogMode){setInterval(save,10000);if(window.ISLA_PERFORMANCE)window.ISLA_PERFORMANCE.setLoop('simulation',true);requestAnimationFrame(loop);startScreen()}

@@ -1475,7 +1475,7 @@ const INITIAL_LIFE_DIRECTOR=(()=>{
     if(!il||!il.openingEvent)return {ok:false,msg:'No hay acontecimiento inicial activo.'};
     const evDef=OPENING_EVENTS[il.openingEvent.id];
     if(!evDef)return {ok:false,msg:'Acontecimiento no encontrado.'};
-    if(il.openingEvent.status!=='active')return {ok:false,msg:'Este acontecimiento inicial ya fue resuelto.'};
+    if(il.openingEvent.status!=='active'&&il.openingEvent.status!=='in_progress')return {ok:false,msg:'Este acontecimiento inicial ya fue resuelto.'};
     const ch=evDef.choices.find(c=>c.id===choiceId);
     if(!ch)return {ok:false,msg:'Opción no válida.'};
 
@@ -1548,6 +1548,7 @@ const INITIAL_LIFE_DIRECTOR=(()=>{
     il.openingEvent.status=ef.ignored?'ignored':'resolved';
     il.openingEvent.chosenId=ch.id;
     il.openingEvent.outcome=ch.reply;
+    il.openingEvent.activity=null;
 
     if(typeof WORLD_NEXUS!=='undefined'&&typeof WORLD_NEXUS.emit==='function'){
       try{WORLD_NEXUS.emit('opening_event_resolved',{eventId:evDef.id,choiceId:ch.id,ignored:!!ef.ignored});}catch(e){}
@@ -1556,21 +1557,175 @@ const INITIAL_LIFE_DIRECTOR=(()=>{
     return {ok:true,ignored:!!ef.ignored,msg:ch.reply};
   }
 
+  function isChoicePhysicalActivity(ch){
+    if(!ch||!ch.effect)return false;
+    const ef=ch.effect;
+    if(ef.ignored)return false;
+    return !!(ef.fixVeh||ef.fixHome||ef.trade||ef.shifts||(ef.m&&ef.m>0)||ef.bizStock||ef.clue);
+  }
+
+  function startOpeningActivity(choiceId){
+    const il=S.initialLife;
+    if(!il||!il.openingEvent)return {ok:false,msg:'No hay acontecimiento inicial activo.'};
+    const evDef=OPENING_EVENTS[il.openingEvent.id];
+    if(!evDef)return {ok:false,msg:'Acontecimiento no encontrado.'};
+    if(il.openingEvent.status!=='active')return {ok:false,msg:'Este acontecimiento ya está en curso o resuelto.'};
+    const ch=evDef.choices.find(c=>c.id===choiceId);
+    if(!ch)return {ok:false,msg:'Opción no válida.'};
+    if(!isChoicePhysicalActivity(ch)){
+      return resolveOpeningEvent(choiceId);
+    }
+    const ef=ch.effect||{};
+    if(ef.m&&ef.m<0&&S.m<Math.abs(ef.m)){
+      return {ok:false,msg:`Necesitas ${typeof formatPCAmount==='function'?formatPCAmount(Math.abs(ef.m)):'$'+Math.abs(ef.m)} en efectivo.`};
+    }
+    const px=(typeof pl!=='undefined'&&pl&&Number.isFinite(pl.x))?pl.x:0;
+    const pz=(typeof pl!=='undefined'&&pl&&Number.isFinite(pl.z))?pl.z:0;
+    const rng=createRng(`${il.seed||'init'}_${evDef.id}_${ch.id}`);
+    const ang=rng.next()*Math.PI*2;
+    const dist=11+rng.next()*8;
+    const pt=findAccessiblePoint(px+Math.cos(ang)*dist,pz+Math.sin(ang)*dist);
+    const anim=(ef.fixVeh||ef.fixHome||ef.trade)?'wrench':(ef.clue?'talk':'work');
+    const cleanLabel=String(ch.label||evDef.title).replace(/\s*\([^)]*\)\s*/g,' ').trim();
+    const activity={
+      choiceId:ch.id,
+      title:evDef.title,
+      label:cleanLabel,
+      x:Math.round(pt.x*10)/10,
+      z:Math.round(pt.z*10)/10,
+      radius:4.2,
+      anim,
+      dwellSec:0,
+      requiredDwellSec:1.1,
+      arrivedNotified:false
+    };
+    il.openingEvent.status='in_progress';
+    il.openingEvent.chosenId=ch.id;
+    il.openingEvent.activity=activity;
+    if(typeof NAV_HUD!=='undefined'&&typeof NAV_HUD.setGpsTarget==='function'){
+      try{NAV_HUD.setGpsTarget({x:activity.x,z:activity.z,label:`${evDef.icon} ${evDef.title}`});}catch(_){}
+    }
+    if(typeof save==='function')save();
+    return {
+      ok:true,
+      inProgress:true,
+      activity,
+      msg:`📍 Actividad iniciada: ve al punto marcado (${Math.round(Math.hypot(activity.x-px,activity.z-pz))}m) para completar "${cleanLabel}".`
+    };
+  }
+
+  function completeOpeningActivity(opts){
+    const o=opts||{};
+    const il=S.initialLife;
+    if(!il||!il.openingEvent||il.openingEvent.status!=='in_progress'||!il.openingEvent.activity){
+      return {ok:false,msg:'No hay una actividad inicial en curso.'};
+    }
+    const act=il.openingEvent.activity;
+    const px=(typeof pl!=='undefined'&&pl&&Number.isFinite(pl.x))?pl.x:0;
+    const pz=(typeof pl!=='undefined'&&pl&&Number.isFinite(pl.z))?pl.z:0;
+    const dist=Math.hypot(act.x-px,act.z-pz);
+    if(!o.force&&dist>act.radius){
+      return {
+        ok:false,
+        tooFar:true,
+        distance:Math.round(dist),
+        msg:`Aún estás a ${Math.round(dist)}m del lugar de la actividad. Acércate al punto marcado para completarla.`
+      };
+    }
+    if(typeof anm==='function'&&typeof pl!=='undefined'&&pl){
+      anm(pl,act.anim||'wrench',1.8);
+    }
+    if(typeof adv==='function'){
+      try{adv(15,'work');}catch(_){}
+    }
+    if(typeof NAV_HUD!=='undefined'&&typeof NAV_HUD.clearGpsRoute==='function'){
+      try{NAV_HUD.clearGpsRoute();}catch(_){}
+    }
+    return resolveOpeningEvent(act.choiceId);
+  }
+
+  function cancelOpeningActivity(){
+    const il=S.initialLife;
+    if(!il||!il.openingEvent||il.openingEvent.status!=='in_progress'){
+      return {ok:false,msg:'No hay actividad inicial en curso.'};
+    }
+    il.openingEvent.status='active';
+    il.openingEvent.chosenId=null;
+    il.openingEvent.activity=null;
+    if(typeof NAV_HUD!=='undefined'&&typeof NAV_HUD.clearGpsRoute==='function'){
+      try{NAV_HUD.clearGpsRoute();}catch(_){}
+    }
+    if(typeof save==='function')save();
+    return {ok:true,msg:'Actividad pospuesta. Puedes retomarla o elegir otra opción.'};
+  }
+
+  function tickOpeningActivity(dt){
+    const il=S.initialLife;
+    if(!il||!il.openingEvent||il.openingEvent.status!=='in_progress'||!il.openingEvent.activity)return;
+    const act=il.openingEvent.activity;
+    const px=(typeof pl!=='undefined'&&pl&&Number.isFinite(pl.x))?pl.x:0;
+    const pz=(typeof pl!=='undefined'&&pl&&Number.isFinite(pl.z))?pl.z:0;
+    const dist=Math.hypot(act.x-px,act.z-pz);
+    if(dist<=act.radius){
+      if(!act.arrivedNotified){
+        act.arrivedNotified=true;
+        if(typeof anm==='function'&&typeof pl!=='undefined'&&pl)anm(pl,act.anim||'wrench',1.4);
+        if(typeof toast==='function')toast(`🛠️ Llegaste al lugar: realizando "${act.label}"...`);
+      }
+      act.dwellSec=(act.dwellSec||0)+(Number(dt)||0.016);
+      if(act.dwellSec>=(act.requiredDwellSec||1.1)){
+        const res=completeOpeningActivity();
+        if(res&&res.ok&&typeof toast==='function')toast(`✅ ${res.msg}`);
+      }
+    }else{
+      act.dwellSec=0;
+    }
+  }
+
   function openOpeningEventDlg(){
     const il=S.initialLife;
     if(!il||!il.openingEvent)return false;
     const evDef=OPENING_EVENTS[il.openingEvent.id];
     if(!evDef||typeof show!=='function')return false;
     const active=il.openingEvent.status==='active';
-    const body=`${evDef.icon} ${evDef.title}\n${evDef.detail}${!active?`\n\nResultado: ${il.openingEvent.outcome}`:''}`;
-    const opts=active
-      ?evDef.choices.map(ch=>[ch.label,()=>{
-        const res=resolveOpeningEvent(ch.id);
+    const inProg=il.openingEvent.status==='in_progress'&&il.openingEvent.activity;
+    let extra='';
+    if(inProg){
+      const px=(typeof pl!=='undefined'&&pl&&Number.isFinite(pl.x))?pl.x:0;
+      const pz=(typeof pl!=='undefined'&&pl&&Number.isFinite(pl.z))?pl.z:0;
+      const dist=Math.round(Math.hypot(inProg.x-px,inProg.z-pz));
+      extra=`\n\n📍 Actividad en curso: ${inProg.label} (a ${dist}m del punto marcado).`;
+    }else if(!active){
+      extra=`\n\nResultado: ${il.openingEvent.outcome}`;
+    }
+    const body=`${evDef.icon} ${evDef.title}\n${evDef.detail}${extra}`;
+    let opts;
+    if(active){
+      opts=evDef.choices.map(ch=>[ch.label,()=>{
+        const res=isChoicePhysicalActivity(ch)?startOpeningActivity(ch.id):resolveOpeningEvent(ch.id);
         if(typeof toast==='function')toast(res.msg);
         if(typeof closeDlg==='function')closeDlg();
         return '';
-      }])
-      :[['Cerrar',()=>{if(typeof closeDlg==='function')closeDlg();return '';}]];
+      }]);
+    }else if(inProg){
+      opts=[
+        ['🛠️ Completar actividad aquí',()=>{
+          const res=completeOpeningActivity();
+          if(typeof toast==='function')toast(res.msg);
+          if(res.ok&&typeof closeDlg==='function')closeDlg();
+          return '';
+        }],
+        ['↩️ Posponer actividad',()=>{
+          const res=cancelOpeningActivity();
+          if(typeof toast==='function')toast(res.msg);
+          if(typeof closeDlg==='function')closeDlg();
+          return '';
+        }],
+        ['Cerrar',()=>{if(typeof closeDlg==='function')closeDlg();return '';}]
+      ];
+    }else{
+      opts=[['Cerrar',()=>{if(typeof closeDlg==='function')closeDlg();return '';}]];
+    }
     show({n:`${evDef.icon} Primer acontecimiento · Destinos de Cero`,o:()=>opts},body);
     return true;
   }
@@ -1647,6 +1802,15 @@ const INITIAL_LIFE_DIRECTOR=(()=>{
 
   function getHudHint(){
     const il=S.initialLife;
+    if(il&&il.openingEvent&&il.openingEvent.status==='in_progress'&&il.openingEvent.activity){
+      const act=il.openingEvent.activity;
+      const px=(typeof pl!=='undefined'&&pl&&Number.isFinite(pl.x))?pl.x:0;
+      const pz=(typeof pl!=='undefined'&&pl&&Number.isFinite(pl.z))?pl.z:0;
+      const dist=Math.round(Math.hypot(act.x-px,act.z-pz));
+      return dist<=act.radius
+        ?`🛠️ En el lugar: completando "${act.label}"...`
+        :`📍 ${act.label} (${dist}m · sigue la ruta GPS)`;
+    }
     if(il&&il.openingEvent&&il.openingEvent.status==='active'){
       return `${il.openingEvent.icon} ${il.openingEvent.title} (abre 📱 Diario)`;
     }
@@ -1690,6 +1854,11 @@ const INITIAL_LIFE_DIRECTOR=(()=>{
     applyLifePlan,
     startNewLife,
     resolveOpeningEvent,
+    isChoicePhysicalActivity,
+    startOpeningActivity,
+    completeOpeningActivity,
+    cancelOpeningActivity,
+    tickOpeningActivity,
     openOpeningEventDlg,
     getDynamicGoals,
     getHudHint,

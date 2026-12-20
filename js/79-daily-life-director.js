@@ -1953,6 +1953,87 @@
       };
     }
 
+    function recordExternalEvent(eventType, payload) {
+      const dl = ensure();
+      const s = global.S || {};
+      const day = s.d || 1;
+      const p = payload || {};
+      const typeStr = String(eventType || 'external');
+      const masked = !!(s && s.mask);
+      const isFight = typeStr === 'street_fight' || typeStr === 'combat';
+      const title = p.title || (isFight ? `Pelea callejera con ${p.foe || 'un rival'}` : `Evento: ${typeStr}`);
+      const outcomeLabel = p.outcomeLabel || (isFight
+        ? (p.playerWon ? `Venciste a ${p.foe || 'tu rival'} (${p.reason || 'ko'})` : `Combate con ${p.foe || 'rival'} (${p.reason || 'fin'})`)
+        : (p.detail || 'Registrado'));
+
+      const entry = {
+        id: `ext_${typeStr}_${day}_${Math.round(nowMinutes())}`,
+        sitId: `ext_${typeStr}`,
+        category: isFight ? 'convivencia' : (p.category || 'general'),
+        title,
+        day,
+        subject: 'Jugador',
+        outcome: { id: p.reason || (p.playerWon ? 'win' : 'end'), label: outcomeLabel },
+        payload: p,
+        external: true
+      };
+      dl.history.push(entry);
+      if (dl.history.length > 120) dl.history.shift();
+
+      // Registrar memoria en el rival y en testigos cercanos (respetando máscara)
+      const witnessNames = new Set();
+      if (p.foe && typeof p.foe === 'string') witnessNames.add(p.foe);
+      const pos = getPlayerPos();
+      const npcs = getAllLiveNpcs();
+      for (const npc of npcs) {
+        if (!npc || !npc.n || npc.n === 'Jugador' || npc.vis === 0) continue;
+        const nPos = getNpcPos(npc);
+        if (Math.hypot(nPos[0] - pos[0], nPos[1] - pos[1]) <= 18) {
+          witnessNames.add(npc.n);
+        }
+      }
+
+      let memoriesRecorded = 0;
+      for (const npcName of witnessNames) {
+        if (!dl.memories[npcName]) dl.memories[npcName] = [];
+        const isFoe = p.foe && npcName === p.foe;
+        const mem = {
+          id: `dlm_${entry.id}_${npcName}`,
+          sitId: entry.sitId,
+          title,
+          tag: isFight ? 'pelea_callejera' : typeStr,
+          day,
+          subject: masked ? null : 'Jugador',
+          knownSubject: !masked,
+          outcomeId: entry.outcome.id,
+          outcomeLabel,
+          emotion: isFoe ? 'annoyed' : (isFight ? 'tense' : 'neutral'),
+          importance: isFight ? 2 : 1,
+          persistence: isFight ? 'medium' : 'short',
+          source: isFoe ? 'experienced' : 'witnessed',
+          mentionedCount: 0
+        };
+        dl.memories[npcName].push(mem);
+        if (dl.memories[npcName].length > 24) dl.memories[npcName].shift();
+        memoriesRecorded++;
+
+        if (global.NPC_MIND && typeof global.NPC_MIND.getMind === 'function' && typeof global.NPC_MIND.remember === 'function') {
+          try {
+            const npcObj = findNpcByName(npcName);
+            const mind = global.NPC_MIND.getMind(npcName, npcObj);
+            if (mind) {
+              global.NPC_MIND.remember(mind, 'daily_life', `${title}: ${outcomeLabel}`, isFoe ? -2 : -1, { sitId: entry.sitId, knownSubject: !masked });
+            }
+          } catch (_) {}
+        }
+      }
+
+      // Emitir al bus interno por si alguna situación cotidiana reacciona a este evento
+      try { emit(typeStr, Object.assign({ subject: 'Jugador' }, p)); } catch (_) {}
+      notify('external_event', entry);
+      return { ok: true, entry, witnesses: witnessNames.size, memoriesRecorded };
+    }
+
     function reset(opts) {
       if (global.S) global.S.dailyLife = defaultDailyLife();
       if (opts && opts.seed !== undefined) setSeed(opts.seed);
@@ -1977,6 +2058,7 @@
       evaluateNpcPerception,
       decideNpcReaction,
       emit,
+      recordExternalEvent,
       tick,
       dailyTick,
       intervene,

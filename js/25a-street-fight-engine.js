@@ -1609,8 +1609,9 @@
               foe: foe.name, reason, playerWon, bystanders: ses.bystanders.length
             });
           }
-          if (mod.id === 'cruces' && typeof global.CRUCES_DE_CERO !== 'undefined' && typeof global.CRUCES_DE_CERO.recordCombatOutcome === 'function') {
-            global.CRUCES_DE_CERO.recordCombatOutcome(foe.name, playerWon, reason);
+          const crucesDir = global.CRUCES_DE_CERO || global.CERO_ENCOUNTER_DIRECTOR;
+          if ((mod.id === 'cruces' || mod.id === 'street') && crucesDir && typeof crucesDir.recordCombatOutcome === 'function') {
+            crucesDir.recordCombatOutcome(foe.name, playerWon, reason);
           }
         }
       }

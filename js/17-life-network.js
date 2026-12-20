@@ -2137,3 +2137,4 @@ const LIFE={
     show({n:'💬 Cero-Chat · Mensajería y Grupos',phone:1,o:()=>ops},'Mensajes privados, grupos vecinales y contactos.',html);
   }
 };
+if(typeof window!=='undefined')window.LIFE=LIFE;

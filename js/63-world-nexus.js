@@ -1084,3 +1084,4 @@ const WORLD_NEXUS = (() => {
     openInspectorDlg
   };
 })();
+if(typeof window!=='undefined')window.WORLD_NEXUS=WORLD_NEXUS;

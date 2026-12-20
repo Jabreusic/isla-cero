@@ -3165,4 +3165,4 @@ const WSD={
 
 WSD.ensure();
 WSD.INT.ensure();
-if(typeof window!=='undefined')window.ISLA_WSD=WSD;
+if(typeof window!=='undefined'){window.ISLA_WSD=WSD;window.WSD=WSD;}
