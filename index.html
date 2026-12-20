@@ -12,7 +12,6 @@
 </head><body>
 <canvas id="cv"></canvas>
 <div id="gameFilterOverlay" aria-hidden="true"></div>
-<button id="bThreeView" type="button" aria-pressed="false" title="Explorar Barrio Sur en Three.js (F5 · solo ?dev=1)" hidden>Explorar 3D</button>
 <div id="hud"><div id="r1"><div id="moneyHud" role="group" aria-label="Saldos"><span id="mo" title="Efectivo limpio en mano"></span><span id="bankHud" title="Dinero en cuentas bancarias"></span><span id="illicitHud" title="Dinero ilícito pendiente de blanquear" hidden></span></div><span id="ti"></span><span id="de"></span><span id="debt" hidden></span></div>
 <button id="hudMinimap" type="button" hidden aria-label="Minimapa táctico. Toca para ampliar el mapa" title="Toca para ampliar el mapa"><canvas id="hudMinimapCanvas" width="116" height="116"></canvas><span id="hudMinimapMode" aria-hidden="true">🗺️</span></button>
 <div id="bars"><div id="needsGauge" role="group" aria-label="Hambre 75%, sed 100%"><div id="needHunger" class="need-half hunger" title="Hambre"><span aria-hidden="true">🍗</span><div class="need-reading"><small class="vital-trend" id="trendHunger" aria-hidden="true">·</small></div></div><div id="needThirst" class="need-half thirst" title="Sed"><span aria-hidden="true">💧</span><div class="need-reading"><small class="vital-trend" id="trendThirst" aria-hidden="true">·</small></div></div></div><div id="s2"><span>⚡ Energía</span><i><b id="b2" style="background:linear-gradient(90deg,#d97706,#facc15)"></b></i></div><div id="s3"><span>🧼 Higiene</span><i><b id="b3" style="background:linear-gradient(90deg,#0284c7,#38bdf8)"></b></i></div><div id="s4"><span>❤️ Salud</span><i><b id="b4" style="background:linear-gradient(90deg,#059669,#34d399)"></b></i></div><div id="life-wc" class="life-vital" role="meter" aria-label="Baño" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="--core-c:#2dd4bf"><span data-icon="🚻">🚻 Baño</span><i><b style="background:#2dd4bf"></b></i></div><div id="life-social" class="life-vital" role="meter" aria-label="Social" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="--core-c:#c4b5fd"><span data-icon="💬">💬 Social</span><i><b style="background:#c4b5fd"></b></i></div><div id="life-fun" class="life-vital" role="meter" aria-label="Ocio" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="--core-c:#fb923c"><span data-icon="🎲">🎲 Ocio</span><i><b style="background:#fb923c"></b></i></div><div id="illnessStatus" hidden role="status" aria-live="polite"><span>🤒 Enfermedad</span><b id="illSeverity"></b></div></div><button id="hudTopPeek" class="hud-peek" type="button" aria-label="Mostrar HUD superior durante unos segundos" title="Mostrar información superior">⌄</button><button id="hudNeedsPeek" class="hud-peek" type="button" aria-label="Mostrar necesidades durante unos segundos" title="Mostrar necesidades">›</button></div>
@@ -150,74 +149,51 @@ catch(error){console.error('Motor global de personajes:',error);if(typeof toast=
   if('serviceWorker' in navigator && (location.protocol==='https:' || location.hostname==='localhost' || location.hostname==='127.0.0.1')){
     window.addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js').catch(()=>{})});
   }
-  const params=new URLSearchParams(location.search),button=document.getElementById('bThreeView');
+  const params=new URLSearchParams(location.search);
   const isDevMode=params.get('dev')==='1';
   window.ISLA_DEV_TOOLS=isDevMode;
-  if(button)button.hidden=!isDevMode;
-  const explorePrefKey='islacero_explore3d_default_v2';
-  let preferExplore=params.get('pilot3d')!=='0',loading=null,autoQueued=false;
-  try{const stored=localStorage.getItem(explorePrefKey);if(isDevMode&&stored!==null&&params.get('pilot3d')!=='1'&&params.get('pilot3d')!=='0')preferExplore=stored==='1'}catch(e){}
-  if(params.get('pilot3d')==='1')preferExplore=true;
-  const savePreference=()=>{try{localStorage.setItem(explorePrefKey,preferExplore?'1':'0')}catch(e){}};
-  const sync=()=>{
-    const active=!!(window.ISLA_PILOT_3D&&window.ISLA_PILOT_3D.active);
-    if(!button)return;
-    button.hidden=!isDevMode;
-    button.setAttribute('aria-pressed',String(active));
-    button.textContent=active?'Vista clásica':'Explorar 3D';
-    button.classList.toggle('active',active);
-  };
+  let autoEnabled=true,loading=null,autoQueued=false;
+  const sync=()=>{};
   function report3D(error){
     const message=String(error?.message||error);
     const reason=/fetch|import|module|módulo|network/i.test(message)
       ?'Faltan archivos 3D. Abre Isla Cero con conexión para actualizar.'
       :message.slice(0,120);
-    if(typeof toast==='function')toast('Vista clásica · '+reason);
+    if(typeof toast==='function')toast('Motor 3D · '+reason);
   }
   const load=()=>loading||(loading=new Promise((resolve,reject)=>{
     const bridge=document.createElement('script');
     bridge.src='js/59-pilot-3d-source.js?v=34';
-    bridge.onload=()=>import('./js/60-pilot-3d.mjs?v=88').then(resolve,reject);
+    bridge.onload=()=>import('./js/60-pilot-3d.mjs?v=91').then(resolve,reject);
     bridge.onerror=()=>reject(new Error('No se pudo cargar el módulo 3D.'));
     document.body.appendChild(bridge);
   }).catch(error=>{loading=null;throw error}));
-  const toggle=async()=>{
-    button.disabled=true;
-    button.textContent='Cargando 3D…';
+  const activate3D=async()=>{
     try{
       await load();
-      const wasActive=window.ISLA_PILOT_3D.active;
-      const active=window.ISLA_PILOT_3D.toggle(!wasActive);
-      if(active||wasActive){preferExplore=active;savePreference()}
-      else if(window.ISLA_PILOT_3D.startError)report3D(window.ISLA_PILOT_3D.startError);
-      else if(typeof toast==='function')toast('La exploración 3D está disponible al entrar en Barrio Sur.');
+      if(!window.ISLA_PILOT_3D.active){
+        const active=window.ISLA_PILOT_3D.toggle(true);
+        if(!active&&window.ISLA_PILOT_3D.startError)report3D(window.ISLA_PILOT_3D.startError);
+      }
     }catch(error){
-      console.error('Vista 3D:',error);
+      console.error('Motor 3D:',error);
       report3D(error);
-    }finally{button.disabled=false;sync()}
+    }
   };
-  const disableAuto=()=>{preferExplore=false;sync()};
-  window.ISLA_THREE={load,toggle,sync,disableAuto,isDevMode};
-  if(button)button.addEventListener('click',toggle);
-  if(isDevMode){
-    addEventListener('keydown',event=>{
-      if(event.key!=='F5')return;
-      event.preventDefault();event.stopImmediatePropagation();toggle();
-    },true);
-  }
+  const disableAuto=()=>{autoEnabled=false};
+  window.ISLA_THREE={load,activate3D,sync,disableAuto,isDevMode};
   const checkAuto=()=>{
-    if(!preferExplore||autoQueued||!S.intro||typeof WSD==='undefined'||typeof pl==='undefined'||
+    if(!autoEnabled||autoQueued||!S.intro||typeof WSD==='undefined'||typeof pl==='undefined'||
        window.ISLA_PILOT_3D&&window.ISLA_PILOT_3D.active)return;
     const entry=upFloor?retPos:pl;
     if(!entry||!Number.isFinite(entry.x)||!Number.isFinite(entry.z))return;
     autoQueued=true;
     load().then(()=>{
-      if(preferExplore&&window.ISLA_PILOT_SOURCE.frame().canRender3D&&
+      if(autoEnabled&&window.ISLA_PILOT_SOURCE.frame().canRender3D&&
          !window.ISLA_PILOT_3D.toggle(true))throw new Error(window.ISLA_PILOT_3D.startError||'No se pudo activar la vista 3D.');
-      sync();
     }).catch(error=>{
-      preferExplore=false;
-      console.error('Exploración 3D:',error);
+      autoEnabled=false;
+      console.error('Motor 3D:',error);
       report3D(error);
     }).finally(()=>{autoQueued=false});
   };
@@ -225,23 +201,20 @@ catch(error){console.error('Motor global de personajes:',error);if(typeof toast=
   setTimeout(checkAuto,0);
   if(params.get('sandbox')==='1'||params.get('pilot3d')==='1'){
     load().then(()=>{
-      if(params.get('pilot3d')==='1'){
-        if(params.get('sandbox')==='1'&&params.has('interior')){
-          const entry=WSD.rebuildTopology().entrances;
-          const door=Object.values(entry).find(e=>e.accessible&&e.interiorId===params.get('interior'));
-          const edge=door&&Object.values(WSD.networks.interior.edges).find(e=>e.a===door.nodeId);
-          if(edge){
-            const point=WSD.networks.interior.nodes[edge.b];
-            pl.x=point.x;pl.z=point.z;
-            inBld=WSD.entities[door.buildingId].ref;
-            inBld.open=1;
-          }
+      if(params.get('sandbox')==='1'&&params.has('interior')){
+        const entry=WSD.rebuildTopology().entrances;
+        const door=Object.values(entry).find(e=>e.accessible&&e.interiorId===params.get('interior'));
+        const edge=door&&Object.values(WSD.networks.interior.edges).find(e=>e.a===door.nodeId);
+        if(edge){
+          const point=WSD.networks.interior.nodes[edge.b];
+          pl.x=point.x;pl.z=point.z;
+          inBld=WSD.entities[door.buildingId].ref;
+          inBld.open=1;
         }
-        window.ISLA_PILOT_3D.top=params.get('camera')==='top';
-        window.ISLA_PILOT_3D.toggle(true);
       }
-      sync();
-    }).catch(error=>console.error('Vista 3D:',error));
+      window.ISLA_PILOT_3D.top=params.get('camera')==='top';
+      window.ISLA_PILOT_3D.toggle(true);
+    }).catch(error=>console.error('Motor 3D:',error));
   }
 })();
 </script>

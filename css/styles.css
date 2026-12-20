@@ -4,11 +4,6 @@
 *{box-sizing:border-box}[hidden]{display:none!important}
 html,body{width:100%;height:100%;height:100dvh;margin:0;overflow:hidden;background:var(--bg);color:var(--tx);font:14px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
 #cv{position:fixed;inset:0;width:100vw;height:100vh;width:100dvw;height:100dvh;display:block;image-rendering:pixelated;z-index:0}
-#bThreeView{position:fixed;top:calc(env(safe-area-inset-top,0px) + 50px);right:100px;z-index:6;padding:6px 11px;border:1.5px solid #67e8f9;border-radius:999px;background:#102a35e8;color:#e0faff;font:800 11px system-ui;box-shadow:0 3px 10px #0007;cursor:pointer;touch-action:manipulation}
-#bThreeView.active{border-color:#facc15;background:#49350de8;color:#fff3c4}
-#bThreeView:disabled{opacity:.7;cursor:wait}
-body.dlg-open #bThreeView,body.deep-conversation #bThreeView{opacity:0;pointer-events:none}
-@media(max-width:720px){#bThreeView{top:calc(env(safe-area-inset-top,0px) + 52px);right:12px;padding:7px 10px}}
 #hud,#tk,#ob,.btn,#js,#gp,#kh{z-index:5}#scrim{position:fixed;inset:0;background:rgba(6,10,18,.72);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);z-index:9}#dlg{z-index:10}
 body.dlg-open #hud,body.dlg-open #driveHud,body.dlg-open #ob,body.dlg-open #bM,body.dlg-open #bI,body.dlg-open #js,body.dlg-open #pilot3dLookStick,body.dlg-open #bA,body.dlg-open #bR,body.dlg-open #bP,body.dlg-open #gp,body.dlg-open #bDriveMode,body.dlg-open #cqcBar,body.dlg-open .rc{opacity:0!important;pointer-events:none!important}
 body.deep-conversation #hud,body.deep-conversation #driveHud,body.deep-conversation #ob,body.deep-conversation #bM,body.deep-conversation #bI,body.deep-conversation #js,body.deep-conversation #pilot3dLookStick,body.deep-conversation #bA,body.deep-conversation #bR,body.deep-conversation #bP,body.deep-conversation #gp,body.deep-conversation #bDriveMode,body.deep-conversation #cqcBar,body.deep-conversation .rc{opacity:0!important;pointer-events:none!important}
@@ -669,7 +664,6 @@ body.perf-ultralow *{animation:none!important}
   #gpsArrow{width:18px;height:18px;flex-basis:18px;font-size:10px}
   #ob{top:calc(var(--sat) + 46px);left:calc(var(--sal) + 8px);right:auto;max-width:min(230px,32vw);padding:3px 8px;font-size:9.5px}
   #hudMinimap{top:calc(var(--sat) + 34px);right:calc(var(--sar) + 8px);width:112px;height:112px;border-radius:14px}
-  #bThreeView{top:calc(var(--sat) + 36px);right:calc(var(--sar) + 126px);padding:4px 9px;font-size:10px}
   #mpHud{top:calc(var(--sat) + 150px);right:calc(var(--sar) + 8px);max-width:30vw;font-size:9.5px;padding:3px 7px}
   #npcPerception{top:calc(var(--sat) + 150px);right:calc(var(--sar) + 8px);height:26px}
   #alertBanner{top:calc(var(--sat) + var(--hud-stack-top, 38px));max-width:min(380px,54vw);font-size:10.5px;padding:4px 10px}
@@ -1263,9 +1257,6 @@ body.hud-ctx-shopping #contextualActions{
   line-height:1;
   pointer-events:none;
 }
-@media (min-width: 761px) and (pointer: fine){
-  #bThreeView{right:160px}
-}
 @media (max-width: 760px) and (orientation: portrait){
   #hudMinimap{
     top:calc(var(--sat,0px) + 74px);
@@ -1273,10 +1264,6 @@ body.hud-ctx-shopping #contextualActions{
     width:108px;
     height:108px;
     border-radius:14px;
-  }
-  #bThreeView{
-    top:calc(var(--sat,0px) + 74px);
-    right:calc(var(--sar,0px) + 122px);
   }
 }
 @media (orientation: landscape) and (max-height: 540px){
@@ -1286,10 +1273,6 @@ body.hud-ctx-shopping #contextualActions{
     width:112px;
     height:112px;
     border-radius:14px;
-  }
-  #bThreeView{
-    top:calc(var(--sat,0px) + 36px);
-    right:calc(var(--sar,0px) + 126px);
   }
 }
 body.perf-low #hudMinimap{

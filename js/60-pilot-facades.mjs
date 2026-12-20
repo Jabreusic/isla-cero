@@ -139,8 +139,8 @@ export function addNativeFacade(shell,width,depth,height,door,style,open,box){
     shell.add(sign);
   }
   if(kind==='pharmacy'){
-    face((door+span)/2,1.55,.2,.68,.19,.055,'#6ee7ae');
-    face((door+span)/2,1.55,.205,.19,.68,.055,'#6ee7ae');
+    face((door+span)/2,1.55,.2,.68,.19,.055,'#6ee7ae','emissive');
+    face((door+span)/2,1.55,.205,.19,.68,.055,'#6ee7ae','emissive');
   }
   if(kind==='barber')for(const y of [.94,2.09])face(door/2+.19,y,.155,.22,.12,.38,trim);
   if(kind==='barber')for(let i=0;i<10;i++)
@@ -179,7 +179,7 @@ export function addNativeFacade(shell,width,depth,height,door,style,open,box){
       face(x,.16,.18,.42,.32,.44,trim);
     }
     if(kind==='cinema'||kind==='night')for(let i=-6;i<=6;i++)
-      face(i*(width-.65)/13,2.36,.85,.11,.1,.08,kind==='cinema'?'#fff0a6':'#ff8bdb');
+      face(i*(width-.65)/13,2.36,.85,.11,.1,.08,kind==='cinema'?'#fff0a6':'#ff8bdb','emissive');
     const art=['cinema','night','campus','market'].includes(kind)?kind:'campus';
     const poster=new THREE.Mesh(panel,posterMaterial(art));
     poster.rotation.y=Math.PI/2;

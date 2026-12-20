@@ -13,11 +13,11 @@ test('Fase 1 HUD: herramientas de desarrollo gateadas bajo ?dev=1 y cámara movi
   const pilot = read('js/60-pilot-3d.mjs');
   const ui = read('js/06-ui.js');
 
-  // Botón Vista clásica / Explorar 3D oculto por defecto y gateado a ?dev=1
-  assert.match(html, /<button id="bThreeView"[^>]*hidden>/);
+  // Botón Vista clásica / Explorar 3D eliminado y arranque exclusivamente en 3D
+  assert.doesNotMatch(html, /id="bThreeView"/);
+  assert.doesNotMatch(html, /Vista clásica/);
   assert.match(html, /const isDevMode=params\.get\('dev'\)==='1'/);
   assert.match(html, /window\.ISLA_DEV_TOOLS=isDevMode/);
-  assert.match(html, /if\(isDevMode\)\{\s*addEventListener\('keydown'/);
 
   // Inspector territorial, protagonista 3D, estudio, lab y benchmark gateados a ?dev=1
   assert.match(pilot, /if\(isDevToolsEnabled\(\)\)\{\s*import\('\.\/60-pilot-spatial-inspector\.mjs\?v=15'\)/);
@@ -185,6 +185,7 @@ test('Fase 1 P0 Textura territorial: 07a-ground-texture.js no reserva el búfer 
     save() {},
     restore() {},
     createPattern: () => ({}),
+    createLinearGradient: () => ({ addColorStop() {} }),
     getImageData: (x, y, w, h) => {
       getImageDataCalls++;
       return { data: new Uint8ClampedArray(16) };
