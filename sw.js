@@ -1,9 +1,10 @@
 // ISLA CERO — Service Worker PWA (caché inteligente offline + actualizaciones automáticas)
-const CACHE_NAME = 'isla-cero-pwa-v20';
+const CACHE_NAME = 'isla-cero-pwa-v22';
 const STATIC_SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
+  './icons/atardecer.jpg',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png'

@@ -9,7 +9,27 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="css/styles.css?v=91">
 <link rel="stylesheet" href="css/mi-camino.css?v=2">
-</head><body>
+<link rel="stylesheet" href="css/title.css?v=2">
+</head><body class="title-screen">
+<main id="titleScreen">
+  <div class="horizon"></div>
+  <section>
+    <h1>ISLA <span>CERO</span></h1>
+    <div class="republic">República de Cero · 2041</div>
+    <nav aria-label="Menú principal"></nav>
+  </section>
+  <footer></footer>
+</main>
+<script>
+  window._pwaInstallPrompt=null;
+  window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();window._pwaInstallPrompt=e});
+  window.addEventListener('appinstalled',()=>{window._pwaInstallPrompt=null});
+  if('serviceWorker' in navigator && (location.protocol==='https:' || location.hostname==='localhost' || location.hostname==='127.0.0.1')){
+    window.addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js').catch(()=>{})});
+  }
+</script>
+<script defer src="js/title.js?v=2"></script>
+<template id="gameShell">
 <canvas id="cv"></canvas>
 <div id="gameFilterOverlay" aria-hidden="true"></div>
 <div id="hud"><div id="r1"><div id="moneyHud" role="group" aria-label="Saldos"><span id="mo" title="Efectivo limpio en mano"></span><span id="bankHud" title="Dinero en cuentas bancarias"></span><span id="illicitHud" title="Dinero ilícito pendiente de blanquear" hidden></span></div><span id="ti"></span><span id="de"></span><span id="debt" hidden></span></div>
@@ -32,21 +52,21 @@
 <div id="pie" hidden><div id="npcRelCard" hidden role="status" aria-live="polite"><div id="npcRelAv" class="npc-rel-av" aria-hidden="true"><span id="npcRelHair"></span><b id="npcRelInit"></b></div><div class="npc-rel-info"><div class="npc-rel-row"><strong id="npcRelName"></strong><span id="npcRelBadge"></span></div><div class="npc-rel-bar"><i id="npcRelFill"></i></div><small id="npcRelNext"></small></div></div><div id="pieChip" hidden></div><button id="pieHub" type="button" aria-label="Cerrar menú"><b id="pieIc"></b><span id="pieNm"></span></button><div id="pieRing"></div><div id="pieDialogue" role="status" aria-live="polite" hidden></div></div><div id="sub" role="status" aria-live="polite" hidden></div>
 <script src="js/00-performance-lab.js?v=9"></script>
 <script src="js/52-product-art.js?v=1"></script>
-<script src="js/01-state.js?v=86"></script>
+<script src="js/01-state.js?v=87"></script>
 <script src="js/81-interaction-architecture.js?v=1"></script>
 <script src="js/76-player-life.js?v=1"></script>
 <script src="js/02-world.js?v=78"></script>
 <script src="js/03-systems.js?v=63"></script>
 <script src="js/04-floors.js?v=67"></script>
 <script src="js/05-city.js?v=56"></script>
-<script src="js/06-ui.js?v=116"></script>
+<script src="js/06-ui.js?v=117"></script>
 <script src="js/07c-gfx-config.js?v=2"></script>
 <script src="js/07-render.js?v=110"></script>
 <script src="js/07a-ground-texture.js?v=1"></script>
 <script src="js/07b-vehicle-physics.js?v=2"></script>
 <script src="js/07e-cardboard-sprites.js?v=1"></script>
 <script src="js/07d-world-simulation.js?v=1"></script>
-<script src="js/08-main.js?v=123"></script>
+<script src="js/08-main.js?v=124"></script>
 <script src="js/09-missions.js?v=47"></script>
 <script src="js/10-huella.js?v=53"></script>
 <script src="js/11-eco.js?v=48"></script>
@@ -132,23 +152,9 @@ if(new URLSearchParams(location.search).get('dev')==='1'){
 <script src="js/80-initial-life-director.js?v=2"></script>
 <script src="js/82-hud-manager.js?v=2"></script>
 <script src="js/83-hud-minimap.js?v=3"></script>
-<script type="module">
-import * as SpatialSanitization from './js/74-spatial-sanitization.mjs';
-window.SpatialSanitization=SpatialSanitization;
-</script>
-<script type="module">
-import {installGlobalCharacterRenderer} from './js/73-global-character-renderer.mjs?v=3';
-try{installGlobalCharacterRenderer()}
-catch(error){console.error('Motor global de personajes:',error);if(typeof toast==='function')toast('No se pudo preparar el motor global de personajes.')}
-</script>
+<script type="module" src="js/game-modules.mjs?v=1"></script>
 <script>
 (() => {
-  window._pwaInstallPrompt=null;
-  window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();window._pwaInstallPrompt=e});
-  window.addEventListener('appinstalled',()=>{window._pwaInstallPrompt=null});
-  if('serviceWorker' in navigator && (location.protocol==='https:' || location.hostname==='localhost' || location.hostname==='127.0.0.1')){
-    window.addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js').catch(()=>{})});
-  }
   const params=new URLSearchParams(location.search);
   const isDevMode=params.get('dev')==='1';
   window.ISLA_DEV_TOOLS=isDevMode;
@@ -183,7 +189,7 @@ catch(error){console.error('Motor global de personajes:',error);if(typeof toast=
   const disableAuto=()=>{autoEnabled=false};
   window.ISLA_THREE={load,activate3D,sync,disableAuto,isDevMode};
   const checkAuto=()=>{
-    if(!autoEnabled||autoQueued||!S.intro||typeof WSD==='undefined'||typeof pl==='undefined'||
+    if(!gameRunning||!autoEnabled||autoQueued||!S.intro||typeof WSD==='undefined'||typeof pl==='undefined'||
        window.ISLA_PILOT_3D&&window.ISLA_PILOT_3D.active)return;
     const entry=upFloor?retPos:pl;
     if(!entry||!Number.isFinite(entry.x)||!Number.isFinite(entry.z))return;
@@ -197,8 +203,10 @@ catch(error){console.error('Motor global de personajes:',error);if(typeof toast=
       report3D(error);
     }).finally(()=>{autoQueued=false});
   };
-  setInterval(checkAuto,900);
-  setTimeout(checkAuto,0);
+  window.addEventListener('isla:playing',()=>{
+    setInterval(checkAuto,900);
+    setTimeout(checkAuto,0);
+  },{once:true});
   if(params.get('sandbox')==='1'||params.get('pilot3d')==='1'){
     load().then(()=>{
       if(params.get('sandbox')==='1'&&params.has('interior')){
@@ -265,4 +273,5 @@ catch(error){console.error('Motor global de personajes:',error);if(typeof toast=
   };
 })();
 </script>
+</template>
 </body></html>

@@ -1,0 +1,72 @@
+body.title-screen > :not(#titleScreen),
+body.title-screen.creating > #titleScreen section,
+body.title-screen.creating > #titleScreen footer {display:none!important}
+body.title-screen.creating > #dlg:not([hidden]),
+body.title-screen.creating > #scrim:not([hidden]) {display:flex!important}
+#titleScreen {
+  position:fixed; inset:0; overflow:hidden; isolation:isolate; background:#061421;
+  color:#fff7e2; display:flex; align-items:center; padding-left:max(8vw,var(--sal));
+  transition:opacity .45s; font-family:Arial,sans-serif;
+}
+#titleScreen .horizon,#titleScreen::before {
+  content:""; position:absolute; inset:0; z-index:-2;
+  background:center 24% / cover url(../icons/atardecer.jpg);
+  animation:islandDrift 48s ease-in-out infinite alternate;
+}
+#titleScreen::before {
+  z-index:-1; animation:none;
+  background:linear-gradient(90deg,#030e1ad9,transparent 68%),linear-gradient(0deg,#03101bc9,transparent 32%);
+}
+@keyframes islandDrift {to{transform:scale(1.075) translate(-1.4%,1%)}}
+#titleScreen section {max-height:100%; overflow:auto; padding:4vh 0; touch-action:pan-y}
+#titleScreen h1 {
+  font:900 clamp(48px,min(10vw,16vh),172px)/1 Impact,"Arial Black",sans-serif;
+  font-synthesis:none;
+  letter-spacing:.01em; margin:0 .15em 0 .08em; transform:skew(-7deg);
+  text-shadow:0 .045em #102135,0 .08em .2em #03101c80;
+}
+#titleScreen h1 span {color:#ffbd59}
+#titleScreen .republic,#titleScreen small,#titleScreen footer {
+  font:bold clamp(10px,1.05vw,15px)/1.6 Arial,sans-serif; text-transform:uppercase;
+  letter-spacing:.24em; display:flex; align-items:center; gap:1em;
+}
+#titleScreen .republic {margin:1.4em 0 min(8vh,6vw)}
+#titleScreen .republic::before {content:"";width:3em;height:2px;background:#ffbd59}
+#titleScreen nav {min-height:min(35vh,340px);max-width:min(84vw,510px)}
+#titleScreen nav > div {animation:islandIn .32s ease-out}
+@keyframes islandIn {from{opacity:0;transform:translateX(-12px)}}
+#titleScreen button {
+  display:flex; align-items:center; border:none; text-align:left; padding:0 .4em 0 0;
+  min-height:clamp(46px,6.7vh,72px); background:none; color:inherit; outline:none;
+  font:700 clamp(19px,2vw,32px)/1.2 Arial,sans-serif; cursor:pointer;
+  text-shadow:0 2px 6px #001125; transition:color .18s,transform .18s;
+}
+#titleScreen button::before {content:"";border:.28em solid transparent;border-left:.43em solid transparent;margin-right:.28em}
+#titleScreen button:focus {color:#ffca71;transform:translateX(.32em)}
+#titleScreen button:focus::before {border-left-color:currentColor}
+#titleScreen button:disabled {opacity:.54;cursor:default}
+#titleScreen small {color:#ffd99b;margin-bottom:8px}
+#titleScreen p {font-size:17px;line-height:1.45;text-shadow:0 2px 5px #000}
+#titleScreen footer {position:absolute;bottom:max(4vh,var(--sab));font-size:11px;letter-spacing:.13em}
+#titleScreen.leaving {opacity:0;pointer-events:none;z-index:2147483647}
+@media (max-aspect-ratio:1/1) {
+  #titleScreen {align-items:flex-end;padding-bottom:max(8vh,var(--sab))}
+  #titleScreen .horizon {background-position:68% center}
+  #titleScreen::before {background:linear-gradient(0deg,#03111cf7 4%,#05111fc9 42%,transparent 77%)}
+  #titleScreen h1 {font-size:14vw}
+  #titleScreen footer {bottom:max(3vh,var(--sab));font-size:9px}
+}
+@media (max-aspect-ratio:1/1) and (min-height:650px) {
+  #titleScreen section {height:100%;display:flex;flex-direction:column;padding-top:max(8vh,var(--sat))}
+  #titleScreen nav {margin-top:auto}
+  #titleScreen::before {background:linear-gradient(0deg,#03111cf7 4%,#05111fc9 40%,transparent 62%,#03111c99)}
+}
+@media (max-height:560px) {
+  #titleScreen section {padding:var(--sat) 0 var(--sab)}
+  #titleScreen button {min-height:clamp(36px,11vh,48px);font-size:18px}
+  #titleScreen .republic {margin:8px 0 12px}
+  #titleScreen footer {display:none}
+}
+@media (prefers-reduced-motion:reduce) {
+  #titleScreen,#titleScreen * {animation:none!important;transition:none!important}
+}

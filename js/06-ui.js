@@ -1682,9 +1682,6 @@ let _crMode='custom';
 let _crSeed=null;
 let _crPrefs={housing:'auto',job:'auto',debt:'auto',district:'auto'};
 let _pendingWorldCleanupIds=[];
-let _creatorPreviewFrame=null;
-let _creatorPreviewLook=null;
-let _creatorPreviewError=false;
 let _suspendedSaveSnapshot=null;
 let _pendingNewGameCreator=false;
 
@@ -1970,7 +1967,7 @@ function creatorBackgroundHistory(bg){
   return `<div style="margin-top:7px;padding-top:6px;border-top:1px solid var(--bd);font-size:10px;color:var(--mut)"><b style="color:var(--tx)">Trayectoria previa</b>${entries.length?entries.join(''):'<div>Sin cursos ni experiencia laboral registrada.</div>'}</div>`;
 }
 function drawCreatorAvatar(look){
-  _creatorPreviewLook=look;
+
   const canvas=$('creatorAvatar');
   if(!canvas)return;
   const width=canvas.clientWidth,height=canvas.clientHeight,ratio=Math.min(window.devicePixelRatio||1,2);
@@ -1981,33 +1978,10 @@ function drawCreatorAvatar(look){
   context.setTransform(ratio,0,0,ratio,0,0);
   context.fillStyle='#0b1725';
   context.fillRect(0,0,width,height);
-  if(!_creatorPreviewFrame){
-    const frame=document.createElement('iframe');
-    frame.title='Renderizador del personaje';
-    frame.setAttribute('aria-hidden','true');
-    frame.tabIndex=-1;
-    frame.style.cssText='position:fixed;left:-10000px;top:0;width:320px;height:260px;border:0;pointer-events:none';
-    frame.onload=()=>{_creatorPreviewError=!frame.contentWindow||typeof frame.contentWindow.sprite!=='function';drawCreatorAvatar(_creatorPreviewLook)};
-    frame.onerror=()=>{_creatorPreviewError=true;drawCreatorAvatar(_creatorPreviewLook)};
-    _creatorPreviewFrame=frame;
-    document.body.append(frame);
-    frame.src=`${location.pathname}?model-catalog=1`;
-  }
-  if(_creatorPreviewError){
-    context.fillStyle='#fca5a5';
-    context.font='10px system-ui';
-    context.textAlign='center';
-    context.fillText('No se pudo cargar el sprite',width/2,height/2);
-    return;
-  }
-  const win=_creatorPreviewFrame.contentWindow,source=win&&win.document.getElementById('cv');
-  if(!source||typeof win.sprite!=='function'){
-    context.fillStyle='#cbd5e1';
-    context.font='10px system-ui';
-    context.textAlign='center';
-    context.fillText('Cargando sprite original…',width/2,height/2);
-    return;
-  }
+  // Draw into an isolated buffer without loading a second game in an iframe.
+  const source=document.createElement('canvas');
+  source.width=320;
+  source.height=260;
   const sourceContext=source.getContext('2d');
   const outfit=OUTFITS[S.outfit||0]||OUTFITS[0];
   const characterLook={
@@ -2018,7 +1992,7 @@ function drawCreatorAvatar(look){
     eye:look.eye||'normal',nose:look.nose||'normal',mouth:look.mouth||'normal',
     pe:0,ot:outfit.ot,pt:outfit.pt,sh:outfit.sh||'#f8fafc',pants:outfit.pants||'regular',shoes:outfit.shoes||'sneakers'
   };
-  const gameData=win.ISLA_MODEL_DATA||(win.ISLA_MODEL_DATA={version:1,models:{}});
+  const gameData=window.ISLA_MODEL_DATA||(window.ISLA_MODEL_DATA={version:1,models:{}});
   if(!gameData.characters)gameData.characters={};
   const hadAppearance=Object.prototype.hasOwnProperty.call(gameData.characters,'9');
   const previousAppearance=gameData.characters['9'];
@@ -2030,7 +2004,7 @@ function drawCreatorAvatar(look){
   const baseline=source.height*.77;
   const pv=_creatorPreviewView||'f';
   try{
-    win.sprite(outfit.c,source.width/2,baseline,unit,9,0,1,0,false,'idle',pv==='b',pv,false);
+    sprite(outfit.c,source.width/2,baseline,unit,9,0,1,0,false,'idle',pv==='b',pv,false,false,null,sourceContext,true);
   }finally{
     if(hadAppearance)gameData.characters['9']=previousAppearance;
     else delete gameData.characters['9'];
@@ -2113,6 +2087,7 @@ function charCreatorDlg(view){
     if(typeof syncHairGroomFromLook==='function')syncHairGroomFromLook(S.look);
     S.intro=1;
     applyPlayerLook();
+    window.ISLA_TITLE?.enter();
     save();
     closeDlg();
     const welcome=S.look&&S.look.gender==='female'?'Bienvenida':'Bienvenido';
@@ -2194,6 +2169,7 @@ function startQuickGame(opts){
     :applyCreatorOrigin(CREATOR_BGS[0]);
   S.intro=1;
   applyPlayerLook();
+  window.ISLA_TITLE?.enter();
   save();
   closeDlg();
   const place=life&&life.state&&typeof INITIAL_LIFE_DIRECTOR!=='undefined'?INITIAL_LIFE_DIRECTOR.districtLabel(life.state.district):'Isla Cero';
@@ -2210,28 +2186,19 @@ function startSettings(){
     ['← Volver al Menú Principal',()=>{startScreen();return ''}]
   ]},'Configura gráficos, pantalla, tema y controles.',`<div class="ph-home"><div style="font-size:20px;font-weight:900">⚙️ Ajustes</div><div style="font-size:12px;color:var(--mut)">Personaliza el juego antes de empezar o desde una partida.</div></div>`)}
 function startScreen(){
-  const hasSave=!!S.intro;
-  const body=hasSave?`ISLA CERO · República de Cero, 2041\nPartida guardada: ${S.playerName||'Alex'} · Día ${S.d} (${dayN()}) · Cap. ${S.ch} · ${formatPCAmount(S.m)} (unidad ficticia)`:'ISLA CERO · República de Cero, 2041\nDestinos de Cero: cada nueva partida genera una vida distinta, con su propio distrito, situación y primer acontecimiento.';
-  const html=`<div class="ph-home" style="text-align:center"><div style="font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:#fde68a;font-weight:900">República de Cero · Año 2041 · v4.0</div><div style="font-size:26px;font-weight:900;color:#fff;margin:2px 0 4px">🌴 ISLA CERO</div><div style="font-size:12px;color:#cbd5e1">${hasSave?`Partida de <b>${esc(S.playerName||'Alex')}</b> · Día ${S.d} (${dayN()}) · Cap. ${S.ch} · 💵 ${formatPCAmount(S.m)}`:'Destinos de Cero · 10 distritos · vidas iniciales dinámicas · moneda ficticia PC$'}</div></div>`;
-  show({n:'🌴 ISLA CERO — Menú Principal',o:()=>[
-    ...(hasSave?[['▶️ Continuar partida',()=>{closeDlg();return ''}]]:[]),
-    ...(hasSave&&typeof MP_LOCAL!=='undefined'?[['👥 Multijugador Wi-Fi / P2P',()=>{MP_LOCAL.openApp();return ''}]]:[]),
-    ['🎲 Nueva partida · Destino aleatorio',()=>{startQuickGame({mode:'random'});return ''}],
-    ['🧭 Nueva partida · Origen personalizado',()=>{
-      // No borrar la partida guardada hasta que el jugador confirme «Comenzar nueva vida»
-      if(S&&S.intro)_suspendedSaveSnapshot=JSON.parse(JSON.stringify(S));
-      _pendingNewGameCreator=true;
-      const draft=JSON.parse(JSON.stringify(D0));
-      if(S&&S.audioCfg)draft.audioCfg=JSON.parse(JSON.stringify(S.audioCfg));
-      if(S&&S.driveMode)draft.driveMode=S.driveMode;
-      S=draft;
-      _crBg=0;_crMode='custom';_crSeed=null;_crPrefs={housing:'auto',job:'auto',debt:'auto',district:'auto'};
-      charCreatorDlg();
-      return '';
-    }],
-    ['🌱 Nueva partida · Desde cero',()=>{startQuickGame({mode:'from_zero'});return ''}],
-    ['⚙️ Ajustes',()=>{startSettings();return ''}],
-  ]},body,html)}
+  location.reload();
+}
+function openCustomOrigin(){
+  if(S.intro)_suspendedSaveSnapshot=JSON.parse(JSON.stringify(S));
+  _pendingNewGameCreator=true;
+  const draft=JSON.parse(JSON.stringify(D0));
+  if(S.audioCfg)draft.audioCfg=JSON.parse(JSON.stringify(S.audioCfg));
+  if(S.driveMode)draft.driveMode=S.driveMode;
+  S=draft;
+  _crBg=0;_crMode='custom';_crSeed=null;
+  _crPrefs={housing:'auto',job:'auto',debt:'auto',district:'auto'};
+  charCreatorDlg();
+}
 function menu(tab){if(S.phone&&S.phone.bat<=0&&tab!=='force'){phoneDeadScreen();return}
   if(!tab||tab==='home'){
     phTab='home';phoneHistory=[];phoneInternetCache.clear();if(!cur||!cur.phone){if(drainBat(.5)<=0){phoneDeadScreen();return}}

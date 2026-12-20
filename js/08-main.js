@@ -2805,4 +2805,13 @@ function syncStreetFightHud3D(pilotRendering) {
   _sfHudCtx.clearRect(0, 0, w, h);
   STREET_FIGHT_ENGINE.drawCombatHud(_sfHudCtx);
 }
-if(!modelCatalogMode){setInterval(save,10000);if(window.ISLA_PERFORMANCE)window.ISLA_PERFORMANCE.setLoop('simulation',true);requestAnimationFrame(loop);startScreen()}
+let gameRunning=false;
+function startGameLoop(){
+  if(gameRunning||modelCatalogMode)return;
+  gameRunning=true;
+  last=performance.now();
+  setInterval(save,10000);
+  if(window.ISLA_PERFORMANCE)window.ISLA_PERFORMANCE.setLoop('simulation',true);
+  requestAnimationFrame(loop);
+  window.dispatchEvent(new Event('isla:playing'));
+}

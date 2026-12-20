@@ -1344,7 +1344,7 @@ function serializeGameState(state){
     networks:undefined,infrastructure:undefined};
   return JSON.stringify({...state,spatial});
 }
-const save=()=>{if(new URLSearchParams(location.search).get('sandbox')==='1')return;try{syncCashState();if(typeof PHYS!=='undefined'&&PHYS.capturePlayerPosition)PHYS.capturePlayerPosition();S.saveVersion=2;const raw=serializeGameState(S);if(raw===_lastSavedRaw)return;localStorage.setItem('islacero2',raw);_lastSavedRaw=raw;try{localStorage.setItem('islacero2_bak',raw)}catch(e2){}}catch(e){}};
+const save=()=>{if(window.ISLA_TITLE?.pending)return;if(new URLSearchParams(location.search).get('sandbox')==='1')return;try{syncCashState();if(typeof PHYS!=='undefined'&&PHYS.capturePlayerPosition)PHYS.capturePlayerPosition();S.saveVersion=2;const raw=serializeGameState(S);if(raw===_lastSavedRaw)return;localStorage.setItem('islacero2',raw);_lastSavedRaw=raw;try{localStorage.setItem('islacero2_bak',raw)}catch(e2){}}catch(e){}};
 const DAYS=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'],dayN=()=>DAYS[(S.d-1)%7];
 const DINFO={
   barrio:{n:'Barrio Sur',sub:'Núcleo Urbano · Redes vecinales, comercio barrial y servicios intermitentes'},
