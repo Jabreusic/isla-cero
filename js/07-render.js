@@ -903,7 +903,7 @@ if(assisted&&vel>maxSpd){
 if(vel>3.2&&playerMustYieldAtCrossing())vel=Math.max(3.2,vel-14*dt);
 
 // Consumo, desgaste y huella
-if(t!=='bici'&&v.on){const spA=Math.abs(vel),condG=typeof HUELLA!=='undefined'?HUELLA.gradeIdx((S.huella&&S.huella.trades.cond)||0):0;S[fk]=Math.max(0,S[fk]-(.025+spA*.03)*dt);stV.oil=Math.max(0,stV.oil-spA*dt*.015);stV.tir=Math.max(0,stV.tir-spA*dt*(distAt(pl.x,pl.z)==='barrio'?.018:.01)*(1-condG*.08)*(stV.hoverCore?.65:1));if(S.huella&&spA>1){S.huella.km=(S.huella.km||0)+spA*dt/1000;if(Math.random()<dt*.06)HUELLA.practice('cond','drive_'+t,{diff:t==='car'?2:1,solo:1})}if(stV.oil<=0){stV.eng=Math.max(0,stV.eng-spA*dt*.12);if(Math.random()<dt*.3)toast('⚠️ ¡Sin aceite! El motor se recalienta.')}if(v.on&&stV.eng<=5){v.on=false;toast('¡Se fundió el motor!')}if(v.on&&stV.tir<=5){v.on=false;toast('⚡ Fallaron los emisores: el vehículo desciende.')}if(S[fk]<=0){v.on=false;toast('Se acabó la gasolina.')}}else if(t==='bici')S.boardCharge=Math.max(0,(S.boardCharge??100)-Math.abs(vel)*dt*.018);
+if(t!=='bici'&&v.on){const spA=Math.abs(vel),condG=typeof HUELLA!=='undefined'?HUELLA.gradeIdx((S.huella&&S.huella.trades.cond)||0):0;S[fk]=Math.max(0,S[fk]-(.025+spA*.03)*dt);stV.oil=Math.max(0,stV.oil-spA*dt*.015);stV.tir=Math.max(0,stV.tir-spA*dt*(distAt(pl.x,pl.z)==='barrio'?.018:.01)*(1-condG*.08)*(stV.hoverCore?.65:1));if(S.huella&&spA>1){S.huella.km=(S.huella.km||0)+spA*dt/1000;if(Math.random()<dt*.06)HUELLA.practice('cond','drive_'+t,{diff:t==='car'?2:1,solo:1})}if(stV.oil<=0){stV.eng=Math.max(0,stV.eng-spA*dt*.12);if(Math.random()<dt*.3)toast('⚠️ ¡Sin aceite! El motor se recalienta.')}if(v.on&&stV.eng<=5){v.on=false;toast('¡Se fundió el motor!')}if(v.on&&stV.tir<=5){v.on=false;toast('⚡ Fallaron los emisores: el vehículo desciende.')}if(S[fk]<=0){v.on=false;toast('Se acabó la gasolina.');if(typeof DAILY_LIFE_DIRECTOR!=='undefined')DAILY_LIFE_DIRECTOR.emit('vehicle_fuel_empty',{subject:'Jugador',x:pl.x,z:pl.z})}}else if(t==='bici')S.boardCharge=Math.max(0,(S.boardCharge??100)-Math.abs(vel)*dt*.018);
 
 // Movimiento con deslizamiento suave en paredes (wall-slide)
 const fx=Math.sin(ang),fz=Math.cos(ang);
@@ -1648,7 +1648,7 @@ if(sev>=7){addMedicalAilment('fractura',92,'choque vehicular');addMedicalAilment
 if(bk&&sev>=4)fall();else if(bk){anm(pl,'hit',.6);toast('¡Casi te caes! Rozaste un carro.')}else{toast('¡Choque '+lv+'!');if(sev>8)v.on=false}
 if(sev>=2.5){news('Hubo un choque en la calle.');openAcc([q],sev,{pl:1})}else q.hold=1.5}
 function tcrash2(a,b,sev){a.cd=b.cd=tm+10;a.v=0;b.v=0;if(sev<2.4){a.hold=1.8;b.hold=1.8;shout(a,'¡Ey, cuidado!',2);shout(b,'¡Me rayaste!',2);return}if(sev>=3.2){a.smoke=b.smoke=tm+20;a.spark=b.spark=tm+1.4}shout(a,'¡Ciego!',2.2);shout(b,'¡Mira por dónde vas!',2.2);openAcc([a,b],sev,{})}
-const CHARACTER_ANIMATIONS=Object.freeze({idle:0,walk:0,run:0,sit:0,lie:0,crouch:0,tired:0,dance:4,think:3,eat:2.6,drink:2.2,sleep:5,talk:3,doubt:2.8,cheer:2.5,use:2.4,interact:2.4,receive:1.8,give:1.8,wave:2,handshake:2,phone:3,carry:3,pay:2,shower:3,cook:3,wrench:3,hammer:3,sweep:3,laundry:3,wash:2.6,counter:0,swim:0,block:0.6,aim:0,smoke:3,punch:1,hit:1,down:3,fall:1,dazed:2,argue:2,dodge:1,panic:4,slam:1,knock:1,ride:0});
+const CHARACTER_ANIMATIONS=Object.freeze({idle:0,walk:0,run:0,sit:0,lie:0,crouch:0,tired:0,dance:4,think:3,eat:2.6,drink:2.2,sleep:5,talk:3,doubt:2.8,cheer:2.5,use:2.4,interact:2.4,receive:1.8,give:1.8,wave:2,handshake:2,phone:3,carry:3,pay:2,shower:3,cook:3,wrench:3,hammer:3,sweep:3,laundry:3,wash:2.6,counter:0,swim:0,block:0.6,aim:0,smoke:3,punch:1,hit:1,down:3,fall:1,dazed:2,argue:2,dodge:1,panic:4,slam:1,knock:1,ride:0,sf_stance:0.5,sf_jab_l:0.45,sf_cross_r:0.65,sf_body_l:0.55,sf_body_r:0.65,sf_hook_l:0.72,sf_hook_r:0.78,sf_uppercut:0.82,sf_charge_l:0.96,sf_charge_r:1.06,sf_shove:0.56,sf_feint:0.28,sf_guard_hi:0.7,sf_guard_lo:0.7,sf_dodge_l:0.38,sf_dodge_r:0.38,sf_lean_back:0.36,sf_step_back:0.36,sf_hit_hi:0.36,sf_hit_lo:0.36,sf_stunned:0.75,sf_fatigued:1.15,sf_knockdown:2.0,sf_surrender:2.0,sf_counter:0.5});
 const UPPER_BODY_ANIMATIONS=new Set(['wave','talk','phone','drink','eat','smoke','pay','give','receive','cheer','use','interact','carry','aim','doubt','think','argue','block']);
 const STATIONARY_ANIMATIONS=new Set(['sit','lie','sleep','dance','shower','cook','wrench','hammer','sweep','laundry','wash','counter','swim']);
 function anm(o,a,d){if(!o||!a||((o.t==='dog'||o.species)&&['talk','wave','handshake'].includes(a)))return false;const key=Object.hasOwn(CHARACTER_ANIMATIONS,a)?a:'use';o.aa=key;o.at=tm+(Number.isFinite(d)&&d>0?d:CHARACTER_ANIMATIONS[key]||1);return true}
@@ -1918,6 +1918,30 @@ else if(an==='counter'){const br=Math.sin(t*2.2+k),g=Math.sin(t*1.6+k);P.ar=[[.4
 else if(an==='swim'){const s=Math.sin(t*5.4+k),c2=Math.cos(t*5.4+k);P.ar=[[1.45+s*.85,.35+Math.max(0,c2)*.4],[1.45-s*.85,.35+Math.max(0,-c2)*.4]];P.lg=[.35*s,-.35*s];P.kn=[.35,.35];P.rot=s*.09;P.hr=-s*.07;P.dy=Math.abs(c2)*.05}
 else if(an==='block'){const br=Math.sin(t*6+k);P.ar=[[1.52+br*.08,1.28],[1.68-br*.08,1.22]];P.lg=[.38,-.34];P.kn=[.42,.38];P.rot=-d*.1;P.dx=-d*.06;P.dy=-.06;P.hr=d*.08;P.sx=1.04;P.sy=.96}
 else if(an==='aim'){const st=Math.sin(t*3.2+k)*.02;P.ar=[[1.22,.58],[1.56+st,.08]];P.lg=[.34,-.32];P.kn=[.22,.2];P.rot=d*.06;P.dx=d*.05;P.hr=d*.06}
+// --- Animaciones articuladas individuales de STREET_FIGHT_ENGINE ---
+else if(an==='sf_stance'){const bob=Math.sin(t*7.2+k);P.ar=[[1.35+bob*.08,1.15],[1.52-bob*.08,1.10]];P.lg=[.36,-.34];P.kn=[.35,.32];P.dy=Math.abs(bob)*.04;P.rot=d*.05;P.hr=-d*.04}
+else if(an==='sf_jab_l'){const c=(t*4.5+k)%1,ext=c<.32?-.35*c/.32:c<.58?1.72:1.72*(1-(c-.58)/.42);P.ar=[[ext,.22],[1.42,1.18]];P.lg=[.42,-.38];P.kn=[.28,.34];P.rot=d*(c>=.32&&c<.6?.14:-.04);P.dx=d*(c>=.32&&c<.6?.14:0);P.hr=-d*.06}
+else if(an==='sf_cross_r'){const c=(t*3.3+k)%1,ext=c<.36?-.85*c/.36:c<.60?1.92:1.92*(1-(c-.60)/.40);P.ar=[[1.25,1.25],[ext,.12]];P.lg=[.52,-.48];P.kn=[.32,.42];P.rot=d*(c>=.36&&c<.62?.26:-.12);P.dx=d*(c>=.36&&c<.62?.22:-.05);P.hr=-d*.10;P.sx=1+(c>=.36&&c<.6?.09:0)}
+else if(an==='sf_body_l'){const c=(t*3.8+k)%1,ext=c<.35?-.45:c<.62?1.55:1.55*(1-(c-.62)/.38);P.ar=[[ext,.85],[1.38,1.12]];P.lg=[.55,-.42];P.kn=[.62,.55];P.dy=-.14;P.rot=d*.24;P.dx=d*.14;P.hr=-d*.12}
+else if(an==='sf_body_r'){const c=(t*3.4+k)%1,ext=c<.38?-.70:c<.64?1.68:1.68*(1-(c-.64)/.36);P.ar=[[1.32,1.18],[ext,.82]];P.lg=[.58,-.46];P.kn=[.66,.58];P.dy=-.16;P.rot=d*.28;P.dx=d*.18;P.hr=-d*.14}
+else if(an==='sf_hook_l'){const c=(t*3.1+k)%1,sw=c<.38?-1.1:c<.62?1.88:1.2*(1-(c-.62)/.38);P.ar=[[sw,1.35],[1.35,1.22]];P.lg=[.48,-.44];P.kn=[.38,.36];P.rot=d*(c<.38?-.18:.28);P.dx=d*(c>=.38&&c<.65?.16:-.06);P.hr=d*(c<.38?-.12:.10)}
+else if(an==='sf_hook_r'){const c=(t*2.9+k)%1,sw=c<.40?-1.25:c<.64?2.05:1.3*(1-(c-.64)/.36);P.ar=[[1.30,1.25],[sw,1.42]];P.lg=[.52,-.48];P.kn=[.42,.40];P.rot=d*(c<.40?-.22:.32);P.dx=d*(c>=.40&&c<.66?.20:-.08);P.hr=d*(c<.40?-.14:.12)}
+else if(an==='sf_uppercut'){const c=(t*2.8+k)%1,up=c<.40?.35:c<.66?2.45:1.6*(1-(c-.66)/.34);P.ar=[[1.18,1.25],[up,.92]];P.lg=[.46,-.44];P.kn=[c<.40?.78:.22,c<.40?.72:.24];P.dy=c<.40?-.18:.12;P.rot=d*(c<.40?.18:-.14);P.hr=-d*.14}
+else if(an==='sf_charge_l'||an==='sf_charge_r'){const isL=an==='sf_charge_l',c=(t*2.2+k)%1,sw=c<.48?-1.35:c<.70?2.18:1.4*(1-(c-.70)/.30);P.ar=isL?[[sw,.35],[1.32,1.25]]:[[1.32,1.25],[sw,.35]];P.lg=[.58,-.52];P.kn=[.46,.42];P.rot=d*(c<.48?-.26:.34);P.dx=d*(c<.48?-.14:.26);P.sx=1+(c>=.48&&c<.72?.12:0);P.sy=1-(c>=.48&&c<.72?.07:0)}
+else if(an==='sf_shove'){const c=(t*3.8+k)%1,ext=c<.3?-.25:c<.6?1.65:1.65*(1-(c-.6)/.4);P.ar=[[ext,.12],[ext,.12]];P.lg=[.52,-.42];P.kn=[.35,.32];P.rot=d*.22;P.dx=d*.20}
+else if(an==='sf_feint'){const c=(t*6.5+k)%1;P.ar=[[1.05+Math.sin(c*Math.PI)*.45,.65],[1.38,1.15]];P.lg=[.40,-.36];P.kn=[.34,.32];P.rot=d*.10;P.dx=d*.08}
+else if(an==='sf_guard_hi'){P.ar=[[1.68,1.42],[1.78,1.38]];P.lg=[.36,-.34];P.kn=[.42,.40];P.rot=-d*.08;P.dy=-.05;P.hr=d*.10}
+else if(an==='sf_guard_lo'){P.ar=[[1.12,1.52],[1.22,1.48]];P.lg=[.46,-.40];P.kn=[.64,.60];P.rot=d*.16;P.dy=-.16;P.hr=d*.14}
+else if(an==='sf_dodge_l'){P.ar=[[1.45,1.22],[1.55,1.18]];P.lg=[.55,-.45];P.kn=[.62,.54];P.rot=-.32;P.dx=-.24;P.dy=-.14;P.hr=.16}
+else if(an==='sf_dodge_r'){P.ar=[[1.45,1.22],[1.55,1.18]];P.lg=[.45,-.55];P.kn=[.54,.62];P.rot=.32;P.dx=.24;P.dy=-.14;P.hr=-.16}
+else if(an==='sf_lean_back'){P.ar=[[1.25,.85],[1.32,.88]];P.lg=[.44,-.44];P.kn=[.48,.42];P.rot=-d*.34;P.dx=-d*.18;P.hr=-d*.18}
+else if(an==='sf_step_back'){P.ar=[[1.48,1.15],[1.52,1.12]];P.lg=[.68,-.58];P.kn=[.46,.42];P.rot=-d*.16;P.dx=-d*.24;P.dy=.06}
+else if(an==='sf_hit_hi'){P.rot=-d*.32;P.dx=-d*.22;P.hr=-d*.30;P.ar=[[1.55,.45],[1.25,.65]];P.lg=[.35,-.32];P.kn=[.30,.28];P.sx=.92;P.sy=1.08}
+else if(an==='sf_hit_lo'){P.rot=d*.34;P.dx=-d*.10;P.dy=-.16;P.hr=d*.24;P.ar=[[.85,1.45],[.95,1.40]];P.lg=[.32,-.30];P.kn=[.65,.62]}
+else if(an==='sf_stunned'){P.rot=Math.sin(t*7.5)*.24;P.hr=Math.cos(t*7.5)*.22;P.ar=[[.65,.55],[1.15,.72]];P.lg=[.18,-.18];P.kn=[.36,.36]}
+else if(an==='sf_fatigued'){const b=Math.sin(t*4.5);P.rot=d*(.24+b*.04);P.dy=-.10+b*.02;P.hr=d*.22;P.ar=[[.42,.72],[.48,.75]];P.lg=[.28,-.26];P.kn=[.48,.46]}
+else if(an==='sf_knockdown'){P.rot=-d*1.48;P.dx=-d*.55;P.dy=-.06;P.ar=[[1.7,.45],[.85,.62]];P.lg=[.25,-.18];P.kn=[.35,.22]}
+else if(an==='sf_surrender'){P.ar=[[2.65,.22],[2.65,.22]];P.lg=[.22,-.22];P.kn=[.25,.25];P.rot=-d*.06;P.hr=-d*.08}
 else{const br=Math.sin(t*2.4+k);P.dy=br*.016;P.sy=1+br*.022;P.sx=1-br*.012;P.hr=Math.sin(t*1.1+k*1.7)*.045;P.ar=[[.08+br*.045,.18],[.08+Math.sin(t*2.4+k+1)*.045,.18]]}
 if(w&&an!=='carry'&&UPPER_BODY_ANIMATIONS.has(an)){const s=Math.sin(p),c2=Math.cos(p),b=Math.abs(s);P.lg=[.58*s,-.58*s];P.kn=[Math.max(0,c2)*.5,Math.max(0,-c2)*.5];P.dy+=b*.07;P.rot+=.025*s}
 return P}

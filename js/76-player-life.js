@@ -25,9 +25,78 @@ const PLAYER_LIFE={
     const premium=dressed&&outfit.price>=100;
     return {outfit,care,hygiene,clean,dressed,premium};
   },
+  bathroomAccident(){
+    const p=this.state();
+    if(!S.wardrobe)S.wardrobe={dirty:0,daysSame:0,topOn:1,pantsOn:1,shoesOn:1};
+    S.wardrobe.dirty=Math.min(100,(S.wardrobe.dirty||0)+55);
+    S.y=Math.max(0,(S.y||50)-32);
+    p.care=Math.max(0,(p.care||50)-18);
+    this.toilet();
+    if(typeof S.toiletDueDay==='number')S.toiletDueDay=(S.d||1)+3;
+    if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,'hit',2.6);
+    if(typeof shout==='function'&&typeof pl!=='undefined')shout(pl,'¡Ay no! ¡No aguanté más el baño!',4.2);
+    // Soltar caca física en el suelo (compatible con render 2D y 3D de Animalia)
+    if(typeof pl!=='undefined'&&!(typeof upFloor!=='undefined'&&upFloor)){
+      if(typeof ANIMALIA!=='undefined'&&ANIMALIA.ensure){
+        const data=ANIMALIA.ensure();
+        if(!Array.isArray(data.poops))data.poops=[];
+        const bId=(typeof inBld!=='undefined'&&inBld&&inBld.int)?inBld.int.id:'';
+        data.poops.push({
+          id:'player_poop_'+Date.now(),
+          x:+(pl.x-(pl.fx>=0?.42:-.42)).toFixed(2),
+          z:+(pl.z+.18).toFixed(2),
+          species:'player',
+          animalName:S.playerName||'Jugador',
+          bId,
+          bldName:(typeof inBld!=='undefined'&&inBld)?inBld.n:'',
+          createdAt:typeof tm==='number'?tm:0,
+          steppedPlayer:true,
+          steppedNpcs:[]
+        });
+        if(data.poops.length>18)data.poops.shift();
+      }
+    }
+    // Reacción de vecinos cercanos y caída de reputación
+    const pool=[...(typeof NP!=='undefined'&&Array.isArray(NP)?NP:[]),...(typeof AM!=='undefined'&&Array.isArray(AM)?AM:[])];
+    const nearby=typeof pl!=='undefined'?pool.filter(n=>{
+      if(!n||n.gone||n.vis===0||n.t==='dog')return false;
+      const nx=n.px!==undefined?n.px:n.x,nz=n.pz!==undefined?n.pz:n.z;
+      return Number.isFinite(nx)&&Number.isFinite(nz)&&Math.hypot(nx-pl.x,nz-pl.z)<16;
+    }):[];
+    const comments=[
+      '¡Diablo! ¡Se hizo encima ahí mismo en medio de la gente!',
+      '¡Ay mi madre, qué vergüenza! ¡Vaya a bañarse y cambiarse!',
+      '¡Qué bajo más feo! ¡Eso se va a saber en todo el barrio!',
+      '¡No puede ser, se soltó ahí mismo como un animal!'
+    ];
+    if(nearby.length){
+      const witnesses=nearby.slice(0,3);
+      witnesses.forEach((n,idx)=>{
+        if(idx===0&&typeof shout==='function')shout(n,comments[Math.floor(Math.random()*comments.length)],4.8);
+        if(typeof addR==='function')addR(n.n,-6);
+      });
+      if(typeof H==='function'){H('g',-4);H('m',-3);}
+      if(typeof news==='function')news(`Vecinos comentan un bochornoso accidente sanitario en plena calle.`);
+    }
+    if(typeof toast==='function'){
+      toast(`💩 ¡No aguantaste más! Tuviste un accidente: ropa sucia (+55%), higiene -32${nearby.length?`, ${nearby.length} testigo(s) lo comentan y bajó tu reputación`:''}.`);
+    }
+  },
   tick(dm,mode){
     if(!(dm>0))return;
     const p=this.state(),wc=this.bathroom();
+    // Consumo de batería de linterna LED cuando está encendida
+    if(S.flashlightOn){
+      if(!S.inv||!S.inv.includes('linterna')){S.flashlightOn=false;}
+      else{
+        if(typeof S.flashlightBat!=='number'||!Number.isFinite(S.flashlightBat))S.flashlightBat=100;
+        S.flashlightBat=Math.max(0,+(S.flashlightBat-dm*0.14).toFixed(2));
+        if(S.flashlightBat<=0){
+          S.flashlightOn=false;
+          if(typeof toast==='function')toast('🪫 Se agotaron las pilas de tu Linterna LED.');
+        }
+      }
+    }
     if(mode==='sleep')return;
     const radio=S.audioCfg?.radioOn&&S.phone?.bat>0;
     this.gain(-dm/38,radio?dm/22:-dm/(mode==='work'?22:34));
@@ -35,9 +104,15 @@ const PLAYER_LIFE={
     p.care+=(a.care-p.care)*weight;
     p.style+=((a.premium?a.care:0)-p.style)*weight;
     p.minutes+=dm;
-    if(wc<=0)S.y=Math.max(0,S.y-dm*.025);
+    if(wc<=0){
+      S.y=Math.max(0,S.y-dm*.025);
+      if(p.due-this.now()<=-30){
+        this.bathroomAccident();
+        return;
+      }
+    }
     if(p.social<15||p.fun<15)S.e=Math.max(0,S.e-dm*.006);
-    for(const [k,v,msg] of [['wc',wc,'🚻 Busca un inodoro.'],['social',p.social,'💬 Te vendría bien conversar.'],['fun',p.fun,'🎲 Tómate un rato de ocio.']]){
+    for(const [k,v,msg] of [['wc',wc,'🚻 ¡Al límite! Busca un inodoro antes de tener un accidente.'],['social',p.social,'💬 Te vendría bien conversar.'],['fun',p.fun,'🎲 Tómate un rato de ocio.']]){
       if(v>20)p[k+'Alert']=false;
       if(v<15&&!p[k+'Alert']){p[k+'Alert']=true;toast(msg)}
     }

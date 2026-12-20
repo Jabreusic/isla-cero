@@ -959,7 +959,10 @@ var NPC_MIND={
     const known=list.filter(p=>mind.knownPlaces.includes(p.id)&&!this.hasBadMemoryOf(mind,p.id));
     if(!known.length)return {ok:false,msg:`${mind.name}: «La verdad no conozco un buen sitio de ${category} ahora mismo.»`};
     const pick=known[0];
-    return {ok:true,placeId:pick.id,placeName:pick.n,msg:`${mind.name}: «Te recomiendo ${pick.n} (${DINFO[pick.district]?DINFO[pick.district].n:pick.district}), yo suelo ir ahí.»`};
+    const distName=DINFO[pick.district]?DINFO[pick.district].n:pick.district;
+    const own=typeof DIALOGUE_WORLD!=='undefined'&&DIALOGUE_WORLD.isOwnPlace?DIALOGUE_WORLD.isOwnPlace({n:mind.name},pick):false;
+    if(own)return {ok:true,placeId:pick.id,placeName:pick.n,msg:`${mind.name}: «Pásate por mi local, ${pick.n} (${distName}), que yo mismo lo atiendo.»`};
+    return {ok:true,placeId:pick.id,placeName:pick.n,msg:`${mind.name}: «Te recomiendo ${pick.n} (${distName}), yo suelo ir ahí.»`};
   },
 
   // 4. Conversación entre dos NPCs con transmisión real de información y aprendizaje

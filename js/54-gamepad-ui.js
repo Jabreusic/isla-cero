@@ -68,7 +68,8 @@ const GAMEPAD_UI=(()=>{
     if(!hints)return;
     hints.hidden=false;
     const dMode=typeof getDriveMode==='function'?getDriveMode():'arcade';
-    const text=cur?cur._storeView?'✚ / stick Elegir  ·  A Abrir / comprar  ·  B Volver  ·  LB/RB Sección':cur.invModal?'✚ / stick Elegir  ·  A Abrir / usar  ·  B Volver  ·  LB/RB Categoría':cur.phone?'✚ / stick Elegir  ·  A Abrir  ·  B Atrás':!$('pie').hidden?'✚ / stick Elegir  ·  A Confirmar  ·  B Volver':'✚ / stick Elegir  ·  A Confirmar  ·  B Cerrar':riding?(dMode==='rotary'?'Stick Girar  ·  RT Acelerar  ·  LT Frenar  ·  Y Modo aéreo  ·  B Bajar':'Stick Mover  ·  LB Drift  ·  Y Modo aéreo  ·  B Bajar'):`Stick Mover  ·  RT Correr  ·  A ${tgt?.n?String(tgt.n).slice(0,34):'Acción'}  ·  X Mochila  ·  Start Teléfono`;
+    const inFight=typeof STREET_FIGHT_ENGINE!=='undefined'&&STREET_FIGHT_ENGINE.isActive();
+    const text=cur?cur._storeView?'✚ / stick Elegir  ·  A Abrir / comprar  ·  B Volver  ·  LB/RB Sección':cur.invModal?'✚ / stick Elegir  ·  A Abrir / usar  ·  B Volver  ·  LB/RB Categoría':cur.phone?'✚ / stick Elegir  ·  A Abrir  ·  B Atrás':!$('pie').hidden?'✚ / stick Elegir  ·  A Confirmar  ·  B Volver':'✚ / stick Elegir  ·  A Confirmar  ·  B Cerrar':inFight?'Stick Desplazar/Esquivar  ·  X Puño izq  ·  Y Puño der  ·  LB Guardia  ·  B Esquivar  ·  RB Empujar':riding?(dMode==='rotary'?'Stick Girar  ·  RT Acelerar  ·  LT Frenar  ·  Y Modo aéreo  ·  B Bajar':'Stick Mover  ·  LB Drift  ·  Y Modo aéreo  ·  B Bajar'):`Stick Mover  ·  RT Correr  ·  A ${tgt?.n?String(tgt.n).slice(0,34):'Acción'}  ·  X Mochila  ·  Start Teléfono`;
     if(hints.textContent!==text)hints.textContent=text;
   }
   function update(pad,edge){

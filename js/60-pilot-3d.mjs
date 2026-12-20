@@ -15,9 +15,10 @@ import {
   inferWorldFacing,
   lerpAngle,
   resolveCardView,
+  resolveCombatCamera,
   resolveSmartCamera,
   resolveTerrainCameraPosition
-} from './60-pilot-3d-camera.mjs?v=5';
+} from './60-pilot-3d-camera.mjs?v=6';
 import {
   computeWorldHorizon,
   computeAtmosphereState,
@@ -809,7 +810,7 @@ function buildingExpansions(entity){
     if(homePropId&&S.homeSys?.props?.[homePropId]?.expansions){
       for(const id of S.homeSys.props[homePropId].expansions)list.push(id);
     }
-    if(intId==='casa_barrio'&&typeof PHYS!=='undefined'&&PHYS.hasHomeExpansion?.('casa_barrio')&&!list.includes('cuarto_extra')){
+    if(intId==='casa_barrio'&&list.length===0&&typeof PHYS!=='undefined'&&PHYS.hasHomeExpansion?.('casa_barrio')){
       list.push('cuarto_extra');
     }
   }
@@ -830,14 +831,14 @@ function addBuildingExpansionVisuals(parent,x,z,w,d,h,rotationY,base,expansions)
     }
   }
   // Aire acondicionado / extractor / cuarto frío / ampliación técnica en techo
-  if(has('ampliar_local')||has('cocina_grande')||has('cuarto_frio')||has('oficina_adm')||has('cocina_moderna')||has('bano_extra')){
+  if(has('ampliar_local')||has('cocina_grande')||has('cuarto_frio')||has('oficina_adm')||has('cocina_moderna')||has('bano_extra')||has('ampliar_cocina')||has('nuevo_bano')||has('lavanderia')||has('oficina_casa')||has('sala_entretenimiento')){
     const unit=box(g,w*.24,h+.52,-d*.22,1.15,.68,.88,'#cbd5e1');
     unit.userData.exteriorRoof=true;
     const grill=box(g,w*.24,h+.52,-d*.22+.45,.72,.44,.04,'#334155');
     grill.userData.exteriorRoof=true;
   }
   // Terraza / toldo frontal de clientes o patio de vivienda
-  if(has('terraza_clientes')||has('terraza_patio')||has('jardin')){
+  if(has('terraza_clientes')||has('terraza_patio')||has('jardin')||has('terraza')||has('patio_jardin')||has('balcon')||has('galeria_ext')||has('cocina_exterior')){
     const awW=Math.min(w*.86,6.4);
     const awning=box(g,0,Math.min(2.65,h-.45),d/2+.72,awW,.12,1.35,'#0ea5e9');
     awning.rotation.x=.14;
@@ -848,9 +849,9 @@ function addBuildingExpansionVisuals(parent,x,z,w,d,h,rotationY,base,expansions)
     }
   }
   // Anexo lateral visible (cuarto extra / garaje propio / área de carga)
-  if(has('cuarto_extra')||has('garaje_propio')||has('area_carga')||has('estacionamiento')){
+  if(has('cuarto_extra')||has('garaje_propio')||has('area_carga')||has('estacionamiento')||has('marquesina_garaje')||has('nueva_habitacion')||has('almacen_hogar')||has('ampliar_sala')){
     const sideX=w/2+1.05;
-    const isGarage=has('garaje_propio')||has('estacionamiento')||has('area_carga');
+    const isGarage=has('garaje_propio')||has('estacionamiento')||has('area_carga')||has('marquesina_garaje');
     const roofY=isGarage?2.55:Math.min(2.8,h-.2);
     const annexRoof=box(g,sideX,roofY,0,2.1,.14,Math.min(d*.82,4.2),'#64748b');
     annexRoof.userData.exteriorRoof=true;
@@ -3827,7 +3828,50 @@ function updateLighting(frame,now){
   }
   return atmo;
 }
+function updatePlayerFlashlight(frame,atmo){
+  const gS=typeof window!=='undefined'?window.S:null;
+  const active=!!(gS&&gS.flashlightOn&&Array.isArray(gS.inv)&&gS.inv.includes('linterna')&&(gS.flashlightBat===undefined||gS.flashlightBat>0));
+  if(!state.flashlightSpot&&active&&state.scene){
+    const spot=new THREE.SpotLight('#fff8e7',0,22,Math.PI/4.2,0.48,1.25);
+    const target=new THREE.Object3D();
+    const fill=new THREE.PointLight('#fff4d6',0,6.5,1.6);
+    state.scene.add(spot);
+    state.scene.add(target);
+    state.scene.add(fill);
+    spot.target=target;
+    state.flashlightSpot=spot;
+    state.flashlightTarget=target;
+    state.flashlightFill=fill;
+  }
+  if(!state.flashlightSpot)return;
+  if(!active){
+    state.flashlightSpot.intensity=0;
+    state.flashlightFill.intensity=0;
+    return;
+  }
+  const px=Number(frame?.player?.x)||0,pz=Number(frame?.player?.z)||0;
+  const indoor=!!(frame.upperFloor||insideGroundFloorStructure(frame));
+  const baseY=indoor?(state.roomGroundY||0):(typeof groundHeightAt==='function'?groundHeightAt(px,pz):0);
+  const plObj=typeof window!=='undefined'?window.pl:null;
+  let dirX=0,dirZ=1;
+  if(Number.isFinite(frame?.player?.angle)){
+    dirX=Math.sin(frame.player.angle);dirZ=Math.cos(frame.player.angle);
+  }else if(plObj){
+    const fm=plObj.fm||'s';
+    if(fm==='n'){dirX=0;dirZ=-1;}
+    else if(fm==='s'){dirX=0;dirZ=1;}
+    else{dirX=plObj.fx<0?-1:1;dirZ=0;}
+  }
+  state.flashlightSpot.position.set(px+dirX*0.25,baseY+1.38,pz+dirZ*0.25);
+  state.flashlightTarget.position.set(px+dirX*9.5,baseY+0.45,pz+dirZ*9.5);
+  state.flashlightTarget.updateMatrixWorld();
+  state.flashlightFill.position.set(px+dirX*0.8,baseY+1.3,pz+dirZ*0.8);
+  const darkBoost=indoor?(state.fixturePower<.05?1.25:0.45):(atmo.blackout?1.35:Math.max(0.35,atmo.night*1.25));
+  state.flashlightSpot.intensity=13.5*darkBoost;
+  state.flashlightFill.intensity=2.4*darkBoost;
+}
 function updateLocalLights(frame,atmo,now){
+  updatePlayerFlashlight(frame,atmo);
   const lightsOn=atmo.cityLightsFactor;
   if(frame.upperFloor||insideGroundFloorStructure(frame)){
     const commercial=frame.interiorBuilding?.int?.category==='comercial';
@@ -3954,7 +3998,43 @@ function positionCameraAboveTerrain(position,target,delta){
     terrainCameraLift*Math.exp(-8*Math.max(0,Math.min(.1,delta||0))));
   return{x:position.x,y:position.y+terrainCameraLift,z:position.z};
 }
+let combatCamDistance=2.85;
+function applyCombatCameraIfActive(frame,delta){
+  const sf=typeof window!=='undefined'&&window.STREET_FIGHT_ENGINE;
+  if(!sf||!sf.isActive||!sf.isActive())return false;
+  const ctx=sf.getCameraContext&&sf.getCameraContext();
+  if(!ctx||!ctx.playerPos||!ctx.enemyPos)return false;
+  const camera=state.camera;
+  const insideRoom=!!frame.upperFloor||insideGroundFloorStructure(frame);
+  const groundY=insideRoom?state.roomGroundY:groundYForPosition(frame,ctx.playerPos.x,ctx.playerPos.z);
+  const resolved=resolveCombatCamera({
+    playerPos:ctx.playerPos,
+    enemyPos:ctx.enemyPos,
+    groundY,
+    side:ctx.side||1,
+    currentDistance:combatCamDistance,
+    delta,
+    insideRoom,
+    room:frame.upperFloor?state.roomFloorInfo:null,
+    obstacles:insideRoom?state.interiorWallColliders:state.buildingColliders,
+    smartBlock:state.smartLock
+  });
+  combatCamDistance=resolved.effectiveDistance;
+  state.cameraBlocked=resolved.blocked;
+  const safePos=insideRoom?resolved.position:positionCameraAboveTerrain(resolved.position,resolved.lookAt,delta);
+  const blend=1-Math.exp(-8*Math.max(0.001,Math.min(0.1,delta||0.016)));
+  camera.position.lerp(new THREE.Vector3(safePos.x,safePos.y,safePos.z),blend);
+  if(Math.abs(camera.fov-resolved.fov)>.05){
+    camera.fov+=(resolved.fov-camera.fov)*blend;
+    camera.updateProjectionMatrix();
+  }
+  camera.up.set(0,1,0);
+  camera.lookAt(resolved.lookAt.x,resolved.lookAt.y,resolved.lookAt.z);
+  return true;
+}
+
 function updateCamera(player,delta,frame){
+  if(applyCombatCameraIfActive(frame,delta))return;
   const {x,z}=player;
   const groundY=groundYForPosition(frame,x,z);
   if(state.top){
@@ -4114,6 +4194,7 @@ state.recenterCamera=recenterCamera;
 
 let walkingOrbit=null;
 function updateOrbitCamera(frame,delta,now){
+  if(typeof applyCombatCameraIfActive==='function'&&applyCombatCameraIfActive(frame,delta))return;
   const camera=state.camera,player=frame.player,insideRoom=!!frame.upperFloor||insideGroundFloorStructure(frame);
   const preset=getPreset(state.cameraPresetIndex);
 

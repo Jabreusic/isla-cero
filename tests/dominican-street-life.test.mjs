@@ -9,6 +9,7 @@ const createWorld = new Function('readFileSync', 'vm', 'root',
   setup.slice(setup.indexOf('function createFullWorldContext()'), setup.indexOf("test('el sistema procedural")) +
   ';return createFullWorldContext;')(readFileSync, vm, root);
 const {ctx} = createWorld();
+vm.runInContext(readFileSync(new URL('js/78a-cruces-catalog.js', root), 'utf8'), ctx);
 vm.runInContext(readFileSync(new URL('js/78-dominican-street-life.js', root), 'utf8'), ctx);
 vm.runInContext(readFileSync(new URL('js/59-pilot-3d-source.js', root), 'utf8'), ctx);
 
@@ -23,37 +24,38 @@ test('ITEMS includes Cerveza Gobernador and Ron Grabul with alcohol vice stats',
   assert.ok(items.ron && items.ron.vice === 'alc' && items.ron.drunk >= 40);
 });
 
-test('DOMINICAN_LIFE provides at least 60 unique Strangers & Freaks across districts, drinking coros, and 3D street bottles', () => {
+test('CERO_ENCOUNTER_DIRECTOR and DOMINICAN_LIFE provide 64 unique Cruces de Cero across districts, drinking coros, and 3D street bottles', () => {
   const res = vm.runInContext(`(() => {
-    const ids = new Set(DOMINICAN_LIFE.STRANGERS.map(s => s.id));
-    const dists = new Set(DOMINICAN_LIFE.STRANGERS.map(s => s.dist));
+    S.t = 660; // 11:00 AM
+    const catalog = CERO_ENCOUNTER_DIRECTOR.getCatalog();
+    const ids = new Set(catalog.map(s => s.id));
+    const dists = new Set(catalog.map(s => s.dist));
     DOMINICAN_LIFE.syncWorldActors();
     const corosInPd = PD.filter(p => p && p._coroId).length;
-    const strangersInPd = PD.filter(p => p && p._strangerId).length;
+    const crucesInPd = PD.filter(p => p && p._cruceId).length;
     const bottles = DOMINICAN_LIFE.getBottles();
     const frameBottles = window.ISLA_PILOT_SOURCE.frame().bottles;
-    // Collect a bottle right under the player
     const first = bottles[0];
     pl.x = first.x; pl.z = first.z;
     const cashBefore = S.m;
     const collected = DOMINICAN_LIFE.collectBottleNear(2.5);
     return {
-      totalStrangers: DOMINICAN_LIFE.STRANGERS.length,
+      totalEncounters: catalog.length,
       uniqueIds: ids.size,
       districtsCovered: dists.size,
       corosInPd,
-      strangersInPd,
+      crucesInPd,
       bottlesBefore: bottles.length + 1,
       frameBottlesCount: frameBottles.length,
       collectedOk: !!collected?.ok,
       cashGain: S.m - cashBefore
     };
   })()`, ctx);
-  assert.ok(res.totalStrangers >= 60, `expected >= 60 strangers, got ${res.totalStrangers}`);
-  assert.equal(res.uniqueIds, res.totalStrangers);
-  assert.ok(res.districtsCovered >= 8, `expected >= 8 districts covered, got ${res.districtsCovered}`);
+  assert.equal(res.totalEncounters, 64, `expected 64 encounters, got ${res.totalEncounters}`);
+  assert.equal(res.uniqueIds, 64);
+  assert.ok(res.districtsCovered >= 10, `expected >= 10 districts covered, got ${res.districtsCovered}`);
   assert.ok(res.corosInPd >= 8);
-  assert.ok(res.strangersInPd >= 8);
+  assert.ok(res.crucesInPd >= 1, `expected contextual cruces spawned, got ${res.crucesInPd}`);
   assert.ok(res.bottlesBefore >= 24);
   assert.equal(res.collectedOk, true);
   assert.equal(res.cashGain, 2);

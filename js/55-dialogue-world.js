@@ -176,6 +176,8 @@ var DIALOGUE_WORLD={
     if(activeTopic==='general'){
       const narCue=typeof NARRATIVE_DIRECTOR!=='undefined'&&typeof NARRATIVE_DIRECTOR.getSubtleCue==='function'?NARRATIVE_DIRECTOR.getSubtleCue(npc):'';
       if(narCue)entries.push(narCue);
+      const dlCue=typeof DAILY_LIFE_DIRECTOR!=='undefined'&&typeof DAILY_LIFE_DIRECTOR.getConversationCallback==='function'?DAILY_LIFE_DIRECTOR.getConversationCallback(npc.n,'Jugador'):'';
+      if(dlCue)entries.push(dlCue);
       if(action&&action.effect==='benefit')entries.push(`Todavía recuerdo que me ayudaste: ${action.detail} Me dio alivio.`);
       if(action&&(action.effect==='harm'||action.effect==='damage'))entries.push(`Sigo molesto por lo que hiciste: ${action.detail}`);
       if(ctx.low)entries.push(...this.NEEDS[ctx.low[0]]);
@@ -369,6 +371,7 @@ var DIALOGUE_WORLD={
     if(places.length){
       const p0=places[0];
       const dist=typeof DINFO!=='undefined'&&DINFO[p0.district]?DINFO[p0.district].n:p0.district;
+      if(this.isOwnPlace(npc,p0))return {kind:'place',text:`Si necesitas resolver rápido, pásate por mi local (${p0.n}${dist?` en ${dist}`:''}); yo mismo lo atiendo todos los días.`};
       return {kind:'place',text:`Si necesitas resolver rápido, pásate por ${p0.n}${dist?` en ${dist}`:''}; yo suelo ubicar buen movimiento ahí.`};
     }
     const rumor=(S.life&&S.life.rumors||[]).find(r=>r&&Array.isArray(r.knownBy)&&r.knownBy.includes(npc.n)&&r.currentText);
@@ -404,11 +407,26 @@ var DIALOGUE_WORLD={
       return true;
     });
   },
+  isOwnPlace(npc,place){
+    if(!npc||!npc.n||!place)return false;
+    const pid=place.id||'',pname=String(place.n||'').toLowerCase(),nName=String(npc.n||'').toLowerCase();
+    if(npc.workId===pid||npc.homeId===pid||npc.bizId===pid)return true;
+    if(typeof BIZ_ECO!=='undefined'&&BIZ_ECO.ensure){
+      const ownBiz=Object.values(BIZ_ECO.ensure().businesses||{}).find(b=>b&&b.bId===pid&&(b.owner===npc.n||(Array.isArray(b.employees)&&b.employees.some(e=>e&&(e.name===npc.n||e.n===npc.n)))));
+      if(ownBiz)return true;
+    }
+    const tokens=nName.replace(/doña|don|lic\.|dra\.|dr\.|sargento|mecánico|,|\./g,' ').trim().split(/\s+/).filter(w=>w.length>=4);
+    if(tokens.some(t=>pname.includes(t)||pid===t))return true;
+    return false;
+  },
   askAboutPlace(npc,placeId){
     if(!npc||!npc.n||typeof NPC_MIND==='undefined')return '';
     const place=this.knownPlaces(npc).find(item=>item.id===placeId);
     if(!place)return `${npc.n}: «No conozco ese lugar; prefiero no inventarte una dirección.»`;
     const district=typeof DINFO!=='undefined'&&DINFO[place.district]?DINFO[place.district].n:place.district;
+    if(this.isOwnPlace(npc,place)){
+      return `${npc.n}: «¡Ese es mi local, ${place.n}${district?`, aquí en ${district}`:''}! Yo lo atiendo personalmente; cuando necesites algo pásate por aquí y te resuelvo.»`;
+    }
     const purpose=Object.entries(NPC_MIND.PLACE_DIRECTORY||{})
       .filter(([,items])=>items.some(item=>item.id===place.id))
       .map(([category])=>category)[0];
@@ -428,6 +446,9 @@ var DIALOGUE_WORLD={
     const match=known.find(p=>dir.some(d=>d.id===p.id));
     if(match){
       const dist=typeof DINFO!=='undefined'&&DINFO[match.district]?DINFO[match.district].n:match.district;
+      if(this.isOwnPlace(npc,match)){
+        return `${npc.n}: «Para ${q.label}, aquí mismo en mi local (${match.n}${dist?`, ${dist}`:''}) te resuelvo directo.»`;
+      }
       return `${npc.n}: «Para ${q.label}, yo suelo ir a ${match.n}${dist?` (${dist})`:''}. Ahí casi siempre resuelves.»`;
     }
     return `${npc.n}: «No ubico un sitio fijo de ${q.label} por aquí, pero dicen que en ${q.fallback} suelen tener.»`;
@@ -438,6 +459,11 @@ var DIALOGUE_WORLD={
     const dir=(typeof NPC_MIND!=='undefined'&&NPC_MIND.PLACE_DIRECTORY&&NPC_MIND.PLACE_DIRECTORY[serviceKey])||[];
     const matches=known.filter(p=>dir.some(d=>d.id===p.id)).slice(0,2);
     if(matches.length){
+      const own=matches.find(p=>this.isOwnPlace(npc,p));
+      if(own){
+        const dist=(typeof DINFO!=='undefined'&&DINFO[own.district]?.n)||own.district;
+        return `${npc.n}: «Si buscas ${labels[serviceKey]||serviceKey}, aquí mismo en mi local (${own.n}${dist?`, ${dist}`:''}) te atiendo yo.»`;
+      }
       const list=matches.map(p=>`${p.n} (${(typeof DINFO!=='undefined'&&DINFO[p.district]?.n)||p.district})`).join(' o ');
       return `${npc.n}: «Si buscas ${labels[serviceKey]||serviceKey}, te recomiendo ${list}.»`;
     }
@@ -445,12 +471,14 @@ var DIALOGUE_WORLD={
   },
   askForJobLeads(npc){
     const leads=[];
-    if(!S.job)leads.push('Taller de Chino (Barrio Sur — pide trabajo directo a Chino)');
+    const isChino=/chino/i.test(String(npc?.n||''));
+    if(!S.job)leads.push(isChino?'Aquí mismo en mi taller (Barrio Sur — háblame para empezar turno)':'Taller de Chino (Barrio Sur — pide trabajo directo a Chino)');
     if(typeof BIZ_ECO!=='undefined'&&BIZ_ECO.ensure){
       const open=Object.values(BIZ_ECO.ensure().businesses||{}).filter(b=>b&&b.status==='open'&&b.owner!=='Jugador'&&(b.cash||0)>=14).slice(0,3);
       open.forEach(b=>{
         const dist=(typeof DINFO!=='undefined'&&DINFO[b.dist]?.n)||b.dist;
-        leads.push(`${b.name} en ${dist} (habla con ${b.owner})`);
+        if(b.owner===npc?.n)leads.push(`Aquí en mi negocio (${b.name}, ${dist} — puedes cubrir turno conmigo)`);
+        else leads.push(`${b.name} en ${dist} (habla con ${b.owner})`);
       });
     }
     if(!leads.length)return `${npc.n}: «Ahora mismo está flojo el empleo por aquí; revisa la Bolsa de Empleo en tu teléfono o pregunta en el Puerto.»`;

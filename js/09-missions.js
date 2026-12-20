@@ -167,6 +167,12 @@ const MISSIONS={
 };
 const MD={
   ensure(){if(!S.camp)S.camp={active:{},done:{},flags:{},decisions:[],clues:[],docs:[],pending:[],tracked:null,emergent:[]};else{if(!Object.prototype.hasOwnProperty.call(S.camp,'tracked'))S.camp.tracked=null;if(!Array.isArray(S.camp.emergent))S.camp.emergent=[]}return S.camp},
+  originPerspective(){
+    if(typeof INITIAL_LIFE_DIRECTOR!=='undefined'&&typeof INITIAL_LIFE_DIRECTOR.getCampaignEntry==='function'){
+      return INITIAL_LIFE_DIRECTOR.getCampaignEntry();
+    }
+    return {id:'resident',label:'Perspectiva de vecino',hook:'Descubres al Consorcio Cero desde la vida cotidiana en tu distrito.',leadNpc:'Sofía, periodista',leadDist:'ciudad'};
+  },
   districtLabel(d){
     if(typeof DINFO!=='undefined'&&DINFO[d]&&DINFO[d].n)return DINFO[d].n;
     const names={barrio:'Barrio Sur',ciudad:'Distrito Central',puerto:'El Puerto',playa:'Costa Dorada',lomas_oeste:'Lomas del Oeste',valle_verde:'Valle Verde',centro_norte:'Parque Norte',bahia_norte:'Bahía Esmeralda',ensanche_sur:'Ensanche Sur',parque_ind_sur:'Industrial Sur'};
@@ -632,7 +638,7 @@ function journalDlg(tab='activas'){const c=MD.ensure();
         :[];
   const o={n:'📖 Diario de Campaña · CERO-TEL',phone:1,o:()=>[
     ...actionOps,
-    ...(typeof DOMINICAN_LIFE!=='undefined'?[[`🤪 Extraños y Locos (${Object.keys(DOMINICAN_LIFE.ensure().met||{}).length}/${DOMINICAN_LIFE.STRANGERS.length})`,()=>{DOMINICAN_LIFE.openStrangersDlg();return ''}]]:[]),
+    ...(typeof CERO_ENCOUNTER_DIRECTOR!=='undefined'?[[(()=>{const st=CERO_ENCOUNTER_DIRECTOR.getSummaryStats();return `🧭 Cruces de Cero (${st.discovered}/${st.total}${st.active?` · ${st.active} act.`:''})`})(),()=>{CERO_ENCOUNTER_DIRECTOR.openCrucesDlg('activos');return ''}]]:[]),
     ['👥 Personajes Clave (opiniones)',()=>{castDlg();return ''}],
     ['← Volver al Diario',()=>{menu('hoy');return ''}],
     ['← Pantalla de Inicio',()=>{menu('home');return ''}]

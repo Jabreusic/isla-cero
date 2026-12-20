@@ -323,3 +323,70 @@ export function resolveCardView({x,z,worldYaw,camX,camZ,eightWay=false}){
   return{bk:false,fm:'s',fx,key:`${fx>0?'sr':'sl'}:${fx}`,billboardYaw:Math.atan2(vx,vz)};
 }
 
+/**
+ * Resolve close over-the-shoulder 3D combat camera behind the protagonist,
+ * slightly offset laterally so the opponent is clearly framed head-on,
+ * respecting real Three.js scene obstacles (walls, vehicles, furniture).
+ */
+export function resolveCombatCamera({
+  playerPos,
+  enemyPos,
+  groundY=0,
+  side=1,
+  currentDistance=2.85,
+  delta=1/60,
+  insideRoom=false,
+  room=null,
+  obstacles=[],
+  smartBlock=true
+}){
+  const dx=(enemyPos?.x||0)-(playerPos?.x||0);
+  const dz=(enemyPos?.z||0)-(playerPos?.z||0);
+  const dist=Math.hypot(dx,dz)||1;
+  const fx=dx/dist,fz=dz/dist;
+  // Lateral right vector relative to player->enemy line
+  const rx=-fz,rz=fx;
+  const shoulderOffset=(side>=0?1:-1)*0.62;
+  const desiredDistance=insideRoom?2.35:2.85;
+  const pitch=insideRoom?0.20:0.16;
+
+  // Pivot slightly behind/beside protagonist shoulder, looking toward opponent's upper torso
+  const pivot={
+    x:(playerPos?.x||0)+rx*shoulderOffset+fx*0.25,
+    y:groundY+1.48,
+    z:(playerPos?.z||0)+rz*shoulderOffset+fz*0.25
+  };
+  // Camera yaw points behind the player (opposite of player->enemy direction)
+  const yaw=Math.atan2(-fx,-fz);
+
+  const resolved=resolveSmartCamera({
+    pivot,
+    yaw,
+    pitch,
+    desiredDistance,
+    currentDistance,
+    delta,
+    insideRoom,
+    room,
+    obstacles,
+    smartBlock
+  });
+
+  // Look directly at the midpoint skewed toward the opponent's head/chest
+  const lookAt={
+    x:(playerPos?.x||0)*0.22+(enemyPos?.x||0)*0.78,
+    y:groundY+1.36,
+    z:(playerPos?.z||0)*0.22+(enemyPos?.z||0)*0.78
+  };
+
+  return{
+    position:resolved.position,
+    lookAt,
+    fov:insideRoom?54:50,
+    yaw,
+    pitch,
+    effectiveDistance:resolved.effectiveDistance,
+    blocked:resolved.blocked
+  };
+}
+

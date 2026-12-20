@@ -26,7 +26,13 @@ const ACTION_ANIMATIONS={
   argue:'talk',fall:'sit',down:'sit',dazed:'sit',ride:'sit',drive:'sit',
   work:'wave',wrench:'wave',hammer:'wave',sweep:'walk',laundry:'wave',
   wash:'wave',cook:'wave',shower:'idle',swim:'walk',smoke:'talk',carry:'walk',
-  counter:'idle',knock:'wave',slam:'wave',use:'wave'
+  counter:'idle',knock:'wave',slam:'wave',use:'wave',
+  sf_stance:'idle',sf_jab_l:'wave',sf_cross_r:'wave',sf_body_l:'wave',sf_body_r:'wave',
+  sf_hook_l:'wave',sf_hook_r:'wave',sf_uppercut:'wave',sf_charge_l:'wave',sf_charge_r:'wave',
+  sf_shove:'wave',sf_feint:'wave',sf_guard_hi:'idle',sf_guard_lo:'sit',
+  sf_dodge_l:'turn',sf_dodge_r:'turn',sf_lean_back:'turn',sf_step_back:'turn',
+  sf_hit_hi:'wave',sf_hit_lo:'sit',sf_stunned:'turn',sf_fatigued:'idle',
+  sf_knockdown:'sit',sf_surrender:'wave',sf_counter:'wave'
 };
 export const PROTAGONIST_ART_CONTROLS=[
   {group:'Cabeza y rostro',key:'headWidth',label:'Anchura cabeza',min:.7,max:1.3,step:.01,value:1},
@@ -1273,6 +1279,7 @@ export function createCartoonProtagonist(THREE){
     armParts.forEach((arm,index)=>{
       const side=index===0?-1:1;
       let swing=moving?Math.sin(phase+index*Math.PI)*.34:0;
+      let spreadZ=animation==='wave'&&index===1?-.35*side:0;
       if(animation==='wave'&&index===1)swing=-.9+Math.sin(time*6)*.16;
       if(animation==='talk'||animation==='talking')
         swing=index===1?-.22+Math.sin(time*4)*.08:0;
@@ -1282,24 +1289,49 @@ export function createCartoonProtagonist(THREE){
       if(['ride','drive'].includes(action))swing=-.62;
       if(['punch','hit','argue','panic'].includes(action)&&index===1)
         swing=-.75+Math.sin(time*10)*.22;
+      // Animaciones articuladas individuales de STREET_FIGHT_ENGINE en 3D
+      if(action==='sf_stance'){swing=-.95+Math.sin(time*7+index)*.08;spreadZ=-.22*side}
+      else if(action==='sf_jab_l'){swing=index===0?-1.55+Math.sin(time*14)*.25:-.95;spreadZ=index===0?-.10*side:-.25*side}
+      else if(action==='sf_cross_r'){swing=index===1?-1.68+Math.sin(time*12)*.28:-.92;spreadZ=index===1?-.12*side:-.25*side}
+      else if(action==='sf_body_l'||action==='sf_body_r'){const activeArm=(action==='sf_body_l'?0:1)===index;swing=activeArm?-1.18+Math.sin(time*13)*.22:-.88;spreadZ=-.20*side}
+      else if(action==='sf_hook_l'||action==='sf_hook_r'){const activeArm=(action==='sf_hook_l'?0:1)===index;swing=activeArm?-1.42:-.90;spreadZ=activeArm?(.58*side+Math.sin(time*12)*.35):-.24*side}
+      else if(action==='sf_uppercut'){swing=index===1?-1.95+Math.sin(time*11)*.30:-.85;spreadZ=-.16*side}
+      else if(action==='sf_charge_l'||action==='sf_charge_r'){const activeArm=(action==='sf_charge_l'?0:1)===index;swing=activeArm?-1.78+Math.sin(time*9)*.42:-.95;spreadZ=activeArm?.45*side:-.22*side}
+      else if(action==='sf_shove'){swing=-1.48;spreadZ=.18*side}
+      else if(action==='sf_feint'){swing=index===0?-1.18+Math.sin(time*16)*.20:-.92;spreadZ=-.18*side}
+      else if(action==='sf_guard_hi'){swing=-1.35;spreadZ=-.42*side}
+      else if(action==='sf_guard_lo'){swing=-.95;spreadZ=-.38*side}
+      else if(action==='sf_dodge_l'||action==='sf_dodge_r'||action==='sf_lean_back'||action==='sf_step_back'){swing=-1.10;spreadZ=-.28*side}
+      else if(action==='sf_hit_hi'||action==='sf_stunned'){swing=-.45+Math.sin(time*12+index)*.25;spreadZ=.35*side}
+      else if(action==='sf_hit_lo'||action==='sf_fatigued'){swing=-.32;spreadZ=-.14*side}
+      else if(action==='sf_surrender'){swing=-2.45;spreadZ=.25*side}
       if(player.umbrella&&index===1)swing=-1.34;
-      arm.rotation.x=animation==='tpose'?0:smooth(arm.rotation.x,swing,12,dt);
-      arm.rotation.z=animation==='tpose'?side*artValues.tposeAngle:smooth(arm.rotation.z,
-        animation==='wave'&&index===1?-.35*side:0,12,dt);
+      arm.rotation.x=animation==='tpose'?0:smooth(arm.rotation.x,swing,15,dt);
+      arm.rotation.z=animation==='tpose'?side*artValues.tposeAngle:smooth(arm.rotation.z,spreadZ,15,dt);
     });
+    // Torso y cabeza en combate 3D (esquivas, ganchos, impactos, fatiga)
+    let combatBodyX=0,combatBodyZ=0,combatHeadX=0;
+    if(action==='sf_dodge_l')combatBodyZ=.32;
+    else if(action==='sf_dodge_r')combatBodyZ=-.32;
+    else if(action==='sf_lean_back'||action==='sf_hit_hi')combatBodyX=-.26;
+    else if(action==='sf_body_l'||action==='sf_body_r'||action==='sf_guard_lo'||action==='sf_hit_lo'||action==='sf_fatigued')combatBodyX=.22;
+    else if(action==='sf_stunned'){combatBodyZ=Math.sin(time*8)*.20;combatHeadX=-.18}
+    else if(action==='sf_knockdown'){combatBodyX=-1.15}
+    body.rotation.z=smooth(body.rotation.z,combatBodyZ,12,dt);
+    headPivot.rotation.x=smooth(headPivot.rotation.x,combatHeadX,12,dt);
     legParts.forEach(({hip,knee},index)=>{
       const swing=moving?Math.sin(phase+index*Math.PI)*(animation==='run'?.55:.32):0;
       hip.rotation.x=smooth(hip.rotation.x,swing,12,dt);
       knee.rotation.x=smooth(knee.rotation.x,
         moving&&animation==='run'?Math.max(0,-Math.sin(phase+index*Math.PI))*.65:0,12,dt);
     });
-    if(animation==='sit'){
+    if(animation==='sit'&&!action.startsWith('sf_')){
       legParts.forEach(({hip,knee})=>{
         hip.rotation.x=smooth(hip.rotation.x,-.72,7,dt);
         knee.rotation.x=smooth(knee.rotation.x,1.15,7,dt);
       });
       body.rotation.x=smooth(body.rotation.x,-.12,7,dt);
-    }else body.rotation.x=smooth(body.rotation.x,0,8,dt);
+    }else body.rotation.x=smooth(body.rotation.x,combatBodyX,10,dt);
     records.blinkPhase=time;
     if(animation!=='tpose'&&time>=records.nextBlink){
       records.blinkPhase=time;

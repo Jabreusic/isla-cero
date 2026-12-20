@@ -386,17 +386,84 @@ function buildUBoxes(){for(const b of B){if(b.bg)continue;const id=b.int?b.int.i
     physicalState:persisted&&persisted.physicalState==='disconnected'?'disconnected':'connected',
     infrastructure:persisted&&persisted.mode==='underground'||b.sty==='ciudad'?'underground':'aerial'})}}
 function hasPower(bId,dist){const ub=UBOX.find(u=>u.bId===bId);if(ub&&ub.cutUntil>tm)return false;if(bId==='mybiz'&&S.biz?.type&&S.biz.inverter)return true;const bizRec=S.bizEco&&S.bizEco.businesses?Object.values(S.bizEco.businesses).find(b=>b&&(b.bId===bId||b.id===bId)):null;if(bizRec&&((bizRec.equipment&&bizRec.equipment.inversor_biz)||(Array.isArray(bizRec.expansions)&&bizRec.expansions.includes('respaldo_inversor'))))return true;if(typeof INFRA!=='undefined'&&INFRA._inited){const st=INFRA.getBuildingPowerState(bId,dist||'barrio');if(!st.hasPower)return false;if(st.mode==='generador'||st.mode==='bateria')return true}const u=BIZ_UTIL[bId];if(u&&u.gen)return true;if(BLK)return false;const sec=ub?ub.sec:sectorOfBld(bId);if(!sectorPower(sec))return false;if(S.grid.eliteCut&&!S.grid.fairMode&&dist==='barrio')return false;return !(u&&u.luz==='none')}
+const INVERTER_TIERS=[
+  {level:1,n:'Inversor Básico (2.5 kWh)',wh:2500,chargeRate:18,cost:140},
+  {level:2,n:'Banco Doble (5.0 kWh)',wh:5000,chargeRate:24,cost:160},
+  {level:3,n:'Inversor Industrial Solar (10.0 kWh)',wh:10000,chargeRate:34,cost:320}
+];
+function getInverterTier(level){
+  return INVERTER_TIERS.find(t=>t.level===Number(level))||INVERTER_TIERS[0];
+}
 function ensureHomeUtilityBackup(){
   if(!S.util)S.util={luz:'none',agua:'legal',net:'none',inv:0,tinaco:0,cama:0,fibra:0};
   if(S.util.inv){
+    S.util.invLevel=Math.max(1,Math.min(INVERTER_TIERS.length,Number(S.util.invLevel)||1));
     if(typeof S.util.invCharge!=='number'||!Number.isFinite(S.util.invCharge))S.util.invCharge=100;
   }else{
+    S.util.invLevel=0;
     S.util.invCharge=Math.max(0,Number(S.util.invCharge)||0);
   }
+  const tier=S.util.inv?getInverterTier(S.util.invLevel):INVERTER_TIERS[0];
+  S.util.invWhMax=tier.wh;
   S.util.invCap=100;
   S.util.kwhUsed=Math.max(0,Number(S.util.kwhUsed)||0);
   if(typeof ensureWaterState==='function')ensureWaterState();
   return S.util;
+}
+function getInverterStatus(flId){
+  ensureHomeUtilityBackup();
+  const fid=flId||(typeof upFloor!=='undefined'&&upFloor&&upFloor.id)||'casa_barrio';
+  const installed=!!S.util.inv;
+  const level=installed?(S.util.invLevel||1):0;
+  const tier=installed?getInverterTier(level):null;
+  const nextTier=installed?INVERTER_TIERS.find(t=>t.level===level+1)||null:INVERTER_TIERS[0];
+  const pct=installed?Math.max(0,Math.min(100,Number(S.util.invCharge)||0)):0;
+  const whMax=tier?tier.wh:0;
+  const whNow=Math.round((pct/100)*whMax);
+  const gridUp=typeof homeGridPowerAvailable==='function'?homeGridPowerAvailable(fid):false;
+  const passiveW=110;
+  const hoursLeft=installed&&whNow>0?+(whNow/passiveW).toFixed(1):0;
+  return{installed,level,name:tier?tier.n:'Sin inversor',pct:Math.round(pct),whNow,whMax,nextTier,gridUp,passiveW,hoursLeft};
+}
+function upgradeInverter(){
+  ensureHomeUtilityBackup();
+  const st=getInverterStatus();
+  if(!st.installed){
+    const t1=INVERTER_TIERS[0];
+    if(S.m<t1.cost)return{ok:false,msg:`Necesitas $${t1.cost} para instalar el ${t1.n}.`};
+    S.m-=t1.cost;S.util.inv=1;S.util.invLevel=1;S.util.invCharge=100;S.util.invWhMax=t1.wh;
+    if(typeof save==='function')save();
+    return{ok:true,msg:`🔋 ${t1.n} instalado al 100% (${t1.wh} Wh).`};
+  }
+  if(!st.nextTier)return{ok:false,msg:'🔋 Tu inversor ya está al nivel máximo (10.0 kWh).'};
+  if(S.m<st.nextTier.cost)return{ok:false,msg:`Necesitas $${st.nextTier.cost} para mejorar a ${st.nextTier.n}.`};
+  S.m-=st.nextTier.cost;
+  S.util.invLevel=st.nextTier.level;
+  S.util.invWhMax=st.nextTier.wh;
+  S.util.invCharge=Math.min(100,Math.max(50,Math.round((S.util.invCharge||0)*0.75+35)));
+  if(typeof save==='function')save();
+  return{ok:true,msg:`🔋 ¡Inversor mejorado a ${st.nextTier.n}! Capacidad: ${st.nextTier.wh} Wh (${Math.round(S.util.invCharge)}% cargado).`};
+}
+function openInverterDlg(flId,notice=''){
+  const fid=flId||(typeof upFloor!=='undefined'&&upFloor&&upFloor.id)||'casa_barrio';
+  const st=getInverterStatus(fid);
+  const stateLabel=!st.installed?'Sin instalar':st.gridUp?(st.pct<100?'⚡ Cargando desde la red':'🟢 En espera (100%)'):(st.pct>0?'🔋 Sosteniendo la vivienda':'🪫 Descargado');
+  const actions=[];
+  if(!st.installed){
+    actions.push({ic:'🔋',lb:`Instalar ${INVERTER_TIERS[0].n}`,sub:'Respaldo automático en apagones (2,500 Wh)',price:`$${INVERTER_TIERS[0].cost}`,fn:()=>upgradeInverter().msg});
+  }else if(st.nextTier){
+    actions.push({ic:'⬆️',lb:`Mejorar a ${st.nextTier.n}`,sub:`Sube capacidad de ${st.whMax} Wh a ${st.nextTier.wh} Wh y recarga más rápido (${st.nextTier.chargeRate}%/h)`,price:`$${st.nextTier.cost}`,fn:()=>upgradeInverter().msg});
+  }
+  if(typeof utilDlg==='function')actions.push({ic:'🔌',lb:'Abrir panel UBOX de la vivienda',sub:'Ver luz, agua, tinaco, cisterna y red',price:'UBOX',nav:1,fn:()=>{utilDlg(fid);return ''}});
+  const html=`<div class="storefront"><div class="store-hero"><small>INVERSOR RESIDENCIAL · ${esc(stateLabel)}</small><strong>${esc(st.name)}</strong><span>${st.installed?`Energía disponible: ${st.whNow} / ${st.whMax} Wh (~${st.hoursLeft}h de respaldo básico en apagón).`:'Instala un inversor para mantener tu vivienda con electricidad durante apagones.'}</span><div class="store-balances"><b>🔋 Carga: ${st.pct}%</b><b>⚡ ${st.whNow}/${st.whMax} Wh</b><b>Nivel: ${st.level}/${INVERTER_TIERS.length}</b><b>${st.gridUp?'🟢 Red activa':'🔴 Apagón'}</b></div>${notice?`<div class="store-notice" role="status">${esc(notice)}</div>`:''}</div>`
+    +`<div class="store-list">${actions.map((a,i)=>`<div class="store-entry"><button type="button" class="store-product" data-inv-act="${i}"><span class="store-icon" aria-hidden="true">${a.ic}</span><span class="store-copy"><strong>${esc(a.lb)}</strong><small>${esc(a.sub)}</small></span><span class="store-price">${esc(a.price)}</span></button></div>`).join('')}</div></div>`;
+  show({n:'🔋 Inversor Residencial',modal:1,o:()=>[]},`${st.name}: ${st.pct}% (${st.whNow}/${st.whMax} Wh).`,html);
+  if(typeof document!=='undefined')document.querySelectorAll('#dv [data-inv-act]').forEach(btn=>btn.addEventListener('click',()=>{
+    const act=actions[Number(btn.dataset.invAct)];if(!act)return;
+    const msg=act.fn();if(act.nav)return;
+    if(msg&&typeof toast==='function')toast(msg);
+    openInverterDlg(fid,msg||'');
+  }));
 }
 function homeGridPowerAvailable(flId){
   if(typeof NEIGHBOR_UTILS!=='undefined'&&NEIGHBOR_UTILS.homePower())return true;
@@ -433,7 +500,8 @@ function consumeHomePower(wh,flId,label='equipo'){
     return{ok:true,source:'red',kwh:watts/1000,invCharge:S.util.invCharge};
   }
   if(S.util.inv&&S.util.invCharge>0){
-    const pctDrain=+(watts/25).toFixed(2); // 2500 Wh banco completo = 100%
+    const whCap=Math.max(2500,Number(S.util.invWhMax)||2500);
+    const pctDrain=+((watts/whCap)*100).toFixed(2);
     S.util.invCharge=Math.max(0,+(S.util.invCharge-pctDrain).toFixed(2));
     S.util.kwhUsed=+(S.util.kwhUsed+watts/1000).toFixed(3);
     if(S.util.invCharge<=0&&typeof toast==='function'){
@@ -503,9 +571,10 @@ function tickHomeUtilities(hoursDt){
   if(S.util.inv){
     if(gridPwr){
       if(S.util.invCharge<100){
-        const gain=Math.min(100-S.util.invCharge,18*hoursDt);
+        const tier=getInverterTier(S.util.invLevel||1);
+        const gain=Math.min(100-S.util.invCharge,(tier.chargeRate||18)*hoursDt);
         S.util.invCharge=Math.min(100,+(S.util.invCharge+gain).toFixed(2));
-        S.util.kwhUsed=+(S.util.kwhUsed+gain*0.028).toFixed(3);
+        S.util.kwhUsed=+(S.util.kwhUsed+gain*((tier.wh||2500)/100000)).toFixed(3);
       }
     }else if(S.util.invCharge>0){
       // Consumo pasivo de luces/nevera/equipos en hogar cuando se sostiene con el inversor
@@ -596,11 +665,19 @@ function bizUtilInfo(bId,nm){const u=BIZ_UTIL[bId]||{luz:'legal',agua:'legal',ne
 function uboxDlg(ub,notice='',recordVisit=true){const id=ub.bId;
   if(recordVisit&&typeof MD!=='undefined')MD.onEvent('ubox_inspect',id);
   if(recordVisit&&typeof HUELLA!=='undefined'&&hasElecTool()){HUELLA.practice('elec','inspect_'+id,{diff:2,tool:1});HUELLA.learn('diag_elec','Caja exterior UBOX')}
-  if(id==='casa_lomas'||id==='condo_ensanche'||id==='pension_palma'||S.homeSys?.props?.[id]){
-    utilDlg(({casa_lomas:'lomas_home',condo_ensanche:'ensanche_apto',pension_palma:'cuarto_p2'})[id]||id);
-    return;
+  const mappedHomeId=({casa_lomas:'lomas_home',condo_ensanche:'ensanche_apto',pension_palma:'cuarto_p2',cuarto:'cuarto_p2'})[id]||id;
+  const isResId=['casa_lomas','condo_ensanche','pension_palma','cuarto','cuarto_p2','casa_barrio','apto_ciudad'].includes(id)||!!S.homeSys?.props?.[id];
+  if(isResId){
+    const pr=S.homeSys?.props?.[mappedHomeId];
+    const hasHomeAccess=!S.homeSys
+      ||(pr&&['owner','tenant'].includes(pr.role))
+      ||(mappedHomeId==='cuarto_p2'&&(S.rent||0)>=(S.d||1))
+      ||(mappedHomeId==='casa_barrio'&&S.home?.ownBarrio)
+      ||(mappedHomeId==='apto_ciudad'&&(S.home?.ownApto||(S.home?.aptoRent||0)>=(S.d||1)))
+      ||(mappedHomeId==='lomas_home'&&(S.worldExp?.homes?.lomasOwn||(S.worldExp?.homes?.lomasRent||0)>=(S.d||1)))
+      ||(mappedHomeId==='ensanche_apto'&&(S.worldExp?.homes?.ensancheOwn||(S.worldExp?.homes?.ensancheRent||0)>=(S.d||1)));
+    if(hasHomeAccess){utilDlg(mappedHomeId);return;}
   }
-  if(id==='cuarto'||id==='casa_barrio'||id==='apto_ciudad'){utilDlg(id==='cuarto'?'cuarto_p2':id);return}
   const u=BIZ_UTIL[id]||{luz:'legal',agua:'legal',net:'none',gen:0},pw=hasPower(id,ub.sty),wa=u.agua!=='none'&&hasWater(ub.sty,false),nt=u.net!=='none'&&(!S.grid.netCut||u.gen),sc=S.sectors[ub.sec]||{st:'normal'};
   const toolOk=hasElecTool();
   const body=bizUtilInfo(id,ub.b.n)+(toolOk?'':'\n\n🔒 Requiere Alicate o Destornillador aislado (Taller de Chino / Empeño El Gato) o Curso de Electricidad para abrir el tablero.');
@@ -640,6 +717,8 @@ function uboxDlg(ub,notice='',recordVisit=true){const id=ub.bId;
       ops.push(['📊 Ver tablero',()=>{show({n:ub.n,o:()=>[['← Volver',()=>{uboxDlg(ub);return ''},'cls']]},body,html);return ''}]);
     }
     if(typeof NEIGHBOR_UTILS!=='undefined')ops.push(...NEIGHBOR_UTILS.boxOptions(ub));
+    const ownedBiz=typeof BIZ_ECO!=='undefined'&&BIZ_ECO.ensure?Object.values(BIZ_ECO.ensure().businesses||{}).find(b=>b&&b.owner==='Jugador'&&b.bId===id):null;
+    if(ownedBiz)ops.push([`🏪 Gestionar negocio (${ownedBiz.name})`,()=>{BIZ_ECO.openManagerDlg('mis_negocios',ownedBiz.id);return ''}]);
     return ops}};
   const ops=o.o();
   const badge=label=>{const m=String(label).match(/(\+?\$[\d,]+)/);if(m)return m[1];if(/cortar breaker/i.test(label))return toolOk?'⚠️ Riesgo':'🔒 Herramienta';if(/reconectar/i.test(label))return toolOk?'🔧 Reconectar':'🔒 Herramienta';if(/tablero/i.test(label))return 'Inspeccionar';return 'Operar'};
@@ -651,6 +730,105 @@ function uboxDlg(ub,notice='',recordVisit=true){const id=ub.bId;
     uboxDlg(ub,result===undefined||result===null?'':String(result),false);
   }));
 }
+// ---------- Sistema de Turnos y Trabajos con Barra de Progreso en Vivo ----------
+const WORK_SHIFT={
+  active:null,
+  isRelieved(npcName){
+    return !!(this.active&&this.active.npcRelieved&&this.active.npcRelieved===npcName);
+  },
+  _hud(){
+    if(typeof document==='undefined')return null;
+    return document.getElementById('workShiftHud');
+  },
+  _render(){
+    const el=this._hud();if(!el)return;
+    const a=this.active;
+    if(!a){el.hidden=true;el.classList.remove('paused');return;}
+    el.hidden=false;
+    el.classList.toggle('paused',!!a.paused);
+    const pct=Math.min(100,Math.max(0,Math.round((a.elapsedSec/Math.max(0.1,a.durationSec))*100)));
+    const tEl=document.getElementById('workShiftTitle');
+    const pEl=document.getElementById('workShiftPct');
+    const fEl=document.getElementById('workShiftFill');
+    const sEl=document.getElementById('workShiftSub');
+    if(tEl)tEl.textContent=a.title||'💼 Trabajando';
+    if(pEl)pEl.textContent=`${pct}%`;
+    if(fEl)fEl.style.width=`${pct}%`;
+    if(sEl)sEl.textContent=a.paused?'⚠️ ¡Regresa al puesto de trabajo para continuar el turno!':(a.subtitle||'En progreso...');
+  },
+  start(cfg){
+    if(this.active)return '⏳ Ya tienes un turno en curso. Termínalo o cancélalo antes de empezar otro.';
+    const hud=this._hud();
+    // En entornos de prueba sin DOM de juego, resuelve síncronamente para mantener compatibilidad
+    if(!hud){
+      if(cfg.gameMinutes&&typeof adv==='function')adv(cfg.gameMinutes,'work');
+      const res=typeof cfg.onComplete==='function'?cfg.onComplete():'';
+      return res||'';
+    }
+    this.active={
+      title:cfg.title||'💼 Turno laboral',
+      subtitle:cfg.subtitle||'Trabajando en tu turno...',
+      durationSec:Math.max(2,Number(cfg.durationSec)||6.5),
+      elapsedSec:0,
+      gameMinutes:Math.max(0,Number(cfg.gameMinutes)||180),
+      advancedMin:0,
+      anim:cfg.anim||'use',
+      stayPos:cfg.stayPos||null,
+      maxRadius:Number(cfg.maxRadius)||8,
+      npcRelieved:cfg.npcRelieved||'',
+      onComplete:cfg.onComplete||null,
+      onCancel:cfg.onCancel||null,
+      paused:false,
+      animCd:0
+    };
+    if(typeof cfg.onStart==='function')cfg.onStart();
+    if(typeof closeDlg==='function')closeDlg();
+    if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,this.active.anim,2.4);
+    this._render();
+    if(typeof toast==='function')toast(`⏳ ${this.active.title} iniciado.`);
+    return '';
+  },
+  tick(dt){
+    const a=this.active;if(!a||!(dt>0))return;
+    if(a.stayPos&&typeof pl!=='undefined'){
+      const dist=Math.hypot((pl.x||0)-a.stayPos.x,(pl.z||0)-a.stayPos.z);
+      a.paused=dist>a.maxRadius;
+    }else{
+      a.paused=false;
+    }
+    if(a.paused){this._render();return;}
+    a.elapsedSec=Math.min(a.durationSec,a.elapsedSec+dt);
+    a.animCd-=dt;
+    if(a.animCd<=0&&typeof anm==='function'&&typeof pl!=='undefined'){
+      a.animCd=2.1;
+      anm(pl,a.anim,2.2);
+    }
+    const targetMin=Math.floor((a.elapsedSec/a.durationSec)*a.gameMinutes);
+    const stepMin=targetMin-a.advancedMin;
+    if(stepMin>=5&&typeof adv==='function'){
+      a.advancedMin+=stepMin;
+      adv(stepMin,'work');
+    }
+    this._render();
+    if(a.elapsedSec>=a.durationSec){
+      const rem=a.gameMinutes-a.advancedMin;
+      if(rem>0&&typeof adv==='function')adv(rem,'work');
+      const doneCb=a.onComplete;
+      this.active=null;
+      this._render();
+      const msg=typeof doneCb==='function'?doneCb():'';
+      if(msg&&typeof toast==='function')toast(msg);
+    }
+  },
+  cancel(){
+    const a=this.active;if(!a)return;
+    const cancelCb=a.onCancel;
+    this.active=null;
+    this._render();
+    if(typeof cancelCb==='function')cancelCb();
+    if(typeof toast==='function')toast('❌ Turno cancelado antes de completarlo (sin pago).');
+  }
+};
 // ---------- Sistema de Educación, Cursos Técnicos y Carrera Laboral (delegado al motor EDU en 16-education.js) ----------
 function eduMult(trade){if(typeof EDU!=='undefined')return EDU.salaryMult(trade);return S.edu.lvl>=2?1.3:S.edu.lvl===1?1.15:1}
 function eduDlg(online){if(typeof EDU!=='undefined'){EDU.openMenu(!!online,'resumen');return}show({n:'🎓 Instituto Técnico Cero',o:()=>[]},'Sistema educativo cargando...')}
@@ -659,39 +837,51 @@ function workBank(){const h=S.t/60;if(h<7.5||h>18)return 'El Banco atiende turno
   if(!acc.ok)return `Requisito: ${acc.reason}`;
   if(!S.idDoc||S.wanted||S.charges.length)return 'El Banco exige Cédula Insular y expediente policial limpio.';
   if(S.y<55)return 'Higiene mínima 55% para atención bancaria.';if(S.e<26)return 'Estás agotado.';
-  const pay=Math.round(24*eduMult('adm')*acc.payFactor)+3;S.m+=pay;S.e=Math.max(0,S.e-22);S.y=Math.max(0,S.y-6);S.shifts++;H('m',4);H('k',2);
-  if(typeof HUELLA!=='undefined')HUELLA.practice('adm','work_bank',{diff:3,tool:1});
-  if(typeof EDU!=='undefined')EDU.recordWorkExp('adm',1);
-  adv(240,'work');checkCh();
-  return `📊 Turno de Analista Bancario (${acc.mode==='empirical'?'experiencia práctica':'certificado'}) completado: +$${pay}.`}
+  const pay=Math.round(24*eduMult('adm')*acc.payFactor)+3;
+  return WORK_SHIFT.start({title:'📊 Turno Analista Bancario',subtitle:'Atendiendo cuentas y reportes en el Banco de Cero',durationSec:6.5,gameMinutes:240,anim:'use',onComplete:()=>{
+    S.m+=pay;S.e=Math.max(0,S.e-22);S.y=Math.max(0,S.y-6);S.shifts++;H('m',4);H('k',2);
+    if(typeof HUELLA!=='undefined')HUELLA.practice('adm','work_bank',{diff:3,tool:1});
+    if(typeof EDU!=='undefined')EDU.recordWorkExp('adm',1);
+    checkCh();
+    return `📊 Turno de Analista Bancario (${acc.mode==='empirical'?'experiencia práctica':'certificado'}) completado: +$${pay}.`;
+  }});}
 function workSysCorp(){const h=S.t/60;if(h<7||h>19)return 'Turnos de Sistemas de 7:00 a 19:00.';
   const acc=typeof EDU!=='undefined'?EDU.checkJobAccess('inf',3,55,true):{ok:!!(S.edu.courses.prog&&(S.edu.lvl||0)>=1),payFactor:1,reason:'Requisito: Informática + Bachillerato.'};
   if(!acc.ok)return `Requisito: ${acc.reason}`;
   if(S.y<50)return 'Higiene mínima 50%.';if(S.e<26)return 'Estás agotado.';
-  const pay=Math.round(26*eduMult('inf')*acc.payFactor)+(S.idDoc&&!S.wanted?3:0);S.m+=pay;S.e=Math.max(0,S.e-22);S.y=Math.max(0,S.y-6);S.shifts++;H('k',4);H('m',3);
-  if(typeof HUELLA!=='undefined')HUELLA.practice('inf','work_syscorp',{diff:3,tool:1});
-  if(typeof EDU!=='undefined')EDU.recordWorkExp('inf',1);
-  adv(240,'work');checkCh();
-  return `💻 Turno Analista de Sistemas en Torre Consorcio (${acc.mode==='empirical'?'por experiencia':'certificado'}): +$${pay}.`}
+  const pay=Math.round(26*eduMult('inf')*acc.payFactor)+(S.idDoc&&!S.wanted?3:0);
+  return WORK_SHIFT.start({title:'💻 Turno Analista de Sistemas',subtitle:'Manteniendo servidores en Torre Consorcio',durationSec:6.5,gameMinutes:240,anim:'use',onComplete:()=>{
+    S.m+=pay;S.e=Math.max(0,S.e-22);S.y=Math.max(0,S.y-6);S.shifts++;H('k',4);H('m',3);
+    if(typeof HUELLA!=='undefined')HUELLA.practice('inf','work_syscorp',{diff:3,tool:1});
+    if(typeof EDU!=='undefined')EDU.recordWorkExp('inf',1);
+    checkCh();
+    return `💻 Turno Analista de Sistemas en Torre Consorcio (${acc.mode==='empirical'?'por experiencia':'certificado'}): +$${pay}.`;
+  }});}
 function workTechGrid(){const h=S.t/60;if(h<6||h>20)return 'Turnos técnicos de 6:00 a 20:00.';
   const acc=typeof EDU!=='undefined'?EDU.checkJobAccess('elec',3,45,false):{ok:!!S.edu.courses.elec,payFactor:1,reason:'Requisito: Electricidad y Redes.'};
   if(!acc.ok)return `Requisito: ${acc.reason}`;
   if(S.e<26)return 'Estás agotado.';
-  const pay=Math.round(22*eduMult('elec')*acc.payFactor)+(S.idDoc&&!S.wanted?3:0);S.m+=pay;S.e=Math.max(0,S.e-24);S.y=Math.max(0,S.y-12);S.shifts++;H('g',3);H('k',2);
-  if(typeof HUELLA!=='undefined')HUELLA.practice('elec','work_grid',{diff:3,tool:1});
-  if(typeof EDU!=='undefined')EDU.recordWorkExp('elec',1);
-  if(typeof INFO_GOV!=='undefined'){INFO_GOV.grantRole('Jugador','ceroenergia','tecnico');INFO_GOV.grantRole('Jugador','ceroagua','tecnico')}
-  adv(240,'work');checkCh();
-  return `⚡ Turno Técnico en Planta Cero-Agua y Luz (${acc.mode==='empirical'?'práctico':'certificado'}): +$${pay}.`}
+  const pay=Math.round(22*eduMult('elec')*acc.payFactor)+(S.idDoc&&!S.wanted?3:0);
+  return WORK_SHIFT.start({title:'⚡ Turno Técnico Planta CERO',subtitle:'Calibrando circuitos y presión en Planta Cero-Agua y Luz',durationSec:6.5,gameMinutes:240,anim:'hammer',onComplete:()=>{
+    S.m+=pay;S.e=Math.max(0,S.e-24);S.y=Math.max(0,S.y-12);S.shifts++;H('g',3);H('k',2);
+    if(typeof HUELLA!=='undefined')HUELLA.practice('elec','work_grid',{diff:3,tool:1});
+    if(typeof EDU!=='undefined')EDU.recordWorkExp('elec',1);
+    if(typeof INFO_GOV!=='undefined'){INFO_GOV.grantRole('Jugador','ceroenergia','tecnico');INFO_GOV.grantRole('Jugador','ceroagua','tecnico')}
+    checkCh();
+    return `⚡ Turno Técnico en Planta Cero-Agua y Luz (${acc.mode==='empirical'?'práctico':'certificado'}): +$${pay}.`;
+  }});}
 function workCasino(){const h=S.t/60;if(h<10||h>23.5)return 'El Casino opera turnos de 10:00 a 23:30.';
   const acc=typeof EDU!=='undefined'?EDU.checkJobAccess('hosp',3,45,false):{ok:!!S.edu.courses.hosp,payFactor:1,reason:'Requisito: Hotelería e Idiomas.'};
   if(!acc.ok)return `Requisito: ${acc.reason}`;
   if(S.y<50&&S.outfit!==2)return 'Código VIP: higiene ≥ 50% o ropa Ejecutivo Negro.';if(S.e<24)return 'Estás agotado.';
-  const tip=Math.round(1+Math.random()*2),pay=Math.round(24*eduMult('hosp')*acc.payFactor)+tip;S.m+=pay;S.e=Math.max(0,S.e-20);S.y=Math.max(0,S.y-8);S.shifts++;H('m',3);
-  if(typeof HUELLA!=='undefined')HUELLA.practice('com','work_casino',{diff:3});
-  if(typeof EDU!=='undefined')EDU.recordWorkExp('hosp',1);
-  adv(240,'work');checkCh();
-  return `🃏 Turno Crupier / Host VIP en Casino Sol Dorado: +$${pay} (incluye $${tip} en fichas de propina).`}
+  const tip=Math.round(1+Math.random()*2),pay=Math.round(24*eduMult('hosp')*acc.payFactor)+tip;
+  return WORK_SHIFT.start({title:'🃏 Turno Casino Sol Dorado',subtitle:'Atendiendo mesas VIP y repartiendo fichas',durationSec:6.5,gameMinutes:240,anim:'use',onComplete:()=>{
+    S.m+=pay;S.e=Math.max(0,S.e-20);S.y=Math.max(0,S.y-8);S.shifts++;H('m',3);
+    if(typeof HUELLA!=='undefined')HUELLA.practice('com','work_casino',{diff:3});
+    if(typeof EDU!=='undefined')EDU.recordWorkExp('hosp',1);
+    checkCh();
+    return `🃏 Turno Crupier / Host VIP en Casino Sol Dorado: +$${pay} (incluye $${tip} en fichas de propina).`;
+  }});}
 function muniAid(){if(S.st.aidD&&S.d-S.st.aidD<3)return `Ya cobraste ayuda social recientemente. Vuelve el día ${S.st.aidD+3}.`;
   if(!S.idDoc)return 'Secretaria Magaly: «Sin Cédula Insular no existe usted en el padrón municipal.»';
   if(S.m>120&&S.hon.g<12)return 'Magaly revisa tu cartera: «El programa es solo para residentes con menos de $120 o carta de Barrio Sur (Honor ≥12).»';
@@ -699,9 +889,12 @@ function muniAid(){if(S.st.aidD&&S.d-S.st.aidD<3)return `Ya cobraste ayuda socia
 function workMuni(corrupt){const h=S.t/60;if(h<8||h>18)return 'El Ayuntamiento atiende turnos de 8:00 a 18:00.';
   if((S.edu.lvl||0)<1||!S.idDoc)return 'Requisito: Bachillerato (Instituto Técnico Cero) y Cédula Insular.';
   if(S.y<45)return 'Higiene mínima 45% para representar al Ayuntamiento.';if(S.e<25)return 'Estás agotado.';
-  const pay=Math.round((corrupt?30:22)*eduMult());S.m+=pay;S.e=Math.max(0,S.e-22);S.y=Math.max(0,S.y-8);S.shifts++;if(typeof INFO_GOV!=='undefined')INFO_GOV.grantRole('Jugador','municipio','inspector');adv(240,'work');checkCh();
-  if(corrupt){H('g',-6);H('k',4);H('c',3);news('Comerciantes denuncian cobros irregulares de inspectores municipales.');return `💰 Turno de Inspector «flexible»: cobraste peajes en comercios (+$${pay}, -6 Barrio).`}
-  H('g',5);H('m',3);return `🏛️ Turno de Inspector Municipal honesto completado: +$${pay} (+5 Barrio, +3 Comerciantes).`}
+  const pay=Math.round((corrupt?30:22)*eduMult());
+  return WORK_SHIFT.start({title:'🏛️ Turno Inspector Municipal',subtitle:corrupt?'Recorriendo comercios en inspección «flexible»':'Inspeccionando comercios con rigor municipal',durationSec:6.5,gameMinutes:240,anim:'use',onComplete:()=>{
+    S.m+=pay;S.e=Math.max(0,S.e-22);S.y=Math.max(0,S.y-8);S.shifts++;if(typeof INFO_GOV!=='undefined')INFO_GOV.grantRole('Jugador','municipio','inspector');checkCh();
+    if(corrupt){H('g',-6);H('k',4);H('c',3);news('Comerciantes denuncian cobros irregulares de inspectores municipales.');return `💰 Turno de Inspector «flexible»: cobraste peajes en comercios (+$${pay}, -6 Barrio).`}
+    H('g',5);H('m',3);return `🏛️ Turno de Inspector Municipal honesto completado: +$${pay} (+5 Barrio, +3 Comerciantes).`
+  }});}
 function mayorDeal(kind){
   if(kind==='clean'){if(S.m<120)return 'El Alcalde sonríe: «Un aporte de campaña digno empieza en $120.»';S.m-=120;clearPolice();H('k',12);H('p',10);H('g',-8);news('Un contribuyente del Alcalde Aurelio vio su expediente desaparecer misteriosamente.');return 'Don Aurelio estrecha tu mano para la foto: «Aquí nadie vio nada, amigo.» Expediente policial y multas borrados.'}
   if(kind==='obra'){if(S.hon.g<20&&S.docs!==1)return 'El Alcalde ni te escucha: «Vuelve cuando muevas votos en Barrio Sur (Honor ≥20) o salgas en prensa.»';if(S.st.obraD===S.d)return 'Ya presionaste hoy al Ayuntamiento.';S.st.obraD=S.d;S.grid.fairMode=3;S.grid.eliteCut=0;S.grid.watCut=0;BLK=false;H('g',14);H('k',-6);news('¡Presión vecinal obliga al Alcalde Aurelio a devolver agua y luz a Barrio Sur por 3 días!');return 'Ante la presión de Barrio Sur, Aurelio firma la orden de emergencia: 3 días de luz y agua justa para Barrio Sur (+14 Barrio).'}
@@ -715,7 +908,8 @@ function utilDlg(flId,notice=''){const fid=flId||(upFloor&&upFloor.id)||'cuarto_
   const residence=S.homeSys?.props?.[fid]?.n||({lomas_home:'Residencial Colina Verde',
     ensanche_apto:'Condominio Brisas del Sur',apto_ciudad:'Apartamento VIP',
     casa_barrio:'Casa Propia · Barrio Sur'})[fid]||'Cuarto alquilado · Barrio Sur';
-  const body=`Servicios de tu vivienda (${residence}):\n• ⚡ Luz: ${isVip?'VIP 24/7':lb(S.util.luz)} ${S.util.inv?`+ 🔋 Inversor (${Math.round(S.util.invCharge||0)}%)`:''} → ${pw?'Activa':'SIN LUZ'} · Consumo: ${(S.util.kwhUsed||0).toFixed(2)} kWh\n• 💧 Agua: ${isVip?'VIP 24/7':lb(S.util.agua)} ${S.util.tinaco?'+ 🛢️ Tinaco 450L':''} → ${wa?'Activa':'SIN AGUA'}\n• 💧 Almacenamiento: Tinaco ${ws.tinacoLevel||0}/${ws.tinacoCapacity||450}L · Cisterna ${ws.cisternaLevel||0}/${ws.cisternaCapacity||1000}L · Agua potable ${ws.potable||0}L\n• 📡 Wi-Fi de vivienda: ${isVip?'Fibra VIP':lb(S.util.net)} ${S.util.fibra?'+ 🚀 Fibra':''} → ${nt?'En línea':'Sin red'}`;
+  const invSt=typeof getInverterStatus==='function'?getInverterStatus(fid):{installed:!!S.util.inv,level:S.util.inv?1:0,pct:Math.round(S.util.invCharge||0),whNow:0,whMax:2500,nextTier:null};
+  const body=`Servicios de tu vivienda (${residence}):\n• ⚡ Luz: ${isVip?'VIP 24/7':lb(S.util.luz)} ${S.util.inv?`+ 🔋 Inversor Nv.${invSt.level} (${invSt.pct}% · ${invSt.whNow}/${invSt.whMax} Wh)`:''} → ${pw?'Activa':'SIN LUZ'} · Consumo: ${(S.util.kwhUsed||0).toFixed(2)} kWh\n• 💧 Agua: ${isVip?'VIP 24/7':lb(S.util.agua)} ${S.util.tinaco?'+ 🛢️ Tinaco 450L':''} → ${wa?'Activa':'SIN AGUA'}\n• 💧 Almacenamiento: Tinaco ${ws.tinacoLevel||0}/${ws.tinacoCapacity||450}L · Cisterna ${ws.cisternaLevel||0}/${ws.cisternaCapacity||1000}L · Agua potable ${ws.potable||0}L\n• 📡 Wi-Fi de vivienda: ${isVip?'Fibra VIP':lb(S.util.net)} ${S.util.fibra?'+ 🚀 Fibra':''} → ${nt?'En línea':'Sin red'}`;
   const o={n:'🔌 Servicios CERO y Mejoras',o:()=>{const ops=[];
     if(!isVip){
       if(S.util.luz!=='legal')ops.push(['⚡ Contratar Cero-Luz Legal ($20 + recibo)',()=>{if(S.util.luz==='legal')return 'Contrato vigente.';if(S.m<20)return 'Necesitas $20.';S.m-=20;S.util.luz='legal';H('k',2);if(typeof save==='function')save();utilDlg(fid,'Contrato Cero-Luz activo. Pagaste $20. Recibo de $14 cada 4 días.');return ''}]);
@@ -724,7 +918,11 @@ function utilDlg(flId,notice=''){const fid=flId||(upFloor&&upFloor.id)||'cuarto_
       if(S.util.agua!=='ilegal')ops.push(['💧 Toma ilegal de tubo madre ($20 · $0/mes, riesgo)',()=>{if(S.m<20)return 'Necesitas $20.';S.m-=20;S.util.agua='ilegal';H('c',2);utilDlg(fid);return ''}]);
       if(S.util.net!=='legal')ops.push(['📡 Contratar Internet Cero-Net ($25 · trabajo remoto)',()=>{if(S.m<25)return 'Necesitas $25.';S.m-=25;S.util.net='legal';H('k',2);utilDlg(fid);return ''}]);
       if(typeof NEIGHBOR_UTILS!=='undefined')ops.push(['📡 Ver redes vecinas y medidor',()=>{NEIGHBOR_UTILS.openHome();return ''}]);
-      if(!S.util.inv)ops.push(['🔋 Instalar Inversor con Baterías ($140 · inmune a apagones)',()=>{if(S.m<140)return 'Necesitas $140.';S.m-=140;S.util.inv=1;S.util.invCharge=100;toast('🔋 Inversor instalado al 100%: respalda tu vivienda durante apagones.');utilDlg(fid);return ''}]);
+      if(!S.util.inv)ops.push(['🔋 Instalar Inversor con Baterías ($140 · inmune a apagones)',()=>{if(S.m<140)return 'Necesitas $140.';S.m-=140;S.util.inv=1;S.util.invLevel=1;S.util.invCharge=100;S.util.invWhMax=2500;toast('🔋 Inversor instalado al 100%: respalda tu vivienda durante apagones.');utilDlg(fid);return ''}]);
+      else{
+        ops.push([`🔋 Ver estado del Inversor (${invSt.pct}% · ${invSt.whNow}/${invSt.whMax} Wh)`,()=>{if(typeof openInverterDlg==='function')openInverterDlg(fid);return ''}]);
+        if(invSt.nextTier)ops.push([`⬆️ Mejorar Inversor a ${invSt.nextTier.n} ($${invSt.nextTier.cost})`,()=>{const r=upgradeInverter();if(r.ok&&typeof toast==='function')toast(r.msg);return r.msg}]);
+      }
       if(!S.util.tinaco)ops.push(['🛢️ Instalar Tinaco de 450L ($180 · reserva doméstica)',()=>{ensureWaterState();if(S.m<180)return 'Necesitas $180.';S.m-=180;S.util.tinaco=1;S.water.storage.tinaco=1;S.water.storage.tinacoLevel=450;S.util.agua='legal';toast('🛢️ Tinaco instalado y lleno: reserva para 450 litros.');utilDlg(fid);return ''}]);
       if(!S.water.storage.cisterna)ops.push(['🚰 Instalar Cisterna de 1000L ($500 · alta reserva)',()=>{ensureWaterState();if(S.m<500)return 'Necesitas $500.';S.m-=500;S.water.storage.cisterna=1;S.water.storage.cisternaLevel=1000;S.util.agua='legal';toast('🚰 Cisterna instalada y llena: reserva para 1000 litros.');utilDlg(fid);return ''}]);
       if(S.util.tinaco&&S.water.storage.cisterna&&S.water.storage.cisternaLevel>0&&S.water.storage.tinacoLevel<S.water.storage.tinacoCapacity)ops.push(['⚙️ Bombear agua de Cisterna → Tinaco (consume luz/inversor)',()=>{const r=pumpCisternaToTinaco(150,fid);return r.ok?`⚙️ Bomba activada: subieron ${r.moved}L al tinaco (energía: ${r.powerSource}${r.powerSource==='inversor'?` · batería ${Math.round(r.invCharge)}%`:''}).`:r.reason}]);
@@ -732,9 +930,10 @@ function utilDlg(flId,notice=''){const fid=flId||(upFloor&&upFloor.id)||'cuarto_
       if(!S.util.fibra)ops.push(['🚀 Mejorar a Fibra Óptica ($60 · +$12 remoto + estable)',()=>{if(S.m<60)return 'Necesitas $60.';S.m-=60;S.util.fibra=1;S.util.net='legal';toast('🚀 Fibra óptica instalada.');utilDlg(fid);return ''}]);
     }
     if(isVip&&typeof NEIGHBOR_UTILS!=='undefined')ops.push(['📡 Ver redes vecinas y medidor',()=>{NEIGHBOR_UTILS.openHome();return ''}]);
-    if(typeof HOME!=='undefined'&&HOME.openMyHomeDlg)ops.push(['🏠 Gestionar Vivienda y Muebles',()=>{HOME.openMyHomeDlg(fid==='cuarto_p2'?'cuarto':fid);return ''}]);
+    const atThisHome=typeof HOME!=='undefined'&&HOME.isAtProperty?HOME.isAtProperty(fid):false;
+    if(atThisHome&&typeof HOME!=='undefined'&&HOME.openMyHomeDlg)ops.push(['🏠 Gestionar Vivienda y Muebles',()=>{HOME.openMyHomeDlg(fid,'',{returnTo:'ubox'});return ''}]);
     return ops}};
-  const ops=o.o(),improvements=[S.util.inv?`Inversor ${Math.round(S.util.invCharge||0)}%`:'',S.util.tinaco?`Tinaco ${Math.round(ws.tinacoLevel||0)}/${ws.tinacoCapacity||450}L`:'',ws.cisterna?`Cisterna ${Math.round(ws.cisternaLevel||0)}/${ws.cisternaCapacity||1000}L`:'',S.util.fibra?'Fibra óptica':''].filter(Boolean);
+  const ops=o.o(),improvements=[S.util.inv?`Inversor Nv.${invSt.level} ${invSt.pct}%`:'',S.util.tinaco?`Tinaco ${Math.round(ws.tinacoLevel||0)}/${ws.tinacoCapacity||450}L`:'',ws.cisterna?`Cisterna ${Math.round(ws.cisternaLevel||0)}/${ws.cisternaCapacity||1000}L`:'',S.util.fibra?'Fibra óptica':''].filter(Boolean);
   const icon=label=>/luz|inversor/i.test(label)?'⚡':/agua|tinaco|cisterna/i.test(label)?'💧':/internet|red|fibra/i.test(label)?'📡':/vivienda/i.test(label)?'🏠':'🔌';
   const badge=label=>{const m=String(label).match(/(\$[\d,]+)/);if(m)return m[1];if(/vivienda/i.test(label))return 'Abrir';return 'Configurar'};
   const actionHtml=`<div class="storefront"><div class="store-hero"><small>UBOX · SERVICIOS DEL HOGAR</small><strong>${esc(residence)}</strong><span>Caja física de acometidas eléctricas, agua, reservas y red.</span><div class="store-balances"><b>${pw?'🟢':'🔴'} Electricidad: ${pw?'Activa':'Cortada'}</b><b>${wa?'💧 Agua: Activa':'💧 Agua: Sin presión'}</b><b>${nt?'📡 Red: En línea':'📡 Red: Desconectada'}</b><b>🔧 Infraestructura: ${improvements.length?improvements.map(esc).join(' · '):'Básica'}</b></div></div>${notice?`<div class="store-notice" role="status">${esc(notice)}</div>`:''}<div class="store-list">${ops.map(([label],index)=>{const danger=/ilegal|enganchar|toma ilegal/i.test(label);return `<div class="store-entry"><button type="button" class="store-product${danger?' store-danger':''}" data-home-utility-action="${index}"><span class="store-icon" aria-hidden="true">${icon(label)}</span><span class="store-copy"><strong>${esc(label)}</strong><small>${danger?'Conexión clandestina: sin factura mensual, pero expone a multas y corte.':/tinaco|cisterna|inversor|fibra/i.test(label)?'Instalación física permanente en la acometida de tu vivienda.':/vivienda/i.test(label)?'Abre la gestión de muebles, electrodomésticos y ampliaciones.':'Servicio residencial regulado en el medidor de tu vivienda.'}</small></span><span class="store-price">${esc(badge(label))}</span></button></div>`}).join('')}</div></div>`;
@@ -857,22 +1056,57 @@ function roulDlg(betSel,res){if(S.y<40&&S.outfit!==2){show({n:'🎡 Ruleta Sol D
     const gain=bt*mult;S.m+=gain;if(mult>=3)anm(pl,'cheer',2.2);
     roulDlg(bt,{n,col,msg:gain?`🎉 Cayó ${n} (${n===0?'Verde':isR?'Rojo':'Negro'})! Ganas +$${gain}.`:`Cayó ${n} (${n===0?'Verde':isR?'Rojo':'Negro'}). Sin suerte (-$${bt}).`});return ''};
   show({n:'🎡 Ruleta Sol Dorado',o:()=>[[`🔴 Rojo x2 ($${bt})`,()=>spin('red')],[`⚫ Negro x2 ($${bt})`,()=>spin('blk')],[`🔢 Par x2 ($${bt})`,()=>spin('even')],[`🔢 1.ª Docena 1-12 x3 ($${bt})`,()=>spin('d1')],[`🟢 Cero (0) x14 ($${bt})`,()=>spin('zero')],[`Cambiar ficha ($${bt===25?75:bt===75?150:25})`,()=>{roulDlg(bt===25?75:bt===75?150:25);return ''}]]},res?res.msg:`Ruleta europea en Casino Sol Dorado ($${bt}).`,html)}
-function workMedic(){const h=S.t/60;if(h<7||h>19)return 'Turnos de emergencias de 7:00 a 19:00.';if(S.y<45)return 'Dra. Salcedo: «Higiene mínima 45% para tocar camillas.»';if(S.e<25)return 'Estás agotado para turno médico.';const cert=!!S.edu.courses.med,base=Math.round((cert?92:62)*eduMult()),bon=(S.idDoc&&!S.wanted&&!S.charges.length)?10:0;S.m+=base+bon;S.e=Math.max(0,S.e-24);S.y=Math.max(0,S.y-10);S.shifts++;H('g',3);H('k',2);adv(240,'work');checkCh();return `Turno de ${cert?'Paramédico Certificado':'camillero'} en Emergencias completado: +$${base+bon}${bon?' (incluye bono Cédula)':''}.`}
+function workMedic(){const h=S.t/60;if(h<7||h>19)return 'Turnos de emergencias de 7:00 a 19:00.';if(S.y<45)return 'Dra. Salcedo: «Higiene mínima 45% para tocar camillas.»';if(S.e<25)return 'Estás agotado para turno médico.';const cert=!!S.edu.courses.med,base=Math.round((cert?92:62)*eduMult()),bon=(S.idDoc&&!S.wanted&&!S.charges.length)?10:0;
+  return WORK_SHIFT.start({title:`🏥 Turno ${cert?'Paramédico':'Camillero'}`,subtitle:'Atendiendo pacientes en Emergencias',durationSec:6.5,gameMinutes:240,anim:'use',onComplete:()=>{
+    S.m+=base+bon;S.e=Math.max(0,S.e-24);S.y=Math.max(0,S.y-10);S.shifts++;H('g',3);H('k',2);checkCh();
+    return `Turno de ${cert?'Paramédico Certificado':'camillero'} en Emergencias completado: +$${base+bon}${bon?' (incluye bono Cédula)':''}.`;
+  }});}
 function startMedRun(){if(S.task)return 'Ya tienes un encargo activo. Revisa 📱.';const pool=[AM[2],AM[3],AM[10],NP[4]].filter(o=>o&&o.vis);if(!pool.length)return 'Los vecinos están durmiendo.';const dest=pool[Math.random()*pool.length|0],pay=Math.round(26*(S.ev==='huelga'?1.4:1));S.task={k:'med',t:`Medicina a ${dest.n}`,to:dest.n,from:'Doña Milagros',pay,d:`Lleva el remedio natural de Doña Milagros a ${dest.n}. Paga $${pay}.`};toast(`🌿 Lleva remedio a ${dest.n}`);return `Doña Milagros te pasa un frasco tibio: «Llévale esto a ${dest.n}. Te doy $${pay}.»`}
-function clearPolice(){S.wanted=0;S.fines=0;S.charges=[];S.jail=0;COPS.forEach(c=>{c.gone=1});COPS=[]}
+function clearPolice(){S.wanted=0;S.wantedReason='';S.fines=0;S.charges=[];S.fineLog=[];S.jail=0;COPS.forEach(c=>{c.gone=1});COPS=[]}
 function addCrime(lvl,charge,fine,force,anonymous=false){const d=distAt(pl.x,pl.z),copNear=TR.some(v=>v.cop&&Math.hypot(v.x-pl.x,v.z-pl.z)<24)||COPS.length>0;
   if(!force&&d==='barrio'&&S.ev!=='redada'&&S.wanted<2&&!copNear)return false;
   if(!force&&d==='puerto'&&!copNear&&Math.random()>.75)return false;
   S.wanted=Math.max(S.wanted,clamp(lvl,1,3));
+  if(charge)S.wantedReason=charge;
+  S.fineLog=Array.isArray(S.fineLog)?S.fineLog:[];
   if(anonymous){
+    S.fineLog.unshift({d:S.d||1,charge:charge||'Búsqueda policial (rostro cubierto)',fine:0,anon:true});
+    S.fineLog=S.fineLog.slice(0,10);
     evadeT=22;
-    toast('🚨 Búsqueda en la zona · Rostro sin identificar');
+    toast(`🚨 Búsqueda en la zona (${charge||'sin identificar'})`);
     news(`La policía busca a una persona sin identificar por ${charge}.`);
     return true;
   }
   S.fines=(S.fines||0)+(fine||0);
+  S.fineLog.unshift({d:S.d||1,charge:charge||'Infracción registrada',fine:fine||0,anon:false});
+  S.fineLog=S.fineLog.slice(0,10);
   if(charge&&!S.charges.includes(charge)){S.charges.push(charge);S.charges=S.charges.slice(-6)}
   H('p',-4);evadeT=22;toast(`🚨 Expediente Policial Nv.${S.wanted}: ${charge}`);news(`Policía Metropolitana abrió cargo: ${charge}.`);return true}
+function openPoliceRecordDlg(){
+  const wanted=S.wanted||0,fines=S.fines||0,charges=Array.isArray(S.charges)?S.charges:[];
+  const log=Array.isArray(S.fineLog)?S.fineLog:[];
+  const reason=wanted>0?(S.wantedReason||charges[charges.length-1]||'Alerta policial activa en la zona'):(charges.length?charges[charges.length-1]:'Sin persecución activa');
+  const impounded=[S.impound?.moto?'Moto':'',S.impound?.car?'Carro':''].filter(Boolean);
+  const actions=[];
+  if(typeof NAV_HUD!=='undefined'&&NAV_HUD.setGpsRoute){
+    actions.push({ic:'📍',lb:'Marcar ruta a la Comisaría Metropolitana',sub:'Acude a recepción para pagar multas y limpiar tu expediente',price:'GPS',fn:()=>{NAV_HUD.setGpsRoute({id:'comisaria',n:'Comisaría Metropolitana',x:15,z:-64});closeDlg();toast('📍 Ruta marcada a la Comisaría Metropolitana.');return ''}});
+  }
+  if(typeof CRIM!=='undefined'&&CRIM.openCrimDlg){
+    actions.push({ic:'⚖️',lb:'Ver investigaciones y reinserción (CRIM)',sub:'Casos policiales abiertos y actividades de reinserción',price:'Abrir',fn:()=>{CRIM.openCrimDlg();return ''}});
+  }
+  const logHtml=log.length
+    ?log.map(it=>`<div style="padding:4px 0;border-bottom:1px solid var(--bd);font-size:12px"><b>Día ${it.d}:</b> ${esc(it.charge)} ${it.anon?'<span style="color:#f59e0b">(rostro cubierto · sin multa directa)</span>':it.fine?`<span style="color:var(--bad)">· $${it.fine}</span>`:''}</div>`).join('')
+    :(charges.length?charges.map(c=>`<div style="padding:4px 0;border-bottom:1px solid var(--bd);font-size:12px">• ${esc(c)}</div>`).join(''):'<div style="font-size:12px;color:var(--mut)">No tienes cargos ni multas registradas.</div>');
+  const html=`<div class="storefront"><div class="store-hero"><small>EXPEDIENTE POLICIAL Y MULTAS · ${wanted?'🚨 PERSECUCIÓN ACTIVA':fines?'⚠️ MULTAS PENDIENTES':'✅ LIMPIO'}</small><strong>${wanted?`Buscado Nivel ${wanted}`:fines?`Multas por $${fines}`:'Expediente Limpio'}</strong><span><b>Motivo actual:</b> ${esc(reason)}</span><div class="store-balances"><b>🚨 Alerta: Nv.${wanted}</b><b>💵 Multas: $${fines}</b><b>📋 Cargos: ${charges.length}</b>${impounded.length?`<b>🚗 Incautado: ${esc(impounded.join(', '))}</b>`:''}</div></div><div class="card"><h4>📋 Historial de Cargos y Multas</h4>${logHtml}</div><div class="store-list">${actions.map((a,i)=>`<div class="store-entry"><button type="button" class="store-product" data-pol-act="${i}"><span class="store-icon" aria-hidden="true">${a.ic}</span><span class="store-copy"><strong>${esc(a.lb)}</strong><small>${esc(a.sub)}</small></span><span class="store-price">${esc(a.price)}</span></button></div>`).join('')}</div><button type="button" class="store-back" data-pol-back>← Volver</button></div>`;
+  show({n:'🚔 Multas y Expediente Policial',phone:1,o:()=>[]},`Alerta Nv.${wanted} · Multas $${fines} · Motivo: ${reason}`,html);
+  if(typeof document!=='undefined'){
+    document.querySelectorAll('#dv [data-pol-act]').forEach(btn=>btn.addEventListener('click',()=>{
+      const act=actions[Number(btn.dataset.polAct)];if(act)act.fn();
+    }));
+    const back=document.querySelector('#dv [data-pol-back]');
+    if(back)back.addEventListener('click',()=>typeof menu==='function'?menu('hoy'):closeDlg());
+  }
+}
 function payFines(){const c=Math.max(35,S.fines||0);if(S.m<c)return `Necesitas $${c} para pagar multas/fianza.`;S.m-=c;clearPolice();H('p',4);return `Pagaste $${c}. Tu expediente queda limpio${upFloor&&upFloor.id==='comisaria_p2'?' y ya puedes salir de las celdas':''}.`}
 function bribeStation(){
   const c=Math.round(Math.max(25,(S.fines||40)*.6));

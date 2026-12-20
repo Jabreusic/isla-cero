@@ -641,6 +641,7 @@ const CRIM={
       +`<div class="card"><h4>📦 Objetos Robados con Procedencia (${c.stolenItems.filter(x=>!x.sold&&!x.recovered).length})</h4>`
       +(c.stolenItems.filter(x=>!x.sold&&!x.recovered).slice(0,4).map(it=>`<div style="font-size:11.5px">• ${esc(it.name)} ($${it.value}) — ${it.reported?'🚨 Denunciado':'Sin denuncia'}</div>`).join('')||'<span style="color:var(--mut)">Sin mercancía robada rastreada.</span>')+`</div>`;
     const ops=[
+      ...(typeof openPoliceRecordDlg==='function'?[[`🚔 Ver Multas y Expediente Policial${S.wanted?` (Nv.${S.wanted})`:S.fines>0?` ($${S.fines})`:''}`,()=>{openPoliceRecordDlg();return ''}]]:[]),
       ['🌱 Servicio comunitario de reinserción (+20 pts · gratis)',()=>{toast(this.reinsertionActivity('comunidad'));this.openCrimDlg();return ''}],
       ['🛠️ Taller de reinserción laboral ($15 · +25 pts)',()=>{toast(this.reinsertionActivity('taller'));this.openCrimDlg();return ''}],
       ['← Volver',()=>{menu('hoy');return ''}]

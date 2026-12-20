@@ -2276,34 +2276,80 @@ const BIZ_ECO={
       const eduM=typeof EDU!=='undefined'&&EDU.salaryMult?EDU.salaryMult(trade):1;
       const baseWage=cat.baseWage||18;
       const pay=Math.max(14,Math.round(baseWage*eduM));
-      biz.cash=Math.max(0,(biz.cash||0)-Math.min(biz.cash||0,pay));
-      biz.rep=Math.min(100,(biz.rep||50)+1);
-      S.m=(Number(S.m)||0)+pay;
-      S.e=Math.max(0,S.e-18);
-      S.y=Math.max(0,S.y-10);
-      S.shifts=(S.shifts||0)+1;
-      S.st.tempJobsDone[key]=S.d;
-      if(typeof addR==='function')addR(npc.n,4);
-      if(typeof H==='function')H('m',1);
-      if(typeof EDU!=='undefined'&&EDU.recordWorkExp)EDU.recordWorkExp(trade,1);
+      const stayPos={x:Number.isFinite(npc.hx)?npc.hx:(typeof pl!=='undefined'?pl.x:0),z:Number.isFinite(npc.hz)?npc.hz:(typeof pl!=='undefined'?pl.z:0)};
+      const finishShift=()=>{
+        biz.cash=Math.max(0,(biz.cash||0)-Math.min(biz.cash||0,pay));
+        biz.rep=Math.min(100,(biz.rep||50)+1);
+        S.m=(Number(S.m)||0)+pay;
+        S.e=Math.max(0,S.e-18);
+        S.y=Math.max(0,S.y-10);
+        S.shifts=(S.shifts||0)+1;
+        S.st.tempJobsDone[key]=S.d;
+        if(typeof addR==='function')addR(npc.n,4);
+        if(typeof H==='function')H('m',1);
+        if(typeof EDU!=='undefined'&&EDU.recordWorkExp)EDU.recordWorkExp(trade,1);
+        if(typeof shout==='function')shout(npc,`¡Volví! Gracias por cubrirme en ${biz.name}, aquí tienes tus $${pay}.`,4.2);
+        if(typeof save==='function')save();
+        return `💼 Terminaste tu turno de 3h cubriendo ${biz.name}: +$${pay} (+Confianza con ${npc.n}).`;
+      };
+      if(typeof WORK_SHIFT!=='undefined'){
+        return WORK_SHIFT.start({
+          title:`🏪 Cubriendo turno · ${biz.name}`,
+          subtitle:`${npc.n} salió a hacer diligencias · Quédate atendiendo el local`,
+          durationSec:14,
+          gameMinutes:180,
+          anim:'use',
+          stayPos,
+          maxRadius:7.5,
+          npcRelieved:npc.n,
+          onStart:()=>{
+            if(typeof shout==='function')shout(npc,`¡Gracias! Salgo a hacer unas diligencias; te encargo el mostrador de ${biz.name}.`,4.2);
+            if(typeof pl!=='undefined'&&Number.isFinite(npc.hx)&&Number.isFinite(npc.hz)){pl.x=npc.hx;pl.z=npc.hz;}
+          },
+          onComplete:finishShift
+        });
+      }
+      const msg=finishShift();
       if(typeof adv==='function')adv(180,'work');
-      if(typeof save==='function')save();
-      return `💼 ${npc.n} te contrata para cubrir un turno de 3h en ${biz.name}: +$${pay} (+Confianza).`;
+      return msg;
     }
     if(npc.clerk){
       const eduM=typeof EDU!=='undefined'&&EDU.salaryMult?EDU.salaryMult('admin'):1;
       const pay=Math.max(15,Math.round(16*eduM));
-      S.m=(Number(S.m)||0)+pay;
-      S.e=Math.max(0,S.e-16);
-      S.y=Math.max(0,S.y-9);
-      S.shifts=(S.shifts||0)+1;
-      S.st.tempJobsDone[key]=S.d;
-      if(typeof addR==='function')addR(npc.n,3);
-      if(typeof H==='function')H('m',1);
-      if(typeof EDU!=='undefined'&&EDU.recordWorkExp)EDU.recordWorkExp('admin',1);
+      const stayPos={x:Number.isFinite(npc.hx)?npc.hx:(typeof pl!=='undefined'?pl.x:0),z:Number.isFinite(npc.hz)?npc.hz:(typeof pl!=='undefined'?pl.z:0)};
+      const finishClerk=()=>{
+        S.m=(Number(S.m)||0)+pay;
+        S.e=Math.max(0,S.e-16);
+        S.y=Math.max(0,S.y-9);
+        S.shifts=(S.shifts||0)+1;
+        S.st.tempJobsDone[key]=S.d;
+        if(typeof addR==='function')addR(npc.n,3);
+        if(typeof H==='function')H('m',1);
+        if(typeof EDU!=='undefined'&&EDU.recordWorkExp)EDU.recordWorkExp('admin',1);
+        if(typeof shout==='function')shout(npc,`¡De vuelta! Excelente turno, toma tus $${pay}.`,4.0);
+        if(typeof save==='function')save();
+        return `💼 Terminaste el turno de apoyo (3h) cubriendo a ${npc.n}: +$${pay} (+Confianza).`;
+      };
+      if(typeof WORK_SHIFT!=='undefined'){
+        return WORK_SHIFT.start({
+          title:`💼 Cubriendo mostrador · ${npc.n}`,
+          subtitle:`${npc.n} se retiró temporalmente · Quédate cubriendo el puesto`,
+          durationSec:14,
+          gameMinutes:180,
+          anim:'use',
+          stayPos,
+          maxRadius:7.5,
+          npcRelieved:npc.n,
+          onStart:()=>{
+            if(typeof shout==='function')shout(npc,'¡Qué alivio! Me tomo un descanso y vuelvo en 3 horas, cuídame el puesto.',4.0);
+            if(typeof pl!=='undefined'&&Number.isFinite(npc.hx)&&Number.isFinite(npc.hz)){pl.x=npc.hx;pl.z=npc.hz;}
+          },
+          onComplete:finishClerk
+        });
+      }
+      const msg=finishClerk();
       if(typeof adv==='function')adv(180,'work');
-      if(typeof save==='function')save();
-      return `💼 ${npc.n} te da un turno de apoyo en el local (3h): +$${pay} (+Confianza).`;
+      return msg;
     }
     return `${npc.n}: «Yo no manejo un local ahora mismo. Pregunta en los comercios abiertos o en el Taller de Chino.»`;
   },
@@ -2635,7 +2681,6 @@ const BIZ_ECO={
     const hasInv=!!(biz&&(biz.equipment?.inversor_biz||biz.expansions?.includes('respaldo_inversor')));
     const actions=[];
     myList.filter(b=>b.id!==biz?.id).forEach(b=>actions.push({ic:'🏪',lb:`Gestionar ${b.name}`,sub:`${DINFO[b.dist]?.n||b.dist} · Caja $${b.cash}`,price:'Abrir',fn:()=>{this.openManagerDlg('mis_negocios',b.id)}}));
-    homes.forEach(p=>actions.push({ic:'🏠',lb:`Mi Vivienda: ${p.n}`,sub:`${p.expansions.length} ampliaciones · $${p.value}`,price:'Abrir',fn:()=>{HOME.openMyHomeDlg(p.id)}}));
     if(S.biz?.type)actions.push({ic:'🏪',lb:'Negocio de barrio (clásico)',sub:`Caja $${S.biz.cash||0} · Stock ${S.biz.stock||0}`,price:'Abrir',fn:()=>{bizDlg()}});
     if(biz){
       const bizBld=typeof B!=='undefined'?B.find(b=>b&&b.int&&b.int.id===biz.bId):null;
@@ -2671,7 +2716,7 @@ const BIZ_ECO={
     const regional=S.worldExp?.homes||{};
     const regionalHomes=[['Residencial Colina Verde · Lomas del Oeste',regional.lomasOwn],['Condominio Brisas del Sur · Ensanche Sur',regional.ensancheOwn]].filter(([,owned])=>owned);
     const completedExpHtml=biz&&biz.expansions.length?`<div class="store-notice">✓ Mejoras: ${biz.expansions.map(id=>esc(BIZ_EXPANSIONS[id]?.n||id)).join(' · ')}</div>`:'';
-    const regionalHtml=regionalHomes.length?`<div class="card"><h4>🏘️ Propiedades regionales</h4>${regionalHomes.map(([name])=>`<div>${esc(name)} · Propia</div>`).join('')}</div>`:'';
+    const regionalHtml=(homes.length||regionalHomes.length)?`<div class="card"><h4>🏘️ Viviendas registradas (gestionar en Mi Hogar)</h4>${homes.map(p=>`<div>🏠 ${esc(p.n)} · ${p.expansions.length} ampliaciones · $${p.value}</div>`).join('')}${regionalHomes.map(([name])=>`<div>${esc(name)} · Propia</div>`).join('')}</div>`:'';
     const html=`<div class="storefront"><div class="store-hero"><small>ECOSISTEMA EMPRESARIAL · ${biz?(biz.status==='open'?'🟢 OPERATIVO':'🔴 CERRADO'):'SIN LOCAL'}</small><strong>${biz?`${BIZ_CATALOG[biz.type]?.ic||'🏪'} ${esc(biz.name)}`:'Mis Negocios y Propiedades'}</strong><span>${biz?`${esc(DINFO[biz.dist]?.n||biz.dist)} · ${esc(BIZ_CATALOG[biz.type]?.n||biz.type)} · ${local?`X ${Math.round(local.x)}, Z ${Math.round(local.z)}`:'Sin mapa'} · ${operation.ok?'🟢 Operativo':`⚠️ ${esc(operation.reason)}`}`:'Funda un negocio, instala equipamiento 3D y expande tus propiedades.'}</span>`
       +(biz?`<div class="store-balances"><b>💵 Caja: $${biz.cash}</b><b>📦 ${biz.invDisplayed}/${biz.invStored}</b><b>👥 ${biz.employees.length}</b><b>⭐ ${biz.rep}/100</b><b>🧹 ${biz.cleanliness??85}%</b><b>🛡️ ${secScore}/100</b></div>`:`<div class="store-balances"><b>💵 Efectivo: $${S.m}</b><b>🏠 Propiedades: ${homes.length}</b></div>`)
       +`${completedExpHtml}</div><div class="store-list">${actions.map((a,i)=>`<div class="store-entry"><button type="button" class="store-product" data-mgr-act="${i}"><span class="store-icon" aria-hidden="true">${a.ic}</span><span class="store-copy"><strong>${esc(a.lb)}</strong><small>${esc(a.sub)}</small></span><span class="store-price">${esc(a.price)}</span></button></div>`).join('')}</div>${regionalHtml}`

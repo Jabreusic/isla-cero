@@ -124,9 +124,33 @@ window.addEventListener('keydown',event=>{
   }
 },true);
 
+function getDailyLifeCandidates(){
+  if(typeof window.DAILY_LIFE_DIRECTOR==='undefined'||typeof window.DAILY_LIFE_DIRECTOR.getNearbyActionable!=='function')return [];
+  const ctx=host.getContext();
+  const list=window.DAILY_LIFE_DIRECTOR.getNearbyActionable(undefined,undefined,8.5);
+  return list.map(sit=>({
+    id:`daily_life_${sit.id}`,
+    name:sit.title,
+    x:sit.x,
+    z:sit.z,
+    floorId:ctx.floorId,
+    interiorId:ctx.interiorId,
+    territoryId:ctx.territoryId,
+    radius:7.5,
+    priority:3,
+    visible:true,
+    available:true,
+    primary:{
+      label:'Intervenir',
+      action:()=>window.DAILY_LIFE_DIRECTOR.intervene(sit.id,'ayudar')
+    }
+  }));
+}
+
 function update(now){
   if(now-lastSourceSync>=420){
     registry.replaceSource('live-world',host.getCandidates());
+    registry.replaceSource('daily-life',getDailyLifeCandidates());
     lastSourceSync=now;
   }
   registry.update(now,host.getContext());

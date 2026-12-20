@@ -1,79 +1,1885 @@
-// ISLA CERO — 78: Vida Callejera Dominicana: Coros de Bebida, Botellas Tiradas, Alcoholismo y 64 Extraños y Locos
-var DOMINICAN_LIFE = (function () {
-  // 64 encuentros únicos tipo "Extraños y Locos" repartidos por los 12 distritos de Isla Cero
-  const STRANGERS_RAW = [
-    ['el_tigueron_grabul', 'El Tiguerón del Grabul', 'barrio', -18, -14, '#dc2626', '¡Klk! ¿Tú aguantas un trago de Ron Grabul seco sin hacer mueca?', 'Apuesta $15 a que no aguantas el Ron Grabul puro.', 'drink_bet', 15, 'trago_grabul'],
-    ['filosofo_esquina', 'El Filósofo de la Esquina', 'barrio', -8, 12, '#0284c7', '¡Dime to! La vida es como una Gobernador: si se calienta, se daña.', 'Te ofrece sabiduría callejera por una fría.', 'wisdom', 10, 'cerveza_gobernador'],
-    ['motoconcho_loco', 'Chicho "No Es Loco"', 'barrio', 6, -10, '#f59e0b', '¡Él no es loco pa\' chocarme! Yo cruzo mirando pal cielo.', 'Quiere probarte un atajo en motoconcho por $12.', 'gamble', 12, ''],
-    ['dona_chisme_5g', 'Doña Chisme 5G', 'barrio', -22, 16, '#ec4899', '¡Klk mi hijo! Te cuento el último chisme del Consorcio por un cafecito.', 'Sabe secretos de todo Barrio Sur.', 'info', 8, 'cafe_taza'],
-    ['cadenas_24k', 'El Rey del Oro 24K', 'barrio', 14, 18, '#eab308', '¡Dime to! Cadena bañada en oro fino, solo $18, garantizada hasta que sudes.', 'Vende prendas sospechosamente baratas.', 'scam_or_luck', 18, ''],
-    ['loco_megafono', 'Profeta del Megáfono', 'ciudad', -14, -56, '#7c3aed', '¡Ya se fue la maldita luz y vendrá el gran apagón eterno!', 'Reparte volantes contra el Consorcio Cero.', 'rep', 0, ''],
-    ['campeon_domino', 'Papo Tranca-Doble', 'barrio', 11, -30, '#10b981', '¡Klk! Nadie me ha trancado una mano en 14 años. Pon $20 ahí.', 'Reto rápido de dominó callejero.', 'gamble', 20, ''],
-    ['coleccionista_botellas', 'Tío Botella', 'puerto', 52, 14, '#16a34a', '¡Coñaso, no botes esas botellas de Gobernador y Grabul! Te las compro.', 'Compra botellas tiradas y reciclables.', 'bottles', 4, ''],
-    ['predicador_malecon', 'Hermano Brisa', 'playa', 88, -68, '#38bdf8', '¡Dime to! El Mar Caribe limpia las penas y el calor del diablo.', 'Te ofrece una bendición y agua fresca.', 'heal', 0, 'agua'],
-    ['chipeador_clandestino', 'DJ Bajo-Roto', 'barrio', 22, 26, '#9333ea', '¡Y qué maldita bulla del diablo e\'! Si no tiembla el vidrio, no sirve.', 'Te pide opinión sobre su nuevo bajo.', 'rep', 0, ''],
-    ['brujo_patio', 'Papá Candelo', 'valle_verde', -66, -54, '#b45309', '¡Klk! Te hago un despojo pa\' quitar la salación y los apagones ($15).', 'Ritual callejero de buena suerte.', 'luck', 15, ''],
-    ['turista_perdido', 'Mike el Perdido', 'playa', 62, -82, '#06b6d4', 'Excuse me, amigo! ¿Dónde está el resort? Me perdí buscando coco.', 'Paga $22 si le indicas bien el camino.', 'guide', 22, ''],
-    ['mecanico_volador', 'Ingeñero Tuerca', 'puerto', 64, -12, '#ea580c', '¡Coñaso! Inventé un emisor de levitación con una licuadora vieja.', 'Te regala un consejo técnico (+energía/rep).', 'rep', 0, ''],
-    ['poeta_semaforo', 'Verso del Cruce', 'ciudad', 4, -74, '#f43f5e', '¡Él no es loco pa\' meterse en rojo, mientras recito mi verso!', 'Recita poesía dominicana en el semáforo.', 'info', 5, ''],
-    ['repartidor_sin_frenos', 'Flash de Barrio Sur', 'barrio', -4, -22, '#ef4444', '¡Quítate del medio que no tengo freno y llevo dos frías calientes!', 'Te deja propina si lo ayudas a cuadrar la caja.', 'guide', 16, ''],
-    ['tigre_frio_frio', 'El Rey del Frío-Frío', 'ciudad', -24, -66, '#0ea5e9', '¡Frío-frío de chinola, frambuesa y limón pa\' este calorón del diablo!', 'Vende raspao helado que quita el calor ($4).', 'heal', 4, 'agua'],
-    ['senora_empanadas', 'Doña Mela Secreta', 'ensanche_sur', -16, 62, '#d97706', '¡Dime to! Empanadas de queso que estiran dos metros, recién salidas.', 'Te vende combo secreto de empanadas ($6).', 'food', 6, 'empanada'],
-    ['ex_consorcio', 'El Técnico Fugitivo', 'ciudad', 18, -94, '#475569', '¡Ya se fue la maldita luz porque ellos mismos apagan el switch!', 'Suelta datos turbios sobre el Consorcio.', 'info', 0, ''],
-    ['caza_gallos', 'Compai Espuela', 'valle_verde', -82, -72, '#dc2626', '¡Coñaso, se me soltó el gallo giro y anda picoteando gente!', 'Te paga $18 por ayudarlo a espantar/buscar.', 'guide', 18, ''],
-    ['dj_sin_bocina', 'MC A Capella', 'ensanche_sur', 14, 58, '#a855f7', '¡Klk! Se me quemó la planta en el apagón pero el dembow sigue a boca.', 'Te anima a hacer coro un minuto.', 'rep', 0, ''],
-    ['barbero_callejero', 'Tijera Express', 'barrio', -28, 22, '#0284c7', '¡Dime to! Un cerquillo en la acera en 3 minutos por $6.', 'Corte callejero relámpago.', 'groom', 6, ''],
-    ['pescador_tiburon', 'Capitán Marea', 'bahia_norte', 74, -144, '#0d9488', '¡Diablo! Ayer vi un tiburón que parecía una guagua voladora.', 'Te regala pescado fresco si escuchas su cuento.', 'food', 0, 'pescado'],
-    ['vendedor_aguacates', 'El Aguacatero', 'lomas_oeste', -72, 16, '#65a30d', '¡Aguacate mantequilla, maduro pa\' hoy mismo con mangú!', 'Vende víveres criollos baratos ($5).', 'food', 5, 'mangu'],
-    ['loco_loteria', 'Soñador del 47', 'barrio', 14, -22, '#facc15', '¡Klk! Soñé con una culebra en un poste: juega el 47 que sale hoy.', 'Te vende un número "seguro" por $10.', 'gamble', 10, ''],
-    ['bailador_247', 'El Dembowsero Eterno', 'playa', 76, -54, '#e11d48', '¡Dime to! Llevo 18 horas bailando sin soltar mi Gobernador.', 'Te invita a bailar un rato (+ocio).', 'fun', 0, ''],
-    ['borracho_poeta', 'Tío Grabul', 'barrio', 24, 24, '#9a3412', '¡Coñaso! Un trago de Ron Grabul y hasta el apagón se ve romántico.', 'Te brinda un trago de Ron Grabul gratis.', 'drink_free', 0, 'trago_grabul'],
-    ['mimo_parque', 'El Mimo del Centro', 'ciudad', -26, -64, '#1e293b', '*(Hace señas de que pisaste una mielda y se ríe sin hablar)*', 'Mimo callejero que pide $5 de propina.', 'fun', 5, ''],
-    ['vendedora_flores', 'Rosa Cayena', 'ciudad', -18, -72, '#f43f5e', '¡Flores frescas de Valle Verde pa\' conquistar a tu jeva!', 'Vende flores que suben tu encanto social ($6).', 'rep', 6, ''],
-    ['patinador_loco', 'Yoni Turbo', 'ciudad', 8, -48, '#38bdf8', '¡Él no es loco pa\' meterse conmigo en patineta eléctrica!', 'Carrera relámpago de reflejos por $15.', 'gamble', 15, ''],
-    ['abuelo_radio', 'Don Cholo AM', 'barrio', -12, 28, '#78716c', '¡Klk muchacho! En mis tiempos la luz no se iba tanto, coñaso.', 'Te cuenta historia vieja de Isla Cero.', 'info', 0, ''],
-    ['vendedor_agua_coco', 'El Machetero Feliz', 'playa', 84, -88, '#16a34a', '¡Agua de coco fría que revive muertos en este calorón!', 'Coco recién cortado ($5).', 'food', 5, 'coco'],
-    ['gato_loco_lady', 'Doña Michi', 'barrio', -30, 8, '#fb923c', '¡Dime to! Tengo 14 gatos y todos se llaman igual: Tigre.', 'Te regala $12 si acaricias a sus callejeros.', 'guide', 12, ''],
-    ['influencer_barrio', 'El Vloguero Cero', 'ciudad', 12, -62, '#ec4899', '¡Klk mi gente, estamos en vivo! Di algo pa\' los seguidores.', 'Entrevista callejera (+reputación).', 'rep', 0, ''],
-    ['vendedor_perfume', 'Aroma Pirata', 'centro_norte', -18, -134, '#8b5cf6', '¡Perfume original de París hecho aquí atrás en el patio, $9!', 'Perfume callejero (+higiene temporal).', 'groom', 9, ''],
-    ['guardia_dormido', 'Cabo Pestaña', 'puerto', 80, -24, '#334155', '*(Ronca parado)* ¡Eh! ¡Yo no estaba durmiendo, estaba revisando el piso!', 'Te da un café para disimular.', 'heal', 0, 'cafe_taza'],
-    ['maestro_sancocho', 'Chef Caldo', 'ensanche_sur', -24, 84, '#ea580c', '¡Coñaso, un sancocho a 35 grados es lo que da fuerza de verdad!', 'Plato caliente potente ($8).', 'food', 8, 'plato_criollo'],
-    ['limpiabotas_vip', 'Brillo Express', 'ciudad', -10, -82, '#92400e', '¡Diablo, pisaste una mielda! Ven que te dejo esos tenis como nuevos ($5).', 'Limpia tu calzado y sube higiene (+25).', 'groom', 5, ''],
-    ['vendedor_pilas', 'Don Inversor', 'lomas_oeste', -86, 12, '#0284c7', '¡Ya se fue la maldita luz! Tengo velones y pilas de contrabando.', 'Te da un dato útil de ahorro energético.', 'info', 0, ''],
-    ['cantante_bachata', 'El Amargue', 'barrio', 18, -6, '#be123c', 'Ella me dejó por uno con inversor y planta... ¡Pasa el Ron Grabul!', 'Canta bachata de amargue con su guitarra.', 'drink_free', 0, 'cerveza_gobernador'],
-    ['boxeador_retirado', 'Tyson del Muelle', 'puerto', 58, 28, '#991b1b', '¡Klk! Tírame un jab suave pa\' ver si tienes calle.', 'Entrenamiento rápido (+reputación).', 'rep', 0, ''],
-    ['vendedor_yaniqueque', 'Maestro Harina', 'playa', 90, -52, '#f59e0b', '¡Yaniqueque crujiente más grande que un plato, $4!', 'Merienda costera ($4).', 'food', 4, 'fritura'],
-    ['buscon_parqueo', 'El Parqueador Fantasma', 'ciudad', 26, -74, '#f97316', '¡Dale, dale, dale... ahí! ¡Él no es loco pa\' rayarte el carro! Dame $5.', 'Cuidador improvisado de parqueos.', 'rep', 5, ''],
-    ['estafador_cripto', 'CeroCoin Bro', 'ciudad', -6, -96, '#06b6d4', '¡Dime to! Mete $25 en CeroCoin y mañana compras el Consorcio.', 'Inversión dudosa (puede duplicar o perder).', 'scam_or_luck', 25, ''],
-    ['abuela_remedios', 'Doña Té de Limoncillo', 'mirador_oeste', -78, 72, '#10b981', '¡Muchacho, toma este té caliente que te quita cualquier gripe!', 'Remedio casero (+salud y energía).', 'heal', 4, ''],
-    ['cazador_ofertas', 'El Tigre del Especial', 'centro_norte', 14, -148, '#eab308', '¡Klk! En el Puerto están botando botellas de Gobernador por pila.', 'Te pasa el dato de dónde hay dinero/botellas.', 'info', 0, ''],
-    ['electricista_loco', 'Chispazo', 'parque_ind_sur', 66, 78, '#facc15', '¡Coñaso, a mí 220 voltios me hacen cosquillas!', 'Personaje excéntrico del parque industrial.', 'rep', 0, ''],
-    ['paseador_chivos', 'El Pastor Urbano', 'lomas_oeste', -62, -16, '#84cc16', '¡Dime to! Mis chivos son más educados que medio barrio.', 'Pasea chivos por las colinas.', 'fun', 0, ''],
-    ['vendedor_habichuelas', 'El Dulcero', 'barrio', -24, -26, '#b45309', '¡Habichuelas con dulce con galleticas de leche, $6!', 'Postre tradicional (+energía y hambre).', 'food', 6, 'mangu'],
-    ['conspiranoico_isla', 'El Radioaficionado', 'mirador_oeste', -96, 88, '#6366f1', '¡Klk! Isla Cero no sale en los mapas por culpa del Consorcio.', 'Te comparte una teoría loca de la isla.', 'info', 0, ''],
-    ['pintor_malecon', 'Brocha Caribeña', 'bahia_norte', 58, -158, '#ec4899', '¡Dime to! Te pinto un retrato en 10 segundos por $10.', 'Artista callejero del norte.', 'fun', 10, ''],
-    ['vendedor_sombrillas', 'Don Paraguas', 'centro_norte', -10, -162, '#0ea5e9', '¡Cuando cae el aguacero todo el mundo me busca, coñaso!', 'Te da consejos de clima y ventas.', 'info', 0, ''],
-    ['fanatico_beisbol', 'El Pelotero', 'ensanche_sur', 28, 76, '#dc2626', '¡Klk! Ese bateo se fue por encima de la Torre Consorcio!', 'Habla pelota mientras bebe Gobernador.', 'drink_free', 0, 'cerveza_gobernador'],
-    ['coleccionista_vinilos', 'DJ Merengue', 'playa', 68, -96, '#d946ef', '¡Nada como un merengue viejo y una Gobernador bien fría!', 'Te pone a vibrar (+ocio y energía).', 'fun', 0, ''],
-    ['vendedor_mabi', 'El Rey del Mabí', 'valle_verde', -98, -86, '#92400e', '¡Mabí de bejuco indio bien frío pa\' quitar el calor del diablo ($5)!', 'Bebida tradicional refrescante ($5).', 'heal', 5, 'refresco'],
-    ['payaso_parque', 'Chispita de Isla Mágica', 'parque_magico', -86, -148, '#f43f5e', '¡Klk! ¿Un globo o un chiste malo? ¡Gratis hoy!', 'Anima a todos en Isla Mágica (+ocio).', 'fun', 0, ''],
-    ['entrenador_playa', 'Músculo Costero', 'playa', 92, -74, '#f97316', '¡Dime to! 10 pechadas aquí en la arena y te doy $15.', 'Reto físico rápido (-12 energía, +$15).', 'guide', 15, ''],
-    ['vendedor_lentes', 'Gafas 3000', 'parque_magico', -72, -162, '#1e293b', '¡Lentes oscuros pa\' que el sol no te ciegue ni el Consorcio te vea!', 'Accesorios callejeros con estilo.', 'rep', 8, ''],
-    ['camionero_cuentero', 'Wilber el Filósofo', 'parque_ind_sur', 82, 62, '#475569', '¡Él no es loco pa\' meterse delante de mi camión lleno de bloques!', 'Te da propina por ayudarlo a revisar la carga.', 'guide', 18, ''],
-    ['cantora_iglesia', 'Doña Aleluya', 'ensanche_sur', -32, 54, '#a855f7', '¡Suelta ese romo, muchacho, que el Ron Grabul no deja nada bueno!', 'Te sermonea con cariño (-antojo de alcohol).', 'sober', 0, ''],
-    ['vendedor_chicharron', 'Chicharrón Caliente', 'lomas_oeste', -108, 22, '#b45309', '¡Chicharrón crujiente con yuca y limón, $7!', 'Comida callejera poderosa ($7).', 'food', 7, 'fritura'],
-    ['corredor_apuestas', 'El Banquero Ambulante', 'puerto', 46, -6, '#059669', '¡Klk! Cara o cruz por $20, sin truco ni Consorcio.', 'Apuesta rápida 50/50.', 'gamble', 20, ''],
-    ['vendedor_cafe_termo', 'Don Termo 24h', 'centro_norte', 26, -132, '#78350f', '¡Café colao bien negro pa\' quitar la resaca del Ron Grabul ($3)!', 'Café que baja borrachera y sube energía ($3).', 'sober', 3, 'cafe_taza'],
-    ['fotografo_turistas', 'Click del Caribe', 'bahia_norte', 48, -132, '#0284c7', '¡Sonríe que pareces famoso! Toma $14 por la foto pal folleto.', 'Te paga $14 por posar para la postal.', 'guide', 14, ''],
-    ['viejo_del_colmadon', 'Don Colmadón', 'barrio', -16, -24, '#16a34a', '¡Dime to! Aquí se bebe Gobernador desde que el agua venía en cubeta.', 'Leyenda del colmadón que te brinda una fría.', 'drink_free', 0, 'cerveza_gobernador']
+// ISLA CERO — 78: CRUCES DE CERO (CERO_ENCOUNTER_DIRECTOR) y Vida Callejera Dominicana
+// Rediseño integral del sistema de encuentros narrativos dinámicos, coros de bebida,
+// botellas reciclables, alcoholismo y escenas icónicas dominicanas en 3D.
+
+var CERO_ENCOUNTER_DIRECTOR = (function () {
+  'use strict';
+
+  const STATES = {
+    NO_DESCUBIERTO: 'no_descubierto',
+    DESCUBIERTO: 'descubierto',
+    DISPONIBLE: 'disponible',
+    CONVERSADO: 'conversado',
+    ACEPTADO: 'aceptado',
+    EN_DESARROLLO: 'en_desarrollo',
+    APLAZADO: 'aplazado',
+    RECHAZADO: 'rechazado',
+    ABANDONADO: 'abandonado',
+    FALLIDO: 'fallido',
+    RESUELTO: 'resuelto',
+    REENCUENTRO_DISPONIBLE: 'reencuentro_disponible',
+    HISTORIA_CONCLUIDA: 'historia_concluida'
+  };
+
+  const STATE_LABELS = {
+    no_descubierto: 'No descubierto',
+    descubierto: 'Descubierto',
+    disponible: 'Disponible',
+    conversado: 'Conversado',
+    aceptado: 'Aceptado',
+    en_desarrollo: 'En desarrollo',
+    aplazado: 'Aplazado',
+    rechazado: 'Rechazado',
+    abandonado: 'Abandonado',
+    fallido: 'Fallido',
+    resuelto: 'Resuelto',
+    reencuentro_disponible: 'Reencuentro disponible',
+    historia_concluida: 'Historia concluida'
+  };
+
+  const DISCOVERY_SOURCES = [
+    'exploracion', 'rumor', 'conversacion', 'cerotel',
+    'noticias', 'recomendacion', 'evento_observado', 'llamada', 'migracion_legado'
   ];
 
-  const STRANGERS = STRANGERS_RAW.map(function (r) {
+  const STAGES = [
+    'aparicion', 'presentacion', 'detonante', 'decision',
+    'desarrollo', 'desenlace', 'consecuencias', 'reencuentro'
+  ];
+
+  function _catalog() {
+    if (typeof CRUCES_DE_CERO_CATALOG !== 'undefined' && CRUCES_DE_CERO_CATALOG && Array.isArray(CRUCES_DE_CERO_CATALOG.CHARACTERS)) {
+      return CRUCES_DE_CERO_CATALOG.CHARACTERS;
+    }
+    return [];
+  }
+
+  function _byId(id) {
+    const list = _catalog();
+    for (let i = 0; i < list.length; i++) {
+      if (list[i].id === id) return list[i];
+    }
+    return null;
+  }
+
+  function _nowDay() {
+    return (typeof S !== 'undefined' && S && Number.isFinite(S.d)) ? S.d : 1;
+  }
+
+  function _nowMin() {
+    return (typeof S !== 'undefined' && S && Number.isFinite(S.t)) ? S.t : 600;
+  }
+
+  function _nowHour() {
+    return Math.floor((_nowMin() % 1440) / 60);
+  }
+
+  function _nowWeekday() {
+    return (_nowDay() - 1) % 7;
+  }
+
+  function _nowAbsMin() {
+    return (_nowDay() - 1) * 1440 + _nowMin();
+  }
+
+  function _hash01(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return ((h >>> 0) % 10000) / 10000;
+  }
+
+  function _defaultRecord(ch) {
     return {
-      id: r[0], name: r[1], dist: r[2], x: r[3], z: r[4], color: r[5],
-      quote: r[6], pitch: r[7], kind: r[8], amount: r[9], item: r[10]
+      id: ch.id,
+      state: STATES.NO_DESCUBIERTO,
+      stage: 'aparicion',
+      discovered: false,
+      discoveredVia: null,
+      discoveredDay: 0,
+      firstMetDay: 0,
+      lastSeenDay: 0,
+      lastResolvedDay: 0,
+      cooldownUntilDay: 0,
+      cooldownUntilMin: 0,
+      chapter: 1,
+      trust: 0,
+      timesMet: 0,
+      tradesCount: 0,
+      investigated: false,
+      negotiated: false,
+      negotiatedBonus: 0,
+      decisions: [],
+      memory: [],
+      rewardsClaimed: {},
+      remainingBudget: ch && ch.resources ? (ch.resources.funds || 0) : 0,
+      activeObjective: null,
+      lastOutcome: null,
+      reencounterPending: false,
+      reencounterNote: '',
+      migratedFromLegacy: false,
+      legacyMetDay: 0
     };
-  });
+  }
+
+  function ensure() {
+    if (typeof S === 'undefined' || !S) {
+      return { version: 2, migrationVersion: 1, records: {}, rumors: [], activeSpawnIds: [], lastRumorMin: 0 };
+    }
+    if (!S.crucesDeCero || typeof S.crucesDeCero !== 'object') {
+      S.crucesDeCero = {
+        version: 2,
+        migrationVersion: 0,
+        records: {},
+        rumors: [],
+        activeSpawnIds: [],
+        lastRumorMin: 0
+      };
+    }
+    const st = S.crucesDeCero;
+    if (!st.records || typeof st.records !== 'object') st.records = {};
+    if (!Array.isArray(st.rumors)) st.rumors = [];
+    if (!Array.isArray(st.activeSpawnIds)) st.activeSpawnIds = [];
+    const list = _catalog();
+    for (let i = 0; i < list.length; i++) {
+      const ch = list[i];
+      if (!st.records[ch.id]) {
+        st.records[ch.id] = _defaultRecord(ch);
+      } else {
+        const r = st.records[ch.id];
+        if (!r.rewardsClaimed) r.rewardsClaimed = {};
+        if (!Array.isArray(r.decisions)) r.decisions = [];
+        if (!Array.isArray(r.memory)) r.memory = [];
+        if (typeof r.remainingBudget !== 'number') r.remainingBudget = ch.resources ? (ch.resources.funds || 0) : 0;
+        if (!r.state) r.state = STATES.NO_DESCUBIERTO;
+      }
+    }
+    if (st.migrationVersion < 1) {
+      migrateLegacyState(st);
+    }
+    return st;
+  }
+
+  function migrateLegacyState(st) {
+    const target = st || ensure();
+    const legacyMet = (typeof S !== 'undefined' && S && S.streetLife && S.streetLife.met) ? S.streetLife.met : null;
+    let migrated = 0;
+    if (legacyMet && typeof legacyMet === 'object') {
+      const ids = Object.keys(legacyMet);
+      for (let i = 0; i < ids.length; i++) {
+        const id = ids[i];
+        const ch = _byId(id);
+        if (!ch) continue;
+        const rec = target.records[id] || (target.records[id] = _defaultRecord(ch));
+        const metDay = Number(legacyMet[id]) || 1;
+        // Conocer a un personaje en partidas antiguas NO completa su historia:
+        // se migra a 'conversado' preservando ID y día original.
+        if (!rec.discovered || rec.state === STATES.NO_DESCUBIERTO) {
+          rec.discovered = true;
+          rec.discoveredVia = 'migracion_legado';
+          rec.discoveredDay = metDay;
+          rec.firstMetDay = metDay;
+          rec.lastSeenDay = metDay;
+          rec.timesMet = Math.max(1, rec.timesMet || 0);
+          rec.state = STATES.CONVERSADO;
+          rec.stage = 'detonante';
+          rec.migratedFromLegacy = true;
+          rec.legacyMetDay = metDay;
+          rec.memory.push(`Migrado de partida anterior (conocido el día ${metDay}).`);
+          migrated++;
+        }
+      }
+    }
+    target.migrationVersion = 1;
+    return migrated;
+  }
+
+  function getRecord(id) {
+    const st = ensure();
+    if (!st.records[id]) {
+      const ch = _byId(id);
+      if (!ch) return null;
+      st.records[id] = _defaultRecord(ch);
+    }
+    return st.records[id];
+  }
+
+  // ===========================================================================
+  // 1. VALIDACIÓN ESPACIAL SEGURA (Nunca en edificios, muros, calles ni vehículos)
+  // ===========================================================================
+  function _isOnRoadCarriageway(x, z) {
+    const roadX = [0, 76, -88];
+    const roadZ = [0, -76, -152, 84];
+    for (let i = 0; i < roadX.length; i++) {
+      if (Math.abs(x - roadX[i]) < 3.55) return true;
+    }
+    for (let i = 0; i < roadZ.length; i++) {
+      if (Math.abs(z - roadZ[i]) < 3.55) return true;
+    }
+    return false;
+  }
+
+  function _isInsideBuildingOrWall(x, z, pad) {
+    const m = pad || 0.85;
+    if (typeof B !== 'undefined' && Array.isArray(B)) {
+      for (let i = 0; i < B.length; i++) {
+        const b = B[i];
+        if (!b || !Number.isFinite(b.x) || !Number.isFinite(b.z)) continue;
+        const hw = (b.w || 4) / 2 + m;
+        const hd = (b.d || 4) / 2 + m;
+        if (Math.abs(x - b.x) < hw && Math.abs(z - b.z) < hd) return true;
+      }
+    }
+    if (typeof CO !== 'undefined' && Array.isArray(CO)) {
+      for (let i = 0; i < CO.length; i++) {
+        const r = CO[i];
+        if (!r || r.length < 4) continue;
+        if (x >= r[0] - m && x <= r[2] + m && z >= r[1] - m && z <= r[3] + m) return true;
+      }
+    }
+    return false;
+  }
+
+  function _isInsideVehicle(x, z) {
+    const lists = [];
+    if (typeof VH !== 'undefined' && Array.isArray(VH)) lists.push(VH);
+    if (typeof TR !== 'undefined' && Array.isArray(TR)) lists.push(TR);
+    for (let l = 0; l < lists.length; l++) {
+      const arr = lists[l];
+      for (let i = 0; i < arr.length; i++) {
+        const v = arr[i];
+        if (!v || v.down || !Number.isFinite(v.x) || !Number.isFinite(v.z)) continue;
+        const hw = ((v.ax === 'x' ? (v.len || 3.8) : (v.wd || 1.8)) / 2) + 0.65;
+        const hd = ((v.ax === 'x' ? (v.wd || 1.8) : (v.len || 3.8)) / 2) + 0.65;
+        if (Math.abs(x - v.x) < hw && Math.abs(z - v.z) < hd) return true;
+      }
+    }
+    if (typeof DOMINICAN_LIFE !== 'undefined' && typeof DOMINICAN_LIFE.getRdScenes === 'function') {
+      const rds = DOMINICAN_LIFE.getRdScenes();
+      for (let i = 0; i < rds.length; i++) {
+        const sc = rds[i];
+        if (sc.kind !== 'platanera' && sc.kind !== 'broken_concho') continue;
+        if (Math.abs(x - sc.x) < 2.6 && Math.abs(z - sc.z) < 2.6) return true;
+      }
+    }
+    return false;
+  }
+
+  function isPointSafe(x, z) {
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return { ok: false, reason: 'invalid_coords' };
+    // Mar Caribe o fuera de los límites navegables de la isla
+    if (x > 101 || x < -145 || z > 120 || z < -195) return { ok: false, reason: 'out_of_bounds_or_water' };
+    if (_isOnRoadCarriageway(x, z)) return { ok: false, reason: 'on_road' };
+    if (_isInsideBuildingOrWall(x, z, 0.85)) return { ok: false, reason: 'inside_building_or_wall' };
+    if (_isInsideVehicle(x, z)) return { ok: false, reason: 'inside_vehicle' };
+    return { ok: true, reason: 'safe' };
+  }
+
+  function findSafeSpawnPoint(rawX, rawZ) {
+    const direct = isPointSafe(rawX, rawZ);
+    if (direct.ok) return { ok: true, x: +rawX.toFixed(2), z: +rawZ.toFixed(2), adjusted: false, reason: 'safe' };
+    // Buscar en espiral cercana acera/espacio caminable sin entrar en calles ni edificios
+    const radii = [1.8, 3.2, 4.6, 6.0, 7.8, 10.0];
+    const angles = 12;
+    for (let ri = 0; ri < radii.length; ri++) {
+      const r = radii[ri];
+      for (let ai = 0; ai < angles; ai++) {
+        const ang = (ai / angles) * Math.PI * 2;
+        const cx = rawX + Math.cos(ang) * r;
+        const cz = rawZ + Math.sin(ang) * r;
+        const check = isPointSafe(cx, cz);
+        if (check.ok) {
+          return { ok: true, x: +cx.toFixed(2), z: +cz.toFixed(2), adjusted: true, reason: 'adjusted_from_' + direct.reason };
+        }
+      }
+    }
+    return { ok: false, x: rawX, z: rawZ, adjusted: false, reason: direct.reason };
+  }
+
+  // ===========================================================================
+  // 2. EVALUADOR DE CONDICIONES INDIVIDUALES DE APARICIÓN
+  // ===========================================================================
+  function _hourInRange(hour, range) {
+    if (!Array.isArray(range) || range.length < 2) return true;
+    const s = range[0], e = range[1];
+    if (s <= e) return hour >= s && hour < e;
+    return hour >= s || hour < e; // turno nocturno que cruza medianoche
+  }
+
+  function _weatherMatches(req) {
+    if (!req || req === 'any') return true;
+    const rainVal = typeof RAIN === 'number' ? RAIN : 0;
+    const isStorm = (typeof S !== 'undefined' && S && S.ev === 'tormenta') || rainVal >= 0.65;
+    const isRain = rainVal >= 0.2 || isStorm;
+    if (req === 'clear') return !isRain;
+    if (req === 'rain') return isRain;
+    if (req === 'storm') return isStorm;
+    if (req === 'no_storm') return !isStorm;
+    return true;
+  }
+
+  function _checkWorldEvent(req) {
+    if (!req) return true;
+    const ev = (typeof S !== 'undefined' && S && S.ev) ? S.ev : '';
+    const isBlk = !!(typeof BLK !== 'undefined' && BLK) || ev === 'apagon';
+    let nexusHasPowerCut = false;
+    if (typeof WORLD_NEXUS !== 'undefined' && typeof WORLD_NEXUS.ensure === 'function') {
+      const nx = WORLD_NEXUS.ensure();
+      if (nx && Array.isArray(nx.events)) {
+        nexusHasPowerCut = nx.events.some(e => e && e.type === 'power_cut');
+      }
+    }
+    if (Array.isArray(req.avoid) && req.avoid.includes(ev)) return false;
+    if (Array.isArray(req.anyOf) && req.anyOf.length) {
+      const matched = req.anyOf.some(tag => {
+        if (tag === 'blackout') return isBlk || nexusHasPowerCut;
+        if (tag === 'tormenta') return ev === 'tormenta' || (typeof RAIN === 'number' && RAIN >= 0.45);
+        return ev === tag;
+      });
+      if (!matched) return false;
+    }
+    return true;
+  }
+
+  function _checkEconomicState(req) {
+    if (!req || typeof S === 'undefined' || !S) return true;
+    const cash = Number(S.m) || 0;
+    if (typeof req.minCash === 'number' && cash < req.minCash) return false;
+    if (typeof req.maxCash === 'number' && cash > req.maxCash) return false;
+    if (req.requiresDebt && !(S.debt > 0)) return false;
+    if (req.requiresJob && !S.job) return false;
+    if (req.requiresBiz && !(S.biz && S.biz.type)) return false;
+    return true;
+  }
+
+  function _checkPersonalNeeds(req) {
+    if (!req || typeof S === 'undefined' || !S) return true;
+    if (typeof req.maxEnergy === 'number' && (Number(S.e) || 100) > req.maxEnergy) return false;
+    if (typeof req.maxHunger === 'number' && (Number(S.h) || 100) > req.maxHunger) return false;
+    if (typeof req.minDrunk === 'number' && (Number(S.vices && S.vices.drunk) || 0) < req.minDrunk) return false;
+    if (req.lowHygiene && (Number(S.y) || 100) > 55) return false;
+    return true;
+  }
+
+  function _checkReputation(req) {
+    if (!req || typeof S === 'undefined' || !S) return true;
+    const val = (S.h && typeof S.h === 'object') ? (Number(S.h[req.key]) || 0) : 0;
+    if (typeof req.min === 'number' && val < req.min) return false;
+    if (typeof req.max === 'number' && val > req.max) return false;
+    return true;
+  }
+
+  function _checkAvailability(req) {
+    if (!req) return true;
+    if (req.requiresItem && (typeof S === 'undefined' || !Array.isArray(S.inv) || !S.inv.includes(req.requiresItem))) return false;
+    if (req.requiresVehicle && (typeof S === 'undefined' || (!S.moto && !S.car))) return false;
+    if (req.requiresAnimal && typeof ANIMALIA === 'undefined') return false;
+    return true;
+  }
+
+  function evaluateSpawnConditions(chOrId, opts) {
+    const ch = typeof chOrId === 'string' ? _byId(chOrId) : chOrId;
+    if (!ch) return { eligible: false, failedReasons: ['unknown_character'], probability: 0 };
+    const options = opts || {};
+    const rec = getRecord(ch.id);
+    const app = ch.appearance || {};
+    const failed = [];
+    const nowDay = _nowDay();
+    const nowAbs = _nowAbsMin();
+    const hour = typeof options.hour === 'number' ? options.hour : _nowHour();
+    const weekday = typeof options.weekday === 'number' ? options.weekday : _nowWeekday();
+
+    // Si la historia ya concluyó (y no es comerciante recurrente), no reaparece como encuentro activo
+    if (rec.state === STATES.HISTORIA_CONCLUIDA && ch.category !== 'encuentro_recurrente') {
+      failed.push('story_concluded');
+    }
+
+    // Si tiene objetivo activo en desarrollo, el personaje permanece disponible en su punto para entregar/reportar
+    const hasActiveObj = rec.state === STATES.EN_DESARROLLO || rec.state === STATES.ACEPTADO;
+
+    if (!hasActiveObj) {
+      // Tiempo de enfriamiento
+      if (!options.ignoreCooldown && (rec.cooldownUntilDay > nowDay || rec.cooldownUntilMin > nowAbs)) {
+        failed.push('cooldown_active');
+      }
+      // Horario y días habituales
+      if (!_hourInRange(hour, app.hours)) {
+        failed.push('outside_schedule_hours');
+      }
+      if (Array.isArray(app.days) && app.days.length && !app.days.includes(weekday)) {
+        failed.push('outside_schedule_days');
+      }
+      // Clima
+      if (!_weatherMatches(app.weather)) {
+        failed.push('weather_mismatch');
+      }
+      // Estado económico
+      if (!_checkEconomicState(app.economicState)) {
+        failed.push('economic_condition_unmet');
+      }
+      // Acontecimientos recientes
+      if (!_checkWorldEvent(app.recentEvents)) {
+        failed.push('recent_event_unmet');
+      }
+      // Necesidades personales
+      if (!_checkPersonalNeeds(app.personalNeeds)) {
+        failed.push('personal_need_unmet');
+      }
+      // Reputación del jugador
+      if (!_checkReputation(app.reputation)) {
+        failed.push('reputation_unmet');
+      }
+      // Encuentros anteriores requeridos
+      if (Array.isArray(app.priorEncounters) && app.priorEncounters.length) {
+        const st = ensure();
+        const metAll = app.priorEncounters.every(pid => st.records[pid] && st.records[pid].timesMet > 0);
+        if (!metAll) failed.push('prior_encounter_unmet');
+      }
+      // Disponibilidad de objetos/vehículos/sistemas
+      if (!_checkAvailability(app.availability)) {
+        failed.push('availability_unmet');
+      }
+    }
+
+    // Probabilidad contextual determinista por ventana de 2 horas (proximidad NO basta)
+    let prob = typeof app.baseProbability === 'number' ? app.baseProbability : 0.72;
+    if (rec.state === STATES.REENCUENTRO_DISPONIBLE || rec.state === STATES.APLAZADO) prob = Math.min(0.98, prob + 0.2);
+    if (hasActiveObj) prob = 1.0;
+    const bucket = Math.floor(hour / 2);
+    const roll = _hash01(`${ch.id}:${nowDay}:${bucket}`);
+    if (!options.ignoreProbability && roll > prob) {
+      failed.push('contextual_probability_miss');
+    }
+
+    // Lugar válido y ubicación físicamente segura
+    const place = (ch.validPlaces && ch.validPlaces[0]) || { label: ch.districtName, x: ch.x, z: ch.z };
+    const safePos = findSafeSpawnPoint(place.x, place.z);
+    if (!safePos.ok) {
+      failed.push('unsafe_location_' + safePos.reason);
+    }
+
+    return {
+      eligible: failed.length === 0,
+      failedReasons: failed,
+      probability: prob,
+      roll: roll,
+      place: place,
+      safePos: safePos,
+      reasonToBeThere: app.reasonToBeThere || `Rutina habitual en ${ch.districtName}.`
+    };
+  }
+
+  // ===========================================================================
+  // 3. INTEGRACIONES CON SISTEMAS REALES DE ISLA CERO
+  // ===========================================================================
+  function _syncSystemsMemory(ch, rec, summary, sentiment) {
+    // 1. NPC_MIND
+    if (typeof NPC_MIND !== 'undefined' && typeof NPC_MIND.getMind === 'function') {
+      try {
+        const mind = NPC_MIND.getMind(ch.name);
+        if (mind && typeof NPC_MIND.remember === 'function') {
+          NPC_MIND.remember(mind, 'cruce_de_cero', summary, sentiment || 0, { encounterId: ch.id, state: rec.state });
+        }
+        if (typeof NPC_MIND.recordPlayerAction === 'function') {
+          NPC_MIND.recordPlayerAction(ch.name, null, {
+            action: 'cruce_de_cero',
+            detail: summary,
+            sentiment: sentiment || 0
+          });
+        }
+      } catch (e) {}
+    }
+    // 2. LIFE (relaciones y memoria social)
+    if (typeof LIFE !== 'undefined' && typeof LIFE.onPlayerAction === 'function') {
+      try {
+        const kind = sentiment > 0 ? 'help' : sentiment < 0 ? 'conflict' : 'talk';
+        LIFE.onPlayerAction(kind, ch.name, summary);
+      } catch (e) {}
+    }
+    // 3. Relación en S.rel
+    if (typeof addR === 'function' && sentiment) {
+      try { addR(ch.name, Math.round(sentiment * 4)); } catch (e) {}
+    }
+    // 4. WORLD_NEXUS (eventos emergentes cuando hay solidaridad, estafa o denuncia)
+    if (typeof WORLD_NEXUS !== 'undefined' && typeof WORLD_NEXUS.emit === 'function' && Math.abs(sentiment || 0) >= 2) {
+      try {
+        const evType = ch.category === 'solidaridad' ? 'neighbor_solidarity'
+          : ch.category === 'estafa' && sentiment < 0 ? 'security_drop'
+          : 'community_adaptation';
+        WORLD_NEXUS.emit(evType, { district: ch.dist, sourceId: 'cruces_' + ch.id, summary: summary, cooldown: 90 });
+      } catch (e) {}
+    }
+    // 5. STRATEGIC_NPC (noticias relevantes)
+    if (typeof STRATEGIC_NPC !== 'undefined' && typeof STRATEGIC_NPC.recordNews === 'function' && Math.abs(sentiment || 0) >= 3) {
+      try {
+        STRATEGIC_NPC.recordNews('comunidad', `Cruces de Cero · ${ch.name}`, summary, `cruce_${ch.id}_${_nowDay()}`);
+      } catch (e) {}
+    }
+    // 6. Compatibilidad de guardado legado (sin marcar completado)
+    if (typeof S !== 'undefined' && S) {
+      if (!S.streetLife) S.streetLife = { met: {}, bottles: [], collectedBottles: 0, coroDrinks: 0 };
+      if (!S.streetLife.met) S.streetLife.met = {};
+      if (rec.timesMet > 0 && !S.streetLife.met[ch.id]) {
+        S.streetLife.met[ch.id] = rec.firstMetDay || _nowDay();
+      }
+    }
+  }
+
+  function _applyReputation(repObj) {
+    if (!repObj || typeof H !== 'function') return;
+    const keys = Object.keys(repObj);
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      if (repObj[k]) H(k, repObj[k]);
+    }
+  }
+
+  function _payFromCharacterBudget(ch, rec, amount) {
+    const req = Math.max(0, Math.round(Number(amount) || 0));
+    if (!req) return 0;
+    const available = Math.max(0, Math.round(Number(rec.remainingBudget) || 0));
+    const paid = Math.min(req, available);
+    if (paid > 0) {
+      rec.remainingBudget = available - paid;
+      if (typeof S !== 'undefined' && S) {
+        S.m = Math.round(((Number(S.m) || 0) + paid) * 100) / 100;
+        if (typeof syncCashState === 'function') syncCashState();
+      }
+    }
+    return paid;
+  }
+
+  function _grantRewardOnce(ch, rec, rewardKey, opts) {
+    if (rec.rewardsClaimed[rewardKey]) {
+      return { granted: false, alreadyClaimed: true, money: 0, items: [] };
+    }
+    rec.rewardsClaimed[rewardKey] = _nowDay();
+    const o = opts || {};
+    const rew = ch.rewards || {};
+    const maxPay = typeof o.money === 'number' ? o.money : (rew.moneyMax || 0);
+    const paid = _payFromCharacterBudget(ch, rec, maxPay);
+    const givenItems = [];
+    const itemList = Array.isArray(o.items) ? o.items : (rew.items || []);
+    if (typeof S !== 'undefined' && S && Array.isArray(S.inv)) {
+      for (let i = 0; i < itemList.length; i++) {
+        const itemId = itemList[i];
+        if (typeof ITEMS === 'undefined' || ITEMS[itemId]) {
+          S.inv.push(itemId);
+          givenItems.push(itemId);
+        }
+      }
+    }
+    if (rew.rep && !o.skipRep) {
+      const scaled = o.partial ? Object.fromEntries(Object.entries(rew.rep).map(([k, v]) => [k, Math.sign(v) * Math.max(1, Math.floor(Math.abs(v) / 2))])) : rew.rep;
+      _applyReputation(scaled);
+    }
+    if (rew.contactUnlock && typeof addR === 'function') {
+      try { addR(rew.contactUnlock, o.partial ? 3 : 6); } catch (e) {}
+    }
+    if (rew.nextEncounterHint) {
+      discover(rew.nextEncounterHint, 'recomendacion', `${ch.name} te recomendó buscar a alguien con un asunto pendiente.`);
+    }
+    return { granted: true, alreadyClaimed: false, money: paid, items: givenItems };
+  }
+
+  function _setCooldown(ch, rec, daysOverride) {
+    const days = typeof daysOverride === 'number' ? daysOverride : (ch.appearance && ch.appearance.cooldownDays ? ch.appearance.cooldownDays : 2);
+    const hrs = (ch.appearance && ch.appearance.cooldownHours) ? ch.appearance.cooldownHours : 18;
+    rec.cooldownUntilDay = _nowDay() + days;
+    rec.cooldownUntilMin = _nowAbsMin() + hrs * 60;
+  }
+
+  // ===========================================================================
+  // 4. DESCUBRIMIENTO ORGÁNICO (Sin GPS de desconocidos)
+  // ===========================================================================
+  function discover(id, source, customRumor) {
+    const ch = _byId(id);
+    if (!ch) return { ok: false, msg: 'Personaje no encontrado.' };
+    const st = ensure();
+    const rec = getRecord(id);
+    const src = DISCOVERY_SOURCES.includes(source) ? source : 'rumor';
+    const rumorText = customRumor || ch.narrative.rumor;
+
+    if (!rec.discovered) {
+      rec.discovered = true;
+      rec.discoveredVia = src;
+      rec.discoveredDay = _nowDay();
+      if (rec.state === STATES.NO_DESCUBIERTO) {
+        rec.state = src === 'exploracion' ? STATES.DISPONIBLE : STATES.DESCUBIERTO;
+      }
+      st.rumors.unshift({
+        id: ch.id,
+        district: ch.districtName,
+        source: src,
+        day: _nowDay(),
+        text: rumorText,
+        habit: `${ch.districtName} · ${ch.appearance.hours[0]}:00–${ch.appearance.hours[1]}:00`
+      });
+      if (st.rumors.length > 30) st.rumors.length = 30;
+      if (typeof toast === 'function' && src !== 'migracion_legado') {
+        toast(`🧭 Nuevo rumor en Cruces de Cero (${ch.districtName})`);
+      }
+      if (typeof save === 'function') save();
+      return { ok: true, newlyDiscovered: true, state: rec.state, rumor: rumorText };
+    }
+    return { ok: true, newlyDiscovered: false, state: rec.state };
+  }
+
+  function generateOrganicRumor(source) {
+    const st = ensure();
+    const list = _catalog();
+    const undiscovered = list.filter(ch => {
+      const r = st.records[ch.id];
+      return r && !r.discovered;
+    });
+    if (!undiscovered.length) return null;
+    const pick = undiscovered[Math.floor(Math.random() * undiscovered.length)];
+    const res = discover(pick.id, source || 'rumor', pick.narrative.rumor);
+    if (res.newlyDiscovered && (source === 'cerotel' || source === 'llamada') && typeof msg === 'function') {
+      msg('Red Vecinal · Isla Cero', `🧭 ${pick.narrative.rumor} (Zona habitual: ${pick.districtName}).`);
+    }
+    return { id: pick.id, district: pick.districtName, text: pick.narrative.rumor, source: source || 'rumor' };
+  }
+
+  // ===========================================================================
+  // 5. MOTOR DE OBJETIVOS REALES (ANIMALIA, Vehículos, Entregas, Finanzas, Carreras, Retos)
+  // ===========================================================================
+  function _spawnObjectiveAnimal(ch, spec) {
+    const safe = findSafeSpawnPoint(spec.x, spec.z);
+    const ax = safe.ok ? safe.x : spec.x;
+    const az = safe.ok ? safe.z : spec.z;
+    const animalId = `cruce_animal_${ch.id}`;
+    if (typeof ANIMALIA !== 'undefined' && typeof ANIMALIA.ensure === 'function') {
+      const aData = ANIMALIA.ensure();
+      if (aData && Array.isArray(aData.animals)) {
+        let existing = aData.animals.find(a => a && a.id === animalId);
+        if (!existing) {
+          existing = {
+            id: animalId,
+            species: spec.species || 'gato',
+            breedName: spec.species === 'perro' ? 'Viralata del barrio' : 'Gato criollo',
+            name: spec.name || 'Mascota perdida',
+            color: spec.color || '#f97316',
+            status: 'callejero',
+            owner: ch.name,
+            x: ax,
+            z: az,
+            homeX: ax,
+            homeZ: az,
+            district: spec.district || ch.dist,
+            hunger: 65,
+            thirst: 65,
+            energy: 80,
+            health: 95,
+            hygiene: 75,
+            mood: 60,
+            trust: 45,
+            mode: 'esperar',
+            say: '¡Miau / Guau! (Parece perdido)',
+            bio: `Animal extraviado de ${ch.name} (Cruces de Cero).`,
+            _cruceId: ch.id
+          };
+          aData.animals.push(existing);
+        } else {
+          existing.x = ax;
+          existing.z = az;
+          existing._cruceId = ch.id;
+        }
+        return { animalId: existing.id, name: existing.name, x: existing.x, z: existing.z, inAnimalia: true };
+      }
+    }
+    return { animalId: animalId, name: spec.name || 'Animal perdido', x: ax, z: az, inAnimalia: false };
+  }
+
+  function _initObjectiveFor(ch, rec) {
+    const obj = ch.objective || {};
+    const type = obj.type || 'investigation_clues';
+    const base = {
+      type: type,
+      startedDay: _nowDay(),
+      startedMin: _nowAbsMin(),
+      startedTm: typeof tm === 'number' ? tm : 0,
+      completed: false,
+      failed: false
+    };
+
+    if (type === 'animal_search') {
+      const animalRef = _spawnObjectiveAnimal(ch, obj.animalSpec || { species: 'gato', name: 'Perdido', x: ch.x + 8, z: ch.z + 8, district: ch.dist });
+      return Object.assign(base, {
+        animalId: animalRef.animalId,
+        animalName: animalRef.name,
+        animalX: animalRef.x,
+        animalZ: animalRef.z,
+        inAnimalia: animalRef.inAnimalia,
+        animalFound: false
+      });
+    }
+
+    if (type === 'vehicle_repair') {
+      return Object.assign(base, {
+        vehicleLabel: obj.vehicleLabel || 'Vehículo averiado',
+        fault: obj.fault || 'Avería mecánica real',
+        requiredItemsAny: obj.requiredItemsAny || ['aceite', 'llave_inglesa'],
+        repaired: false
+      });
+    }
+
+    if (type === 'item_delivery') {
+      if (obj.providedItem && typeof S !== 'undefined' && S && Array.isArray(S.inv)) {
+        S.inv.push(obj.providedItem);
+      }
+      return Object.assign(base, {
+        providedItem: obj.providedItem || null,
+        requiredItem: obj.requiredItem || null,
+        requiredItemsAny: obj.requiredItemsAny || null,
+        deliveryPoint: obj.deliveryPoint || null,
+        recipientSelf: !!obj.recipientSelf,
+        deliveredAtTarget: false
+      });
+    }
+
+    if (type === 'financial_verify') {
+      return Object.assign(base, {
+        needLabel: obj.needLabel || 'Necesidad verificable',
+        billTotal: obj.billTotal || 20,
+        alreadyHas: obj.alreadyHas || 6,
+        deficit: obj.deficit || 14,
+        paidAmount: 0,
+        recipientInstitution: obj.recipientInstitution || 'Comercio local'
+      });
+    }
+
+    if (type === 'race_route') {
+      const cps = (obj.checkpoints || []).map((c, idx) => ({
+        idx: idx,
+        label: c.label,
+        x: c.x,
+        z: c.z,
+        radius: c.radius || 6.5,
+        reached: false
+      }));
+      return Object.assign(base, {
+        checkpoints: cps,
+        currentIdx: 0,
+        timeLimitSec: obj.timeLimitSec || 75,
+        elapsedSec: 0,
+        stake: rec.negotiated ? 0 : (obj.stake || 0)
+      });
+    }
+
+    if (type === 'collection_task') {
+      return Object.assign(base, {
+        collectionKind: obj.collectionKind || 'bottles',
+        requiredCount: obj.requiredCount || 3,
+        unitPrice: obj.unitPrice || 4
+      });
+    }
+
+    if (type === 'investigation_clues' || type === 'chapter_arc') {
+      const isCh2 = type === 'chapter_arc' && rec.chapter >= 2;
+      if (isCh2) {
+        return Object.assign(base, {
+          chapterMode: 2,
+          requiredItem: obj.chapter2Item || 'cafe_taza',
+          clues: []
+        });
+      }
+      const clues = (obj.clues || []).map(cl => ({
+        id: cl.id,
+        label: cl.label,
+        x: cl.x,
+        z: cl.z,
+        found: false
+      }));
+      return Object.assign(base, {
+        chapterMode: 1,
+        clues: clues
+      });
+    }
+
+    if (type === 'skill_challenge') {
+      return Object.assign(base, {
+        challengeKind: obj.challengeKind || 'domino',
+        stake: obj.stake || 0,
+        scamCost: obj.scamCost || 0,
+        minEnergy: obj.minEnergy || 0,
+        energyCost: obj.energyCost || 0,
+        minHygiene: obj.minHygiene || 0,
+        spot: obj.spot || null,
+        spotVisited: !obj.spot,
+        stepDone: false
+      });
+    }
+
+    if (type === 'recurring_merchant') {
+      return Object.assign(base, {
+        stock: obj.stock || [],
+        storyTrigger: obj.storyTrigger || 'second_visit'
+      });
+    }
+
+    return base;
+  }
+
+  function _hasAnyItem(items) {
+    if (!Array.isArray(items) || !items.length) return null;
+    if (typeof S === 'undefined' || !S || !Array.isArray(S.inv)) return null;
+    for (let i = 0; i < items.length; i++) {
+      if (S.inv.includes(items[i])) return items[i];
+    }
+    return null;
+  }
+
+  function _consumeItem(itemId) {
+    if (!itemId || typeof S === 'undefined' || !S || !Array.isArray(S.inv)) return false;
+    const idx = S.inv.indexOf(itemId);
+    if (idx < 0) return false;
+    S.inv.splice(idx, 1);
+    return true;
+  }
+
+  function checkObjectiveProgress(id) {
+    const ch = _byId(id);
+    const rec = getRecord(id);
+    if (!ch || !rec || !rec.activeObjective) {
+      return { ready: false, progressText: 'Sin objetivo activo.' };
+    }
+    const ao = rec.activeObjective;
+
+    if (ao.type === 'animal_search') {
+      // Verificar si el jugador se acercó o interactuó con el animal real en ANIMALIA
+      if (!ao.animalFound && typeof pl !== 'undefined' && pl) {
+        let ax = ao.animalX, az = ao.animalZ;
+        if (typeof ANIMALIA !== 'undefined' && typeof ANIMALIA.getById === 'function') {
+          const live = ANIMALIA.getById(ao.animalId);
+          if (live) {
+            ax = live.x;
+            az = live.z;
+            if (live.trust >= 55) ao.animalFound = true;
+          }
+        }
+        if (Math.hypot(pl.x - ax, pl.z - az) <= 4.2) {
+          ao.animalFound = true;
+          if (typeof toast === 'function') toast(`🐾 Encontraste y calmaste a ${ao.animalName}. Vuelve con ${ch.name}.`);
+        }
+      }
+      return {
+        ready: !!ao.animalFound,
+        progressText: ao.animalFound
+          ? `✅ Encontraste a ${ao.animalName}. Regresa con ${ch.name} para entregarlo.`
+          : `🐾 Busca a ${ao.animalName} en ${ch.districtName} (acércate para calmarlo).`
+      };
+    }
+
+    if (ao.type === 'vehicle_repair') {
+      const toolOrPart = _hasAnyItem(ao.requiredItemsAny);
+      return {
+        ready: !!(toolOrPart || ao.repaired),
+        foundItem: toolOrPart,
+        progressText: toolOrPart
+          ? `✅ Llevas ${ITEMS[toolOrPart] ? ITEMS[toolOrPart].n : toolOrPart}. Listo para reparar ${ao.vehicleLabel}.`
+          : `🔧 Necesitas conseguir: ${(ao.requiredItemsAny || []).map(k => (ITEMS[k] ? ITEMS[k].n : k)).join(' o ')}.`
+      };
+    }
+
+    if (ao.type === 'item_delivery') {
+      const reqList = ao.requiredItemsAny || (ao.requiredItem ? [ao.requiredItem] : []);
+      const held = _hasAnyItem(reqList);
+      if (ao.deliveryPoint) {
+        if (!ao.deliveredAtTarget && held && typeof pl !== 'undefined' && pl) {
+          if (Math.hypot(pl.x - ao.deliveryPoint.x, pl.z - ao.deliveryPoint.z) <= 5.5) {
+            if (_consumeItem(held)) {
+              ao.deliveredAtTarget = true;
+              if (typeof toast === 'function') toast(`📦 Entregaste el encargo en ${ao.deliveryPoint.label}. Regresa con ${ch.name}.`);
+            }
+          }
+        }
+        if (ao.deliveredAtTarget) {
+          return { ready: true, progressText: `✅ Entregado en ${ao.deliveryPoint.label}. Vuelve con ${ch.name}.` };
+        }
+        if (!held) {
+          return {
+            ready: false,
+            missingProvided: !!ao.providedItem,
+            progressText: `⚠️ No llevas el artículo requerido (${reqList.map(k => (ITEMS[k] ? ITEMS[k].n : k)).join(' / ')}) en tu mochila.`
+          };
+        }
+        return {
+          ready: false,
+          progressText: `📦 Lleva ${ITEMS[held] ? ITEMS[held].n : held} hasta ${ao.deliveryPoint.label}.`
+        };
+      }
+      return {
+        ready: !!held,
+        foundItem: held,
+        progressText: held
+          ? `✅ Llevas ${ITEMS[held] ? ITEMS[held].n : held} para entregar a ${ch.name}.`
+          : `📦 Consigue ${reqList.map(k => (ITEMS[k] ? ITEMS[k].n : k)).join(' o ')} y tráelo a ${ch.name}.`
+      };
+    }
+
+    if (ao.type === 'financial_verify') {
+      const rem = Math.max(0, ao.deficit - (ao.paidAmount || 0));
+      const canPay = typeof S !== 'undefined' && (Number(S.m) || 0) >= rem;
+      return {
+        ready: rem <= 0 || canPay,
+        remainingDeficit: rem,
+        progressText: rem <= 0
+          ? `✅ Necesidad financiera cubierta ($${ao.deficit}).`
+          : `💵 Déficit verificable: $${rem} de $${ao.billTotal} (${ao.needLabel} · ${ao.recipientInstitution}).`
+      };
+    }
+
+    if (ao.type === 'race_route') {
+      const cps = ao.checkpoints || [];
+      if (ao.failed) {
+        return { ready: false, failed: true, progressText: `⏱️ Se agotó el tiempo límite (${ao.timeLimitSec}s).` };
+      }
+      const next = cps[ao.currentIdx];
+      if (next && typeof pl !== 'undefined' && pl) {
+        if (Math.hypot(pl.x - next.x, pl.z - next.z) <= (next.radius || 6.5)) {
+          next.reached = true;
+          ao.currentIdx++;
+          if (typeof toast === 'function') {
+            toast(ao.currentIdx >= cps.length
+              ? `🏁 ¡Completaste el circuito de ${ch.name}!`
+              : `🏁 Punto ${ao.currentIdx}/${cps.length}: ${next.label}`);
+          }
+        }
+      }
+      const doneAll = cps.length > 0 && cps.every(c => c.reached);
+      const remSec = Math.max(0, Math.round(ao.timeLimitSec - (ao.elapsedSec || 0)));
+      return {
+        ready: doneAll,
+        progressText: doneAll
+          ? `🏁 ¡Circuito completado en ${Math.round(ao.elapsedSec || 0)}s! Habla con ${ch.name}.`
+          : `🏁 Siguiente punto (${ao.currentIdx + 1}/${cps.length}): ${next ? next.label : 'Meta'} · Tiempo restante: ${remSec}s.`
+      };
+    }
+
+    if (ao.type === 'collection_task') {
+      const collected = (typeof S !== 'undefined' && S && S.streetLife) ? (S.streetLife.collectedBottles || 0) : 0;
+      return {
+        ready: collected >= ao.requiredCount,
+        collected: collected,
+        progressText: `🍾 Botellas recogidas: ${collected}/${ao.requiredCount} (recoge botellas reales tiradas por la calle).`
+      };
+    }
+
+    if (ao.type === 'investigation_clues' || ao.type === 'chapter_arc') {
+      if (ao.chapterMode === 2 && ao.requiredItem) {
+        const held = _hasAnyItem([ao.requiredItem]);
+        return {
+          ready: !!held,
+          foundItem: held,
+          progressText: held
+            ? `✅ Cap. 2 listo: lleva ${ITEMS[held] ? ITEMS[held].n : held} a ${ch.name}.`
+            : `📖 Cap. 2: consigue ${ITEMS[ao.requiredItem] ? ITEMS[ao.requiredItem].n : ao.requiredItem} para continuar la historia.`
+        };
+      }
+      const clues = ao.clues || [];
+      if (typeof pl !== 'undefined' && pl) {
+        for (let i = 0; i < clues.length; i++) {
+          const cl = clues[i];
+          if (!cl.found && Math.hypot(pl.x - cl.x, pl.z - cl.z) <= 6.5) {
+            cl.found = true;
+            if (typeof toast === 'function') toast(`🔎 Pista verificada: ${cl.label}`);
+          }
+        }
+      }
+      const foundCount = clues.filter(c => c.found).length;
+      return {
+        ready: clues.length > 0 && foundCount >= clues.length,
+        foundCount: foundCount,
+        totalClues: clues.length,
+        progressText: foundCount >= clues.length
+          ? `✅ Verificaste todos los puntos (${foundCount}/${clues.length}). Regresa con ${ch.name}.`
+          : `🔎 Puntos verificados: ${foundCount}/${clues.length} · Pendiente: ${(clues.find(c => !c.found) || {}).label || ''}`
+      };
+    }
+
+    if (ao.type === 'skill_challenge') {
+      if (ao.spot && !ao.spotVisited && typeof pl !== 'undefined' && pl) {
+        if (Math.hypot(pl.x - ao.spot.x, pl.z - ao.spot.z) <= 6.5) {
+          ao.spotVisited = true;
+          if (typeof toast === 'function') toast(`📍 Llegaste a ${ao.spot.label}.`);
+        }
+      }
+      return {
+        ready: !!ao.spotVisited,
+        progressText: ao.spotVisited
+          ? `🎯 Desafío listo para ejecutar con ${ch.name}.`
+          : `📍 Dirígete primero a ${ao.spot.label} para completar el reto.`
+      };
+    }
+
+    if (ao.type === 'recurring_merchant') {
+      return { ready: true, progressText: `🛒 Comerciante activo en ${ch.districtName}.` };
+    }
+
+    return { ready: false, progressText: 'En progreso.' };
+  }
+
+  // ===========================================================================
+  // 6. ACCIONES NARRATIVAS DEL JUGADOR (Todas las opciones de Req. 4)
+  // ===========================================================================
+  function _recordDecision(rec, choice, outcome, note) {
+    rec.decisions.push({ day: _nowDay(), choice: choice, outcome: outcome || null });
+    if (rec.decisions.length > 20) rec.decisions.shift();
+    if (note) {
+      rec.memory.push(note);
+      if (rec.memory.length > 15) rec.memory.shift();
+    }
+  }
+
+  function talk(id) {
+    const ch = _byId(id);
+    const rec = getRecord(id);
+    if (!ch || !rec) return { ok: false, msg: 'Encuentro no disponible.' };
+    if (!rec.discovered) discover(id, 'exploracion');
+    rec.timesMet = (rec.timesMet || 0) + 1;
+    if (!rec.firstMetDay) rec.firstMetDay = _nowDay();
+    rec.lastSeenDay = _nowDay();
+    if (rec.state === STATES.NO_DESCUBIERTO || rec.state === STATES.DESCUBIERTO || rec.state === STATES.DISPONIBLE) {
+      rec.state = STATES.CONVERSADO;
+      rec.stage = 'detonante';
+    }
+    _syncSystemsMemory(ch, rec, `Conversaste con ${ch.name} en ${ch.districtName}.`, 1);
+    if (typeof save === 'function') save();
+    return {
+      ok: true,
+      state: rec.state,
+      msg: `${ch.name}: ${ch.narrative.presentation}\n\n${ch.narrative.trigger}`
+    };
+  }
+
+  function investigate(id) {
+    const ch = _byId(id);
+    const rec = getRecord(id);
+    if (!ch || !rec) return { ok: false, msg: 'Encuentro no disponible.' };
+    if (!rec.discovered) discover(id, 'exploracion');
+    rec.investigated = true;
+    if (rec.state === STATES.DISPONIBLE || rec.state === STATES.DESCUBIERTO) {
+      rec.state = STATES.CONVERSADO;
+    }
+    rec.stage = 'decision';
+    _recordDecision(rec, 'investigar', null, `Investigó detalles de ${ch.name}.`);
+    if (typeof save === 'function') save();
+    return {
+      ok: true,
+      state: rec.state,
+      msg: `🔎 ${ch.narrative.investigateText}`
+    };
+  }
+
+  function negotiate(id) {
+    const ch = _byId(id);
+    const rec = getRecord(id);
+    if (!ch || !rec) return { ok: false, msg: 'Encuentro no disponible.' };
+    rec.negotiated = true;
+    const repG = (typeof S !== 'undefined' && S && S.h) ? (Number(S.h.g) || 0) : 0;
+    const repM = (typeof S !== 'undefined' && S && S.h) ? (Number(S.h.m) || 0) : 0;
+    rec.negotiatedBonus = (repG >= 10 || repM >= 10) ? 4 : 0;
+    rec.stage = 'decision';
+    _recordDecision(rec, 'negociar', null, `Negoció condiciones con ${ch.name}.`);
+    if (typeof save === 'function') save();
+    return {
+      ok: true,
+      bonus: rec.negotiatedBonus,
+      msg: `🤝 ${ch.narrative.negotiateText}`
+    };
+  }
+
+  function ignore(id) {
+    const ch = _byId(id);
+    const rec = getRecord(id);
+    if (!ch || !rec) return { ok: false, msg: 'Encuentro no disponible.' };
+    rec.lastOutcome = 'ignorado';
+    _recordDecision(rec, 'ignorar', 'ignorado', `Pasaste de largo frente a ${ch.name}.`);
+    if (typeof save === 'function') save();
+    return { ok: true, state: rec.state, msg: `Sigues tu camino sin involucrarte con ${ch.name}.` };
+  }
+
+  function postpone(id) {
+    const ch = _byId(id);
+    const rec = getRecord(id);
+    if (!ch || !rec) return { ok: false, msg: 'Encuentro no disponible.' };
+    if (!rec.discovered) discover(id, 'exploracion');
+    rec.state = STATES.APLAZADO;
+    rec.stage = 'decision';
+    _recordDecision(rec, 'aplazar', null, `Quedaste en volver más tarde con ${ch.name}.`);
+    if (typeof save === 'function') save();
+    return { ok: true, state: rec.state, msg: `⏳ ${ch.name}: ${ch.narrative.postponeText}` };
+  }
+
+  function reject(id) {
+    const ch = _byId(id);
+    const rec = getRecord(id);
+    if (!ch || !rec) return { ok: false, msg: 'Encuentro no disponible.' };
+    if (!rec.discovered) discover(id, 'exploracion');
+    rec.state = STATES.RECHAZADO;
+    rec.stage = 'consecuencias';
+    rec.lastOutcome = 'rechazado';
+    rec.activeObjective = null;
+    rec.trust = Math.max(-100, (rec.trust || 0) - 4);
+    _setCooldown(ch, rec, 2);
+    _recordDecision(rec, 'rechazar', 'rechazado', `Rechazaste la propuesta de ${ch.name}.`);
+    _syncSystemsMemory(ch, rec, `Rechazaste la propuesta de ${ch.name}.`, -1);
+    if (typeof save === 'function') save();
+    return { ok: true, state: rec.state, msg: `🚫 ${ch.name}: ${ch.narrative.rejectText}` };
+  }
+
+  function abandon(id) {
+    const ch = _byId(id);
+    const rec = getRecord(id);
+    if (!ch || !rec) return { ok: false, msg: 'Encuentro no disponible.' };
+    rec.state = STATES.ABANDONADO;
+    rec.stage = 'consecuencias';
+    rec.lastOutcome = 'abandonado';
+    rec.activeObjective = null;
+    rec.trust = Math.max(-100, (rec.trust || 0) - 12);
+    _setCooldown(ch, rec, 3);
+    _recordDecision(rec, 'abandonar', 'abandonado', `Abandonaste el compromiso con ${ch.name}.`);
+    _syncSystemsMemory(ch, rec, `Dejaste a medias el compromiso con ${ch.name}.`, -2);
+    if (typeof save === 'function') save();
+    return { ok: true, state: rec.state, msg: `⚠️ ${ch.name}: ${ch.narrative.abandonText}` };
+  }
+
+  // Aceptar SIEMPRE inicia el desarrollo real; NUNCA resuelve al instante
+  function accept(id) {
+    const ch = _byId(id);
+    const rec = getRecord(id);
+    if (!ch || !rec) return { ok: false, msg: 'Encuentro no disponible.' };
+    if (!rec.discovered) discover(id, 'exploracion');
+    rec.timesMet = Math.max(1, (rec.timesMet || 0) + (rec.state === STATES.CONVERSADO ? 0 : 1));
+    if (!rec.firstMetDay) rec.firstMetDay = _nowDay();
+    rec.lastSeenDay = _nowDay();
+
+    // Transición formal: aceptado -> en_desarrollo con objetivo real
+    rec.state = STATES.ACEPTADO;
+    rec.activeObjective = _initObjectiveFor(ch, rec);
+    rec.state = STATES.EN_DESARROLLO;
+    rec.stage = 'desarrollo';
+    _recordDecision(rec, 'aceptar', null, `Aceptaste iniciar el objetivo real de ${ch.name}.`);
+    if (typeof save === 'function') save();
+
+    const prog = checkObjectiveProgress(id);
+    return {
+      ok: true,
+      state: rec.state,
+      objective: rec.activeObjective,
+      msg: `🧭 Compromiso en desarrollo con ${ch.name}.\nObjetivo real: ${ch.objective.summary}\n${prog.progressText}`
+    };
+  }
+
+  function helpPartially(id) {
+    const ch = _byId(id);
+    const rec = getRecord(id);
+    if (!ch || !rec) return { ok: false, msg: 'Encuentro no disponible.' };
+    if (!rec.discovered) discover(id, 'exploracion');
+
+    // Si es financiero, la ayuda parcial requiere aportar efectivo real (ej. $5)
+    if (ch.objective && ch.objective.type === 'financial_verify') {
+      const part = Math.min(6, Math.ceil((ch.objective.deficit || 10) / 2));
+      if (typeof S === 'undefined' || (Number(S.m) || 0) < part) {
+        return { ok: false, msg: `Necesitas al menos $${part} para ayudar parcialmente a ${ch.name}.` };
+      }
+      S.m = Math.round(((Number(S.m) || 0) - part) * 100) / 100;
+      if (typeof syncCashState === 'function') syncCashState();
+    }
+
+    const rKey = `partial_ch${rec.chapter}`;
+    const granted = _grantRewardOnce(ch, rec, rKey, { money: 0, items: [], partial: true });
+    rec.state = STATES.RESUELTO;
+    rec.stage = 'consecuencias';
+    rec.lastOutcome = 'parcial';
+    rec.lastResolvedDay = _nowDay();
+    rec.activeObjective = null;
+    rec.trust = Math.min(100, (rec.trust || 0) + 8);
+    rec.reencounterPending = true;
+    rec.reencounterNote = 'Agradeció tu ayuda parcial, aunque la situación no se resolvió del todo.';
+    _setCooldown(ch, rec, 2);
+    _recordDecision(rec, 'ayuda_parcial', 'parcial', `Ayudaste parcialmente a ${ch.name}.`);
+    _syncSystemsMemory(ch, rec, `Ayudaste parcialmente a ${ch.name}.`, 1);
+    if (typeof PLAYER_LIFE !== 'undefined' && PLAYER_LIFE.gain) PLAYER_LIFE.gain(6, 6);
+    if (typeof save === 'function') save();
+    return {
+      ok: true,
+      state: rec.state,
+      granted: granted,
+      msg: `🤝 ${ch.narrative.partialText}\n${ch.narrative.outcomes.parcial}`
+    };
+  }
+
+  // Comercio real para encuentros recurrentes (no son misiones artificiales)
+  function tradeWithMerchant(id, itemId) {
+    const ch = _byId(id);
+    const rec = getRecord(id);
+    if (!ch || !rec || !ch.objective || ch.objective.type !== 'recurring_merchant') {
+      return { ok: false, msg: 'Este personaje no opera como comerciante.' };
+    }
+    const stock = ch.objective.stock || [];
+    const entry = stock.find(s => s.itemId === itemId) || stock[0];
+    if (!entry) return { ok: false, msg: 'Sin inventario disponible.' };
+    const disc = (rec.trust >= 15 && ch.resources && ch.resources.discountPct) ? (1 - ch.resources.discountPct / 100) : 1;
+    const price = Math.max(1, Math.round(entry.price * disc));
+    if (typeof S === 'undefined' || (Number(S.m) || 0) < price) {
+      return { ok: false, msg: `Necesitas $${price} para comprar ${ITEMS[entry.itemId] ? ITEMS[entry.itemId].n : entry.itemId}.` };
+    }
+    S.m = Math.round(((Number(S.m) || 0) - price) * 100) / 100;
+    if (typeof syncCashState === 'function') syncCashState();
+    if (Array.isArray(S.inv)) S.inv.push(entry.itemId);
+    rec.tradesCount = (rec.tradesCount || 0) + 1;
+    rec.trust = Math.min(100, (rec.trust || 0) + 5);
+    rec.lastSeenDay = _nowDay();
+
+    // Efecto real especial de Don Termo 24h (baja alcohol y sube energía)
+    let extraMsg = '';
+    if (ch.id === 'vendedor_cafe_termo' && S.vices) {
+      S.vices.drunk = Math.max(0, (S.vices.drunk || 0) - 40);
+      S.vices.alc = Math.max(0, (S.vices.alc || 0) - 10);
+      S.e = Math.min(100, (S.e || 50) + 20);
+      extraMsg = ' El café negro te despeja la cabeza (-40% alcohol, +20 energía).';
+    }
+    if (rec.state !== STATES.RESUELTO && rec.state !== STATES.REENCUENTRO_DISPONIBLE) {
+      rec.state = STATES.CONVERSADO;
+    }
+    if (rec.tradesCount >= 2 && !rec.rewardsClaimed.merchant_bond) {
+      _grantRewardOnce(ch, rec, 'merchant_bond', { money: 0, items: [] });
+      rec.state = STATES.REENCUENTRO_DISPONIBLE;
+      rec.reencounterNote = 'Ya eres cliente habitual y confía en ti para contarte su historia.';
+      extraMsg += ` ${ch.name} ya te considera cliente de confianza y te guarda descuento.`;
+    }
+    _syncSystemsMemory(ch, rec, `Compraste ${ITEMS[entry.itemId] ? ITEMS[entry.itemId].n : entry.itemId} a ${ch.name} ($${price}).`, 1);
+    if (typeof save === 'function') save();
+    return {
+      ok: true,
+      price: price,
+      itemId: entry.itemId,
+      msg: `🛒 Compraste ${ITEMS[entry.itemId] ? ITEMS[entry.itemId].n : entry.itemId} a ${ch.name} (-$${price}).${extraMsg}`
+    };
+  }
+
+  // Resolución verificada de objetivos reales
+  function completeObjective(id, actionChoice) {
+    const ch = _byId(id);
+    const rec = getRecord(id);
+    if (!ch || !rec) return { ok: false, msg: 'Encuentro no encontrado.' };
+    if (rec.state !== STATES.EN_DESARROLLO || !rec.activeObjective) {
+      return { ok: false, msg: 'Primero debes aceptar e iniciar el objetivo real.' };
+    }
+    const ao = rec.activeObjective;
+    const prog = checkObjectiveProgress(id);
+    const choice = actionChoice || 'default';
+
+    // 1. ESTAFAS: decidir caer o desenmascarar
+    if (ao.type === 'skill_challenge' && ao.challengeKind === 'scam_inspect') {
+      if (choice === 'expose' && rec.investigated) {
+        const g = _grantRewardOnce(ch, rec, `expose_${rec.chapter}`, { money: 0, items: [] });
+        rec.state = STATES.RESUELTO;
+        rec.stage = 'desenlace';
+        rec.lastOutcome = 'exito';
+        rec.lastResolvedDay = _nowDay();
+        rec.activeObjective = null;
+        rec.reencounterPending = true;
+        _setCooldown(ch, rec, 3);
+        _recordDecision(rec, 'desenmascarar_estafa', 'exito', `Desenmascaraste la estafa de ${ch.name}.`);
+        _syncSystemsMemory(ch, rec, `Desenmascaraste el engaño de ${ch.name}.`, 2);
+        if (typeof save === 'function') save();
+        return { ok: true, outcome: 'exito', granted: g, msg: `🛡️ ${ch.narrative.outcomes.exito}` };
+      }
+      if (choice === 'buy_blind') {
+        const loss = ao.scamCost || 15;
+        if (typeof S === 'undefined' || (Number(S.m) || 0) < loss) {
+          return { ok: false, msg: `No tienes $${loss} en efectivo.` };
+        }
+        S.m = Math.round(((Number(S.m) || 0) - loss) * 100) / 100;
+        if (typeof syncCashState === 'function') syncCashState();
+        rec.state = STATES.FALLIDO;
+        rec.stage = 'consecuencias';
+        rec.lastOutcome = 'estafa';
+        rec.lastResolvedDay = _nowDay();
+        rec.activeObjective = null;
+        rec.reencounterPending = true;
+        rec.reencounterNote = `Te estafó $${loss}; puedes confrontarlo si lo vuelves a ver.`;
+        _setCooldown(ch, rec, 2);
+        _recordDecision(rec, 'caer_en_estafa', 'estafa', `Perdiste $${loss} en el engaño de ${ch.name}.`);
+        _syncSystemsMemory(ch, rec, `Fuiste estafado por ${ch.name} (-$${loss}).`, -2);
+        if (typeof save === 'function') save();
+        return { ok: true, outcome: 'fallo', loss: loss, msg: `💸 ${ch.narrative.outcomes.fallo} (-$${loss}).` };
+      }
+      return { ok: false, msg: 'Investiga primero el objeto/oferta para desenmascarar la estafa, o decide si rechazar.' };
+    }
+
+    // 2. DESAFÍOS DE HABILIDAD (Dominó, boxeo, Grabul, mimo, freestyle, trivia, foto, charla)
+    if (ao.type === 'skill_challenge') {
+      if (!prog.ready) return { ok: false, msg: prog.progressText };
+      if (ao.minEnergy && (Number(S && S.e) || 0) < ao.minEnergy) {
+        return { ok: false, msg: `Necesitas al menos ${ao.minEnergy}% de energía para este reto.` };
+      }
+      if (ao.minHygiene && (Number(S && S.y) || 0) < ao.minHygiene) {
+        return { ok: false, msg: `Necesitas al menos ${ao.minHygiene}% de higiene/presencia para esta sesión.` };
+      }
+      if (ao.energyCost && typeof S !== 'undefined' && S) {
+        S.e = Math.max(0, (Number(S.e) || 0) - ao.energyCost);
+      }
+
+      let won = true;
+      let stake = (choice === 'friendly' || rec.negotiated) ? 0 : (ao.stake || 0);
+      if (stake > 0 && (Number(S && S.m) || 0) < stake) {
+        return { ok: false, msg: `Necesitas $${stake} para cubrir la apuesta (o negocia jugar amistoso).` };
+      }
+
+      if (ao.challengeKind === 'domino') {
+        // Si investigó el patrón de Papo o elige jugada táctica ('trancar_seises'), gana limpiamente
+        won = choice === 'trancar_seises' || rec.investigated;
+      } else if (ao.challengeKind === 'grabul_duel') {
+        if (choice === 'calm_down') {
+          won = true;
+          stake = 0;
+        } else {
+          // Beber afecta alcoholismo real
+          if (typeof DOMINICAN_LIFE !== 'undefined' && typeof DOMINICAN_LIFE.applyAlcohol === 'function') {
+            DOMINICAN_LIFE.applyAlcohol(30, 11, 10);
+          }
+          if (typeof DOMINICAN_LIFE !== 'undefined' && typeof DOMINICAN_LIFE.dropBottleAt === 'function') {
+            DOMINICAN_LIFE.dropBottleAt(ch.x, ch.z, 'grabul');
+          }
+          won = choice === 'steady_pulse' || (Number(S && S.vices && S.vices.drunk) || 0) < 65;
+        }
+      } else if (ao.challengeKind === 'freestyle' || ao.challengeKind === 'trivia') {
+        won = choice !== 'wrong';
+      } else if (ao.challengeKind === 'mime_game' || ao.challengeKind === 'banter_deal' || ao.challengeKind === 'style_chat') {
+        if (choice === 'tip' && ao.optionalTip && typeof S !== 'undefined' && (Number(S.m) || 0) >= ao.optionalTip) {
+          S.m = Math.round(((Number(S.m) || 0) - ao.optionalTip) * 100) / 100;
+          if (typeof syncCashState === 'function') syncCashState();
+        }
+        won = true;
+      }
+
+      if (won) {
+        const pay = stake > 0 ? stake : (ch.rewards.moneyMax || 0);
+        const g = _grantRewardOnce(ch, rec, `win_ch${rec.chapter}`, { money: pay });
+        if (typeof PLAYER_LIFE !== 'undefined' && PLAYER_LIFE.gain) PLAYER_LIFE.gain(12, 16);
+        rec.state = STATES.RESUELTO;
+        rec.stage = 'desenlace';
+        rec.lastOutcome = 'exito';
+        rec.lastResolvedDay = _nowDay();
+        rec.activeObjective = null;
+        rec.trust = Math.min(100, (rec.trust || 0) + (ch.rewards.trustDelta || 14));
+        rec.reencounterPending = true;
+        _setCooldown(ch, rec);
+        _recordDecision(rec, 'completar_reto', 'exito', `Superaste el reto con ${ch.name}.`);
+        _syncSystemsMemory(ch, rec, `Superaste el desafío con ${ch.name}.`, 2);
+        if (typeof save === 'function') save();
+        return { ok: true, outcome: 'exito', granted: g, msg: `🏆 ${ch.narrative.outcomes.exito}${g.money ? ` (+$${g.money})` : ''}` };
+      } else {
+        if (stake > 0 && typeof S !== 'undefined' && S) {
+          S.m = Math.max(0, Math.round(((Number(S.m) || 0) - stake) * 100) / 100);
+          if (typeof syncCashState === 'function') syncCashState();
+        }
+        rec.state = STATES.FALLIDO;
+        rec.stage = 'consecuencias';
+        rec.lastOutcome = 'fallo';
+        rec.lastResolvedDay = _nowDay();
+        rec.activeObjective = null;
+        rec.reencounterPending = true;
+        _setCooldown(ch, rec, 1);
+        _recordDecision(rec, 'fallar_reto', 'fallo', `Perdiste el reto ante ${ch.name}.`);
+        _syncSystemsMemory(ch, rec, `Perdiste el reto con ${ch.name}.`, -1);
+        if (typeof save === 'function') save();
+        return { ok: true, outcome: 'fallo', msg: `📉 ${ch.narrative.outcomes.fallo}${stake ? ` (-$${stake})` : ''}` };
+      }
+    }
+
+    // 3. RESTO DE OBJETIVOS REALES: deben estar realmente cumplidos
+    if (!prog.ready) {
+      if (ao.failed) {
+        rec.state = STATES.FALLIDO;
+        rec.stage = 'consecuencias';
+        rec.lastOutcome = 'fallo';
+        rec.lastResolvedDay = _nowDay();
+        rec.activeObjective = null;
+        _setCooldown(ch, rec, 2);
+        _recordDecision(rec, 'tiempo_agotado', 'fallo', `No lograste completar a tiempo el objetivo de ${ch.name}.`);
+        if (typeof save === 'function') save();
+      }
+      return { ok: false, msg: prog.progressText };
+    }
+
+    // Consumir recursos reales según el tipo de objetivo
+    let payout = (ch.rewards.moneyMax || 0) + (rec.negotiatedBonus || 0);
+    if (ao.type === 'vehicle_repair') {
+      if (prog.foundItem === 'aceite' || prog.foundItem === 'cinta_aislante' || prog.foundItem === 'parche') {
+        _consumeItem(prog.foundItem);
+      }
+      if (typeof S !== 'undefined' && S) S.e = Math.max(0, (Number(S.e) || 0) - 10);
+      ao.repaired = true;
+    } else if (ao.type === 'item_delivery' && !ao.deliveryPoint) {
+      if (!prog.foundItem || !_consumeItem(prog.foundItem)) {
+        return { ok: false, msg: 'No tienes el objeto requerido en tu mochila.' };
+      }
+    } else if (ao.type === 'financial_verify') {
+      const rem = prog.remainingDeficit || 0;
+      if (rem > 0) {
+        if (typeof S === 'undefined' || (Number(S.m) || 0) < rem) {
+          return { ok: false, msg: `Necesitas $${rem} para cubrir la necesidad verificable.` };
+        }
+        S.m = Math.round(((Number(S.m) || 0) - rem) * 100) / 100;
+        if (typeof syncCashState === 'function') syncCashState();
+        ao.paidAmount = ao.deficit;
+      }
+      payout = 0; // solidaridad verificada no devuelve dinero inventado
+      if (ch.id === 'limpiabotas_vip' && typeof S !== 'undefined' && S) {
+        S.y = Math.min(100, (Number(S.y) || 50) + 28);
+      }
+    } else if (ao.type === 'collection_task' && ao.collectionKind === 'bottles') {
+      const stLife = (typeof S !== 'undefined' && S && S.streetLife) ? S.streetLife : null;
+      const qty = stLife ? Math.min(5, stLife.collectedBottles || 0) : 0;
+      if (qty < ao.requiredCount) return { ok: false, msg: prog.progressText };
+      stLife.collectedBottles -= qty;
+      const rate = (qty >= 5 && rec.negotiated) ? (ao.unitPrice + 1) : ao.unitPrice;
+      payout = qty * rate;
+    } else if (ao.type === 'chapter_arc' && ao.chapterMode === 2 && ao.requiredItem) {
+      if (!_consumeItem(ao.requiredItem)) return { ok: false, msg: prog.progressText };
+    }
+
+    // Efectos de servicio real al resolver
+    if (ch.id === 'barbero_callejero' && typeof S !== 'undefined' && S) {
+      S.y = Math.min(100, (Number(S.y) || 50) + 30);
+    }
+    if (ch.id === 'cantora_iglesia' && typeof S !== 'undefined' && S && S.vices) {
+      S.vices.drunk = Math.max(0, (S.vices.drunk || 0) - 35);
+      S.vices.alc = Math.max(0, (S.vices.alc || 0) - 15);
+    }
+    if (ch.id === 'abuela_remedios' && typeof S !== 'undefined' && S) {
+      S.hp = Math.min(100, (Number(S.hp) || 70) + 18);
+      S.e = Math.min(100, (Number(S.e) || 50) + 18);
+    }
+
+    const rewardKey = `resolve_ch${rec.chapter}`;
+    const granted = _grantRewardOnce(ch, rec, rewardKey, { money: payout });
+
+    // Si es historia por capítulos y aún falta el Capítulo 2, queda en reencuentro_disponible
+    const hasNextChapter = ch.objective.type === 'chapter_arc' && rec.chapter < 2;
+    if (hasNextChapter) {
+      rec.chapter = 2;
+      rec.state = STATES.REENCUENTRO_DISPONIBLE;
+      rec.reencounterPending = true;
+      rec.reencounterNote = `Capítulo 2 desbloqueado con ${ch.name}.`;
+    } else {
+      rec.state = ch.category === 'historia_capitulos' ? STATES.HISTORIA_CONCLUIDA : STATES.RESUELTO;
+      rec.reencounterPending = ch.category !== 'historia_capitulos';
+    }
+    rec.stage = hasNextChapter ? 'reencuentro' : 'consecuencias';
+    rec.lastOutcome = 'exito';
+    rec.lastResolvedDay = _nowDay();
+    rec.activeObjective = null;
+    rec.trust = Math.min(100, (rec.trust || 0) + (ch.rewards.trustDelta || 16));
+    _setCooldown(ch, rec);
+    _recordDecision(rec, 'completar_objetivo', 'exito', `Resolviste el asunto real de ${ch.name}.`);
+    _syncSystemsMemory(ch, rec, `Completaste el encuentro con ${ch.name}.`, 3);
+    if (typeof save === 'function') save();
+
+    const itemTxt = granted.items.length
+      ? ` · Objetos: ${granted.items.map(k => (ITEMS[k] ? ITEMS[k].n : k)).join(', ')}`
+      : '';
+    const moneyTxt = granted.money > 0 ? ` · +$${granted.money}` : '';
+    const infoTxt = ch.rewards.info ? `\n💡 ${ch.rewards.info}` : '';
+    return {
+      ok: true,
+      outcome: 'exito',
+      state: rec.state,
+      granted: granted,
+      msg: `✅ ${ch.narrative.outcomes.exito}${moneyTxt}${itemTxt}${infoTxt}`
+    };
+  }
+
+  // ===========================================================================
+  // 7. MENÚ INTERACTIVO DE ENCUENTRO (Secuencia narrativa completa)
+  // ===========================================================================
+  function _reencounterMemoryLine(ch, rec) {
+    if (rec.timesMet <= 0) return '';
+    if (rec.lastOutcome === 'exito') return `💬 ${ch.name} te reconoce con aprecio: «${ch.narrative.reencounterHook}»`;
+    if (rec.lastOutcome === 'parcial') return `💬 ${ch.name} recuerda que le echaste una mano parcial la última vez.`;
+    if (rec.lastOutcome === 'abandonado') return `💬 ${ch.name} te mira con recelo: «La última vez me dejaste esperando.»`;
+    if (rec.lastOutcome === 'estafa') return `💬 ${ch.name} evita tu mirada al recordar el truco de la última vez.`;
+    if (rec.state === STATES.APLAZADO) return `💬 ${ch.name}: «¡Volviste! Seguimos con lo que dejamos pendiente.»`;
+    return `💬 ${ch.name} ya te conoce (${rec.timesMet} encuentro${rec.timesMet === 1 ? '' : 's'}).`;
+  }
+
+  function buildEncounterOptions(ch) {
+    const rec = getRecord(ch.id);
+    if (!rec.discovered) discover(ch.id, 'exploracion');
+    const ops = [];
+
+    // Caso 1: Encuentro en desarrollo (objetivo real activo)
+    if (rec.state === STATES.EN_DESARROLLO && rec.activeObjective) {
+      const prog = checkObjectiveProgress(ch.id);
+      const ao = rec.activeObjective;
+
+      if (ao.type === 'skill_challenge' && ao.challengeKind === 'scam_inspect') {
+        if (!rec.investigated) {
+          ops.push(['🔎 Inspeccionar de cerca antes de pagar', () => investigate(ch.id).msg]);
+        } else {
+          ops.push(['🛡️ Desenmascarar la estafa', () => completeObjective(ch.id, 'expose').msg]);
+        }
+        ops.push([`💸 Pagar $${ao.scamCost} sin revisar más`, () => completeObjective(ch.id, 'buy_blind').msg]);
+      } else if (ao.type === 'skill_challenge') {
+        if (ao.challengeKind === 'domino') {
+          ops.push(['🁣 Jugar táctico (trancar seises)', () => completeObjective(ch.id, 'trancar_seises').msg]);
+          ops.push(['🁣 Jugar mano amistosa (sin apuesta)', () => completeObjective(ch.id, 'friendly').msg]);
+        } else if (ao.challengeKind === 'grabul_duel') {
+          ops.push(['🥃 Aceptar el trago y probar pulso', () => completeObjective(ch.id, 'steady_pulse').msg]);
+          ops.push(['💧 Convencerlo de bajarle al romo', () => completeObjective(ch.id, 'calm_down').msg]);
+        } else {
+          ops.push([`🎯 Ejecutar desafío (${prog.progressText})`, () => completeObjective(ch.id, 'default').msg]);
+        }
+      } else if (prog.ready) {
+        ops.push([`✅ Completar objetivo real (${ch.name})`, () => completeObjective(ch.id).msg]);
+      } else {
+        ops.push([`📋 Ver progreso: ${prog.progressText}`, () => prog.progressText]);
+      }
+
+      if (ch.objective.partialAllowed) {
+        ops.push(['🤝 Ayudar parcialmente y cerrar aquí', () => helpPartially(ch.id).msg]);
+      }
+      ops.push(['⚠️ Abandonar compromiso', () => abandon(ch.id).msg]);
+      ops.push(['⏳ Seguir en ello y volver luego', () => `${ch.name}: «Aquí estaré cuando termines.»`]);
+      return ops;
+    }
+
+    // Caso 2: Comerciante recurrente (comercio real + historia progresiva)
+    if (ch.objective && ch.objective.type === 'recurring_merchant') {
+      const stock = ch.objective.stock || [];
+      for (let i = 0; i < stock.length; i++) {
+        const s = stock[i];
+        const nm = (typeof ITEMS !== 'undefined' && ITEMS[s.itemId]) ? ITEMS[s.itemId].n : s.itemId;
+        const disc = (rec.trust >= 15 && ch.resources && ch.resources.discountPct) ? (1 - ch.resources.discountPct / 100) : 1;
+        const pr = Math.max(1, Math.round(s.price * disc));
+        ops.push([`🛒 Comprar ${nm} ($${pr})`, () => tradeWithMerchant(ch.id, s.itemId).msg]);
+      }
+      ops.push(['🗣️ Conversar sobre su historia y el barrio', () => {
+        const t = talk(ch.id);
+        return `${t.msg}\n\n${ch.identity.history}`;
+      }]);
+      ops.push(['🔎 Preguntar por la calidad y rutina', () => investigate(ch.id).msg]);
+      ops.push(['👋 Despedirse', () => ignore(ch.id).msg]);
+      return ops;
+    }
+
+    // Caso 3: Presentación -> Detonante -> Decisión
+    ops.push(['🗣️ Conversar y escuchar su situación', () => {
+      const mem = _reencounterMemoryLine(ch, rec);
+      const t = talk(ch.id);
+      return (mem ? mem + '\n\n' : '') + t.msg;
+    }]);
+    ops.push(['🔎 Investigar / preguntar detalles', () => investigate(ch.id).msg]);
+    ops.push([`🧭 Aceptar e iniciar objetivo real (${ch.objective.summary.slice(0, 68)}${ch.objective.summary.length > 68 ? '…' : ''})`, () => accept(ch.id).msg]);
+    if (ch.objective.negotiable) {
+      ops.push(['🤝 Negociar condiciones', () => negotiate(ch.id).msg]);
+    }
+    if (ch.objective.partialAllowed) {
+      ops.push(['🤲 Ayudar parcialmente', () => helpPartially(ch.id).msg]);
+    }
+    ops.push(['⏳ Regresar después (aplazar)', () => postpone(ch.id).msg]);
+    ops.push(['🚫 Rechazar', () => reject(ch.id).msg]);
+    ops.push(['🚶 Ignorar y seguir camino', () => ignore(ch.id).msg]);
+    return ops;
+  }
+
+  // ===========================================================================
+  // 8. SINCRONIZACIÓN DE ACTORES EN EL MUNDO Y TICK EN TIEMPO REAL
+  // ===========================================================================
+  function syncWorldActors() {
+    if (typeof PD === 'undefined' || !Array.isArray(PD)) return [];
+    const st = ensure();
+    const list = _catalog();
+    const nowDay = _nowDay();
+
+    // Actualizar estados de reencuentro cuando termina el cooldown
+    for (let i = 0; i < list.length; i++) {
+      const ch = list[i];
+      const rec = st.records[ch.id];
+      if (rec && rec.reencounterPending && rec.state === STATES.RESUELTO && nowDay >= rec.cooldownUntilDay) {
+        rec.state = STATES.REENCUENTRO_DISPONIBLE;
+      }
+    }
+
+    // Evaluar despawn de actores existentes cuyas condiciones dejaron de cumplirse
+    for (let i = PD.length - 1; i >= 0; i--) {
+      const p = PD[i];
+      if (!p || !p._cruceId) continue;
+      const ch = _byId(p._cruceId);
+      const rec = ch ? getRecord(ch.id) : null;
+      if (!ch || !rec) {
+        PD.splice(i, 1);
+        continue;
+      }
+      const ev = evaluateSpawnConditions(ch);
+      const keepActive = rec.state === STATES.EN_DESARROLLO || rec.state === STATES.ACEPTADO;
+      if (!ev.eligible && !keepActive) {
+        PD.splice(i, 1);
+      }
+    }
+
+    // Spawnear hasta 10 personajes que SÍ cumplan sus condiciones individuales (proximidad sola NO basta)
+    const activeInPd = PD.filter(p => p && !p.gone && p._cruceId);
+    const activeIds = new Set(activeInPd.map(p => p._cruceId));
+    const candidates = [];
+    for (let i = 0; i < list.length; i++) {
+      const ch = list[i];
+      if (activeIds.has(ch.id)) continue;
+      const ev = evaluateSpawnConditions(ch);
+      if (!ev.eligible || !ev.safePos.ok) continue;
+      const d = (typeof pl !== 'undefined' && pl) ? Math.hypot(ev.safePos.x - pl.x, ev.safePos.z - pl.z) : 0;
+      candidates.push({ ch: ch, ev: ev, dist: d });
+    }
+    candidates.sort((a, b) => a.dist - b.dist);
+
+    for (let i = 0; i < candidates.length && activeIds.size < 10; i++) {
+      const { ch, ev } = candidates[i];
+      const rec = getRecord(ch.id);
+      if (rec.state === STATES.NO_DESCUBIERTO && rec.discovered) {
+        rec.state = STATES.DISPONIBLE;
+      }
+      activeIds.add(ch.id);
+      PD.push({
+        x: ev.safePos.x,
+        z: ev.safePos.z,
+        k: 210 + (i % 40),
+        c: ch.color,
+        mv: 0,
+        fx: 1,
+        sp: 0,
+        n: ch.name,
+        pieChip: ch.categoryLabel,
+        _cruceId: ch.id,
+        _cruceReason: ev.reasonToBeThere,
+        o: () => buildEncounterOptions(ch)
+      });
+    }
+
+    st.activeSpawnIds = Array.from(activeIds);
+    return st.activeSpawnIds;
+  }
+
+  function tick(dt) {
+    if (!dt || dt <= 0) return;
+    const st = ensure();
+    const list = _catalog();
+
+    // 1. Actualizar objetivos reales activos (carreras con cronómetro, pistas, animales, entregas)
+    for (let i = 0; i < list.length; i++) {
+      const ch = list[i];
+      const rec = st.records[ch.id];
+      if (!rec || rec.state !== STATES.EN_DESARROLLO || !rec.activeObjective) continue;
+      const ao = rec.activeObjective;
+      if (ao.type === 'race_route' && !ao.failed) {
+        ao.elapsedSec = (ao.elapsedSec || 0) + dt;
+        const prog = checkObjectiveProgress(ch.id);
+        if (!prog.ready && ao.elapsedSec > ao.timeLimitSec) {
+          ao.failed = true;
+          rec.state = STATES.FALLIDO;
+          rec.lastOutcome = 'fallo';
+          rec.activeObjective = null;
+          _setCooldown(ch, rec, 1);
+          if (typeof toast === 'function') toast(`⏱️ Se agotó el tiempo en el circuito de ${ch.name}.`);
+        }
+      } else if (ao.type === 'animal_search' || ao.type === 'investigation_clues' || ao.type === 'chapter_arc' || ao.type === 'item_delivery' || ao.type === 'skill_challenge') {
+        checkObjectiveProgress(ch.id);
+      }
+    }
+
+    // 2. Descubrimiento orgánico por exploración al avistar a un personaje legítimamente presente
+    if (typeof pl !== 'undefined' && pl && typeof PD !== 'undefined' && Array.isArray(PD)) {
+      for (let i = 0; i < PD.length; i++) {
+        const p = PD[i];
+        if (!p || p.gone || !p._cruceId) continue;
+        if (Math.hypot(p.x - pl.x, p.z - pl.z) <= 10) {
+          const rec = getRecord(p._cruceId);
+          if (rec && !rec.discovered) {
+            discover(p._cruceId, 'exploracion');
+          }
+        }
+      }
+    }
+
+    // 3. Rumores orgánicos periódicos por CERO-TEL / calle (sin exponer GPS de desconocidos)
+    const nowAbs = _nowAbsMin();
+    if (nowAbs - (st.lastRumorMin || 0) >= 360) {
+      st.lastRumorMin = nowAbs;
+      generateOrganicRumor('rumor');
+    }
+  }
+
+  // ===========================================================================
+  // 9. INTERFAZ CERO-TEL: CRUCES DE CERO (Sin GPS para desconocidos)
+  // ===========================================================================
+  function getSummaryStats() {
+    const st = ensure();
+    const list = _catalog();
+    let discovered = 0, active = 0, resolved = 0, concluded = 0;
+    for (let i = 0; i < list.length; i++) {
+      const r = st.records[list[i].id];
+      if (!r) continue;
+      if (r.discovered) discovered++;
+      if (r.state === STATES.EN_DESARROLLO || r.state === STATES.ACEPTADO || r.state === STATES.APLAZADO) active++;
+      if (r.state === STATES.RESUELTO || r.state === STATES.REENCUENTRO_DISPONIBLE) resolved++;
+      if (r.state === STATES.HISTORIA_CONCLUIDA) concluded++;
+    }
+    return { total: list.length, discovered, active, resolved, concluded };
+  }
+
+  function openCrucesDlg(tab) {
+    const curTab = tab || 'activos';
+    const st = ensure();
+    const list = _catalog();
+    const stats = getSummaryStats();
+    const escFn = typeof esc === 'function' ? esc : (s => String(s || ''));
+
+    const activeList = list.filter(ch => {
+      const r = st.records[ch.id];
+      return r && (r.state === STATES.EN_DESARROLLO || r.state === STATES.ACEPTADO || r.state === STATES.APLAZADO);
+    });
+    const knownList = list.filter(ch => {
+      const r = st.records[ch.id];
+      return r && r.discovered;
+    });
+    const historyList = list.filter(ch => {
+      const r = st.records[ch.id];
+      return r && (r.decisions.length > 0 || r.state === STATES.RESUELTO || r.state === STATES.HISTORIA_CONCLUIDA || r.state === STATES.FALLIDO);
+    });
+
+    const tabBar = `<div class="inv-tabs">${[
+      ['activos', `🧭 Activos (${activeList.length})`],
+      ['conocidos', `👥 Conocidos (${knownList.length})`],
+      ['rumores', `🗣️ Rumores (${st.rumors.length})`],
+      ['historial', `📖 Historial (${historyList.length})`]
+    ].map(([k, lb]) => `<button type="button" class="inv-tab${curTab === k ? ' on' : ''}" onclick="CERO_ENCOUNTER_DIRECTOR.openCrucesDlg('${k}')">${lb}</button>`).join('')}</div>`;
+
+    let sectionHtml = '';
+    const ops = [];
+
+    if (curTab === 'activos') {
+      sectionHtml = `<div class="card"><h4><span>🧭 Cruces en Desarrollo o Aplazados</span><span>${activeList.length}</span></h4>`
+        + (activeList.length ? activeList.map(ch => {
+          const r = st.records[ch.id];
+          const prog = r.activeObjective ? checkObjectiveProgress(ch.id) : { progressText: 'Aplazado: vuelve a buscarlo en su zona habitual.' };
+          return `<div style="padding:6px 0;border-bottom:1px solid var(--bd)"><b>${escFn(ch.name)}</b> <span class="pill">${escFn(ch.categoryLabel)}</span> <span class="pill">${escFn(STATE_LABELS[r.state] || r.state)}</span>`
+            + `<div style="font-size:11.5px;color:var(--mut);margin-top:2px">📍 ${escFn(ch.districtName)} (${ch.appearance.hours[0]}:00–${ch.appearance.hours[1]}:00) · ${escFn(prog.progressText)}</div></div>`;
+        }).join('') : '<div style="color:var(--mut)">No tienes compromisos activos en Cruces de Cero. Explora los distritos o revisa Rumores.</div>')
+        + `</div>`;
+      // Solo permite marcar ruta a un punto de objetivo ya acordado (NUNCA a personajes desconocidos)
+      activeList.slice(0, 4).forEach(ch => {
+        const r = st.records[ch.id];
+        const ao = r.activeObjective;
+        if (ao && ao.deliveryPoint) {
+          ops.push([`📍 Marcar entrega acordada: ${ao.deliveryPoint.label}`, () => {
+            if (S.phone) S.phone.route = { x: ao.deliveryPoint.x, z: ao.deliveryPoint.z, label: ao.deliveryPoint.label };
+            if (typeof toast === 'function') toast(`📍 Ruta marcada hacia ${ao.deliveryPoint.label}.`);
+            return '';
+          }]);
+        }
+      });
+    } else if (curTab === 'conocidos') {
+      sectionHtml = `<div class="card"><h4><span>👥 Personas Descubiertas</span><span>${knownList.length}/${stats.total}</span></h4>`
+        + (knownList.length ? knownList.slice(0, 20).map(ch => {
+          const r = st.records[ch.id];
+          return `<div style="padding:6px 0;border-bottom:1px solid var(--bd)"><b>${escFn(ch.name)}</b> <span class="pill">${escFn(STATE_LABELS[r.state] || r.state)}</span> <span class="pill">${escFn(ch.categoryLabel)}</span>`
+            + `<div style="font-size:11.5px;color:var(--mut)">${escFn(ch.identity.occupation)} · Zona habitual: <b>${escFn(ch.districtName)}</b> (${ch.appearance.hours[0]}:00–${ch.appearance.hours[1]}:00) · Confianza: ${r.trust}</div></div>`;
+        }).join('') : '<div style="color:var(--mut)">Aún no has conocido a nadie en Cruces de Cero. Camina la isla, habla con vecinos y escucha noticias.</div>')
+        + `</div>`;
+    } else if (curTab === 'rumores') {
+      sectionHtml = `<div class="card"><h4><span>🗣️ Rumores y Pistas Orgánicas</span><span>${st.rumors.length}</span></h4>`
+        + `<div style="font-size:11.5px;color:var(--mut);margin-bottom:6px">Los encuentros no aparecen por GPS: descúbrelos explorando, conversando con vecinos, leyendo noticias o escuchando rumores.</div>`
+        + (st.rumors.length ? st.rumors.slice(0, 12).map(rm =>
+          `<div style="padding:5px 0;border-bottom:1px solid var(--bd)"><b>📍 ${escFn(rm.district)}</b> <span class="pill">${escFn(rm.source)}</span><div style="font-size:11.5px;color:var(--mut)">«${escFn(rm.text)}»</div></div>`
+        ).join('') : '<div style="color:var(--mut)">Aún no has escuchado rumores. Conversa con vecinos o pregunta en la calle.</div>')
+        + `</div>`;
+      ops.push(['🗣️ Escuchar rumor reciente de la isla', () => {
+        const rm = generateOrganicRumor('rumor');
+        openCrucesDlg('rumores');
+        return rm ? `🗣️ Rumor en ${rm.district}: «${rm.text}»` : 'Ya conoces todos los rumores disponibles.';
+      }]);
+    } else {
+      sectionHtml = `<div class="card"><h4><span>📖 Memoria y Desenlaces</span><span>${historyList.length}</span></h4>`
+        + (historyList.length ? historyList.slice(0, 15).map(ch => {
+          const r = st.records[ch.id];
+          const lastMem = r.memory.length ? r.memory[r.memory.length - 1] : 'Sin notas.';
+          return `<div style="padding:5px 0;border-bottom:1px solid var(--bd)"><b>${escFn(ch.name)}</b> <span class="pill">${escFn(STATE_LABELS[r.state] || r.state)}</span><div style="font-size:11.5px;color:var(--mut)">${escFn(lastMem)}</div></div>`;
+        }).join('') : '<div style="color:var(--mut)">Todavía no hay desenlaces registrados.</div>')
+        + `</div>`;
+    }
+
+    if (typeof DOMINICAN_LIFE !== 'undefined' && typeof DOMINICAN_LIFE.collectBottleNear === 'function') {
+      ops.push(['🍾 Recoger botella reciclable cercana (+$2)', () => {
+        const r = DOMINICAN_LIFE.collectBottleNear(5);
+        return r ? r.msg : 'No hay botellas vacías cerca ahora mismo.';
+      }]);
+    }
+    ops.push(['← Volver al Diario', () => { if (typeof journalDlg === 'function') journalDlg('activas'); return ''; }]);
+
+    const headerCard = `<div class="card"><h4><span>🧭 CRUCES DE CERO</span><span>${stats.discovered}/${stats.total} descubiertos</span></h4>`
+      + `<div class="app-stat-row"><span>🧭 Activos <b>${stats.active}</b></span><span>✅ Resueltos <b>${stats.resolved}</b></span><span>🏁 Concluidos <b>${stats.concluded}</b></span></div>`
+      + `<div style="font-size:11.5px;color:var(--mut);margin-top:5px">Encuentros narrativos dinámicos en los 12 distritos de Isla Cero. Cada persona tiene su horario, rutina, motivo y memoria.</div></div>`;
+
+    if (typeof show === 'function') {
+      show(
+        { n: '🧭 CRUCES DE CERO · Isla Cero', phone: 1, o: () => ops },
+        `Cruces de Cero: ${stats.discovered}/${stats.total} descubiertos · ${stats.active} activos · ${stats.resolved + stats.concluded} resueltos.`,
+        headerCard + tabBar + sectionHtml
+      );
+    }
+  }
+
+  return {
+    STATES: STATES,
+    STATE_LABELS: STATE_LABELS,
+    STAGES: STAGES,
+    DISCOVERY_SOURCES: DISCOVERY_SOURCES,
+    getCatalog: _catalog,
+    getCharacter: _byId,
+    ensure: ensure,
+    migrateLegacyState: migrateLegacyState,
+    getRecord: getRecord,
+    getSummaryStats: getSummaryStats,
+    isPointSafe: isPointSafe,
+    findSafeSpawnPoint: findSafeSpawnPoint,
+    evaluateSpawnConditions: evaluateSpawnConditions,
+    discover: discover,
+    generateOrganicRumor: generateOrganicRumor,
+    talk: talk,
+    investigate: investigate,
+    negotiate: negotiate,
+    ignore: ignore,
+    postpone: postpone,
+    reject: reject,
+    abandon: abandon,
+    accept: accept,
+    helpPartially: helpPartially,
+    tradeWithMerchant: tradeWithMerchant,
+    checkObjectiveProgress: checkObjectiveProgress,
+    completeObjective: completeObjective,
+    buildEncounterOptions: buildEncounterOptions,
+    syncWorldActors: syncWorldActors,
+    tick: tick,
+    openCrucesDlg: openCrucesDlg
+  };
+})();
+
+if (typeof window !== 'undefined') {
+  window.CERO_ENCOUNTER_DIRECTOR = CERO_ENCOUNTER_DIRECTOR;
+}
+
+// =============================================================================
+// Vida Callejera Dominicana: Coros de Bebida, Botellas Tiradas, Alcoholismo
+// y Escenas Icónicas RD en 3D (integrado con CERO_ENCOUNTER_DIRECTOR)
+// =============================================================================
+var DOMINICAN_LIFE = (function () {
+  'use strict';
 
   // 8 Coros de bebida permanentes distribuidos por toda la isla
   const CORO_SPOTS = [
@@ -213,13 +2019,11 @@ var DOMINICAN_LIFE = (function () {
 
   function _rdSceneNpcPos(sc) {
     if (sc.kind === 'platanera') {
-      // Vendedor siempre afuera al costado derecho/acera (nunca dentro del camión)
       return sc.ax === 'x'
         ? { x: sc.x, z: sc.z + 1.85 }
         : { x: sc.x + 1.85, z: sc.z };
     }
     if (sc.kind === 'broken_concho') {
-      // Chofer siempre afuera junto al capó/costado (nunca dentro de la carrocería)
       return sc.ax === 'x'
         ? { x: sc.x + (sc.dir || 1) * 2.4, z: sc.z + 1.35 }
         : { x: sc.x + 1.55, z: sc.z + (sc.dir || 1) * 1.4 };
@@ -270,7 +2074,6 @@ var DOMINICAN_LIFE = (function () {
       const dx = ox - sc.x, dz = oz - sc.z;
       const along = (zx ? dz : dx) * (sc.dir || 1);
       const lat = Math.abs(zx ? dx : dz);
-      // 1. Chequeo de distancia de seguridad al frente
       if (along > 0 && lat < halfWd + ow / 2 + 0.55) {
         const gap = along - halfLen - ol / 2;
         if (gap < minGap) {
@@ -278,13 +2081,11 @@ var DOMINICAN_LIFE = (function () {
           leaderV = sameDir ? (ov || 0) : 0;
         }
       }
-      // 2. Chequeo estricto de solapamiento en la siguiente posición
       const ndx = Math.abs(ox - nextX), ndz = Math.abs(oz - nextZ);
       const nxLim = (zx ? halfWd + ow / 2 : halfLen + ol / 2) + 0.18;
       const nzLim = (zx ? halfLen + ol / 2 : halfWd + ow / 2) + 0.18;
       if (ndx < nxLim && ndz < nzLim) overlaps = true;
     };
-    // Otros vehículos de tráfico (TR)
     if (typeof TR !== 'undefined' && Array.isArray(TR)) {
       for (let i = 0; i < TR.length; i++) {
         const q = TR[i];
@@ -295,7 +2096,6 @@ var DOMINICAN_LIFE = (function () {
         checkOther(q.x, q.z, qw, ql, q.v || 0, qSame && q.dir === sc.dir);
       }
     }
-    // Vehículos estacionados / del jugador (VH)
     if (typeof VH !== 'undefined' && Array.isArray(VH)) {
       for (let i = 0; i < VH.length; i++) {
         const q = VH[i];
@@ -308,7 +2108,6 @@ var DOMINICAN_LIFE = (function () {
         checkOther(qx, qz, qw, ql, isRidingThis && typeof vel === 'number' ? Math.max(0, vel) : 0, false);
       }
     }
-    // Otros vehículos RD
     for (let i = 0; i < RD_SCENES.length; i++) {
       const o = RD_SCENES[i];
       if (!o || o.id === sc.id || (o.kind !== 'platanera' && o.kind !== 'broken_concho')) continue;
@@ -316,7 +2115,6 @@ var DOMINICAN_LIFE = (function () {
       const sameAx = o.ax === sc.ax;
       checkOther(o.x, o.z, sameAx ? od.wd : od.len, sameAx ? od.len : od.wd, o.v || 0, sameAx && o.dir === sc.dir);
     }
-    // Peatones delante en el carril (jugador a pie, NP, AM, PD)
     const pedLists = [];
     if (typeof pl !== 'undefined' && pl && !(typeof riding !== 'undefined' && riding) && !(typeof upFloor !== 'undefined' && upFloor)) pedLists.push([pl]);
     if (typeof NP !== 'undefined' && Array.isArray(NP)) pedLists.push(NP);
@@ -338,7 +2136,6 @@ var DOMINICAN_LIFE = (function () {
         }
       }
     }
-    // Semáforos e intersecciones (ICS / tlPhase)
     const laneC = zx ? (Math.abs(sc.x) < 10 ? 0 : Math.round(sc.x / 4) * 4) : (Math.abs(sc.z) < 10 ? 0 : Math.round(sc.z / 4) * 4);
     const pos = zx ? sc.z : sc.x;
     const crossings = zx ? [-152, -76, 0, 84] : [-88, 0, 76];
@@ -373,6 +2170,7 @@ var DOMINICAN_LIFE = (function () {
     if (!S.streetLife.met) S.streetLife.met = {};
     if (!Array.isArray(S.streetLife.bottles)) S.streetLife.bottles = [];
     if (!S.streetLife.bottles.length) _seedBottles(S.streetLife);
+    if (typeof CERO_ENCOUNTER_DIRECTOR !== 'undefined') CERO_ENCOUNTER_DIRECTOR.ensure();
     return S.streetLife;
   }
 
@@ -443,104 +2241,9 @@ var DOMINICAN_LIFE = (function () {
     if (typeof anm === 'function' && typeof pl !== 'undefined') anm(pl, 'drink', 2.2);
   }
 
-  function _resolveStrangerOption(stranger, accept) {
-    const st = ensure();
-    st.met[stranger.id] = (typeof S !== 'undefined' && S.d) || 1;
-    if (!accept) {
-      return `${stranger.name}: «Está bien, mi loco, sigue tu camino. ¡Dime to luego!»`;
-    }
-    const k = stranger.kind, amt = stranger.amount || 0;
-    if (k === 'drink_bet') {
-      if ((S.m || 0) < amt) return `Necesitas $${amt} para aceptar la apuesta.`;
-      applyAlcohol(34, 13, 18);
-      dropBottleAt(stranger.x, stranger.z, 'grabul');
-      if (Math.random() < 0.6) {
-        S.m += amt;
-        return `🥃 ¡Aguantaste el Ron Grabul sin parpadear! ${stranger.name} te paga +$${amt}. «¡Diablo, tú sí tienes garganta!»`;
-      }
-      S.m -= amt;
-      return `🥃 ¡Coñaso, te quemó la garganta y tosiste! Pierdes $${amt}, pero el coro se ríe contigo.`;
-    }
-    if (k === 'drink_free') {
-      applyAlcohol(stranger.item === 'trago_grabul' ? 32 : 22, 9, 14);
-      dropBottleAt(stranger.x, stranger.z, stranger.item === 'trago_grabul' ? 'grabul' : 'gobernador');
-      return `🍺 Compartiste ${stranger.item === 'trago_grabul' ? 'un trago de Ron Grabul' : 'una Cerveza Gobernador fría'} con ${stranger.name}. «¡Salud, klk!»`;
-    }
-    if (k === 'gamble') {
-      if ((S.m || 0) < amt) return `Necesitas $${amt} para apostar.`;
-      if (Math.random() < 0.52) {
-        S.m += amt;
-        return `🎲 ¡Ganaste! ${stranger.name} te suelta +$${amt}. «¡Coñaso, tú sí tienes suerte!»`;
-      }
-      S.m -= amt;
-      return `🎲 Perdiste $${amt} contra ${stranger.name}. «¡Te la apliqué, dime to luego!»`;
-    }
-    if (k === 'scam_or_luck') {
-      if ((S.m || 0) < amt) return `Necesitas $${amt}.`;
-      S.m -= amt;
-      if (Math.random() < 0.35) {
-        S.m += amt * 2;
-        return `✨ ¡Increíblemente era real! Sacaste +$${amt} de ganancia neta con ${stranger.name}.`;
-      }
-      return `😅 ¡Te metieron un paquete! Perdiste $${amt}. ${stranger.name} ya salió corriendo.`;
-    }
-    if (k === 'bottles') {
-      const count = st.bottles.length > 0 ? Math.min(3, st.collectedBottles || 0) : 0;
-      if (count > 0) {
-        const pay = count * amt;
-        st.collectedBottles -= count;
-        S.m += pay;
-        return `🍾 ${stranger.name} te pagó +$${pay} por ${count} botellas vacías. «¡Excelente reciclaje!»`;
-      }
-      const near = collectBottleNear(8);
-      if (near) return near.msg;
-      return `${stranger.name}: «Recoge botellas tiradas de Gobernador y Grabul por la calle y tráemelas.»`;
-    }
-    if (k === 'guide') {
-      S.m += amt;
-      if (typeof H === 'function') H('g', 2);
-      return `💵 Ayudaste a ${stranger.name} y te dio +$${amt}. «¡Gracias mi pana, klk!»`;
-    }
-    if (k === 'food' || k === 'heal') {
-      if (amt > 0 && (S.m || 0) < amt) return `Necesitas $${amt}.`;
-      if (amt > 0) S.m -= amt;
-      S.h = Math.min(100, (S.h || 50) + 28);
-      S.e = Math.min(100, (S.e || 50) + 20);
-      if (stranger.item && typeof ITEMS !== 'undefined' && ITEMS[stranger.item] && Array.isArray(S.inv)) {
-        S.inv.push(stranger.item);
-      }
-      return `🍽️ ${stranger.name} te despachó de una vez (+hambre y +energía${amt ? ` · -$${amt}` : ''}).`;
-    }
-    if (k === 'groom') {
-      if (amt > 0 && (S.m || 0) < amt) return `Necesitas $${amt}.`;
-      if (amt > 0) S.m -= amt;
-      S.y = Math.min(100, (S.y || 50) + 28);
-      return `✨ ${stranger.name} te dejó nítido (+28 higiene${amt ? ` · -$${amt}` : ''}).`;
-    }
-    if (k === 'sober') {
-      if (amt > 0 && (S.m || 0) < amt) return `Necesitas $${amt}.`;
-      if (amt > 0) S.m -= amt;
-      if (S.vices) {
-        S.vices.drunk = Math.max(0, (S.vices.drunk || 0) - 45);
-        S.vices.alc = Math.max(0, (S.vices.alc || 0) - 18);
-      }
-      S.e = Math.min(100, (S.e || 50) + 18);
-      return `☕ ${stranger.name} te ayudó a bajar la borrachera y la resaca (-45% alcohol).`;
-    }
-    if (k === 'fun') {
-      if (amt > 0 && (S.m || 0) < amt) return `Necesitas $${amt}.`;
-      if (amt > 0) S.m -= amt;
-      if (typeof PLAYER_LIFE !== 'undefined' && PLAYER_LIFE.gain) PLAYER_LIFE.gain(14, 22);
-      return `🎶 Pasaste un rato bacano con ${stranger.name} (+social y +ocio).`;
-    }
-    if (typeof H === 'function') H('g', 2);
-    if (typeof PLAYER_LIFE !== 'undefined' && PLAYER_LIFE.gain) PLAYER_LIFE.gain(10, 8);
-    return `🗣️ ${stranger.name}: «${stranger.quote}» (+reputación de barrio).`;
-  }
-
   function _coroMenu(coro) {
     return [
-      [`🍺 Beber Cerveza Gobernador fría ($8)`, () => {
+      ['🍺 Beber Cerveza Gobernador fría ($8)', () => {
         if ((S.m || 0) < 8) return 'No te alcanzan los $8 para la fría.';
         S.m -= 8;
         ensure().coroDrinks = (ensure().coroDrinks || 0) + 1;
@@ -548,7 +2251,7 @@ var DOMINICAN_LIFE = (function () {
         dropBottleAt(coro.x, coro.z, 'gobernador');
         return `🍺 Te diste una Cerveza Gobernador bien fría en ${coro.name}. «¡Vestida de novia!»`;
       }],
-      [`🥃 Darte un trago de Ron Grabul ($10)`, () => {
+      ['🥃 Darte un trago de Ron Grabul ($10)', () => {
         if ((S.m || 0) < 10) return 'Necesitas $10 para el trago de Ron Grabul.';
         S.m -= 10;
         ensure().coroDrinks = (ensure().coroDrinks || 0) + 1;
@@ -556,16 +2259,16 @@ var DOMINICAN_LIFE = (function () {
         dropBottleAt(coro.x, coro.z, 'grabul');
         return `🥃 ¡Uf! Trago de Ron Grabul en ${coro.name}. Sube el ambiente y el alcohol.`;
       }],
-      [`🍻 Brindar una ronda al coro ($24 · +Barrio)`, () => {
+      ['🍻 Brindar una ronda al coro ($24 · +Barrio)', () => {
         if ((S.m || 0) < 24) return 'Necesitas $24 para brindar la ronda.';
         S.m -= 24;
         if (typeof H === 'function') H('g', 5);
         applyAlcohol(18, 7, 12);
         dropBottleAt(coro.x, coro.z, 'gobernador');
         dropBottleAt(coro.x + 0.6, coro.z - 0.4, 'grabul');
-        return `🍻 ¡El coro explota de alegría! «¡Este sí es un pana bacano, klk!» (+5 Barrio).`;
+        return '🍻 ¡El coro explota de alegría! «¡Este sí es un pana bacano, klk!» (+5 Barrio).';
       }],
-      [`🍾 Recoger botella vacía cercana (+$2)`, () => {
+      ['🍾 Recoger botella vacía cercana (+$2)', () => {
         const res = collectBottleNear(6);
         return res ? res.msg : 'No hay botellas vacías cerca ahora mismo.';
       }]
@@ -602,7 +2305,6 @@ var DOMINICAN_LIFE = (function () {
       ];
     }
     if (sc.kind === 'platanera') {
-      // Al interactuar el jugador, la platanera se detiene para despacharte
       sc.stopUntil = (typeof tm === 'number' ? tm : 0) + 12;
       return [
         ['🍌 Comprar víveres / plátanos para mangú ($5)', () => {
@@ -729,7 +2431,7 @@ var DOMINICAN_LIFE = (function () {
   function syncWorldActors() {
     if (typeof PD === 'undefined' || !Array.isArray(PD)) return;
     ensure();
-    // 0. Mantener los NPCs de escenas icónicas RD (enganchao en palo de luz, chichiguas, platanera, concho, betas, coro playa)
+    // 0. Mantener los NPCs de escenas icónicas RD
     for (let i = 0; i < RD_SCENES.length; i++) {
       const sc = RD_SCENES[i];
       if (PD.some(p => p && !p.gone && p._rdSceneId === sc.id)) continue;
@@ -757,33 +2459,14 @@ var DOMINICAN_LIFE = (function () {
         o: () => _coroMenu(coro)
       });
     }
-    // 2. Spawnear hasta 10 Extraños y Locos cercanos al jugador
-    if (typeof pl === 'undefined' || !pl) return;
-    const activeStrangers = PD.filter(p => p && !p.gone && p._strangerId);
-    const activeIds = new Set(activeStrangers.map(p => p._strangerId));
-    if (activeStrangers.length >= 10) return;
-    const sorted = STRANGERS.slice().sort((a, b) =>
-      Math.hypot(a.x - pl.x, a.z - pl.z) - Math.hypot(b.x - pl.x, b.z - pl.z));
-    for (let i = 0; i < sorted.length && activeIds.size < 10; i++) {
-      const s = sorted[i];
-      if (activeIds.has(s.id)) continue;
-      activeIds.add(s.id);
-      PD.push({
-        x: s.x, z: s.z, k: 210 + (i % 40), c: s.color,
-        mv: 0, fx: 1, sp: 0,
-        n: `🤪 ${s.name}`,
-        _strangerId: s.id,
-        o: () => [
-          [`✅ Seguirle la corriente (${s.pitch})`, () => _resolveStrangerOption(s, true)],
-          ['👋 Saludar y seguir de largo', () => _resolveStrangerOption(s, false)]
-        ]
-      });
+    // 2. Sincronizar encuentros narrativos de CRUCES DE CERO
+    if (typeof CERO_ENCOUNTER_DIRECTOR !== 'undefined') {
+      CERO_ENCOUNTER_DIRECTOR.syncWorldActors();
     }
   }
 
   function tick(dt) {
     if (!dt || dt <= 0) return;
-    // Mover vehículos RD circulantes respetando semáforos, distancia de seguridad, peatones y demás vehículos
     const stepDt = Math.min(dt, 0.12);
     const nowT = typeof tm === 'number' ? tm : 0;
     for (let i = 0; i < RD_SCENES.length; i++) {
@@ -823,7 +2506,6 @@ var DOMINICAN_LIFE = (function () {
         } else {
           sc.v = 0;
         }
-        // Giro de retorno seguro al llegar al extremo del recorrido (sin teletransportarse encima de otro vehículo)
         if (sc.ax === 'x') {
           if (sc.dir > 0 && sc.x >= sc.max) { sc.dir = -1; sc.z = -1.65; sc.v = 0; }
           else if (sc.dir < 0 && sc.x <= sc.min) { sc.dir = 1; sc.z = 1.65; sc.v = 0; }
@@ -844,7 +2526,6 @@ var DOMINICAN_LIFE = (function () {
         }
       }
       const inCab = wantsDrive || sc.v > 0.05 || (sc.kind === 'broken_concho' && sc.repaired);
-      // Sincronizar NPC conductor/vendedor: dentro de la cabina si está conduciendo/en ruta/en semáforo; afuera al costado solo al detenerse para vender o si está averiado
       if (typeof PD !== 'undefined' && Array.isArray(PD)) {
         const npc = PD.find(p => p && !p.gone && p._rdSceneId === sc.id);
         if (npc) {
@@ -855,7 +2536,6 @@ var DOMINICAN_LIFE = (function () {
           npc.vis = inCab ? 0 : 1;
         }
       }
-      // Evitar que otros NPCs atraviesen el vehículo (empuje físico limpio)
       const ext = _rdVehicleHalfExtents(sc);
       const pad = 0.55;
       const lists = [];
@@ -884,7 +2564,6 @@ var DOMINICAN_LIFE = (function () {
         }
       }
     }
-    // Reacciones de los demás NPCs al paso de la platanera o al carro concho
     _npcVehicleReactCd = Math.max(0, _npcVehicleReactCd - dt);
     if (_npcVehicleReactCd <= 0 && typeof shout === 'function') {
       _npcVehicleReactCd = 6.5 + Math.random() * 5;
@@ -914,12 +2593,14 @@ var DOMINICAN_LIFE = (function () {
         }
       }
     }
+    if (typeof CERO_ENCOUNTER_DIRECTOR !== 'undefined') {
+      CERO_ENCOUNTER_DIRECTOR.tick(dt);
+    }
     _tickAccum += dt;
     if (_tickAccum >= 4) {
       _tickAccum = 0;
       syncWorldActors();
     }
-    // Animar coros de bebida y escenas icónicas RD con frases dominicanas
     _coroShoutCd = Math.max(0, _coroShoutCd - dt);
     if (_coroShoutCd <= 0 && typeof PD !== 'undefined' && typeof pl !== 'undefined' && pl) {
       _coroShoutCd = 8 + Math.random() * 7;
@@ -945,7 +2626,6 @@ var DOMINICAN_LIFE = (function () {
         }
       }
     }
-    // Comportamiento de alcoholismo / borrachera del jugador
     _drunkCd = Math.max(0, _drunkCd - dt);
     if (_drunkCd <= 0 && typeof S !== 'undefined' && S && S.vices && (S.vices.drunk || 0) >= 55 && typeof pl !== 'undefined') {
       _drunkCd = 16 + Math.random() * 14;
@@ -954,37 +2634,16 @@ var DOMINICAN_LIFE = (function () {
     }
   }
 
-  function openStrangersDlg() {
-    const st = ensure();
-    const metCount = Object.keys(st.met || {}).length;
-    const nearest = STRANGERS.slice()
-      .filter(s => !st.met[s.id])
-      .sort((a, b) => typeof pl !== 'undefined' ? (Math.hypot(a.x - pl.x, a.z - pl.z) - Math.hypot(b.x - pl.x, b.z - pl.z)) : 0)
-      .slice(0, 6);
-    const ops = nearest.map(s => [
-      `📍 Marcar GPS: ${s.name} (${s.dist})`,
-      () => {
-        if (S.phone) S.phone.route = { x: s.x, z: s.z, label: s.name };
-        toast(`📍 Ruta marcada hacia ${s.name} en ${s.dist}.`);
-        return '';
-      }
-    ]);
-    ops.push(['🍾 Recoger botella cercana (+$2)', () => {
-      const r = collectBottleNear(5);
-      return r ? r.msg : 'No hay botellas tiradas cerca. Busca junto a coros de bebida o colmadones.';
-    }]);
-    ops.push(['← Volver', () => { if (typeof journalDlg === 'function') journalDlg('activas'); return ''; }]);
-    const html = `<div class="card"><h4><span>🤪 Extraños y Locos de Isla Cero</span><span>${metCount}/${STRANGERS.length}</span></h4>`
-      + `<div class="app-stat-row"><span>🍺 Coros activos <b>${CORO_SPOTS.length}</b></span><span>🍾 Botellas <b>${st.bottles.length}</b></span><span>🥃 Alcohol <b>${Math.round(S.vices?.drunk || 0)}%</b></span></div>`
-      + `<div style="font-size:11.5px;color:var(--mut);margin-top:6px">Explora los 12 distritos para encontrarte con <b>${STRANGERS.length} personajes únicos</b>, coros de Gobernador y Ron Grabul, y botellas reciclables.</div></div>`
-      + `<div class="card"><h4><span>📍 Cercanos por descubrir</span><span>${nearest.length}</span></h4>`
-      + nearest.map(s => `<div style="padding:5px 0;border-bottom:1px solid var(--bd)"><b>${esc(s.name)}</b> <span class="pill">${esc(s.dist)}</span><div style="font-size:11px;color:var(--mut)">«${esc(s.quote)}»</div></div>`).join('')
-      + `</div>`;
-    show({ n: '🤪 Extraños y Locos · Isla Cero', phone: 1, o: () => ops }, `Has conocido ${metCount} de ${STRANGERS.length} Extraños y Locos.`, html);
+  function openCrucesDlg(tab) {
+    if (typeof CERO_ENCOUNTER_DIRECTOR !== 'undefined') {
+      CERO_ENCOUNTER_DIRECTOR.openCrucesDlg(tab);
+    }
   }
 
   return {
-    STRANGERS: STRANGERS,
+    get ENCOUNTERS() {
+      return typeof CERO_ENCOUNTER_DIRECTOR !== 'undefined' ? CERO_ENCOUNTER_DIRECTOR.getCatalog() : [];
+    },
     CORO_SPOTS: CORO_SPOTS,
     RD_SCENES: RD_SCENES,
     ensure: ensure,
@@ -993,8 +2652,9 @@ var DOMINICAN_LIFE = (function () {
     getTrafficObstacles: getTrafficObstacles,
     dropBottleAt: dropBottleAt,
     collectBottleNear: collectBottleNear,
+    applyAlcohol: applyAlcohol,
     syncWorldActors: syncWorldActors,
     tick: tick,
-    openStrangersDlg: openStrangersDlg
+    openCrucesDlg: openCrucesDlg
   };
 })();

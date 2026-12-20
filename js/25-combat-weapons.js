@@ -314,9 +314,23 @@ const COMBAT={
     return this.live.target;
   },
 
-  engageLive(npc){
+  engageLive(npc,opts){
     if(!npc)return {ok:false,msg:'No hay ningún objetivo cerca.'};
     this.ensure();
+    if(typeof STREET_FIGHT_ENGINE!=='undefined'){
+      const res=STREET_FIGHT_ENGINE.startFight(npc,opts||{});
+      const ses=res.session;
+      this.live.active=true;
+      this.live.target=npc;
+      const st=ses.enemy.profileId;
+      const hpM=ses.enemy.maxHp;
+      this.live.npcAI[npc.n]={
+        npc,hp:ses.enemy.hp,maxHp:hpM,style:st,state:'engaged',cd:tm+0.7,windupUntil:0,blkUntil:0,stunUntil:0,surrendered:0
+      };
+      CQC={foe:npc,foeHp:ses.enemy.hp,foeMax:hpM,foeSt:'idle',foeCd:0,foeStyle:st,plSt:'idle',plCd:0,blkUntil:0,dgUntil:0,stunUntil:0,live:true};
+      this.setActionMsg(res.msg||`🥊 Pelea Callejera vs ${npc.n}`);
+      return {ok:true,target:npc,live:true,session:ses,msg:res.msg};
+    }
     const st=typeof cqcStyle==='function'?cqcStyle(npc):'civil';
     const hpM=st==='fighter'?100:st==='civil'?75:50;
     this.live.active=true;
@@ -330,9 +344,8 @@ const COMBAT={
       if(this.live.npcAI[npc.n].hp<=0)this.live.npcAI[npc.n].hp=hpM;
       this.live.npcAI[npc.n].state='engaged';
     }
-    // Compatibilidad con CQC legado sin abrir menú bloqueante
     CQC={foe:npc,foeHp:this.live.npcAI[npc.n].hp,foeMax:hpM,foeSt:'idle',foeCd:0,foeStyle:st,plSt:'idle',plCd:0,blkUntil:0,dgUntil:0,stunUntil:0,live:true};
-    this.setActionMsg(`🥊 Combate en vivo vs ${npc.n} (F golpe · G fuerte · V bloquear · C esquivar · Q empujar)`);
+    this.setActionMsg(`🥊 Combate en vivo vs ${npc.n} (F/J izq · G/K der · V/L guardia · C esquivar · Q empujar)`);
     return {ok:true,target:npc,live:true};
   },
 
@@ -342,6 +355,9 @@ const COMBAT={
   },
 
   disengage(reason){
+    if(typeof STREET_FIGHT_ENGINE!=='undefined'&&STREET_FIGHT_ENGINE.isActive()){
+      STREET_FIGHT_ENGINE.endFight('escape',reason||'Saliste del combate.');
+    }
     this.live.active=false;
     this.live.target=null;
     this.live.aiming=false;
@@ -350,143 +366,59 @@ const COMBAT={
     if(reason)this.setActionMsg(reason);
   },
 
-  // Ataque cuerpo a cuerpo en tiempo real (golpe ligero, pesado, patada/empujón)
-  attack(kind){
+  // Ataque cuerpo a cuerpo delegado a STREET_FIGHT_ENGINE (daño SOLO en ventana de impacto)
+  attack(kind,opts){
     const cs=this.ensure();
     const lv=this.live;
-    const type=kind||'light';
-    if(lv.stunUntil>tm)return {ok:false,hit:false,msg:'💫 Estás aturdido un instante.'};
-    if(lv.plCd>tm)return {ok:false,hit:false,msg:'Recuperando postura...'};
-    const cost=type==='heavy'?9:type==='shove'?5:4;
-    if(S.e<cost)return {ok:false,hit:false,msg:'⚡ Sin energía suficiente para atacar.'};
-
-    S.e=Math.max(0,S.e-cost);
-    const cdDur=type==='heavy'?0.62:type==='shove'?0.42:0.30;
-    lv.plCd=tm+cdDur;
-    if(typeof anm==='function')anm(pl,'punch',type==='heavy'?0.55:0.32);
-    if(typeof AUDIO!=='undefined')AUDIO.play('melee_swing',{x:pl.x,z:pl.z});
-
-    // Buscar objetivo fijado o el más cercano dentro de un radio razonable
-    let foe=lv.target;
-    if(!foe||!foe.vis||Math.hypot(this.actorPos(foe)[0]-pl.x,this.actorPos(foe)[1]-pl.z)>4.2){
-      foe=this.lockTarget(false);
+    if(typeof STREET_FIGHT_ENGINE!=='undefined'){
+      if(!STREET_FIGHT_ENGINE.isActive()){
+        let foe=lv.target;
+        if(!foe||!foe.vis||Math.hypot(this.actorPos(foe)[0]-pl.x,this.actorPos(foe)[1]-pl.z)>4.2){
+          foe=this.lockTarget(false);
+        }
+        if(!foe||Math.hypot(this.actorPos(foe)[0]-pl.x,this.actorPos(foe)[1]-pl.z)>4.2){
+          cs.stats.misses++;
+          this.setActionMsg('Golpe al aire (ningún rival cerca).');
+          return {ok:true,hit:false,reason:'no_target',msg:'Golpe al aire (ningún objetivo cerca).'};
+        }
+        this.engageLive(foe);
+      }
+      const map={light:'left',jab:'left',heavy:'right',cross:'right',shove:'shove',feint:'feint',uppercut:'uppercut'};
+      const strikeKey=map[kind]||kind||'left';
+      const res=STREET_FIGHT_ENGINE.playerStrike(strikeKey,opts||{});
+      if(res.msg)this.setActionMsg(res.msg);
+      return res;
     }
-    if(!foe){
-      cs.stats.misses++;
-      this.setActionMsg('Golpe al aire.');
-      return {ok:true,hit:false,reason:'no_target',msg:'Golpe al aire (ningún objetivo cerca).'};
-    }
-
-    const q=this.actorPos(foe);
-    const dist=Math.hypot(q[0]-pl.x,q[1]-pl.z);
-    const reach=type==='heavy'?2.6:type==='shove'?2.2:2.35;
-    pl.fx=q[0]>=pl.x?1:-1;
-
-    // Verificación estricta de distancia de contacto real
-    if(dist>reach){
-      cs.stats.misses++;
-      lv.combo=0;
-      const m=`Golpe al aire (${dist.toFixed(1)}m > alcance ${reach}m): acércate.`;
-      this.setActionMsg(m);
-      return {ok:true,hit:false,reason:'out_of_range',dist,reach,msg:m};
-    }
-
-    // Asegurar estado live del enemigo
-    if(!lv.npcAI[foe.n]||!lv.active)this.engageLive(foe);
-    const ai=lv.npcAI[foe.n];
-
-    // Combo y bonificaciones por contraataque / fatiga / HUELLA
-    lv.combo=(lv.comboUntil>tm)?Math.min(4,lv.combo+1):1;
-    lv.comboUntil=tm+1.65;
-    const isCounter=lv.counterUntil>tm;
-    const strMult=1+((S.huella&&S.huella.apt&&S.huella.apt.str)||10)*0.008;
-    const tiredMult=S.e<15?0.72:1;
-    const meleeBonus=(S.weapon&&ITEMS[S.weapon]&&ITEMS[S.weapon].dmg)||0;
-    const baseDmg=type==='heavy'?21:type==='shove'?9:12;
-    let dmg=Math.round((baseDmg+meleeBonus+(lv.combo-1)*2+(isCounter?6:0))*strMult*tiredMult);
-
-    if(ai.blkUntil>tm&&type!=='shove'){
-      dmg=Math.max(2,Math.round(dmg*0.35));
-      if(typeof AUDIO!=='undefined')AUDIO.play('melee_block',{x:q[0],z:q[1]});
-    }else{
-      if(typeof AUDIO!=='undefined')AUDIO.play('melee_hit',{x:q[0],z:q[1]});
-    }
-
-    ai.hp=Math.max(0,ai.hp-dmg);
-    if(CQC&&CQC.foe===foe)CQC.foeHp=ai.hp;
-    cs.stats.hits++;
-    if(typeof NPC_MIND!=='undefined'){
-      NPC_MIND.recordPlayerAction(foe.n,foe,{
-        action:type==='shove'?'empujon':type==='heavy'?'golpe_fuerte':'golpe',
-        effect:'damage',
-        damage:dmg,
-        amount:dmg,
-        detail:`Recibí ${dmg} de daño en combate cuerpo a cuerpo.`,
-        kind:'damage'
-      });
-    }
-
-    // Interrupción de ataque enemigo + retroceso físico real (knockback)
-    const nx=(q[0]-pl.x)/(dist||1),nz=(q[1]-pl.z)/(dist||1);
-    const kb=type==='shove'?1.35:type==='heavy'?0.95:0.45;
-    if(typeof movo==='function'){movo(foe,nx*kb,nz*kb);if(typeof col==='function')col(foe,.4)}
-    if(ai.windupUntil>tm){ai.windupUntil=0;ai.stunUntil=tm+0.9}
-    if(type==='heavy'||type==='shove'){ai.stunUntil=Math.max(ai.stunUntil,tm+1.1);if(typeof anm==='function')anm(foe,'dazed',0.9)}
-    else if(typeof anm==='function')anm(foe,'hit',0.45);
-
-    if(typeof HUELLA!=='undefined'){HUELLA.practice('seg','cqc_live',{diff:ai.style==='fighter'?3:1});HUELLA.trainApt('str',.25)}
-
-    // Reacción de testigos y reputación
-    this.notifyWitnesses(pl.x,pl.z,14,'melee',foe);
-
-    if(ai.hp<=0){
-      cs.stats.ko++;
-      this.onEnemyDefeated(foe,ai,'melee');
-      const m=`🥊 Derribaste a ${foe.n} (${type==='heavy'?'golpe fuerte':'combo x'+lv.combo} · -${dmg} HP).`;
-      this.setActionMsg(m);
-      return {ok:true,hit:true,ko:true,dmg,combo:lv.combo,msg:m};
-    }
-
-    const m=`🥊 ${type==='heavy'?'Golpe fuerte':type==='shove'?'Empujón':'Golpe'} x${lv.combo}${isCounter?' [CONTRA]':''} a ${foe.n} (-${dmg} HP · ${ai.hp}/${ai.maxHp})`;
-    this.setActionMsg(m);
-    return {ok:true,hit:true,ko:false,dmg,combo:lv.combo,foeHp:ai.hp,msg:m};
+    return {ok:false,hit:false,msg:'Motor de combate no disponible.'};
   },
 
-  block(){
+  block(active,height){
     const cs=this.ensure();
-    const lv=this.live;
-    if(lv.stunUntil>tm)return {ok:false,msg:'Aturdido.'};
-    if(lv.plCd>tm)return {ok:false,msg:'Recuperando...'};
-    lv.blkUntil=tm+1.05;
-    lv.counterUntil=tm+0.85;
-    lv.plCd=tm+0.30;
-    cs.stats.blocks++;
-    if(typeof anm==='function')anm(pl,'block',0.55);
-    if(typeof AUDIO!=='undefined')AUDIO.play('melee_block',{volMult:0.55});
-    this.setActionMsg('🛡️ Guardia arriba (bloqueo activo).');
-    return {ok:true,msg:'🛡️ Guardia activa.'};
+    if(typeof STREET_FIGHT_ENGINE!=='undefined'&&STREET_FIGHT_ENGINE.isActive()){
+      const on=active!==undefined?!!active:true;
+      const res=STREET_FIGHT_ENGINE.playerGuard(on,height);
+      if(on&&res.ok)cs.stats.blocks++;
+      if(res.msg)this.setActionMsg(res.msg);
+      return res;
+    }
+    return {ok:false,msg:'Entra en combate para levantar la guardia.'};
   },
 
   dodge(dx,dz){
     const cs=this.ensure();
-    const lv=this.live;
-    if(lv.stunUntil>tm)return {ok:false,msg:'Aturdido.'};
-    if(lv.plCd>tm)return {ok:false,msg:'Recuperando...'};
-    if(S.e<5)return {ok:false,msg:'⚡ Sin energía para esquivar.'};
-    S.e=Math.max(0,S.e-5);
-    lv.dgUntil=tm+0.8;
-    lv.counterUntil=tm+0.95;
-    lv.plCd=tm+0.35;
-    cs.stats.dodges++;
-    const dirX=dx!==undefined?dx:-(pl.fx||1);
-    const dirZ=dz!==undefined?dz:0;
-    const ln=Math.hypot(dirX,dirZ)||1;
-    pl.x=clamp(pl.x+(dirX/ln)*1.25,-WSIZE+2,WSIZE-2);
-    pl.z=clamp(pl.z+(dirZ/ln)*1.25,-WSIZE+2,WSIZE-2);
-    if(typeof col==='function')col(pl,inBld?.36:.48);
-    if(typeof anm==='function')anm(pl,'dodge',0.55);
-    this.setActionMsg('💨 Esquiva rápida.');
-    return {ok:true,msg:'💨 Esquivaste el ataque.'};
+    if(typeof STREET_FIGHT_ENGINE!=='undefined'&&STREET_FIGHT_ENGINE.isActive()){
+      let dir=typeof dx==='string'?dx:null;
+      if(!dir){
+        if(typeof dx==='number'&&Math.abs(dx)>0.25)dir=dx<0?'left':'right';
+        else if(typeof dz==='number'&&dz>0.25)dir='back';
+        else dir=undefined;
+      }
+      const res=STREET_FIGHT_ENGINE.playerDodge(dir);
+      if(res.ok)cs.stats.dodges++;
+      if(res.msg)this.setActionMsg(res.msg);
+      return res;
+    }
+    return {ok:false,msg:'Entra en combate para esquivar.'};
   },
 
   // --- Fase 2: Apuntado y Disparo en Tiempo Real ---
@@ -801,6 +733,18 @@ const COMBAT={
       if(lv.reactions[k].until<=tm)delete lv.reactions[k];
     }
 
+    if(typeof STREET_FIGHT_ENGINE!=='undefined'&&STREET_FIGHT_ENGINE.isActive()){
+      STREET_FIGHT_ENGINE.tick(dt);
+      if(!STREET_FIGHT_ENGINE.isActive()){
+        lv.active=false;
+        lv.target=null;
+        if(STREET_FIGHT_ENGINE.lastResult&&STREET_FIGHT_ENGINE.lastResult.msg){
+          this.setActionMsg(STREET_FIGHT_ENGINE.lastResult.msg);
+        }
+      }
+      return;
+    }
+
     if(!lv.active||!lv.target)return;
     const foe=lv.target;
     const ai=lv.npcAI[foe.n];
@@ -1111,6 +1055,10 @@ const COMBAT={
   drawOverlay(ctx){
     const lv=this.live;
     if(!ctx)return;
+    // 0. HUD dedicado de Pelea Callejera / Boxeo (STREET_FIGHT_ENGINE)
+    if(typeof STREET_FIGHT_ENGINE!=='undefined'&&STREET_FIGHT_ENGINE.isActive()){
+      STREET_FIGHT_ENGINE.drawCombatHud(ctx);
+    }
     // 1. Trazadores de disparos y destello
     if(lv.tracers.length&&typeof P==='function'){
       ctx.save();
@@ -1241,7 +1189,49 @@ const COMBAT={
         ops.push([`🕶️ Contacto callejero: ${off.name} ($${off.price} · ${off.legalStatus})`,()=>this.buyClandestine(off.id).msg]);
       });
     }
-    show({n:'🎒 Arsenal y Equipo Táctico',o:()=>ops},'Controles Live Action: F golpe · G fuerte · Q empujar · V bloquear · C esquivar · Tab fijar objetivo · T apuntar · Espacio disparar · R recargar · H enfundar.',html);
+    ops.push(['🥊 Gimnasio de Boxeo · El Ring de Cero',()=>{this.openGymDlg();return ''}]);
+    show({n:'🎒 Arsenal y Equipo Táctico',o:()=>ops},'Controles: F/J Puño izq (mantener carga) · G/K Puño der · S+golpe Bajo · V/L Guardia · C+Dir Esquiva · Q Empujón · U Finta · Esc Escapar · Espacio Disparar.',html);
+  },
+
+  openGymDlg(feedback=''){
+    if(typeof STREET_FIGHT_ENGINE==='undefined')return;
+    const g=STREET_FIGHT_ENGINE.ensureGym();
+    const rankLabels={amateur:'Amateur',contender:'Contendiente',pro:'Profesional',coach:'Entrenador'};
+    const html=`<div class="card"><h4><span>🥊 Gimnasio El Ring de Cero</span><span>Rango: ${rankLabels[g.rank]||g.rank}</span></h4>`
+      +`<div style="font-size:11.5px;margin-bottom:6px">Estado: <b>${g.enrolled?'Inscrito':'No inscrito'}</b> · Récord: <b>${g.wins}V-${g.losses}D</b> (${g.koWins} KO) · Rep. Deportiva: <b>${g.sportRep}</b></div>`
+      +`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;font-size:11px;margin-bottom:6px"><span>🫁 Resistencia: <b>${g.staminaSkill}</b></span><span>⚡ Velocidad: <b>${g.speedSkill}</b></span><span>🎯 Técnica: <b>${g.techniqueSkill}</b></span></div>`
+      +`<div style="font-size:11px;color:var(--mut)">Torneos ganados: ${g.tournamentsWon.length?g.tournamentsWon.join(', '):'ninguno'} · Alumnos formados: ${g.coachStudentsTrained}</div></div>`;
+    const ops=[];
+    if(!g.enrolled){
+      ops.push(['📝 Inscribirse en El Ring de Cero ($45)',()=>{const r=STREET_FIGHT_ENGINE.gymEnroll();this.openGymDlg(r.msg);return ''}]);
+    }else{
+      STREET_FIGHT_ENGINE.GYM_COACHES.forEach(c=>{
+        ops.push([`🏋️ Entrenar con ${c.name} (${c.specialty} · $${c.cost})`,()=>{const r=STREET_FIGHT_ENGINE.gymTrain(c.id);this.openGymDlg(r.msg);return ''}]);
+      });
+      STREET_FIGHT_ENGINE.GYM_MOVES_UNLOCK.forEach(m=>{
+        if(!g.unlockedMoves.includes(m.id)){
+          ops.push([`📘 Aprender ${m.name} (Técnica ${m.reqTechnique} · $${m.cost})`,()=>{const r=STREET_FIGHT_ENGINE.gymUnlockMove(m.id);this.openGymDlg(r.msg);return ''}]);
+        }
+      });
+      ops.push(['🥊 Sparring amistoso en el gimnasio',()=>{
+        if(cur)closeDlg();
+        const foe={n:'Compañero de Sparring',x:pl.x+2.1,z:pl.z,vis:1,combatProfile:'technical'};
+        const r=this.engageLive(foe,{modality:'gym_spar',profileId:'technical',difficulty:0.95});
+        toast(r.msg);return '';
+      }]);
+      STREET_FIGHT_ENGINE.GYM_TOURNAMENT_TIERS.forEach(t=>{
+        ops.push([`🏆 ${t.name} vs ${t.foeName} (Cuota $${t.entryFee} · Premio $${t.prize})`,()=>{
+          if(cur)closeDlg();
+          const r=STREET_FIGHT_ENGINE.gymStartTournament(t.id);
+          if(r.ok){this.live.active=true;this.live.target=r.session.enemy.actor}
+          toast(r.msg);return '';
+        }]);
+      });
+      if(g.rank==='coach'){
+        ops.push(['🏅 Dar clase como entrenador (+$85)',()=>{const r=STREET_FIGHT_ENGINE.gymCoachSession();this.openGymDlg(r.msg);return ''}]);
+      }
+    }
+    show({n:'🥊 Gimnasio El Ring de Cero',o:()=>ops},feedback||'Aprende técnica, compite en torneos deportivos y construye tu carrera en el boxeo de Isla Cero.',html);
   }
 };
 
