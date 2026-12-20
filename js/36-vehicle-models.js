@@ -20,7 +20,7 @@
   const tail = paint('#c82b35', '#9b1e29', '#ef555e');
   function set(type, bounds, parts, colliders) {
     if (models['vehicle:' + type]) return;
-    const hoverHeight = type === 'bus' || type === 'truck' ? .48 : .42;
+    const hoverHeight = type === 'bus' || type === 'truck' || type === 'platanera' ? .48 : .42;
     for (const piece of parts) piece.position.y += hoverHeight;
     models['vehicle:' + type] = {
       bounds: { ...bounds, y: bounds.y + hoverHeight }, parts, hoverHeight,
@@ -153,6 +153,89 @@
     }
     hoverModules(p, w, l, .41, .19); lights(p, w, l, .72, .67);
     set('truck', { x: w, y: 2.55, z: l }, p);
+  }
+
+  {
+    // Guagua platanera: cabina abierta estilo vehículo del juego + cama trasera con barandas, víveres y megáfono.
+    const w = 1.9, l = 4.5;
+    const wood = paint('#9a5b25', '#7c471b', '#b87436');
+    const woodDark = paint('#6b3e19', '#522e12', '#824d20');
+    const crateWood = paint('#b68145', '#966632', '#cfa063');
+    const plantainDark = paint('#4d7c0f', '#3f6212', '#65a30d');
+    const plantainGreen = paint('#65a30d', '#4d7c0f', '#84cc16');
+    const plantainLight = paint('#84cc16', '#65a30d', '#a3e635');
+    const bananaYellow = paint('#facc15', '#eab308', '#fde047');
+    const bananaGold = paint('#eab308', '#ca8a04', '#facc15');
+    const sackBurlap = paint('#c8a97e', '#a8895e', '#dcc19b');
+    const yucaBrown = paint('#854d0e', '#713f12', '#a16207');
+    const batataTone = paint('#a24b3d', '#85392d', '#bf6353');
+    const avocadoGreen = paint('#166534', '#14532d', '#15803d');
+    const auyamaOrange = paint('#ea580c', '#c2410c', '#f97316');
+    const speakerWhite = paint('#e2e8f0', '#cbd5e1', '#f8fafc');
+    const p = [
+      part('chassis', 0, .31, 0, w * .88, .22, l * .94, metal),
+      // Cabina frontal (z: 0.40 .. 2.24)
+      part('cab', 0, .64, 1.32, w * .96, .44, 1.84, body),
+      part('cab-back', 0, 1.63, .48, w * .92, .62, .14, body),
+      part('cab-rear-window', 0, 1.66, .42, w * .62, .34, .05, glass, 3),
+      part('dashboard', 0, 1.39, 1.98, w * .88, .15, .32, metal),
+      part('cab-roof', 0, 2.02, 1.30, w * .92, .14, 1.74, body, 2),
+      tilted(part('windshield', 0, 1.66, 2.18, w * .72, .58, .06, glass, 3), -.27),
+      part('grille', 0, .86, l / 2 + .04, w * .48, .30, .065, metal, 3),
+      part('front-bumper', 0, .34, l / 2 + .065, w * .92, .18, .12, metal, 2),
+      part('rear-bumper', 0, .34, -l / 2 - .065, w * .92, .18, .12, metal, 2),
+      part('front-license', 0, .34, l / 2 + .135, .34, .1, .035, paint('#e9edf2'), 4),
+      part('rear-license', 0, .34, -l / 2 - .135, .34, .1, .035, paint('#e9edf2'), 4),
+      // Megáfono / bocina en el techo de la cabina
+      part('speaker-mount', 0, 2.13, 1.48, .14, .09, .18, metal, 3),
+      part('speaker-body', 0, 2.24, 1.50, .22, .16, .28, speakerWhite, 3),
+      part('speaker-horn', 0, 2.27, 1.70, .32, .24, .16, paint('#f8fafc', '#cbd5e1', '#ffffff'), 4),
+      part('speaker-cone', 0, 2.27, 1.79, .24, .17, .03, pod, 5),
+      // Cama trasera abierta para los víveres (z: -2.25 .. 0.37)
+      part('bed-deck', 0, .58, -.94, w, .32, 2.62, body),
+      part('bed-floor', 0, .76, -.94, w - .12, .06, 2.50, woodDark, 1),
+      part('bed-tailgate', 0, .96, -l / 2 + .04, w, .38, .08, body, 1),
+      part('bed-rear-rail', 0, 1.32, -l / 2 + .04, w - .08, .09, .07, wood, 2),
+      // Huacales / cajas traseras
+      part('crate-left', -.46, .98, -1.68, .74, .38, .66, crateWood, 2),
+      part('crate-right', .44, .98, -1.68, .74, .38, .66, crateWood, 2),
+      // Víveres: plátanos verdes (racimos)
+      part('viveres-platanos-base', -.38, 1.06, -.52, .82, .54, 1.34, plantainDark, 2),
+      tilted(cylinder('viveres-platanos-1', -.48, 1.42, -.28, .44, .68, .44, plantainGreen, 3), .32),
+      tilted(cylinder('viveres-platanos-2', -.12, 1.46, -.58, .46, .72, .46, plantainLight, 3), -.25),
+      tilted(cylinder('viveres-platanos-3', -.50, 1.38, -.92, .42, .62, .42, plantainGreen, 3), .22),
+      // Víveres: guineos maduros
+      part('viveres-guineos-base', .44, 1.04, -.32, .74, .50, .94, bananaGold, 2),
+      tilted(cylinder('viveres-guineos-1', .42, 1.38, -.20, .38, .58, .38, bananaYellow, 3), -.28),
+      tilted(cylinder('viveres-guineos-2', .50, 1.34, -.64, .36, .54, .36, bananaGold, 3), .24),
+      // Víveres: sacos de yuca, batata, aguacates y auyama
+      part('viveres-saco-yuca', .42, 1.06, -1.04, .72, .54, .56, sackBurlap, 2),
+      part('viveres-yuca-pile', .44, 1.36, -1.04, .58, .22, .44, yucaBrown, 3),
+      part('viveres-batata', -.46, 1.26, -1.68, .62, .26, .54, batataTone, 3),
+      part('viveres-aguacates', .44, 1.24, -1.68, .62, .24, .52, avocadoGreen, 3),
+      cylinder('viveres-auyama', .02, 1.28, -1.36, .42, .34, .42, auyamaOrange, 3)
+    ];
+    cabin(p, w * .96, .40, 2.24, .86, 1.34, 1.72, .40);
+    for (const side of [-1, 1]) {
+      seat(p, 'cab-' + side, side * .40, 1.24, .86, .54, .82);
+      p.push(
+        part('cab-rear-post-' + side, side * (w * .45), 1.64, .64, .12, .58, .38, body),
+        tilted(part('post-' + side, side * (w * .43), 1.66, 2.12, .12, .66, .14, body), -.27),
+        part(`cab-window-${side}`, side * (w * .48 + .022), 1.65, 1.34, .05, .44, .98, glass, 3),
+        part(`cab-door-seam-${side}`, side * (w / 2 + .032), 1.06, 1.06, .03, .92, .035, metal, 4),
+        part(`cab-handle-${side}`, side * (w / 2 + .048), 1.26, 1.28, .038, .05, .17, metal, 4),
+        part(`mirror-${side}`, side * (w / 2 + .14), 1.62, 1.88, .20, .25, .18, metal, 3),
+        // Paredes bajas y barandas de madera en los laterales de la cama
+        part(`bed-wall-${side}`, side * (w / 2 - .04), .96, -.94, .08, .38, 2.58, body, 1),
+        part(`bed-rail-low-${side}`, side * (w / 2 - .04), 1.30, -.94, .07, .09, 2.54, wood, 2),
+        part(`bed-rail-top-${side}`, side * (w / 2 - .04), 1.54, -.94, .07, .09, 2.54, wood, 2)
+      );
+      for (let i = 0; i < 3; i++) {
+        p.push(part(`bed-post-${side}-${i}`, side * (w / 2 - .04), 1.38, -2.12 + i * 1.18, .08, .52, .08, woodDark, 2));
+      }
+    }
+    hoverModules(p, w, l, .38, .18); lights(p, w, l, .7, .64);
+    set('platanera', { x: w, y: 2.38, z: l }, p);
   }
 
   {

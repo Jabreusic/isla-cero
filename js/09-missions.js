@@ -231,13 +231,26 @@ const MD={
   },
   hudObjective(){
     const c=this.ensure();
+    const formatMission=id=>{
+      const m=MISSIONS[id],st=c.active[id];
+      if(!m||!st)return '';
+      const need=m.minClues||1,got=Math.min(need,st.clues.length);
+      const badge=this.ready(id)?'✅ Lista':`${got}/${need}`;
+      let distTag='';
+      if(typeof pl!=='undefined'&&pl&&!(typeof upFloor!=='undefined'&&upFloor)){
+        const t=this.mapTarget(m.giver);
+        if(t&&Number.isFinite(t.x)&&Number.isFinite(t.z)){
+          distTag=` · ${Math.round(Math.hypot(t.x-pl.x,t.z-pl.z))} m`;
+        }
+      }
+      return `🎯 ${m.title} (${badge}${distTag}): ${this.objective(id)}`;
+    };
     if(c.tracked&&c.active[c.tracked]&&MISSIONS[c.tracked]){
-      const m=MISSIONS[c.tracked];
-      return `🎯 ${m.title}: ${this.objective(c.tracked)}`;
+      return formatMission(c.tracked);
     }
     if(!c.trackPaused){
       const firstAct=Object.keys(c.active||{}).find(id=>MISSIONS[id]);
-      if(firstAct)return `🎯 ${MISSIONS[firstAct].title}: ${this.objective(firstAct)}`;
+      if(firstAct)return formatMission(firstAct);
     }
     const activeEm=(c.emergent||[]).find(e=>e.status==='active');
     if(activeEm)return `🚨 Contrato (${this.districtLabel(activeEm.district)}): ${activeEm.title} (+$${activeEm.pay})`;
@@ -594,7 +607,7 @@ function journalDlg(tab='activas'){const c=MD.ensure();
       +(actIds.length?actIds.map(id=>{const m=MISSIONS[id],st=c.active[id],pct=Math.min(100,Math.round(st.clues.length/(m.minClues||1)*100));const tracked=c.tracked===id;return `<div style="padding:7px 0;border-bottom:1px solid var(--bd);${tracked?'border-left:3px solid var(--ac);padding-left:8px':''}"><b>${tracked?'🎯 ':''}${esc(m.title)}</b> <span class="pill">${esc(typeTag(m))}</span> <span class="pill">📍 ${esc(MD.districtLabel(m.district))}</span><div class="mbar" style="margin:5px 0"><span style="width:${pct}%;background:${MD.ready(id)?'#34d399':'#38bdf8'}"></span></div><div><b>Pistas:</b> ${st.clues.length}/${m.minClues||1} · <b>${esc(m.giver)}</b></div><div style="color:var(--mut);font-size:11.5px;margin-top:3px"><b>Siguiente paso:</b> ${esc(MD.objective(id))}</div></div>`}).join(''):'<div style="color:var(--mut)">Sin misiones activas. Explora la isla o revisa la pestaña Disponibles / Emergentes.</div>')+`</div>`;
   }else if(tab==='disponibles'){
     sectionHtml=`<div class="card"><h4><span>🗺️ Disponibles en los 10 Distritos</span><span>${avail.length}</span></h4>`
-      +(avail.length?avail.map(id=>{const m=MISSIONS[id];return `<div style="padding:5px 0;border-bottom:1px solid var(--bd)"><b>${esc(m.title)}</b> <span class="pill">${esc(typeTag(m))}</span> <span class="pill">📍 ${esc(MD.districtLabel(m.district))}</span><div style="font-size:11.5px;color:var(--mut)">Contacto: <b>${esc(m.giver)}</b> — ${esc(m.summary.slice(0,110))}${m.summary.length>110?'…':''}</div></div>`}).join(''):'<span style="color:var(--mut)">Todas las misiones actuales ya fueron iniciadas o completadas.</span>')+`</div>`;
+      +(avail.length?avail.map(id=>{const m=MISSIONS[id],t=MD.mapTarget(m.giver),dStr=(t&&typeof pl!=='undefined'&&pl&&Number.isFinite(t.x)&&Number.isFinite(t.z))?` · ${Math.round(Math.hypot(t.x-pl.x,t.z-pl.z))} m`:'';return `<div style="padding:5px 0;border-bottom:1px solid var(--bd)"><b>${esc(m.title)}</b> <span class="pill">${esc(typeTag(m))}</span> <span class="pill">📍 ${esc(MD.districtLabel(m.district))}${dStr}</span><div style="font-size:11.5px;color:var(--mut)">Contacto: <b>${esc(m.giver)}</b> — ${esc(m.summary.slice(0,110))}${m.summary.length>110?'…':''}</div></div>`}).join(''):'<span style="color:var(--mut)">Todas las misiones actuales ya fueron iniciadas o completadas.</span>')+`</div>`;
   }else if(tab==='emergentes'){
     sectionHtml=`<div class="card"><h4><span>🚨 Contratos Emergentes (WORLD_NEXUS)</span><span>${emergent.length}</span></h4>`
       +(emergent.length?emergent.map(e=>`<div style="padding:6px 0;border-bottom:1px solid var(--bd)"><b>${e.status==='active'?'🎯 ':''}${esc(e.title)}</b> <span class="pill">+$${e.pay}</span><div style="font-size:11.5px;color:var(--mut)">${esc(e.desc)} · Energía: -${e.energy} · ${e.mins} min</div></div>`).join(''):'<div style="color:var(--mut)">Todos los distritos están estables ahora mismo. Cuando haya apagones, escasez o tensión, aparecerán contratos urgentes aquí.</div>')+`</div>`;
@@ -619,6 +632,7 @@ function journalDlg(tab='activas'){const c=MD.ensure();
         :[];
   const o={n:'📖 Diario de Campaña · CERO-TEL',phone:1,o:()=>[
     ...actionOps,
+    ...(typeof DOMINICAN_LIFE!=='undefined'?[[`🤪 Extraños y Locos (${Object.keys(DOMINICAN_LIFE.ensure().met||{}).length}/${DOMINICAN_LIFE.STRANGERS.length})`,()=>{DOMINICAN_LIFE.openStrangersDlg();return ''}]]:[]),
     ['👥 Personajes Clave (opiniones)',()=>{castDlg();return ''}],
     ['← Volver al Diario',()=>{menu('hoy');return ''}],
     ['← Pantalla de Inicio',()=>{menu('home');return ''}]

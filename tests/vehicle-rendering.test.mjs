@@ -24,8 +24,8 @@ for (const file of ['js/36-model-editor-data.js', 'js/36-vehicle-models.js', 'js
   vm.runInContext(fs.readFileSync(path.join(root, file), 'utf8'), scope);
 }
 
-test('los cinco vehículos dibujan caras válidas en cuatro orientaciones', () => {
-  for (const type of ['car', 'truck', 'bus', 'moto', 'bici']) {
+test('los vehículos dibujan caras válidas en cuatro orientaciones', () => {
+  for (const type of ['car', 'truck', 'platanera', 'bus', 'moto', 'bici']) {
     const model = scope.window.ISLA_MODEL_DATA.models[`vehicle:${type}`];
     assert.ok(model.parts.length >= 8, type);
     assert.ok(model.hoverHeight >= .4, type);

@@ -452,7 +452,12 @@ var ANIMALIA = (function () {
       stateTimer: 1.5 + Math.random() * 2.5,
       temperament: 'calm', // calm | territorial | feisty | skittish
       attackCd: 0,
-      poopCd: (sp.canFly ? 150 + Math.random() * 180 : 45 + Math.random() * 45),
+      poopCd: (sp.canFly ? 220 + Math.random() * 180 : 210 + Math.random() * 180),
+      socialCd: 6 + Math.random() * 12,
+      nestCd: sp.canFly ? 18 + Math.random() * 25 : 9999,
+      _stallTime: 0,
+      _lastMoveX: raw.x || 0,
+      _lastMoveZ: raw.z || 0,
       mode: 'seguir', // para mascota_jugador: seguir | en_casa | esperar
       homeFloor: null,
       inFloor: null, // null = exterior, o id de planta interior (cuarto_p2, casa_barrio, apto_ciudad)
@@ -524,6 +529,7 @@ var ANIMALIA = (function () {
         ],
         homeGear: { bed: false, bowl: false, bowlFood: 0, bowlWater: 0 },
         poops: [],
+        nests: [],
         chaosEvents: [],
         controlLog: [],
         stats: { adopted: 0, fedStrays: 0, healed: 0 },
@@ -544,6 +550,7 @@ var ANIMALIA = (function () {
       }
       if (!Array.isArray(S.animalia.shelter)) S.animalia.shelter = [];
       if (!Array.isArray(S.animalia.poops)) S.animalia.poops = [];
+      if (!Array.isArray(S.animalia.nests)) S.animalia.nests = [];
       if (!Array.isArray(S.animalia.chaosEvents)) S.animalia.chaosEvents = [];
       if (!Array.isArray(S.animalia.controlLog)) S.animalia.controlLog = [];
       if (!S.animalia.homeGear) S.animalia.homeGear = { bed: false, bowl: false, bowlFood: 0, bowlWater: 0 };
@@ -561,6 +568,242 @@ var ANIMALIA = (function () {
 
   function getAnimals() {
     return ensure().animals;
+  }
+
+  function _seedInitialNests(data) {
+    if (data.nests.length >= 6) return;
+    var candidates = [];
+    if (typeof PO !== 'undefined' && Array.isArray(PO)) {
+      for (var pi = 0; pi < PO.length; pi += 4) {
+        var pole = PO[pi];
+        if (pole && Number.isFinite(pole[0]) && Number.isFinite(pole[1])) {
+          candidates.push({ kind: 'pole', x: pole[0] + 0.12, z: pole[1] + 0.06, yOff: 5.95, label: 'palo de luz' });
+        }
+      }
+    }
+    if (typeof B !== 'undefined' && Array.isArray(B)) {
+      for (var bi = 0; bi < B.length; bi += 6) {
+        var bld = B[bi];
+        if (!bld || bld.bg || bld.openAir || !Number.isFinite(bld.x) || !Number.isFinite(bld.z)) continue;
+        var h = Math.max(2.6, Number(bld.h) || 3.4);
+        candidates.push({ kind: 'roof', x: bld.x + (bld.w || 4) * 0.22, z: bld.z - (bld.d || 4) * 0.18, yOff: h + 0.24, label: bld.n || 'techo' });
+      }
+    }
+    for (var ci = 0; ci < candidates.length && data.nests.length < 8; ci++) {
+      var c = candidates[ci];
+      var dup = data.nests.some(function (n) { return _dist(n.x, n.z, c.x, c.z) < 9; });
+      if (dup) continue;
+      data.nests.push({
+        id: 'nest_' + (data.nests.length + 1),
+        kind: c.kind,
+        x: +c.x.toFixed(2),
+        z: +c.z.toFixed(2),
+        yOff: +c.yOff.toFixed(2),
+        label: c.label,
+        eggs: (ci % 3) + 1,
+        builder: ''
+      });
+    }
+  }
+
+  function getNests() {
+    var data = ensure();
+    if (!data.nests.length) _seedInitialNests(data);
+    return data.nests;
+  }
+
+  function _pickNestSite(a) {
+    var data = ensure();
+    if (!data.nests.length) _seedInitialNests(data);
+    // Preferir nido propio o cercano
+    var own = a.nestId ? data.nests.find(function (n) { return n.id === a.nestId; }) : null;
+    if (own) return own;
+    var nearby = data.nests.find(function (n) { return _dist(n.x, n.z, a.x, a.z) < 34; });
+    if (nearby && (data.nests.length >= 16 || Math.random() < 0.6)) {
+      a.nestId = nearby.id;
+      return nearby;
+    }
+    // Construir un nido nuevo en un palo de luz o techo cercano
+    var best = null, bestD = 38;
+    if (typeof PO !== 'undefined' && Array.isArray(PO)) {
+      for (var i = 0; i < PO.length; i++) {
+        var p = PO[i];
+        if (!p || !Number.isFinite(p[0]) || !Number.isFinite(p[1])) continue;
+        var d = _dist(a.x, a.z, p[0], p[1]);
+        if (d < bestD && !data.nests.some(function (n) { return _dist(n.x, n.z, p[0], p[1]) < 6; })) {
+          bestD = d;
+          best = { kind: 'pole', x: p[0] + 0.12, z: p[1] + 0.06, yOff: 5.95, label: 'palo de luz' };
+        }
+      }
+    }
+    if (!best && typeof B !== 'undefined' && Array.isArray(B)) {
+      for (var j = 0; j < B.length; j++) {
+        var b = B[j];
+        if (!b || b.bg || b.openAir || !Number.isFinite(b.x) || !Number.isFinite(b.z)) continue;
+        var db = _dist(a.x, a.z, b.x, b.z);
+        if (db < bestD && !data.nests.some(function (n) { return _dist(n.x, n.z, b.x, b.z) < 7; })) {
+          bestD = db;
+          best = { kind: 'roof', x: b.x + (b.w || 4) * 0.2, z: b.z - (b.d || 4) * 0.18, yOff: Math.max(2.6, Number(b.h) || 3.4) + 0.24, label: b.n || 'techo' };
+        }
+      }
+    }
+    if (best && data.nests.length < 18) {
+      var created = {
+        id: 'nest_' + (data.nests.length + 1) + '_' + Math.floor(Math.random() * 999),
+        kind: best.kind,
+        x: +best.x.toFixed(2),
+        z: +best.z.toFixed(2),
+        yOff: +best.yOff.toFixed(2),
+        label: best.label,
+        eggs: 1 + Math.floor(Math.random() * 3),
+        builder: a.name || 'Ave'
+      };
+      data.nests.push(created);
+      a.nestId = created.id;
+      return created;
+    }
+    return nearby || data.nests[0] || null;
+  }
+
+  function _findInterestingPlace(a, sp, isHot, raining) {
+    if (a.inFloor) return null;
+    // 1. Si tiene hambre, buscar puesto de comida callejera o colmado/mercado cercano
+    if ((a.hunger || 60) < 68 && (a.species === 'perro' || a.species === 'gato' || a.species === 'ave')) {
+      if (typeof NPC_STREET_FOOD_STALLS !== 'undefined' && Array.isArray(NPC_STREET_FOOD_STALLS)) {
+        var bestStall = null, bestSd = 26;
+        for (var si = 0; si < NPC_STREET_FOOD_STALLS.length; si++) {
+          var st = NPC_STREET_FOOD_STALLS[si];
+          if (!st) continue;
+          var sd = _dist(a.x, a.z, st.x, st.z);
+          if (sd < bestSd) { bestSd = sd; bestStall = st; }
+        }
+        if (bestStall) {
+          return { x: bestStall.x + (Math.random() - 0.5) * 2.4, z: bestStall.z + 2.1, act: 'forage', line: a.species === 'perro' ? 'Olfateando fritura... 🐾' : a.species === 'gato' ? 'Miau... huele a pescado 🐟' : 'Picoteando migajas 🐦' };
+        }
+      }
+      if (typeof B !== 'undefined' && Array.isArray(B)) {
+        var bestShop = null, bestBd = 24;
+        for (var bi = 0; bi < B.length; bi++) {
+          var b = B[bi];
+          if (!b || !b.int || !/colmado|panad|comedor|mercad|fritura|caf/i.test(b.n || '')) continue;
+          var bd = _dist(a.x, a.z, b.x, b.z);
+          if (bd < bestBd) { bestBd = bd; bestShop = b; }
+        }
+        if (bestShop) {
+          return { x: bestShop.x + (Math.random() - 0.5) * 2, z: bestShop.z + (bestShop.d || 4) / 2 + 1.4, act: 'forage', line: 'Buscando comida cerca del local...' };
+        }
+      }
+    }
+    // 2. Si hace calor o llueve, buscar sombra en parques o junto a palmeras
+    if ((isHot || raining) && a.species !== 'cangrejo') {
+      if (typeof PALM !== 'undefined' && Array.isArray(PALM)) {
+        var bestPalm = null, bestPd = 22;
+        for (var pi = 0; pi < PALM.length; pi++) {
+          var pm = PALM[pi];
+          var pd = _dist(a.x, a.z, pm[0], pm[1]);
+          if (pd < bestPd) { bestPd = pd; bestPalm = pm; }
+        }
+        if (bestPalm) {
+          return { x: bestPalm[0] + (Math.random() - 0.5) * 1.4, z: bestPalm[1] + (Math.random() - 0.5) * 1.4, act: 'shelter', line: isHot ? 'Buscando sombra fresca...' : 'Refugiándose de la lluvia...' };
+        }
+      }
+    }
+    // 3. Explorar parques protegidos cercanos
+    if (typeof WSD !== 'undefined' && Array.isArray(WSD.PROTECTED)) {
+      for (var wi = 0; wi < WSD.PROTECTED.length; wi++) {
+        var zone = WSD.PROTECTED[wi];
+        if (!zone || zone.cat !== 'recreativa') continue;
+        var zx = (zone.x0 + zone.x1) / 2, zz = (zone.z0 + zone.z1) / 2;
+        if (_dist(a.x, a.z, zx, zz) < 28) {
+          return { x: zx + (Math.random() - 0.5) * 3.5, z: zz + (Math.random() - 0.5) * 3.5, act: 'roam', line: '' };
+        }
+      }
+    }
+    return null;
+  }
+
+  function _tryAnimalSocial(a, animals, sp, now) {
+    if ((a.socialCd || 0) > 0 || a.inFloor) return false;
+    for (var j = 0; j < animals.length; j++) {
+      var other = animals[j];
+      if (!other || other === a || other.inFloor) continue;
+      var d = _dist(a.x, a.z, other.x, other.z);
+      if (d > 5.5) continue;
+      if (a.species === other.species && (a.species === 'perro' || a.species === 'gato')) {
+        a.state = 'play';
+        a.stateTimer = 3.6;
+        a.tx = other.x + (Math.random() - 0.5) * 1.4;
+        a.tz = other.z + (Math.random() - 0.5) * 1.4;
+        a.socialCd = 18 + Math.random() * 14;
+        other.socialCd = 18 + Math.random() * 14;
+        a.happiness = _clamp((a.happiness || 50) + 6, 0, 100);
+        other.happiness = _clamp((other.happiness || 50) + 6, 0, 100);
+        _say(a, a.species === 'perro' ? '¡Guau, guau! 🐾' : '¡Mrrrau! 🐱', 2.4);
+        if (Math.random() < 0.7) _say(other, other.species === 'perro' ? '¡Arf! 🐕' : '¡Miau! 🐈', 2.2);
+        return true;
+      }
+      if (a.species === 'perro' && other.species === 'gato' && d < 4.2) {
+        a.state = 'play';
+        a.stateTimer = 2.6;
+        a.tx = other.x;
+        a.tz = other.z;
+        other.state = 'flee';
+        other.stateTimer = 2.4;
+        other.tx = other.x + (other.x >= a.x ? 5 : -5);
+        other.tz = other.z + (other.z >= a.z ? 4 : -4);
+        a.socialCd = 24;
+        other.socialCd = 24;
+        _say(a, '¡Guau! 🐕', 1.8);
+        _say(other, '¡Fssss! 😾', 1.8);
+        return true;
+      }
+      if (a.species === 'gallo' && other.species === 'gallo') {
+        a.state = 'rest';
+        a.stateTimer = 2.4;
+        a.socialCd = 26;
+        other.socialCd = 26;
+        _say(a, '¡KOKOROKÓ! 🐓', 2.4);
+        _say(other, '¡KI-KIRI-KÍ! 🐓', 2.4);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function _tryAnimalNpcInteraction(a, sp, now) {
+    if ((a.socialCd || 0) > 0 || a.inFloor || sp.canFly || a.species === 'cangrejo' || a.species === 'iguana') return false;
+    var lists = [];
+    if (typeof NP !== 'undefined' && Array.isArray(NP)) lists.push(NP);
+    if (typeof AM !== 'undefined' && Array.isArray(AM)) lists.push(AM);
+    for (var li = 0; li < lists.length; li++) {
+      var list = lists[li];
+      for (var ni = 0; ni < list.length; ni++) {
+        var npc = list[ni];
+        if (!npc || npc.vis === 0 || npc.gone || npc.t === 'dog') continue;
+        var nx = npc.px !== undefined ? npc.px : npc.x;
+        var nz = npc.pz !== undefined ? npc.pz : npc.z;
+        if (!Number.isFinite(nx) || !Number.isFinite(nz)) continue;
+        var d = _dist(a.x, a.z, nx, nz);
+        if (d > 4.8 || d < 0.7) continue;
+        a.state = 'interact_npc';
+        a.stateTimer = 3.2;
+        a.tx = nx + (a.x >= nx ? 0.9 : -0.9);
+        a.tz = nz + 0.6;
+        a.socialCd = 22 + Math.random() * 16;
+        a.happiness = _clamp((a.happiness || 50) + 8, 0, 100);
+        a.hunger = _clamp((a.hunger || 50) + 12, 0, 100);
+        _say(a, a.species === 'perro' ? '¡Guau! *mueve la cola* 🐾' : a.species === 'gato' ? '¡Miau! *se frota* 🐱' : _pick(sp.sounds), 2.4);
+        var npcLine = a.species === 'perro'
+          ? _pick(['¡Qué buen perrito! Toma un chin.', '¡Ven acá, campeoncito! 🐕', '¡Mira qué chulo este perro!'])
+          : a.species === 'gato'
+            ? _pick(['¡Pspsps, ven michi! 🐱', 'Qué gatito tan manso.', 'Toma un bocadito, gatito.'])
+            : '¡Ey, animalito, anda con cuidado!';
+        if (typeof shout === 'function') shout(npc, npcLine, 2.6);
+        else { npc.sh = npcLine; npc.sht = now + 2.6; }
+        return true;
+      }
+    }
+    return false;
   }
 
   function getPlayerPets() {
@@ -1384,7 +1627,7 @@ var ANIMALIA = (function () {
     };
     data.poops.push(poop);
     if (data.poops.length > 18) data.poops.shift();
-    a.poopCd = 38 + Math.random() * 32;
+    a.poopCd = 210 + Math.random() * 180;
     _say(a, '*hace sus necesidades* 💩', 2.4);
     if (poop.bId) {
       _adjustBuildingCleanliness(poop.bId, -14);
@@ -1444,9 +1687,9 @@ var ANIMALIA = (function () {
           if (S.wardrobe) S.wardrobe.dirty = Math.min(100, (S.wardrobe.dirty || 0) + 20);
         }
         if (typeof anm === 'function') anm(pl, 'dodge', 0.9);
-        if (typeof shout === 'function') shout(pl, '¡Wácatelas! ¡Pisé una caca en la calle!', 3.2);
-        if (typeof toast === 'function') toast('💩 ¡Pisaste caca en la calle! (-12 higiene · ropa/zapatos sucios).');
-        _nearbyNpcComment(pl.x, pl.z, ['¡Jajaja, pisaste regalo de perro!', '¡Fuchi, limpia ese zapato, mano!', '¡La calle está minada hoy! 😂'], null);
+        if (typeof shout === 'function') shout(pl, _pick(['¡Coñaso! ¡Pisé una mielda de caca en la calle!', '¡Diablo, qué bajo el diablo! ¡Pisé caca en la calle!', '¡Wácatelas, coñaso! ¡Pisé caca!']), 3.4);
+        if (typeof toast === 'function') toast('💩 ¡Coñaso, pisaste caca en la calle! (-12 higiene · ropa/zapatos sucios).');
+        _nearbyNpcComment(pl.x, pl.z, ['¡Jajaja, pisaste una mielda, compadre! 😂', '¡Diablo, y qué bajo el diablo es ese! Limpia ese tenis.', '¡Coñaso, mira por dónde caminas, pana!'], null);
         p0.createdAt = Math.min(p0.createdAt, now - 165);
       }
       // NPCs pisan la caca
@@ -1459,11 +1702,11 @@ var ANIMALIA = (function () {
         var nz = n.pz !== undefined ? n.pz : n.z;
         if (_dist(nx, nz, p0.x, p0.z) < 0.72) {
           p0.steppedNpcs.push(nKey);
-          var nLine = _pick(['¡Wácatelas! ¡Pisé una caca!', '¡Coño, mis zapatos nuevos llenos de caca!', '¡Recojan la caca de sus perros, por favor!']);
+          var nLine = _pick(['¡Coñaso! ¡Pisé una mielda!', '¡Diablo, mis tenis nuevos llenos de mielda!', '¡Y qué bajo el diablo es ese! ¡Recojan la caca de sus perros!', '¡Wácatelas, coñaso!']);
           if (typeof shout === 'function') shout(n, nLine, 3.4);
           else { n.sh = nLine; n.sht = now + 3.4; }
           if (typeof anm === 'function') anm(n, 'hit', 0.8);
-          _nearbyNpcComment(nx, nz, ['¡Jajaja, mira dónde pisas, compadre!', '¡Qué mal olor, limpia ese zapato!', '¡Por andar mirando el celular! 😂'], n);
+          _nearbyNpcComment(nx, nz, ['¡Jajaja, pisaste una mielda, compadre!', '¡Diablo, qué bajo el diablo es ese! Limpia ese zapato.', '¡Por andar mirando el celular, coñaso! 😂'], n);
           p0.createdAt = Math.min(p0.createdAt, now - 165);
           break;
         }
@@ -1580,13 +1823,31 @@ var ANIMALIA = (function () {
         a._blocked=true;a.mv=0;return true;
       }
     } else {
-      nx = _clamp(nx, -36, 98);
-      nz = _clamp(nz, -104, 34);
+      nx = _clamp(nx, -132, 100);
+      nz = _clamp(nz, -190, 118);
     }
-    if(Math.hypot(nx-a.x,nz-a.z)<.0001){a._blocked=true;a.mv=0;return true;}
+    var moved = Math.hypot(nx - a.x, nz - a.z);
+    if (moved < 0.0005) {
+      a._blocked = true;
+      a.mv = 0;
+      return true;
+    }
     a.x = nx;
     a.z = nz;
     a.mv = 1;
+    // Detector anti-atasco: si el animal se queda patinando en una esquina, cambiar de rumbo limpio
+    a._stallTime = (a._stallTime || 0) + dt;
+    if (a._stallTime >= 1.35) {
+      var netDist = _dist(a.x, a.z, a._lastMoveX || a.x, a._lastMoveZ || a.z);
+      a._lastMoveX = a.x;
+      a._lastMoveZ = a.z;
+      a._stallTime = 0;
+      if (netDist < 0.18) {
+        a._blocked = true;
+        a.mv = 0;
+        return true;
+      }
+    }
     return false;
   }
 
@@ -1633,6 +1894,8 @@ var ANIMALIA = (function () {
       a.stateTimer = Math.max(0, (a.stateTimer || 0) - dt);
       a.attackCd = Math.max(0, (a.attackCd || 0) - dt);
       a.poopCd = Math.max(0, (a.poopCd || 0) - dt);
+      a.socialCd = Math.max(0, (a.socialCd || 0) - dt);
+      a.nestCd = Math.max(0, (a.nestCd || 0) - dt);
 
       // Desgaste suave en tiempo real
       if (doNeeds && (a.status === 'mascota_jugador' || a.status === 'callejero')) {
@@ -1750,23 +2013,58 @@ var ANIMALIA = (function () {
               a.tx = _clamp(a.x + (fdx / flen) * 7.5, -34, 96);
               a.tz = _clamp(a.z + (fdz / flen) * 7.5, -102, 32);
               if (sp.canFly) a.yOff = Math.max(a.yOff || 0, 2.2);
+            } else if (sp.canFly && !raining && (a.nestCd || 0) <= 0 && Math.random() < 0.45) {
+              // Las aves buscan un palo de luz o techo para hacer/cuidar su nido
+              var nestSite = _pickNestSite(a);
+              if (nestSite) {
+                a.state = 'nest';
+                a.stateTimer = 8.5 + Math.random() * 6.5;
+                a.nestCd = 28 + Math.random() * 25;
+                a.tx = nestSite.x;
+                a.tz = nestSite.z;
+                a.nestTargetY = nestSite.yOff;
+                _say(a, '🪺 Volando al nido (' + nestSite.label + ')', 2.4);
+              } else {
+                a.state = 'fly';
+                a.stateTimer = 5.5 + Math.random() * 6.0;
+                _pickNextTarget(a, sp);
+              }
             } else if (sp.canFly && !raining && Math.random() < 0.72) {
               // Las aves despegan y vuelan libremente por el cielo, calles y plazas
               a.state = 'fly';
               a.stateTimer = 5.5 + Math.random() * 6.0;
               _pickNextTarget(a, sp);
             } else if (raining && !a.inFloor && a.species !== 'cangrejo') {
+              var shelterSpot = _findInterestingPlace(a, sp, false, true);
               a.state = 'shelter';
-              a.stateTimer = 4.5;
-              a.tx = a.homeX;
-              a.tz = a.homeZ;
+              a.stateTimer = 5.0;
+              a.tx = shelterSpot ? shelterSpot.x : a.homeX;
+              a.tz = shelterSpot ? shelterSpot.z : a.homeZ;
             } else if (isNight && a.species !== 'gato' && Math.random() < 0.5) {
               a.state = 'sleep';
               a.stateTimer = 6 + Math.random() * 5;
+            } else if (_tryAnimalSocial(a, animals, sp, now)) {
+              // Interacción animal-animal activada
+            } else if (_tryAnimalNpcInteraction(a, sp, now)) {
+              // Interacción animal-NPC activada
             } else if (a.status === 'callejero' && a.temperament !== 'territorial' && hasPl && distPl < 7.5 && (a.trust >= 28 || a.hunger < 45)) {
               a.state = 'approach_player';
               a.stateTimer = 3.5;
               if (a.hunger < 45 && Math.random() < 0.35) _say(a, _pick(sp.hungrySounds), 2.6);
+            } else if (Math.random() < 0.42) {
+              var hotNow = typeof S !== 'undefined' && S && S.env && S.env.temp >= 32;
+              var interest = _findInterestingPlace(a, sp, hotNow, raining);
+              if (interest) {
+                a.state = interest.act;
+                a.stateTimer = 5.5 + Math.random() * 4.5;
+                a.tx = interest.x;
+                a.tz = interest.z;
+                if (interest.line && Math.random() < 0.45) _say(a, interest.line, 2.4);
+              } else {
+                a.state = 'roam';
+                a.stateTimer = 4.5 + Math.random() * 4.5;
+                _pickNextTarget(a, sp);
+              }
             } else if (Math.random() < 0.16) {
               // Breve pausa natural (olfatear, picotear, lamerse) — nunca quedarse estático mucho tiempo
               a.state = 'rest';
@@ -1804,18 +2102,32 @@ var ANIMALIA = (function () {
           a.mv = 0;
           a.fx = pl.x >= a.x ? 1 : -1;
         }
+      } else if (a.state === 'nest' && sp.canFly) {
+        var arrivedNest = _moveToward(a, a.tx !== undefined ? a.tx : a.homeX, a.tz !== undefined ? a.tz : a.homeZ, sp.runSpeed * 0.78, dt);
+        if (arrivedNest) {
+          a.mv = 0;
+          if (Math.random() < dt * 0.18) _say(a, '🪺 Cuidando el nido...', 2.2);
+        }
       } else if (a.state === 'fly' && sp.canFly) {
         var arrivedFly = _moveToward(a, a.tx !== undefined ? a.tx : a.homeX, a.tz !== undefined ? a.tz : a.homeZ, sp.runSpeed * 0.82, dt);
         if (arrivedFly) _pickNextTarget(a, sp);
       } else if (a.state === 'flee') {
         var arrivedFlee = _moveToward(a, a.tx || a.homeX, a.tz || a.homeZ, sp.runSpeed, dt);
         if (arrivedFlee) a.stateTimer = 0;
+      } else if (a.state === 'play' || a.state === 'interact_npc') {
+        var arrivedSoc = _moveToward(a, a.tx !== undefined ? a.tx : a.homeX, a.tz !== undefined ? a.tz : a.homeZ, a.state === 'play' ? sp.runSpeed * 0.72 : sp.baseSpeed, dt);
+        if (arrivedSoc && a._blocked) {
+          a.state = 'roam';
+          a.stateTimer = 1.5;
+          _pickNextTarget(a, sp);
+        }
       } else if (a.state === 'roam' || a.state === 'forage' || a.state === 'shelter') {
         var arrived = _moveToward(a, a.tx !== undefined ? a.tx : a.homeX, a.tz !== undefined ? a.tz : a.homeZ, sp.baseSpeed, dt);
         if (arrived) {
           if (a._blocked) {
             _pickNextTarget(a, sp);
           } else {
+            if (a.state === 'forage') a.hunger = _clamp((a.hunger || 50) + 12, 0, 100);
             a.stateTimer = Math.min(a.stateTimer, 0.7);
           }
         }
@@ -1823,9 +2135,13 @@ var ANIMALIA = (function () {
         a.mv = 0;
       }
 
-      // Altura de vuelo suave para aves
+      // Altura de vuelo suave para aves (incluye posarse en nidos en postes y techos)
       if (sp.canFly) {
-        if (a.state === 'fly' || a.state === 'flee') {
+        if (a.state === 'nest') {
+          var nestY = Number.isFinite(a.nestTargetY) ? a.nestTargetY : 4.2;
+          var dyNest = nestY - (a.yOff || 0);
+          a.yOff = (a.yOff || 0) + Math.sign(dyNest) * Math.min(Math.abs(dyNest), dt * 2.8);
+        } else if (a.state === 'fly' || a.state === 'flee') {
           var targetAlt = a.breedId === 'guaraguao' ? 3.2 : 2.3;
           a.yOff = Math.min(targetAlt, (a.yOff || 0) + dt * 2.2);
         } else if ((a.yOff || 0) > 0) {
@@ -2518,6 +2834,7 @@ var ANIMALIA = (function () {
     homePestBonus: homePestBonus,
     onLoudNoise: onLoudNoise,
     getPoops: getPoops,
+    getNests: getNests,
     spawnStreetPoop: spawnStreetPoop,
     cleanPoop: cleanPoop,
     sweepStreetPoopsNear: sweepStreetPoopsNear,

@@ -201,6 +201,15 @@ var WORLD_EXP={
         DINFO[d.id]={n:d.name,sub:d.subtitle||d.regionId};
       }
     }
+    // 3b. Registrar lotes y construcciones existentes en los distritos de expansión (ej. LOT_09..LOT_15)
+    if(typeof B!=='undefined'&&typeof WSD.registerEntity==='function'){
+      for(const b of B){
+        if(!b||b.bg||b.wsdId||(b.openAir&&b.int&&/^puesto_/.test(b.int.id||'')))continue;
+        const dist=WSD.districtForPoint(b.x,b.z);
+        if(!dist||dist==='exterior'||!WSD.DISTRICTS[dist])continue;
+        WSD.registerEntity(b,{district:dist});
+      }
+    }
     // 4. Reconstruir edificios personalizados en las nuevas regiones si existen
     if(WSD.restoreCustomBuildings)WSD.restoreCustomBuildings();
   },

@@ -22,7 +22,7 @@
   }
   let requestedAppearancePending = !!requestedAppearance;
   let catalog = {
-    vehicle: ['car', 'truck', 'bus', 'moto', 'bici'],
+    vehicle: ['car', 'truck', 'platanera', 'bus', 'moto', 'bici'],
     building: ['barrio', 'ciudad', 'puerto', 'playa'],
     furniture: ['bench', 'bed', 'counter', 'fridge', 'table'],
     prop: Array.from({ length: 15 }, (_, index) => String(index)),
@@ -381,11 +381,16 @@
         character: Array.from(new Set(AM.concat(NP,PD).map(n => String(n.k)).filter(Boolean)))
       })`);
       for (const [familyName, types] of Object.entries(found)) {
-        if (Array.isArray(types) && types.length) catalog[familyName] = types;
+        if (Array.isArray(types) && types.length) {
+          catalog[familyName] = familyName === 'vehicle'
+            ? Array.from(new Set(types.concat(['platanera'])))
+            : types;
+        }
       }
       const sampleData = win.eval(`(() => {
         const out = {};
         for (const v of TR.concat(VH)) if (!out['vehicle:' + v.t]) out['vehicle:' + v.t] = {width:v.wd,length:v.len||(v.t==='moto'?1.9:v.t==='bici'?1.8:v.t==='truck'?6:v.t==='bus'?7:3.8),height:v.t==='bus'?2.9:v.t==='truck'?2.8:v.t==='moto'?1.25:v.t==='bici'?1.6:1.45,color:v.c};
+        if (!out['vehicle:platanera']) out['vehicle:platanera'] = {width:1.9,length:4.5,height:2.86,color:'#16a34a'};
         for (const b of B) if (!out['building:' + b.sty]) out['building:' + b.sty] = {width:b.w,height:b.h,length:b.d,color:b.col};
         for (const o of ST) if (!out['furniture:' + o.k]) out['furniture:' + o.k] = {width:o.w,height:o.h,length:o.d,color:o.c};
         const propSizes = [[.9,.7,.8],[.84,.8,.84],[.8,.7,.8],[.6,.9,.3],[.6,.95,.3],[1.4,.8,.2],[4.4,1.05,.45],[2.6,2.1,.2],[1.7,.82,.45],[1.7,1.1,.3],[.92,1.22,.3],[2.2,1.9,.2],[1.3,3.6,.18],[.83,.95,.55],[1,1.3,1]];

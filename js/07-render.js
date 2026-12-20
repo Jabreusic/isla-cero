@@ -1,7 +1,7 @@
 // ISLA CERO — 07: Suelo Mode 7, Cartoon 3D, conducción, física, accidentes, vida NPC, policía y clima
 // ---------- Render: suelo Mode 7 (4 distritos + ciudad perimetral + costa este) ----------
 const cv=$('cv');let ctx=cv.getContext('2d',{alpha:false}),SW=320,SH=560,hy=150,F=288,CH=8,D=9,gc=document.createElement('canvas'),gx=gc.getContext('2d',{alpha:false,willReadFrequently:true}),img,u32;const legacyMainContext=ctx;var _groundDirty=true;
-function getGfxCfg(){const base={quality:'media',display:'auto',fpsCap:0,lowFx:false,crowd:'normal',autoFullscreen:true,characterRenderer:'canvas'};try{const r=localStorage.getItem('islacero_gfx');if(r)return Object.assign(base,JSON.parse(r))}catch(e){}return base}
+function getGfxCfg(){const base={quality:'media',display:'auto',fpsCap:0,lowFx:false,crowd:'normal',autoFullscreen:true,characterRenderer:'canvas',visualFilter:'auto'};try{const r=localStorage.getItem('islacero_gfx');if(r)return Object.assign(base,JSON.parse(r))}catch(e){}return base}
 var _userExitedFullscreen=false,_wasFullscreenActive=false;
 function isFullscreenActive(){return !!(typeof document!=='undefined'&&(document.fullscreenElement||document.webkitFullscreenElement))}
 function isTouchMobileDevice(cfgOverride){
@@ -703,8 +703,25 @@ function refuelC(){const c=p(18);if(S.fuel2>=100)return 'El tanque está lleno.'
 function nextLight(){const ax=Math.abs(Math.sin(ang))>=Math.abs(Math.cos(ang))?'x':'z',dir=(ax==='x'?Math.sign(Math.sin(ang)):Math.sign(Math.cos(ang)))||1;
   for(const[ix,iz]of ICS){const onLn=ax==='z'?Math.abs(pl.x-ix)<4.5:Math.abs(pl.z-iz)<4.5;if(!onLn)continue;const al=((ax==='z'?iz-pl.z:ix-pl.x))*dir;if(al>-1.8&&al<16)return{ix,iz,ax,dir,al,ph:tlPhase(ix,iz,ax)}}return null}
 function playerMustYieldAtCrossing(){
-  const people=(typeof HMN!=='undefined'?HMN:[]).concat(typeof PD!=='undefined'?PD:[]);
-  return ICS.some(([ix,iz])=>Math.hypot(pl.x-ix,pl.z-iz)<10&&people.some(q=>q&&q!==pl&&!q.gone&&Math.abs(q.x-ix)<2&&Math.abs(q.z-iz)<2));
+  const px=pl.x,pz=pl.z;
+  for(let i=0;i<ICS.length;i++){
+    const ix=ICS[i][0],iz=ICS[i][1];
+    const dx=px-ix,dz=pz-iz;
+    if(dx*dx+dz*dz>=100)continue;
+    if(typeof HMN!=='undefined'){
+      for(let j=0;j<HMN.length;j++){
+        const q=HMN[j];
+        if(q&&q!==pl&&!q.gone&&Math.abs(q.x-ix)<2&&Math.abs(q.z-iz)<2)return true;
+      }
+    }
+    if(typeof PD!=='undefined'){
+      for(let j=0;j<PD.length;j++){
+        const q=PD[j];
+        if(q&&q!==pl&&!q.gone&&Math.abs(q.x-ix)<2&&Math.abs(q.z-iz)<2)return true;
+      }
+    }
+  }
+  return false;
 }
 function wrapAng(a){while(a>Math.PI)a-=Math.PI*2;while(a<-Math.PI)a+=Math.PI*2;return a}
 const DRIVE_TRAIL=[];
@@ -827,7 +844,7 @@ if(mode==='arcade'){
     const accelRate=targetVel>vel?acceleration:(brakeHeld?13:7);
     vel+=clamp(targetVel-vel,-accelRate*dt,accelRate*dt);
     if(t!=='bici'){
-      const gList=GR[t].filter(x=>typeof x==='number');
+      const gList=(GR._num||(GR._num={}))[t]||(GR._num[t]=GR[t].filter(x=>typeof x==='number'));
       v.g=gList[clamp(Math.floor((Math.abs(vel)/Math.max(1,maxSpd))*gList.length),0,gList.length-1)]||1;
     }
   }else{
@@ -849,7 +866,7 @@ if(mode==='arcade'){
     if((th||br)&&!v.on&&S[fk]>0&&stV.eng>5&&stV.tir>5){v.on=true;v.g=th?1:'R';if(typeof AUDIO!=='undefined')AUDIO.play('veh_start')}
     if(v.on){
       if(th&&vel>=-.25){
-        const gList=GR[t].filter(x=>typeof x==='number');
+        const gList=(GR._num||(GR._num={}))[t]||(GR._num[t]=GR[t].filter(x=>typeof x==='number'));
         v.g=gList[clamp(Math.floor((Math.abs(vel)/Math.max(1,maxSpd))*gList.length),0,gList.length-1)]||1;
       }else if(br&&vel<=0.22){v.g='R'}
     }
@@ -1049,11 +1066,11 @@ afterGame(4.2,()=>{const q=pp(o);if(Math.hypot(q[0]-pl.x,q[1]-pl.z)<6&&Math.rand
 function crashes(){const v=riding;if(!v)return;const t=v.t,L=t==='car'?3.8:1.9,W=t==='car'?1.7:.6,ax=Math.abs(Math.sin(ang))>=Math.abs(Math.cos(ang))?'x':'z',hx=(ax==='x'?L:W)/2,hz=(ax==='x'?W:L)/2,sp=Math.abs(vel);
 for(const q of TR){const zx=q.ax==='z',qx=(zx?q.wd:q.len)/2,qz=(zx?q.len:q.wd)/2,dx=Math.abs(q.x-pl.x),dz=Math.abs(q.z-pl.z);
 if(dx<hx+qx&&dz<hz+qz){const px=hx+qx-dx,pz=hz+qz-dz,pen=Math.min(px,pz),imp=sp+q.v*.5,sev=imp*Math.min(1,pen/.6);if(px<pz)pl.x+=(pl.x>=q.x?1:-1)*px*.6;else pl.z+=(pl.z>=q.z?1:-1)*pz*.6;if(sev>1.5&&!(q.cd>tm)){crash2(q,imp,sev);return}vel*=.85}
-else if(sp>5&&!(q.warn>tm)&&dx<hx+qx+2.5&&dz<hz+qz+2.5){q.warn=tm+3;shout(q,'¡PIIII! ¡Cuidado!',1.5)}}
+else if(sp>5&&!(q.warn>tm)&&dx<hx+qx+2.5&&dz<hz+qz+2.5){q.warn=tm+3;shout(q,['¡PIIII! ¡Él no es loco pa\' meterse ahí!','¡Dale, métete si tú eres loco!','¡PIIII! ¡Coñaso, aprende a manejar!','¡Klk, tú sacaste esa licencia en una funda?!'][Math.random()*4|0],2.2)}}
 if(sp>3.5){const sg=vel>0?1:-1,h1=Math.sin(ang)*sg,h2=Math.cos(ang)*sg;
-for(const o of NP.concat(AM)){if(!o.vis||o.t==='dog'||(o.at>tm&&['down','fall','dazed'].includes(o.aa)))continue;const q=pp(o),rx=q[0]-pl.x,rz=q[1]-pl.z;
+for(const list of [NP,AM]){for(let i=0;i<list.length;i++){const o=list[i];if(!o.vis||o.t==='dog'||(o.at>tm&&(o.aa==='down'||o.aa==='fall'||o.aa==='dazed')))continue;const ox=o.px!==undefined?o.px:o.x,oz=o.pz!==undefined?o.pz:o.z,rx=ox-pl.x,rz=oz-pl.z;
 if(Math.abs(rx)<hx+.45&&Math.abs(rz)<hz+.45){knock(o,sp);return}
-const ah=rx*h1+rz*h2,cr=rx*h2-rz*h1;if(ah>0&&ah<6&&Math.abs(cr)<1.4&&!(o.dg>tm)){o.dg=tm+2;anm(o,'dodge',.9);shout(o,'¡CUIDADO!',1.5);const s2=cr>=0?1:-1;movo(o,h2*s2*1.6,-h1*s2*1.6)}}}}
+const ah=rx*h1+rz*h2,cr=rx*h2-rz*h1;if(ah>0&&ah<6&&Math.abs(cr)<1.4&&!(o.dg>tm)){o.dg=tm+2;anm(o,'dodge',.9);shout(o,['¡Él no es loco pa\' chocarme!','¡Tírame el carro arriba si tú eres loco!','¡Coñaso, frena que voy pasando!','¡Diablo, loco, me vas a matar!'][Math.random()*4|0],2.2);const s2=cr>=0?1:-1;movo(o,h2*s2*1.6,-h1*s2*1.6)}}}}}
 // ---------- Vida propia de los NPC: necesidades, deudas, accidentes entre ellos ----------
 let HMN=[],lastD=0;
 function humans(){return NP.concat(AM).filter(o=>o.L)}

@@ -204,8 +204,28 @@ function showStorefront(title,description,optsOrProvider,section='compras',notic
     const first=selected.options[0].opt[0],it=selected.productId&&typeof ITEMS!=='undefined'&&ITEMS[selected.productId];
     const name=it?it.n:String(first).replace(/\$\s*[\d.,]+/,'').replace(/\s*\([^)]*\)/g,'').trim();
     const actions=storeConsumableActions(selected,source);
+    const carryAct=section==='compras'&&it?actions.find(a=>a.label==='Comprar y guardar'&&a.price):null;
+    if(carryAct&&typeof invCap==='function'&&S.inv.length+3<=invCap()){
+      const unitPrice=Number(String(carryAct.price).replace(/[^\d,.-]/g,'').replace(',','.'));
+      if(Number.isFinite(unitPrice)&&unitPrice>0){
+        actions.push({
+          label:'Comprar ×3 y guardar',
+          price:`$${Math.round(unitPrice*3*100)/100}`,
+          run:()=>{
+            let bought=0,lastMsg='';
+            for(let k=0;k<3;k++){
+              const beforeLen=S.inv.length,beforeCash=S.m;
+              lastMsg=carryAct.run()||'';
+              if(S.inv.length>beforeLen||S.m<beforeCash)bought++;
+              else break;
+            }
+            return bought>=3?`Compraste ×3 ${it.n} y los guardaste en la mochila.`:(bought>0?`Compraste ×${bought} ${it.n}. ${lastMsg}`:lastMsg);
+          }
+        });
+      }
+    }
     const transferActions=section==='compras'&&source&&source.seller
-      ?actions.filter(action=>action.price&&action.label!=='Vender ahora').map(action=>({
+      ?actions.filter(action=>action.price&&action.label!=='Vender ahora'&&!action.label.includes('×3')).map(action=>({
         ...action,label:`🏦 Transferir · ${action.label}`,
         run:()=>storefrontBankPurchase(action,source),transfer:1
       }))
@@ -214,7 +234,8 @@ function showStorefront(title,description,optsOrProvider,section='compras',notic
     selected._actions=actions;
     return `<div class="store-inline-detail"><div class="store-inline-copy"><strong>${esc(name)}</strong><span>${esc(it?.d||storeItemDetail(first))}</span>${it?`<small>Peso: ${it.w} kg · En mochila: ${S.inv.filter(id=>id===selected.productId).length}</small>`:''}</div><div class="store-actions">${actions.map((action,i)=>`<button type="button" data-store-action="${i}"><strong>${esc(action.label)}</strong><span>${action.price?esc(action.price):'Ejecutar'}</span></button>`).join('')}</div><div class="store-hint">${selected.productId==='cubeta_agua'?'La cubeta contiene agua no potable.':selected.productId&&/agua|refresco/.test(selected.productId)?'Beber aquí recupera sed ahora. Guardar deja el artículo en la mochila para beberlo después.':'Elige una acción para completar la operación.'}</div></div>`;
   })():'';
-  const body=`<div class="store-tabs" role="tablist" aria-label="Secciones del local">${sections.filter(([key])=>counts[key]).map(([key,label])=>`<button type="button" role="tab" aria-selected="${key===current}" class="${key===current?'on':''}" data-store-tab="${key}">${label} <small>${counts[key]}</small></button>`).join('')}</div><div class="store-list">${entries.map((entry,index)=>{const label=String(entry.options[0].opt[0]),it=entry.productId&&typeof ITEMS!=='undefined'&&ITEMS[entry.productId],price=label.match(/\$\s*[\d.,]+/),name=it?it.n:label.replace(/\$\s*[\d.,]+/,'').replace(/\s*\([^)]*\)/g,'').trim();const isSelected=!!(selected&&selected.key===entry.key),icon=(typeof productArt==='function'&&(entry.productId||productArtIdFromLabel(label))?productArt(entry.productId||productArtIdFromLabel(label)):storeEntryIcon(label,current));const isNav=/^←|^abrir (panel|catálogo|tienda|cuenta|garaje|banco|mesa|probador)/i.test(name);return `<div class="store-entry"><button type="button" class="store-product${isSelected?' on':''}${isNav?' store-nav':''}" aria-expanded="${isSelected}" data-store-item="${index}"><span class="store-icon" aria-hidden="true">${icon}</span><span class="store-copy"><strong>${esc(name)}</strong><small>${esc(it?.d||storeItemDetail(label))}</small></span><span class="store-price">${price?esc(price[0]):isNav?'Ir ›':'Elegir'}</span></button>${isSelected?selectedActions:''}</div>`}).join('')}</div>`;
+  const totalFunds=(mb.cleanCash||0)+(mb.bankTotal||0);
+  const body=`<div class="store-tabs" role="tablist" aria-label="Secciones del local">${sections.filter(([key])=>counts[key]).map(([key,label])=>`<button type="button" role="tab" aria-selected="${key===current}" class="${key===current?'on':''}" data-store-tab="${key}">${label} <small>${counts[key]}</small></button>`).join('')}</div><div class="store-list">${entries.map((entry,index)=>{const label=String(entry.options[0].opt[0]),it=entry.productId&&typeof ITEMS!=='undefined'&&ITEMS[entry.productId],price=label.match(/\$\s*[\d.,]+/),priceNum=price?Number(price[0].replace(/[^\d,.-]/g,'').replace(',','.')):0,cantAfford=current==='compras'&&Number.isFinite(priceNum)&&priceNum>totalFunds,ownedQty=entry.productId&&Array.isArray(S.inv)?S.inv.filter(id=>id===entry.productId).length:0,name=it?it.n:label.replace(/\$\s*[\d.,]+/,'').replace(/\s*\([^)]*\)/g,'').trim();const isSelected=!!(selected&&selected.key===entry.key),icon=(typeof productArt==='function'&&(entry.productId||productArtIdFromLabel(label))?productArt(entry.productId||productArtIdFromLabel(label)):storeEntryIcon(label,current));const isNav=/^←|^abrir (panel|catálogo|tienda|cuenta|garaje|banco|mesa|probador)/i.test(name);return `<div class="store-entry"><button type="button" class="store-product${isSelected?' on':''}${isNav?' store-nav':''}${cantAfford?' store-unaffordable':''}" aria-expanded="${isSelected}" data-store-item="${index}"><span class="store-icon" aria-hidden="true">${icon}</span><span class="store-copy"><strong>${esc(name)}${ownedQty?` <em class="store-owned-badge">🎒×${ownedQty}</em>`:''}</strong><small>${esc(it?.d||storeItemDetail(label))}</small></span><span class="store-price${cantAfford?' store-price-short':''}">${price?esc(price[0]):isNav?'Ir ›':'Elegir'}</span></button>${isSelected?selectedActions:''}</div>`}).join('')}</div>`;
   const ownerTools=activeBiz?.owner==='Jugador'
     ?'<div class="store-actions"><button data-owner-panel="equip">⚙️ Equipos y respaldo</button><button data-owner-panel="local">💧 Agua y gestión</button></div>':'';
   const html=base+ownerTools+body+'</div>',view={n:`🏪 ${title}`,_storeView:1,modal:1,o:()=>[]};

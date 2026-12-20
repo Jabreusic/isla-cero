@@ -384,10 +384,22 @@ window.ISLA_PILOT_SOURCE={
           lightColor:object.lightColor,motion:object.motion,missingModel:!model});
       });
     }
+    const stObjects=new Set();
     if(typeof ST!=='undefined')ST.forEach((o,i)=>{
       if(!within(o)||!(o.outdoor||!o.b)||!o.k)return;
+      stObjects.add(o);
       const key=`furniture:${this.furnitureKey(o)}`,model=models[key];
       result.push({id:`fixture:${i}`,key,x:o.x,z:o.z,
+        bounds:{x:o.w||model&&model.bounds.x||.7,y:o.h||model&&model.bounds.y||.8,
+          z:o.d||model&&model.bounds.z||.7},
+        color:o.c||'#64748b',rotation:o.rot||0,missingModel:!model});
+    });
+    if(typeof MOBJ!=='undefined')MOBJ.forEach((o,i)=>{
+      if(stObjects.has(o)||!within(o)||!o.k)return;
+      const inFoodStall=o.b&&o.b.openAir&&o.b.int&&/^puesto_/.test(o.b.int.id||'');
+      if(inFoodStall||!(o.outdoor||(o.b&&o.b.openAir)))return;
+      const key=`furniture:${this.furnitureKey(o)}`,model=models[key];
+      result.push({id:`mobj:${i}`,key,x:o.x,z:o.z,
         bounds:{x:o.w||model&&model.bounds.x||.7,y:o.h||model&&model.bounds.y||.8,
           z:o.d||model&&model.bounds.z||.7},
         color:o.c||'#64748b',rotation:o.rot||0,missingModel:!model});
@@ -609,6 +621,9 @@ window.ISLA_PILOT_SOURCE={
       groundItems:typeof WORLD_ITEMS!=='undefined'?WORLD_ITEMS.nearby():[],
       surfaceRevision:typeof SURFACE_SYS!=='undefined'?SURFACE_SYS.revision:0,
       poops:typeof ANIMALIA!=='undefined'&&typeof ANIMALIA.getPoops==='function'?ANIMALIA.getPoops():[],
+      nests:typeof ANIMALIA!=='undefined'&&typeof ANIMALIA.getNests==='function'?ANIMALIA.getNests():[],
+      bottles:typeof DOMINICAN_LIFE!=='undefined'&&typeof DOMINICAN_LIFE.getBottles==='function'?DOMINICAN_LIFE.getBottles():[],
+      rdScenes:typeof DOMINICAN_LIFE!=='undefined'&&typeof DOMINICAN_LIFE.getRdScenes==='function'?DOMINICAN_LIFE.getRdScenes():[],
       vehicles
     };
   },
@@ -617,7 +632,8 @@ window.ISLA_PILOT_SOURCE={
       ||{k:v.k||0,c:v.driverColor||['#2b2d42','#e63946','#ffbe0b','#06d6a0'][(v.k||0)%4]};
   },
   renderCharacterCard(character,output,player=false,view=null){
-    const size=128,height=160,unit=43;
+    const size=output.width||128,height=output.height||160,unit=42;
+    const baseY=Math.round(height*.87);
     const drawing=window.ISLA_CHARACTER_DRAW;
     if(!drawing||typeof drawing.drawSprite!=='function')
       throw new Error('No está disponible el renderizador 2D directo de personajes.');
@@ -630,7 +646,7 @@ window.ISLA_PILOT_SOURCE={
       const fx=view?view.fx:(pl.fx>=0?1:-1);
       const bk=view?!!view.bk:pl.bk;
       const fm=view?view.fm:pl.fm;
-      drawing.drawSprite(context,plColor(),size/2,145,unit,9,view?.vehiclePose?0:pl.mv,fx,0,false,
+      drawing.drawSprite(context,plColor(),size/2,baseY,unit,9,view?.vehiclePose?0:pl.mv,fx,0,false,
         view?.vehiclePose||activity,bk,fm,false);
     }else{
       const activity=typeof resolveEntityAnim==='function'
@@ -644,14 +660,14 @@ window.ISLA_PILOT_SOURCE={
         const previous=LK[900];
         try{
           LK[900]=character.look;
-          drawing.drawSprite(context,character.shirt||'#3a86ff',size/2,145,unit,900,
+          drawing.drawSprite(context,character.shirt||'#3a86ff',size/2,baseY,unit,900,
             character.mv||0,fx,0,false,character.an,bk,fm,false);
         }finally{
           if(previous===undefined)delete LK[900];else LK[900]=previous;
         }
         return;
       }
-      drawing.drawSprite(context,character.c||'#8b9aa5',size/2,145,unit,character.k||0,
+      drawing.drawSprite(context,character.c||'#8b9aa5',size/2,baseY,unit,character.k||0,
         view?.vehiclePose?0:character.mv||0,fx,0,false,view?.vehiclePose||(peer?character.an:activity),bk,fm,false,
         character.L&&character.L.clothesDirty||0);
     }

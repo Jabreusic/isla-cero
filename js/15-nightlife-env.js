@@ -60,7 +60,10 @@ function nightCoroTick(dt){
   if(NOISE_EV){
     if(!isNight||tm>NOISE_EV.end){clearNightCoro('El coro del chipeo recogió sus bocinas al amanecer.');return}
     for(const p of NOISE_EV.peds)if(p.at<=tm)anm(p,'dance',4);
-    if(Math.random()<dt*.18){const p0=NOISE_EV.peds[0];if(p0){anm(p0,'cheer',2.5);shout(p0,['¡Bum bum bum!','¡Pasa el vaso, mano!','¡Esto es chipeo fino!'][Math.random()*3|0],2.2)}}
+    if(Math.random()<dt*.18){const p0=NOISE_EV.peds[0];if(p0){anm(p0,'cheer',2.5);shout(p0,['¡Bum bum bum! ¡Klk!','¡Pasa el vaso, mi loco!','¡Esto es chipeo fino, dime to!'][Math.random()*3|0],2.2)}}
+    if(Math.random()<dt*.09&&typeof witAt==='function'){
+      witAt(NOISE_EV.x,NOISE_EV.z,['¡Y qué maldita bulla del diablo e\' esa a esta hora!','¡Coñaso, bajen ese chipeo que uno trabaja mañana!','¡Diablo, no dejan pegar un ojo con esa bulla!'],'bulla_chipeo');
+    }
     return;
   }
   if(!isNight)return;
@@ -94,9 +97,9 @@ function envTick(dm,md){
   if(t>=34&&!inBld&&!upFloor&&!md){
     S.e=Math.max(0,S.e-.018*dm);
     S.y=Math.max(0,S.y-.008*dm);
-    if(tm>_envWarnCd){_envWarnCd=tm+35;shout(pl,'¡Qué calorón hace hoy! Necesito agua fría o sombra.',2.5)}
+    if(tm>_envWarnCd){_envWarnCd=tm+35;shout(pl,['¡Coñaso, qué calorón del diablo hace hoy!','¡Qué calorón! Necesito agua fría o sombra.'][Math.random()*2|0],2.5)}
   }else if(t<=21&&RAIN>.35&&!inBld&&!upFloor&&!S.inv.includes('paraguas')){
-    if(tm>_envWarnCd){_envWarnCd=tm+35;shout(pl,'¡Brrr, qué frío con este aguacero!',2.5)}
+    if(tm>_envWarnCd){_envWarnCd=tm+35;shout(pl,['¡Brrr, qué frío con este aguacero!','¡Coñaso, me empapé entero con este aguacero!'][Math.random()*2|0],2.5)}
   }
   // Ruido del jugador si lleva música alta/extrema de noche cerca de patrulla
   if(riding&&S.vs&&S.vs[riding.t]&&S.vs[riding.t].musicOn&&(S.vs[riding.t].sound||0)>=3){

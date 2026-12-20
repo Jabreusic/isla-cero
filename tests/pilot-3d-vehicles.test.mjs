@@ -20,7 +20,7 @@ test('jugador y tráfico se apoyan sobre la plataforma de ambos modelos',()=>{
 });
 
 test('las cabinas incluyen asiento, cristales y conductor dentro del techo',()=>{
-  for(const t of ['car','bus','truck']){
+  for(const t of ['car','bus','truck','platanera']){
     const {parts,bounds}=models['vehicle:'+t];
     const pose=vehicleRiderPose({t,st:'drive'},false,bounds.x,bounds.z,10);
     assert.equal(pose.pose,'ride');
@@ -70,11 +70,11 @@ test('solo la moto lleva motor trasero y escapes, sin invadir el centro de la pl
 });
 
 test('los asientos tienen soporte, cojín y cabecera sobre el piso interior',()=>{
-  for(const t of ['car','truck','bus']){
+  for(const t of ['car','truck','platanera','bus']){
     const {parts}=models['vehicle:'+t];
     const find=id=>parts.find(p=>p.id===id);
     const floor=find('carpet').position.y;
-    const body=find(t==='truck'?'cab':'body');
+    const body=find(t==='truck'||t==='platanera'?'cab':'body');
     assert.ok(body.position.y+body.size.y/2<=floor+.001);
     for(const p of parts.filter(p=>p.id.startsWith('seat-'))){
       const id=p.id.slice(5);
@@ -83,4 +83,21 @@ test('los asientos tienen soporte, cojín y cabecera sobre el piso interior',()=
       assert.ok(find('headrest-'+id).position.y>p.position.y);
     }
   }
+});
+
+test('la platanera sigue estructura de vehículo flotante con cama abierta, víveres atrás y bocina',()=>{
+  const model=models['vehicle:platanera'];
+  assert.ok(model,'vehicle:platanera must exist');
+  assert.ok(model.hoverHeight>=.45,'platanera must have hoverHeight like heavy vehicles');
+  const ids=model.parts.map(p=>p.id);
+  assert.ok(!ids.some(id=>id.includes('wheel')),'platanera must not have wheels');
+  assert.ok(ids.filter(id=>id.startsWith('hover-pod-')).length===4,'platanera must have 4 hover pods');
+  assert.ok(ids.filter(id=>id.startsWith('hover-emitter-')).length===4,'platanera must have 4 hover emitters');
+  assert.ok(ids.includes('bed-floor')&&ids.includes('bed-tailgate'),'platanera must have open rear cargo bed');
+  assert.ok(!ids.includes('cargo-roof'),'platanera rear bed must stay open (no closed cargo-roof)');
+  assert.ok(ids.some(id=>id.startsWith('bed-rail-')),'platanera must have side bed rails');
+  const viveres=model.parts.filter(p=>p.id.startsWith('viveres-'));
+  assert.ok(viveres.length>=8,`expected >= 8 víveres parts in rear bed, got ${viveres.length}`);
+  assert.ok(viveres.every(p=>p.position.z<0),'all víveres must sit in the rear bed (z < 0)');
+  assert.ok(ids.includes('speaker-horn'),'platanera must include roof megaphone');
 });

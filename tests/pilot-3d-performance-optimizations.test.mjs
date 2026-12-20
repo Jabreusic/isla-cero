@@ -95,3 +95,78 @@ test('updateLocalLights selects the 4 closest lights without allocating a sorted
   assert.deepEqual(localLights.map(l => l.position.x), [2, 4, 6, 8]);
   assert.ok(localLights.every(l => l.intensity === 8));
 });
+
+test('characterCardStateKey stays stable under continuous hunger/energy drift and flips at tired threshold', () => {
+  const code = readFileSync(new URL('../js/60-pilot-3d.mjs', import.meta.url), 'utf8');
+  const start = code.indexOf('function characterCardStateKey(');
+  const end = code.indexOf('function refreshRenderProfile(');
+  assert.ok(start > 0 && end > start);
+
+  const S = { e: 75.92, h: 68.41, m: 120, inj: '', wardrobe: {}, hon: { g: 1 } };
+  const keyFn = new Function('S', `
+    ${code.slice(start, end)}
+    return characterCardStateKey;
+  `)(S);
+
+  const player = { fx: 1, bk: false, fm: 'f', mv: 0 };
+  const k1 = keyFn(player, true);
+  S.e = 75.88;
+  S.h = 68.37;
+  S.m = 135;
+  assert.equal(keyFn(player, true), k1, 'continuous drift above thresholds should not invalidate rider/player card');
+
+  S.e = 18.5;
+  assert.notEqual(keyFn(player, true), k1, 'crossing tired threshold (< 20) should trigger repaint');
+});
+
+test('updateTerrainTiles streams at most maxNewTiles per frame after initial load', () => {
+  const code = readFileSync(new URL('../js/60-pilot-3d.mjs', import.meta.url), 'utf8');
+  const start = code.indexOf('function updateTerrainTiles(');
+  const end = code.indexOf('function material(');
+  assert.ok(start > 0 && end > start);
+
+  let geometryBuilds = 0;
+  const state = {
+    world: { bounds: { x0: -200, x1: 200, z0: -200, z1: 200 } },
+    land: { x0: -200, x1: 200, z0: -200, z1: 200 },
+    streamRadius: 64,
+    lastTerrainX: Infinity,
+    lastTerrainZ: Infinity,
+    terrainTiles: new Map(),
+    pendingTerrainTiles: [],
+    worldGroup: new THREE.Group(),
+    groundMaterial: new THREE.MeshBasicMaterial(),
+    ambientDetails: null
+  };
+
+  const updateTerrainTiles = new Function('THREE', 'state', 'terrainTilesNear', 'createTerrainTileGeometry', `
+    ${code.slice(start, end)}
+    return updateTerrainTiles;
+  `)(THREE, state, (bounds, x, z) => {
+    const out = [];
+    for (let i = 0; i < 6; i++) {
+      out.push({ key: `${Math.round(x)}:${i}`, bounds: { x0: x + i * 32, x1: x + (i + 1) * 32, z0: z, z1: z + 32 } });
+    }
+    return out;
+  }, () => {
+    geometryBuilds++;
+    return new THREE.PlaneGeometry(1, 1);
+  });
+
+  // Initial load builds synchronously
+  updateTerrainTiles(0, 0, 1);
+  assert.equal(state.terrainTiles.size, 6);
+  assert.equal(geometryBuilds, 6);
+
+  // Moving 32m while driving builds only 1 new tile per frame
+  geometryBuilds = 0;
+  updateTerrainTiles(32, 0, 1);
+  assert.equal(geometryBuilds, 1);
+  assert.equal(state.pendingTerrainTiles.length, 5);
+
+  // Next frame continues draining pending queue even without moving 8m
+  updateTerrainTiles(33, 0, 1);
+  assert.equal(geometryBuilds, 2);
+  assert.equal(state.pendingTerrainTiles.length, 4);
+});
+

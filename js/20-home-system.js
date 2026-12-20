@@ -955,6 +955,13 @@ const HOME={
         if(ex.id==='segundo_nivel_casa')INTERIOR.addSecondLevel(propId);
         else INTERIOR.addExpansionRoom(propId,ex.room.n,ex.room.w,ex.room.d,ex.kind);
       }
+      if(ex.id==='segundo_nivel_casa'&&typeof B!=='undefined'){
+        const bMatch=B.find(b=>b&&b.int&&(b.int.id===propId||(propId==='lomas_home'&&b.int.id==='casa_lomas')||(propId==='ensanche_apto'&&b.int.id==='condo_ensanche')));
+        if(bMatch){
+          bMatch.h=Math.max(Number(bMatch.h)||3.5,5.8);
+          if(typeof WSD!=='undefined'&&bMatch.wsdId&&WSD.entities?.[bMatch.wsdId])WSD.entities[bMatch.wsdId].h=bMatch.h;
+        }
+      }
       news(`¡Ampliación terminada! ${pr.n} ahora cuenta con ${ex.room.n}.`);
       save();
       return{completed:true,room:ex.room};

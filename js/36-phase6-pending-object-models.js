@@ -357,4 +357,16 @@
     part('shade', 0, .28, 0, .24, .18, .24, '#fef08a', '#eab308', '#fef9c3', { shape: 'cylinder', segments: 12, layer: 2 }),
     part('finial', 0, .375, 0, .05, .025, .05, '#ca8a04', '#a16207', '#eab308', { shape: 'cylinder', segments: 8, layer: 3 })
   ]);
+
+  // Letrero de Garaje Privado (1.1 x 1.8 x 0.9)
+  add('garage_sign', 1.1, 1.8, .9, [
+    part('concrete-base', 0, .09, 0, .52, .18, .52, '#94a3b8', '#64748b', '#cbd5e1'),
+    part('post', 0, .86, 0, .1, 1.38, .1, '#475569', '#334155', '#64748b', { shape: 'cylinder', segments: 8, layer: 1 }),
+    part('sign-frame', 0, 1.48, 0, .78, .62, .08, '#e2e8f0', '#94a3b8', '#f8fafc', { layer: 2 }),
+    part('sign-face', 0, 1.48, .045, .7, .54, .02, '#0284c7', '#0369a1', '#38bdf8', { layer: 3 }),
+    part('p-stem', -.11, 1.48, .06, .08, .36, .018, '#f8fafc', '#e2e8f0', '#ffffff', { layer: 4 }),
+    part('p-top', .02, 1.61, .06, .2, .07, .018, '#f8fafc', '#e2e8f0', '#ffffff', { layer: 4 }),
+    part('p-mid', .02, 1.48, .06, .2, .07, .018, '#f8fafc', '#e2e8f0', '#ffffff', { layer: 4 }),
+    part('p-loop', .1, 1.545, .06, .07, .19, .018, '#f8fafc', '#e2e8f0', '#ffffff', { layer: 4 })
+  ]);
 })(window.ISLA_MODEL_DATA.models);

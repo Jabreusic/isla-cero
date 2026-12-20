@@ -368,7 +368,7 @@ bld(86,-102,7.0,5.0,4.0,'#0ea5e9','Mercado Costa Fresca','Mini mercado playero c
 bld(85.5,-48,7.5,5,3.8,'#14b8a6','Heladería del Malecón','Helados tropicales, batidas frías y vista al Caribe.',null,{id:'heladeria',fl:'tile',wc:'#f0fdfa',dw:2,st:[
 {k:'counter',n:'Barra Heladería',seller:'Heladero Nico',i:'Helados de mango, chinola, agua fría y turno de barra.',x:85.5,z:-49.3,w:3.2,d:.9,h:1.05,c:'#0d9488',sol:1,o:()=>[[`Helado tropical $${p(6)} (+20 hambre, +15 energía)`,()=>{const r=buy(6,'h',20,'Helado de mango y chinola frente a la brisa marina.');if(r.startsWith('Helado'))S.e=Math.min(100,S.e+15);return r}],[`Coco frío $${p(8)} (+18 hambre, +18 energía)`,()=>{const r=buy(8,'h',18,'Agua de coco bien fría.');if(r.startsWith('Agua'))S.e=Math.min(100,S.e+18);return r}],[`🥡 Para llevar: Coco frío $${p(8)} (al inventario)`,()=>buyItem('coco')],['🍦 Turno de barra 3h (+$14)',()=>{if(S.e<20)return 'Estás agotado.';S.m+=14;S.e=Math.max(0,S.e-16);S.y=Math.max(0,S.y-6);S.shifts++;H('m',2);adv(180,'work');return 'Turno en Heladería del Malecón completado (+$14).'}]]}]},'playa');
 bld(26,30,8,5.2,4.2,'#9333ea','Drink La Esquina Caliente','Vida nocturna de Barrio Sur hasta las 4 AM: música a tope, frías, coro y DJ.',null,{id:'drink_sur',fl:'tile',wc:'#2e1065',dw:2.2,st:[
-{k:'counter',n:'Barra La Esquina Caliente',seller:'DJ Chulo',i:'Abierto 18:00–04:00. Cervezas, ron, vape y turno nocturno de DJ/Seguridad.',x:26,z:28.7,w:3.6,d:.9,h:1.05,c:'#7e22ce',sol:1,o:()=>[[`🍺 Cerveza Fría en barra $${p(9)} (+18 energía)`,()=>{const r=buy(9,'e',18,'Una fría bien vestida de novia mientras suena el dembow.');if(r.startsWith('Una'))S.vices.drunk=Math.min(100,(S.vices.drunk||0)+22);return r}],[`🥃 Trago de Ron $${p(15)} (+25 energía)`,()=>{const r=buy(15,'e',25,'Trago fuerte en el coro nocturno.');if(r.startsWith('Trago'))S.vices.drunk=Math.min(100,(S.vices.drunk||0)+38);return r}],['🛒 Comprar Cerveza / Ron / Cigarrillos / Vape',()=>{marketSuppliesDlg('food');return ''}],['🎧 Turno nocturno DJ / Seguridad 4h (+$20)',()=>{if(S.e<22)return 'Estás agotado.';S.m+=20;S.e=Math.max(0,S.e-20);S.y=Math.max(0,S.y-10);S.shifts++;H('c',3);H('g',2);adv(240,'work');return 'Turno nocturno en Drink La Esquina Caliente completado (+$20).'}]]},
+{k:'counter',n:'Barra La Esquina Caliente',seller:'DJ Chulo',i:'Abierto 18:00–04:00. Cerveza Gobernador, Ron Grabul, coro y DJ.',x:26,z:28.7,w:3.6,d:.9,h:1.05,c:'#7e22ce',sol:1,o:()=>[[`🍺 Cerveza Gobernador fría $${p(10)} (+16 energía)`,()=>{const r=buy(10,'e',16,'Una Gobernador bien vestida de novia mientras suena el dembow.');if(r.startsWith('Una'))S.vices.drunk=Math.min(100,(S.vices.drunk||0)+24),S.vices.alc=Math.min(100,(S.vices.alc||0)+9);return r}],[`🥃 Trago de Ron Grabul $${p(12)} (+22 energía)`,()=>{const r=buy(12,'e',22,'Trago fuerte de Ron Grabul en el coro nocturno.');if(r.startsWith('Trago'))S.vices.drunk=Math.min(100,(S.vices.drunk||0)+34),S.vices.alc=Math.min(100,(S.vices.alc||0)+13);return r}],[`🍾 Llevar Botella de Ron Grabul $${p(26)}`,()=>buyItem('ron_grabul')],[`🍺 Llevar Cerveza Gobernador $${p(10)}`,()=>buyItem('cerveza_gobernador')],['🛒 Comprar Cerveza / Ron / Cigarrillos / Vape',()=>{marketSuppliesDlg('food');return ''}],['🎧 Turno nocturno DJ / Seguridad 4h (+$20)',()=>{if(S.e<22)return 'Estás agotado.';S.m+=20;S.e=Math.max(0,S.e-20);S.y=Math.max(0,S.y-10);S.shifts++;H('c',3);H('g',2);adv(240,'work');return 'Turno nocturno en Drink La Esquina Caliente completado (+$20).'}]]},
 {k:'speaker',n:'Torre de Bocinas Chipeo',i:'Bajos retumbando hasta la madrugada.',x:22.8,z:28.2,w:.95,d:.85,h:1.6,c:'#1e1b4b',sol:1}]},'barrio');
 bld(-15,-102,9,5.5,6.5,'#0f172a','Club Nocturno Neón Cero','Lounge VIP abierto de 19:00 a 04:00 en Distrito Central.',null,{id:'club_vip',fl:'marble',wc:'#1e1b4b',dw:2.4,st:[
 {k:'counter',n:'Barra Neón VIP',seller:'Hostess Luna',i:'Abierto 19:00–04:00. Cócteles VIP, ambiente con aire acondicionado y turno nocturno.',x:-15,z:-103.4,w:4,d:.9,h:1.05,c:'#be185d',sol:1,o:()=>[[`🍸 Cóctel Neón VIP $${p(24)} (+30 energía)`,()=>{const r=buy(24,'e',30,'Cóctel helado bajo luces neón y aire a 19°C.');if(r.startsWith('Cóctel'))S.vices.drunk=Math.min(100,(S.vices.drunk||0)+26);return r}],['💼 Turno Bartender VIP 4h (+$26)',()=>{if(S.e<22)return 'Estás agotado.';S.m+=26;S.e=Math.max(0,S.e-20);S.y=Math.max(0,S.y-8);S.shifts++;H('m',3);adv(240,'work');return 'Turno nocturno en Club Neón Cero completado (+$26).'}]]},
@@ -480,16 +480,37 @@ function sleepHome(flId){const fid=flId||(upFloor&&upFloor.id)||'cuarto_p2';
   if(noisy)return `Dormiste con el escándalo del carro chipeado afuera (${S.e}% energía). Un Aire Acondicionado aísla el ruido.`;
   if(!pwr)return 'Dormiste con calor sin luz ni abanico (apagón en Barrio Sur): solo recuperas 76% energía. Instala un inversor o mejora de vivienda.';
   return isVip?'Duermes con aire acondicionado y agua garantizada en Residencial Mirador. 100% energía y +30 salud.':(S.util.cama||isOwn)?'Descanso profundo en tu casa propia. 100% energía y +25 salud.':'Duermes completo. Despiertas con energía.'}
+function findNearbyShower(){
+  const list=(typeof upFloor!=='undefined'&&upFloor&&Array.isArray(upFloor.st))
+    ?upFloor.st
+    :(typeof inBld!=='undefined'&&inBld&&inBld.int&&Array.isArray(inBld.int.st)?inBld.int.st:[]);
+  let best=null,bestD=99;
+  for(const o of list){
+    if(!o||o.k!=='shower')continue;
+    const d=typeof pl!=='undefined'?Math.hypot((o.x||0)-pl.x,(o.z||0)-pl.z):0;
+    if(d<bestD){bestD=d;best=o}
+  }
+  return best?{x:best.x,z:best.z}:null;
+}
 function washPublic(){
   if(S.m<p(3))return 'No te alcanza el dinero.';
   const water=hasWater('barrio',false);
-  if(typeof pl!=='undefined'&&typeof tm==='number')pl.showeringUntil=tm+2.6;
+  if(typeof pl!=='undefined'&&typeof tm==='number'){pl.showeringUntil=tm+3.2;pl.showerTarget=findNearbyShower()}
   return buy(3,'y',water?70:28,water?'Ducha con agua tibia.':'Solo hay cubetas (+28 higiene).');
 }
 function washHome(flId){const fid=flId||(upFloor&&upFloor.id)||'cuarto_p2';
+  const showerSpot=typeof findNearbyShower==='function'?findNearbyShower():null;
   if(!hasWater(fid==='apto_ciudad'?'ciudad':'barrio',true))return '🚰 Abres la llave y solo sale aire: hay escasez de agua en Barrio Sur (o no tienes conexión). Instala un Tinaco/Cisterna, conéctate o redirige el acueducto en la Planta Cero-Agua.';
-  if(fid==='apto_ciudad'||fid==='casa_barrio'||S.rent>=S.d){const heater=fid==='casa_barrio'&&typeof OBJ3D!=='undefined'&&OBJ3D.ensure().instances.seed_bano_cal,hot=!!(heater&&heater.on&&!heater.broken&&OBJ3D.checkPower(heater));S.y=Math.min(100,S.y+(fid==='apto_ciudad'?95:hot?90:fid==='casa_barrio'?65:75));if(hot)S.e=Math.min(100,S.e+12);if(typeof pl!=='undefined'&&typeof tm==='number')pl.showeringUntil=tm+2.6;adv(15);return fid==='apto_ciudad'?'Ducha caliente con presión VIP 24/7 (+95 higiene).':hot?'Te duchas con agua caliente del calentador (+90 higiene, +12 energía).':fid==='casa_barrio'?'Te duchas con agua fría en casa (+65 higiene).':'Te duchas en casa con buena presión (+75 higiene).'}
-  const before=S.y,result=buy(2,'y',65,'Te cuelas rápido en el baño compartido por $2.');if(S.y>before&&typeof pl!=='undefined'&&typeof tm==='number')pl.showeringUntil=tm+2.6;return result}
+  if(fid==='apto_ciudad'||fid==='casa_barrio'||S.rent>=S.d){
+    const watRes=typeof consumeHomeWater==='function'?consumeHomeWater(35,fid):{ok:true,source:'red'};
+    if(!watRes.ok)return watRes.reason;
+    const heater=fid==='casa_barrio'&&typeof OBJ3D!=='undefined'&&OBJ3D.ensure().instances.seed_bano_cal,hot=!!(heater&&heater.on&&!heater.broken&&OBJ3D.checkPower(heater));
+    if(typeof consumeHomePower==='function')consumeHomePower(hot?280:35,fid,hot?'calentador de ducha':'luz del baño');
+    S.y=Math.min(100,S.y+(fid==='apto_ciudad'?95:hot?90:fid==='casa_barrio'?65:75));if(hot)S.e=Math.min(100,S.e+12);if(typeof pl!=='undefined'&&typeof tm==='number'){pl.showeringUntil=tm+3.2;pl.showerTarget=showerSpot}adv(15);
+    const note=watRes.source==='tinaco'?` (Tinaco: ${Math.round(watRes.tinacoLevel)}L)`:watRes.source==='cisterna_bomba'?` (Cisterna: ${Math.round(watRes.cisternaLevel)}L · bomba ${watRes.powerSource})`:'';
+    return (fid==='apto_ciudad'?'Ducha caliente con presión VIP 24/7 (+95 higiene)':hot?'Te duchas con agua caliente del calentador (+90 higiene, +12 energía)':fid==='casa_barrio'?'Te duchas con agua fría en casa (+65 higiene)':'Te duchas en casa con buena presión (+75 higiene)')+note+'.';
+  }
+  const before=S.y,result=buy(2,'y',65,'Te cuelas rápido en el baño compartido por $2.');if(S.y>before&&typeof pl!=='undefined'&&typeof tm==='number'){pl.showeringUntil=tm+3.2;pl.showerTarget=showerSpot}return result}
 function sleepStreet(){advanceToHour(7,'sleep');S.e=Math.min(100,S.e+45);S.hp=Math.max(1,S.hp-8);ensureMedical();const gotIll=!Object.keys(S.medical.ailments).length&&Math.random()<.28;if(gotIll)addMedicalAilment('gripe_tropical',48,'dormir a la intemperie');if(Math.random()<.4){const l=Math.round(S.m*.3);S.m-=l;news('Te robaron durmiendo en la calle.');return `Alguien te robó $${l} mientras dormías.`+(gotIll?' Además amaneces con gripe tropical.':'')}return gotIll?'Dormiste con frío a la intemperie y amaneces con gripe tropical. Pasa por la Botica de Doña Milagros.':'Dormiste mal, con frío y un ojo abierto.'}
 function recordMikeyDebtPayment(amount,creditMikey){
   const activeLoans=(S.phys&&Array.isArray(S.phys.loans)?S.phys.loans:[]).filter(l=>l&&(l.status==='activo'||l.status==='mora')&&(l.remaining||0)>0&&(l.offerId==='barrio_mikey'||/mikey/i.test(l.lender||'')));

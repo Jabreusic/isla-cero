@@ -108,7 +108,7 @@ if(typeof NPC_SOCIAL!=='undefined'&&typeof NPC_SOCIAL.dailyLoanTick==='function'
 if(dw===4&&S.debt>0&&S.paidW<20)msg('Mikey','Hoy es viernes. Pasa a abonar al menos $20 antes de las 15:00 o te busco por el barrio.');
 if(S.bet){if(Math.random()<.05){S.prize=(S.prize||0)+S.bet*15;rows.push('¡Salió tu número! Cobra en la banca.');msg('Doña Mireya','¡Mi amor, salió tu número! Ven a cobrar a la banca.')}else rows.push('No salió tu número.');S.bet=0}
 const r=Math.random();PM=1;BLK=false;S.ev='';
-if(r<.2){BLK=true;PM=1.2;S.ev='apagon';rows.push('⚡ Apagón GENERAL en toda Isla Cero (Consorcio Cero). Los precios suben.');blkCd=5}
+if(r<.2){BLK=true;PM=1.2;S.ev='apagon';rows.push('⚡ Apagón GENERAL en toda Isla Cero (Consorcio Cero). Los precios suben.');blkCd=5;if(typeof wit==='function')wit(['¡Ya se fue la maldita luz otra vez!','¡Coñaso, el Consorcio y sus apagones del diablo!','¡Diablo, sin luz y con este calorón!'],'apagon_calle')}
 else if(r<.36){PM=1.3;S.ev='alza';rows.push('Alza de precios: «ajuste del Consorcio».')}
 else if(r<.5){S.ev='huelga';rows.push('Huelga de transporte: las carreras y repartos pagan extra.')}
 else if(r<.62){S.ev='tormenta';rainT=1;rows.push('Tormenta tropical sobre Isla Cero. Abrígate bajo techo.')}
@@ -271,21 +271,22 @@ function groupShopOpts(raw){
   });
   return g}
 function npcGreetingBubble(actor){
-  if(!actor||!actor.n)return '¡Buenas! ¿Qué tal?';
-  if(typeof isEnemy==='function'&&isEnemy(actor.n))return '¿Qué quieres ahora?';
+  const pick=arr=>arr[Math.floor(Math.random()*arr.length)];
+  if(!actor||!actor.n)return pick(['¡Klk! ¿Dime to?','¡Buenas! ¿Qué tal?']);
+  if(typeof isEnemy==='function'&&isEnemy(actor.n))return pick(['¿Y qué tú quieres ahora?','No me busques la lengua hoy.']);
   const rv=typeof R==='function'?R(actor.n):0;
-  if(rv>=35)return '¡Ey! Qué bueno verte.';
+  if(rv>=35)return pick(['¡Klk mi pana! Qué bueno verte.','¡Dime to, hermano! ¿Cómo anda la vuelta?','¡Ey, dime to! Siempre activo.']);
   if(actor.L){
-    if(actor.L.hp<45)return 'No me siento muy bien hoy...';
-    if(actor.L.h<30)return 'Ando con un hambre...';
-    if(actor.L.thirst<30)return 'Hace calor, me falta agua.';
-    if(actor.L.gl&&actor.L.gl.act==='work')return 'Dime rápido, ando en turno.';
+    if(actor.L.hp<45)return 'No me siento muy bien hoy, coñaso...';
+    if(actor.L.h<30)return 'Ando con un hambre del diablo...';
+    if(actor.L.thirst<30)return '¡Qué calorón! Me hace falta agua fría.';
+    if(actor.L.gl&&actor.L.gl.act==='work')return 'Dime rápido, klk, que ando en turno.';
   }
-  if(actor.clerk)return '¡A la orden! ¿Qué necesitas?';
+  if(actor.clerk)return pick(['¡A la orden! ¿Dime qué te despacho?','¡Klk, a la orden! ¿Qué necesitas hoy?']);
   const t=typeof S!=='undefined'&&typeof S.t==='number'?S.t:720;
-  if(t<720)return '¡Buen día! ¿Qué tal?';
-  if(t<1140)return '¡Buenas tardes! Dime.';
-  return '¡Buenas noches! ¿Cómo va?';
+  if(t<720)return pick(['¡Buen día! ¿Klk?','¡Buenos días! Dime to.']);
+  if(t<1140)return pick(['¡Buenas tardes! ¿Klk?','¡Dime to! ¿Cómo va el día?']);
+  return pick(['¡Buenas noches! ¿Klk?','¡Dime to! ¿Qué tal? Tranquilo por aquí.']);
 }
 function actionBlocked(text){
   return /^(No tienes|No hay suficiente|Sin espacio|Sin saldo|Sin energía|No queda botín|Estás demasiado cansado|Ya vaciaste|Demasiado peso|Necesitas|Estás agotado|Estás muy cansado|Ya te saludó|Ya trabajas|Ya ayudaste|No llevas|No lo aceptan|Sin \$|Este personaje no está|El NPC no está)/i.test(String(text||'').trim());
@@ -300,14 +301,15 @@ function extractBubbleLine(txt,label,actor){
   const startsWithActor=actorTokens.some(tok=>s.toLowerCase().startsWith(tok.toLowerCase()+' '))||(actor&&actor.n&&s.toLowerCase().startsWith(String(actor.n).toLowerCase()+' '));
   const isNarrator=startsWithActor||/^(Te |Hablas|Ayudas|Saludas|Pagas|Compras|Entregas|Trabajas|Reparas|Comiste|Bebiste|Tocas|Ajustas|Subes|Le das|Intentas|Pides|Recibes|Ganas|Pierdes|El |La |Los |Las |Un |Una |Promesa cumplida|Publican )/i.test(s)||/\+(Confianza|Pana|Barrio|Policía|Comercio|\$)/i.test(s);
   if(isNarrator||!s){
+    const pickD=arr=>arr[Math.floor(Math.random()*arr.length)];
     if(!lb&&actor)return npcGreetingBubble(actor);
-    if(/saludar/i.test(lb))return actor?npcGreetingBubble(actor):'¡Buenas! Mucho gusto.';
-    if(/ayudar/i.test(lb))return '¡Gracias por la mano!';
-    if(/dar \$|pagar|abonar|comprar/i.test(lb))return '¡A la orden, gracias!';
-    if(/disculp/i.test(lb))return 'Está bien, sin rencores.';
-    if(/amenazar|pelear|asaltar|hurtar|bolsillear/i.test(lb))return '¡Ey, cuidado conmigo!';
-    if(/entregar|recoger/i.test(lb))return '¡Perfecto, recibido!';
-    if(/hablar|conversar|preguntar|chisme/i.test(lb))return 'Aquí vamos, luchando.';
+    if(/saludar/i.test(lb))return actor?npcGreetingBubble(actor):pickD(['¡Klk! ¿Dime to?','¡Buenas, manín!','¡Qué lo qué, jevi!']);
+    if(/ayudar/i.test(lb))return pickD(['¡Gracias por la mano, manín!','¡Tú sí eres jevi, compadre!','¡Ta\' to\', te la luciste!']);
+    if(/dar \$|pagar|abonar|comprar/i.test(lb))return pickD(['¡A la orden, mi hermano!','¡Ta\' to\', gracias mi pana!','¡Siempre a la orden, klk!']);
+    if(/disculp/i.test(lb))return pickD(['Ta\' to\', sin rencores, bájale dos.','Manso, tranquilo, ya pasó.','No bulto, estamos bien.']);
+    if(/amenazar|pelear|asaltar|hurtar|bolsillear/i.test(lb))return pickD(['¡Ey, bájale dos conmigo!','¡Tú ta\' loco o qué, coñaso?!','¡No me busques la lengua, manín!']);
+    if(/entregar|recoger/i.test(lb))return pickD(['¡Nítido, recibido!','¡Ta\' to\', gracias compadre!','¡Eso ta\' pasao, gracias!']);
+    if(/hablar|conversar|preguntar|chisme/i.test(lb))return pickD(['Aquí vamos, a millón luchando el moro.','Dime to, mi loco, el barrio anda encendido.','Klk, sobreviviendo a los apagones del Consorcio.','Manso, tranquilo, sin hacer bulto.']);
     return '';
   }
   let line=s.split(/\n+/).map(x=>x.trim()).filter(x=>x&&!/^(📍|⚡|💧|📡|💵|🔒|💀|🔍|Relación:|Estado:)/.test(x))[0]||'';
@@ -360,7 +362,9 @@ function triggerActionVisuals(o,label,resTxt){
   }
   let pAnim='talk',pDur=2.0,aAnim=actor?'talk':'',aDur=3.0,pBub='';
   if(/cocin|estufa|microondas|cafetera|freír/i.test(lb)){pAnim='cook';pDur=2.5}
-  else if(/duchar|bañar|lavar|inodoro|lavamanos|jabón/i.test(lb)){pAnim='shower';pDur=2.6}
+  else if(/inodoro|usar el baño|ir al baño/i.test(lb)){pAnim='sit';pDur=2.6}
+  else if(/lavamanos|lavarse las manos|lavar ropa|jabón/i.test(lb)){pAnim='wash';pDur=2.2}
+  else if(/duchar|bañar/i.test(lb)){pAnim='shower';pDur=2.6}
   else if(/dormir|siesta|descansar|acostar/i.test(lb)){pAnim='sleep';pDur=2.5}
   else if(/dominó|ficha|jugar mesa/i.test(lb)){pAnim='slam';pDur=1.8}
   else if(/basura|zafacón|reciclar|barrer|limpi/i.test(lb)){pAnim='sweep';pDur=2.5}
@@ -867,6 +871,10 @@ function phoneBatState(){const b=Math.round((S.phone&&S.phone.bat)||0);return b<
 function drainBat(n){if(!S.phone)S.phone={bat:88,data:120,plan:'prepago',planExp:0,sound:1};S.phone.bat=Math.max(0,+(S.phone.bat-(n||1)).toFixed(1));return S.phone.bat}
 function chargePhone(cost,place){if(!S.phone)return '';
   if(cost===0&&!homePower(place||'cuarto_p2'))return '⚡ No hay electricidad en tu vivienda para cargar el teléfono. Instala un inversor o carga en un negocio ($2).';
+  if(cost===0&&typeof consumeHomePower==='function'){
+    const p=consumeHomePower(55,place||'cuarto_p2','cargar CERO-TEL');
+    if(!p.ok)return p.reason;
+  }
   if(cost>0){if(S.m<cost)return `Cargar el teléfono cuesta $${cost}.`;S.m-=cost}
   S.phone.bat=100;return `🔋 CERO-TEL cargado al 100%${cost?` (-$${cost} en ${place})`:' (gratis en casa)'}.`}
 function buyDataPack(id,payMode){const pk=DATA_PACKS.find(x=>x.id===id);if(!pk)return 'Paquete inválido.';
@@ -1067,19 +1075,24 @@ function appBanco(){if(S.phone.bat<=0){phoneDeadScreen();return}
   ops.push(['← Pantalla de Inicio',()=>{menu('home');return ''}]);
   show({n:'Banco',phone:1,refreshPhone:appBanco,o:()=>ops},body,html)}
 function appConsorcio(){
+  if(!S.phone)S.phone={bat:88,data:120,plan:'prepago',planE:5};
   if(S.phone.bat<=0){phoneDeadScreen();return}
   if(!usePhoneContent('consorcio',3)){
-    show({n:'🏢 Consorcio Cero · Sin Conexión',phone:1,o:()=>[['📡 Recargar datos móviles',()=>{dataPackDlg('CERO-NET',true);return ''}]]},
+    show({n:'🏢 Consorcio Cero · Sin Conexión',phone:1,o:()=>[['📡 Recargar datos móviles',()=>{dataPackDlg('CERO-NET',true);return ''}],['← Volver al inicio',()=>{menu('home');return ''}]]},
       '📵 Consultar el recibo requiere Wi-Fi o 3 MB de datos móviles.');
     return;
   }
-  const items=ensureCeroBillLedger(),due=Math.max(0,Number(S.bill)||0);
+  if(!S.util)S.util={luz:'legal',agua:'legal',net:'none'};
+  const items=ensureCeroBillLedger(),due=Math.max(0,Math.round(Number(S.bill)||0));
+  if(!Number.isFinite(S.bill)||S.bill<0)S.bill=due;
   const payments=Array.isArray(S.billPayments)?S.billPayments:[];
   const labels={servicios:'Servicios',consumo:'Consumo',mora:'Recargos',multa:'Multas',contribucion:'Contribuciones',ajuste:'Saldo anterior'};
+  const svcLabel=v=>v==='legal'?'✅ Legal':v==='ilegal'?'⚠️ Irregular':v==='cortado'?'🔴 Cortado':'⚪ Sin contratar';
   const rows=items.slice().reverse().map(item=>`<div class="bill-row"><div><strong>${esc(item.description||'Cargo del Consorcio')}</strong><small>Día ${Math.max(1,Number(item.d)||1)} · ${esc(labels[item.category]||'Otros cargos')}</small></div><b>$${Math.max(0,Number(item.amount)||0)}</b></div>`).join('');
   const history=payments.slice(0,4).map(item=>`<div class="bill-row"><div><strong>${esc(item.method||'Pago')}</strong><small>Día ${Math.max(1,Number(item.d)||1)}</small></div><b>−$${Math.max(0,Number(item.amount)||0)}</b></div>`).join('');
   const ops=[];
   const addPayment=(label,amount,bk)=>{
+    if(!(amount>=1))return;
     ops.push([label,()=>{
       const result=bk?payBillFromBank(bk,amount):payBillByCash(amount);
       toast(result);
@@ -1087,24 +1100,51 @@ function appConsorcio(){
       return '';
     }]);
   };
+  const cashAvail=Math.floor(Math.max(0,Number(S.m)||0));
   if(due>0){
-    if(S.m>=due)addPayment(`💵 Pagar saldo completo en efectivo ($${due})`,due);
-    else if(S.m>0){const amount=Math.min(due,S.m);addPayment(`💵 Abonar $${amount} en efectivo`,amount)}
+    if(cashAvail>=due)addPayment(`💵 Pagar saldo completo en efectivo ($${due})`,due);
+    else if(cashAvail>=1){const amount=Math.min(due,cashAvail);addPayment(`💵 Abonar $${amount} en efectivo`,amount)}
     if(typeof bankAccounts==='function'&&S.banks&&typeof S.banks==='object'){
       ['coop','cero'].forEach(bk=>{
-        const balance=Math.max(0,Number(S.banks[bk])||0);
-        if(!bankAccounts()[bk]||balance<=0)return;
+        const balance=Math.floor(Math.max(0,Number(S.banks[bk])||0));
+        if(!bankAccounts()[bk]||balance<1||!BANKS[bk])return;
         const amount=Math.min(due,balance);
         addPayment(`${amount===due?'🏦 Pagar saldo':'🏦 Abonar'} desde ${BANKS[bk].n} ($${amount})`,amount,bk);
       });
     }
     if(due>=80)ops.push([`📝 Negociar plan de pago (abono inicial $${Math.max(20,Math.ceil(due*.25))})`,()=>{toast(negotiateBill());appConsorcio();return ''}]);
   }
-  const status=S.utilityDebt&&S.utilityDebt.suspended?'Servicios suspendidos por mora':S.utilityDebt&&S.utilityDebt.planUntil>=S.d?`Plan vigente hasta el día ${S.utilityDebt.planUntil}`:S.utilityDebt&&S.utilityDebt.overdueDays>0?`Vencido hace ${S.utilityDebt.overdueDays} día${S.utilityDebt.overdueDays===1?'':'s'}`:'Servicios activos';
+  const contractSvc=(key,name,fee)=>{
+    ops.push([`✅ Contratar / regularizar ${name} legal ($${fee})`,()=>{
+      if((S.m||0)<fee)return `Necesitas $${fee} en efectivo para activar ${name} legal.`;
+      S.m=Math.round(((S.m||0)-fee)*100)/100;
+      S.util[key]='legal';
+      if(S.utilityDebt&&due===0)S.utilityDebt.suspended=0;
+      if(typeof save==='function')save();
+      toast(`✅ ${name} legal activado (-$${fee}).`);
+      appConsorcio();
+      return '';
+    }]);
+  };
+  if(S.util.luz!=='legal')contractSvc('luz','Electricidad',14);
+  if(S.util.agua!=='legal')contractSvc('agua','Agua potable',10);
+  if(S.util.net!=='legal')contractSvc('net','Internet residencial',12);
+  ops.push(['⚡ Consultar estado de la red en tu sector',()=>{
+    const hasBlk=typeof BLK!=='undefined'&&BLK;
+    const blkSt=typeof blackoutStatus==='function'&&typeof pl!=='undefined'?blackoutStatus(pl.x,pl.z):{scope:hasBlk?'island':'none',label:hasBlk?'Apagón general activo':'Red eléctrica estable'};
+    toast(blkSt.scope==='none'?'⚡ Red eléctrica estable en tu sector.':`⚡ ${blkSt.label||'Avería reportada en la red.'}`);
+    return '';
+  }]);
+  ops.push(['📡 Recargar datos CERO-NET',()=>{dataPackDlg('CERO-NET',true);return ''}]);
+  ops.push(['← Volver al inicio',()=>{menu('home');return ''}]);
+  const hasBlkNow=typeof BLK!=='undefined'&&BLK;
+  const blkInfo=typeof blackoutStatus==='function'&&typeof pl!=='undefined'?blackoutStatus(pl.x,pl.z):{scope:hasBlkNow?'island':'none',shortLabel:''};
+  const status=S.utilityDebt&&S.utilityDebt.suspended?'Servicios suspendidos por mora':S.utilityDebt&&S.utilityDebt.planUntil>=S.d?`Plan vigente hasta el día ${S.utilityDebt.planUntil}`:S.utilityDebt&&S.utilityDebt.overdueDays>0?`Vencido hace ${S.utilityDebt.overdueDays} día${S.utilityDebt.overdueDays===1?'':'s'}`:(blkInfo.scope!=='none'?'Apagón activo en la red':'Servicios activos');
   const html=`<div class="bill-hero"><small>RECIBO CERO · DÍA ${S.d||1}</small><strong>$${due}</strong><span>${due?'Saldo pendiente':'No tienes deuda pendiente'}</span><small>${esc(status)}</small></div>`
+    +`<div class="app-stat-row"><span>⚡ Luz <b>${svcLabel(S.util.luz)}</b></span><span>💧 Agua <b>${svcLabel(S.util.agua)}</b></span><span>📡 Red <b>${svcLabel(S.util.net)}</b></span></div>`
     +`<div class="id-section-title">Detalle de cargos <span>${items.length}</span></div>${rows||'<div class="app-empty">Tu cuenta está al día. Cuando se emita un recibo, aquí verás cada servicio y su motivo.</div>'}`
     +`<div class="id-section-title">Pagos recientes</div>${history||'<div class="app-empty">Todavía no hay pagos registrados.</div>'}`
-    +`<div class="id-section-title">Formas de pago</div><div class="bill-payment-note">Efectivo · cuenta de Cooperativa Popular del Sur o Banco de Cero · acuerdo de pago con abono inicial.</div>`;
+    +`<div class="id-section-title">Formas de pago</div><div class="bill-payment-note">Efectivo ($${cashAvail}) · Cooperativa Popular del Sur o Banco de Cero · acuerdo de pago con abono inicial.</div>`;
   show({n:'Consorcio Cero',phone:1,refreshPhone:appConsorcio,o:()=>ops},'Recibo de servicios, cargos y pagos del Consorcio Cero.',html);
 }
 function phoneNavigate(page){const prev=capturePhoneView();if(prev)phoneHistory.push(prev);appInternet(page)}
@@ -1175,6 +1215,14 @@ function gfxDlg(fromStart,returnToSettings){
   const dList=['auto','pc','movil'],dLb={auto:'Automático',pc:'PC / Monitor (Oculta joystick táctil)',movil:'Móvil / Tablet (Controles táctiles)'};
   const fpsList=[0,30,24],fpsLb={0:'Automático (hasta 60)',30:'30 FPS (Ahorro)',24:'24 FPS (Celular Viejo)'};
   const crList=['minima','reducida','normal'],crLb={minima:'Mínima (Más fluido)',reducida:'Reducida',normal:'Normal'};
+  const fApi=typeof GAME_FILTERS!=='undefined'?GAME_FILTERS:null;
+  const fList=fApi?fApi.MODES:['auto','normal','calor','frio','mojado','caribe','nocturno','off'];
+  const fLb=fApi?fApi.LABELS:{auto:'🌦️ Automático (Clima real)',normal:'⚪ Normal',calor:'☀️ Calor (Sol caribeño)',frio:'❄️ Frío (Fresco / A/C)',mojado:'🌧️ Mojado (Lluvia / Húmedo)',caribe:'🌴 Caribe (Vibrante)',nocturno:'🌙 Nocturno (Neón)',off:'🚫 Desactivado'};
+  const curFilter=fList.includes(g.visualFilter)?g.visualFilter:'auto';
+  const activeFilterState=fApi?fApi.sync():null;
+  const filterDisplay=curFilter==='auto'&&activeFilterState&&fApi
+    ?`${fLb.auto} · ${fApi.SHORT_LABELS[activeFilterState.key]||activeFilterState.key}`
+    :(fLb[curFilter]||curFilter);
   const globalCharacterRenderer=window.ISLA_GLOBAL_CHARACTER_RENDERER;
   const characterRendererEnabled=!!(globalCharacterRenderer&&globalCharacterRenderer.enabled);
   const characterRendererLabel=characterRendererEnabled?'Three.js global (experimental)':'Canvas clásico';
@@ -1188,6 +1236,7 @@ function gfxDlg(fromStart,returnToSettings){
     +`<div class="kvi"><small>Calidad Gráfica</small><strong>${esc(qLb[g.quality]||g.quality)}</strong></div>`
     +`<div class="kvi"><small>Límite FPS</small><strong>${esc(fpsLb[Number(g.fpsCap)||0]||`${perf.fpsCap} FPS`)}</strong></div>`
     +`<div class="kvi"><small>Efectos Visuales</small><strong>${perf.lowFx?'⚡ Reducidos (Rápido)':'✨ Completos'}</strong></div>`
+    +`<div class="kvi"><small>Filtro de Juego</small><strong>${esc(filterDisplay)}</strong></div>`
     +`<div class="kvi"><small>NPCs / Objetos</small><strong>${esc(crLb[perf.crowd]||perf.crowd)}</strong></div>`
     +`<div class="kvi"><small>Motor de personajes 2D</small><strong>${esc(characterRendererLabel)}</strong></div>`
     +(characterStats?`<div class="kvi"><small>NPC cargados / visibles · FPS / ms · llamadas · texturas · RGBA est.</small><strong>${characterStats.populationTotal??'—'} / ${characterStats.visibleActors} · ${characterStats.fps.toFixed(1)} / ${characterStats.frameMs.toFixed(2)} · ${characterStats.drawCalls} · ${characterStats.textureUpdates} · ${(characterStats.estimatedTextureBytes/1048576).toFixed(1)} MB</strong></div>`:'')
@@ -1222,6 +1271,12 @@ function gfxDlg(fromStart,returnToSettings){
     [`✨ Efectos Visuales: ${perf.lowFx?'Reducidos (Rápido)':'Completos'} (Cambiar)`,()=>{
       g.lowFx=!perf.lowFx;
       saveG(g);toast(g.lowFx?'⚡ Efectos reducidos: sin brillo, niebla extra, cables ni blur':'✨ Efectos visuales completos activados');gfxDlg(fromStart,returnToSettings);return '';
+    }],
+    [`🎞️ Filtro de Juego: ${filterDisplay} (Cambiar)`,()=>{
+      g.visualFilter=fList[(fList.indexOf(curFilter)+1)%fList.length];
+      saveG(g);
+      toast(`🎞️ Filtro: ${fLb[g.visualFilter]||g.visualFilter}`);
+      gfxDlg(fromStart,returnToSettings);return '';
     }],
     [`👥 Densidad NPCs/Objetos: ${crLb[perf.crowd]||perf.crowd} (Cambiar)`,()=>{
       g.crowd=crList[(crList.indexOf(perf.crowd)+1)%crList.length];
@@ -1944,7 +1999,7 @@ function buildingOwnerName(b){
   const stSeller=(b.int.st||[]).find(s=>s&&s.seller);
   return stSeller?stSeller.seller:'';
 }
-function bldClosed(b){if(!b||!b.int)return false;if(b.int.id==='casa_barrio')return !(S.home&&S.home.ownBarrio)&&!(typeof MP_LOCAL!=='undefined'&&MP_LOCAL.remoteHomeOwner('casa_barrio'));if(b.businessId&&S.bizEco?.businesses?.[b.businessId]?.status==='closed')return true;if(typeof NPC_STREET_FOOD!=='undefined'&&NPC_STREET_FOOD.isStall(b.int.id))return !NPC_STREET_FOOD.isOpen(b.int.id);const nowMin=(S.d||1)*1440+(S.t||0);if((b.forcedUntil&&b.forcedUntil>tm)||(b.ownerPass&&b.ownerPass>tm)||(S.st?.forcedDoors?.[b.int.id]>nowMin)||(S.st?.doorPasses?.[b.int.id]>nowMin))return false;const hr=b.int.schedule||BIZ_HOURS[b.int.id];if(!hr)return false;const h=S.t/60;if(hr[1]>24)return !(h>=hr[0]||h<(hr[1]-24));return h<hr[0]||h>=hr[1]}
+function bldClosed(b){if(!b||!b.int)return false;if(b.int.id==='casa_barrio')return !(S.home&&S.home.ownBarrio)&&!(typeof MP_LOCAL!=='undefined'&&MP_LOCAL.remoteHomeOwner('casa_barrio'));if(b.businessId&&S.bizEco?.businesses?.[b.businessId]?.status==='closed')return true;if(b.owner==='Jugador'||(b.businessId&&S.bizEco?.businesses?.[b.businessId]?.owner==='Jugador'))return false;if(typeof NPC_STREET_FOOD!=='undefined'&&NPC_STREET_FOOD.isStall(b.int.id))return !NPC_STREET_FOOD.isOpen(b.int.id);const nowMin=(S.d||1)*1440+(S.t||0);if((b.forcedUntil&&b.forcedUntil>tm)||(b.ownerPass&&b.ownerPass>tm)||(S.st?.forcedDoors?.[b.int.id]>nowMin)||(S.st?.doorPasses?.[b.int.id]>nowMin))return false;const hr=b.int.schedule||BIZ_HOURS[b.int.id];if(!hr)return false;const h=S.t/60;if(hr[1]>24)return !(h>=hr[0]||h<(hr[1]-24));return h<hr[0]||h>=hr[1]}
 function closedDoorDlg(b){
   if(b?.businessId&&S.bizEco?.businesses?.[b.businessId]?.owner==='Jugador'&&S.bizEco.businesses[b.businessId].status==='closed'){
     show({n:`🔒 ${b.n}`,o:()=>[['🔑 Reabrir mi negocio',()=>{const result=BIZ_ECO.reopenBusiness(b.businessId);toast(result);return ''}],['📊 Ver gestión y deudas',()=>{BIZ_ECO.openManagerDlg('mis_negocios',b.businessId);return ''}]]},'El local cerró por pérdidas. Puedes recapitalizarlo y volver a abastecerlo.');
@@ -2714,6 +2769,18 @@ if(!skipVeh&&!q.veh){
   for(const v of TR){const box=vehicleFootprint(v);
     if(q.x+R<=box.x0||q.x-R>=box.x1||q.z+R<=box.z0||q.z-R>=box.z1)continue;
     const nx=clamp(q.x,box.x0,box.x1),nz=clamp(q.z,box.z0,box.z1),dx=q.x-nx,dz=q.z-nz,l=Math.hypot(dx,dz);if(l<R){if(l>1e-4){q.x+=dx/l*(R-l);q.z+=dz/l*(R-l)}else q.z=box.z1+R}}
+  if(typeof DOMINICAN_LIFE!=='undefined'&&typeof DOMINICAN_LIFE.getRdScenes==='function'){
+    const rdList=DOMINICAN_LIFE.getRdScenes();
+    for(let i=0;i<rdList.length;i++){
+      const sc=rdList[i];
+      if(sc.kind!=='platanera'&&sc.kind!=='broken_concho')continue;
+      const hw=sc.ax==='x'?(sc.kind==='platanera'?2.25:1.9):(sc.kind==='platanera'?.95:.85);
+      const hd=sc.ax==='x'?(sc.kind==='platanera'?.95:.85):(sc.kind==='platanera'?2.25:1.9);
+      const box={x0:sc.x-hw,x1:sc.x+hw,z0:sc.z-hd,z1:sc.z+hd};
+      if(q.x+R<=box.x0||q.x-R>=box.x1||q.z+R<=box.z0||q.z-R>=box.z1)continue;
+      pushCircleOutOfRect(q,R,box);
+    }
+  }
 }}
 if(q===pl){for(const b of B){
   if(!b.int||!bldClosed(b))continue;

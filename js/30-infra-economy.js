@@ -385,6 +385,7 @@ var INFRA={
     }else if(localR.pressure<20&&wa.homeTank.level>0){
       wa.homeTank.level=Math.max(0,+(wa.homeTank.level-4*hoursDt).toFixed(1));
     }
+    if(typeof tickHomeUtilities==='function')tickHomeUtilities(hoursDt);
 
     const rWa=inf.resources.agua_potable;
     rWa.prod=totalProd;rWa.demand=Math.round(totalDem);rWa.stock=Math.round(totalLevel/5);

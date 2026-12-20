@@ -1020,7 +1020,96 @@ const PHYS={
     ];
   },
 
-  // Apps del teléfono: CeroEats (Delivery) y CeroShop (Tienda Online)
+  // Apps del teléfono: CeroEats (Delivery con Carrito) y CeroShop (Tienda Online)
+  getDeliveryCart(bizId){
+    if(!this._deliveryCart||this._deliveryCart.bizId!==bizId){
+      this._deliveryCart={bizId,items:[],dest:'ubicacion_actual'};
+    }
+    return this._deliveryCart;
+  },
+
+  addToDeliveryCart(bizId,itemId){
+    const cart=this.getDeliveryCart(bizId);
+    if(ITEMS[itemId])cart.items.push(itemId);
+    return cart;
+  },
+
+  removeFromDeliveryCart(bizId,itemId){
+    const cart=this.getDeliveryCart(bizId);
+    const idx=cart.items.lastIndexOf(itemId);
+    if(idx>=0)cart.items.splice(idx,1);
+    return cart;
+  },
+
+  openDeliveryBizMenu(bizId){
+    const bizList=this.getDeliveryBusinesses();
+    const b=bizList.find(x=>x.id===bizId);
+    if(!b){this.openDeliveryApp();return ''}
+    if(!b.open){toast(`🔒 ${b.name} está cerrado (${b.openH}:00–${b.closeH}:00).`);this.openDeliveryApp();return ''}
+    const homeId=(typeof upFloor!=='undefined'&&upFloor&&['cuarto_p2','casa_barrio','apto_ciudad','lomas_home','ensanche_apto'].includes(upFloor.id))?upFloor.id:(S.home&&S.home.ownBarrio?'casa_barrio':S.home&&S.home.ownApto?'apto_ciudad':'cuarto_p2');
+    const cart=this.getDeliveryCart(b.id);
+    const counts={};
+    cart.items.forEach(id=>{counts[id]=(counts[id]||0)+1});
+    const sub=cart.items.reduce((acc,id)=>acc+(ITEMS[id]?.c||5),0);
+    const total=cart.items.length?sub+b.fee:0;
+    const isHere=cart.dest==='ubicacion_actual';
+    const itemOps=[];
+    // Acciones por producto: agregar (+1) y quitar (-1) sin salir del menú
+    b.menu.forEach(id=>{
+      itemOps.push([`➕ Agregar ${ITEMS[id].n} ($${ITEMS[id].c})`,()=>{
+        this.addToDeliveryCart(b.id,id);
+        this.openDeliveryBizMenu(b.id);
+        return '';
+      }]);
+      itemOps.push([`➖ Quitar ${ITEMS[id].n}`,()=>{
+        this.removeFromDeliveryCart(b.id,id);
+        this.openDeliveryBizMenu(b.id);
+        return '';
+      }]);
+    });
+    const idxDestHere=itemOps.length;
+    itemOps.push(['📍 Destino: Mi ubicación actual',()=>{cart.dest='ubicacion_actual';this.openDeliveryBizMenu(b.id);return ''}]);
+    const idxDestHome=itemOps.length;
+    itemOps.push(['🏠 Destino: Mi vivienda',()=>{cart.dest=homeId;this.openDeliveryBizMenu(b.id);return ''}]);
+    const idxConfirm=itemOps.length;
+    itemOps.push([`🛵 Confirmar pedido (${cart.items.length} art. · $${total})`,()=>{
+      const res=this.placeFoodOrder(b.id,cart.items.slice(),cart.dest);
+      toast(res.msg);
+      if(res.ok){cart.items=[];this.openDeliveryApp()}
+      else this.openDeliveryBizMenu(b.id);
+      return '';
+    }]);
+    const idxClear=itemOps.length;
+    itemOps.push(['🗑️ Vaciar carrito',()=>{cart.items=[];this.openDeliveryBizMenu(b.id);return ''}]);
+    const idxBack=itemOps.length;
+    itemOps.push(['← Volver a CeroEats',()=>{this.openDeliveryApp();return ''}]);
+
+    const cartSummary=cart.items.length
+      ?`<div class="app-order" style="flex-direction:column;align-items:stretch;gap:6px">`
+        +`<div><strong>🛒 Carrito (${cart.items.length} ${cart.items.length===1?'artículo':'artículos'})</strong><small>Comida $${sub} + 1 envío $${b.fee} = <b>$${total}</b> · Efectivo: $${S.m}</small></div>`
+        +`<div style="display:flex;gap:6px;flex-wrap:wrap">`
+        +`<button type="button" onclick="phoneRunAction(${idxConfirm})" style="flex:1">🛵 Pedir todo junto ($${total})</button>`
+        +`<button type="button" onclick="phoneRunAction(${idxClear})">🗑️ Vaciar</button>`
+        +`</div></div>`
+      :`<div class="app-empty">Tu carrito está vacío. Toca <b>+ Agregar</b> en varios platos para pedirlos todos juntos con un solo envío ($${b.fee}).</div>`;
+
+    const menuHtml=`<div class="app-hero eats-hero"><small>MENÚ · ${esc(b.name)}</small><strong>${esc(b.foodType)}</strong><span>Envío único: $${b.fee} · Agrega todo lo que quieras al carrito.</span></div>`
+      +`<div class="app-work-actions" style="margin-bottom:8px">`
+      +`<button type="button" onclick="phoneRunAction(${idxDestHere})" style="${isHere?'outline:2px solid #f43f5e;font-weight:900':''}">📍 Recibir aquí${isHere?' ✓':''}</button>`
+      +`<button type="button" onclick="phoneRunAction(${idxDestHome})" style="${!isHere?'outline:2px solid #f43f5e;font-weight:900':''}">🏠 Recibir en casa${!isHere?' ✓':''}</button>`
+      +`</div>`
+      +cartSummary
+      +b.menu.map((id,i)=>{
+        const qty=counts[id]||0;
+        return `<div class="food-item"><div><strong>${esc(ITEMS[id].n)}${qty?` <span style="color:#fbbf24">×${qty}</span>`:''}</strong><small>$${ITEMS[id].c} c/u</small></div>`
+          +(qty?`<button type="button" onclick="phoneRunAction(${i*2+1})">−</button>`:'')
+          +`<button type="button" onclick="phoneRunAction(${i*2})">+ Agregar</button></div>`;
+      }).join('')
+      +`<div style="margin-top:8px"><button type="button" onclick="phoneRunAction(${idxBack})" style="width:100%">← Volver a locales</button></div>`;
+    show({n:b.name,phone:1,phoneInline:1,o:()=>itemOps},`Menú de ${b.name}`,menuHtml);
+    return '';
+  },
+
   openDeliveryApp(){
     const ph=this.ensure();
     const bizList=this.getDeliveryBusinesses();
@@ -1033,15 +1122,7 @@ const PHYS={
     bizList.forEach(b=>{
       ops.push([`${b.open?'🟢':'🔴'} ${b.name} (${b.foodType} · envío $${b.fee})`,()=>{
         if(!b.open)return `${b.name} está cerrado (${b.openH}:00–${b.closeH}:00).`;
-        const homeId=(typeof upFloor!=='undefined'&&upFloor&&['cuarto_p2','casa_barrio','apto_ciudad'].includes(upFloor.id))?upFloor.id:(S.home&&S.home.ownBarrio?'casa_barrio':S.home&&S.home.ownApto?'apto_ciudad':'cuarto_p2');
-        const itemOps=[
-          ...b.menu.map(id=>[`📍 Pedir aquí (${ITEMS[id].n} · $${ITEMS[id].c + b.fee})`,()=>{toast(this.placeFoodOrder(b.id,[id],'ubicacion_actual').msg);this.openDeliveryApp();return ''}]),
-          ...b.menu.map(id=>[`🏠 Pedir a mi vivienda (${ITEMS[id].n} · $${ITEMS[id].c + b.fee})`,()=>{toast(this.placeFoodOrder(b.id,[id],homeId).msg);this.openDeliveryApp();return ''}])
-        ];
-        const menuHtml=`<div class="app-hero eats-hero"><small>MENÚ · ${esc(b.name)}</small><strong>${esc(b.foodType)}</strong><span>Elige qué pedir y dónde recibirlo.</span></div>`
-          +b.menu.map((id,i)=>`<div class="food-item"><div><strong>${esc(ITEMS[id].n)}</strong><small>Precio con envío: $${ITEMS[id].c+b.fee}</small></div><button type="button" onclick="phoneRunAction(${i})">📍 Aquí</button><button type="button" onclick="phoneRunAction(${i+b.menu.length})">🏠 Casa</button></div>`).join('');
-        show({n:b.name,phone:1,phoneInline:1,o:()=>itemOps},`Menú de ${b.name}`,menuHtml);
-        return '';
+        return this.openDeliveryBizMenu(b.id);
       }]);
     });
     const veh=this.courierVehicleProfile();
@@ -1049,10 +1130,10 @@ const PHYS={
     const pkgBank=accts.cero?'Banco de Cero':accts.coop?'Cooperativa Sur':'efectivo';
     ops.push([`${veh.label} Reparto local (${veh.mins}m · -${veh.energyCost}% energía · +$${30+veh.bonus}+propina)`,()=>{toast(this.workAsCourier('independiente').msg);this.openDeliveryApp();return ''}]);
     ops.push([`📦 Reparto de paquetes (${veh.mins}m · pago a ${pkgBank})`,()=>{toast(this.workAsCourier('paquetes').msg);this.openDeliveryApp();return ''}]);
-    const html=`<div class="app-hero eats-hero"><small>COMIDA Y REPARTIDORES · ${esc(veh.label)}</small><strong>¿Qué se come hoy?</strong><span>Pide a tu ubicación o vivienda, o haz rutas con tu transporte actual.</span></div>`
+    const html=`<div class="app-hero eats-hero"><small>COMIDA Y REPARTIDORES · ${esc(veh.label)}</small><strong>¿Qué se come hoy?</strong><span>Arma tu carrito en cualquier local y recibe todo junto con un solo envío.</span></div>`
       +`<div class="app-stat-row"><span>💵 Efectivo <b>$${S.m}</b></span><span>⚡ Energía <b>${Math.round(S.e||0)}%</b></span><span>🛵 Entregas <b>${ph.deliveryJob.completed||0}</b></span></div>`
       +`<div class="id-section-title">Tus pedidos</div>`
-      +(activeOrders.length?activeOrders.map(o=>{const idx=ready.indexOf(o);const destLb=o.dest==='ubicacion_actual'?'Tu ubicación':o.dest;return `<div class="app-order"><span>🥡</span><div><strong>${esc(o.bizName)}</strong><small>#${esc(o.id)} · ${esc(o.status)} · ${o.courierName?`Repartidor: ${esc(o.courierName)} · `:''}${esc(destLb)} · ${Math.ceil(o.remainingMins)} min</small></div>${idx>=0?`<button type="button" onclick="phoneRunAction(${idx})">Recoger</button>`:''}</div>`}).join(''):'<div class="app-empty">Sin pedidos activos. Elige un local para empezar.</div>')
+      +(activeOrders.length?activeOrders.map(o=>{const idx=ready.indexOf(o);const destLb=o.destProp==='ubicacion_actual'?'Tu ubicación':(o.destLabel||o.destProp||'Vivienda');return `<div class="app-order"><span>🥡</span><div><strong>${esc(o.bizName)} (${o.items.length} art.)</strong><small>#${esc(o.id)} · ${esc(o.status)} · ${o.courierName?`Repartidor: ${esc(o.courierName)} · `:''}${esc(destLb)} · ${Math.ceil(o.remainingMins)} min</small></div>${idx>=0?`<button type="button" onclick="phoneRunAction(${idx})">Recoger</button>`:''}</div>`}).join(''):'<div class="app-empty">Sin pedidos activos. Elige un local para empezar.</div>')
       +`<div class="id-section-title">Locales <span>${bizList.filter(b=>b.open).length} abiertos</span></div>`
       +bizList.map((b,i)=>`<button class="app-restaurant" type="button" onclick="phoneRunAction(${ready.length+i})"><span>🍽️</span><div><strong>${esc(b.name)}</strong><small>${esc(b.foodType)} · Envío $${b.fee}</small></div><b class="${b.open?'open':''}">${b.open?'Abierto':'Cerrado'}</b></button>`).join('')
       +`<div class="id-section-title">Trabajar como repartidor · ${esc(veh.label)} (Rep. ${ph.deliveryJob.rep||10})</div><div class="app-work-actions"><button type="button" onclick="phoneRunAction(${ready.length+bizList.length})">🛵 Reparto local (+$${30+veh.bonus})</button><button type="button" onclick="phoneRunAction(${ready.length+bizList.length+1})">📦 Paquetería (${esc(pkgBank)})</button></div>`;

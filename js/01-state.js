@@ -143,7 +143,10 @@ const ITEMS={
   coctel_tropical:{n:'Cóctel tropical',c:24,w:.5,food:1,drink:1,h:30,e:25,perish:0,d:'+30 hambre, +25 energía'},
   coctel_neon:{n:'Cóctel Neón VIP',c:24,w:.5,vice:'alc',drunk:26,dep:9,e:30,hp:0,d:'+30 energía, contiene alcohol'},
   cerveza_bar:{n:'Cerveza fría de barra',c:9,w:.5,vice:'alc',drunk:22,dep:8,e:18,hp:0,d:'+18 energía, contiene alcohol'},
+  cerveza_gobernador:{n:'Cerveza Gobernador fría',c:10,w:.55,vice:'alc',drink:1,drunk:24,dep:9,e:16,hp:0,d:'Cerveza fría vestida de novia · +16 energía, sube alcohol'},
   ron_bar:{n:'Trago de ron',c:15,w:.5,vice:'alc',drunk:38,dep:12,e:25,hp:0,d:'+25 energía, contiene alcohol'},
+  trago_grabul:{n:'Trago de Ron Grabul',c:12,w:.35,vice:'alc',drink:1,drunk:34,dep:13,e:22,hp:0,d:'Romo fuerte de esquina · +22 energía, pega duro'},
+  ron_grabul:{n:'Botella de Ron Grabul',c:26,w:1.0,vice:'alc',drink:1,drunk:48,dep:18,e:28,hp:0,d:'Botella entera de Ron Grabul · alto grado alcohólico'},
   destornillador:{n:'Destornillador aislado',c:18,w:.4,tool:1,d:'Abre cajas eléctricas y fuerza cerraduras'},
   alicate:{n:'Alicate electricista',c:28,w:.5,tool:1,d:'Herramienta segura para manipular breakers y cables'},
   llave_inglesa:{n:'Llave inglesa',c:34,w:1.1,tool:1,d:'Reparación de emergencia de motor (+28%) en carretera'},
@@ -281,8 +284,16 @@ function eatFood(id,arr){const list=arr||S.inv,i=list.indexOf(id),it=ITEMS[id];i
   return `🍽️ Consumiste ${it.n} (${it.h?`+${Math.round(it.h*mult)} hambre`:''}${it.e?` +${Math.round(it.e*mult)} energía`:''}${it.hp?` +${Math.round(it.hp*mult)} salud`:''}${isDrink?' +30 sed':''}${fr<50?' · algo pasado':''}).`}
 function ensureWaterState(){
   if(!S.water||typeof S.water!=='object')S.water=defaultWater();
-  S.water.containers=Object.assign(defaultWater().containers,S.water.containers||{});
-  S.water.storage=Object.assign(defaultWater().storage,S.water.storage||{});
+  if(!S.water.containers||typeof S.water.containers!=='object')S.water.containers=defaultWater().containers;
+  else{
+    const defC=defaultWater().containers;
+    for(const k in defC)if(!S.water.containers[k])S.water.containers[k]=defC[k];
+  }
+  if(!S.water.storage||typeof S.water.storage!=='object')S.water.storage=defaultWater().storage;
+  else{
+    const defS=defaultWater().storage;
+    for(const k in defS)if(S.water.storage[k]===undefined)S.water.storage[k]=defS[k];
+  }
   if(S.util&&S.util.tinaco)S.water.storage.tinaco=1;
   return S.water;
 }
@@ -652,9 +663,34 @@ function washClothes(duration){
 }
 function useToilet(){
   advanceGameMinutes(5,'wash');
+  if(typeof upFloor!=='undefined'&&upFloor&&typeof consumeHomeWater==='function')consumeHomeWater(8,upFloor.id);
   S.toiletDueDay=S.d+3;
   if(typeof PLAYER_LIFE!=='undefined')PLAYER_LIFE.toilet();
-  return '🚻 Fuiste al baño. La necesidad volverá dentro de 3 días.';
+  if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,'sit',2.6);
+  const inPublicBath=typeof inBld!=='undefined'&&inBld&&inBld.int&&inBld.int.id==='ducha';
+  if(inPublicBath&&typeof shout==='function'){
+    const lines=[
+      '¡Diablo, y qué bajo el diablo es ese?!',
+      '¡Coñaso, prende el abanico o abre la puerta que me ahogo!',
+      '¡Ay mi madre, tiraron una bomba en el baño público!',
+      '¡Klk compadre, comiste habichuelas con dulce o qué?!'
+    ];
+    const pool=[...(typeof NP!=='undefined'&&Array.isArray(NP)?NP:[]),...(typeof AM!=='undefined'&&Array.isArray(AM)?AM:[])];
+    const nearby=pool.filter(n=>{
+      if(!n||n.gone||n.vis===0||n.t==='dog')return false;
+      const nx=n.px!==undefined?n.px:n.x,nz=n.pz!==undefined?n.pz:n.z;
+      return Number.isFinite(nx)&&Number.isFinite(nz)&&typeof pl!=='undefined'&&Math.hypot(nx-pl.x,nz-pl.z)<14;
+    });
+    if(nearby.length){
+      const speaker=nearby[Math.floor(Math.random()*nearby.length)];
+      shout(speaker,lines[Math.floor(Math.random()*lines.length)],4.2);
+    }else if(typeof wit==='function'){
+      wit(lines,'bano_publico');
+    }
+  }
+  return inPublicBath
+    ?'🚻 Usaste el inodoro del baño público. Afuera alguien soltó un comentario por el olor.'
+    :'🚻 Fuiste al baño. La necesidad volverá dentro de 3 días.';
 }
 const HAIR_TYPES=[['liso','Liso'],['rizo','Rizo / Ondulado'],['crespo','Crespo / Afro']];
 const HAIR_GROWTH_PATHS={

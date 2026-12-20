@@ -386,29 +386,195 @@ function buildUBoxes(){for(const b of B){if(b.bg)continue;const id=b.int?b.int.i
     physicalState:persisted&&persisted.physicalState==='disconnected'?'disconnected':'connected',
     infrastructure:persisted&&persisted.mode==='underground'||b.sty==='ciudad'?'underground':'aerial'})}}
 function hasPower(bId,dist){const ub=UBOX.find(u=>u.bId===bId);if(ub&&ub.cutUntil>tm)return false;if(bId==='mybiz'&&S.biz?.type&&S.biz.inverter)return true;const bizRec=S.bizEco&&S.bizEco.businesses?Object.values(S.bizEco.businesses).find(b=>b&&(b.bId===bId||b.id===bId)):null;if(bizRec&&((bizRec.equipment&&bizRec.equipment.inversor_biz)||(Array.isArray(bizRec.expansions)&&bizRec.expansions.includes('respaldo_inversor'))))return true;if(typeof INFRA!=='undefined'&&INFRA._inited){const st=INFRA.getBuildingPowerState(bId,dist||'barrio');if(!st.hasPower)return false;if(st.mode==='generador'||st.mode==='bateria')return true}const u=BIZ_UTIL[bId];if(u&&u.gen)return true;if(BLK)return false;const sec=ub?ub.sec:sectorOfBld(bId);if(!sectorPower(sec))return false;if(S.grid.eliteCut&&!S.grid.fairMode&&dist==='barrio')return false;return !(u&&u.luz==='none')}
+function ensureHomeUtilityBackup(){
+  if(!S.util)S.util={luz:'none',agua:'legal',net:'none',inv:0,tinaco:0,cama:0,fibra:0};
+  if(S.util.inv){
+    if(typeof S.util.invCharge!=='number'||!Number.isFinite(S.util.invCharge))S.util.invCharge=100;
+  }else{
+    S.util.invCharge=Math.max(0,Number(S.util.invCharge)||0);
+  }
+  S.util.invCap=100;
+  S.util.kwhUsed=Math.max(0,Number(S.util.kwhUsed)||0);
+  if(typeof ensureWaterState==='function')ensureWaterState();
+  return S.util;
+}
+function homeGridPowerAvailable(flId){
+  if(typeof NEIGHBOR_UTILS!=='undefined'&&NEIGHBOR_UTILS.homePower())return true;
+  if(S.utilityDebt?.suspended)return false;
+  if(flId==='apto_ciudad')return true;
+  if(S.util.luz==='none')return false;
+  if(typeof INFRA!=='undefined'&&INFRA._inited){
+    const d=flId==='lomas_home'?'lomas_oeste':flId==='ensanche_apto'?'ensanche_sur':'barrio';
+    if(!INFRA.getBuildingPowerState(flId||'cuarto',d).hasPower)return false;
+  }
+  const sec=sectorOfBld(flId||'cuarto_p2');
+  if(!sectorPower(sec))return false;
+  return !BLK&&!(S.grid.eliteCut&&!S.grid.fairMode);
+}
+function homeGridWaterAvailable(flId){
+  const isVip=flId==='apto_ciudad';
+  if(isVip)return true;
+  if(S.utilityDebt?.suspended||S.util.agua==='none')return false;
+  const dist=flId==='lomas_home'?'lomas_oeste':flId==='ensanche_apto'?'ensanche_sur':'barrio';
+  if(typeof INFRA!=='undefined'&&INFRA._inited){
+    const r=INFRA.ensure().water.reservoirs[dist]||INFRA.ensure().water.reservoirs.barrio;
+    if(!r||r.pressure<20||r.contaminated)return false;
+  }
+  return !(S.grid.watCut&&!S.grid.fairMode&&(dist==='barrio'||dist==='puerto'));
+}
+function consumeHomePower(wh,flId,label='equipo'){
+  ensureHomeUtilityBackup();
+  const watts=Math.max(0,Number(wh)||0);
+  if(watts<=0)return{ok:true,source:'none',invCharge:S.util.invCharge};
+  const fid=flId||(upFloor&&upFloor.id)||'cuarto_p2';
+  const gridUp=homeGridPowerAvailable(fid);
+  if(gridUp){
+    S.util.kwhUsed=+(S.util.kwhUsed+watts/1000).toFixed(3);
+    return{ok:true,source:'red',kwh:watts/1000,invCharge:S.util.invCharge};
+  }
+  if(S.util.inv&&S.util.invCharge>0){
+    const pctDrain=+(watts/25).toFixed(2); // 2500 Wh banco completo = 100%
+    S.util.invCharge=Math.max(0,+(S.util.invCharge-pctDrain).toFixed(2));
+    S.util.kwhUsed=+(S.util.kwhUsed+watts/1000).toFixed(3);
+    if(S.util.invCharge<=0&&typeof toast==='function'){
+      toast(`🪫 ¡El inversor se descargó usando ${label}! Espera a que vuelva la luz.`);
+    }else if(S.util.invCharge<=20&&typeof toast==='function'){
+      toast(`🔋 Batería del inversor baja (${Math.round(S.util.invCharge)}%) tras usar ${label}.`);
+    }
+    return{ok:true,source:'inversor',drainedPct:pctDrain,invCharge:S.util.invCharge};
+  }
+  return{ok:false,source:'sin_luz',invCharge:S.util.invCharge,reason:'⚡ Sin electricidad ni carga en el inversor.'};
+}
+function pumpCisternaToTinaco(liters,flId){
+  ensureHomeUtilityBackup();
+  const ws=S.water&&S.water.storage;
+  if(!ws||!ws.cisterna||ws.cisternaLevel<=0)return{ok:false,moved:0,reason:'🚰 La cisterna está vacía.'};
+  const fid=flId||(upFloor&&upFloor.id)||'cuarto_p2';
+  if(!homePower(fid))return{ok:false,moved:0,reason:'⚡ La bomba de la cisterna necesita luz o carga en el inversor para subir agua.'};
+  const room=ws.tinaco?Math.max(0,(ws.tinacoCapacity||450)-(ws.tinacoLevel||0)):liters;
+  const move=Math.min(liters||120,ws.cisternaLevel,ws.tinaco?room:liters||120);
+  if(move<=0)return{ok:false,moved:0,reason:'🛢️ El tinaco ya está lleno.'};
+  const pumpWh=Math.max(35,move*1.4);
+  const pwr=consumeHomePower(pumpWh,fid,'bomba de cisterna');
+  if(!pwr.ok)return{ok:false,moved:0,reason:pwr.reason};
+  ws.cisternaLevel=Math.max(0,+(ws.cisternaLevel-move).toFixed(1));
+  if(ws.tinaco)ws.tinacoLevel=Math.min(ws.tinacoCapacity||450,+((ws.tinacoLevel||0)+move).toFixed(1));
+  return{ok:true,moved:+move.toFixed(1),powerSource:pwr.source,invCharge:S.util.invCharge};
+}
+function consumeHomeWater(liters,flId){
+  ensureHomeUtilityBackup();
+  const need=Math.max(0,Number(liters)||0);
+  if(need<=0)return{ok:true,source:'none'};
+  const fid=flId||(upFloor&&upFloor.id)||'cuarto_p2';
+  const ws=S.water&&S.water.storage;
+  const gridUp=homeGridWaterAvailable(fid);
+  // Si hay tinaco instalado y tiene agua, descuenta del tinaco (y si hay presión de red, la red repone parte)
+  if(ws&&ws.tinaco&&ws.tinacoLevel>0){
+    const fromTinaco=Math.min(ws.tinacoLevel,need);
+    ws.tinacoLevel=Math.max(0,+(ws.tinacoLevel-fromTinaco).toFixed(1));
+    const rem=need-fromTinaco;
+    if(rem<=0.05)return{ok:true,source:'tinaco',tinacoLevel:ws.tinacoLevel};
+    if(gridUp)return{ok:true,source:'tinaco+red',tinacoLevel:ws.tinacoLevel};
+    if(ws.cisterna&&ws.cisternaLevel>0){
+      const pumped=pumpCisternaToTinaco(Math.max(rem,40),fid);
+      if(!pumped.ok)return{ok:false,reason:pumped.reason};
+      ws.tinacoLevel=Math.max(0,+(ws.tinacoLevel-rem).toFixed(1));
+      return{ok:true,source:'cisterna_bomba',tinacoLevel:ws.tinacoLevel,cisternaLevel:ws.cisternaLevel,powerSource:pumped.powerSource};
+    }
+    return{ok:false,reason:'🛢️ Se agotó el agua del tinaco.'};
+  }
+  // Si no hay tinaco con agua pero hay cisterna, la bomba eléctrica sube el agua (descontando luz/inversor)
+  if(ws&&ws.cisterna&&ws.cisternaLevel>0){
+    if(!homePower(fid))return{ok:false,reason:'⚡ Tienes agua en la cisterna, pero sin luz ni inversor la bomba no enciende.'};
+    const take=Math.min(ws.cisternaLevel,need);
+    const pwr=consumeHomePower(Math.max(25,take*2.2),fid,'bomba de cisterna');
+    if(!pwr.ok)return{ok:false,reason:pwr.reason};
+    ws.cisternaLevel=Math.max(0,+(ws.cisternaLevel-take).toFixed(1));
+    return{ok:true,source:'cisterna_bomba',cisternaLevel:ws.cisternaLevel,powerSource:pwr.source};
+  }
+  if(gridUp)return{ok:true,source:'red'};
+  return{ok:false,reason:'🚰 No hay agua en la red ni reserva en tinaco/cisterna.'};
+}
+function tickHomeUtilities(hoursDt){
+  if(!hoursDt||hoursDt<=0)return;
+  ensureHomeUtilityBackup();
+  const fid=(upFloor&&upFloor.id)||'casa_barrio';
+  const gridPwr=homeGridPowerAvailable(fid);
+  if(S.util.inv){
+    if(gridPwr){
+      if(S.util.invCharge<100){
+        const gain=Math.min(100-S.util.invCharge,18*hoursDt);
+        S.util.invCharge=Math.min(100,+(S.util.invCharge+gain).toFixed(2));
+        S.util.kwhUsed=+(S.util.kwhUsed+gain*0.028).toFixed(3);
+      }
+    }else if(S.util.invCharge>0){
+      // Consumo pasivo de luces/nevera/equipos en hogar cuando se sostiene con el inversor
+      let activeW=110;
+      if(typeof OBJ3D!=='undefined'&&OBJ3D.ensure){
+        const insts=Object.values(OBJ3D.ensure().instances||{});
+        for(const it of insts){
+          if(it&&it.on&&!it.broken&&['casa_barrio','cuarto_p2','casa_bano','lomas_home','ensanche_apto'].includes(it.locId)){
+            const sp=OBJ3D.CATALOG&&OBJ3D.CATALOG[it.kind];
+            if(sp&&sp.powerW)activeW+=sp.powerW*0.35;
+          }
+        }
+      }
+      consumeHomePower(activeW*hoursDt,fid,'respaldo doméstico');
+    }
+  }
+  // Relleno lento de tinaco cuando hay presión de red
+  const ws=S.water&&S.water.storage;
+  if(ws&&ws.tinaco&&ws.tinacoLevel<(ws.tinacoCapacity||450)&&homeGridWaterAvailable(fid)){
+    ws.tinacoLevel=Math.min(ws.tinacoCapacity||450,+(ws.tinacoLevel+18*hoursDt).toFixed(1));
+  }
+}
 function hasWater(dist,isHome){
+  if(typeof ensureHomeUtilityBackup==='function')ensureHomeUtilityBackup();
+  const ws=S.water&&S.water.storage;
+  const hasTinacoWater=!!(ws&&ws.tinaco&&ws.tinacoLevel>0);
+  const hasCisternaPump=!!(ws&&ws.cisterna&&ws.cisternaLevel>0&&homePower((typeof upFloor!=='undefined'&&upFloor&&upFloor.id)||'casa_barrio'));
   if(isHome&&S.utilityDebt?.suspended){
-    if(S.water&&S.water.storage&&((S.water.storage.tinaco&&S.water.storage.tinacoLevel>0)||(S.water.storage.cisterna&&S.water.storage.cisternaLevel>0)))return true;
-    return !!S.util.tinaco;
+    if(hasTinacoWater||hasCisternaPump)return true;
+    return false;
   }
   if(typeof INFRA!=='undefined'&&INFRA._inited){
-    const ws=INFRA.getBuildingWaterState(dist||'barrio',isHome);
-    if(!ws.hasWater){
-      if(isHome&&S.water&&S.water.storage&&((S.water.storage.tinaco&&S.water.storage.tinacoLevel>0)||(S.water.storage.cisterna&&S.water.storage.cisternaLevel>0)))return true;
+    const infWs=INFRA.getBuildingWaterState(dist||'barrio',isHome);
+    if(!infWs.hasWater){
+      if(isHome&&(hasTinacoWater||hasCisternaPump))return true;
       return false;
     }
   }
   if(isHome){
-    const fid=upFloor&&upFloor.id;
+    const fid=typeof upFloor!=='undefined'&&upFloor&&upFloor.id;
     if(fid==='apto_ciudad')return true;
-    if(S.util.agua==='none')return false;
-    if(S.util.tinaco)return true;
+    if(S.util.agua==='none'&&!hasTinacoWater&&!hasCisternaPump)return false;
+    if(hasTinacoWater||hasCisternaPump)return true;
     if(S.grid.watCut&&!S.grid.fairMode&&(dist==='barrio'||dist==='puerto'))return false;
-    return true
+    return true;
   }
-  return !(S.grid.watCut&&!S.grid.fairMode&&(dist==='barrio'||dist==='puerto'))
+  return !(S.grid.watCut&&!S.grid.fairMode&&(dist==='barrio'||dist==='puerto'));
 }
-function homePower(flId){if(typeof NEIGHBOR_UTILS!=='undefined'&&NEIGHBOR_UTILS.homePower())return true;if(S.utilityDebt?.suspended)return !!S.util.inv;if(flId==='apto_ciudad')return true;if(S.util.luz==='none')return false;if(S.util.inv)return true;if(typeof INFRA!=='undefined'&&INFRA._inited){const d=flId==='lomas_home'?'lomas_oeste':flId==='ensanche_apto'?'ensanche_sur':'barrio';if(!INFRA.getBuildingPowerState(flId||'cuarto',d).hasPower)return false}const sec=sectorOfBld(flId||'cuarto_p2');if(!sectorPower(sec))return false;return !BLK&&!(S.grid.eliteCut&&!S.grid.fairMode)}
+function homePower(flId){
+  if(typeof ensureHomeUtilityBackup==='function')ensureHomeUtilityBackup();
+  const gridUp=typeof homeGridPowerAvailable==='function'
+    ?homeGridPowerAvailable(flId)
+    :(()=>{
+      if(typeof NEIGHBOR_UTILS!=='undefined'&&NEIGHBOR_UTILS.homePower())return true;
+      if(S.utilityDebt?.suspended)return false;
+      if(flId==='apto_ciudad')return true;
+      if(S.util.luz==='none')return false;
+      if(typeof INFRA!=='undefined'&&INFRA._inited){
+        const d=flId==='lomas_home'?'lomas_oeste':flId==='ensanche_apto'?'ensanche_sur':'barrio';
+        if(!INFRA.getBuildingPowerState(flId||'cuarto',d).hasPower)return false;
+      }
+      const sec=typeof sectorOfBld==='function'?sectorOfBld(flId||'cuarto_p2'):'barrio';
+      if(typeof sectorPower==='function'&&!sectorPower(sec))return false;
+      return !(typeof BLK!=='undefined'&&BLK)&&!(S.grid.eliteCut&&!S.grid.fairMode);
+    })();
+  if(gridUp)return true;
+  if(S.util.inv&&(S.util.invCharge===undefined||S.util.invCharge>0))return true;
+  return false;
+}
 function homeNet(flId){if(typeof NEIGHBOR_UTILS!=='undefined'&&NEIGHBOR_UTILS.homeNet())return true;if(S.utilityDebt?.suspended)return false;if(typeof INFRA!=='undefined'&&INFRA._inited){const d=flId==='apto_ciudad'?'ciudad':flId==='lomas_home'?'lomas_oeste':flId==='ensanche_apto'?'ensanche_sur':'barrio';if(INFRA.getDistrictNetState(d).status==='caido')return false}if(flId==='apto_ciudad')return !S.grid.netCut||true;return S.util.net!=='none'&&(!S.grid.netCut||!!S.util.fibra)}
 function hasElecTool(){return S.inv.includes('alicate')||S.inv.includes('destornillador')||!!S.edu.courses.elec}
 function uboxReact(ub){
@@ -549,7 +715,7 @@ function utilDlg(flId,notice=''){const fid=flId||(upFloor&&upFloor.id)||'cuarto_
   const residence=S.homeSys?.props?.[fid]?.n||({lomas_home:'Residencial Colina Verde',
     ensanche_apto:'Condominio Brisas del Sur',apto_ciudad:'Apartamento VIP',
     casa_barrio:'Casa Propia · Barrio Sur'})[fid]||'Cuarto alquilado · Barrio Sur';
-  const body=`Servicios de tu vivienda (${residence}):\n• ⚡ Luz: ${isVip?'VIP 24/7':lb(S.util.luz)} ${S.util.inv?'+ 🔋 Inversor':''} → ${pw?'Activa':'SIN LUZ'}\n• 💧 Agua: ${isVip?'VIP 24/7':lb(S.util.agua)} ${S.util.tinaco?'+ 🛢️ Tinaco 450L':''} → ${wa?'Activa':'SIN AGUA'}\n• 💧 Almacenamiento: Tinaco ${ws.tinacoLevel||0}/${ws.tinacoCapacity||450}L · Cisterna ${ws.cisternaLevel||0}/${ws.cisternaCapacity||1000}L · Agua potable ${ws.potable||0}L\n• 📡 Wi-Fi de vivienda: ${isVip?'Fibra VIP':lb(S.util.net)} ${S.util.fibra?'+ 🚀 Fibra':''} → ${nt?'En línea':'Sin red'}`;
+  const body=`Servicios de tu vivienda (${residence}):\n• ⚡ Luz: ${isVip?'VIP 24/7':lb(S.util.luz)} ${S.util.inv?`+ 🔋 Inversor (${Math.round(S.util.invCharge||0)}%)`:''} → ${pw?'Activa':'SIN LUZ'} · Consumo: ${(S.util.kwhUsed||0).toFixed(2)} kWh\n• 💧 Agua: ${isVip?'VIP 24/7':lb(S.util.agua)} ${S.util.tinaco?'+ 🛢️ Tinaco 450L':''} → ${wa?'Activa':'SIN AGUA'}\n• 💧 Almacenamiento: Tinaco ${ws.tinacoLevel||0}/${ws.tinacoCapacity||450}L · Cisterna ${ws.cisternaLevel||0}/${ws.cisternaCapacity||1000}L · Agua potable ${ws.potable||0}L\n• 📡 Wi-Fi de vivienda: ${isVip?'Fibra VIP':lb(S.util.net)} ${S.util.fibra?'+ 🚀 Fibra':''} → ${nt?'En línea':'Sin red'}`;
   const o={n:'🔌 Servicios CERO y Mejoras',o:()=>{const ops=[];
     if(!isVip){
       if(S.util.luz!=='legal')ops.push(['⚡ Contratar Cero-Luz Legal ($20 + recibo)',()=>{if(S.util.luz==='legal')return 'Contrato vigente.';if(S.m<20)return 'Necesitas $20.';S.m-=20;S.util.luz='legal';H('k',2);if(typeof save==='function')save();utilDlg(fid,'Contrato Cero-Luz activo. Pagaste $20. Recibo de $14 cada 4 días.');return ''}]);
@@ -558,16 +724,17 @@ function utilDlg(flId,notice=''){const fid=flId||(upFloor&&upFloor.id)||'cuarto_
       if(S.util.agua!=='ilegal')ops.push(['💧 Toma ilegal de tubo madre ($20 · $0/mes, riesgo)',()=>{if(S.m<20)return 'Necesitas $20.';S.m-=20;S.util.agua='ilegal';H('c',2);utilDlg(fid);return ''}]);
       if(S.util.net!=='legal')ops.push(['📡 Contratar Internet Cero-Net ($25 · trabajo remoto)',()=>{if(S.m<25)return 'Necesitas $25.';S.m-=25;S.util.net='legal';H('k',2);utilDlg(fid);return ''}]);
       if(typeof NEIGHBOR_UTILS!=='undefined')ops.push(['📡 Ver redes vecinas y medidor',()=>{NEIGHBOR_UTILS.openHome();return ''}]);
-      if(!S.util.inv)ops.push(['🔋 Instalar Inversor con Baterías ($140 · inmune a apagones)',()=>{if(S.m<140)return 'Necesitas $140.';S.m-=140;S.util.inv=1;toast('🔋 Inversor instalado: inmune a apagones de Barrio Sur.');utilDlg(fid);return ''}]);
+      if(!S.util.inv)ops.push(['🔋 Instalar Inversor con Baterías ($140 · inmune a apagones)',()=>{if(S.m<140)return 'Necesitas $140.';S.m-=140;S.util.inv=1;S.util.invCharge=100;toast('🔋 Inversor instalado al 100%: respalda tu vivienda durante apagones.');utilDlg(fid);return ''}]);
       if(!S.util.tinaco)ops.push(['🛢️ Instalar Tinaco de 450L ($180 · reserva doméstica)',()=>{ensureWaterState();if(S.m<180)return 'Necesitas $180.';S.m-=180;S.util.tinaco=1;S.water.storage.tinaco=1;S.water.storage.tinacoLevel=450;S.util.agua='legal';toast('🛢️ Tinaco instalado y lleno: reserva para 450 litros.');utilDlg(fid);return ''}]);
       if(!S.water.storage.cisterna)ops.push(['🚰 Instalar Cisterna de 1000L ($500 · alta reserva)',()=>{ensureWaterState();if(S.m<500)return 'Necesitas $500.';S.m-=500;S.water.storage.cisterna=1;S.water.storage.cisternaLevel=1000;S.util.agua='legal';toast('🚰 Cisterna instalada y llena: reserva para 1000 litros.');utilDlg(fid);return ''}]);
+      if(S.util.tinaco&&S.water.storage.cisterna&&S.water.storage.cisternaLevel>0&&S.water.storage.tinacoLevel<S.water.storage.tinacoCapacity)ops.push(['⚙️ Bombear agua de Cisterna → Tinaco (consume luz/inversor)',()=>{const r=pumpCisternaToTinaco(150,fid);return r.ok?`⚙️ Bomba activada: subieron ${r.moved}L al tinaco (energía: ${r.powerSource}${r.powerSource==='inversor'?` · batería ${Math.round(r.invCharge)}%`:''}).`:r.reason}]);
       if(S.util.tinaco&&S.water.storage.tinacoLevel<S.water.storage.tinacoCapacity)ops.push(['💧 Llenar Tinaco desde la red ($8)',()=>{ensureWaterState();if(!hasWater(fid==='apto_ciudad'?'ciudad':'barrio',true))return 'No hay presión disponible para llenar el tinaco.';if(S.m<8)return 'Necesitas $8.';S.m-=8;S.water.storage.tinacoLevel=S.water.storage.tinacoCapacity;S.water.storage.potable=Math.max(S.water.storage.potable||0,S.water.storage.tinacoLevel);toast('💧 Tinaco llenado con agua de red.');utilDlg(fid);return ''}]);
       if(!S.util.fibra)ops.push(['🚀 Mejorar a Fibra Óptica ($60 · +$12 remoto + estable)',()=>{if(S.m<60)return 'Necesitas $60.';S.m-=60;S.util.fibra=1;S.util.net='legal';toast('🚀 Fibra óptica instalada.');utilDlg(fid);return ''}]);
     }
     if(isVip&&typeof NEIGHBOR_UTILS!=='undefined')ops.push(['📡 Ver redes vecinas y medidor',()=>{NEIGHBOR_UTILS.openHome();return ''}]);
     if(typeof HOME!=='undefined'&&HOME.openMyHomeDlg)ops.push(['🏠 Gestionar Vivienda y Muebles',()=>{HOME.openMyHomeDlg(fid==='cuarto_p2'?'cuarto':fid);return ''}]);
     return ops}};
-  const ops=o.o(),improvements=[S.util.inv?'Inversor':'',S.util.tinaco?`Tinaco ${ws.tinacoLevel||0}/${ws.tinacoCapacity||450}L`:'',ws.cisterna?`Cisterna ${ws.cisternaLevel||0}/${ws.cisternaCapacity||1000}L`:'',S.util.fibra?'Fibra óptica':''].filter(Boolean);
+  const ops=o.o(),improvements=[S.util.inv?`Inversor ${Math.round(S.util.invCharge||0)}%`:'',S.util.tinaco?`Tinaco ${Math.round(ws.tinacoLevel||0)}/${ws.tinacoCapacity||450}L`:'',ws.cisterna?`Cisterna ${Math.round(ws.cisternaLevel||0)}/${ws.cisternaCapacity||1000}L`:'',S.util.fibra?'Fibra óptica':''].filter(Boolean);
   const icon=label=>/luz|inversor/i.test(label)?'⚡':/agua|tinaco|cisterna/i.test(label)?'💧':/internet|red|fibra/i.test(label)?'📡':/vivienda/i.test(label)?'🏠':'🔌';
   const badge=label=>{const m=String(label).match(/(\$[\d,]+)/);if(m)return m[1];if(/vivienda/i.test(label))return 'Abrir';return 'Configurar'};
   const actionHtml=`<div class="storefront"><div class="store-hero"><small>UBOX · SERVICIOS DEL HOGAR</small><strong>${esc(residence)}</strong><span>Caja física de acometidas eléctricas, agua, reservas y red.</span><div class="store-balances"><b>${pw?'🟢':'🔴'} Electricidad: ${pw?'Activa':'Cortada'}</b><b>${wa?'💧 Agua: Activa':'💧 Agua: Sin presión'}</b><b>${nt?'📡 Red: En línea':'📡 Red: Desconectada'}</b><b>🔧 Infraestructura: ${improvements.length?improvements.map(esc).join(' · '):'Básica'}</b></div></div>${notice?`<div class="store-notice" role="status">${esc(notice)}</div>`:''}<div class="store-list">${ops.map(([label],index)=>{const danger=/ilegal|enganchar|toma ilegal/i.test(label);return `<div class="store-entry"><button type="button" class="store-product${danger?' store-danger':''}" data-home-utility-action="${index}"><span class="store-icon" aria-hidden="true">${icon(label)}</span><span class="store-copy"><strong>${esc(label)}</strong><small>${danger?'Conexión clandestina: sin factura mensual, pero expone a multas y corte.':/tinaco|cisterna|inversor|fibra/i.test(label)?'Instalación física permanente en la acometida de tu vivienda.':/vivienda/i.test(label)?'Abre la gestión de muebles, electrodomésticos y ampliaciones.':'Servicio residencial regulado en el medidor de tu vivienda.'}</small></span><span class="store-price">${esc(badge(label))}</span></button></div>`}).join('')}</div></div>`;
@@ -585,6 +752,8 @@ function remoteWork(flId,mounted=false){const fid=flId||(upFloor&&upFloor.id)||'
   if(!homePower(fid))return '⚡ No hay luz en tu vivienda para encender la computadora.';
   if(!homeNet(fid))return '📡 No tienes Internet activo. Contrata Cero-Net (o piratea Wi-Fi) en el Panel de Servicios.';
   if(S.e<22)return 'Estás demasiado cansado para trabajar en pantalla.';
+  const pwrUse=consumeHomePower(220,fid,'trabajo remoto PC');
+  if(!pwrUse.ok)return pwrUse.reason;
   const base=fid==='apto_ciudad'?75:fid==='casa_barrio'?58:45;
   const bon=(S.idDoc&&!S.wanted&&!S.charges.length?10:0)+(S.util.fibra||fid==='apto_ciudad'?12:0)+(S.edu.courses.prog?28:0);
   const total=base+bon;
