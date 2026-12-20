@@ -104,11 +104,12 @@ const PERSONAL_CARE={
 
   createLocalBusiness(id,name,district,x,z,color,fixture,options){
     if(B.some(building=>building&&building.int&&building.int.id===id))return;
-    const config=options||{},w=config.w||7,d=config.d||5.5,h=config.h||3.8;
+    const config=options||{},w=config.w||4,d=config.d||4,h=config.h||3.8;
     const item=Object.assign({},fixture,{x,z});
     const result=WSD.requestBuild({
       id,name,info:'Servicio local abierto al público.',x,z,district,w,d,h,color,category:'comercial',
-      subcategory:'servicios_personales',parcelId:config.parcelId,autoRelocate:false,
+      subcategory:'servicios_personales',parcelId:config.parcelId,autoRelocate:config.autoRelocate!==false,
+      persist:false,origin:'base',
       int:{id,fl:'tile',wc:'#f8fafc',dw:1.9,st:[item]}
     });
     if(!result.ok){
@@ -116,6 +117,16 @@ const PERSONAL_CARE={
       return;
     }
     const building=result.building;
+    if(result.relocated&&building){
+      item.x=building.x;
+      item.z=building.z;
+      if(item._collisionRect){
+        item._collisionRect[0]=item.x-(item.w||1)/2;
+        item._collisionRect[1]=item.z-(item.d||1)/2;
+        item._collisionRect[2]=item.x+(item.w||1)/2;
+        item._collisionRect[3]=item.z+(item.d||1)/2;
+      }
+    }
     paintBldToGround(building);
     rebakeGround();
   },
@@ -153,11 +164,11 @@ const PERSONAL_CARE={
     this.installLaundryFixture(B.find(building=>building&&building.int&&building.int.id==='dispensario'),85,14.3);
     this.installLaundryFixture(B.find(building=>building&&building.int&&building.int.id==='hotel'),57.5,-87.5);
     const laundry=this.laundryFixture(43,-184);
-    this.createLocalBusiness('lavanderia_bahia_norte','Lavandería Bahía Esmeralda','bahia_norte',43,-184,'#38bdf8',laundry,
-      {w:6,d:4,h:3.2,parcelId:'bahia_norte_p002'});
+    this.createLocalBusiness('lavanderia_bahia_norte','Lavandería Bahía Esmeralda','bahia_norte',44,-184,'#38bdf8',laundry,
+      {w:4,d:4,h:3.2});
     const industrialLaundry=this.laundryFixture(43,48);
-    this.createLocalBusiness('lavanderia_parque_ind_sur','Lavandería Parque Industrial Sur','parque_ind_sur',43,48,'#0ea5e9',industrialLaundry,
-      {w:6,d:4,h:3.2,parcelId:'parque_ind_sur_p002'});
+    this.createLocalBusiness('lavanderia_parque_ind_sur','Lavandería Parque Industrial Sur','parque_ind_sur',44,48,'#0ea5e9',industrialLaundry,
+      {w:4,d:4,h:3.2});
 
     const salonFixture={
       k:'desk',n:'Estación de Belleza',i:'Cuidado facial, lavado, corte y peinado.',
@@ -168,7 +179,7 @@ const PERSONAL_CARE={
         ['🎨 Peinados, tintes y accesorios',()=>{barberDlg();return''}]
       ]
     };
-    this.createLocalBusiness('salon_belleza_central','Salón de Belleza Central','ciudad',34,-62,'#db2777',salonFixture);
+    this.createLocalBusiness('salon_belleza_central','Salón de Belleza Central','ciudad',34,-62,'#db2777',salonFixture,{w:4,d:4,h:3.8});
 
     const barber=B.find(building=>building&&building.int&&building.int.id==='barber');
     if(barber&&barber.int){

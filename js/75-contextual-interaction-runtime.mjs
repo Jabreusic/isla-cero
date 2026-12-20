@@ -68,8 +68,15 @@ function render(){
   targetLabel.textContent=`${selected.entity.name} · ${
     selected.primaryAvailable?selected.primary.label:selected.secondary.label}`;
   primaryButton.hidden=!selected.primaryAvailable;
-  primaryButton.textContent=selected.primary&&selected.primary.label||'Interactuar';
-  primaryButton.setAttribute('aria-label',`${primaryButton.textContent} con ${selected.entity.name}`);
+  const rawPrimaryLabel=selected.primary&&selected.primary.label||'Interactuar';
+  const formattedPrimary=window.HUD_MANAGER&&typeof window.HUD_MANAGER.formatActionVerb==='function'
+    ?window.HUD_MANAGER.formatActionVerb(rawPrimaryLabel)
+    :{icon:'⚡',text:rawPrimaryLabel};
+  primaryButton.dataset.rawLabel=rawPrimaryLabel;
+  primaryButton.dataset.formattedFor=rawPrimaryLabel;
+  primaryButton.dataset.actionIcon=formattedPrimary.icon;
+  primaryButton.textContent=formattedPrimary.text;
+  primaryButton.setAttribute('aria-label',`${formattedPrimary.text} con ${selected.entity.name}`);
   secondaryButton.hidden=!selected.secondaryAvailable;
   if(selected.secondaryAvailable){
     secondaryButton.textContent=selected.secondary.buttonLabel||selected.secondary.label||'Más';

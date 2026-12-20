@@ -32,3 +32,36 @@ test('expansion footprints align every edge with the 2 m master grid', () => {
     assert.ok(Math.abs(result.z - z) <= 1);
   }
 });
+
+test('WSD.resetSession preserves base world buildings and removes only custom/session buildings', () => {
+  const baseBuilding = { x: 10, z: 10, w: 8, d: 6, h: 4, n: 'Torres del Sur', int: { id: 'torres_sur' } };
+  const customBuilding = { x: 30, z: 10, w: 6, d: 4, h: 4, n: 'Local Jugador', int: { id: 'custom_shop_1' } };
+  const B = [];
+  const UBOX = [];
+  const S = { d: 1, spatial: { nextSeq: 1, reservations: {}, customBuildings: { custom_shop_1: { id: 'custom_shop_1' } }, demolished: [], history: [] } };
+  const context = createContext({ S, B, UBOX, distAt: () => 'barrio', rebakeGround: () => {} });
+  runInContext(read('27-spatial-director.js') + '\nglobalThis.director = WSD;', context);
+  const WSD = context.director;
+  WSD._inited = true;
+  WSD.rebuildTopology = () => {};
+  B.push(baseBuilding, customBuilding);
+  UBOX.push(
+    { bId: 'torres_sur', spatialEntityId: 'bld_torres_sur' },
+    { bId: 'custom_shop_1', spatialEntityId: 'custom_shop_1' }
+  );
+  WSD.registerEntity(baseBuilding, { id: 'bld_torres_sur', district: 'barrio' });
+  WSD.registerEntity(customBuilding, { id: 'custom_shop_1', district: 'barrio', origin: 'custom' });
+
+  assert.equal(WSD.entities.bld_torres_sur.origin, 'base');
+  assert.equal(WSD.entities.bld_torres_sur.createdDay, 1);
+  assert.equal(WSD.entities.custom_shop_1.origin, 'custom');
+
+  const res = WSD.resetSession([]);
+  assert.equal(res.ok, true);
+  assert.ok(B.includes(baseBuilding), 'base building must remain in B after resetSession');
+  assert.ok(WSD.entities.bld_torres_sur, 'base building entity must remain in WSD.entities');
+  assert.ok(!B.includes(customBuilding), 'custom building must be removed from B');
+  assert.equal(WSD.entities.custom_shop_1, undefined);
+  assert.equal(UBOX.length, 1);
+  assert.equal(UBOX[0].bId, 'torres_sur');
+});

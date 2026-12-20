@@ -641,47 +641,55 @@ body.perf-ultralow *{animation:none!important}
    Adaptación integral a pantallas móviles horizontales (Landscape + Edge-to-Edge)
    ========================================================================== */
 @media (orientation: landscape) and (max-height: 540px){
-  /* HUD superior en una sola fila con margen seguro para cámara/notch y botones #bM/#bI */
+  /* HUD superior reorganizado en 3 zonas limpias:
+     Arriba izquierda: salud y necesidades (#bars)
+     Arriba centro: ubicación, día y hora (#ti, #de)
+     Arriba derecha: dinero (#moneyHud, #debt) */
   #hud{inset:0;width:auto;padding:0}
-  #r1{top:calc(var(--sat) + 6px);left:calc(var(--sal) + 8px);right:calc(var(--sar) + 104px);display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:5px;font-size:10.5px}
-  #ti{order:1;flex:0 0 auto;max-width:none;font-size:10.5px}
-  #de{order:2;flex:0 1 auto;max-width:30%;font-size:10px}
-  #debt{order:3;flex:0 1 auto;max-width:24%;margin-right:auto;font-size:10px}
+  #r1{top:calc(var(--sat) + 6px);left:calc(var(--sal) + 196px);right:calc(var(--sar) + 8px);display:flex;flex-wrap:nowrap;align-items:center;justify-content:flex-end;gap:5px;font-size:10.5px}
+  #ti{order:1;flex:0 0 auto;max-width:none;margin-left:auto;font-size:10px}
+  #de{order:2;flex:0 1 auto;max-width:26%;margin-right:auto;font-size:10px}
+  #debt{order:3;flex:0 1 auto;max-width:20%;margin-right:0;font-size:9.5px}
   #moneyHud{order:4;flex:0 0 auto;max-width:none;flex-wrap:nowrap;gap:4px}
   #mo,#bankHud,#illicitHud,#ti,#de,#debt{padding:2px 7px;font-size:10px}
 
-  /* Necesidades en fila horizontal compacta debajo de #r1 para nunca chocar con el joystick */
-  #bars{left:calc(var(--sal) + 8px);top:calc(var(--sat) + 38px);bottom:auto;transform:none;flex-direction:row;align-items:center;gap:5px;margin-top:0}
+  /* Arriba izquierda: salud y necesidades esenciales en fila compacta */
+  #bars{left:calc(var(--sal) + 8px);top:calc(var(--sat) + 6px);bottom:auto;transform:none;flex-direction:row;align-items:center;gap:4px;margin-top:0}
   body.hud-hide-vitals #bars{opacity:0;transform:translateX(-14px)}
-  #bars>div{width:30px;height:30px}
-  #bars>div span::before{font-size:13px}
-  #bars>#needsGauge{width:40px;height:40px;border-width:2px}
-  #needsGauge .need-half>span{font-size:10px}
-  #bars>#illnessStatus{width:30px!important;height:30px}
-  #hudNeedsPeek{left:calc(var(--sal) + 8px);top:calc(var(--sat) + 42px);bottom:auto;transform:none}
-  #hudTopPeek{top:calc(var(--sat) + 50px);right:calc(var(--sar) + 8px)}
+  #bars>div{width:28px;height:28px}
+  #bars>div span::before{font-size:12px}
+  #bars>#needsGauge{width:36px;height:36px;border-width:2px}
+  #needsGauge .need-half>span{font-size:9.5px}
+  #bars>#illnessStatus{width:28px!important;height:28px}
+  #hudNeedsPeek{left:calc(var(--sal) + 8px);top:calc(var(--sat) + 10px);bottom:auto;transform:none}
+  #hudTopPeek{top:calc(var(--sat) + 38px);right:calc(var(--sar) + 8px)}
 
-  /* GPS, objetivo, notificaciones y multijugador sin solaparse */
-  #gpsHud{top:calc(var(--sat) + 38px);left:50%;transform:translateX(-50%);max-width:min(300px,calc(100vw - var(--sal) - var(--sar) - 250px));font-size:10px;padding:3px 8px;gap:6px}
+  /* Franja superior controlada por HUD_MANAGER (sin solapamientos) */
+  #gpsHud{top:calc(var(--sat) + var(--hud-stack-top, 38px));left:50%;transform:translateX(-50%);max-width:min(300px,calc(100vw - var(--sal) - var(--sar) - 260px));font-size:10px;padding:3px 8px;gap:6px}
   #gpsArrow{width:18px;height:18px;flex-basis:18px;font-size:10px}
-  #ob{top:calc(var(--sat) + 82px);left:calc(var(--sal) + 8px);right:auto;max-width:min(250px,36vw);padding:3px 8px;font-size:10px}
-  #mpHud{top:calc(var(--sat) + 50px);right:calc(var(--sar) + 8px);max-width:34vw;font-size:9.5px;padding:3px 7px}
-  #npcPerception{top:calc(var(--sat) + 50px);right:calc(var(--sar) + 8px);height:26px}
-  #alertBanner{top:calc(var(--sat) + 38px);max-width:min(380px,56vw);font-size:10.5px;padding:4px 10px}
-  #msgPop{top:calc(var(--sat) + 50px);right:calc(var(--sar) + 54px);max-width:min(240px,40vw);font-size:10px;padding:5px 9px}
-  #tk{top:auto;bottom:calc(var(--sab) + 10px);left:50%;right:auto;width:auto;max-width:min(360px,54vw);max-height:38px;-webkit-line-clamp:2;transform:translateX(-50%);font-size:10px;padding:3px 10px}
+  #ob{top:calc(var(--sat) + 46px);left:calc(var(--sal) + 8px);right:auto;max-width:min(230px,32vw);padding:3px 8px;font-size:9.5px}
+  #hudMinimap{top:calc(var(--sat) + 34px);right:calc(var(--sar) + 8px);width:112px;height:112px;border-radius:14px}
+  #bThreeView{top:calc(var(--sat) + 36px);right:calc(var(--sar) + 126px);padding:4px 9px;font-size:10px}
+  #mpHud{top:calc(var(--sat) + 150px);right:calc(var(--sar) + 8px);max-width:30vw;font-size:9.5px;padding:3px 7px}
+  #npcPerception{top:calc(var(--sat) + 150px);right:calc(var(--sar) + 8px);height:26px}
+  #alertBanner{top:calc(var(--sat) + var(--hud-stack-top, 38px));max-width:min(380px,54vw);font-size:10.5px;padding:4px 10px}
+  #workShiftHud{top:calc(var(--sat) + var(--hud-stack-top, 38px));width:min(300px,52vw);padding:6px 10px}
+  #msgPop{top:calc(var(--sat) + 66px);right:calc(var(--sar) + 126px);max-width:min(220px,34vw);font-size:10px;padding:5px 9px}
+  #tk{top:auto;bottom:calc(var(--sab) + 10px);left:50%;right:auto;width:auto;max-width:min(360px,52vw);max-height:38px;-webkit-line-clamp:2;transform:translateX(-50%);font-size:10px;padding:3px 10px}
   #sub{bottom:calc(var(--sab) + 54px);max-width:min(420px,calc(100vw - var(--sal) - var(--sar) - 230px));padding:5px 11px;font-size:11px}
 
-  /* Botones de teléfono y mochila alineados arriba a la derecha, libres del pulgar */
-  #bM{top:calc(var(--sat) + 5px);bottom:auto;right:calc(var(--sar) + 8px);width:40px;height:40px;font-size:18px;border-radius:12px}
-  #bI{top:calc(var(--sat) + 5px);bottom:auto;right:calc(var(--sar) + 54px);width:40px;height:40px;font-size:18px;border-radius:12px}
+  /* Abajo derecha: arco ergonómico de interacción, correr, mochila y teléfono */
+  #bM{top:auto;right:calc(var(--sar) + 16px);bottom:calc(var(--sab) + 92px);width:44px;height:44px;font-size:19px;border-radius:13px}
+  #bI{top:auto;right:calc(var(--sar) + 90px);bottom:calc(var(--sab) + 70px);width:44px;height:44px;font-size:19px;border-radius:13px}
 
-  /* Controles táctiles con respeto estricto de safe-area izquierda/derecha/abajo */
+  /* Abajo izquierda: movimiento · Abajo derecha: acción principal, correr, persona */
   #js{left:calc(var(--sal) + 14px);bottom:calc(var(--sab) + 12px);width:94px;height:94px}
   #kn{left:27px;top:27px;width:38px;height:38px}
   #bA{right:calc(var(--sar) + 14px);bottom:calc(var(--sab) + 14px);width:68px;height:68px;font-size:11px}
-  #bR{right:calc(var(--sar) + 90px);bottom:calc(var(--sab) + 12px);width:50px;height:50px;font-size:10.5px}
-  #bP{right:calc(var(--sar) + 90px);bottom:calc(var(--sab) + 68px);width:42px;height:42px;font-size:17px}
+  #bR{right:calc(var(--sar) + 90px);bottom:calc(var(--sab) + 14px);width:50px;height:50px;font-size:10.5px}
+  #bP{right:calc(var(--sar) + 146px);bottom:calc(var(--sab) + 16px);width:42px;height:42px;font-size:17px}
+  #pilot3dLookStick{right:calc(var(--sar) + 146px);bottom:calc(var(--sab) + 68px);width:84px;height:84px}
+  #pilot3dLookStick .pilot3d-look-knob{width:34px;height:34px}
   #cL,#cR{bottom:calc(var(--sab) + 10px);width:50px;height:50px;font-size:18px}
   #cL{left:calc(var(--sal) + 10px)}#cR{left:calc(var(--sal) + 66px)}
   #cA{right:calc(var(--sar) + 10px);bottom:calc(var(--sab) + 10px);width:62px;height:62px;font-size:11px}
@@ -813,8 +821,9 @@ body.perf-ultralow *{animation:none!important}
 #contextualTarget{max-width:min(42vw,220px);padding:0 8px}
 #contextualTargetLabel{max-width:min(36vw,200px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:750 11px/1.2 system-ui}
 #contextualTargetLabel{padding:5px 9px;border-radius:9px;background:#09111de6}
-#contextualActions #contextualPrimary{order:5;width:var(--pad);height:var(--pad);border:3px solid #fff8;border-radius:50%;background:radial-gradient(circle at 38% 25%,#ffeb96,#f59e0b 70%);box-shadow:0 5px 0 #92400e,0 8px 16px #0006;font-size:0;color:#33200b;padding:0}
-#contextualPrimary::before{content:"A";font:900 30px system-ui}
+#contextualActions #contextualPrimary{order:5;min-width:var(--pad);height:var(--pad);max-width:118px;border:2.5px solid #fff9;border-radius:999px;background:radial-gradient(circle at 38% 22%,#ffeb96,#f59e0b 72%);box-shadow:0 5px 0 #92400e,0 8px 16px #0006;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:900 11px/1.1 system-ui;color:#231404;padding:6px 11px;text-align:center;overflow-wrap:anywhere}
+#contextualPrimary::before{content:attr(data-action-icon);font-size:18px;line-height:1}
+#contextualPrimary:not([data-action-icon])::before{content:"⚡"}
 #contextualPrimary:active{transform:translateY(4px);box-shadow:0 1px 0 #92400e}
 #contextualActions:has(#contextualTarget:not([hidden])) #contextualTargetLabel{display:none}
 #contextualSecondary{min-width:66px;padding:0 10px}
@@ -1127,4 +1136,174 @@ body.street-fight-active #hud { visibility: hidden; }
   display:grid;gap:4px;padding:8px 10px;border-radius:10px;
   background:rgba(245,158,11,.13);border:1px solid rgba(245,158,11,.42);
   font-size:11.5px;color:#fde68a;line-height:1.35;
+}
+
+/* ==========================================================================
+   HUD_MANAGER — Pila superior sin solapamientos y visibilidad por contexto
+   ========================================================================== */
+#alertBanner,
+#workShiftHud,
+#gpsHud{
+  top:calc(var(--sat,0px) + var(--hud-stack-top,50px));
+  transition:top .18s ease,opacity .22s ease;
+}
+.hud-stack-suppressed{
+  opacity:0!important;
+  pointer-events:none!important;
+}
+
+/* Conducción: ocultar botones a pie y cámara libre, priorizar controles del vehículo y GPS */
+body.hud-ctx-driving #bR,
+body.hud-ctx-driving #bI,
+body.hud-ctx-driving #bP,
+body.hud-ctx-driving #js,
+body.hud-ctx-driving #pilot3dLookStick,
+body.hud-ctx-driving #contextualActions{
+  opacity:0!important;
+  pointer-events:none!important;
+}
+
+/* Combate: priorizar golpes, guardia, esquivar, movimiento y salud */
+body.hud-ctx-combat #bM,
+body.hud-ctx-combat #bI,
+body.hud-ctx-combat #bR,
+body.hud-ctx-combat #bP,
+body.hud-ctx-combat #bA,
+body.hud-ctx-combat #contextualActions,
+body.hud-ctx-combat #ob,
+body.hud-ctx-combat #gpsHud{
+  opacity:0!important;
+  pointer-events:none!important;
+}
+body.hud-ctx-combat #bars{
+  opacity:1!important;
+  transform:none!important;
+}
+
+/* Trabajo: priorizar barra de turno, movimiento e interacción contextual */
+body.hud-ctx-work #bR,
+body.hud-ctx-work #bI,
+body.hud-ctx-work #bP{
+  opacity:0!important;
+  pointer-events:none!important;
+}
+
+/* Conversación y Compras: despejar controles táctiles y HUD de exploración */
+body.hud-ctx-conversation #bM,
+body.hud-ctx-conversation #bI,
+body.hud-ctx-conversation #bR,
+body.hud-ctx-conversation #bP,
+body.hud-ctx-conversation #bA,
+body.hud-ctx-conversation #js,
+body.hud-ctx-conversation #pilot3dLookStick,
+body.hud-ctx-conversation #contextualActions,
+body.hud-ctx-conversation #cqcBar,
+body.hud-ctx-shopping #bM,
+body.hud-ctx-shopping #bI,
+body.hud-ctx-shopping #bR,
+body.hud-ctx-shopping #bP,
+body.hud-ctx-shopping #bA,
+body.hud-ctx-shopping #js,
+body.hud-ctx-shopping #pilot3dLookStick,
+body.hud-ctx-shopping #contextualActions{
+  opacity:0!important;
+  pointer-events:none!important;
+}
+
+/* ==========================================================================
+   HUD_MINIMAP — Minimapa táctico dinámico en Canvas 2D (Arriba derecha)
+   ========================================================================== */
+#hudMinimap{
+  position:fixed;
+  top:calc(var(--sat,0px) + 48px);
+  right:calc(var(--sar,0px) + 12px);
+  width:136px;
+  height:136px;
+  padding:0;
+  border:2px solid rgba(148,163,184,.48);
+  border-radius:16px;
+  background:#0a2540;
+  overflow:hidden;
+  box-shadow:0 6px 20px rgba(0,0,0,.48),inset 0 0 0 1px rgba(255,255,255,.12);
+  cursor:pointer;
+  pointer-events:auto;
+  z-index:6;
+  touch-action:manipulation;
+  transition:transform .14s ease,border-color .18s ease,opacity .22s ease;
+}
+#hudMinimap:hover,
+#hudMinimap:focus-visible{
+  border-color:rgba(56,189,248,.85);
+  outline:none;
+}
+#hudMinimap:active{
+  transform:scale(.96);
+}
+#hudMinimap[data-zoom="drive"]{
+  border-color:rgba(56,189,248,.68);
+}
+#hudMinimapCanvas{
+  display:block;
+  width:100%;
+  height:100%;
+}
+#hudMinimapMode{
+  position:absolute;
+  right:4px;
+  bottom:4px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:22px;
+  height:22px;
+  border-radius:8px;
+  background:rgba(15,23,42,.82);
+  border:1px solid rgba(255,255,255,.18);
+  font-size:12px;
+  line-height:1;
+  pointer-events:none;
+}
+@media (min-width: 761px) and (pointer: fine){
+  #bThreeView{right:160px}
+}
+@media (max-width: 760px) and (orientation: portrait){
+  #hudMinimap{
+    top:calc(var(--sat,0px) + 74px);
+    right:calc(var(--sar,0px) + 8px);
+    width:108px;
+    height:108px;
+    border-radius:14px;
+  }
+  #bThreeView{
+    top:calc(var(--sat,0px) + 74px);
+    right:calc(var(--sar,0px) + 122px);
+  }
+}
+@media (orientation: landscape) and (max-height: 540px){
+  #hudMinimap{
+    top:calc(var(--sat,0px) + 34px);
+    right:calc(var(--sar,0px) + 8px);
+    width:112px;
+    height:112px;
+    border-radius:14px;
+  }
+  #bThreeView{
+    top:calc(var(--sat,0px) + 36px);
+    right:calc(var(--sar,0px) + 126px);
+  }
+}
+body.perf-low #hudMinimap{
+  box-shadow:none!important;
+  transition:none!important;
+}
+body.dlg-open #hudMinimap,
+body.deep-conversation #hudMinimap,
+body.street-fight-active #hudMinimap,
+body.hud-ctx-combat #hudMinimap,
+body.hud-ctx-interior #hudMinimap,
+body.hud-ctx-work #hudMinimap,
+body.hud-ctx-conversation #hudMinimap,
+body.hud-ctx-shopping #hudMinimap{
+  opacity:0!important;
+  pointer-events:none!important;
 }

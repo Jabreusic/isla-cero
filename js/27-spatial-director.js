@@ -1216,6 +1216,7 @@ const WSD={
       owner:o.owner||(b.int&&b.int.ownerNpc)||(b.int&&b.int.id==='casa_barrio'&&S.home&&S.home.ownBarrio?S.playerName||'Alex':'Ciudad'),
       roadDist:this.nearestRoadDist(b.x,b.z),
       roadConnected:!!((sitePlan&&sitePlan.accessBounds)||legacyAccess),
+      origin:o.origin||(previous&&previous.origin)||'base',
       createdDay:o.createdDay||1,
       ref:b
     };
@@ -1572,7 +1573,7 @@ const WSD={
     bObj.wsdId=bid;
     bObj.c=r.color;
     if(typeof B!=='undefined'&&B.indexOf(bObj)<0)B.push(bObj);
-    const ent=this.registerEntity(bObj,{id:bid,district:val.district,parcelId:val.parcelId,category:r.category,subcategory:r.subcategory,owner:r.owner||'Ciudad',createdDay:S.d||1,sitePlan:val.sitePlan});
+    const ent=this.registerEntity(bObj,{id:bid,district:val.district,parcelId:val.parcelId,category:r.category,subcategory:r.subcategory,owner:r.owner||'Ciudad',origin:r.origin||(r.persist===false?'base':'custom'),createdDay:S.d||1,sitePlan:val.sitePlan});
     const postCheck=this.GRID.verifyEntity(ent,r.reservationId);
     if(!postCheck.ok){
       this.GRID.releaseEntity(bid);
@@ -1703,7 +1704,7 @@ const WSD={
     }
     if(this.entities){
       for(const [id,ent] of Object.entries(this.entities)){
-        if(ent&&(ent.createdDay!=null||ent.origin==='custom'||ids.has(id))){
+        if(ent&&(ent.origin==='custom'||ids.has(id))){
           ids.add(id);
         }
       }
@@ -1772,7 +1773,7 @@ const WSD={
       if(typeof B!=='undefined'&&B.indexOf(bObj)<0)B.push(bObj);
       this.registerEntity(bObj,{
         id:cb.id,district:cb.district,parcelId:val.ok?val.parcelId:cb.parcelId,category:cb.category,
-        subcategory:cb.subcategory,owner:cb.owner,createdDay:cb.createdDay,sitePlan:val.ok?val.sitePlan:null
+        subcategory:cb.subcategory,owner:cb.owner,origin:'custom',createdDay:cb.createdDay,sitePlan:val.ok?val.sitePlan:null
       });
       if(!val.ok){
         this.entities[cb.id].restoreIssue=val.reason;

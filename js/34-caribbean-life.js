@@ -196,7 +196,9 @@ const CARIB = (() => {
         return;
       }
       const result = WSD.GRID.ensureUtilityBox(entity);
-      if (!result.ok) console.warn(`[WSD] Contador rechazado para ${b.n || id}: ${result.reason}`);
+      if (!result.ok && result.code !== 'utility_space_unavailable') {
+        console.warn(`[WSD] Contador rechazado para ${b.n || id}: ${result.reason}`);
+      }
     });
   }
 
