@@ -226,8 +226,8 @@ const CARIB = (() => {
         FLOORS.casa_barrio.st.push({
           k:'vault', n:'🔐 Caja Fuerte Personal', x: -7.4, z: 0.75, w:.9, d:.75, h:1.05, c:'#334155', sol:1,
           pieChip:'💵 Ahorro seguro', o:()=>[
-            ['💵 Guardar $50 en caja fuerte',()=>{if(S.m<50)return 'No tienes $50.';S.m-=50;S.stashCash=(S.stashCash||0)+50;return `Guardaste $50. Total en caja fuerte: $${S.stashCash}.`}],
-            ['💵 Retirar todo ($'+(S.stashCash||0)+')',()=>{const g=S.stashCash||0;if(!g)return 'La caja fuerte está vacía.';S.m+=g;S.stashCash=0;return `Retiraste $${g} de tu caja fuerte.`}]
+            ['💵 Guardar $50 en caja fuerte',()=>{if(S.m<50)return 'No tienes $50.';if(typeof depositCashToStash==='function'){const r=depositCashToStash('stashCash','stashIllicitCash',50);if(!r.ok)return 'No tienes $50.';}else{S.m-=50;S.stashCash=(S.stashCash||0)+50;}if(typeof save==='function')save();return `Guardaste $50. Total en caja fuerte: $${S.stashCash}.`}],
+            ['💵 Retirar todo ($'+(S.stashCash||0)+')',()=>{if(typeof withdrawCashFromStash==='function'){const r=withdrawCashFromStash('stashCash','stashIllicitCash');if(!r.ok)return 'La caja fuerte está vacía.';if(typeof save==='function')save();return `Retiraste $${r.moved} de tu caja fuerte.`}const g=S.stashCash||0;if(!g)return 'La caja fuerte está vacía.';S.m+=g;S.stashCash=0;return `Retiraste $${g} de tu caja fuerte.`}]
           ]
         });
       }
@@ -634,23 +634,33 @@ const CARIB = (() => {
 
   function runBettaMatch(bet) {
     const c = ensure(), bt = c.bettas;
-    if (S.m < bet) return `Necesitas $${bet} para entrar a la jugada.`;
+    const stake = Math.max(0, Math.round(Number(bet) || 0));
+    if (stake <= 0) return 'Apuesta inválida.';
+    if (S.m < stake) return `Necesitas $${stake} para entrar a la jugada.`;
+    const day = S.d || 1;
+    if (bt.matchDay !== day) { bt.matchDay = day; bt.matchesToday = 0; bt.clubPot = 240; }
+    if ((bt.matchesToday || 0) >= 6) return '🐟 El patio de betas ya cerró las jugadas de hoy.';
+    const netWin = Math.round(stake * 1.85) - stake;
+    if ((bt.clubPot || 0) < netWin) return '🐟 La banca del patio no tiene fondos suficientes para cubrir esa jugada hoy.';
     const mine = bt.roster[0] || null;
+    if (mine && mine.hp <= 25) return `🐟 ${mine.name} está demasiado agotado (HP ${mine.hp}%) para pelear hoy.`;
+    bt.matchesToday = (bt.matchesToday || 0) + 1;
     const pPower = mine ? (mine.str * 1.2 + mine.agg * 1.1 + mine.sta + mine.hp * .25) : 52;
     const oppName = ['El Rayo Azul', 'Tiburón de Rosa', 'Sombra Negra', 'Furia Roja'][Math.floor(Math.random() * 4)];
-    const oPower = 44 + Math.floor(Math.random() * 28);
+    const oPower = 48 + Math.floor(Math.random() * 28);
     const pRoll = pPower * (.82 + Math.random() * .38);
     const oRoll = oPower * (.82 + Math.random() * .38);
     adv(15);
     if (pRoll >= oRoll) {
-      const win = Math.round(bet * 1.85);
-      S.m += win - bet; bt.wins++; H('c', 2);
-      if (mine) { mine.wins++; mine.hp = Math.max(35, mine.hp - 18); mine.val += 10; }
-      return `🏆 ¡Ganó ${mine ? mine.name : 'tu gallo azul'} contra ${oppName}! Cobras +$${win - bet} netos.`;
+      bt.clubPot = Math.max(0, (bt.clubPot || 0) - netWin);
+      S.m = Math.round(((Number(S.m) || 0) + netWin) * 100) / 100; bt.wins++; H('c', 2);
+      if (mine) { mine.wins++; mine.hp = Math.max(20, mine.hp - 18); mine.val += 10; }
+      return `🏆 ¡Ganó ${mine ? mine.name : 'tu gallo azul'} contra ${oppName}! Cobras +$${netWin} netos.`;
     } else {
-      S.m -= bet; bt.losses++;
-      if (mine) mine.hp = Math.max(20, mine.hp - 30);
-      return `💧 Perdió ${mine ? mine.name : 'tu apuesta'} contra ${oppName}. Pierdes $${bet}.`;
+      bt.clubPot = (bt.clubPot || 0) + stake;
+      S.m = Math.max(0, Math.round(((Number(S.m) || 0) - stake) * 100) / 100); bt.losses++;
+      if (mine) mine.hp = Math.max(15, mine.hp - 30);
+      return `💧 Perdió ${mine ? mine.name : 'tu apuesta'} contra ${oppName}. Pierdes $${stake}.`;
     }
   }
 
@@ -742,7 +752,8 @@ const CARIB = (() => {
 
   function finishDomino(res, reason) {
     const st = dominoState, c = ensure();
-    st.done = 1; c.domino.played++;
+    if (!st || st.paid) return '';
+    st.done = 1; st.paid = 1; c.domino.played++;
     adv(18);
     if(typeof PLAYER_LIFE!=='undefined')PLAYER_LIFE.gain(15,35);
     if (res === 'win') {

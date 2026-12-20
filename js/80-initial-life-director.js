@@ -1603,7 +1603,7 @@ const INITIAL_LIFE_DIRECTOR=(()=>{
     il.openingEvent.chosenId=ch.id;
     il.openingEvent.activity=activity;
     if(typeof NAV_HUD!=='undefined'&&typeof NAV_HUD.setGpsTarget==='function'){
-      try{NAV_HUD.setGpsTarget({x:activity.x,z:activity.z,label:`${evDef.icon} ${evDef.title}`});}catch(_){}
+      try{NAV_HUD.setGpsTarget({id:`init_${evDef.id}`,x:activity.x,z:activity.z,label:`${evDef.icon} ${evDef.title}`,kind:'dynamic_event',source:'activity',radius:activity.radius});}catch(_){}
     }
     if(typeof save==='function')save();
     return {
@@ -1638,8 +1638,11 @@ const INITIAL_LIFE_DIRECTOR=(()=>{
     if(typeof adv==='function'){
       try{adv(15,'work');}catch(_){}
     }
-    if(typeof NAV_HUD!=='undefined'&&typeof NAV_HUD.clearGpsRoute==='function'){
-      try{NAV_HUD.clearGpsRoute();}catch(_){}
+    if(typeof NAV_HUD!=='undefined'){
+      try{
+        if(typeof NAV_HUD.clearMissionRoute==='function')NAV_HUD.clearMissionRoute();
+        else if(typeof NAV_HUD.clearGpsRoute==='function')NAV_HUD.clearGpsRoute();
+      }catch(_){}
     }
     return resolveOpeningEvent(act.choiceId);
   }
@@ -1652,8 +1655,11 @@ const INITIAL_LIFE_DIRECTOR=(()=>{
     il.openingEvent.status='active';
     il.openingEvent.chosenId=null;
     il.openingEvent.activity=null;
-    if(typeof NAV_HUD!=='undefined'&&typeof NAV_HUD.clearGpsRoute==='function'){
-      try{NAV_HUD.clearGpsRoute();}catch(_){}
+    if(typeof NAV_HUD!=='undefined'){
+      try{
+        if(typeof NAV_HUD.clearMissionRoute==='function')NAV_HUD.clearMissionRoute();
+        else if(typeof NAV_HUD.clearGpsRoute==='function')NAV_HUD.clearGpsRoute();
+      }catch(_){}
     }
     if(typeof save==='function')save();
     return {ok:true,msg:'Actividad pospuesta. Puedes retomarla o elegir otra opción.'};

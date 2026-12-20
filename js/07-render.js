@@ -1563,7 +1563,7 @@ if(L.gl&&Math.hypot(pos[0]-L.gl.x,pos[1]-L.gl.z)<1.35)arrive(o,L.gl,dt)
 }
 function life(dt){if(typeof bankWitnessTick==='function')bankWitnessTick();const hs=humans();
 if(S.d!==lastD){if(lastD){hs.forEach(o=>{o.L.d=Math.round(o.L.d*1.04)});const w=hs.filter(o=>!o.L.gl&&o.L.d>70&&o!==NP[2]).sort((a,b)=>b.L.d-a.L.d)[0];if(w){const q=pp(NP[2]);goal(w,q[0],q[1],'pay');news(`Mikey fue a cobrarle a ${w.n}.`)}}lastD=S.d}
-for(const o of hs){const step=typeof WORLD_ACTIVITY!=='undefined'?WORLD_ACTIVITY.simulationStep(o,dt):{dt,detailed:true};if(!step)continue;if(!step.detailed){summarizeNpcLife(o,step.dt);continue}const stepDt=step.dt;showNextNpcSpeech(o);const L=o.L,sl=!o.vis,pos0=pp(o),indoors=!!bldAt(pos0[0],pos0[1],.1),scale=sl?.7:1;
+for(const o of hs){if(typeof STREET_FIGHT_ENGINE!=='undefined'&&STREET_FIGHT_ENGINE.isActive()&&STREET_FIGHT_ENGINE.session.enemy.actor===o)continue;const step=typeof WORLD_ACTIVITY!=='undefined'?WORLD_ACTIVITY.simulationStep(o,dt):{dt,detailed:true};if(!step)continue;if(!step.detailed){summarizeNpcLife(o,step.dt);continue}const stepDt=step.dt;showNextNpcSpeech(o);const L=o.L,sl=!o.vis,pos0=pp(o),indoors=!!bldAt(pos0[0],pos0[1],.1),scale=sl?.7:1;
 L.h=Math.max(0,L.h-.06*stepDt);L.e=Math.min(100,Math.max(0,L.e-.04*stepDt+(sl?.34*stepDt:0)));
 L.clothesDirty=Math.min(100,(L.clothesDirty||0)+stepDt*(L.gl&&L.gl.act==='work'?.07:.035));
 if(L.clothesLastDay!==S.d){const days=Math.max(1,(S.d||1)-(L.clothesLastDay||S.d||1));L.clothesDaysSame=(L.clothesDaysSame||0)+days;L.clothesDirty=Math.min(100,L.clothesDirty+days*5);L.clothesLastDay=S.d||1}

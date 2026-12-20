@@ -2209,14 +2209,174 @@ var DOMINICAN_LIFE = (function () {
 
   function _pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
 
+  const _RD_SCENE_DEFAULTS = RD_SCENES.map(sc => ({
+    id: sc.id,
+    name: sc.name,
+    x: sc.x,
+    z: sc.z,
+    yOff: sc.yOff || 0,
+    dir: sc.dir,
+    speed: sc.speed || 0,
+    repaired: !!sc.repaired,
+    yaw: sc.yaw,
+    shouts: Array.isArray(sc.shouts) ? sc.shouts.slice() : []
+  }));
+
+  function _nowGameMin() {
+    if (typeof S === 'undefined' || !S) return 0;
+    return ((S.d || 1) - 1) * 1440 + Math.floor(S.t || 0);
+  }
+
+  function _sceneState(sc) {
+    const root = ensure();
+    if (!root.scenes || typeof root.scenes !== 'object') root.scenes = {};
+    if (!root.claimedRewards || typeof root.claimedRewards !== 'object') root.claimedRewards = {};
+    const day = (typeof S !== 'undefined' && S && S.d) || 1;
+    const hour = ((typeof S !== 'undefined' && S && S.t) || 420) / 60;
+    let st = root.scenes[sc.id];
+    if (!st || typeof st !== 'object') {
+      st = { day: 0 };
+      root.scenes[sc.id] = st;
+    }
+    if (sc.kind === 'pole_climber') {
+      if (st.day !== day) {
+        st.day = day;
+        st.phase = 'working';
+        st.funds = 28;
+        st.helped = false;
+        st.warned = false;
+        sc.yOff = 4.5;
+      } else if (st.phase === 'evacuated') {
+        sc.yOff = 0;
+      }
+    } else if (sc.kind === 'carwash') {
+      if (st.day !== day) {
+        st.day = day;
+        st.water = 100;
+        st.soap = 100;
+        st.ownerCash = 95;
+        st.washedToday = 0;
+        st.lastSpawnMin = _nowGameMin();
+        st.nextCarSeq = 1;
+        st.queue = [];
+        // Generar clientes iniciales según horario y tráfico
+        if (hour >= 7 && hour < 19) {
+          const initialCount = (hour >= 8 && hour <= 11) || (hour >= 14 && hour <= 17) ? 2 : 1;
+          for (let i = 0; i < initialCount; i++) {
+            const types = ['Sedán compacto', 'Yipeta urbana', 'Carro concho', 'Camioneta de carga'];
+            st.queue.push({
+              id: `wash_${sc.id}_d${day}_c${st.nextCarSeq++}`,
+              vehicle: types[(day + i) % types.length],
+              pay: 12 + ((day + i) % 3) * 2
+            });
+          }
+        }
+      } else if (hour >= 7 && hour < 19 && st.queue.length < 3) {
+        const nowM = _nowGameMin();
+        const interval = (hour >= 8 && hour <= 11) || (hour >= 14 && hour <= 17) ? 55 : 90;
+        if (nowM - (st.lastSpawnMin || 0) >= interval) {
+          const trafficFactor = (typeof TR !== 'undefined' && Array.isArray(TR) && TR.length > 0) ? 1 : 1;
+          const addCount = Math.min(3 - st.queue.length, Math.floor((nowM - (st.lastSpawnMin || 0)) / interval) * trafficFactor);
+          const types = ['Sedán compacto', 'Yipeta urbana', 'Carro concho', 'Camioneta de carga'];
+          for (let i = 0; i < addCount; i++) {
+            st.queue.push({
+              id: `wash_${sc.id}_d${day}_c${st.nextCarSeq++}`,
+              vehicle: types[(day + st.nextCarSeq) % types.length],
+              pay: 12 + (st.nextCarSeq % 3) * 2
+            });
+          }
+          st.lastSpawnMin = nowM;
+        }
+      }
+    } else if (sc.kind === 'platanera') {
+      if (st.day !== day) {
+        st.day = day;
+        st.cratesToUnload = 3;
+        st.crateSeq = 1;
+        st.stockMangu = 8;
+        st.stockCoco = 8;
+        st.driverCash = 70;
+      }
+    } else if (sc.kind === 'broken_concho') {
+      if (st.day !== day && !st.repaired) {
+        st.day = day;
+        st.driverCash = 36;
+      }
+      if (st.repaired) {
+        sc.repaired = true;
+        if (!sc.speed) sc.speed = 6.2;
+      }
+    } else if (sc.kind === 'beta_fight') {
+      if (st.day !== day) {
+        st.day = day;
+        st.pot = 80;
+        st.matchesToday = 0;
+        st.lastWatchMin = -999;
+      }
+    } else if (sc.kind === 'domino') {
+      if (st.day !== day) {
+        st.day = day;
+        st.pot = 120;
+        st.handsToday = 0;
+      }
+    } else if (sc.kind === 'kites') {
+      if (st.day !== day) {
+        st.day = day;
+        st.giftedToday = false;
+      }
+      if (typeof st.lastActMin !== 'number') st.lastActMin = -999;
+    } else if (sc.kind === 'beach_coro') {
+      if (st.day !== day) {
+        st.day = day;
+        st.stockDrinks = 10;
+        st.stockFish = 8;
+      }
+      if (typeof st.lastDanceMin !== 'number') st.lastDanceMin = -999;
+    }
+    return st;
+  }
+
+  function _claimRewardOnce(rewardId) {
+    const root = ensure();
+    if (!root.claimedRewards || typeof root.claimedRewards !== 'object') root.claimedRewards = {};
+    if (root.claimedRewards[rewardId]) return false;
+    root.claimedRewards[rewardId] = (typeof S !== 'undefined' && S && S.d) || 1;
+    return true;
+  }
+
+  function resetSession() {
+    for (let i = 0; i < _RD_SCENE_DEFAULTS.length; i++) {
+      const def = _RD_SCENE_DEFAULTS[i];
+      const sc = RD_SCENES[i];
+      if (!sc || sc.id !== def.id) continue;
+      sc.name = def.name;
+      sc.x = def.x;
+      sc.z = def.z;
+      sc.yOff = def.yOff;
+      sc.dir = def.dir;
+      sc.speed = def.speed;
+      sc.v = 0;
+      sc.repaired = def.repaired;
+      sc.yaw = def.yaw;
+      sc.stopUntil = 0;
+      sc.shouts = def.shouts.slice();
+    }
+    _tickAccum = 0;
+    _coroShoutCd = 0;
+    _drunkCd = 0;
+    _npcVehicleReactCd = 0;
+  }
+
   function ensure() {
     if (typeof S === 'undefined' || !S) {
-      return { met: {}, bottles: [], collectedBottles: 0, coroDrinks: 0 };
+      return { met: {}, bottles: [], collectedBottles: 0, coroDrinks: 0, scenes: {}, claimedRewards: {} };
     }
     if (!S.streetLife || typeof S.streetLife !== 'object') {
-      S.streetLife = { met: {}, bottles: [], collectedBottles: 0, coroDrinks: 0 };
+      S.streetLife = { met: {}, bottles: [], collectedBottles: 0, coroDrinks: 0, scenes: {}, claimedRewards: {} };
     }
     if (!S.streetLife.met) S.streetLife.met = {};
+    if (!S.streetLife.scenes || typeof S.streetLife.scenes !== 'object') S.streetLife.scenes = {};
+    if (!S.streetLife.claimedRewards || typeof S.streetLife.claimedRewards !== 'object') S.streetLife.claimedRewards = {};
     if (!Array.isArray(S.streetLife.bottles)) S.streetLife.bottles = [];
     if (!S.streetLife.bottles.length) _seedBottles(S.streetLife);
     if (typeof CERO_ENCOUNTER_DIRECTOR !== 'undefined') CERO_ENCOUNTER_DIRECTOR.ensure();
@@ -2325,30 +2485,76 @@ var DOMINICAN_LIFE = (function () {
   }
 
   function _rdSceneMenu(sc) {
+    const st = _sceneState(sc);
+    const day = (typeof S !== 'undefined' && S && S.d) || 1;
+    const hour = ((typeof S !== 'undefined' && S && S.t) || 420) / 60;
     if (sc.kind === 'pole_climber') {
       return [
         ['🔧 Pasarle cinta aislante / herramientas (+$18 · +Barrio)', () => {
-          S.m = Math.round(((S.m || 0) + 18) * 100) / 100;
+          if (st.phase === 'evacuated') return '⚡ El electricista ya bajó del poste al escuchar del inspector. Vuelve mañana.';
+          if (st.helped || st.phase === 'helped') return '⚡ «¡Ya terminamos de empalmar esta fase, manín! Si mañana se daña otra te aviso.»';
+          if ((S.e || 0) < 10) return 'Estás demasiado cansado para sostener la escalera y pasar herramientas.';
+          const rid = `pole_help_${sc.id}_d${day}`;
+          if (!_claimRewardOnce(rid)) return '⚡ Ya cobraste por ayudar con este poste hoy.';
+          const hasTool = Array.isArray(S.inv) && (S.inv.includes('alicate') || S.inv.includes('destornillador') || S.inv.includes('cinta_aislante'));
+          const basePay = hasTool ? 22 : 18;
+          const pay = Math.min(st.funds || 0, basePay);
+          if (pay <= 0) return '⚡ «Manín, ya no me queda efectivo para pagarte la mano hoy.»';
+          st.funds = Math.max(0, (st.funds || 0) - pay);
+          st.helped = true;
+          st.phase = 'helped';
+          S.e = Math.max(0, (S.e || 0) - 10);
+          S.m = Math.round(((S.m || 0) + pay) * 100) / 100;
           if (typeof H === 'function') H('g', 3);
-          return '⚡ «¡Gracias manín! Con esto no me da corrientazo. Toma $18 por la mano.»';
+          if (typeof adv === 'function') adv(20, 'work');
+          if (typeof save === 'function') save();
+          return `⚡ «¡Gracias manín! ${hasTool ? 'Con tu herramienta propia quedó nítido' : 'Con esto no me da corrientazo'}. Toma $${pay} por la mano.» (+3 Barrio)`;
         }],
         ['🚨 Avisarle que viene el inspector del Consorcio (+$10)', () => {
-          S.m = Math.round(((S.m || 0) + 10) * 100) / 100;
-          return '⚡ «¡Diablo, gracias por el pitazo! Me bajo de una vez. Toma $10.»';
+          if (st.phase === 'evacuated' || st.warned) return '⚡ «¡Ya bajé del poste y guardé la escalera, manín! No hace falta avisar dos veces.»';
+          if (st.phase === 'helped') return '⚡ «Tranquilo, ya terminé el empalme y voy bajando ahora mismo.»';
+          const rid = `pole_warn_${sc.id}_d${day}`;
+          if (!_claimRewardOnce(rid)) return '⚡ Ya le avisaste del inspector hoy.';
+          const pay = Math.min(st.funds || 0, 10);
+          if (pay <= 0) return '⚡ «¡Gracias por el pitazo, manín! Hoy ando pelao, pero te debo una.»';
+          st.funds = Math.max(0, (st.funds || 0) - pay);
+          st.warned = true;
+          st.phase = 'evacuated';
+          sc.yOff = 0;
+          S.m = Math.round(((S.m || 0) + pay) * 100) / 100;
+          if (typeof adv === 'function') adv(5);
+          if (typeof save === 'function') save();
+          return `⚡ «¡Diablo, gracias por el pitazo! Me bajo de una vez antes que llegue el inspector. Toma $${pay}.»`;
         }],
-        ['🗣️ Vocearle desde abajo', () => '⚡ «¡Klk abajo! No muevan esa escalera que estoy agarrando la fase viva!»']
+        ['🗣️ Vocearle desde abajo', () => st.phase === 'evacuated'
+          ? '⚡ «Aquí abajo disimulando hasta que pase la camioneta del Consorcio...»'
+          : st.phase === 'helped'
+            ? '⚡ «¡Quedó firme la fase, manín! Nos vemos mañana.»'
+            : '⚡ «¡Klk abajo! No muevan esa escalera que estoy agarrando la fase viva!»']
       ];
     }
     if (sc.kind === 'kites') {
       return [
-        ['🪁 Volar la chichigua un rato (+20 ocio · +10 social)', () => {
+        ['🪁 Volar la chichigua un rato (+20 ocio · +10 social · 20 min)', () => {
+          const nowM = _nowGameMin();
+          if (nowM - (st.lastActMin || -999) < 60) {
+            return '🪁 Acabas de soltar el hilo y la brisa aflojó un poco. Espera al menos una hora para echar otro pique.';
+          }
+          if ((S.e || 0) < 6) return 'Estás muy cansado para correr con la chichigua.';
+          st.lastActMin = nowM;
+          S.e = Math.max(0, (S.e || 0) - 6);
+          if (typeof adv === 'function') adv(20);
           if (typeof PLAYER_LIFE !== 'undefined' && PLAYER_LIFE.gain) PLAYER_LIFE.gain(10, 20);
+          if (typeof save === 'function') save();
           return '🪁 ¡Agarras el hilo y la chichigua sube altísimo con la brisa del barrio! «¡Eso ta\' pasao!»';
         }],
         ['💵 Regalarles $5 para hilo y pegamento (+4 Barrio)', () => {
+          if (st.giftedToday) return '🪁 «¡Ya tenemos hilo y pegamento de sobra por hoy, compadre! Gracias.»';
           if ((S.m || 0) < 5) return 'No tienes $5.';
-          S.m -= 5;
+          S.m = Math.round(((S.m || 0) - 5) * 100) / 100;
+          st.giftedToday = true;
           if (typeof H === 'function') H('g', 4);
+          if (typeof save === 'function') save();
           return '🪁 «¡Gracias compadre! Ahora sí le ganamos a los de la otra esquina!» (+4 Barrio).';
         }]
       ];
@@ -2356,72 +2562,127 @@ var DOMINICAN_LIFE = (function () {
     if (sc.kind === 'platanera') {
       sc.stopUntil = (typeof tm === 'number' ? tm : 0) + 12;
       return [
-        ['🍌 Comprar víveres / plátanos para mangú ($5)', () => {
+        [`🍌 Comprar víveres / plátanos para mangú ($5 · quedan ${st.stockMangu})`, () => {
+          if ((st.stockMangu || 0) <= 0) return '🍌 «Se me acabaron los plátanos barahoneros de esta ruta, manín. Mañana traigo más.»';
           if ((S.m || 0) < 5) return 'Necesitas $5.';
-          S.m -= 5;
-          if (Array.isArray(S.inv)) S.inv.push('mangu');
+          if (typeof addItem === 'function') {
+            const err = addItem('mangu');
+            if (err) return err;
+          } else if (Array.isArray(S.inv)) {
+            S.inv.push('mangu');
+          }
+          S.m = Math.round(((S.m || 0) - 5) * 100) / 100;
+          st.stockMangu--;
+          st.driverCash = Math.round(((st.driverCash || 0) + 5) * 100) / 100;
+          if (typeof save === 'function') save();
           return '🍌 Compraste plátanos barahoneros bien verdes y aguacate ($5). «¡A la orden, mi hermano!»';
         }],
-        ['🥥 Comprar coco y yuca fresca ($5)', () => {
+        [`🥥 Comprar coco y yuca fresca ($5 · quedan ${st.stockCoco})`, () => {
+          if ((st.stockCoco || 0) <= 0) return '🥥 «Ya vendí todos los cocos y la yuca hoy, vecino.»';
           if ((S.m || 0) < 5) return 'Necesitas $5.';
-          S.m -= 5;
-          if (Array.isArray(S.inv)) S.inv.push('coco');
+          if (typeof addItem === 'function') {
+            const err = addItem('coco');
+            if (err) return err;
+          } else if (Array.isArray(S.inv)) {
+            S.inv.push('coco');
+          }
+          S.m = Math.round(((S.m || 0) - 5) * 100) / 100;
+          st.stockCoco--;
+          st.driverCash = Math.round(((st.driverCash || 0) + 5) * 100) / 100;
+          if (typeof save === 'function') save();
           return '🥥 Compraste víveres frescos de la platanera ($5).';
         }],
-        ['💪 Ayudar a descargar racimos de plátanos (+$14)', () => {
+        [`💪 Ayudar a descargar racimos de plátanos (+$14 · quedan ${st.cratesToUnload})`, () => {
+          if ((st.cratesToUnload || 0) <= 0) return '🍌 «Ya descargamos toda la mercancía de esta ruta, manín. Mañana vengo con carga fresca del campo.»';
+          if ((st.driverCash || 0) < 14) return '🍌 «Manín, tengo que vender unos víveres primero antes de poder pagarte la descarga.»';
           if ((S.e || 0) < 12) return 'Estás muy cansado.';
-          S.e = Math.max(0, S.e - 12);
-          S.m += 14;
+          const rid = `plat_${sc.id}_d${day}_c${st.crateSeq || 1}`;
+          if (!_claimRewardOnce(rid)) return '🍌 Ese racimo ya fue descargado y pagado.';
+          st.crateSeq = (st.crateSeq || 1) + 1;
+          st.cratesToUnload--;
+          st.driverCash = Math.max(0, Math.round(((st.driverCash || 0) - 14) * 100) / 100);
+          S.e = Math.max(0, (S.e || 0) - 12);
+          S.m = Math.round(((S.m || 0) + 14) * 100) / 100;
           if (typeof H === 'function') H('g', 2);
-          return '🍌 Descargaste varios racimos con el platanero (+$14 · +2 Barrio).';
+          if (typeof adv === 'function') adv(20, 'work');
+          if (typeof save === 'function') save();
+          return `🍌 Descargaste un racimo pesado con el platanero (+$14 · +2 Barrio). Quedan ${st.cratesToUnload} racimos en la cama.`;
         }]
       ];
     }
     if (sc.kind === 'broken_concho') {
-      if (sc.repaired) {
+      if (sc.repaired || st.repaired) {
         return [
           ['👋 Saludar al chofer del carro concho en marcha', () => '🚗 «¡Klk mi pana! Gracias a ti el concho está rodando nítido otra vez!»']
         ];
       }
       return [
         ['🚗 Ayudar a empujar el carro concho (+$12 · +3 Barrio)', () => {
+          if (sc.repaired || st.repaired) return '🚗 Este carro concho ya arrancó y está en ruta.';
           if ((S.e || 0) < 10) return 'Estás demasiado cansado para empujar.';
-          S.e = Math.max(0, S.e - 10);
-          S.m += 12;
+          const rid = `concho_fix_${sc.id}_d${day}`;
+          if (!_claimRewardOnce(rid)) return '🚗 Ya cobraste por ayudar con este carro concho hoy.';
+          const pay = Math.min(st.driverCash || 12, 12);
+          st.driverCash = Math.max(0, (st.driverCash || 12) - pay);
+          S.e = Math.max(0, (S.e || 0) - 10);
+          S.m = Math.round(((S.m || 0) + pay) * 100) / 100;
           if (typeof H === 'function') H('g', 3);
+          st.repaired = true;
           sc.repaired = true;
           sc.speed = 6.2;
           sc.name = '🚗 Carro Concho en Ruta';
           sc.shouts = ['¡Gracias mi pana, ya arrancó el concho! 🚗', '¡Suban que vamos pa\'l centro!', '¡Ahora sí está rodando nítido!'];
-          return '🚗 ¡A la cuenta de tres... PRENDIÓ! El carro concho arranca a circular por la avenida. «¡Gracias mi pana, toma $12 pa\' una fría!»';
+          if (typeof adv === 'function') adv(15, 'work');
+          if (typeof save === 'function') save();
+          return `🚗 ¡A la cuenta de tres... PRENDIÓ! El carro concho arranca a circular por la avenida. «¡Gracias mi pana, toma $${pay} pa' una fría!»`;
         }],
         ['🔧 Revisar el radiador y la correa (+$24 · +4 Barrio)', () => {
+          if (sc.repaired || st.repaired) return '🚗 Este carro concho ya fue reparado y está en ruta.';
           if ((S.e || 0) < 12) return 'Necesitas energía.';
-          S.e = Math.max(0, S.e - 12);
-          S.m += 24;
+          const rid = `concho_fix_${sc.id}_d${day}`;
+          if (!_claimRewardOnce(rid)) return '🚗 Ya cobraste por reparar este carro concho hoy.';
+          const pay = Math.min(st.driverCash || 24, 24);
+          st.driverCash = Math.max(0, (st.driverCash || 24) - pay);
+          S.e = Math.max(0, (S.e || 0) - 12);
+          S.m = Math.round(((S.m || 0) + pay) * 100) / 100;
           if (typeof H === 'function') H('g', 4);
+          st.repaired = true;
           sc.repaired = true;
           sc.speed = 6.5;
           sc.name = '🚗 Carro Concho en Ruta';
           sc.shouts = ['¡Quedó como nuevo el radiador, klk! 🚗', '¡Concho en ruta, pasa pa\' atrás!'];
-          return '🔧 Ajustaste la correa y le echaste agua al radiador. El carro concho prende y sale circulando. «¡Tú sí sabes de mecánica, manín! +$24.»';
+          if (typeof adv === 'function') adv(20, 'work');
+          if (typeof save === 'function') save();
+          return `🔧 Ajustaste la correa y le echaste agua al radiador. El carro concho prende y sale circulando. «¡Tú sí sabes de mecánica, manín! +$${pay}.»`;
         }]
       ];
     }
     if (sc.kind === 'beta_fight') {
       const betBeta = side => () => {
+        if ((st.matchesToday || 0) >= 6) return '🐟 Ya terminaron las peleas de betas de hoy en esta esquina; los peces necesitan descansar.';
+        if ((st.pot || 0) < 10) return '🐟 El coro se quedó sin fondos en la banca hoy. Vuelve mañana.';
         if ((S.m || 0) < 10) return 'Necesitas $10 para apostar en la pelea de betas.';
-        if (Math.random() < 0.52) {
-          S.m += 10;
+        st.matchesToday = (st.matchesToday || 0) + 1;
+        if (typeof adv === 'function') adv(15);
+        if (Math.random() < 0.47) {
+          st.pot = Math.max(0, (st.pot || 0) - 10);
+          S.m = Math.round(((S.m || 0) + 10) * 100) / 100;
+          if (typeof save === 'function') save();
           return `🐟 ¡GANÓ EL BETA ${side}! El coro se alborota y cobras +$10. «¡Coñaso, qué pez tan guapo!»`;
         }
-        S.m -= 10;
+        st.pot = (st.pot || 0) + 10;
+        S.m = Math.max(0, Math.round(((S.m || 0) - 10) * 100) / 100);
+        if (typeof save === 'function') save();
         return `🐟 ¡El beta ${side} corrió y perdió! Sueltas $10. «¡Te la aplicaron, manín!»`;
       };
       return [
-        ['🐟 Apostar $10 al Beta Azul', betBeta('AZUL')],
-        ['🐟 Apostar $10 al Beta Rojo Cola de Corona', betBeta('ROJO')],
-        ['👀 Mirar la pelea sin apostar (+12 ocio)', () => {
+        [`🐟 Apostar $10 al Beta Azul (${6 - (st.matchesToday || 0)} peleas hoy)`, betBeta('AZUL')],
+        [`🐟 Apostar $10 al Beta Rojo Cola de Corona (${6 - (st.matchesToday || 0)} peleas hoy)`, betBeta('ROJO')],
+        ['👀 Mirar la pelea sin apostar (+12 ocio · 15 min)', () => {
+          const nowM = _nowGameMin();
+          if (nowM - (st.lastWatchMin || -999) < 60) return '🐟 Ya estuviste mirando el coro hace un rato; date una vuelta primero.';
+          st.lastWatchMin = nowM;
+          if (typeof adv === 'function') adv(15);
           if (typeof PLAYER_LIFE !== 'undefined' && PLAYER_LIFE.gain) PLAYER_LIFE.gain(6, 12);
           return '🐟 Disfrutas el coro de la esquina mientras los betas abren las branquias (+12 ocio).';
         }]
@@ -2429,46 +2690,94 @@ var DOMINICAN_LIFE = (function () {
     }
     if (sc.kind === 'beach_coro') {
       return [
-        ['🍺 Sacar Gobernador fría de la neverita ($8)', () => {
+        [`🍺 Sacar Gobernador fría de la neverita ($8 · quedan ${st.stockDrinks})`, () => {
+          if ((st.stockDrinks || 0) <= 0) return '🍺 La neverita se quedó sin frías por hoy.';
           if ((S.m || 0) < 8) return 'Necesitas $8.';
-          S.m -= 8;
+          S.m = Math.round(((S.m || 0) - 8) * 100) / 100;
+          st.stockDrinks--;
           applyAlcohol(22, 8, 16);
           dropBottleAt(sc.x, sc.z, 'gobernador');
+          if (typeof save === 'function') save();
           return '🏖️🍺 ¡Gobernador helada frente al Mar Caribe! «¡Esto sí es vida, klk!»';
         }],
-        ['🐟 Comer pescado frito con tostones ($10)', () => {
+        [`🐟 Comer pescado frito con tostones ($10 · quedan ${st.stockFish})`, () => {
+          if ((st.stockFish || 0) <= 0) return '🐟 Ya se acabó el pescado frito de la freidora hoy.';
           if ((S.m || 0) < 10) return 'Necesitas $10.';
-          S.m -= 10;
+          S.m = Math.round(((S.m || 0) - 10) * 100) / 100;
+          st.stockFish--;
           S.h = Math.min(100, (S.h || 50) + 45);
           S.e = Math.min(100, (S.e || 50) + 15);
+          if (typeof adv === 'function') adv(15);
+          if (typeof save === 'function') save();
           return '🐟 Pescado frito crujiente con tostones y limón en la arena (+45 hambre).';
         }],
-        ['💃 Bailar con el coro en la playa (+20 ocio · +14 social)', () => {
+        ['💃 Bailar con el coro en la playa (+20 ocio · +14 social · 20 min)', () => {
+          const nowM = _nowGameMin();
+          if (nowM - (st.lastDanceMin || -999) < 60) {
+            return '🎶 Acabas de bailar en la arena y te falta el aire. Toma un respiro y vuelve en una hora.';
+          }
+          if ((S.e || 0) < 8) return 'Estás muy cansado para bailar en la arena.';
+          st.lastDanceMin = nowM;
+          S.e = Math.max(0, (S.e || 0) - 8);
+          if (typeof adv === 'function') adv(20);
           if (typeof PLAYER_LIFE !== 'undefined' && PLAYER_LIFE.gain) PLAYER_LIFE.gain(14, 20);
+          if (typeof save === 'function') save();
           return '🎶 Bailas merengue y dembow frente a las olas con todo el coro (+20 ocio · +14 social).';
         }]
       ];
     }
     if (sc.kind === 'domino') {
       return [
-        ['🁣 Jugar mano de dominó ($15)', () => {
+        [`🁣 Jugar mano de dominó ($15 · ${5 - (st.handsToday || 0)} manos hoy)`, () => {
+          if ((st.handsToday || 0) >= 5) return '🁣 Ya se jugaron todas las manos en esta mesa por hoy. El coro recogió las fichas.';
+          if ((st.pot || 0) < 15) return '🁣 Nadie en la mesa tiene efectivo para cubrir otra apuesta hoy.';
           if ((S.m || 0) < 15) return 'Necesitas $15 para la mano.';
-          if (Math.random() < 0.54) {
-            S.m += 15;
+          if ((S.e || 0) < 5) return 'Estás demasiado cansado para concentrarte en el dominó.';
+          st.handsToday = (st.handsToday || 0) + 1;
+          S.e = Math.max(0, (S.e || 0) - 5);
+          if (typeof adv === 'function') adv(20);
+          if (Math.random() < 0.48) {
+            st.pot = Math.max(0, (st.pot || 0) - 15);
+            S.m = Math.round(((S.m || 0) + 15) * 100) / 100;
             if (typeof PLAYER_LIFE !== 'undefined' && PLAYER_LIFE.gain) PLAYER_LIFE.gain(10, 18);
+            if (typeof save === 'function') save();
             return '🁣 ¡CAPICÚA! Golpeas la mesa y cobras +$15. «¡Coñaso, qué mano!»';
           }
-          S.m -= 15;
+          st.pot = (st.pot || 0) + 15;
+          S.m = Math.max(0, Math.round(((S.m || 0) - 15) * 100) / 100);
+          if (typeof save === 'function') save();
           return '🁣 Te trancaron la mano con el doble seis. Pierdes $15 pero te ríes con el coro.';
         }]
       ];
     }
+    // Lavadero callejero con horario real, agua, jabón, clientes finitos según tráfico y propinas
+    const qLen = (st.queue && st.queue.length) || 0;
     return [
-      ['🧽 Ayudar en el lavadero callejero (+$14)', () => {
-        if ((S.e || 0) < 12) return 'Estás cansado.';
-        S.e = Math.max(0, S.e - 12);
-        S.m += 14;
-        return '🧽 Lavaste dos carros con cubeta y manguera (+$14). «¡Nítido, manín!»';
+      [`🧽 Ayudar en el lavadero callejero (${qLen ? `${qLen} vehículo${qLen > 1 ? 's' : ''} en turno` : 'sin clientes'})`, () => {
+        if (hour < 7 || hour >= 19) return '🧽 «El lavadero está cerrado ahora mismo, manín. Abrimos de 7:00 a 19:00.»';
+        const waterCut = !!(typeof S !== 'undefined' && S && S.grid && S.grid.watCut);
+        if (waterCut || (st.water || 0) < 15) return '💧 «No hay agua suficiente en el tanque para lavar carros ahora mismo.»';
+        if ((st.soap || 0) < 12) return '🧼 «Se nos acabó el jabón y la cera hoy, manín. Mañana reponemos insumos.»';
+        if (!st.queue || !st.queue.length) return '🧽 «Manín, vuelve más tarde, que ahora mismo esto está muerto — no hay vehículos esperando lavado.»';
+        if ((S.e || 0) < 12) return 'Estás demasiado cansado para lavar un vehículo.';
+        const car = st.queue[0];
+        if (!_claimRewardOnce(car.id)) {
+          st.queue.shift();
+          return '🧽 Ese vehículo ya fue lavado y entregado a su dueño.';
+        }
+        st.queue.shift();
+        st.water = Math.max(0, (st.water || 0) - 15);
+        st.soap = Math.max(0, (st.soap || 0) - 12);
+        st.washedToday = (st.washedToday || 0) + 1;
+        const tip = ((S.hon && S.hon.g >= 10) || (S.e || 0) >= 60) ? 2 : 0;
+        const pay = car.pay + tip;
+        // El cliente paga el lavado completo; el dueño retiene comisión de insumos y paga tu parte
+        st.ownerCash = Math.round(((st.ownerCash || 0) + 4) * 100) / 100;
+        S.e = Math.max(0, (S.e || 0) - 12);
+        S.m = Math.round(((S.m || 0) + pay) * 100) / 100;
+        if (typeof adv === 'function') adv(25, 'work');
+        if (typeof save === 'function') save();
+        return `🧽 Lavaste un ${car.vehicle} con agua (${st.water}L) y jabón (${st.soap}%): cobras +$${car.pay}${tip ? ` + $${tip} propina` : ''}. «¡Quedó nítido, manín!»`;
       }]
     ];
   }
@@ -2704,6 +3013,7 @@ var DOMINICAN_LIFE = (function () {
     applyAlcohol: applyAlcohol,
     syncWorldActors: syncWorldActors,
     tick: tick,
+    resetSession: resetSession,
     openCrucesDlg: openCrucesDlg
   };
 })();

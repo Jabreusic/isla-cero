@@ -415,11 +415,24 @@ const PHYS={
     return {ok:true,msg:`🛒 Compraste ${it.n} (x${count}) en ${bizName||'Colmado'} por $${total}. Llévalo a tu nevera.`};
   },
 
+  discardFromStorage(fid,storageType,uid){
+    const ph=this.ensure();
+    const list=ph.storages[fid]&&ph.storages[fid][storageType];
+    if(!list)return {ok:false,msg:'Almacenamiento no encontrado.'};
+    const idx=list.findIndex(x=>x.uid===uid);
+    if(idx<0)return {ok:false,msg:'Artículo no encontrado.'};
+    const entry=list[idx],it=ITEMS[entry.id]||{n:entry.id};
+    if((entry.qty||1)>1)entry.qty--;
+    else list.splice(idx,1);
+    if(typeof save==='function')save();
+    return {ok:true,msg:`🗑️ Desechaste ${it.n} de ${storageType}.`};
+  },
+
   openPantryDlg(flId){
     return this.openStorageDlg(flId,'pantry');
   },
 
-  openStorageDlg(flId,mode='fridge'){
+  openStorageDlg(flId,mode='fridge',activeTab='',selectedSide='',selectedKey='',notice=''){
     const ph=this.ensure();
     const fid=flId||(upFloor&&upFloor.id)||'cuarto_p2';
     const conts=ph.storages[fid]||ph.storages.cuarto_p2;
@@ -432,82 +445,124 @@ const PHYS={
       :isAll
         ?[['nevera','🧊 Nevera'],['congelador','❄️ Congelador'],['despensa','🥫 Despensa']]
         :[['nevera','🧊 Nevera'],['congelador','❄️ Congelador']];
-    const renderSec=(k,lb)=>{
-      const arr=conts[k]||[];
-      const tot=arr.reduce((a,x)=>a+(x.qty||1),0);
-      return `<div style="margin-top:5px"><b>${lb} (${tot}/${caps[k]})</b>: ${arr.length?arr.map(x=>`<span class="pill">${esc((ITEMS[x.id]||{n:x.id}).n)} x${x.qty||1} [${x.state}]</span>`).join(''):'<span style="color:var(--mut)">vacío</span>'}</div>`;
-    };
-    const headerTitle=isPantry?`🥫 Despensa / Alacena (${esc(fid)})`:isAll?`🧊 Almacenamiento Doméstico (${esc(fid)})`:`🧊 Nevera y Congelador (${esc(fid)})`;
-    const headerBadge=isPantry?'📦 Seco · Sin electricidad':(pwr?'❄️ Con luz':'⚠️ Sin luz');
-    const html=`<div class="card"><h4><span>${headerTitle}</span><span>${headerBadge}</span></h4>`
-      +sections.map(([k,lb])=>renderSec(k,lb)).join('')+`</div>`;
-    const ops=[];
-    sections.forEach(([stType])=>{
-      (conts[stType]||[]).forEach(x=>{
-        const it=ITEMS[x.id];
-        if(it&&it.food)ops.push([`🍽️ Comer ahora (${stType}): ${it.n} [${x.state}]`,()=>{toast(this.eatFromStorage(fid,stType,x.uid).msg);this.openStorageDlg(fid,mode);return ''}]);
-        ops.push([`🎒 Retirar de ${stType}: ${(it||{n:x.id}).n} [${x.state}]`,()=>{toast(this.withdrawFoodFromStorage(fid,stType,x.uid).msg);this.openStorageDlg(fid,mode);return ''}]);
-      });
-    });
-    const invFoods=[...new Set(S.inv.filter(id=>ITEMS[id]&&(ITEMS[id].food||['platano','arroz','pollo','salami','huevo'].includes(id))))];
-    invFoods.forEach(id=>{
-      if(!isPantry){
-        ops.push([`🧊 Guardar en Nevera: ${ITEMS[id].n}`,()=>{
-          const idx=S.inv.indexOf(id);if(idx<0)return 'No está en tu inventario.';
-          const r=this.addFoodToStorage(fid,'nevera',id,1);
-          if(r.ok)S.inv.splice(idx,1);
-          toast(r.msg);this.openStorageDlg(fid,mode);return '';
-        }]);
-        ops.push([`❄️ Guardar en Congelador: ${ITEMS[id].n}`,()=>{
-          const idx=S.inv.indexOf(id);if(idx<0)return 'No está en tu inventario.';
-          const r=this.addFoodToStorage(fid,'congelador',id,1);
-          if(r.ok)S.inv.splice(idx,1);
-          toast(r.msg);this.openStorageDlg(fid,mode);return '';
-        }]);
-      }
-      if(isPantry||isAll){
-        ops.push([`🥫 Guardar en Despensa: ${ITEMS[id].n}`,()=>{
-          const idx=S.inv.indexOf(id);if(idx<0)return 'No está en tu inventario.';
-          const r=this.addFoodToStorage(fid,'despensa',id,1);
-          if(r.ok)S.inv.splice(idx,1);
-          toast(r.msg);this.openStorageDlg(fid,mode);return '';
-        }]);
+    const curTab=sections.some(([k])=>k===activeTab)?activeTab:sections[0][0];
+    const destArr=conts[curTab]||[];
+    const destUsed=destArr.reduce((a,x)=>a+(x.qty||1),0);
+    const destCap=caps[curTab]||8;
+
+    // Agrupar alimentos de la mochila con conteo real
+    const invCounts=new Map();
+    (S.inv||[]).forEach(id=>{
+      const it=ITEMS[id];
+      if(it&&(it.food||['platano','arroz','pollo','salami','huevo'].includes(id))){
+        invCounts.set(id,(invCounts.get(id)||0)+1);
       }
     });
+    const invEntries=Array.from(invCounts.entries()).map(([id,qty])=>({id,qty,it:ITEMS[id]}));
+    const stateMeta=st=>st==='vencido'?['bad','Vencido']:st==='maduro'?['warn','Por vencer']:['ok','Fresco'];
+    const headerTitle=isPantry?'🥫 Despensa / Alacena':isAll?'🧊 Almacenamiento Doméstico':'🧊 Nevera y Congelador';
+    const headerBadge=curTab==='despensa'?'📦 Seco · Sin electricidad':(pwr?'⚡ Con electricidad':'🔴 Sin electricidad');
+
+    const leftRows=invEntries.length
+      ?invEntries.map(e=>{
+        const isSel=selectedSide==='inv'&&selectedKey===e.id;
+        return `<button type="button" class="xfer-item${isSel?' on':''}" data-xfer-pick="inv:${e.id}"><span class="xfer-name">${esc(e.it.n)}</span><span class="xfer-qty">×${e.qty}</span></button>`;
+      }).join('')
+      :'<div class="xfer-empty">Sin alimentos en la mochila</div>';
+
+    const rightRows=destArr.length
+      ?destArr.map(x=>{
+        const it=ITEMS[x.id]||{n:x.id};
+        const [stCls,stLbl]=stateMeta(x.state);
+        const isSel=selectedSide==='dest'&&selectedKey===x.uid;
+        return `<button type="button" class="xfer-item${isSel?' on':''}" data-xfer-pick="dest:${x.uid}"><span class="xfer-name">${esc(it.n)}${(x.qty||1)>1?` ×${x.qty}`:''}</span><span class="xfer-state ${stCls}">${stLbl}</span></button>`;
+      }).join('')
+      :'<div class="xfer-empty">Contenedor vacío</div>';
+
+    let actionBar='';
+    if(selectedSide==='inv'&&selectedKey&&invCounts.has(selectedKey)){
+      const it=ITEMS[selectedKey],qty=invCounts.get(selectedKey);
+      const tabLabel=(sections.find(([k])=>k===curTab)||['','Nevera'])[1];
+      actionBar=`<div class="xfer-actions"><div class="xfer-sel-head"><strong>🎒 ${esc(it.n)}</strong><small>Tienes ×${qty} en mochila · Espacio en ${esc(tabLabel)}: ${destUsed}/${destCap}</small></div><div class="xfer-btns"><button type="button" class="pri" data-xfer-act="store:1">Guardar ×1 en ${esc(tabLabel)}</button>${qty>1?`<button type="button" data-xfer-act="store:${qty}">Guardar todo (×${qty})</button>`:''}${it.food?`<button type="button" data-xfer-act="eat-inv">🍽️ Consumir ahora</button>`:''}</div></div>`;
+    }else if(selectedSide==='dest'&&selectedKey){
+      const entry=destArr.find(x=>x.uid===selectedKey);
+      if(entry){
+        const it=ITEMS[entry.id]||{n:entry.id};
+        const [,stLbl]=stateMeta(entry.state);
+        actionBar=`<div class="xfer-actions"><div class="xfer-sel-head"><strong>${esc(it.n)}</strong><small>Estado: ${stLbl} · Cantidad: ×${entry.qty||1}</small></div><div class="xfer-btns"><button type="button" class="pri" data-xfer-act="withdraw">🎒 Retirar a mochila</button>${it.food?`<button type="button" data-xfer-act="eat-dest">🍽️ Consumir ahora</button>`:''}<button type="button" class="dng" data-xfer-act="discard">🗑️ Desechar</button></div></div>`;
+      }
+    }
+
+    const extraBtns=[];
     if(!isPantry){
       const fridgeUsed=(conts.nevera||[]).reduce((a,x)=>a+(x.qty||1),0);
       const freeSlots=Math.max(0,(caps.nevera||8)-fridgeUsed);
       if(freeSlots>0){
         const basicQuote=this.quoteFridgeGroceries(fid,'basic');
         const fullQuote=this.quoteFridgeGroceries(fid,'full');
-        if(basicQuote.items.length){
-          ops.push([`🛒 Encargar compra rápida (${basicQuote.items.length} prod. · $${basicQuote.total} con envío)`,()=>{
-            const r=this.orderFridgeGroceries(fid,'basic');
-            toast(r.msg);this.openStorageDlg(fid,mode);return '';
-          }]);
-        }
-        if(fullQuote.items.length>basicQuote.items.length){
-          ops.push([`🛒 Mandar a llenar la nevera (${fullQuote.items.length} prod. · $${fullQuote.total} con envío)`,()=>{
-            const r=this.orderFridgeGroceries(fid,'full');
-            toast(r.msg);this.openStorageDlg(fid,mode);return '';
-          },'pri']);
-        }
+        if(basicQuote.items.length)extraBtns.push({k:'order-basic',lb:`🛒 Compra rápida (${basicQuote.items.length} · $${basicQuote.total})`});
+        if(fullQuote.items.length>basicQuote.items.length)extraBtns.push({k:'order-full',lb:`🛒 Llenar nevera (${fullQuote.items.length} · $${fullQuote.total})`});
       }
     }
     const bot=S.water&&S.water.containers&&S.water.containers.botellon;
     if(S.inv.includes('botellon_agua')&&typeof placeBotellonAtHome==='function'){
-      ops.push(['💧 Colocar Botellón de Agua aquí',()=>{toast(placeBotellonAtHome(fid));this.openStorageDlg(fid,mode);return ''},'pri']);
+      extraBtns.push({k:'place-bot',lb:'💧 Colocar Botellón de Agua'});
     }else if(bot&&bot.placedAt===fid){
-      ops.push([`💧 Beber del Botellón (${(bot.level||0).toFixed(1)}/${bot.capacity||18.9} L)`,()=>{toast(drinkHomeBotellon(fid));this.openStorageDlg(fid,mode);return ''}]);
-      if((bot.level||0)<(bot.capacity||18.9)-0.5){
-        ops.push(['🚚 Pedir recarga de Botellón a domicilio ($8)',()=>{const r=this.orderBotellonRefill(fid);toast(r.msg);this.openStorageDlg(fid,mode);return ''}]);
-      }
+      extraBtns.push({k:'drink-bot',lb:`💧 Beber Botellón (${(bot.level||0).toFixed(1)}/${bot.capacity||18.9} L)`});
+      if((bot.level||0)<(bot.capacity||18.9)-0.5)extraBtns.push({k:'refill-bot',lb:'🚚 Recarga Botellón ($8)'});
     }
+
+    const tabHtml=sections.length>1
+      ?`<div class="store-tabs">${sections.map(([k,lb])=>{const u=(conts[k]||[]).reduce((a,x)=>a+(x.qty||1),0);return `<button type="button" class="${k===curTab?'on':''}" data-xfer-tab="${k}">${lb} <small>${u}/${caps[k]||8}</small></button>`}).join('')}</div>`
+      :'';
+    const html=`<div class="storefront"><div class="store-hero"><small>${esc(headerBadge)}</small><strong>${esc(headerTitle)}</strong><span>Toca un alimento de tu mochila o del almacenamiento para transferirlo, consumirlo o desecharlo.</span><div class="store-balances"><b>🎒 Mochila: ${S.inv.length}/${typeof invCap==='function'?invCap():7}</b><b>${esc((sections.find(([k])=>k===curTab)||['',''])[1])}: ${destUsed}/${destCap}</b></div>${notice?`<div class="store-notice" role="status">${esc(notice)}</div>`:''}</div>${tabHtml}<div class="xfer-grid"><div class="xfer-col"><div class="xfer-col-head"><b>🎒 Mochila</b><span>${S.inv.length}/${typeof invCap==='function'?invCap():7} esp</span></div><div class="xfer-list">${leftRows}</div></div><div class="xfer-col"><div class="xfer-col-head"><b>${esc((sections.find(([k])=>k===curTab)||['','Contenedor'])[1])}</b><span>${destUsed}/${destCap} esp</span></div><div class="xfer-list">${rightRows}</div></div></div>${actionBar}${extraBtns.length?`<div class="xfer-extras">${extraBtns.map(b=>`<button type="button" data-xfer-extra="${b.k}">${esc(b.lb)}</button>`).join('')}</div>`:''}</div>`;
+
     const dlgTitle=isPantry?'🥫 Despensa / Alacena':isAll?'🧊 Nevera, Congelador y Despensa':'🧊 Nevera y Congelador';
-    const dlgDesc=isPantry
-      ?'Almacenamiento seco de víveres, granos y enlatados. No depende de la electricidad.'
-      :'Conservación en frío (depende de electricidad). Puedes guardar comida o encargar la compra para que te la llenen.';
-    show({n:dlgTitle,o:()=>ops},dlgDesc,html);
+    show({n:dlgTitle,modal:1,o:()=>[]},'Transferencia de alimentos entre mochila y almacenamiento doméstico.',html);
+    if(typeof document==='undefined')return;
+    document.querySelectorAll('#dv [data-xfer-tab]').forEach(btn=>btn.addEventListener('click',()=>this.openStorageDlg(fid,mode,btn.dataset.xferTab,'','','')));
+    document.querySelectorAll('#dv [data-xfer-pick]').forEach(btn=>btn.addEventListener('click',()=>{
+      const [side,key]=btn.dataset.xferPick.split(':');
+      const toggleOff=side===selectedSide&&key===selectedKey;
+      this.openStorageDlg(fid,mode,curTab,toggleOff?'':side,toggleOff?'':key,'');
+    }));
+    document.querySelectorAll('#dv [data-xfer-act]').forEach(btn=>btn.addEventListener('click',()=>{
+      const act=btn.dataset.xferAct;
+      let msg='';
+      if(act.startsWith('store:')){
+        const count=Math.max(1,Number(act.split(':')[1])||1);
+        let moved=0;
+        for(let i=0;i<count;i++){
+          const idx=S.inv.indexOf(selectedKey);
+          if(idx<0)break;
+          const r=this.addFoodToStorage(fid,curTab,selectedKey,1);
+          if(!r.ok){msg=r.msg;break}
+          S.inv.splice(idx,1);moved++;msg=r.msg;
+        }
+        if(moved>1)msg=`Guardaste ×${moved} ${(ITEMS[selectedKey]||{n:selectedKey}).n} en ${curTab}.`;
+      }else if(act==='eat-inv'){
+        msg=typeof eatFood==='function'?eatFood(selectedKey,S.inv):'Consumido.';
+      }else if(act==='withdraw'){
+        msg=this.withdrawFoodFromStorage(fid,curTab,selectedKey).msg;
+      }else if(act==='eat-dest'){
+        msg=this.eatFromStorage(fid,curTab,selectedKey).msg;
+      }else if(act==='discard'){
+        msg=this.discardFromStorage(fid,curTab,selectedKey).msg;
+      }
+      if(msg)toast(msg);
+      this.openStorageDlg(fid,mode,curTab,'','',msg);
+    }));
+    document.querySelectorAll('#dv [data-xfer-extra]').forEach(btn=>btn.addEventListener('click',()=>{
+      const k=btn.dataset.xferExtra;
+      let msg='';
+      if(k==='order-basic')msg=this.orderFridgeGroceries(fid,'basic').msg;
+      else if(k==='order-full')msg=this.orderFridgeGroceries(fid,'full').msg;
+      else if(k==='place-bot')msg=placeBotellonAtHome(fid);
+      else if(k==='drink-bot')msg=drinkHomeBotellon(fid);
+      else if(k==='refill-bot')msg=this.orderBotellonRefill(fid).msg;
+      if(msg)toast(msg);
+      this.openStorageDlg(fid,mode,curTab,'','',msg);
+    }));
   },
 
   quoteFridgeGroceries(flId,pack='full'){

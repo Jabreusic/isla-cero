@@ -5,6 +5,7 @@
 const AUDIO_CATALOG={
   // Interfaz y teléfono
   ui_click:{id:'ui_click',cat:'ui',bus:'ui',vol:0.45,prio:3,maxDist:0,dur:0.06,freq:720,wave:'sine',cooldown:0.05},
+  ui_error:{id:'ui_error',cat:'ui',bus:'ui',vol:0.42,prio:4,maxDist:0,dur:0.14,freq:210,wave:'sawtooth',cooldown:0.12},
   ui_inv:{id:'ui_inv',cat:'ui',bus:'ui',vol:0.5,prio:3,maxDist:0,dur:0.12,freq:460,wave:'triangle',cooldown:0.1},
   ui_buy:{id:'ui_buy',cat:'interaccion',bus:'sfx',vol:0.65,prio:5,maxDist:14,dur:0.22,freq:980,wave:'sine',cooldown:0.12},
   ui_cash:{id:'ui_cash',cat:'interaccion',bus:'sfx',vol:0.7,prio:6,maxDist:16,dur:0.28,freq:1180,wave:'triangle',cooldown:0.15},

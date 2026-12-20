@@ -166,7 +166,60 @@ const MISSIONS={
   }
 };
 const MD={
-  ensure(){if(!S.camp)S.camp={active:{},done:{},flags:{},decisions:[],clues:[],docs:[],pending:[],tracked:null,emergent:[]};else{if(!Object.prototype.hasOwnProperty.call(S.camp,'tracked'))S.camp.tracked=null;if(!Array.isArray(S.camp.emergent))S.camp.emergent=[]}return S.camp},
+  STATES:{
+    AVAILABLE:'available',
+    ACCEPTED:'accepted',
+    IN_PROGRESS:'in_progress',
+    BLOCKED:'blocked',
+    READY:'ready_to_turn_in',
+    COMPLETED:'completed',
+    FAILED:'failed',
+    ABANDONED:'abandoned'
+  },
+  ensure(){
+    if(!S.camp)S.camp={active:{},done:{},failed:{},abandoned:{},flags:{},decisions:[],clues:[],docs:[],pending:[],tracked:null,emergent:[]};
+    else{
+      if(!S.camp.active)S.camp.active={};
+      if(!S.camp.done)S.camp.done={};
+      if(!S.camp.failed)S.camp.failed={};
+      if(!S.camp.abandoned)S.camp.abandoned={};
+      if(!S.camp.flags)S.camp.flags={};
+      if(!Array.isArray(S.camp.decisions))S.camp.decisions=[];
+      if(!Array.isArray(S.camp.clues))S.camp.clues=[];
+      if(!Array.isArray(S.camp.docs))S.camp.docs=[];
+      if(!Array.isArray(S.camp.pending))S.camp.pending=[];
+      if(!Object.prototype.hasOwnProperty.call(S.camp,'tracked'))S.camp.tracked=null;
+      if(!Array.isArray(S.camp.emergent))S.camp.emergent=[];
+      if(!S.camp.completedEmergent||typeof S.camp.completedEmergent!=='object')S.camp.completedEmergent={};
+    }
+    return S.camp;
+  },
+  getState(id){
+    const c=this.ensure(),m=MISSIONS[id];
+    if(!m)return null;
+    if(c.done[id])return this.STATES.COMPLETED;
+    if(c.failed&&c.failed[id])return this.STATES.FAILED;
+    if(c.active[id]){
+      if(this.ready(id))return this.STATES.READY;
+      const st=c.active[id];
+      if(st.blocked)return this.STATES.BLOCKED;
+      return (st.clues&&st.clues.length>0)?this.STATES.IN_PROGRESS:this.STATES.ACCEPTED;
+    }
+    if(c.abandoned&&c.abandoned[id])return this.STATES.ABANDONED;
+    return this.canStart(id)?this.STATES.AVAILABLE:this.STATES.BLOCKED;
+  },
+  stateLabel(state){
+    return({
+      available:'Disponible',
+      accepted:'Aceptada',
+      in_progress:'En progreso',
+      blocked:'Bloqueada',
+      ready_to_turn_in:'Lista para entregar',
+      completed:'Completada',
+      failed:'Fracasada',
+      abandoned:'Abandonada'
+    })[state]||String(state||'Desconocido');
+  },
   originPerspective(){
     if(typeof INITIAL_LIFE_DIRECTOR!=='undefined'&&typeof INITIAL_LIFE_DIRECTOR.getCampaignEntry==='function'){
       return INITIAL_LIFE_DIRECTOR.getCampaignEntry();
@@ -235,6 +288,170 @@ const MD={
     const rem=min-st.clues.length,hint=this.nextClueHint(id);
     return `Consigue ${rem} pista${rem===1?'':'s'}${hint?` (${hint})`:` investigando con ${m.giver}`}.`;
   },
+  resolveEntityCoords(npcName,placeId){
+    if(npcName&&typeof NP!=='undefined'&&Array.isArray(NP)){
+      const npc=NP.find(n=>n&&n.n===npcName);
+      if(npc&&Number.isFinite(npc.x)&&Number.isFinite(npc.z)){
+        return {
+          x:npc.x,z:npc.z,
+          entity:npc.n,
+          placeId:placeId||this.mapTarget(npc.n)||null,
+          interiorId:npc.inB||null,
+          floorId:npc.floorId||null,
+          dynamic:true
+        };
+      }
+    }
+    const pid=placeId||(npcName?this.mapTarget(npcName):null);
+    if(pid&&typeof phoneMapPlace==='function'){
+      const plInfo=phoneMapPlace(pid);
+      if(plInfo&&Number.isFinite(plInfo.x)&&Number.isFinite(plInfo.z)){
+        return {x:plInfo.x,z:plInfo.z,entity:npcName||plInfo.n,placeId:pid,interiorId:null,floorId:null,dynamic:false};
+      }
+    }
+    if(pid&&typeof B!=='undefined'&&Array.isArray(B)){
+      const b=B.find(x=>x&&x.int&&x.int.id===pid);
+      if(b&&Number.isFinite(b.x)&&Number.isFinite(b.z)){
+        return {x:b.x,z:b.z,entity:npcName||b.n,placeId:pid,interiorId:null,floorId:null,dynamic:false};
+      }
+    }
+    return pid?{x:null,z:null,entity:npcName||pid,placeId:pid,interiorId:null,floorId:null,dynamic:false}:null;
+  },
+  getNextTarget(id){
+    const c=this.ensure(),m=MISSIONS[id];
+    if(!m)return null;
+    const st=c.active[id];
+    if(!st){
+      const loc=this.resolveEntityCoords(m.giver,this.mapTarget(m.giver));
+      return {
+        missionId:id,
+        title:m.title,
+        kind:m.type==='main'?'main_mission':'side_mission',
+        step:'start',
+        description:`Habla con ${m.giver} para iniciar «${m.title}»`,
+        nextAction:`Hablar con ${m.giver}`,
+        npc:m.giver,
+        district:m.district||'barrio',
+        placeId:loc?loc.placeId:this.mapTarget(m.giver),
+        x:loc?loc.x:null,
+        z:loc?loc.z:null,
+        interiorId:loc?loc.interiorId:null,
+        floorId:loc?loc.floorId:null,
+        dynamic:!!(loc&&loc.dynamic)
+      };
+    }
+    if(this.ready(id)){
+      const loc=this.resolveEntityCoords(m.giver,this.mapTarget(m.giver));
+      return {
+        missionId:id,
+        title:m.title,
+        kind:m.type==='main'?'main_mission':'side_mission',
+        step:'turn_in',
+        description:`Vuelve con ${m.giver} para resolver «${m.title}»`,
+        nextAction:`Entregar a ${m.giver}`,
+        npc:m.giver,
+        district:m.district||'barrio',
+        placeId:loc?loc.placeId:this.mapTarget(m.giver),
+        x:loc?loc.x:null,
+        z:loc?loc.z:null,
+        interiorId:loc?loc.interiorId:null,
+        floorId:loc?loc.floorId:null,
+        dynamic:!!(loc&&loc.dynamic)
+      };
+    }
+    const nextKey=Object.keys(m.clues||{}).find(k=>!st.clues.includes(k));
+    const clueTargets={
+      casera:{npc:'Doña Lourdes, casera',placeId:'cuarto',action:'Hablar con Doña Lourdes'},
+      rosa:{npc:'Doña Rosa',placeId:'rosa',action:'Hablar con Doña Rosa'},
+      rented:{npc:'Doña Lourdes, casera',placeId:'cuarto',action:'Alquilar cuarto en Casa de cuartos'},
+      shift:{npc:'Chino, mecánico',placeId:'taller',action:'Completar turno de trabajo'},
+      yeyo:{npc:'Yeyo, ambulante',placeId:'taller',action:'Preguntar a Yeyo'},
+      carmen:{npc:'Vecina Carmen',placeId:'rosa',action:'Hablar con Vecina Carmen'},
+      ubox:{npc:null,placeId:'rosa',uboxId:'rosa',action:'Inspeccionar caja UBOX del Colmado de Rosa'},
+      net:{npc:null,placeId:null,phoneApp:'net',action:'Consultar noticias en CERO-NET'},
+      info:{npc:'Chino, mecánico',placeId:'taller',action:'Preguntar a Chino o Ing. Valdés'},
+      libreta:{npc:'Doña Rosa',placeId:'rosa',action:'Revisar la libreta en la trastienda de Rosa'},
+      mireya:{npc:'Doña Mireya',placeId:'banca',action:'Hablar con Doña Mireya en la Banca'},
+      mikey:{npc:'Mikey',placeId:'rosa',action:'Hablar con Mikey'},
+      mateo:{npc:'Mateo, sindicalista',placeId:'puerto',action:'Hablar con Mateo en El Puerto'},
+      capitan:{npc:'El Capitán',placeId:'puerto',action:'Hablar con El Capitán en el muelle'},
+      net_shop:{npc:null,placeId:null,phoneApp:'net',action:'Revisar precios en CERO-NET'},
+      stable:{npc:m.giver,placeId:'taller',action:'Conseguir empleo, negocio, ahorro o curso técnico'},
+      pancho:{npc:'Don Pancho',placeId:'rosa',action:'Hablar con Don Pancho'},
+      pelao:{npc:'Pelao',placeId:'rosa',action:'Investigar a Pelao en el callejón'}
+    };
+    const spec=nextKey?clueTargets[nextKey]:null;
+    let loc=null;
+    if(spec&&spec.uboxId&&typeof UBOX!=='undefined'&&Array.isArray(UBOX)){
+      const box=UBOX.find(u=>u&&(u.id===spec.uboxId||u.bldId===spec.uboxId));
+      if(box&&Number.isFinite(box.x)&&Number.isFinite(box.z)){
+        loc={x:box.x,z:box.z,entity:'Caja UBOX · Colmado de Rosa',placeId:'rosa',interiorId:null,floorId:null,dynamic:false};
+      }
+    }
+    if(!loc&&spec&&(spec.npc||spec.placeId)){
+      loc=this.resolveEntityCoords(spec.npc,spec.placeId);
+    }
+    if(!loc&&!(spec&&spec.phoneApp)){
+      loc=this.resolveEntityCoords(m.giver,this.mapTarget(m.giver));
+    }
+    return {
+      missionId:id,
+      title:m.title,
+      kind:m.type==='main'?'main_mission':'side_mission',
+      step:nextKey||'investigate',
+      description:this.objective(id),
+      nextAction:(spec&&spec.action)||this.nextClueHint(id)||`Investigar con ${m.giver}`,
+      npc:(spec&&Object.prototype.hasOwnProperty.call(spec,'npc'))?spec.npc:m.giver,
+      district:m.district||'barrio',
+      placeId:loc?loc.placeId:(spec?spec.placeId:this.mapTarget(m.giver)),
+      x:loc?loc.x:null,
+      z:loc?loc.z:null,
+      interiorId:loc?loc.interiorId:null,
+      floorId:loc?loc.floorId:null,
+      phoneApp:spec&&spec.phoneApp?spec.phoneApp:null,
+      dynamic:!!(loc&&loc.dynamic)
+    };
+  },
+  _syncMissionRoute(id){
+    if(typeof S==='undefined'||!S||!S.phone)return;
+    const target=id?this.getNextTarget(id):null;
+    if(target&&target.placeId){
+      S.phone.missionRoute={
+        id:target.placeId,
+        missionId:id,
+        label:`${target.title}: ${target.nextAction}`,
+        x:target.x,
+        z:target.z,
+        npc:target.npc,
+        interiorId:target.interiorId,
+        floorId:target.floorId,
+        kind:target.kind
+      };
+      // Retrocompatibilidad: mantener S.phone.route solo si no hay ruta personal activa
+      if(!S.phone.personalRoute){
+        S.phone.route=target.placeId;
+        S.phone.routeSource='mission';
+      }
+    }else if(target&&Number.isFinite(target.x)&&Number.isFinite(target.z)){
+      S.phone.missionRoute={
+        id:`mission_${id}`,
+        missionId:id,
+        label:`${target.title}: ${target.nextAction}`,
+        x:target.x,
+        z:target.z,
+        npc:target.npc,
+        interiorId:target.interiorId,
+        floorId:target.floorId,
+        kind:target.kind
+      };
+    }else{
+      delete S.phone.missionRoute;
+      if(S.phone.routeSource==='mission'&&!S.phone.personalRoute){
+        delete S.phone.route;
+        delete S.phone.routeSource;
+      }
+    }
+  },
   hudObjective(){
     const c=this.ensure();
     const formatMission=id=>{
@@ -244,9 +461,9 @@ const MD={
       const badge=this.ready(id)?'✅ Lista':`${got}/${need}`;
       let distTag='';
       if(typeof pl!=='undefined'&&pl&&!(typeof upFloor!=='undefined'&&upFloor)){
-        const t=this.mapTarget(m.giver);
-        if(t&&Number.isFinite(t.x)&&Number.isFinite(t.z)){
-          distTag=` · ${Math.round(Math.hypot(t.x-pl.x,t.z-pl.z))} m`;
+        const next=this.getNextTarget(id);
+        if(next&&Number.isFinite(next.x)&&Number.isFinite(next.z)){
+          distTag=` · ${Math.round(Math.hypot(next.x-pl.x,next.z-pl.z))} m`;
         }
       }
       return `🎯 ${m.title} (${badge}${distTag}): ${this.objective(id)}`;
@@ -261,6 +478,16 @@ const MD={
     const activeEm=(c.emergent||[]).find(e=>e.status==='active');
     if(activeEm)return `🚨 Contrato (${this.districtLabel(activeEm.district)}): ${activeEm.title} (+$${activeEm.pay})`;
     return '';
+  },
+  districtAnchor(dist){
+    const anchors={
+      barrio:'rosa',ciudad:'ayuntamiento',puerto:'puerto',playa:'hotel',
+      lomas_oeste:'super_lomas',valle_verde:'finca_valle',centro_norte:'terminal_norte',
+      bahia_norte:'resort_bahia',ensanche_sur:'centro_ensanche',parque_ind_sur:'fabrica_sur'
+    };
+    const pid=anchors[dist]||'rosa';
+    const loc=this.resolveEntityCoords(null,pid);
+    return {placeId:pid,x:loc&&Number.isFinite(loc.x)?loc.x:null,z:loc&&Number.isFinite(loc.z)?loc.z:null};
   },
   syncEmergentContracts(){
     const c=this.ensure();
@@ -281,11 +508,14 @@ const MD={
         if(c.emergent.length>=3)break;
         if((f[tpl.field]||0)<tpl.min)continue;
         const cid=`em_${dist}_${tpl.kind}_${today}`;
+        if(c.completedEmergent&&c.completedEmergent[cid])continue;
         if(c.emergent.some(e=>e.id===cid||(e.district===dist&&e.kind===tpl.kind&&e.status!=='done')))continue;
+        const anchor=this.districtAnchor(dist);
         c.emergent.push({
           id:cid,district:dist,kind:tpl.kind,title:`${tpl.title} · ${this.districtLabel(dist)}`,
           desc:tpl.desc,pay:tpl.pay,energy:tpl.energy,mins:tpl.mins,
-          repG:tpl.repG||0,repM:tpl.repM||0,repP:tpl.repP||0,day:today,status:'open'
+          repG:tpl.repG||0,repM:tpl.repM||0,repP:tpl.repP||0,day:today,status:'open',
+          placeId:anchor.placeId,x:anchor.x,z:anchor.z,radius:22
         });
       }
     }
@@ -295,14 +525,41 @@ const MD={
     const c=this.ensure(),em=(c.emergent||[]).find(e=>e.id===cid);
     if(!em||em.status!=='open')return 'Ese contrato ya no está disponible.';
     em.status='active';
+    em.acceptedDay=S.d||1;
+    if(!em.placeId){
+      const anchor=this.districtAnchor(em.district);
+      em.placeId=anchor.placeId;em.x=anchor.x;em.z=anchor.z;em.radius=em.radius||22;
+    }
+    if(typeof NAV_HUD!=='undefined'&&typeof NAV_HUD.setGpsTarget==='function'&&Number.isFinite(em.x)&&Number.isFinite(em.z)){
+      try{NAV_HUD.setGpsTarget({id:em.id,placeId:em.placeId,x:em.x,z:em.z,label:`🚨 ${em.title}`,kind:'job',source:'mission'});}catch(_){}
+    }
     toast(`🚨 Contrato aceptado: ${em.title}`);
     save();
-    return `Aceptaste el contrato urgente «${em.title}» (+$${em.pay}). Complétalo desde tu Diario de Campaña cuando estés listo.`;
+    return `Aceptaste el contrato urgente «${em.title}» (+$${em.pay}). Ve a ${this.districtLabel(em.district)} para ejecutarlo.`;
   },
-  completeEmergent(cid){
+  isAtEmergentLocation(em){
+    if(!em)return false;
+    // En entornos headless/test sin jugador físico instanciado, permitir validación lógica
+    if(typeof pl==='undefined'||!pl||!Number.isFinite(pl.x)||!Number.isFinite(pl.z))return true;
+    if(typeof distAt==='function'&&distAt(pl.x,pl.z)===em.district)return true;
+    if(Number.isFinite(em.x)&&Number.isFinite(em.z)){
+      return Math.hypot(em.x-pl.x,em.z-pl.z)<=(em.radius||22);
+    }
+    return true;
+  },
+  completeEmergent(cid,opts){
+    const o=opts||{};
     const c=this.ensure(),idx=(c.emergent||[]).findIndex(e=>e.id===cid);
     if(idx<0)return 'Contrato no encontrado.';
     const em=c.emergent[idx];
+    if(c.completedEmergent&&c.completedEmergent[cid])return 'Este contrato ya fue cobrado.';
+    if(em.status!=='active')return 'Debes aceptar este contrato antes de poder completarlo.';
+    if(!o.force&&!this.isAtEmergentLocation(em)){
+      if(typeof NAV_HUD!=='undefined'&&typeof NAV_HUD.setGpsTarget==='function'&&Number.isFinite(em.x)&&Number.isFinite(em.z)){
+        try{NAV_HUD.setGpsTarget({id:em.id,placeId:em.placeId,x:em.x,z:em.z,label:`🚨 ${em.title}`,kind:'job',source:'mission'});}catch(_){}
+      }
+      return `Debes acudir físicamente a ${this.districtLabel(em.district)} para completar «${em.title}». Ruta marcada en el GPS.`;
+    }
     if((S.e||0)<em.energy)return `Necesitas al menos ${em.energy} de energía para completar este contrato.`;
     S.e=Math.max(0,(S.e||0)-em.energy);
     S.m=(S.m||0)+em.pay;
@@ -310,6 +567,9 @@ const MD={
     if(em.repM)H('m',em.repM);
     if(em.repP)H('p',em.repP);
     if(typeof adv==='function')adv(em.mins,'work');
+    em.status='completed';
+    c.completedEmergent=c.completedEmergent||{};
+    c.completedEmergent[cid]=S.d||1;
     c.emergent.splice(idx,1);
     c.decisions.unshift({d:S.d||1,m:em.title,r:`Contrato completado (+$${em.pay})`});
     c.decisions=c.decisions.slice(0,15);
@@ -327,8 +587,7 @@ const MD={
     if(!m||!c.active[id])return false;
     c.tracked=id;
     c.trackPaused=false;
-    const target=this.mapTarget(m.giver);
-    if(target&&S.phone)S.phone.route=target;
+    this._syncMissionRoute(id);
     save();
     toast(`🎯 Siguiendo: ${m.title}`);
     return true
@@ -337,12 +596,59 @@ const MD={
     const c=this.ensure();
     c.tracked=null;
     c.trackPaused=true;
-    if(S.phone)delete S.phone.route;
+    if(S.phone){
+      delete S.phone.missionRoute;
+      // Nunca borrar la ruta GPS personal del jugador al pausar una misión
+      if(!S.phone.personalRoute&&S.phone.routeSource!=='personal'){
+        delete S.phone.route;
+        delete S.phone.routeSource;
+      }
+    }
     save()
+  },
+  abandon(id,reason){
+    const c=this.ensure(),m=MISSIONS[id];
+    if(!m||!c.active[id])return false;
+    delete c.active[id];
+    c.abandoned[id]={d:S.d||1,reason:reason||'Abandonada por el jugador'};
+    if(c.tracked===id){
+      c.tracked=null;
+      if(S.phone){
+        delete S.phone.missionRoute;
+        if(!S.phone.personalRoute&&S.phone.routeSource!=='personal'){
+          delete S.phone.route;
+          delete S.phone.routeSource;
+        }
+      }
+    }
+    toast(`⏹️ Misión abandonada: ${m.title}`);
+    save();
+    return true;
+  },
+  fail(id,reason){
+    const c=this.ensure(),m=MISSIONS[id];
+    if(!m||!c.active[id])return false;
+    delete c.active[id];
+    c.failed[id]={d:S.d||1,reason:reason||'Condición de fracaso alcanzada'};
+    if(c.tracked===id){
+      c.tracked=null;
+      if(S.phone){
+        delete S.phone.missionRoute;
+        if(!S.phone.personalRoute&&S.phone.routeSource!=='personal'){
+          delete S.phone.route;
+          delete S.phone.routeSource;
+        }
+      }
+    }
+    c.decisions.unshift({d:S.d||1,m:m.title,r:`Fracasada: ${reason||'objetivo no cumplido'}`});
+    c.decisions=c.decisions.slice(0,15);
+    toast(`❌ Misión fracasada: ${m.title}`);
+    save();
+    return true;
   },
   timeSlot(){const h=S.t/60;return h>=6&&h<12?'morning':h>=12&&h<19?'afternoon':'night'},
   hasStability(){return !!(S.job||S.shifts>=2||(S.biz&&S.biz.type)||(S.bank||0)>=100||(S.edu&&((S.edu.lvl||0)>=1||Object.keys(S.edu.courses||{}).length>0)))},
-  canStart(id){const c=this.ensure(),m=MISSIONS[id];if(!m||c.active[id]||c.done[id])return false;
+  canStart(id){const c=this.ensure(),m=MISSIONS[id];if(!m||c.active[id]||c.done[id]||(c.failed&&c.failed[id]))return false;
     const rq=m.requirements||{};
     if(rq.minChapter&&(S.ch||1)<rq.minChapter)return false;
     if(rq.flags&&rq.flags.some(f=>!c.flags[f]))return false;
@@ -350,7 +656,8 @@ const MD={
     if(rq.time&&!rq.time.includes(this.timeSlot()))return false;
     return true},
   start(id){if(!this.canStart(id))return '';const c=this.ensure(),m=MISSIONS[id];
-    c.active[id]={startedD:S.d,clues:[]};
+    if(c.abandoned&&c.abandoned[id])delete c.abandoned[id];
+    c.active[id]={startedD:S.d,clues:[],state:this.STATES.ACCEPTED};
     if(id==='ch1_cuenta_luz'&&sectorPower('barrio_1'))triggerSectorFault('barrio_1','Intervención externa','partial');
     if(id==='ch1_llegada'&&S.rent>=S.d)this.clue('ch1_llegada','rented');
     if(id==='ch1_favor'&&S.shifts>=1)this.clue('ch1_favor','shift');
@@ -358,20 +665,23 @@ const MD={
     if(id==='ch1_oportunidades'&&this.hasStability())this.clue('ch1_oportunidades','stable');
     if(!c.tracked){
       c.tracked=id;c.trackPaused=false;
-      const target=this.mapTarget(m.giver);
-      if(target&&S.phone)S.phone.route=target;
+      this._syncMissionRoute(id);
     }
     toast(`📖 Nueva misión (${m.type==='main'?'Cap. '+m.chapter:'Secundaria'}): ${m.title} · Seguimiento activo en HUD`);save();
     return `📖 Misión iniciada: «${m.title}».\n${m.summary}\n\nYa quedó fijada en tu HUD y GPS automáticamente (no necesitas entrar al Diario a seguirla).`},
   clue(id,key){const c=this.ensure(),m=MISSIONS[id],st=c.active[id];if(!m||!st)return false;
+    // Validar estrictamente que la pista exista en la definición de la misión
+    if(!m.clues||!Object.prototype.hasOwnProperty.call(m.clues,key))return false;
     if(st.clues.includes(key))return false;
     st.clues.push(key);
-    const txt=m.clues[key]||key;
+    st.state=this.ready(id)?this.STATES.READY:this.STATES.IN_PROGRESS;
+    const txt=m.clues[key];
     if(!c.clues.includes(txt))c.clues.unshift(txt);c.clues=c.clues.slice(0,20);
     if(st.clues.length>=(m.minClues||1)){
-      if(c.tracked===id&&S.phone){const target=this.mapTarget(m.giver);if(target)S.phone.route=target}
+      if(c.tracked===id)this._syncMissionRoute(id);
       toast(`✅ ¡Misión lista! Vuelve con ${m.giver} para resolver «${m.title}».`);
     }else{
+      if(c.tracked===id)this._syncMissionRoute(id);
       toast(`🔎 Pista (${m.title}): ${st.clues.length}/${m.minClues}`);
     }
     save();return true},
@@ -381,8 +691,12 @@ const MD={
     if(id==='ch1_precio_barrio'&&st&&S.st.sawProt)this.clue('ch1_precio_barrio','libreta');
     if(id==='ch1_oportunidades'&&st&&this.hasStability())this.clue('ch1_oportunidades','stable');
     return !!(m&&st&&st.clues.length>=(m.minClues||1))},
-  resolve(id,resId){const c=this.ensure(),m=MISSIONS[id],st=c.active[id];if(!m||!st)return 'Misión no activa.';
+  resolve(id,resId){const c=this.ensure(),m=MISSIONS[id],st=c.active[id];
+    if(c.done[id])return 'Esta misión ya fue completada.';
+    if(!m||!st)return 'Misión no activa.';
     const res=m.resolutions[resId];if(!res)return 'Resolución inválida.';
+    // Impedir resolver misiones sin completar sus objetivos/pistas requeridas
+    if(!this.ready(id))return `Aún no cumples los objetivos de «${m.title}» (${st.clues.length}/${m.minClues||1} pistas).`;
     if(res.cost&&S.m<res.cost)return `Necesitas $${res.cost} en efectivo.`;
     if(res.reqTool&&!hasElecTool())return 'Necesitas un Alicate/Destornillador aislado o curso de Electricidad.';
     const ef=res.effects||{};
@@ -395,7 +709,7 @@ const MD={
     if(ef.restoreSec&&S.sectors&&S.sectors[ef.restoreSec]){S.sectors[ef.restoreSec].st='normal';S.sectors[ef.restoreSec].cause='';S.sectors[ef.restoreSec].stage='idle'}
     if(res.advanceCh&&S.ch<res.advanceCh){S.ch=res.advanceCh;msg('Sofía, periodista','Ya escuché tu nombre por todo Barrio Sur. Cuando quieras entender quién gana dinero con las deudas de la isla, pásate por Distrito Central.')}
     if(ef.news)news(ef.news);
-    delete c.active[id];c.done[id]={res:resId,d:S.d};
+    delete c.active[id];c.done[id]={res:resId,d:S.d,state:this.STATES.COMPLETED};
     if(typeof WORLD_NEXUS!=='undefined'){
       const dist=m.district||'barrio';
       const honG=(ef.hon&&ef.hon.g)||0,honM=(ef.hon&&ef.hon.m)||0;
@@ -407,12 +721,18 @@ const MD={
     }
     if(typeof MI_CAMINO!=='undefined')MI_CAMINO.onEvent('mission_completed',{id,title:m.title,resolution:res.lb,day:S.d});
     if(c.tracked===id){
-      c.tracked=null;if(S.phone)delete S.phone.route;
+      c.tracked=null;
+      if(S.phone){
+        delete S.phone.missionRoute;
+        if(!S.phone.personalRoute&&S.phone.routeSource!=='personal'){
+          delete S.phone.route;
+          delete S.phone.routeSource;
+        }
+      }
       const nextAct=Object.keys(c.active).find(k=>MISSIONS[k]);
       if(nextAct&&!c.trackPaused){
         c.tracked=nextAct;
-        const nextTarget=this.mapTarget(MISSIONS[nextAct].giver);
-        if(nextTarget&&S.phone)S.phone.route=nextTarget;
+        this._syncMissionRoute(nextAct);
       }
     }
     c.decisions.unshift({d:S.d,m:m.title,r:res.lb});c.decisions=c.decisions.slice(0,15);
@@ -610,13 +930,13 @@ function journalDlg(tab='activas'){const c=MD.ensure();
   let sectionHtml='';
   if(tab==='activas'){
     sectionHtml=`<div class="card"><h4><span>📖 Misiones Activas</span><span>Cap. 1: ${ch1Done}/${ch1Main.length} · Total ${doneIds.length}/${allIds.length}</span></h4>`
-      +(actIds.length?actIds.map(id=>{const m=MISSIONS[id],st=c.active[id],pct=Math.min(100,Math.round(st.clues.length/(m.minClues||1)*100));const tracked=c.tracked===id;return `<div style="padding:7px 0;border-bottom:1px solid var(--bd);${tracked?'border-left:3px solid var(--ac);padding-left:8px':''}"><b>${tracked?'🎯 ':''}${esc(m.title)}</b> <span class="pill">${esc(typeTag(m))}</span> <span class="pill">📍 ${esc(MD.districtLabel(m.district))}</span><div class="mbar" style="margin:5px 0"><span style="width:${pct}%;background:${MD.ready(id)?'#34d399':'#38bdf8'}"></span></div><div><b>Pistas:</b> ${st.clues.length}/${m.minClues||1} · <b>${esc(m.giver)}</b></div><div style="color:var(--mut);font-size:11.5px;margin-top:3px"><b>Siguiente paso:</b> ${esc(MD.objective(id))}</div></div>`}).join(''):'<div style="color:var(--mut)">Sin misiones activas. Explora la isla o revisa la pestaña Disponibles / Emergentes.</div>')+`</div>`;
+      +(actIds.length?actIds.map(id=>{const m=MISSIONS[id],st=c.active[id],pct=Math.min(100,Math.round(st.clues.length/(m.minClues||1)*100));const tracked=c.tracked===id;const mState=MD.stateLabel(MD.getState(id));const next=MD.getNextTarget(id);const dStr=(next&&typeof pl!=='undefined'&&pl&&Number.isFinite(next.x)&&Number.isFinite(next.z))?` · ${Math.round(Math.hypot(next.x-pl.x,next.z-pl.z))} m`:'';return `<div style="padding:7px 0;border-bottom:1px solid var(--bd);${tracked?'border-left:3px solid var(--ac);padding-left:8px':''}"><b>${tracked?'🎯 ':''}${esc(m.title)}</b> <span class="pill">${esc(typeTag(m))}</span> <span class="pill">${esc(mState)}</span> <span class="pill">📍 ${esc(MD.districtLabel(m.district))}${dStr}</span><div class="mbar" style="margin:5px 0"><span style="width:${pct}%;background:${MD.ready(id)?'#34d399':'#38bdf8'}"></span></div><div><b>Pistas:</b> ${st.clues.length}/${m.minClues||1} · <b>${esc(m.giver)}</b></div><div style="color:var(--mut);font-size:11.5px;margin-top:3px"><b>Siguiente paso:</b> ${esc(MD.objective(id))}</div></div>`}).join(''):'<div style="color:var(--mut)">Sin misiones activas. Explora la isla o revisa la pestaña Disponibles / Emergentes.</div>')+`</div>`;
   }else if(tab==='disponibles'){
     sectionHtml=`<div class="card"><h4><span>🗺️ Disponibles en los 10 Distritos</span><span>${avail.length}</span></h4>`
-      +(avail.length?avail.map(id=>{const m=MISSIONS[id],t=MD.mapTarget(m.giver),dStr=(t&&typeof pl!=='undefined'&&pl&&Number.isFinite(t.x)&&Number.isFinite(t.z))?` · ${Math.round(Math.hypot(t.x-pl.x,t.z-pl.z))} m`:'';return `<div style="padding:5px 0;border-bottom:1px solid var(--bd)"><b>${esc(m.title)}</b> <span class="pill">${esc(typeTag(m))}</span> <span class="pill">📍 ${esc(MD.districtLabel(m.district))}${dStr}</span><div style="font-size:11.5px;color:var(--mut)">Contacto: <b>${esc(m.giver)}</b> — ${esc(m.summary.slice(0,110))}${m.summary.length>110?'…':''}</div></div>`}).join(''):'<span style="color:var(--mut)">Todas las misiones actuales ya fueron iniciadas o completadas.</span>')+`</div>`;
+      +(avail.length?avail.map(id=>{const m=MISSIONS[id],t=MD.getNextTarget(id),dStr=(t&&typeof pl!=='undefined'&&pl&&Number.isFinite(t.x)&&Number.isFinite(t.z))?` · ${Math.round(Math.hypot(t.x-pl.x,t.z-pl.z))} m`:'';return `<div style="padding:5px 0;border-bottom:1px solid var(--bd)"><b>${esc(m.title)}</b> <span class="pill">${esc(typeTag(m))}</span> <span class="pill">📍 ${esc(MD.districtLabel(m.district))}${dStr}</span><div style="font-size:11.5px;color:var(--mut)">Contacto: <b>${esc(m.giver)}</b> — ${esc(m.summary.slice(0,110))}${m.summary.length>110?'…':''}</div></div>`}).join(''):'<span style="color:var(--mut)">Todas las misiones actuales ya fueron iniciadas o completadas.</span>')+`</div>`;
   }else if(tab==='emergentes'){
     sectionHtml=`<div class="card"><h4><span>🚨 Contratos Emergentes (WORLD_NEXUS)</span><span>${emergent.length}</span></h4>`
-      +(emergent.length?emergent.map(e=>`<div style="padding:6px 0;border-bottom:1px solid var(--bd)"><b>${e.status==='active'?'🎯 ':''}${esc(e.title)}</b> <span class="pill">+$${e.pay}</span><div style="font-size:11.5px;color:var(--mut)">${esc(e.desc)} · Energía: -${e.energy} · ${e.mins} min</div></div>`).join(''):'<div style="color:var(--mut)">Todos los distritos están estables ahora mismo. Cuando haya apagones, escasez o tensión, aparecerán contratos urgentes aquí.</div>')+`</div>`;
+      +(emergent.length?emergent.map(e=>{const here=MD.isAtEmergentLocation(e);return `<div style="padding:6px 0;border-bottom:1px solid var(--bd)"><b>${e.status==='active'?'🎯 ':''}${esc(e.title)}</b> <span class="pill">+$${e.pay}</span>${e.status==='active'?` <span class="pill">${here?'✅ En la zona':'📍 Requiere acudir'}</span>`:''}<div style="font-size:11.5px;color:var(--mut)">${esc(e.desc)} · Energía: -${e.energy} · ${e.mins} min</div></div>`}).join(''):'<div style="color:var(--mut)">Todos los distritos están estables ahora mismo. Cuando haya apagones, escasez o tensión, aparecerán contratos urgentes aquí.</div>')+`</div>`;
   }else{
     sectionHtml=`<div class="card"><h4><span>🔎 Pistas y Documentos</span><span>${c.docs.length} docs</span></h4>`
       +(c.docs.length?c.docs.map(d=>`<span class="pill">📄 ${esc(d)}</span>`).join(''):'')
@@ -629,12 +949,13 @@ function journalDlg(tab='activas'){const c=MD.ensure();
   const actionOps=tab==='activas'
     ?[
       ...actIds.map(id=>[c.tracked===id?`⏹️ Pausar seguimiento: ${MISSIONS[id].title}`:`🎯 Fijar en HUD y GPS: ${MISSIONS[id].title}`,()=>{if(c.tracked===id){MD.untrack();journalDlg('activas');return ''}MD.track(id);journalDlg('activas');return ''},c.tracked===id?'':'pri']),
+      ...actIds.map(id=>[`🗑️ Abandonar misión: ${MISSIONS[id].title}`,()=>{MD.abandon(id);journalDlg('activas');return ''}]),
       ...(c.tracked&&typeof menu!=='undefined'?[['🗺️ Ver destino en el Mapa',()=>{menu('map');return ''}]]:[])
     ]
     :tab==='disponibles'
-      ?avail.slice(0,6).map(id=>[`📍 Marcar ruta a ${MISSIONS[id].giver} (${MD.districtLabel(MISSIONS[id].district)}): ${MISSIONS[id].title}`,()=>{const target=MD.mapTarget(MISSIONS[id].giver);if(target&&S.phone)S.phone.route=target;toast(`📍 Ruta marcada hacia ${MISSIONS[id].giver} para iniciar «${MISSIONS[id].title}».`);if(typeof menu!=='undefined')menu('map');return ''}])
+      ?avail.slice(0,6).map(id=>[`📍 Marcar ruta a ${MISSIONS[id].giver} (${MD.districtLabel(MISSIONS[id].district)}): ${MISSIONS[id].title}`,()=>{const target=MD.mapTarget(MISSIONS[id].giver);if(target){if(typeof NAV_HUD!=='undefined'&&typeof NAV_HUD.setPersonalRoute==='function')NAV_HUD.setPersonalRoute(target);else if(S.phone){S.phone.route=target;S.phone.routeSource='personal'}}toast(`📍 Ruta marcada hacia ${MISSIONS[id].giver} para iniciar «${MISSIONS[id].title}».`);if(typeof menu!=='undefined')menu('map');return ''}])
       :tab==='emergentes'
-        ?emergent.map(e=>[e.status==='active'?`✅ Completar contrato: ${e.title} (+$${e.pay})`:`🚨 Aceptar contrato: ${e.title} (+$${e.pay})`,()=>e.status==='active'?MD.completeEmergent(e.id):MD.acceptEmergent(e.id),'pri'])
+        ?emergent.map(e=>[e.status==='active'?(MD.isAtEmergentLocation(e)?`✅ Completar contrato aquí: ${e.title} (+$${e.pay})`:`📍 Marcar GPS a ${MD.districtLabel(e.district)}: ${e.title}`):`🚨 Aceptar contrato: ${e.title} (+$${e.pay})`,()=>e.status==='active'?MD.completeEmergent(e.id):MD.acceptEmergent(e.id),'pri'])
         :[];
   const o={n:'📖 Diario de Campaña · CERO-TEL',phone:1,o:()=>[
     ...actionOps,

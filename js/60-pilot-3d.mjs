@@ -140,7 +140,7 @@ const state={active:false,legacyInterior:false,top:false,orbitCamera:false,orbit
   vehicles:null,worldGroup:null,houseExterior:null,interiorGroup:null,
   groundCanvas:null,groundTexture:null,groundDetailTexture:null,groundMaterial:null,groundShader:null,groundRevision:-1,missingModelWarnings:new Set(),
   terrainTiles:new Map(),pendingTerrainTiles:[],streamPending:false,sceneryGroups:[],ambientDetails:null,streamRadius:155,detailRange:100,trafficRange:100,lastTerrainX:Infinity,lastTerrainZ:Infinity,
-  roomId:'',roomFloorInfo:null,roomSignature:'',cameraRoom:'',exploreTargetId:'',explorePlaces:[],exploreMarker:null,lastExploreHud:0,trafficHeads:[],streetLamps:[],
+  roomId:'',roomFloorInfo:null,roomSignature:'',cameraRoom:'',exploreTargetId:'',explorePlaces:[],exploreMarker:null,gpsRouteLine:null,gpsRouteSig:'',gpsEdge3d:null,lastExploreHud:0,trafficHeads:[],streetLamps:[],
   roomGroundY:0,visibleInteriorId:'',visibleInteriorBuilding:null,facadeCutawayGroup:null,
   uboxLights:[],parkLights:[],stationLights:[],localLights:[],fillLight:null,skyDome:null,backdrop:null,
   buildingWindowMesh:null,litBuildingWindowMesh:null,buildingWindowSources:[],buildingWindowSignature:'',
@@ -1436,18 +1436,52 @@ function addGroundSurface(){
 }
 function addExploreMarker(){
   const marker=new THREE.Group();
-  const ring=new THREE.Mesh(new THREE.RingGeometry(.5,.7,28),
-    new THREE.MeshBasicMaterial({color:'#38bdf8',transparent:true,opacity:.85,
-      depthWrite:false,side:THREE.DoubleSide}));
+  marker.name='gps-navigation-beacon';
+  const ringMat=new THREE.MeshBasicMaterial({color:'#38bdf8',transparent:true,opacity:.88,
+    depthWrite:false,side:THREE.DoubleSide});
+  const ring=new THREE.Mesh(new THREE.RingGeometry(.62,.95,32),ringMat);
   ring.rotation.x=-Math.PI/2;
-  ring.position.y=.035;
-  const diamond=new THREE.Mesh(new THREE.OctahedronGeometry(.28),
-    new THREE.MeshBasicMaterial({color:'#7dd3fc',transparent:true,opacity:.9,depthWrite:false}));
-  diamond.position.y=2.2;
-  marker.add(ring,diamond);
+  ring.position.y=.06;
+
+  const areaMat=new THREE.MeshBasicMaterial({color:'#38bdf8',transparent:true,opacity:.18,
+    depthWrite:false,side:THREE.DoubleSide});
+  const area=new THREE.Mesh(new THREE.CircleGeometry(.62,24),areaMat);
+  area.rotation.x=-Math.PI/2;
+  area.position.y=.045;
+
+  const beamMat=new THREE.MeshBasicMaterial({color:'#38bdf8',transparent:true,opacity:.26,
+    depthWrite:false,side:THREE.DoubleSide});
+  const beam=new THREE.Mesh(new THREE.CylinderGeometry(.14,.32,7.5,14,1,true),beamMat);
+  beam.position.y=3.8;
+
+  const diamondMat=new THREE.MeshBasicMaterial({color:'#7dd3fc',transparent:true,opacity:.95,depthWrite:false});
+  const diamond=new THREE.Mesh(new THREE.OctahedronGeometry(.36),diamondMat);
+  diamond.position.y=2.6;
+
+  marker.add(area,ring,beam,diamond);
+  marker.userData={ring,ringMat,area,areaMat,beam,beamMat,diamond,diamondMat,lastColor:''};
   marker.visible=false;
   state.worldGroup.add(marker);
   state.exploreMarker=marker;
+
+  // Trazado 3D opcional de la ruta WSD sobre calles y aceras
+  const routeGeo=new THREE.BufferGeometry();
+  const routeMat=new THREE.LineBasicMaterial({color:'#38bdf8',transparent:true,opacity:.85,depthWrite:false});
+  const routeLine=new THREE.Line(routeGeo,routeMat);
+  routeLine.name='gps-route-line';
+  routeLine.frustumCulled=false;
+  routeLine.visible=false;
+  state.worldGroup.add(routeLine);
+  state.gpsRouteLine=routeLine;
+
+  if(!state.gpsEdge3d&&typeof document!=='undefined'&&document.body){
+    const el=document.createElement('div');
+    el.id='gpsEdge3d';
+    el.setAttribute('aria-live','polite');
+    el.style.cssText='position:fixed;z-index:26;pointer-events:none;display:none;padding:4px 10px;border-radius:999px;background:rgba(11,18,30,.9);color:#f8fafc;font:800 11px/1.25 system-ui,sans-serif;border:2px solid #38bdf8;box-shadow:0 6px 18px rgba(0,0,0,.45);white-space:nowrap;transform:translate(-50%,-50%)';
+    document.body.appendChild(el);
+    state.gpsEdge3d=el;
+  }
 }
 const palmTrunkGeometry=new THREE.CylinderGeometry(.11,.19,3.4,7);
 const lampBulbGeometry=new THREE.SphereGeometry(.11,8,6);
@@ -4095,10 +4129,125 @@ function refreshExplorePlaces(){
   exploreSelect.value=state.exploreTargetId;
 }
 exploreSelect.addEventListener('change',()=>{state.exploreTargetId=exploreSelect.value;state.lastExploreHud=0});
+const _gpsProjVec=new THREE.Vector3();
 function updateExploreHud(frame,now){
   exploreHud.style.display='none';
-  if(state.exploreMarker)state.exploreMarker.visible=false;
+  const navHud=typeof window!=='undefined'?window.NAV_HUD:null;
+  const target=state.active&&navHud&&typeof navHud.resolveGpsTarget==='function'
+    ?navHud.resolveGpsTarget({noAutoClear:true})
+    :null;
+
+  if(!target||!state.active){
+    if(state.exploreMarker)state.exploreMarker.visible=false;
+    if(state.gpsRouteLine)state.gpsRouteLine.visible=false;
+    if(state.gpsEdge3d)state.gpsEdge3d.style.display='none';
+    return;
+  }
+
+  const tx=Number.isFinite(target.navX)?target.navX:target.x;
+  const tz=Number.isFinite(target.navZ)?target.navZ:target.z;
+  const col=target.color||'#38bdf8';
+  const tSec=(now||0)*.001;
+  const insideRoom=!!frame?.upperFloor;
+  const baseY=insideRoom?state.roomGroundY:groundYForPosition(frame,tx,tz);
+
+  // 1. Baliza tridimensional visible y sincronizada con NAV_HUD
+  if(state.exploreMarker){
+    const m=state.exploreMarker;
+    const ud=m.userData||{};
+    m.visible=true;
+    m.position.set(tx,baseY,tz);
+    if(ud.lastColor!==col){
+      ud.lastColor=col;
+      if(ud.ringMat)ud.ringMat.color.set(col);
+      if(ud.areaMat)ud.areaMat.color.set(col);
+      if(ud.beamMat)ud.beamMat.color.set(col);
+      if(ud.diamondMat)ud.diamondMat.color.set(col);
+    }
+    const pulse=1+.18*Math.sin(tSec*5.2);
+    if(ud.ring)ud.ring.scale.set(pulse,pulse,1);
+    if(ud.area)ud.area.scale.set(pulse,pulse,1);
+    if(ud.diamond){
+      ud.diamond.position.y=2.55+.28*Math.sin(tSec*4.2);
+      ud.diamond.rotation.y=tSec*1.9;
+    }
+    if(ud.beam)ud.beam.visible=!insideRoom;
+  }
+
+  // 2. Trazado 3D de ruta sobre calles y aceras (WSD waypoints)
+  if(state.gpsRouteLine){
+    const wps=Array.isArray(target.waypoints)?target.waypoints:[];
+    if(!insideRoom&&wps.length>=2){
+      const sig=`${col}:${wps.length}:${Math.round(wps[0].x)},${Math.round(wps[0].z)}:${Math.round(wps[wps.length-1].x)},${Math.round(wps[wps.length-1].z)}`;
+      if(state.gpsRouteSig!==sig){
+        state.gpsRouteSig=sig;
+        const pts=new Float32Array(wps.length*3);
+        for(let i=0;i<wps.length;i++){
+          const wy=groundYForPosition(frame,wps[i].x,wps[i].z)+.16;
+          pts[i*3]=wps[i].x;pts[i*3+1]=wy;pts[i*3+2]=wps[i].z;
+        }
+        state.gpsRouteLine.geometry.setAttribute('position',new THREE.BufferAttribute(pts,3));
+        state.gpsRouteLine.geometry.computeBoundingSphere();
+        state.gpsRouteLine.material.color.set(col);
+      }
+      state.gpsRouteLine.visible=true;
+    }else{
+      state.gpsRouteLine.visible=false;
+    }
+  }
+
+  // 3. Etiqueta flotante o flecha direccional fuera del campo visual
+  if(state.gpsEdge3d&&state.camera){
+    const el=state.gpsEdge3d;
+    _gpsProjVec.set(tx,baseY+3.3,tz).project(state.camera);
+    const w=window.innerWidth||800,h=window.innerHeight||600;
+    const behind=_gpsProjVec.z>1;
+    let sx=(_gpsProjVec.x*.5+.5)*w;
+    let sy=(-_gpsProjVec.y*.5+.5)*h;
+    if(behind){sx=w-sx;sy=h-sy}
+    const onScreen=!behind&&sx>=36&&sx<=w-36&&sy>=68&&sy<=h-76;
+    const dist=Number.isFinite(target.routeDist)?target.routeDist:Math.round(Math.hypot(tx-(frame?.player?.x||0),tz-(frame?.player?.z||0)));
+    const floorTag=target.floorRelation==='up'?' ↑':(target.floorRelation==='down'?' ↓':(target.floorRelation==='enter'?' 🚪':''));
+    const shortLabel=String(target.label||'Destino').slice(0,20);
+    if(onScreen){
+      el.style.left=`${Math.round(sx)}px`;
+      el.style.top=`${Math.round(sy)}px`;
+      el.textContent=`${target.icon||'📍'} ${shortLabel} · ${dist}m${floorTag}`;
+    }else{
+      const dx=sx-w/2,dy=sy-h/2;
+      const ang=Math.atan2(dy,dx);
+      const padX=76,padTop=82,padBot=94;
+      const cos=Math.cos(ang),sin=Math.sin(ang);
+      const tX=Math.abs(cos)>1e-4?(w/2-padX)/Math.abs(cos):1e9;
+      const tY=sin<-1e-4?(h/2-padTop)/Math.abs(sin):(sin>1e-4?(h/2-padBot)/Math.abs(sin):1e9);
+      const tEdge=Math.min(tX,tY);
+      const ex=Math.max(padX,Math.min(w-padX,w/2+cos*tEdge));
+      const ey=Math.max(padTop,Math.min(h-padBot,h/2+sin*tEdge));
+      const arrows=['→','↘','↓','↙','←','↖','↑','↗'];
+      const arrow=arrows[(Math.round(ang/(Math.PI/4))+8)%8];
+      el.style.left=`${Math.round(ex)}px`;
+      el.style.top=`${Math.round(ey)}px`;
+      el.textContent=`${arrow} ${target.icon||'📍'} ${shortLabel} · ${dist}m${floorTag}`;
+    }
+    el.style.borderColor=col;
+    el.style.display='block';
+  }
 }
+
+state.resetSession=()=>{
+  state.exploreTargetId='';
+  state.gpsRouteSig='';
+  if(state.exploreMarker)state.exploreMarker.visible=false;
+  if(state.gpsRouteLine)state.gpsRouteLine.visible=false;
+  if(state.gpsEdge3d)state.gpsEdge3d.style.display='none';
+  state.lastSync=0;
+  state.groundRevision=-1;
+};
+state.rebuildWorld=()=>{
+  state.gpsRouteSig='';
+  state.lastSync=0;
+  state.groundRevision=-1;
+};
 
 function updateCameraBar(){
   if(!state.active){

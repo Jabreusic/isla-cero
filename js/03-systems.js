@@ -63,15 +63,19 @@ function sellLegal(id,price,place){const i=S.inv.indexOf(id);if(i<0)return 'No l
 function sellInventoryItem(id,price,place,buyerNpc,isIllicit){
   const i=S.inv.indexOf(id);
   if(i<0)return 'Ya no llevas ese objeto en tu inventario.';
+  const pay=Math.max(0,Math.round((Number(price)||0)*100)/100);
+  if(pay<=0)return 'Precio inválido.';
   const it=ITEMS[id]||{n:id};
   S.inv.splice(i,1);
   if(S.weapon===id&&!S.inv.includes(id))S.weapon='';
-  S.m=Math.round(((Number(S.m)||0)+price)*100)/100;
+  S.m=Math.round(((Number(S.m)||0)+pay)*100)/100;
   if(typeof syncCashState==='function')syncCashState();
-  if(buyerNpc&&typeof addR==='function')addR(buyerNpc,isIllicit?3:1);
-  if(isIllicit)H('c',2);else H('m',1);
+  const illicitSale=!!(isIllicit||(it&&it.ill));
+  if(illicitSale&&typeof markIllicitCash==='function')markIllicitCash(pay,`Venta ilícita de ${it.n} en ${place}`);
+  if(buyerNpc&&typeof addR==='function')addR(buyerNpc,illicitSale?3:1);
+  if(illicitSale)H('c',2);else H('m',1);
   if(typeof save==='function')save();
-  return `💰 Vendiste ${it.n} en ${place} por +$${price}.`;
+  return `💰 Vendiste ${it.n} en ${place} por +$${pay}${illicitSale?' (efectivo ilícito)':''}.`;
 }
 function shopAcceptsItem(shopKind,id,it){
   if(!it||it.ill||it.food||it.medicine||it.ing||it.vice||it.container)return false;
@@ -216,9 +220,11 @@ function pickpocket(n){if(S.e<10)return 'Estás demasiado cansado para meter la 
   addCrime(1,'Sospechoso enmascarado',25,false,!!S.mask);return `¡${n.n} te descubrió y gritó, pero tu máscara ocultó tu rostro! Aléjate rápido.`}
 function scamNpc(n){if(S.e<12)return 'Necesitas energía para montar el cuento.';
   if(n._scamD===S.d)return `${n.n} ya desconfía de ti hoy.`;
+  const npcCash=Math.max(0,Math.floor(Number(n.pkt&&n.pkt.cash)||0));
+  if(npcCash<=0)return `${n.n} se revisa los bolsillos vacíos: no lleva efectivo encima para estafarle.`;
   n._scamD=S.d;S.e=Math.max(0,S.e-10);adv(15);const d=distAt(pl.x,pl.z);
   const ch=clamp(.52+(S.outfit===2?.15:0)+(S.hon.c>=12?.08:0)-(S.y<30?.2:0),.2,.88);
-  if(Math.random()<ch){const got=Math.max(28,Math.min((n.pkt&&n.pkt.cash)||55,Math.round(30+Math.random()*35)));if(n.pkt)n.pkt.cash=Math.max(0,n.pkt.cash-got);S.m+=got;if(typeof markIllicitCash==='function')markIllicitCash(got,`Estafa a ${n.n}`);H('c',4);H('g',-3);if(!S.mask)addR(n.n,-10);news(`Circula una nueva estafa callejera en ${DINFO[d].n}.`);return `¡Cayó redondo! Le vendiste un «pase VIP del Consorcio» falso a ${n.n} por +$${got}${S.outfit===2?' (tu ropa elegante ayudó)':''}.`}
+  if(Math.random()<ch){const target=Math.round(28+Math.random()*35);const got=Math.min(npcCash,Math.max(1,target));if(n.pkt)n.pkt.cash=Math.max(0,npcCash-got);S.m=Math.round(((Number(S.m)||0)+got)*100)/100;if(typeof markIllicitCash==='function')markIllicitCash(got,`Estafa a ${n.n}`);H('c',4);H('g',-3);if(!S.mask)addR(n.n,-10);news(`Circula una nueva estafa callejera en ${DINFO[d].n}.`);return `¡Cayó redondo! Le vendiste un «pase VIP del Consorcio» falso a ${n.n} por +$${got}${S.outfit===2?' (tu ropa elegante ayudó)':''}.`}
   shout(n,'¡Eso es una estafa! ¡Llamen a la policía!',3);anm(n,'argue',3);if(!S.mask)addR(n.n,-18);H('g',-5);
   addCrime(1,'Estafa callejera',50,d!=='barrio',!!S.mask);return `${n.n} olió la mentira al instante y armó escándalo.`}
 function stealShop(bId,itemId,nm){if(S.e<10)return 'Estás agotado para hurtar en sigilo.';
@@ -1160,21 +1166,56 @@ function fridgeDlg(flId){if(typeof PHYS!=='undefined'){PHYS.openStorageDlg(flId,
   const body=`Nevera y Congelador (${S.fridge.length}/${cap}) · Refrigeración: ${pwr?'❄️ Activa (4× más duración)':'⚠️ SIN LUZ (comida se daña rápido)'}\nGuardado: ${S.fridge.length?S.fridge.map(id=>(ITEMS[id]||{n:id}).n).join(', '):'vacía'}`;
   const html=`<div class="card"><h4><span>🧊 Nevera y Congelador</span><span>${pwr?'❄️ Fría':'🔴 Sin luz'} · ${S.fridge.length}/${cap}</span></h4><div>${S.fridge.length?S.fridge.map(id=>{const it=ITEMS[id]||{n:id};const fr=it.perish?` ${Math.round(S.foodFresh[id]!==undefined?S.foodFresh[id]:100)}%`:'';return `<span class="pill">${esc(it.n)}${fr}</span>`}).join(''):'<span style="color:var(--mut)">Nevera vacía</span>'}</div></div>`;
   const o={n:'🧊 Nevera y Congelador',o:()=>{const ops=[];
-    S.fridge.forEach((id,i)=>{const it=ITEMS[id]||{n:id};ops.push([`🍽️ Comer ahora: ${it.n}`,()=>{toast(eatFood(id,S.fridge));fridgeDlg(fid);return ''}]);ops.push([`🎒 Sacar al inventario: ${it.n}`,()=>{const err=addItem(id);if(err)return err;S.fridge.splice(i,1);fridgeDlg(fid);return ''}])});
-    if(S.fridge.length<cap)S.inv.forEach((id,i)=>{const it=ITEMS[id];if(it&&it.food)ops.push([`❄️ Guardar en nevera: ${it.n}`,()=>{if(S.fridge.length>=cap)return 'Nevera llena.';S.inv.splice(i,1);S.fridge.push(id);fridgeDlg(fid);return ''}])});
+    S.fridge.forEach(id=>{const it=ITEMS[id]||{n:id};ops.push([`🍽️ Comer ahora: ${it.n}`,()=>{toast(eatFood(id,S.fridge));fridgeDlg(fid);return ''}]);ops.push([`🎒 Sacar al inventario: ${it.n}`,()=>{const idx=S.fridge.indexOf(id);if(idx<0)return 'Ese alimento ya no está en la nevera.';const err=addItem(id);if(err)return err;S.fridge.splice(idx,1);fridgeDlg(fid);return ''}])});
+    if(S.fridge.length<cap)S.inv.forEach(id=>{const it=ITEMS[id];if(it&&it.food)ops.push([`❄️ Guardar en nevera: ${it.n}`,()=>{if(S.fridge.length>=cap)return 'Nevera llena.';const idx=S.inv.indexOf(id);if(idx<0)return 'Ya no llevas ese alimento.';S.inv.splice(idx,1);S.fridge.push(id);fridgeDlg(fid);return ''}])});
     return ops}};
   show(o,body,html)}
 function pantryDlg(flId){if(typeof PHYS!=='undefined'){PHYS.openPantryDlg(flId);return}fridgeDlg(flId)}
-function closetDlg(){
-  const body=`Armario de Ropa — Prendas en propiedad: ${S.ownedOutfits.length}/${OUTFITS.length}\nEquipada: ${(OUTFITS[S.outfit||0]||OUTFITS[0]).n}`;
-  const html=`<div class="card"><h4><span>👕 Tu Armario</span><span>${S.ownedOutfits.length}/${OUTFITS.length} prendas</span></h4>`
-    +S.ownedOutfits.map(idx=>{const of=OUTFITS[idx];return `<div style="display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid var(--bd)"><span><b style="color:${of.c}">■</b> ${esc(of.n)}</span><b>${S.outfit===idx?'✅ Equipada':S.closet.includes(idx)?'🏠 En armario':'🎒 Disponible'}</b></div>`}).join('')+`</div>`;
-  const o={n:'👕 Armario de Tu Vivienda',o:()=>{const ops=[];
-    S.ownedOutfits.forEach(idx=>{const of=OUTFITS[idx];
-      if(S.outfit!==idx)ops.push([`👕 Ponerse: ${of.n}`,()=>{toast(changeOutfit(idx));closetDlg();return ''}]);
-      else if(!S.closet.includes(idx))ops.push([`🏠 Registrar en armario: ${of.n}`,()=>{S.closet.push(idx);closetDlg();return ''}])});
-    ops.push(['🛍️ Ver Catálogo de Ropa',()=>{clothCatalogDlg(false);return ''}]);return ops}};
-  show(o,body,html)}
+function closetDlg(cat='all',notice=''){
+  const owned=Array.isArray(S.ownedOutfits)&&S.ownedOutfits.length?S.ownedOutfits:[0];
+  S.savedOutfits=Array.isArray(S.savedOutfits)?S.savedOutfits:[];
+  const curIdx=S.outfit||0,curOf=OUTFITS[curIdx]||OUTFITS[0];
+  const outfitCat=of=>{
+    const nm=String(of?.n||'').toLowerCase();
+    if(/traje|ejecutiv|formal|gala|camisa/.test(nm))return 'formal';
+    if(/taller|mec[aá]n|uniforme|obrero|chaleco|seguridad|trabajo/.test(nm))return 'uniform';
+    return 'casual';
+  };
+  const outfitTag=of=>{
+    const c=outfitCat(of);
+    return c==='formal'?'👔 Buena impresión comercial':c==='uniform'?'🦺 Apto para trabajo técnico':'👕 Estilo diario de barrio';
+  };
+  const tabs=[['all','👕 Todas'],['casual','👟 Diario'],['formal','👔 Formal'],['uniform','🦺 Uniformes'],['saved',`⭐ Conjuntos (${S.savedOutfits.length})`]];
+  const list=cat==='saved'
+    ?S.savedOutfits.filter(idx=>owned.includes(idx)&&OUTFITS[idx])
+    :owned.filter(idx=>OUTFITS[idx]&&(cat==='all'||outfitCat(OUTFITS[idx])===cat));
+  const cleanState=(S.y||0)>=55?['ok','✨ Ropa limpia']:(S.y||0)>=30?['warn','🧺 Algo usada']:['bad','🧼 Necesita lavado/ducha'];
+  const isSaved=S.savedOutfits.includes(curIdx);
+  const body=`Armario de Ropa — Prendas en propiedad: ${owned.length}/${OUTFITS.length}\nEquipada: ${curOf.n}`;
+  const html=`<div class="storefront"><div class="store-hero"><small>MI ARMARIO · ${owned.length}/${OUTFITS.length} PRENDAS</small><strong>Vestimenta actual</strong><div class="wardrobe-preview"><div class="wardrobe-avatar" style="--outfit-col:${esc(curOf.c||'#3b82f6')}"><span class="wardrobe-head"></span><span class="wardrobe-torso"></span><span class="wardrobe-legs"></span></div><div class="wardrobe-meta"><strong>${esc(curOf.n)}</strong><span>${outfitTag(curOf)}</span><span class="xfer-state ${cleanState[0]}">${cleanState[1]}</span><button type="button" class="wardrobe-save-btn" data-wardrobe-save="${curIdx}">${isSaved?'★ Quitar de conjuntos':'☆ Guardar como conjunto'}</button></div></div>${notice?`<div class="store-notice" role="status">${esc(notice)}</div>`:''}</div><div class="store-tabs">${tabs.map(([k,lb])=>`<button type="button" class="${k===cat?'on':''}" data-wardrobe-tab="${k}">${lb}</button>`).join('')}</div><div class="wardrobe-grid">${list.length?list.map(idx=>{const of=OUTFITS[idx],eq=curIdx===idx;return `<button type="button" class="wardrobe-card${eq?' on':''}" data-wardrobe-equip="${idx}"><span class="wardrobe-swatch" style="background:${esc(of.c||'#3b82f6')}"></span><span class="wardrobe-card-copy"><strong>${esc(of.n)}</strong><small>${outfitTag(of)}</small></span><span class="wardrobe-badge">${eq?'✓ Puesta':'Equipar'}</span></button>`}).join(''):'<div class="xfer-empty">No tienes prendas en esta categoría.</div>'}</div><button type="button" class="store-back" data-wardrobe-shop>🛍️ Ver Catálogo de Ropa</button></div>`;
+  show({n:'👕 Armario de Tu Vivienda',modal:1,o:()=>[]},body,html);
+  if(typeof document==='undefined')return;
+  document.querySelectorAll('#dv [data-wardrobe-tab]').forEach(btn=>btn.addEventListener('click',()=>closetDlg(btn.dataset.wardrobeTab)));
+  document.querySelectorAll('#dv [data-wardrobe-equip]').forEach(btn=>btn.addEventListener('click',()=>{
+    const idx=Number(btn.dataset.wardrobeEquip);
+    if(idx===curIdx)return;
+    const msg=changeOutfit(idx);
+    toast(msg);
+    closetDlg(cat,msg);
+  }));
+  const saveBtn=document.querySelector('#dv [data-wardrobe-save]');
+  if(saveBtn)saveBtn.addEventListener('click',()=>{
+    const idx=Number(saveBtn.dataset.wardrobeSave);
+    const pos=S.savedOutfits.indexOf(idx);
+    let msg='';
+    if(pos>=0){S.savedOutfits.splice(pos,1);msg='Conjunto quitado de favoritos.';}
+    else{S.savedOutfits.push(idx);msg=`⭐ Guardaste «${(OUTFITS[idx]||curOf).n}» en tus conjuntos.`;}
+    if(typeof save==='function')save();
+    closetDlg(cat,msg);
+  });
+  const shopBtn=document.querySelector('#dv [data-wardrobe-shop]');
+  if(shopBtn)shopBtn.addEventListener('click',()=>clothCatalogDlg(false));
+}
 // ---------- Negocios Propios (Emprendimiento), Barbería, Pintura/Mejoras Vehiculares y Relaciones Profundas ----------
 const BIZ_TYPES={
   chimi:{n:'🍔 Puesto de Frituras / Chimi',cost:450,maxStock:20,minInc:55,maxInc:85,empWage:18,tax:12,prot:25,needWater:0},
@@ -1400,10 +1441,10 @@ function socialDailyTick(){if(!S.social)return;
     const friends=Object.keys(S.rel).filter(k=>S.rel[k]>=22&&!isEnemy(k));
     if(friends.length&&Math.random()<.45){const fr=friends[Math.random()*friends.length|0];S.social.lastCallD=S.d;S.social.favor={who:fr,pay:24};msg(fr,`📞 ¡Ey! ¿Qué haces? Pásate a verme cuando puedas: te invito a salir o échame una mano con un favorcito (+$24).`)}}}
 function stashDlg(capIn){const cap=capIn||(upFloor&&upFloor.id==='apto_ciudad'?20:upFloor&&upFloor.id==='casa_barrio'?14:8),o={n:'🧰 Baúl de Tu Vivienda',o:()=>{const ops=[];
-  S.stash.forEach((id,i)=>{const it=ITEMS[id]||{n:id};ops.push([`Sacar al bolsillo: ${it.n}`,()=>{const err=addItem(id);if(err)return err;S.stash.splice(i,1);return `Sacaste ${it.n} del baúl.`}])});
-  if(S.stash.length<cap)S.inv.forEach((id,i)=>{const it=ITEMS[id]||{n:id};ops.push([`Guardar en baúl: ${it.n}`,()=>{if(S.stash.length>=cap)return `El baúl está lleno (${cap}/${cap}).`;S.inv.splice(i,1);S.stash.push(id);return `Guardaste ${it.n} en tu baúl.`}])});
-  ops.push([`Esconder $25 bajo el colchón (hay $${S.sCash||0})`,()=>{if(S.m<25)return 'No tienes $25.';S.m-=25;S.sCash=(S.sCash||0)+25;return `Dinero escondido en tu casa: $${S.sCash}.`}]);
-  if((S.sCash||0)>0)ops.push([`Sacar todo el dinero escondido ($${S.sCash})`,()=>{const g=S.sCash;S.m+=g;S.sCash=0;return `Sacaste $${g} de debajo del colchón.`}]);
+  S.stash.forEach(id=>{const it=ITEMS[id]||{n:id};ops.push([`Sacar al bolsillo: ${it.n}`,()=>{const idx=S.stash.indexOf(id);if(idx<0)return 'Ese objeto ya no está en el baúl.';const err=addItem(id);if(err)return err;S.stash.splice(idx,1);return `Sacaste ${it.n} del baúl.`}])});
+  if(S.stash.length<cap)S.inv.forEach(id=>{const it=ITEMS[id]||{n:id};ops.push([`Guardar en baúl: ${it.n}`,()=>{if(S.stash.length>=cap)return `El baúl está lleno (${cap}/${cap}).`;const idx=S.inv.indexOf(id);if(idx<0)return 'Ya no llevas ese objeto.';S.inv.splice(idx,1);S.stash.push(id);return `Guardaste ${it.n} en tu baúl.`}])});
+  ops.push([`Esconder $25 bajo el colchón (hay $${S.sCash||0})`,()=>{if(S.m<25)return 'No tienes $25.';if(typeof depositCashToStash==='function'){const r=depositCashToStash('sCash','sIllicitCash',25);if(!r.ok)return 'No tienes $25.';}else{S.m-=25;S.sCash=(S.sCash||0)+25;}return `Dinero escondido en tu casa: $${S.sCash}.`}]);
+  if((S.sCash||0)>0)ops.push([`Sacar todo el dinero escondido ($${S.sCash})`,()=>{if(typeof withdrawCashFromStash==='function'){const r=withdrawCashFromStash('sCash','sIllicitCash');if(!r.ok)return 'No hay dinero escondido.';return `Sacaste $${r.moved} de debajo del colchón.`}const g=S.sCash;S.m+=g;S.sCash=0;return `Sacaste $${g} de debajo del colchón.`}]);
   return ops}};
   show(o,`Espacio usado: ${S.stash.length}/${cap}\n${S.stash.length?'Guardado: '+S.stash.map(id=>(ITEMS[id]||{n:id}).n).join(', '):'Baúl vacío.'}\nDinero escondido bajo el colchón: $${S.sCash||0} (riesgo de hurto si te atrasas con deudas en cuartos sin seguridad).`)}
 

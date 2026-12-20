@@ -1931,13 +1931,13 @@ const tD=isLand?(upFloor?5.3:inBld?5.6:riding?7.2+spdZoom:6.2):(upFloor?6.4:inBl
 // PJ sitúa los pies en hy + CH * F / D. Mantenerlos dentro del encuadre horizontal.
 const tCH=isLand?(SH*(riding?.82:.79)-hy)*tD/F:(upFloor?5.6:inBld?6.0:8);
 D+=(tD-D)*Math.min(1,dt*5);CH+=(tCH-CH)*Math.min(1,dt*5);
-for(const n of NP){if(n.sleepTask){n.vis=0;continue}if(typeof NPC_TRANSIT!=='undefined'&&NPC_TRANSIT.isRiding(n)){n.vis=0;n.mv=0;continue}const sc=schedNP(n,h);const wantVis=!!sc.vis;if(!wantVis&&n.vis&&!(n.L&&n.L.gl)&&Math.hypot(n.px-pl.x,n.pz-pl.z)<28&&Math.hypot(n.px-(n.hx||n.px),n.pz-(n.hz||n.pz))>1.8){const navDt=typeof WORLD_ACTIVITY!=='undefined'?WORLD_ACTIVITY.navigationDt(n,dt):dt;if(navDt>0)navStep(n,n.hx||n.px,n.hz||n.pz,1.9,navDt);continue}n.vis=wantVis;n.sAct=sc.act;if(!n.vis&&!(n.L&&n.L.gl))continue;const workGoal=sc.act==='work'||!!(n.L&&n.L.gl&&n.L.gl.act==='work'),workStart=Number.isFinite(n.h0)?n.h0:8,nDistance=n.L&&n.L.gl?Math.hypot(n.L.gl.x-n.px,n.L.gl.z-n.pz):0;n.rushing=!!(workGoal&&h>workStart+.25&&nDistance>1.35);const q=(n.L&&n.L.gl&&!sc.chase)?[n.L.gl.x,n.L.gl.z]:[sc.x,sc.z];
+for(const n of NP){if(typeof STREET_FIGHT_ENGINE!=='undefined'&&STREET_FIGHT_ENGINE.isActive()&&STREET_FIGHT_ENGINE.session.enemy.actor===n){n.vis=1;n.mv=0;continue}if(n.sleepTask){n.vis=0;continue}if(typeof NPC_TRANSIT!=='undefined'&&NPC_TRANSIT.isRiding(n)){n.vis=0;n.mv=0;continue}const sc=schedNP(n,h);const wantVis=!!sc.vis;if(!wantVis&&n.vis&&!(n.L&&n.L.gl)&&Math.hypot(n.px-pl.x,n.pz-pl.z)<28&&Math.hypot(n.px-(n.hx||n.px),n.pz-(n.hz||n.pz))>1.8){const navDt=typeof WORLD_ACTIVITY!=='undefined'?WORLD_ACTIVITY.navigationDt(n,dt):dt;if(navDt>0)navStep(n,n.hx||n.px,n.hz||n.pz,1.9,navDt);continue}n.vis=wantVis;n.sAct=sc.act;if(!n.vis&&!(n.L&&n.L.gl))continue;const workGoal=sc.act==='work'||!!(n.L&&n.L.gl&&n.L.gl.act==='work'),workStart=Number.isFinite(n.h0)?n.h0:8,nDistance=n.L&&n.L.gl?Math.hypot(n.L.gl.x-n.px,n.L.gl.z-n.pz):0;n.rushing=!!(workGoal&&h>workStart+.25&&nDistance>1.35);const q=(n.L&&n.L.gl&&!sc.chase)?[n.L.gl.x,n.L.gl.z]:[sc.x,sc.z];
 if(!(n.at>tm&&(n.aa==='down'||n.aa==='fall'))){const navDt=typeof WORLD_ACTIVITY!=='undefined'?WORLD_ACTIVITY.navigationDt(n,dt):dt;if(navDt>0){navStep(n,q[0],q[1],sc.chase?2.8:n.rushing?3.1:1.8,navDt);if(n.mv&&typeof cancelStationaryAnim==='function')cancelStationaryAnim(n)}}
 if(sc.prot&&Math.hypot(n.px-(-13.2),n.pz-(-8.8))<1.8&&tm>protCd){protCd=tm+22;S.st.sawProt=1;if(Math.hypot(pl.x-n.px,pl.z-n.pz)<10){shout(n,'Rosa, la cuota de protección no espera.',3);shout(NP[0],'El Consorcio me ahorca y tú también, Mikey.',3);checkCh()}}
 if(sc.chase&&Math.hypot(n.px-pl.x,n.pz-pl.z)<2.3&&!cur){shout(n,'¡Ey! Hoy es viernes, hablemos.',2);fridayDlg()}}
 _simTickIdx++;_amAccDt+=dt;
 const _runAm=!_perfProf||_perfProf.simSkip<=1||(_simTickIdx%_perfProf.simSkip===0);
-if(_runAm){const amDt=_amAccDt;_amAccDt=0;AM.forEach((a,i)=>{if(a.L?.gl?.act==='service_garbage_ride'){a.vis=0;a.mv=0;return}if(a.sleepTask){a.vis=0;return}if(typeof NPC_TRANSIT!=='undefined'&&NPC_TRANSIT.isRiding(a)){a.vis=0;a.mv=0;return}const sc=schedAM(a,h,i);const wantVis=!!sc.vis;if(!wantVis&&a.vis&&!(a.L&&a.L.gl)&&Math.hypot(a.x-pl.x,a.z-pl.z)<28&&Math.hypot(a.x-(a.hx||a.x),a.z-(a.hz||a.z))>1.8){const navDt=typeof WORLD_ACTIVITY!=='undefined'?WORLD_ACTIVITY.navigationDt(a,amDt):amDt;if(navDt>0)navStep(a,a.hx||a.x,a.hz||a.z,1.7,navDt);return}a.vis=wantVis;if(!a.vis&&!(a.L&&a.L.gl))return;if(sc.sit!==undefined&&!(a.L&&a.L.gl))a.t=sc.sit?'sit':'stand';const workGoal=sc.act==='work'||!!(a.L&&a.L.gl&&a.L.gl.act==='work'),workStart=Number.isFinite(a.h0)?a.h0:8,nDistance=a.L&&a.L.gl?Math.hypot(a.L.gl.x-a.x,a.L.gl.z-a.z):0;a.rushing=!!(workGoal&&h>workStart+.25&&nDistance>1.35);const q=(a.L&&a.L.gl)?[a.L.gl.x,a.L.gl.z]:(sc.x!==undefined?[sc.x,sc.z]:(a.pts?a.pts[Math.floor(S.t/(a.int||60))%a.pts.length]:[a.x,a.z]));
+if(_runAm){const amDt=_amAccDt;_amAccDt=0;AM.forEach((a,i)=>{if(typeof STREET_FIGHT_ENGINE!=='undefined'&&STREET_FIGHT_ENGINE.isActive()&&STREET_FIGHT_ENGINE.session.enemy.actor===a){a.vis=1;a.mv=0;return}if(a.L?.gl?.act==='service_garbage_ride'){a.vis=0;a.mv=0;return}if(a.sleepTask){a.vis=0;return}if(typeof NPC_TRANSIT!=='undefined'&&NPC_TRANSIT.isRiding(a)){a.vis=0;a.mv=0;return}const sc=schedAM(a,h,i);const wantVis=!!sc.vis;if(!wantVis&&a.vis&&!(a.L&&a.L.gl)&&Math.hypot(a.x-pl.x,a.z-pl.z)<28&&Math.hypot(a.x-(a.hx||a.x),a.z-(a.hz||a.z))>1.8){const navDt=typeof WORLD_ACTIVITY!=='undefined'?WORLD_ACTIVITY.navigationDt(a,amDt):amDt;if(navDt>0)navStep(a,a.hx||a.x,a.hz||a.z,1.7,navDt);return}a.vis=wantVis;if(!a.vis&&!(a.L&&a.L.gl))return;if(sc.sit!==undefined&&!(a.L&&a.L.gl))a.t=sc.sit?'sit':'stand';const workGoal=sc.act==='work'||!!(a.L&&a.L.gl&&a.L.gl.act==='work'),workStart=Number.isFinite(a.h0)?a.h0:8,nDistance=a.L&&a.L.gl?Math.hypot(a.L.gl.x-a.x,a.L.gl.z-a.z):0;a.rushing=!!(workGoal&&h>workStart+.25&&nDistance>1.35);const q=(a.L&&a.L.gl)?[a.L.gl.x,a.L.gl.z]:(sc.x!==undefined?[sc.x,sc.z]:(a.pts?a.pts[Math.floor(S.t/(a.int||60))%a.pts.length]:[a.x,a.z]));
 if(!(a.at>tm&&(a.aa==='down'||a.aa==='fall'))){const navDt=typeof WORLD_ACTIVITY!=='undefined'?WORLD_ACTIVITY.navigationDt(a,amDt):amDt;if(navDt>0){navStep(a,q[0],q[1],a.rushing?2.6:a.sp||1.4,navDt);if(typeof NPC_COH!=='undefined')NPC_COH.updateNpcState(a)}}});}if(window.ISLA_PERFORMANCE)window.ISLA_PERFORMANCE.measure('simulation.world',()=>trf(dt));else trf(dt)}
 if(typeof WORK_SHIFT!=='undefined')WORK_SHIFT.tick(dt);
 const inTrans=typeof CARIB!=='undefined'&&CARIB.isRidingTransit();
@@ -2032,6 +2032,8 @@ if($('dhExit'))$('dhExit').addEventListener('click',()=>{if(typeof dismount2==='
 // --- Overlay 2D de HUD de combate cuando el renderizador 3D (ISLA_PILOT_3D) está activo ---
 let _sfHudCanvas = null, _sfHudCtx = null;
 function syncStreetFightHud3D(pilotRendering) {
+  const fighting = typeof STREET_FIGHT_ENGINE !== 'undefined' && STREET_FIGHT_ENGINE.isActive();
+  document.body.classList.toggle('street-fight-active', !!fighting);
   const active = !!(pilotRendering && typeof STREET_FIGHT_ENGINE !== 'undefined' && STREET_FIGHT_ENGINE.isActive() && typeof document !== 'undefined');
   if (!active) {
     if (_sfHudCanvas) _sfHudCanvas.style.display = 'none';
@@ -2042,7 +2044,7 @@ function syncStreetFightHud3D(pilotRendering) {
     _sfHudCanvas.id = 'sfHudCanvas';
     Object.assign(_sfHudCanvas.style, {
       position: 'fixed', inset: '0', width: '100%', height: '100%',
-      zIndex: '3', pointerEvents: 'none', display: 'block'
+      zIndex: '6', pointerEvents: 'none', display: 'block'
     });
     document.body.appendChild(_sfHudCanvas);
     _sfHudCtx = _sfHudCanvas.getContext('2d');

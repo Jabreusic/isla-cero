@@ -59,8 +59,52 @@ function notifyCraftRecipesLearned(trade,previous,current){
   toast(`📖 Nueva receta aprendida: ${names}`);
   save();
 }
-function hasReqs(req){const cnt={};req.forEach(r=>cnt[r]=(cnt[r]||0)+1);return Object.entries(cnt).every(([k,n])=>S.inv.filter(x=>x===k).length>=n)}
-function consumeReqs(req){req.forEach(r=>{const i=S.inv.indexOf(r);if(i>=0)S.inv.splice(i,1)})}
+function homeStorageItemsForCraft(stationType){
+  if(stationType!=='cocina'||typeof PHYS==='undefined'||!PHYS.ensure)return [];
+  const ph=PHYS.ensure();
+  const fid=(typeof upFloor!=='undefined'&&upFloor&&upFloor.id)||'cuarto_p2';
+  const conts=ph.storages&&ph.storages[fid];
+  if(!conts)return [];
+  const out=[];
+  ['nevera','congelador','despensa'].forEach(stType=>{
+    (conts[stType]||[]).forEach(x=>{
+      if(x.state!=='vencido')out.push({stType,uid:x.uid,id:x.id,qty:x.qty||1,fid});
+    });
+  });
+  return out;
+}
+function craftCountAvailable(itemId,stationType){
+  let total=Array.isArray(S.inv)?S.inv.filter(x=>x===itemId).length:0;
+  if(stationType==='cocina'){
+    homeStorageItemsForCraft(stationType).forEach(x=>{if(x.id===itemId)total+=(x.qty||1)});
+  }
+  return total;
+}
+function hasReqs(req,stationType){
+  const cnt={};req.forEach(r=>cnt[r]=(cnt[r]||0)+1);
+  return Object.entries(cnt).every(([k,n])=>craftCountAvailable(k,stationType)>=n);
+}
+function consumeReqs(req,stationType){
+  req.forEach(r=>{
+    const i=S.inv.indexOf(r);
+    if(i>=0){S.inv.splice(i,1);return}
+    if(stationType==='cocina'&&typeof PHYS!=='undefined'&&PHYS.ensure){
+      const ph=PHYS.ensure();
+      const fid=(typeof upFloor!=='undefined'&&upFloor&&upFloor.id)||'cuarto_p2';
+      const conts=ph.storages&&ph.storages[fid];
+      if(!conts)return;
+      for(const stType of ['nevera','despensa','congelador']){
+        const arr=conts[stType]||[];
+        const idx=arr.findIndex(x=>x.id===r&&x.state!=='vencido');
+        if(idx>=0){
+          if((arr[idx].qty||1)>1)arr[idx].qty--;
+          else arr.splice(idx,1);
+          return;
+        }
+      }
+    }
+  });
+}
 function craftItem(id,stationType){
   const rec=CRAFT_RECIPES.find(r=>r.id===id);if(!rec)return 'Receta inválida.';
   if(!knownCraftRecipes().some(known=>known.id===id))return 'Aún no conoces esta receta. Practica el oficio relacionado para aprenderla.';
@@ -69,33 +113,39 @@ function craftItem(id,stationType){
   if(!stOk){
     return `🔒 No puedes fabricar ni cocinar desde el teléfono o en medio de la calle. Esta receta requiere: ${stInfo.label} (encuéntrala en ${stInfo.where}).`;
   }
+  const energyCost=rec.vehMod?10:6;
+  if((S.e||0)<energyCost)return `Sin energía suficiente (requiere ${energyCost}% de energía).`;
   if(rec.cat==='cook'){
-    const hasExpired=rec.req.some(r=>S.foodFresh&&S.foodFresh[r]===0);
+    const hasExpired=rec.req.some(r=>S.inv.includes(r)&&S.foodFresh&&S.foodFresh[r]===0);
     if(hasExpired)return '⚠️ Uno de los ingredientes está VENCIDO y no sirve para cocinar una receta fresca.';
   }
-  if(!hasReqs(rec.req))return 'Te faltan ingredientes/piezas: '+rec.req.map(r=>(ITEMS[r]||{n:r}).n).join(' + ')+'.';
+  if(!hasReqs(rec.req,stationType))return 'Te faltan ingredientes/piezas: '+rec.req.map(r=>(ITEMS[r]||{n:r}).n).join(' + ')+'.';
   if(rec.vehMod){
     const vk=S.car?'car':S.moto?'moto':null;
     if(!vk)return 'Necesitas tener una moto o carro propio para instalar esta modificación.';
     if(S.vs[vk][rec.vehMod])return `Tu ${vk==='car'?'carro':'moto'} ya tiene esa modificación instalada.`;
-    consumeReqs(rec.req);S.vs[vk][rec.vehMod]=1;S.e=Math.max(0,S.e-10);
+    consumeReqs(rec.req,stationType);S.vs[vk][rec.vehMod]=1;S.e=Math.max(0,S.e-energyCost);
     if(typeof HUELLA!=='undefined')HUELLA.practice(rec.trade,'craft_'+rec.id,{diff:2,tool:1});
     if(typeof anm==='function')anm(pl,'hammer',2.0);
     adv(25,'work');return `🚗 ¡Modificación instalada en taller: ${rec.n} en tu ${vk==='car'?'carro':'moto'}!`;
   }
-  consumeReqs(rec.req);S.inv.push(rec.out);if(ITEMS[rec.out]&&ITEMS[rec.out].perish)S.foodFresh[rec.out]=100;
-  S.e=Math.max(0,S.e-6);if(typeof HUELLA!=='undefined')HUELLA.practice(rec.trade,'craft_'+rec.id,{diff:2,tool:1});
-  if(typeof anm==='function')anm(pl,rec.cat==='cook'?'wave':'hammer',1.6);
+  if(typeof invCap==='function'&&Array.isArray(S.inv)&&S.inv.length>=invCap()&&!rec.req.some(r=>S.inv.includes(r))){
+    return `Sin espacio en bolsillos/mochila (${S.inv.length}/${invCap()}) para guardar ${ITEMS[rec.out]?.n||rec.n}.`;
+  }
+  consumeReqs(rec.req,stationType);S.inv.push(rec.out);if(ITEMS[rec.out]&&ITEMS[rec.out].perish)S.foodFresh[rec.out]=100;
+  S.e=Math.max(0,S.e-energyCost);if(typeof HUELLA!=='undefined')HUELLA.practice(rec.trade,'craft_'+rec.id,{diff:2,tool:1});
+  if(typeof anm==='function')anm(pl,rec.cat==='cook'?'cook':'hammer',1.8);
   adv(15,'work');return rec.cat==='cook'?`🍳 ¡Cocinaste ${ITEMS[rec.out].n} en la estufa!`:`🛠️ ¡Fabricaste ${ITEMS[rec.out].n} en la estación física!`;
 }
 function phoneRecipeCategory(cat){const prev=typeof capturePhoneView==='function'?capturePhoneView():null;if(prev)phoneHistory.push(prev);craftDlg(cat,'phone')}
-function craftDlg(cat,stationType){
+function craftDlg(cat,stationType,notice=''){
   const c=cat||'cook',st=stationType||'phone',readOnly=(st==='phone');
   const tabs=[['cook','🍳 Cocina'],['tool','🔧 Herramientas'],['veh','🚗 Mods Vehículo'],['weap','🏏 Armas CQC']];
   const known=knownCraftRecipes();
   const recipeInfo=rec=>typeof PHYS!=='undefined'?PHYS.recipeStationInfo(rec):{station:'mesa_trabajo',label:'Mesa de Trabajo'};
   const stationRecipes=readOnly?known:known.filter(rec=>typeof PHYS==='undefined'||PHYS.stationSupports(st,recipeInfo(rec).station));
   const recs=stationRecipes.filter(r=>r.cat===c);
+  const lockedHints=CRAFT_RECIPES.filter(r=>r.cat===c&&!known.some(k=>k.id===r.id));
   const availableTabs=tabs.filter(([key])=>stationRecipes.some(rec=>rec.cat===key));
   const stLabel={phone:'📱 Consulta de Planos (solo lectura)',cocina:'🍳 Estufa / Cocina Física',mesa_trabajo:'🛠️ Mesa de Trabajo',taller_mecanico:'🔧 Taller Mecánico',banco_reparacion:'🔨 Banco de Reparación'}[st]||st;
   const categoryLabel=(tabs.find(t=>t[0]===c)||['','Recetario'])[1];
@@ -105,22 +155,45 @@ function craftDlg(cat,stationType){
     :`Todavía no conoces recetas para esta estación. ${learnTip}`;
   const body=readOnly
     ?`RECETARIO CERO-TEL · ${known.length}/${CRAFT_RECIPES.length} recetas aprendidas\n${recs.length?recs.map(r=>`${r.n}\n  Requiere: ${r.req.map(x=>(ITEMS[x]||{n:x}).n).join(' + ')}`).join('\n\n'):emptyText}`
-    :`${stLabel} · ${categoryLabel}\n${recs.length?recs.map(r=>`${hasReqs(r.req)?'✅':'⬜'} ${r.n}\n  Requiere: ${r.req.map(x=>(ITEMS[x]||{n:x}).n).join(' + ')}`).join('\n\n'):emptyText}`;
-  const recipeRows=recs.map(r=>{
+    :`${stLabel} · ${categoryLabel}\n${recs.length?recs.map(r=>`${hasReqs(r.req,st)?'✅':'⬜'} ${r.n}\n  Requiere: ${r.req.map(x=>(ITEMS[x]||{n:x}).n).join(' + ')}`).join('\n\n'):emptyText}`;
+  const recipeCards=recs.map(r=>{
     const info=recipeInfo(r);
-    return `<div style="padding:5px 0;border-bottom:1px solid var(--bd)"><b>${readOnly?'📖':hasReqs(r.req)?'✅':'⬜'} ${esc(r.n)}</b><div style="font-size:11px;color:var(--mut)">${esc(r.d)}<br>Piezas: ${esc(r.req.map(x=>(ITEMS[x]||{n:x}).n).join(' + '))} · Estación: <b>${esc(info.label)}</b></div></div>`;
+    const reqCounts={};r.req.forEach(x=>reqCounts[x]=(reqCounts[x]||0)+1);
+    const ingHtml=Object.entries(reqCounts).map(([ingId,need])=>{
+      const have=craftCountAvailable(ingId,st);
+      const ok=have>=need;
+      const inFridge=st==='cocina'&&have>S.inv.filter(x=>x===ingId).length;
+      return `<span class="craft-ing ${ok?'ok':'miss'}">${esc((ITEMS[ingId]||{n:ingId}).n)} <b>${have}/${need}</b>${inFridge?' 🧊':''}</span>`;
+    }).join('');
+    const missingNames=Object.entries(reqCounts).filter(([ingId,need])=>craftCountAvailable(ingId,st)<need).map(([ingId])=>(ITEMS[ingId]||{n:ingId}).n);
+    const ready=!readOnly&&hasReqs(r.req,st)&&(S.e||0)>=(r.vehMod?10:6);
+    const mins=r.vehMod?25:15,ene=r.vehMod?10:6;
+    const whereBuy=r.cat==='cook'?'el colmado':'el taller o ferretería';
+    return `<div class="craft-card${ready?' ready':''}"><div class="craft-card-head"><strong>${esc(r.n)}</strong><span class="craft-meta">${esc(info.label)} · ${mins} min · −${ene} energía</span></div><div class="craft-desc">${esc(r.d)}</div><div class="craft-ings">${ingHtml}</div>${missingNames.length?`<div class="craft-hint">Falta ${esc(missingNames.join(', '))}. Puedes conseguirlo en ${whereBuy}.</div>`:''}${!readOnly?`<div class="craft-card-actions"><button type="button" class="craft-go-btn${ready?' pri':''}" data-craft-go="${r.id}">${ready?(r.cat==='cook'?'🍳 Cocinar ahora':'🛠️ Fabricar ahora'):'🔒 Faltan requisitos'}</button>${missingNames.length?`<button type="button" class="craft-gps-btn" data-craft-gps="${r.cat==='cook'?'colmado':'taller'}">📍 Buscar en GPS</button>`:''}</div>`:''}</div>`;
   }).join('');
-  const html=(readOnly?`<div class="recipe-hero"><small>RECETARIO PERSONAL</small><strong>${known.length} recetas aprendidas</strong><span>Ingredientes y estaciones para crear en persona.</span></div><div class="recipe-tabs">${tabs.map(([key,label])=>`<button type="button" class="${key===c?'on':''}" onclick="phoneRecipeCategory('${key}')">${label}</button>`).join('')}</div>`:'')
-    +`<div class="card"><h4><span>${readOnly?esc(categoryLabel):esc(stLabel)}</span><span>${readOnly?`${recs.length} recetas`:`${S.inv.length}/${invCap()} esp`}</span></h4>`
-    +(readOnly?`<div style="font-size:11px;color:var(--mut);margin-bottom:6px">Las recetas se desbloquean con experiencia real; aquí consultas ingredientes y estación, pero solo fabricas en persona.</div>`:'')
-    +(recs.length?recipeRows:`<div style="font-size:11.5px;color:var(--mut)">${esc(emptyText)}${readOnly?`<br><b>${esc(learnTip)}</b>`:''}</div>`)
-    +`</div>`;
-  show({n:readOnly?'Recetas':'🛠️ Estación Física de Fabricación',phone:readOnly?1:0,o:()=>[
-    ...(!readOnly?recs.map(r=>[`${hasReqs(r.req)?'🛠️ Fabricar aquí: ':'🔒 Faltan piezas: '}${r.n}`,()=>{toast(craftItem(r.id,st));craftDlg(c,st);return ''}]):[]),
-    ...(!readOnly&&st!=='cocina'?[['♻️ Desarmar objetos en chatarra / piezas',()=>{dismantleDlg(()=>craftDlg(c,st));return ''}]]:[]),
-    ...(!readOnly?availableTabs.filter(t=>t[0]!==c).map(t=>[`Cambiar a ${t[1]}`,()=>{craftDlg(t[0],st);return ''},'cat']):[]),
-    ...(!readOnly?[['← Salir de la estación',()=>{closeDlg();return ''},'cls']]:[])
-  ]},body,html);
+  const hintsHtml=lockedHints.length?`<div class="craft-locked"><b>🔎 Por descubrir (${lockedHints.length})</b>${lockedHints.slice(0,3).map(h=>`<div>🔒 ${esc(h.n)} · Requiere oficio ${h.trade.toUpperCase()} nv. ${h.learnAt}</div>`).join('')}</div>`:'';
+  const tabBar=readOnly
+    ?`<div class="recipe-tabs">${tabs.map(([key,label])=>`<button type="button" class="${key===c?'on':''}" onclick="phoneRecipeCategory('${key}')">${label}</button>`).join('')}</div>`
+    :(availableTabs.length>1?`<div class="store-tabs">${availableTabs.map(([key,label])=>`<button type="button" class="${key===c?'on':''}" data-craft-tab="${key}">${label}</button>`).join('')}</div>`:'');
+  const html=`<div class="storefront"><div class="store-hero"><small>${readOnly?'RECETARIO PERSONAL':esc(stLabel)}</small><strong>${readOnly?`${known.length}/${CRAFT_RECIPES.length} recetas aprendidas`:esc(categoryLabel)}</strong><span>${readOnly?'Consulta ingredientes y estaciones para fabricar en persona.':st==='cocina'?'Usa ingredientes de tu mochila y de tu nevera/despensa de casa.':'Verifica piezas, energía y tiempo antes de fabricar.'}</span><div class="store-balances"><b>⚡ Energía: ${Math.round(S.e||0)}%</b><b>🎒 Mochila: ${S.inv.length}/${invCap()}</b></div>${notice?`<div class="store-notice" role="status">${esc(notice)}</div>`:''}</div>${tabBar}<div class="craft-grid">${recs.length?recipeCards:`<div class="card" style="font-size:12px;color:var(--mut)">${esc(emptyText)}<br><b>${esc(learnTip)}</b></div>`}</div>${hintsHtml}${!readOnly&&st!=='cocina'?'<button type="button" class="store-back" data-craft-dismantle>♻️ Desarmar objetos en chatarra / piezas</button>':''}</div>`;
+  show({n:readOnly?'Recetas':'🛠️ Estación Física de Fabricación',phone:readOnly?1:0,modal:readOnly?0:1,o:()=>[]},body,html);
+  if(typeof document==='undefined')return;
+  document.querySelectorAll('#dv [data-craft-go]').forEach(btn=>btn.addEventListener('click',()=>{
+    const res=craftItem(btn.dataset.craftGo,st);
+    toast(res);
+    craftDlg(c,st,res);
+  }));
+  document.querySelectorAll('#dv [data-craft-tab]').forEach(btn=>btn.addEventListener('click',()=>craftDlg(btn.dataset.craftTab,st)));
+  document.querySelectorAll('#dv [data-craft-gps]').forEach(btn=>btn.addEventListener('click',()=>{
+    const targetName=btn.dataset.craftGps==='colmado'?'Colmado de Rosa':'Taller de Chino';
+    if(typeof NAV_HUD!=='undefined'&&NAV_HUD.setCustomWaypoint&&typeof B!=='undefined'){
+      const b=B.find(x=>x&&x.n&&x.n.includes(targetName));
+      if(b){NAV_HUD.setCustomWaypoint(b.x,b.z,b.n);toast(`📍 GPS marcado hacia ${b.n}.`);closeDlg();return}
+    }
+    toast(`📍 Dirígete a ${targetName} para conseguir los ingredientes/piezas.`);
+  }));
+  const dis=document.querySelector('#dv [data-craft-dismantle]');
+  if(dis)dis.addEventListener('click',()=>dismantleDlg(()=>craftDlg(c,st)));
 }
 
 const SCRAP_YIELDS={

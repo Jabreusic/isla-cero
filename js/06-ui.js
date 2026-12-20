@@ -49,7 +49,7 @@ if(typeof bankFearDaily==='function')bankFearDaily();
 if(typeof ceroRevenueDaily==='function')ceroRevenueDaily();
 if(dw===0){S.paidW=0;S.friDone=0}
 if(S.d%7===0&&S.banks&&S.banks.cero>0){const mt=Math.min(S.banks.cero,BANKS.cero.maint);S.banks.cero-=mt;syncBankTotal();S.txLog.unshift({d:S.d,b:'cero',t:'Mantenimiento semanal',a:-mt});S.txLog=S.txLog.slice(0,20)}
-if((S.sCash||0)>0&&S.rent>=S.d&&!S.home.ownBarrio&&!S.home.ownApto&&S.debt>100&&Math.random()<.12*(1-(typeof ANIMALIA!=='undefined'?ANIMALIA.homeGuardBonus():0))){const st=Math.min(S.sCash,Math.round(S.sCash*.25));S.sCash-=st;news('Hubo un hurto menor en la Casa de cuartos.');msg('Casera',`Entraron a curiosear al pasillo y te faltaron $${st} de debajo del colchón. Usa un banco.`)}
+if((S.sCash||0)>0&&S.rent>=S.d&&!S.home.ownBarrio&&!S.home.ownApto&&S.debt>100&&Math.random()<.12*(1-(typeof ANIMALIA!=='undefined'?ANIMALIA.homeGuardBonus():0))){const st=Math.min(S.sCash,Math.round(S.sCash*.25));S.sCash-=st;if((S.sIllicitCash||0)>S.sCash)S.sIllicitCash=S.sCash;news('Hubo un hurto menor en la Casa de cuartos.');msg('Casera',`Entraron a curiosear al pasillo y te faltaron $${st} de debajo del colchón. Usa un banco.`)}
 if(S.phone&&S.phone.planExp>0&&S.d>S.phone.planExp){S.phone.plan='prepago';S.phone.planExp=0;msg('CERO-NET','Tu plan de datos móviles expiró. Compra una recarga en el colmado, banca o desde tu app Banco.')}
 if(S.d%7===0&&S.debt>0){S.debt=Math.round(S.debt*1.1);rows.push(`La deuda sube por interés a $${S.debt}.`)}
 if(S.rent>0&&S.d>S.rent){S.rent=0;addR('Doña Lourdes, casera',-4);rows.push('Te desalojaron por no pagar el alquiler.');news('Te desalojaron.');msg('Casera','Se venció tu semana. Cambié el candado hasta que traigas $45.')}
@@ -203,7 +203,8 @@ window.DEEP_CONVERSATION_CAMERA={
   }
 };
 function showSub(who,txt,sec){const el=$('sub');if(!el)return;const clean=formatPCMoneyText(String(txt||'').replace(/\s+/g,' ').trim());if(!clean){el.hidden=true;return}el.textContent=clean.length>180?clean.slice(0,177).trim()+'…':clean;el.hidden=false;clearTimeout(subTmr);subTmr=setTimeout(()=>{if($('sub'))$('sub').hidden=true},(sec||4.2)*1000)}
-function closeDlg(){if(!cur&&!(!window.DEEP_CONVERSATION_CAMERA||!window.DEEP_CONVERSATION_CAMERA.state))return;const invPopup=$('invSelectedActions');if(invPopup)invPopup.remove();cur=null;phoneHistory=[];phoneInternetCache.clear();dlgCat=null;dlgObj=null;dlgLastMsg='';piePage=0;pieDialogueText='';lastPiePos=null;if(typeof projectTargetScreen==='function')projectTargetScreen._anchor=null;if(window.DEEP_CONVERSATION_CAMERA)window.DEEP_CONVERSATION_CAMERA.end();const d=$('dlg'),p=$('pie'),pn=$('phone-nav');if(d){d.hidden=true;if(d.classList){d.classList.toggle('phone',false);d.classList.toggle('phone-launcher',false);d.classList.toggle('phone-recent',false);d.classList.toggle('live-dock',false)}}if(p)p.hidden=true;if(pn)pn.hidden=true;$('scrim').hidden=true;$('tabs').hidden=true;$('mm').hidden=true;$('dv').hidden=true;$('dm').hidden=false;if(document.body&&document.body.classList){document.body.classList.toggle('dlg-open',false);document.body.classList.toggle('dock-open',false);document.body.classList.toggle('deep-conversation',false)}save()}
+let _dlgRenderSeq=0,_dlgActionBusy=false;
+function closeDlg(){_dlgRenderSeq++;if(!cur&&!(!window.DEEP_CONVERSATION_CAMERA||!window.DEEP_CONVERSATION_CAMERA.state))return;const invPopup=$('invSelectedActions');if(invPopup)invPopup.remove();cur=null;phoneHistory=[];phoneInternetCache.clear();dlgCat=null;dlgObj=null;dlgLastMsg='';piePage=0;pieDialogueText='';lastPiePos=null;if(typeof projectTargetScreen==='function')projectTargetScreen._anchor=null;if(window.DEEP_CONVERSATION_CAMERA)window.DEEP_CONVERSATION_CAMERA.end();const d=$('dlg'),p=$('pie'),pn=$('phone-nav');if(d){d.hidden=true;if(d.classList){d.classList.toggle('phone',false);d.classList.toggle('phone-launcher',false);d.classList.toggle('phone-recent',false);d.classList.toggle('live-dock',false)}}if(p)p.hidden=true;if(pn)pn.hidden=true;$('scrim').hidden=true;$('tabs').hidden=true;$('mm').hidden=true;$('dv').hidden=true;$('dm').hidden=false;if(document.body&&document.body.classList){document.body.classList.toggle('dlg-open',false);document.body.classList.toggle('dock-open',false);document.body.classList.toggle('deep-conversation',false)}save()}
 $('dx').addEventListener('click',()=>{if(cur&&!(cur.lock&&cur.lock()))closeDlg()});
 $('scrim').addEventListener('click',()=>{if(cur&&!(cur.lock&&cur.lock()))closeDlg()});
 $('phone-back').addEventListener('click',phoneBack);
@@ -289,7 +290,8 @@ function npcGreetingBubble(actor){
   return pick(['¡Buenas noches! ¿Klk?','¡Dime to! ¿Qué tal? Tranquilo por aquí.']);
 }
 function actionBlocked(text){
-  return /^(No tienes|No hay suficiente|Sin espacio|Sin saldo|Sin energía|No queda botín|Estás demasiado cansado|Ya vaciaste|Demasiado peso|Necesitas|Estás agotado|Estás muy cansado|Ya te saludó|Ya trabajas|Ya ayudaste|No llevas|No lo aceptan|Sin \$|Este personaje no está|El NPC no está)/i.test(String(text||'').trim());
+  if(typeof INTERACTION_ARCH!=='undefined'&&INTERACTION_ARCH.isFailureMessage)return INTERACTION_ARCH.isFailureMessage(text);
+  return /^(?:❌|⚠️|🔒|🚫|No te alcanza|No tienes|No hay|Sin espacio|Sin saldo|Sin energ[ií]a|Sin electricidad|Sin agua|Sin gas|Sin \$|Receta inv[aá]lida|(?:Nevera|Congelador|Despensa|Mochila|Maletero|Guantera)\s+llen[ao]|(?:Art[ií]culo|Bebida|Negocio|Parada|Objeto|Transporte)\s+(?:no disponible|inv[aá]lid[oa])|No queda|Est[aá]s (?:demasiado |muy )?cansad[oa]|Est[aá]s agotad[oa]|Ya (?:est[aá]|tienes|jugaste|trabajas|ayudaste|te salud[oó]|vaciaste|decidiste|revisaste)|Demasiado peso|(?:Te\s+)?faltan?|A[uú]n no conoces|No puedes|No se puede|No se encontr[oó]|Necesitas|No llevas|No lo aceptan|No est[aá] en tu|Este personaje no est[aá]|El NPC no est[aá]|Acceso restringido|Debes estar f[ií]sicamente|Acude f[ií]sicamente|El tanque ya est[aá] lleno|El aceite est[aá] lleno|Los emisores ya est[aá]n calibrados)/i.test(String(text||'').trim())||/\b(?:se qued[oó] sin mercanc[ií]a|agot[oó] el agua potable|VENCIDO|fuera de servicio)\b/i.test(String(text||'').trim());
 }
 function extractBubbleLine(txt,label,actor){
   const lb=String(label||'');
@@ -341,15 +343,26 @@ function findDialogActor(o){
   if(o.seller&&typeof findNpc==='function'){const sn=findNpc(o.seller);if(sn&&sn.vis)return sn}
   return null;
 }
-function triggerActionVisuals(o,label,resTxt){
+function triggerActionVisuals(o,label,resTxt,actionMeta){
   if(typeof anm!=='function'||typeof pl==='undefined')return [];
   const bubbles=[];
+  if(actionMeta&&actionMeta.ok===false)return bubbles;
   if(o&&o.selfActionMenu||label&&actionBlocked(resTxt))return bubbles;
   const actor=findDialogActor(o);
   const lb=String(label||'');
   if(actor){
     const ap=typeof pp==='function'?pp(actor):[actor.px!==undefined?actor.px:actor.x,actor.pz!==undefined?actor.pz:actor.z];
     if(ap&&ap[0]!==undefined){pl.fx=ap[0]>=pl.x?1:-1;actor.fx=-pl.fx;pl.fm='s';actor.fm='s'}
+  }
+  if(actionMeta&&actionMeta.animation){
+    const am=actionMeta.animation;
+    if(am.player)anm(pl,am.player,am.duration||2.0);
+    if(actor&&am.actor)anm(actor,am.actor,am.actorDuration||am.duration||2.4);
+    if(actionMeta.sound&&typeof AUDIO!=='undefined'&&AUDIO.play)AUDIO.play(actionMeta.sound);
+    if(actionMeta.npcReaction&&actionMeta.npcReaction.bubble&&actor&&typeof shout==='function'){
+      shout(actor,actionMeta.npcReaction.bubble,4.6,true);bubbles.push(actionMeta.npcReaction.bubble);
+    }
+    return bubbles;
   }
   if(!lb){
     if(actor){
@@ -519,8 +532,8 @@ function pieChipText(o,msgTxt,noSeller,enemySeller){
   return '';
 }
 function shortPieLabel(l){
-  let s=String(l||'').replace(/\s*\((?!\$|\+\$|PC\$)[^)]{14,}\)/g,'').trim();
-  if(s.length>46)s=s.slice(0,44).trim()+'…';
+  let s=String(l||'').replace(/\s+/g,' ').trim();
+  if(s.length>76)s=s.replace(/\s*\((?!\$|\+\$|PC\$)[^)]{22,}\)/g,'').trim();
   return s;
 }
 function pieIconFor(o){
@@ -630,32 +643,45 @@ function showPie(o,opts,chipTxt){
     else if(cls==='dng'||/amenazar|pelear|negarte|borrar|cancelar|fuga|asaltar|hurtar|bolsillear|estafa|hackear|desacuerdo/i.test(l))cName+=' dng';
     bt.className=cName;
     if(bt.style&&bt.style.setProperty){bt.style.setProperty('--dx',dx+'px');bt.style.setProperty('--dy',dy+'px');bt.style.animationDelay=(idx*22)+'ms'}
+    const _pieSeq=typeof _dlgRenderSeq==='number'?_dlgRenderSeq:0;
     bt.onclick=()=>{
+      if((typeof _dlgActionBusy!=='undefined'&&_dlgActionBusy)||(typeof _dlgRenderSeq==='number'&&_pieSeq!==_dlgRenderSeq))return;
       if(typeof AUDIO!=='undefined')AUDIO.play('ui_click');
       const isNav=cls==='cat'||/^←|^Más ⋯/.test(l)||(cls==='cls'&&!(o&&o.deepConversation));
       const prevObj=cur;
       if(isNav)o._pieNav=1;
-      const r=f();
+      let r;
+      if(typeof _dlgActionBusy!=='undefined')_dlgActionBusy=true;
+      try{r=f()}finally{if(typeof _dlgActionBusy!=='undefined')_dlgActionBusy=false}
       if(isNav){delete o._pieNav;return}
-      if(cur!==prevObj&&cur!==null){if(typeof r==='string'&&r.trim()&&r!=='undefined')toast(r);return}
-      const bubbles=triggerActionVisuals(o,l,r);
+      const norm=(typeof INTERACTION_ARCH!=='undefined'&&INTERACTION_ARCH.normalizeResult)?INTERACTION_ARCH.normalizeResult(r):null;
+      const resStr=norm?norm.message:(r===undefined||r===null||r==='undefined'?'':String(r));
+      if(cur!==prevObj&&cur!==null){if(resStr.trim())toast(resStr);return}
+      const bubbles=triggerActionVisuals(o,l,resStr,norm);
+      if(norm&&!norm.ok&&typeof AUDIO!=='undefined'&&AUDIO.play)AUDIO.play('ui_error');
       if(cur!==prevObj){
-        if(r!==''&&r!==undefined&&r!==null&&r!=='undefined'){
-          const note=actionNotificationText(r,bubbles);
+        if(resStr){
+          const note=actionNotificationText(resStr,bubbles);
           if(note)showSub(o.n,note,4.5);
         }
         return;
       }
-      if(dlgCat==='talk'&&/^(?:saludar$|hablar\b|preguntar\b|escuchar cómo se siente|✨ )/i.test(String(l))&&r!==undefined&&r!==null){
+      const keepTalk=dlgCat==='talk'&&/^(?:saludar$|hablar\b|preguntar\b|escuchar cómo se siente|✨ )/i.test(String(l))&&r!==undefined&&r!==null;
+      const keepOpen=keepTalk||(typeof INTERACTION_ARCH!=='undefined'&&INTERACTION_ARCH.shouldKeepRadialOpen&&INTERACTION_ARCH.shouldKeepRadialOpen(o,l,norm||resStr));
+      if(keepOpen&&r!==undefined&&r!==null){
         piePage=0;
-        const full=String(r),quoted=full.match(/«([\s\S]*?)»/),discovery=full.match(/🔍[^\n]*/);
-        pieDialogueText=(quoted?quoted[1]:full).trim()+(discovery?`\n${discovery[0]}`:'');
-        show(o,r);
-              return;
+        const full=String(resStr),quoted=full.match(/«([\s\S]*?)»/),discovery=full.match(/🔍[^\n]*/);
+        if(full)pieDialogueText=(quoted?quoted[1]:full).trim()+(discovery?`\n${discovery[0]}`:'');
+        show(o,resStr);
+        if(!keepTalk&&resStr){
+          const note=actionNotificationText(resStr,bubbles);
+          if(note)showSub(o.n,note,4.4);
+        }
+        return;
       }
       closeDlg();
-      if(r!==''&&r!==undefined&&r!==null&&r!=='undefined'){
-        const note=actionNotificationText(r,bubbles);
+      if(resStr){
+        const note=actionNotificationText(resStr,bubbles);
         if(note)showSub(o.n,note,5.2);
       }
     };
@@ -664,6 +690,21 @@ function showPie(o,opts,chipTxt){
   return true;
 }
 let phoneCheatTapCount=0,phoneCheatTapHour=null;
+function isDevCheatAllowed(){
+  if(typeof window!=='undefined'&&window.ISLA_DEV_MODE===false)return false;
+  if(typeof window!=='undefined'&&window.ISLA_DEV_MODE===true)return true;
+  try{if(typeof localStorage!=='undefined'&&localStorage.getItem('islacero_dev_mode')==='1')return true}catch{}
+  if(typeof window!=='undefined'&&window.location){
+    const h=String(window.location.hostname||''),s=String(window.location.search||'');
+    if(/[?&](dev|debug|cheats|sandbox)=1\b/i.test(s))return true;
+    if(h==='localhost'||h==='127.0.0.1'||h===''||window.location.protocol==='file:')return true;
+    return false;
+  }
+  return true;
+}
+function markCheatedSession(){
+  if(typeof S!=='undefined'&&S){S.cheated=true;S.cheatCount=(S.cheatCount||0)+1}
+}
 function cheatDebugUi(){
   if(window.ISLA_PILOT_3D?.debugUi)return window.ISLA_PILOT_3D.debugUi;
   try{return JSON.parse(localStorage.getItem('islacero_3d_debug_ui')||'{}')||{}}catch{return{}}
@@ -676,6 +717,7 @@ function cheatToggleDebugUi(key){
   return '';
 }
 function cheatSetHour(hour){
+  markCheatedSession();
   S.t=hour*60;
   save();
   return `Hora de prueba: ${String(hour).padStart(2,'0')}:00.`;
@@ -687,6 +729,7 @@ function cheatSpawnVehicle(type){
     bus:{name:'Autobús',len:7,wd:2.3,color:'#22c55e'}};
   const spec=specs[type];
   if(!spec||typeof TR==='undefined'||typeof pl==='undefined')return 'El mundo aún no está listo.';
+  markCheatedSession();
   const nearby=TR.filter(v=>Math.hypot(v.x-pl.x,v.z-pl.z)<12).length;
   TR.push({ax:'x',dir:1,t:type,c:spec.color,x:pl.x+3.5+nearby*2,
     z:pl.z+1.5,len:spec.len,wd:spec.wd,v:0,sp:0,st:'parked',
@@ -694,6 +737,7 @@ function cheatSpawnVehicle(type){
   return `${spec.name} de prueba apareció cerca de ti.`;
 }
 function phoneCheatMenu(){
+  if(!isDevCheatAllowed())return;
   const o={n:'🔓 Trucos ocultos · CERO-TEL',phone:1,phoneCheatMenu:1,o:()=>[
     ['🕒 Elegir hora',()=>{show({n:'🕒 Hora de prueba',phone:1,phoneCheatMenu:1,o:()=>[
       ...[0,6,9,12,17,20,23].map(hour=>[`${String(hour).padStart(2,'0')}:00`,()=>cheatSetHour(hour)]),
@@ -706,23 +750,25 @@ function phoneCheatMenu(){
     [`🎥 Controles de cámara: ${cheatDebugUi().cameraControls?'ON':'OFF'}`,()=>cheatToggleDebugUi('cameraControls')],
     [`🕹️ Stick derecho: ${cheatDebugUi().lookStick?'ON':'OFF'}`,()=>cheatToggleDebugUi('lookStick')],
     [`🧪 Opciones de personaje: ${cheatDebugUi().protagonistLab?'ON':'OFF'}`,()=>cheatToggleDebugUi('protagonistLab')],
-    ['💵 Recibir PC$10,000',()=>{S.m=(Number(S.m)||0)+100;save();return 'Recibiste PC$10,000 en efectivo.'}],
-    ['❤️ Restaurar salud',()=>{S.hp=100;save();return 'Salud restaurada al 100%.'}],
-    ['✨ Rellenar necesidades',()=>{S.h=100;S.thirst=100;S.e=100;S.y=100;save();return 'Hambre, sed, energía e higiene al máximo.'}],
-    ['🚔 Limpiar búsqueda y multas',()=>{clearPolice();save();return 'Expediente policial limpio.'}],
-    ['📱 Recargar batería y datos',()=>{S.phone.bat=100;S.phone.data=1000;save();return 'CERO-TEL recargado: 100% y 1,000 MB.'}]
+    ['💵 Recibir PC$10,000',()=>{markCheatedSession();S.m=(Number(S.m)||0)+100;save();return 'Recibiste PC$10,000 en efectivo.'}],
+    ['❤️ Restaurar salud',()=>{markCheatedSession();S.hp=100;save();return 'Salud restaurada al 100%.'}],
+    ['✨ Rellenar necesidades',()=>{markCheatedSession();S.h=100;S.thirst=100;S.e=100;S.y=100;save();return 'Hambre, sed, energía e higiene al máximo.'}],
+    ['🚔 Limpiar búsqueda y multas',()=>{markCheatedSession();clearPolice();save();return 'Expediente policial limpio.'}],
+    ['📱 Recargar batería y datos',()=>{markCheatedSession();S.phone.bat=100;S.phone.data=1000;save();return 'CERO-TEL recargado: 100% y 1,000 MB.'}]
   ]};
-  show(o,'Panel secreto activado con seis toques.');
+  show(o,'⚠️ Panel de desarrollador activado (usar trucos marca esta partida como partida de pruebas).');
 }
 function phoneCheatTap(){
+  if(!isDevCheatAllowed())return;
   if(!cur||!cur.phone||cur.phoneCheatMenu)return;
   const hourKey=`${S.d||1}:${Math.floor((S.t||0)/60)}`;
   if(hourKey!==phoneCheatTapHour){phoneCheatTapHour=hourKey;phoneCheatTapCount=0}
   phoneCheatTapCount++;
   if(phoneCheatTapCount>=6){phoneCheatTapCount=0;phoneCheatMenu()}
 }
-function show(o,m,html){const attendant=o.seller?servingSeller(o.seller,o.x,o.z):null;if(!m&&!html&&o.b?.int?.id==='armeria'&&o.k==='counter'&&attendant&&!isEnemy(attendant)&&typeof COMBAT!=='undefined')return COMBAT.openArmoryDlg('',o);
-if(!m&&!html&&!o._storeView&&typeof isStorefrontTarget==='function'&&isStorefrontTarget(o)&&(!o.seller||(attendant&&!isEnemy(attendant))))return openStorefront(o);if(phoneFlowDepth&&o.phone===undefined)o={...o,phone:1};const invPopup=$('invSelectedActions');if(invPopup)invPopup.remove();const sameDeepNpc=!!(o&&dlgObj&&o.deepConversation&&dlgObj.deepConversation&&o.n===dlgObj.n);const isNewObj=o!==dlgObj&&!sameDeepNpc;if(isNewObj){dlgObj=o;dlgCat=null;piePage=0;pieDialogueText=''}else if(sameDeepNpc){dlgObj=o;piePage=0}
+function show(o,m,html){_dlgRenderSeq++;const attendant=o.seller?servingSeller(o.seller,o.x,o.z):null;if(!m&&!html&&o.b?.int?.id==='armeria'&&o.k==='counter'&&attendant&&!isEnemy(attendant)&&typeof COMBAT!=='undefined')return COMBAT.openArmoryDlg('',o);
+if(!m&&!html&&!o._storeView&&typeof isStorefrontTarget==='function'&&isStorefrontTarget(o)&&(!o.seller||(attendant&&!isEnemy(attendant))))return openStorefront(o);if(phoneFlowDepth&&o.phone===undefined)o={...o,phone:1};const invPopup=$('invSelectedActions');if(invPopup)invPopup.remove();const prevDlgTitle=dlgObj&&dlgObj.n?String(dlgObj.n):'';
+const sameDeepNpc=!!(o&&dlgObj&&o.deepConversation&&dlgObj.deepConversation&&o.n===dlgObj.n);const isNewObj=o!==dlgObj&&!sameDeepNpc;if(isNewObj){dlgObj=o;dlgCat=null;piePage=0;pieDialogueText=''}else if(sameDeepNpc){dlgObj=o;piePage=0}
 cur=o;const d=$('dlg'),lk=!!(o.lock&&o.lock());
 const isModal=!!(o.phone||o.invModal||lk||typeof o.lock==='function'||o.modal||(o.n&&/Menú Principal|Crear personaje|Gráficos|Controles|CERO-TEL/i.test(o.n)));
 const isLiveDock=!isModal;
@@ -752,7 +798,7 @@ if(isNpcDlg){
     const quickTalk=unmet
       ?(g.talk.find(x=>/^saludar$/i.test(String(x[0]||'')))||g.talk.find(x=>/^hablar$/i.test(String(x[0]||''))))
       :(canDeep?deepOpt:(g.talk.find(x=>/^hablar$/i.test(String(x[0]||'')))||g.talk.find(x=>/^saludar$/i.test(String(x[0]||'')))));
-    opts=[...g.urgent.slice(0,2)];
+    opts=g.urgent.length<=3?[...g.urgent]:[...g.urgent.slice(0,2),[`⚡ Más urgentes (${g.urgent.length})`,()=>{dlgCat='urgent';piePage=0;o._pieNav=1;show(o,dlgLastMsg);delete o._pieNav;return ''},'pri']];
     if(quickTalk&&!opts.includes(quickTalk))opts.push([quickTalk[0],quickTalk[1],'pri']);
     if(opts.length<2){
       const smartAction=g.story[0]||g.social.find(x=>/^(🕊️|🤝 Hacerse Pana|❤️ Proponer)/i.test(String(x[0]||'')));
@@ -790,14 +836,30 @@ if(document.body&&document.body.classList){document.body.classList.toggle('dlg-o
 $('dx').hidden=lk||!!o.phone;$('tabs').hidden=true;$('mm').hidden=!(o.phone&&o.mapView);
 const phoneNav=$('phone-nav');if(phoneNav)phoneNav.hidden=!o.phone;
 $('phone-home').classList.toggle('on',!!o.phoneLauncher);$('phone-recents').classList.toggle('on',!!o.phoneRecent);
-const catMeta=dlgCat&&(NPC_CATS.find(c=>c[0]===dlgCat)||SHOP_CATS.find(c=>c[0]===dlgCat));
+const catMeta=dlgCat===['urgent'][0]?['urgent','⚡ Urgentes y Misiones']:(dlgCat&&(NPC_CATS.find(c=>c[0]===dlgCat)||SHOP_CATS.find(c=>c[0]===dlgCat)));
 $('dt').textContent=formatPCMoneyText(catMeta?`${o.n} · ${catMeta[1]}`:o.n);
 if(o.phone)updatePhoneStatusBar();
+const nextViewTitle=o&&o.n?String(o.n):'';
+const preserveScroll=!!(prevDlgTitle&&nextViewTitle&&prevDlgTitle===nextViewTitle);
+const prevDbScroll=preserveScroll&&$('dbody')?$('dbody').scrollTop:0;
+const prevDoScroll=preserveScroll&&$('do')?$('do').scrollTop:0;
+const prevListEl=preserveScroll&&typeof document!=='undefined'?document.querySelector('#dv .store-list'):null;
+const prevListScroll=prevListEl?prevListEl.scrollTop:0;
 const dm=$('dm');dm.textContent=msgTxt;
 if(dm.classList){dm.classList.toggle('pop',false);if(m){void dm.offsetWidth;dm.classList.toggle('pop',true)}}
-const db=$('dbody');if(db)db.scrollTop=0;
+const db=$('dbody');if(db&&!preserveScroll)db.scrollTop=0;
 const dv=$('dv');if(html&&!noSeller&&!enemySeller){dv.innerHTML=formatPCMoneyText(html);dv.hidden=false;dm.hidden=true}else{dv.innerHTML='';dv.hidden=true;dm.hidden=false}
-const b=$('do');b.innerHTML='';b.scrollTop=0;
+const b=$('do');b.innerHTML='';if(!preserveScroll)b.scrollTop=0;
+if(preserveScroll){
+  const restore=()=>{
+    if(db&&prevDbScroll>0)db.scrollTop=prevDbScroll;
+    if(b&&prevDoScroll>0)b.scrollTop=prevDoScroll;
+    const nl=typeof document!=='undefined'?document.querySelector('#dv .store-list'):null;
+    if(nl&&prevListScroll>0)nl.scrollTop=prevListScroll;
+  };
+  restore();
+  if(typeof requestAnimationFrame==='function')requestAnimationFrame(restore);
+}
 if(typeof positionStoreItemCard==='function')requestAnimationFrame(positionStoreItemCard);
 if(!lk&&!o.phone&&!o.hideCloseOption)opts.push(['Cerrar',null]);opts.forEach(([l,f,cls])=>{const x=document.createElement('button');
 if(o.phone){
@@ -812,16 +874,21 @@ if(o.phone){
 }else x.textContent=formatPCMoneyText(l);
 if(cls)x.className=cls;else if(!f)x.className='cls';else if(/amenazar|pelear|negarte|borrar|cancelar|fuga|asaltar|hurtar|bolsillear|estafa|hackear/i.test(l))x.className='dng';else if(/subir|trabajar|entregar|pagar|abonar|reiniciar|alquilar|dormir|duchar|llenar/i.test(l))x.className='pri';
 if(o.phone){x.classList.add('phone-action');if(String(l).startsWith('←'))x.classList.add('phone-back')}
+const _btnSeq=_dlgRenderSeq;
 x.onclick=()=>{
+  if(_dlgActionBusy||_btnSeq!==_dlgRenderSeq)return;
   if(typeof AUDIO!=='undefined')AUDIO.play('ui_click');
   if(!f){closeDlg();return}
   const isNav=cls==='cat'||/^←/.test(l),before=cur;
   const previous=before?.phone&&!isNav?capturePhoneView():null;
   let r;
-  if(before?.phone){
-    phoneFlowDepth++;
-    try{r=f()}finally{phoneFlowDepth--}
-  }else r=f();
+  _dlgActionBusy=true;
+  try{
+    if(before?.phone){
+      phoneFlowDepth++;
+      try{r=f()}finally{phoneFlowDepth--}
+    }else r=f();
+  }finally{_dlgActionBusy=false}
   if(cur!==before){
     const last=phoneHistory.at(-1)?.o;
     if(isNav&&cur?.phone&&last?.n===cur.n)phoneHistory.pop();
@@ -1446,8 +1513,8 @@ let phoneMapCategory='cerca';
 function phoneMapPlace(id){const info=PHONE_MAP_PLACES.find(p=>p.id===id)||{id,icon:'📍',cat:'otros',desc:'Lugar de Isla Cero'},b=typeof B!=='undefined'&&B.find(x=>x.int&&x.int.id===id);return b?{...info,n:b.n,x:b.x,z:b.z,d:Math.round(Math.hypot(pl.x-b.x,pl.z-b.z))}:null}
 function phoneMapAllPlaces(){const ids=new Set(PHONE_MAP_PLACES.map(p=>p.id));if(typeof B!=='undefined')B.forEach(b=>{if(b.int&&b.int.id&&b.n&&!/(_back|_p2|trastienda|boveda|bóveda)/i.test(b.int.id))ids.add(b.int.id)});return [...ids].map(phoneMapPlace).filter(Boolean).sort((a,b)=>a.d-b.d)}
 function phoneMapOpen(category){phoneMapCategory=category;menu('map')}
-function phoneMapSelect(id){const place=phoneMapPlace(id);if(!place)return toast('Destino no disponible.');S.phone.route=id;save();menu('map');toast(`📍 ${place.n} · ${place.d} m · Ruta marcada`)}
-function phoneMapClear(){delete S.phone.route;save();menu('map');toast('Ruta eliminada.')}
+function phoneMapSelect(id){const place=phoneMapPlace(id);if(!place)return toast('Destino no disponible.');if(typeof NAV_HUD!=='undefined'&&typeof NAV_HUD.setPersonalRoute==='function')NAV_HUD.setPersonalRoute(place);else{S.phone.route=id;S.phone.routeSource='personal';save()}menu('map');toast(`📍 ${place.n} · ${place.d} m · Ruta personal marcada`)}
+function phoneMapClear(){if(typeof NAV_HUD!=='undefined'&&typeof NAV_HUD.clearGpsRoute==='function')NAV_HUD.clearGpsRoute({silent:true});else{delete S.phone.route;delete S.phone.personalRoute;delete S.phone.routeSource}save();menu('map');toast('Ruta personal eliminada.')}
 function phoneMapZoom(delta){if(typeof WORLD_EXP==='undefined')return;WORLD_EXP.setMapZoom(delta);menu('map')}
 function phoneTuneRadio(index){if(typeof AUDIO==='undefined'||typeof RADIO_STATIONS==='undefined')return;toast(AUDIO.tuneRadio(index));menu('radio')}
 function drawPhoneMapRoute(){
@@ -1516,27 +1583,235 @@ let _pendingWorldCleanupIds=[];
 let _creatorPreviewFrame=null;
 let _creatorPreviewLook=null;
 let _creatorPreviewError=false;
-function resetForNewGame(){
-  const savedIds=Object.keys((S.spatial&&S.spatial.customBuildings)||{});
-  const generatedIds=(S.worldGen&&S.worldGen.buildingIds)||[];
-  _pendingWorldCleanupIds=Array.from(new Set([...savedIds,...generatedIds]));
-  S=JSON.parse(JSON.stringify(D0));
-  _crBg=0;
-  _crMode='custom';
-  _crSeed=null;
-  _crPrefs={housing:'auto',job:'auto',debt:'auto',district:'auto'};
+let _suspendedSaveSnapshot=null;
+let _pendingNewGameCreator=false;
+
+const GAME_SESSION=(()=>{
+  let _seq=0;
+  let _currentId='';
+  let _currentSeed=null;
+  const _timers=new Set();
+  let _baseNpcSnapshot=null;
+
+  function snapshotBaseNpcs(){
+    if(_baseNpcSnapshot||typeof NP==='undefined'||!Array.isArray(NP))return;
+    _baseNpcSnapshot=NP.map(n=>n?({
+      n:n.n,x:n.x,z:n.z,hx:n.hx,hz:n.hz,fx:n.fx,fz:n.fz,
+      c:n.c,d:n.d,inB:n.inB,floorId:n.floorId,
+      sp:n.sp,mv:0,pose:null,aa:'',at:0
+    }):null);
+  }
+
+  function restoreBaseNpcs(){
+    if(!_baseNpcSnapshot||typeof NP==='undefined'||!Array.isArray(NP))return;
+    // Eliminar NPCs temporales agregados por encuentros/misiones si exceden el catálogo base
+    if(NP.length>_baseNpcSnapshot.length){
+      NP.splice(_baseNpcSnapshot.length);
+    }
+    for(let i=0;i<_baseNpcSnapshot.length&&i<NP.length;i++){
+      const snap=_baseNpcSnapshot[i],npc=NP[i];
+      if(!snap||!npc)continue;
+      npc.x=Number.isFinite(snap.hx)?snap.hx:snap.x;
+      npc.z=Number.isFinite(snap.hz)?snap.hz:snap.z;
+      if(snap.hx!==undefined)npc.hx=snap.hx;
+      if(snap.hz!==undefined)npc.hz=snap.hz;
+      if(snap.fx!==undefined)npc.fx=snap.fx;
+      if(snap.fz!==undefined)npc.fz=snap.fz;
+      npc.mv=0;npc.pose=null;npc.aa='';npc.at=0;
+      delete npc._hostile;delete npc._fleeing;delete npc._stunned;delete npc._ko;
+      delete npc._questTemp;delete npc._crucesTemp;
+    }
+  }
+  snapshotBaseNpcs();
+
+  function nextSessionId(seed){
+    _seq++;
+    const rand=Math.random().toString(36).slice(2,7);
+    const seedTag=seed!=null?String(seed).replace(/[^a-zA-Z0-9_-]/g,'').slice(0,12):'rnd';
+    _currentId=`sess_${Date.now().toString(36)}_${_seq}_${seedTag}_${rand}`;
+    _currentSeed=seed!=null?seed:null;
+    return _currentId;
+  }
+
+  function schedule(fn,ms){
+    const sid=_currentId;
+    const handle=setTimeout(()=>{
+      _timers.delete(handle);
+      if(sid!==_currentId)return;
+      if(typeof fn==='function')fn();
+    },Math.max(0,Number(ms)||0));
+    _timers.add(handle);
+    return handle;
+  }
+
+  function cancelAllTimers(){
+    for(const h of _timers){
+      try{clearTimeout(h)}catch(_){}
+    }
+    _timers.clear();
+  }
+
+  function cleanupWorldEntities(ids){
+    const list=Array.from(new Set([...(Array.isArray(ids)?ids:[]),..._pendingWorldCleanupIds]));
+    let removed=0;
+    if(typeof WSD!=='undefined'&&typeof WSD.resetSession==='function'){
+      const res=WSD.resetSession(list);
+      if(res&&res.removed)removed+=res.removed;
+    }else{
+      if(typeof B!=='undefined'&&Array.isArray(B)&&list.length){
+        const idSet=new Set(list);
+        for(let i=B.length-1;i>=0;i--){
+          const b=B[i];
+          if(b&&(idSet.has(b.wsdId)||(b.int&&idSet.has(b.int.id)&&b.wsdId))){
+            B.splice(i,1);removed++;
+          }
+        }
+      }
+      if(typeof UBOX!=='undefined'&&Array.isArray(UBOX)&&list.length){
+        const idSet=new Set(list);
+        for(let i=UBOX.length-1;i>=0;i--){
+          if(UBOX[i]&&idSet.has(UBOX[i].spatialEntityId))UBOX.splice(i,1);
+        }
+      }
+    }
+    _pendingWorldCleanupIds=[];
+    return {ok:true,removed,clearedIds:list};
+  }
+
+  function resetRuntimeState(){
+    // 1. Cancelar temporizadores y operaciones asíncronas de la partida anterior
+    cancelAllTimers();
+
+    // 2. Vehículos y estado de conducción
+    if(typeof riding!=='undefined')riding=null;
+    if(typeof vel!=='undefined')vel=0;
+    if(typeof ang!=='undefined')ang=0;
+    if(typeof VH!=='undefined'&&Array.isArray(VH)){
+      VH.length=0;
+      if(typeof mkV==='function')mkV('bici','#e63946',-4,7);
+    }
+
+    // 3. Combate, persecuciones y peleas callejeras
+    if(typeof STREET_FIGHT_ENGINE!=='undefined'){
+      try{
+        if(typeof STREET_FIGHT_ENGINE.isActive==='function'&&STREET_FIGHT_ENGINE.isActive()&&typeof STREET_FIGHT_ENGINE.endFight==='function'){
+          STREET_FIGHT_ENGINE.endFight('session_reset','');
+        }
+      }catch(_){}
+    }
+    if(typeof CQC!=='undefined')CQC=null;
+    if(typeof COMBAT!=='undefined'&&COMBAT.live){
+      Object.assign(COMBAT.live,{
+        active:false,target:null,aiming:false,aimDx:1,aimDz:0,aimSpread:0.18,
+        recoilHeat:0,combo:0,comboUntil:0,plCd:0,blkUntil:0,dgUntil:0,
+        stunUntil:0,counterUntil:0,muzzleT:0,lastShotT:0,lastActionMsg:'',
+        lastActionT:0,tracers:[],npcAI:{},reactions:{}
+      });
+    }
+
+    // 4. Interiores, diálogos, posición y animación del jugador
+    if(typeof inBld!=='undefined')inBld=null;
+    if(typeof upFloor!=='undefined')upFloor=null;
+    if(typeof cur!=='undefined')cur=null;
+    if(typeof phoneHistory!=='undefined'&&Array.isArray(phoneHistory))phoneHistory.length=0;
+    if(typeof phoneInternetCache!=='undefined'&&phoneInternetCache.clear)phoneInternetCache.clear();
+    if(typeof pl!=='undefined'&&pl){
+      pl.x=0;pl.z=6;pl.vx=0;pl.vz=0;pl.mv=0;pl.pose=null;pl.aa='';pl.at=0;pl.bk=false;
+    }
+
+    // 5. Objetos en el suelo / mundo y escenas callejeras
+    if(typeof WORLD_ITEMS!=='undefined'&&typeof WORLD_ITEMS.clearAll==='function'){
+      try{WORLD_ITEMS.clearAll()}catch(_){}
+    }
+    if(typeof DOMINICAN_LIFE!=='undefined'&&typeof DOMINICAN_LIFE.resetSession==='function'){
+      try{DOMINICAN_LIFE.resetSession()}catch(_){}
+    }
+
+    // 6. Restaurar NPCs base a sus coordenadas y estados originales
+    restoreBaseNpcs();
+
+    // 7. Limpiar cachés de navegación GPS y objetivos
+    if(typeof NAV_HUD!=='undefined'&&typeof NAV_HUD.resetSession==='function'){
+      try{NAV_HUD.resetSession()}catch(_){}
+    }
+    if(typeof OBJECTIVE_DIRECTOR!=='undefined'&&typeof OBJECTIVE_DIRECTOR.resetSession==='function'){
+      try{OBJECTIVE_DIRECTOR.resetSession()}catch(_){}
+    }
+
+    // 8. Notificar al motor Three.js para reconstruir instancias y limpiar balizas
+    if(typeof window!=='undefined'&&window.ISLA_PILOT_3D&&typeof window.ISLA_PILOT_3D.resetSession==='function'){
+      try{window.ISLA_PILOT_3D.resetSession(_currentId)}catch(_){}
+    }
+  }
+
+  function beginNewGame(opts){
+    const o=opts||{};
+    snapshotBaseNpcs();
+    const prevS=typeof S!=='undefined'&&S?S:null;
+    const savedIds=Object.keys((prevS&&prevS.spatial&&prevS.spatial.customBuildings)||{});
+    const generatedIds=(prevS&&prevS.worldGen&&prevS.worldGen.buildingIds)||[];
+    _pendingWorldCleanupIds=Array.from(new Set([..._pendingWorldCleanupIds,...savedIds,...generatedIds]));
+
+    // Conservar únicamente preferencias globales (audio, modo de manejo; gráficos/tema viven en localStorage)
+    const preservedAudio=prevS&&prevS.audioCfg?JSON.parse(JSON.stringify(prevS.audioCfg)):null;
+    const preservedDrive=prevS&&prevS.driveMode?prevS.driveMode:null;
+
+    // Limpiar mundo anterior antes de reiniciar S
+    cleanupWorldEntities(_pendingWorldCleanupIds);
+
+    // Nuevo estado limpio con ID de sesión y semilla únicos
+    const sid=nextSessionId(o.seed);
+    S=JSON.parse(JSON.stringify(D0));
+    S.sessionId=sid;
+    S.sessionSeed=o.seed!=null?o.seed:null;
+    if(preservedAudio)S.audioCfg=preservedAudio;
+    if(preservedDrive)S.driveMode=preservedDrive;
+
+    resetRuntimeState();
+
+    _crBg=0;
+    _crMode=o.mode||'custom';
+    _crSeed=o.seed!=null?o.seed:null;
+    _crPrefs={housing:'auto',job:'auto',debt:'auto',district:'auto'};
+    _suspendedSaveSnapshot=null;
+    _pendingNewGameCreator=false;
+    return {sessionId:sid,seed:S.sessionSeed};
+  }
+
+  return {
+    get currentId(){return _currentId},
+    get currentSeed(){return _currentSeed},
+    get pendingTimers(){return _timers.size},
+    snapshotBaseNpcs,
+    restoreBaseNpcs,
+    nextSessionId,
+    schedule,
+    cancelAllTimers,
+    cleanupWorldEntities,
+    resetRuntimeState,
+    beginNewGame
+  };
+})();
+if(typeof window!=='undefined')window.GAME_SESSION=GAME_SESSION;
+
+function resetForNewGame(opts){
+  return GAME_SESSION.beginNewGame(opts);
 }
 function startGeneratedWorld(){
-  _pendingWorldCleanupIds=[];
+  GAME_SESSION.cleanupWorldEntities(_pendingWorldCleanupIds);
   if(typeof WORLD_EXP!=='undefined'&&WORLD_EXP.registerAllIntoWSD)WORLD_EXP.registerAllIntoWSD();
   if(typeof WSD!=='undefined'&&WSD.ensure)WSD.ensure();
   if(typeof EXP_LIFE!=='undefined'&&EXP_LIFE.syncAllDistricts)EXP_LIFE.syncAllDistricts();
   if(typeof BIZ_ECO!=='undefined'){BIZ_ECO.ensure();BIZ_ECO.syncBusinessFixtures()}
   if(typeof NPC_SETTLEMENTS!=='undefined'&&NPC_SETTLEMENTS.sync)NPC_SETTLEMENTS.sync();
   if(typeof WORLD_NEXUS!=='undefined'&&WORLD_NEXUS.recomputeField)WORLD_NEXUS.recomputeField();
+  if(typeof WSD!=='undefined'&&typeof WSD.clearNavigationCaches==='function')WSD.clearNavigationCaches();
   if(typeof rebakeGround==='function')rebakeGround();
+  if(typeof window!=='undefined'&&window.ISLA_PILOT_3D&&typeof window.ISLA_PILOT_3D.rebuildWorld==='function'){
+    try{window.ISLA_PILOT_3D.rebuildWorld()}catch(_){}
+  }
   const distCount=typeof WSD!=='undefined'&&WSD.DISTRICTS?Object.keys(WSD.DISTRICTS).length:10;
-  return{ok:true,message:`Los ${distCount} distritos artesanales de Isla Cero están activos y conectados.`};
+  return{ok:true,sessionId:S.sessionId||GAME_SESSION.currentId,message:`Los ${distCount} distritos artesanales de Isla Cero están activos y conectados.`};
 }
 function applyCreatorOrigin(bg,opts){
   if(typeof INITIAL_LIFE_DIRECTOR!=='undefined'&&typeof INITIAL_LIFE_DIRECTOR.startNewLife==='function'){
@@ -1712,9 +1987,26 @@ function charCreatorDlg(view){
   const html=`<div class="creator-layout">${preview}${details}</div>`;
   const cyclePreviewView=(pg)=>{_creatorPreviewView=_creatorPreviewView==='f'?'s':_creatorPreviewView==='s'?'b':'f';charCreatorDlg(pg);return ''};
   const start=()=>{
+    const chosenName=S.playerName;
+    const chosenLook=S.look?JSON.parse(JSON.stringify(S.look)):null;
+    const chosenOutfit=S.outfit||0;
+    const chosenMode=_crMode;
+    const chosenSeed=_crSeed;
+    const chosenBg=_crBg;
+    const chosenPrefs=Object.assign({},_crPrefs);
+    if(_pendingNewGameCreator){
+      // Restaurar el estado anterior solo para recolectar sus IDs de limpieza antes de reiniciar
+      if(_suspendedSaveSnapshot){S=_suspendedSaveSnapshot;_suspendedSaveSnapshot=null;}
+      resetForNewGame({mode:chosenMode,seed:chosenSeed});
+      _crBg=chosenBg;_crMode=chosenMode;_crSeed=chosenSeed;_crPrefs=chosenPrefs;
+      S.playerName=chosenName;
+      if(chosenLook)S.look=chosenLook;
+      S.outfit=chosenOutfit;
+    }
     const generated=startGeneratedWorld();
     if(!generated)return '';
     const life=applyCreatorOrigin(bg,{mode:_crMode,seed:_crSeed});
+    if(life&&life.state&&life.state.seed!=null)S.sessionSeed=life.state.seed;
     if(!S.ownedOutfits.includes(S.outfit||0))S.ownedOutfits.push(S.outfit||0);
     if(typeof syncHairGroomFromLook==='function')syncHairGroomFromLook(S.look);
     S.intro=1;
@@ -1726,7 +2018,7 @@ function charCreatorDlg(view){
     const role=life&&life.state?` · ${life.state.variantLabel}`:'';
     toast(`🌴 ¡${welcome} a ${place}, ${S.playerName}${role}!`);
     if(life&&life.state&&life.state.openingEvent&&typeof INITIAL_LIFE_DIRECTOR!=='undefined'){
-      setTimeout(()=>{if(!cur)INITIAL_LIFE_DIRECTOR.openOpeningEventDlg()},350);
+      GAME_SESSION.schedule(()=>{if(!cur)INITIAL_LIFE_DIRECTOR.openOpeningEventDlg()},350);
     }
     return '';
   };
@@ -1777,7 +2069,15 @@ function charCreatorDlg(view){
         [`🧭 Destinos de Cero (${modeInfo.name}${_crMode!=='random'?` · ${bg.name}`:''})`,()=>{charCreatorDlg('origin');return ''}],
         [`🔄 Girar vista (${pvLabel})`,()=>cyclePreviewView('home')],
         ['🌴 Comenzar nueva vida',start],
-        ['← Volver al Menú Principal',()=>{startScreen();return ''}]
+        ['← Volver al Menú Principal',()=>{
+          if(_pendingNewGameCreator&&_suspendedSaveSnapshot){
+            S=_suspendedSaveSnapshot;
+            _suspendedSaveSnapshot=null;
+          }
+          _pendingNewGameCreator=false;
+          startScreen();
+          return '';
+        }]
       ];
   if(page==='origin')options.push(['← Volver al creador',()=>{charCreatorDlg();return ''}]);
   show({n:'🧑‍🎨 Crear Personaje · ISLA CERO',modal:1,lock:()=>true,o:()=>options},body,html);requestAnimationFrame(()=>drawCreatorAvatar(lk))}
@@ -1815,7 +2115,18 @@ function startScreen(){
     ...(hasSave?[['▶️ Continuar partida',()=>{closeDlg();return ''}]]:[]),
     ...(hasSave&&typeof MP_LOCAL!=='undefined'?[['👥 Multijugador Wi-Fi / P2P',()=>{MP_LOCAL.openApp();return ''}]]:[]),
     ['🎲 Nueva partida · Destino aleatorio',()=>{startQuickGame({mode:'random'});return ''}],
-    ['🧭 Nueva partida · Origen personalizado',()=>{resetForNewGame();_crMode='custom';charCreatorDlg();return ''}],
+    ['🧭 Nueva partida · Origen personalizado',()=>{
+      // No borrar la partida guardada hasta que el jugador confirme «Comenzar nueva vida»
+      if(S&&S.intro)_suspendedSaveSnapshot=JSON.parse(JSON.stringify(S));
+      _pendingNewGameCreator=true;
+      const draft=JSON.parse(JSON.stringify(D0));
+      if(S&&S.audioCfg)draft.audioCfg=JSON.parse(JSON.stringify(S.audioCfg));
+      if(S&&S.driveMode)draft.driveMode=S.driveMode;
+      S=draft;
+      _crBg=0;_crMode='custom';_crSeed=null;_crPrefs={housing:'auto',job:'auto',debt:'auto',district:'auto'};
+      charCreatorDlg();
+      return '';
+    }],
     ['🌱 Nueva partida · Desde cero',()=>{startQuickGame({mode:'from_zero'});return ''}],
     ['⚙️ Ajustes',()=>{startSettings();return ''}],
   ]},body,html)}
@@ -1958,11 +2269,17 @@ if(phTab==='hoy'){
   drawMap();drawPhoneMapRoute();if(typeof HUELLA!=='undefined')HUELLA.learn('rutas_isla','Mapa CERO-TEL');
   const all=phoneMapAllPlaces();
   const visible=(phoneMapCategory==='cerca'?all.slice(0,6):phoneMapCategory==='todos'?all:all.filter(p=>p.cat===phoneMapCategory));
-  const route=phoneMapPlace(S.phone.route);
+  const personalId=(S.phone&&S.phone.personalRoute&&(S.phone.personalRoute.placeId||S.phone.personalRoute.id))||(S.phone&&S.phone.routeSource!=='mission'?S.phone.route:null);
+  const route=personalId?phoneMapPlace(personalId):null;
+  const activeObj=typeof NAV_HUD!=='undefined'&&typeof NAV_HUD.getPrimaryObjective==='function'?NAV_HUD.getPrimaryObjective():null;
+  const routeInfo=(route&&typeof NAV_HUD!=='undefined'&&typeof NAV_HUD.computeRoute==='function'&&typeof pl!=='undefined'&&pl)
+    ?NAV_HUD.computeRoute({x:pl.x,z:pl.z},{x:route.x,z:route.z}):null;
+  const routeDistLabel=route?(routeInfo&&routeInfo.ok?`${routeInfo.distance} m por red vial`:`${route.d} m`):'';
   const categories=[['cerca','Cerca'],['tramites','Trámites'],['salud','Salud'],['compras','Compras'],['dinero','Dinero'],['trabajo','Trabajo'],['transporte','Transporte'],['todos','Todos']];
-  body=`Mapa de Isla Cero · Estás en ${dn.n}. ${route?`Destino: ${route.n}, a ${route.d} m.`:'Elige un destino para marcarlo.'}`;
+  body=`Mapa de Isla Cero · Estás en ${dn.n}. ${route?`Destino personal: ${route.n} (${routeDistLabel}).`:activeObj?`Objetivo activo: ${activeObj.title}.`:'Elige un destino para marcarlo.'}`;
   html=`<div class="map-location"><span>📍 Tu ubicación</span><strong>${esc(dn.n)}</strong><small>${esc(dn.sub)} · Punto azul en el mapa</small></div>`
-    +(route?`<div class="map-route"><div><small>DESTINO MARCADO</small><strong>${esc(route.n)}</strong><span>${route.d} m en línea recta</span></div><button type="button" onclick="phoneMapClear()" aria-label="Quitar destino">✕</button></div>`:'')
+    +(route?`<div class="map-route"><div><small>🔵 RUTA GPS PERSONAL</small><strong>${esc(route.n)}</strong><span>${esc(routeDistLabel)}</span></div><button type="button" onclick="phoneMapClear()" aria-label="Quitar destino personal">✕</button></div>`:'')
+    +(activeObj?`<div class="map-route" style="border-left:4px solid ${esc(activeObj.color||'#facc15')}"><div><small>${esc(activeObj.icon||'🎯')} OBJETIVO ACTIVO</small><strong>${esc(activeObj.title)}</strong><span>${esc(activeObj.nextAction||activeObj.description||'')}</span></div></div>`:'')
     +`<div class="map-zoom"><button type="button" onclick="phoneMapZoom(-1)" aria-label="Alejar mapa">−</button><span>${typeof WORLD_EXP!=='undefined'?esc(WORLD_EXP.ZOOM_LEVELS[clamp(S.worldExp.mapZoom||0,0,WORLD_EXP.ZOOM_LEVELS.length-1)].label):'Mapa'}</span><button type="button" onclick="phoneMapZoom(1)" aria-label="Acercar mapa">+</button></div>`
     +`<div class="map-categories">${categories.map(([id,label])=>`<button type="button" class="${id===phoneMapCategory?'on':''}" onclick="phoneMapOpen('${id}')">${label}</button>`).join('')}</div>`
     +`<div class="id-section-title">${phoneMapCategory==='cerca'?'Cerca de ti':categories.find(c=>c[0]===phoneMapCategory)?.[1]||'Lugares'} <span>${visible.length} lugares</span></div>`
@@ -2226,13 +2543,13 @@ $('bA').addEventListener('click',act);$('bM').addEventListener('click',()=>{if(!
 (() => {
   const bindPunch=(id,hand)=>{
     const el=$(id);if(!el)return;
-    let downAt=0;
-    const start=ev=>{ev.preventDefault();downAt=performance.now()};
+    let downAt=null, pointer=null;
+    const start=ev=>{if(pointer!==null)return;ev.preventDefault();pointer=ev.pointerId;downAt=performance.now();el.setPointerCapture?.(pointer)};
     const end=ev=>{
-      if(!downAt)return;
+      if(downAt===null||ev.pointerId!==pointer)return;
       ev.preventDefault();
       const chargeSec=(performance.now()-downAt)/1000;
-      downAt=0;
+      downAt=null;pointer=null;
       if(typeof COMBAT!=='undefined'){
         const r=COMBAT.attack(hand==='left'?'light':'heavy',{chargeSec});
         if(r&&r.msg)toast(r.msg);
@@ -2240,17 +2557,19 @@ $('bA').addEventListener('click',act);$('bM').addEventListener('click',()=>{if(!
     };
     el.addEventListener('pointerdown',start);
     el.addEventListener('pointerup',end);
-    el.addEventListener('pointercancel',()=>{downAt=0});
+    const cancel=ev=>{if(ev.pointerId===pointer){downAt=null;pointer=null}};
+    el.addEventListener('pointercancel',cancel);
+    el.addEventListener('lostpointercapture',cancel);
   };
   bindPunch('cqcJ','left');
   bindPunch('cqcH','right');
   const guardEl=$('cqcB');
   if(guardEl){
-    guardEl.addEventListener('pointerdown',ev=>{ev.preventDefault();if(typeof COMBAT!=='undefined')COMBAT.block(true)});
+    guardEl.addEventListener('pointerdown',ev=>{ev.preventDefault();guardEl.setPointerCapture?.(ev.pointerId);if(typeof COMBAT!=='undefined')COMBAT.block(true)});
     const releaseGuard=()=>{if(typeof COMBAT!=='undefined')COMBAT.block(false)};
     guardEl.addEventListener('pointerup',releaseGuard);
     guardEl.addEventListener('pointercancel',releaseGuard);
-    guardEl.addEventListener('pointerleave',releaseGuard);
+    guardEl.addEventListener('lostpointercapture',releaseGuard);
   }
   const dodgeEl=$('cqcD');
   if(dodgeEl)dodgeEl.addEventListener('click',()=>{if(typeof COMBAT!=='undefined'){const r=COMBAT.dodge();if(r&&r.msg)toast(r.msg)}});

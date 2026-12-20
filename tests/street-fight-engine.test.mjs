@@ -254,3 +254,46 @@ test('7. Animaciones 2D/3D y cableado en index.html', () => {
   assert.ok(indexHtml.includes('25a-street-fight-engine.js'));
   assert.ok(indexHtml.includes('25b-street-fight-lab.js'));
 });
+
+test('8. La finta termina y la guardia NPC caduca sin renovarse', () => {
+  const { sf } = loadEngine();
+  sf.startFight({ n:'Rival', x:2, z:0 }, { headless:true });
+  const { player, enemy }=sf.session;
+  sf.playerStrike('feint');
+  for(let i=0;i<40;i++) sf._tickFighter(player,enemy,1/60);
+  assert.equal(player.state,sf.STATES.NEUTRAL);
+  sf.transitionState(enemy,sf.STATES.GUARD_HIGH,.65);
+  const age=enemy.guardStartTime;
+  assert.equal(sf.transitionState(enemy,sf.STATES.GUARD_HIGH,.65),false);
+  assert.equal(enemy.guardStartTime,age);
+  for(let i=0;i<45;i++) sf._tickFighter(enemy,player,1/60);
+  assert.equal(enemy.state,sf.STATES.NEUTRAL);
+});
+
+test('9. Un golpe en recuperación queda en cola y el HUD usa el canvas real', () => {
+  const {sf,sandbox}=loadEngine();
+  sf.startFight({n:'Rival',x:2,z:0},{headless:true});
+  const {player,enemy}=sf.session;
+  enemy.profile={...enemy.profile,defense:0,aggression:0,dodgeSkill:0};
+  player.state=sf.STATES.RECOVERY;player.stateDuration=.3;player.stateTime=.19;
+  assert.equal(sf.playerStrike('right_cross').queued,true);
+  for(let i=0;i<25;i++)sf.tick(1/60);
+  assert.ok(enemy.hp<enemy.maxHp);
+  assert.match(sf.getHudSnapshot().lastImpact.text,/Impacto/);
+  sandbox.SW=320;
+  const rects=[], labels=[];
+  const ctx={canvas:{width:1200,height:800},save(){},restore(){},fillRect(...a){rects.push(a)},fillText(...a){labels.push(a)},measureText(s){return {width:s.length*6}}};
+  sf.drawCombatHud(ctx);
+  assert.ok(rects.some(a=>a[0]>600),'Panel rival usa el ancho real');
+  assert.ok(labels.some(a=>String(a[0]).includes('HP')));
+});
+
+test('10. El paso ofensivo conecta desde el borde sin teletransportar al rival', () => {
+  const {sf}=loadEngine();
+  sf.startFight({n:'Rival',x:2.9,z:0},{headless:true});
+  const {enemy}=sf.session;
+  enemy.profile={...enemy.profile,defense:0,aggression:0,dodgeSkill:0};
+  sf.playerStrike('left_jab');
+  for(let i=0;i<20;i++)sf.tick(1/60);
+  assert.ok(enemy.hp<enemy.maxHp);
+});

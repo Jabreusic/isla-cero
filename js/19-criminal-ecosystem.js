@@ -91,7 +91,8 @@ const CRIM={
     if(area==='caja_fuerte'&&typeof S!=='undefined'&&!S.inv?.some(id=>['ganzua','destornillador'].includes(id)))return{ok:false,msg:'La caja fuerte requiere ganzúa o destornillador.'};
     if(S.e<(mode==='asalto'?18:10))return{ok:false,msg:'Estás demasiado cansado.'};
     const key=`business_theft_${biz.id}_${area}`;
-    if(S.st?.[key]===S.d)return{ok:false,msg:'Ya vaciaste este lugar hoy.'};
+    const legacyKey=area==='mostrador'&&biz.bId?`rob_${biz.bId}`:'';
+    if(S.st?.[key]===S.d||(legacyKey&&S.st?.[legacyKey]===S.d))return{ok:false,msg:'Ya vaciaste este lugar hoy.'};
     const nearby=inStorage&&typeof upFloor!=='undefined'&&typeof pl!=='undefined'
       ?(upFloor.npcs||[]).filter(n=>!n.dead&&Math.hypot(n.x-pl.x,n.z-pl.z)<5).map(n=>n.n)
       :typeof NP!=='undefined'&&typeof AM!=='undefined'&&typeof pl!=='undefined'
@@ -110,7 +111,7 @@ const CRIM={
     else{cash=Math.min(biz.cash||0,Math.max(20,Math.round((biz.cash||0)*.4)));biz.cash-=cash}
     if(!cash&&!units)return{ok:false,msg:'No queda botín en este lugar.'};
     const value=cash+units*(BIZ_CATALOG[biz.type]?.basePrice||12);
-    S.st=S.st||{};S.st[key]=S.d;S.e=Math.max(0,S.e-(mode==='asalto'?18:10));
+    S.st=S.st||{};S.st[key]=S.d;if(legacyKey)S.st[legacyKey]=S.d;S.e=Math.max(0,S.e-(mode==='asalto'?18:10));
     if(cash){S.m+=cash;if(typeof markIllicitCash==='function')markIllicitCash(cash,`Robo en ${biz.name}`)}
     if(units)this.registerStolenItem(`Mercancía de ${biz.name} (${units} uds)`,biz.id,biz.owner,value,false);
     const evidence=[];

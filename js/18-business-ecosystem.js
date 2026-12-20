@@ -2276,11 +2276,18 @@ const BIZ_ECO={
       const eduM=typeof EDU!=='undefined'&&EDU.salaryMult?EDU.salaryMult(trade):1;
       const baseWage=cat.baseWage||18;
       const pay=Math.max(14,Math.round(baseWage*eduM));
+      if((biz.cash||0)<pay){
+        return `${npc.n}: «Ahora mismo la caja de ${biz.name} no tiene fondos suficientes ($${Math.round(biz.cash||0)}/$${pay}) para pagarte el turno. Vuelve cuando entren ventas.»`;
+      }
       const stayPos={x:Number.isFinite(npc.hx)?npc.hx:(typeof pl!=='undefined'?pl.x:0),z:Number.isFinite(npc.hz)?npc.hz:(typeof pl!=='undefined'?pl.z:0)};
       const finishShift=()=>{
-        biz.cash=Math.max(0,(biz.cash||0)-Math.min(biz.cash||0,pay));
+        if(S.st.tempJobsDone[key]===S.d)return `Ya cobraste el turno de hoy en ${biz.name}.`;
+        const available=Math.max(0,Math.round((Number(biz.cash)||0)*100)/100);
+        const actualPay=Math.min(available,pay);
+        if(actualPay<=0)return `${npc.n}: «Lo siento, ${biz.name} se quedó sin efectivo en caja para liquidar este turno.»`;
+        biz.cash=Math.max(0,Math.round((available-actualPay)*100)/100);
         biz.rep=Math.min(100,(biz.rep||50)+1);
-        S.m=(Number(S.m)||0)+pay;
+        S.m=Math.round(((Number(S.m)||0)+actualPay)*100)/100;
         S.e=Math.max(0,S.e-18);
         S.y=Math.max(0,S.y-10);
         S.shifts=(S.shifts||0)+1;
@@ -2288,9 +2295,9 @@ const BIZ_ECO={
         if(typeof addR==='function')addR(npc.n,4);
         if(typeof H==='function')H('m',1);
         if(typeof EDU!=='undefined'&&EDU.recordWorkExp)EDU.recordWorkExp(trade,1);
-        if(typeof shout==='function')shout(npc,`¡Volví! Gracias por cubrirme en ${biz.name}, aquí tienes tus $${pay}.`,4.2);
+        if(typeof shout==='function')shout(npc,`¡Volví! Gracias por cubrirme en ${biz.name}, aquí tienes tus $${actualPay}.`,4.2);
         if(typeof save==='function')save();
-        return `💼 Terminaste tu turno de 3h cubriendo ${biz.name}: +$${pay} (+Confianza con ${npc.n}).`;
+        return `💼 Terminaste tu turno de 3h cubriendo ${biz.name}: +$${actualPay} (+Confianza con ${npc.n}).`;
       };
       if(typeof WORK_SHIFT!=='undefined'){
         return WORK_SHIFT.start({
@@ -2318,7 +2325,8 @@ const BIZ_ECO={
       const pay=Math.max(15,Math.round(16*eduM));
       const stayPos={x:Number.isFinite(npc.hx)?npc.hx:(typeof pl!=='undefined'?pl.x:0),z:Number.isFinite(npc.hz)?npc.hz:(typeof pl!=='undefined'?pl.z:0)};
       const finishClerk=()=>{
-        S.m=(Number(S.m)||0)+pay;
+        if(S.st.tempJobsDone[key]===S.d)return `Ya cobraste el turno de hoy con ${npc.n}.`;
+        S.m=Math.round(((Number(S.m)||0)+pay)*100)/100;
         S.e=Math.max(0,S.e-16);
         S.y=Math.max(0,S.y-9);
         S.shifts=(S.shifts||0)+1;
@@ -2673,60 +2681,91 @@ const BIZ_ECO={
       return;
     }
 
-    // Vista principal: Mis Negocios / Panel de gestión (.storefront moderno)
+    // Vista principal: Mis Negocios / Panel operativo con KPIs, alertas y áreas (.storefront moderno)
     const homes=typeof HOME!=='undefined'?Object.values(HOME.ensure().props).filter(p=>p.role==='owner'):[];
     const local=biz&&typeof B!=='undefined'?B.find(b=>b.int?.id===biz.bId):null;
     const operation=biz?this.canOperate(biz):null;
     const secScore=biz?this.securityScore(biz):0;
     const hasInv=!!(biz&&(biz.equipment?.inversor_biz||biz.expansions?.includes('respaldo_inversor')));
-    const actions=[];
-    myList.filter(b=>b.id!==biz?.id).forEach(b=>actions.push({ic:'🏪',lb:`Gestionar ${b.name}`,sub:`${DINFO[b.dist]?.n||b.dist} · Caja $${b.cash}`,price:'Abrir',fn:()=>{this.openManagerDlg('mis_negocios',b.id)}}));
-    if(S.biz?.type)actions.push({ic:'🏪',lb:'Negocio de barrio (clásico)',sub:`Caja $${S.biz.cash||0} · Stock ${S.biz.stock||0}`,price:'Abrir',fn:()=>{bizDlg()}});
+    const bizAreaTabs=[
+      ['resumen','📊 Resumen'],
+      ['inventario','📦 Inventario'],
+      ['empleados','👥 Empleados'],
+      ['finanzas','💵 Finanzas'],
+      ['equipamiento','⚙️ Equipamiento'],
+      ['seguridad','🛡️ Seguridad']
+    ];
+    const activeBizArea=bizAreaTabs.some(([k])=>k===selectedId)?selectedId:'resumen';
+    const allActions=[];
+    myList.filter(b=>b.id!==biz?.id).forEach(b=>allActions.push({area:'resumen',ic:'🏪',lb:`Gestionar ${b.name}`,sub:`${DINFO[b.dist]?.n||b.dist} · Caja $${b.cash}`,price:'Abrir',fn:()=>{this.openManagerDlg('mis_negocios',b.id)}}));
+    if(S.biz?.type)allActions.push({area:'resumen',ic:'🏪',lb:'Negocio de barrio (clásico)',sub:`Caja $${S.biz.cash||0} · Stock ${S.biz.stock||0}`,price:'Abrir',fn:()=>{bizDlg()}});
     if(biz){
       const bizBld=typeof B!=='undefined'?B.find(b=>b&&b.int&&b.int.id===biz.bId):null;
       const nearGround=!!(typeof inBld!=='undefined'&&inBld&&inBld.int&&inBld.int.id===biz.bId)||!!(bizBld&&typeof pl!=='undefined'&&Math.hypot((pl.x||0)-bizBld.x,(pl.z||0)-bizBld.z)<=10);
       const atBiz=typeof upFloor==='undefined'||(upFloor&&upFloor.id===biz.bId)||(!upFloor&&nearGround);
       const openBanks=typeof bankAccounts==='function'?['coop','cero'].filter(k=>bankAccounts()[k]):[];
-      if(biz.status!=='open')actions.push({ic:'🔑',lb:'Recapitalizar y reabrir local',sub:'Reabre el local para atender clientes',price:'Reabrir',stay:1,fn:()=>this.reopenBusiness(biz.id)});
+      if(biz.status!=='open')allActions.push({area:'resumen',ic:'🔑',lb:'Recapitalizar y reabrir local',sub:'Reabre el local para atender clientes',price:'Reabrir',stay:1,fn:()=>this.reopenBusiness(biz.id)});
       if(biz.cash>0){
         if(atBiz){
-          actions.push({ic:'💰',lb:`Retirar caja en efectivo (+$${biz.cash})`,sub:'Retiro físico desde la caja registradora',price:`+$${biz.cash}`,stay:1,fn:()=>{const g=biz.cash;S.m+=g;biz.cash=0;return `Retiraste $${g} en efectivo de la caja de ${biz.name}.`}});
+          allActions.push({area:'finanzas',ic:'💰',lb:`Retirar caja en efectivo (+$${biz.cash})`,sub:'Retiro físico desde la caja registradora',price:`+$${biz.cash}`,stay:1,fn:()=>{const g=biz.cash;S.m+=g;biz.cash=0;return `Retiraste $${g} en efectivo de la caja de ${biz.name}.`}});
         }else if(openBanks.length){
           const targetBk=openBanks[0],bkName=targetBk==='coop'?'Cooperativa Sur':'Banco de Cero';
-          actions.push({ic:'🏦',lb:`Depositar caja a ${bkName}`,sub:'Transferencia remota desde la caja del local',price:`+$${biz.cash}`,stay:1,fn:()=>{const g=biz.cash;S.banks=S.banks||{cero:0,coop:0};S.banks[targetBk]=(S.banks[targetBk]||0)+g;biz.cash=0;if(typeof syncBankTotal==='function')syncBankTotal();S.txLog=S.txLog||[];S.txLog.unshift({d:S.d||1,b:targetBk,t:`Cierre caja ${biz.name}`,a:g});S.txLog=S.txLog.slice(0,20);return `Depositaste $${g} de ${biz.name} en ${bkName}.`}});
+          allActions.push({area:'finanzas',ic:'🏦',lb:`Depositar caja a ${bkName}`,sub:'Transferencia remota desde la caja del local',price:`+$${biz.cash}`,stay:1,fn:()=>{const g=biz.cash;S.banks=S.banks||{cero:0,coop:0};S.banks[targetBk]=(S.banks[targetBk]||0)+g;biz.cash=0;if(typeof syncBankTotal==='function')syncBankTotal();S.txLog=S.txLog||[];S.txLog.unshift({d:S.d||1,b:targetBk,t:`Cierre caja ${biz.name}`,a:g});S.txLog=S.txLog.slice(0,20);return `Depositaste $${g} de ${biz.name} en ${bkName}.`}});
         }else{
-          actions.push({ic:'💵',lb:`Caja pendiente ($${biz.cash})`,sub:'Acude al local o abre cuenta bancaria para retirar',price:'En local',stay:1,fn:()=>`Acude físicamente a ${biz.name} para retirar el efectivo de la caja, o abre una cuenta bancaria.`});
+          allActions.push({area:'finanzas',ic:'💵',lb:`Caja pendiente ($${biz.cash})`,sub:'Acude al local o abre cuenta bancaria para retirar',price:'En local',stay:1,fn:()=>`Acude físicamente a ${biz.name} para retirar el efectivo de la caja, o abre una cuenta bancaria.`});
         }
       }
-      actions.push(
-        this.waterAction(biz),
-        {ic:'⚙️',lb:'Equipamiento 3D (Inversor, Cámaras, Seguridad, Limpieza)',sub:`Espacio ${biz.spaceUsed}/${biz.spaceMax} · ⚡ ${biz.powerUsed}/${biz.powerMax}W · ${hasInv?'🔋 Con inversor':'Sin inversor'}`,price:'Instalar',fn:()=>{this.openManagerDlg('equip',biz.id)}},
-        {ic:'🏗️',lb:`Expansiones Físicas y Evolución (${biz.expansions.length})`,sub:'Ampliación, 2.º nivel, inversor industrial, seguridad, remodelación',price:'Obras',fn:()=>{this.openManagerDlg('expand',biz.id)}},
-        {ic:'🎨',lb:'Pisos, Paredes y Limpieza del Local',sub:`Limpieza ${biz.cleanliness??85}% · Seguridad ${secScore}/100 · Acabados 3D`,price:'Diseñar',fn:()=>{this.openManagerDlg('decor',biz.id)}},
-        {ic:'🚚',lb:`Proveedores y Abastecimiento (${biz.pendingOrders.length} en camino)`,sub:`Exhibición ${biz.invDisplayed}/${biz.displayCap} · Almacén ${biz.invStored}/${biz.storageCap}`,price:'Pedir',fn:()=>{this.openManagerDlg('proveedores',biz.id)}},
-        {ic:'👥',lb:`Contratar personal (${biz.employees.length} activos)`,sub:'Contrata dependientes, cajeros, técnicos o personal de limpieza',price:'Plantilla',fn:()=>{this.openHiringDlg(biz.id)}},
-        {ic:'🏷️',lb:'Precios y Nómina',sub:'Ajusta precios de venta y salarios del equipo',price:'Ajustar',fn:()=>{this.openManagerDlg('precios',biz.id)}},
-        {ic:'📣',lb:'Promocionar en CeroRed (3 MB · 3 días)',sub:(biz.promoUntil||0)>=S.d?`Anuncio activo hasta día ${biz.promoUntil}`:'Aumenta visitas de clientes del distrito',price:'3 MB',stay:1,fn:()=>this.promoteBusiness(biz.id)}
+      const wAct=this.waterAction(biz);
+      if(wAct)allActions.push({...wAct,area:'inventario'});
+      allActions.push(
+        {area:'inventario',ic:'📦',lb:'Pasar mercancía al mostrador',sub:`Exhibición ${biz.invDisplayed}/${biz.displayCap} · Almacén ${biz.invStored}/${biz.storageCap}`,price:'Reponer',stay:1,fn:()=>{const moved=this.restockDisplay(biz);return moved?`${moved} unidades colocadas para venta.`:'No hay mercancía guardada o espacio de exhibición.'}},
+        {area:'inventario',ic:'🚚',lb:`Proveedores y Abastecimiento (${biz.pendingOrders.length} en camino)`,sub:`Exhibición ${biz.invDisplayed}/${biz.displayCap} · Almacén ${biz.invStored}/${biz.storageCap}`,price:'Pedir',fn:()=>{this.openManagerDlg('proveedores',biz.id)}},
+        {area:'empleados',ic:'👥',lb:`Contratar personal (${biz.employees.length} activos)`,sub:'Contrata dependientes, cajeros, técnicos o personal de limpieza',price:'Plantilla',fn:()=>{this.openHiringDlg(biz.id)}},
+        {area:'finanzas',ic:'🏷️',lb:'Precios y Nómina',sub:'Ajusta precios de venta y salarios del equipo',price:'Ajustar',fn:()=>{this.openManagerDlg('precios',biz.id)}},
+        {area:'finanzas',ic:'📣',lb:'Promocionar en CeroRed (3 MB · 3 días)',sub:(biz.promoUntil||0)>=S.d?`Anuncio activo hasta día ${biz.promoUntil}`:'Aumenta visitas de clientes del distrito',price:'3 MB',stay:1,fn:()=>this.promoteBusiness(biz.id)},
+        {area:'equipamiento',ic:'⚙️',lb:'Equipamiento 3D (Inversor, Cámaras, Seguridad, Limpieza)',sub:`Espacio ${biz.spaceUsed}/${biz.spaceMax} · ⚡ ${biz.powerUsed}/${biz.powerMax}W · ${hasInv?'🔋 Con inversor':'Sin inversor'}`,price:'Instalar',fn:()=>{this.openManagerDlg('equip',biz.id)}},
+        {area:'equipamiento',ic:'🏗️',lb:`Expansiones Físicas y Evolución (${biz.expansions.length})`,sub:'Ampliación, 2.º nivel, inversor industrial, seguridad, remodelación',price:'Obras',fn:()=>{this.openManagerDlg('expand',biz.id)}},
+        {area:'seguridad',ic:'🎨',lb:'Pisos, Paredes y Limpieza del Local',sub:`Limpieza ${biz.cleanliness??85}% · Seguridad ${secScore}/100 · Acabados 3D`,price:'Diseñar',fn:()=>{this.openManagerDlg('decor',biz.id)}},
+        {area:'seguridad',ic:'🛡️',lb:`Seguridad y Respaldo (${secScore}/100)`,sub:'Instala cámaras, blindaje o inversor desde equipamiento 3D',price:'Equipos',fn:()=>{this.openManagerDlg('equip',biz.id)}}
       );
     }
-    actions.push(
-      {ic:'🏗️',lb:'Fundar Nuevo Establecimiento / Sucursal (A–F)',sub:'Abre un nuevo negocio o alquila un local comercial',price:'Fundar',fn:()=>{this.openManagerDlg('fundar')}},
-      {ic:'📊',lb:'Mercado y Competencia de Isla Cero',sub:'Consulta cuota de mercado y compra otros negocios',price:'Ver',fn:()=>{this.openManagerDlg('mercado')}}
+    allActions.push(
+      {area:'resumen',ic:'🏗️',lb:'Fundar Nuevo Establecimiento / Sucursal (A–F)',sub:'Abre un nuevo negocio o alquila un local comercial',price:'Fundar',fn:()=>{this.openManagerDlg('fundar')}},
+      {area:'finanzas',ic:'📊',lb:'Mercado y Competencia de Isla Cero',sub:'Consulta cuota de mercado y compra otros negocios',price:'Ver',fn:()=>{this.openManagerDlg('mercado')}}
     );
+    const actions=activeBizArea==='resumen'
+      ?allActions
+      :allActions.filter(a=>a.area===activeBizArea);
+
+    const bizAlerts=[];
+    if(biz){
+      if(biz.status!=='open')bizAlerts.push('🔴 Local cerrado: requiere recapitalización para reabrir.');
+      if(!operation.ok)bizAlerts.push(`⚠️ Operación limitada: ${operation.reason}`);
+      if((biz.invDisplayed||0)+(biz.invStored||0)<=4)bizAlerts.push('📦 Queda poca mercancía. Encarga abastecimiento al proveedor.');
+      if(typeof biz.waterStock==='number'&&biz.waterStock<=3)bizAlerts.push(`💧 Quedan pocas botellas de agua (${biz.waterStock}).`);
+      if(biz.pendingOrders.length)bizAlerts.push(`🚚 ${biz.pendingOrders.length} pedido(s) de proveedor en camino.`);
+      if((biz.cleanliness??85)<55)bizAlerts.push(`🧹 Limpieza baja (${biz.cleanliness}%): reduce satisfacción de clientes.`);
+    }
+    const lastLedger=biz&&biz.register&&biz.register.ledger?biz.register.ledger[0]:null;
+    const kpiHtml=biz?`<div class="dash-kpis"><div><small>Ventas recientes</small><strong>$${lastLedger?lastLedger.gross:(biz.stats?.totalSales||0)}</strong></div><div><small>Beneficio est.</small><strong style="color:${(lastLedger?.net??0)>=0?'var(--ok)':'#fb7185'}">$${lastLedger?lastLedger.net:0}</strong></div><div><small>Dinero en caja</small><strong>$${biz.cash}</strong></div><div><small>Clientes</small><strong>${lastLedger?lastLedger.served:(biz.stats?.customersServed||0)}</strong></div></div>`:'';
+    const alertsHtml=bizAlerts.length?`<div class="dash-alerts">${bizAlerts.map(al=>`<div>${esc(al)}</div>`).join('')}</div>`:'';
+    const tabBar=biz?`<div class="store-tabs" role="tablist" aria-label="Áreas del negocio">${bizAreaTabs.map(([k,lb])=>`<button type="button" role="tab" aria-selected="${k===activeBizArea}" class="${k===activeBizArea?'on':''}" data-mgr-area="${k}">${lb}</button>`).join('')}</div>`:'';
+
     const regional=S.worldExp?.homes||{};
     const regionalHomes=[['Residencial Colina Verde · Lomas del Oeste',regional.lomasOwn],['Condominio Brisas del Sur · Ensanche Sur',regional.ensancheOwn]].filter(([,owned])=>owned);
     const completedExpHtml=biz&&biz.expansions.length?`<div class="store-notice">✓ Mejoras: ${biz.expansions.map(id=>esc(BIZ_EXPANSIONS[id]?.n||id)).join(' · ')}</div>`:'';
     const regionalHtml=(homes.length||regionalHomes.length)?`<div class="card"><h4>🏘️ Viviendas registradas (gestionar en Mi Hogar)</h4>${homes.map(p=>`<div>🏠 ${esc(p.n)} · ${p.expansions.length} ampliaciones · $${p.value}</div>`).join('')}${regionalHomes.map(([name])=>`<div>${esc(name)} · Propia</div>`).join('')}</div>`:'';
     const html=`<div class="storefront"><div class="store-hero"><small>ECOSISTEMA EMPRESARIAL · ${biz?(biz.status==='open'?'🟢 OPERATIVO':'🔴 CERRADO'):'SIN LOCAL'}</small><strong>${biz?`${BIZ_CATALOG[biz.type]?.ic||'🏪'} ${esc(biz.name)}`:'Mis Negocios y Propiedades'}</strong><span>${biz?`${esc(DINFO[biz.dist]?.n||biz.dist)} · ${esc(BIZ_CATALOG[biz.type]?.n||biz.type)} · ${local?`X ${Math.round(local.x)}, Z ${Math.round(local.z)}`:'Sin mapa'} · ${operation.ok?'🟢 Operativo':`⚠️ ${esc(operation.reason)}`}`:'Funda un negocio, instala equipamiento 3D y expande tus propiedades.'}</span>`
       +(biz?`<div class="store-balances"><b>💵 Caja: $${biz.cash}</b><b>📦 ${biz.invDisplayed}/${biz.invStored}</b><b>👥 ${biz.employees.length}</b><b>⭐ ${biz.rep}/100</b><b>🧹 ${biz.cleanliness??85}%</b><b>🛡️ ${secScore}/100</b></div>`:`<div class="store-balances"><b>💵 Efectivo: $${S.m}</b><b>🏠 Propiedades: ${homes.length}</b></div>`)
-      +`${completedExpHtml}</div><div class="store-list">${actions.map((a,i)=>`<div class="store-entry"><button type="button" class="store-product" data-mgr-act="${i}"><span class="store-icon" aria-hidden="true">${a.ic}</span><span class="store-copy"><strong>${esc(a.lb)}</strong><small>${esc(a.sub)}</small></span><span class="store-price">${esc(a.price)}</span></button></div>`).join('')}</div>${regionalHtml}`
+      +`${completedExpHtml}</div>${kpiHtml}${alertsHtml}${tabBar}<div class="store-list">${actions.map((a,i)=>`<div class="store-entry"><button type="button" class="store-product" data-mgr-act="${i}"><span class="store-icon" aria-hidden="true">${a.ic}</span><span class="store-copy"><strong>${esc(a.lb)}</strong><small>${esc(a.sub)}</small></span><span class="store-price">${esc(a.price)}</span></button></div>`).join('')}</div>${regionalHtml}`
       +`<button type="button" class="store-back" data-mgr-back>← Volver al Teléfono</button></div>`;
     show({n:'🏢 Mis negocios y propiedades',phone:1,o:()=>[]},'Selecciona un local o vivienda y gestiona sus mejoras 3D.',html);
     if(typeof document!=='undefined'){
+      document.querySelectorAll('#dv [data-mgr-area]').forEach(btn=>btn.addEventListener('click',()=>this.openManagerDlg('mis_negocios',biz?.id,btn.dataset.mgrArea)));
       document.querySelectorAll('#dv [data-mgr-act]').forEach(btn=>btn.addEventListener('click',()=>{
         const act=actions[Number(btn.dataset.mgrAct)];if(!act)return;
         const msg=act.fn();
-        if(act.stay){if(msg)toast(msg);this.openManagerDlg('mis_negocios',biz?.id)}
+        if(act.stay){if(msg)toast(msg);this.openManagerDlg('mis_negocios',biz?.id,activeBizArea)}
       }));
       const back=document.querySelector('#dv [data-mgr-back]');
       if(back)back.addEventListener('click',()=>menu('home'));

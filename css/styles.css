@@ -998,3 +998,133 @@ body.dlg-open #tk:not(:empty){z-index:1100;top:auto;bottom:calc(var(--sab,0px) +
 #workShiftHud.paused{border-color:rgba(250,204,21,.75)}
 #workShiftHud.paused #workShiftFill{background:linear-gradient(90deg,#f59e0b,#facc15)}
 #workShiftHud small{display:block;font-size:11px;color:#cbd5e1}
+
+/* El HUD de pelea reemplaza los indicadores cotidianos durante la sesión. */
+body.street-fight-active #hud { visibility: hidden; }
+
+/* ==========================================================================
+   Rediseño UX/UI: Comercio, Transferencia, Fabricación, Armario y Paneles
+   ========================================================================== */
+.petal{white-space:normal;line-height:1.22;overflow-wrap:break-word;text-wrap:balance}
+
+/* Selector de cantidad y método de pago en comercios */
+.store-qty-row{
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;
+  padding:8px 10px;border-radius:10px;background:rgba(15,23,42,.55);border:1px solid var(--bd);
+}
+.store-unit-tag{font-size:11.5px;color:var(--mut)}
+.store-stepper{display:inline-flex;align-items:center;gap:8px;background:rgba(30,41,59,.85);padding:3px 6px;border-radius:999px;border:1px solid var(--bd)}
+.store-stepper button{
+  width:28px;height:28px;border:none;border-radius:50%;background:rgba(255,255,255,.12);
+  color:#f8fafc;font:800 15px/1 system-ui;cursor:pointer;
+}
+.store-stepper b{min-width:28px;text-align:center;font-size:12.5px;font-variant-numeric:tabular-nums}
+.store-total-tag{font-size:13px;color:var(--ok);font-variant-numeric:tabular-nums}
+.store-pay-toggle{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.store-pay-toggle button{
+  min-height:36px;border-radius:10px;border:1px solid var(--bd);background:rgba(15,23,42,.5);
+  color:var(--mut);font:700 12px system-ui;cursor:pointer;
+}
+.store-pay-toggle button.on{background:rgba(56,189,248,.22);border-color:rgba(56,189,248,.65);color:#f8fafc}
+
+/* Transferencia compartida (Mochila <-> Nevera / Congelador / Despensa) */
+.xfer-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media(max-width:540px){.xfer-grid{grid-template-columns:1fr}}
+.xfer-col{
+  display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:12px;
+  background:rgba(15,23,42,.58);border:1px solid var(--bd);min-height:120px;
+}
+.xfer-col-head{display:flex;justify-content:space-between;align-items:center;font-size:12px;padding-bottom:4px;border-bottom:1px solid var(--bd)}
+.xfer-col-head span{font-size:11px;color:var(--mut)}
+.xfer-list{display:flex;flex-direction:column;gap:5px;max-height:220px;overflow-y:auto}
+.xfer-item{
+  display:flex;justify-content:space-between;align-items:center;gap:6px;width:100%;
+  padding:8px 9px;border-radius:9px;border:1px solid rgba(255,255,255,.1);
+  background:rgba(30,41,59,.68);color:#f8fafc;font:600 12px/1.25 system-ui;text-align:left;cursor:pointer;
+}
+.xfer-item.on{border-color:#38bdf8;background:rgba(14,165,233,.22)}
+.xfer-name{overflow:hidden;text-overflow:ellipsis}
+.xfer-qty{font-size:11px;font-weight:800;color:#bae6fd;flex:none}
+.xfer-state{padding:2px 7px;border-radius:999px;font-size:10px;font-weight:800;flex:none}
+.xfer-state.ok{background:rgba(16,185,129,.2);color:#6ee7b7}
+.xfer-state.warn{background:rgba(245,158,11,.22);color:#fcd34d}
+.xfer-state.bad{background:rgba(244,63,94,.22);color:#fda4af}
+.xfer-empty{padding:14px 8px;text-align:center;font-size:11.5px;color:var(--mut)}
+.xfer-actions{
+  display:flex;flex-direction:column;gap:7px;padding:10px;border-radius:12px;
+  background:rgba(15,23,42,.78);border:1px solid rgba(56,189,248,.45);
+}
+.xfer-sel-head{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px}
+.xfer-sel-head small{font-size:11px;color:var(--mut)}
+.xfer-btns,.xfer-extras{display:flex;flex-wrap:wrap;gap:6px}
+.xfer-btns button,.xfer-extras button{
+  flex:1 1 130px;min-height:38px;padding:7px 10px;border-radius:10px;
+  border:1px solid var(--bd);background:rgba(30,41,59,.9);color:#f8fafc;font:700 12px system-ui;cursor:pointer;
+}
+.xfer-btns button.pri{background:linear-gradient(135deg,#0284c7,#0ea5e9);border-color:transparent}
+.xfer-btns button.dng{background:rgba(190,18,60,.35);border-color:rgba(244,63,94,.5);color:#fecdd3}
+
+/* Fabricación y Cocina visual */
+.craft-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.craft-card{
+  display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:12px;
+  background:rgba(15,23,42,.66);border:1px solid var(--bd);
+}
+.craft-card.ready{border-color:rgba(52,211,153,.55);background:rgba(6,78,59,.22)}
+.craft-card-head{display:flex;flex-direction:column;gap:2px}
+.craft-meta{font-size:11px;color:#93c5fd}
+.craft-desc{font-size:11.5px;color:var(--mut);line-height:1.35}
+.craft-ings{display:flex;flex-wrap:wrap;gap:5px}
+.craft-ing{padding:3px 8px;border-radius:999px;font-size:11px;border:1px solid var(--bd)}
+.craft-ing.ok{background:rgba(16,185,129,.18);border-color:rgba(52,211,153,.45);color:#a7f3d0}
+.craft-ing.miss{background:rgba(244,63,94,.16);border-color:rgba(244,63,94,.42);color:#fecdd3}
+.craft-hint{font-size:11px;color:#fcd34d;line-height:1.3}
+.craft-card-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
+.craft-go-btn,.craft-gps-btn{
+  flex:1 1 110px;min-height:36px;padding:6px 10px;border-radius:9px;border:1px solid var(--bd);
+  background:rgba(30,41,59,.88);color:#f8fafc;font:700 12px system-ui;cursor:pointer;
+}
+.craft-go-btn.pri{background:linear-gradient(135deg,#059669,#10b981);border-color:transparent}
+.craft-locked{padding:8px 10px;border-radius:10px;background:rgba(15,23,42,.45);border:1px dashed var(--bd);font-size:11.5px;color:var(--mut);display:grid;gap:3px}
+
+/* Armario con previsualización y conjuntos */
+.wardrobe-preview{display:flex;align-items:center;gap:12px;margin-top:6px;padding:8px;border-radius:11px;background:rgba(15,23,42,.48)}
+.wardrobe-avatar{
+  width:52px;height:68px;flex:none;border-radius:12px;background:rgba(255,255,255,.07);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+}
+.wardrobe-head{width:16px;height:16px;border-radius:50%;background:#d69e6c}
+.wardrobe-torso{width:26px;height:20px;border-radius:6px 6px 3px 3px;background:var(--outfit-col,#3b82f6)}
+.wardrobe-legs{width:20px;height:16px;border-radius:3px;background:#334155}
+.wardrobe-meta{display:flex;flex-direction:column;align-items:flex-start;gap:4px;font-size:12px}
+.wardrobe-save-btn{
+  margin-top:2px;padding:4px 9px;border-radius:999px;border:1px solid rgba(251,191,36,.45);
+  background:rgba(251,191,36,.15);color:#fde68a;font:700 11px system-ui;cursor:pointer;
+}
+.wardrobe-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:7px}
+.wardrobe-card{
+  display:flex;align-items:center;gap:9px;padding:9px;border-radius:11px;
+  border:1px solid var(--bd);background:rgba(15,23,42,.62);color:#f8fafc;text-align:left;cursor:pointer;
+}
+.wardrobe-card.on{border-color:#34d399;background:rgba(16,185,129,.18)}
+.wardrobe-swatch{width:26px;height:26px;border-radius:8px;flex:none;border:2px solid rgba(255,255,255,.35)}
+.wardrobe-card-copy{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.wardrobe-card-copy strong{font-size:12.5px}
+.wardrobe-card-copy small{font-size:10.5px;color:var(--mut)}
+.wardrobe-badge{font-size:11px;font-weight:800;color:#93c5fd;flex:none}
+.wardrobe-card.on .wardrobe-badge{color:#6ee7b7}
+
+/* KPIs y Alertas operativas de Vivienda y Negocios */
+.dash-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+@media(max-width:520px){.dash-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.dash-kpis>div{
+  padding:8px 9px;border-radius:10px;background:rgba(15,23,42,.65);border:1px solid var(--bd);
+  display:flex;flex-direction:column;gap:2px;
+}
+.dash-kpis small{font-size:10.5px;color:var(--mut)}
+.dash-kpis strong{font-size:15px;font-variant-numeric:tabular-nums}
+.dash-alerts{
+  display:grid;gap:4px;padding:8px 10px;border-radius:10px;
+  background:rgba(245,158,11,.13);border:1px solid rgba(245,158,11,.42);
+  font-size:11.5px;color:#fde68a;line-height:1.35;
+}

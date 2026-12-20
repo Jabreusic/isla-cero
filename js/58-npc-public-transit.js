@@ -115,6 +115,7 @@ var NPC_TRANSIT={
     this._elapsed+=dt;
     const people=this.people();
     people.forEach(npc=>{
+      if(typeof STREET_FIGHT_ENGINE!=='undefined'&&STREET_FIGHT_ENGINE.isActive()&&STREET_FIGHT_ENGINE.session.enemy.actor===npc)return;
       const trip=npc.transitTrip;
       if(trip&&trip.phase==='walking'){
         const [x,z]=this.position(npc);

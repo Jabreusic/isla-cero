@@ -1691,6 +1691,63 @@ const WSD={
     return {ok:true,id,freedParcel:ent.parcelId};
   },
 
+  clearNavigationCaches(){
+    this._routeCache={};
+    this._routeAdjacency={};
+  },
+
+  resetSession(cleanupIds){
+    const ids=new Set(Array.isArray(cleanupIds)?cleanupIds:[]);
+    if(typeof S!=='undefined'&&S&&S.spatial&&S.spatial.customBuildings){
+      Object.keys(S.spatial.customBuildings).forEach(id=>ids.add(id));
+    }
+    if(this.entities){
+      for(const [id,ent] of Object.entries(this.entities)){
+        if(ent&&(ent.createdDay!=null||ent.origin==='custom'||ids.has(id))){
+          ids.add(id);
+        }
+      }
+    }
+    let removed=0;
+    for(const id of ids){
+      const ent=this.entities&&this.entities[id];
+      if(ent){
+        if(ent.parcelId&&this.parcels&&this.parcels[ent.parcelId]){
+          this.parcels[ent.parcelId].status='disponible';
+          this.parcels[ent.parcelId].buildingId='';
+        }
+        if(this.index&&this.index[ent.district]){
+          this.index[ent.district]=this.index[ent.district].filter(x=>x!==id);
+        }
+        if(this.GRID&&typeof this.GRID.releaseEntity==='function')this.GRID.releaseEntity(id);
+        if(typeof B!=='undefined'&&Array.isArray(B)&&ent.ref){
+          const idx=B.indexOf(ent.ref);
+          if(idx>=0)B.splice(idx,1);
+        }
+        delete this.entities[id];
+        removed++;
+      }
+      if(typeof B!=='undefined'&&Array.isArray(B)){
+        for(let i=B.length-1;i>=0;i--){
+          const b=B[i];
+          if(b&&(b.wsdId===id||(b.int&&b.int.id===id&&b.wsdId))){
+            B.splice(i,1);
+            removed++;
+          }
+        }
+      }
+      if(typeof UBOX!=='undefined'&&Array.isArray(UBOX)){
+        for(let i=UBOX.length-1;i>=0;i--){
+          if(UBOX[i]&&UBOX[i].spatialEntityId===id)UBOX.splice(i,1);
+        }
+      }
+    }
+    if(this.roadClosures)this.roadClosures={};
+    this.clearNavigationCaches();
+    if(typeof this.rebuildTopology==='function')this.rebuildTopology(true);
+    return {ok:true,removed,clearedIds:Array.from(ids)};
+  },
+
   restoreCustomBuildings(){
     const sp=S.spatial;
     if(!sp||!sp.customBuildings)return;

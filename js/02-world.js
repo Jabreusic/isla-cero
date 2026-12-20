@@ -889,20 +889,73 @@ function bankDlg(bk,fromPhone,notice=''){const totalCash=cashSync(),f=fiscalStat
 function bankDep(n){return bankOp('cero','dep',n)}
 function bankWdr(n){return bankOp('cero','wdr',n)}
 function fuelBulk(fk,cost,add){const k=fk==='fuel'?'moto':'car';if(!S[k])return k==='moto'?'No tienes moto.':'No tienes carro.';const c=p(cost);if(S[fk]>=100)return 'El tanque ya está lleno.';if(S.m<c)return 'No te alcanza.';S.m-=c;S[fk]=Math.min(100,S[fk]+add);return `Cargas combustible por $${c}. Tanque: ${Math.round(S[fk])}%.`}
+function activeOpenStoreBiz(){
+  if(typeof inBld==='undefined'||!inBld||!inBld.int||typeof BIZ_ECO==='undefined'||!BIZ_ECO.ensure)return null;
+  return Object.values(BIZ_ECO.ensure().businesses||{}).find(b=>b&&b.bId===inBld.int.id&&b.status==='open')||null;
+}
+function canConsumeActiveStoreStock(){
+  const biz=activeOpenStoreBiz();
+  if(!biz)return '';
+  if((biz.invDisplayed||0)<=0&&(biz.invStored||0)<=0)return `📦 ${biz.name} se quedó sin mercancía disponible. Espera al próximo abastecimiento o busca otro comercio.`;
+  return '';
+}
 function consumeActiveStoreStock(cost){
-  if(typeof inBld==='undefined'||!inBld||!inBld.int||typeof BIZ_ECO==='undefined'||!BIZ_ECO.ensure)return '';
-  const biz=Object.values(BIZ_ECO.ensure().businesses||{}).find(b=>b&&b.bId===inBld.int.id&&b.status==='open');
+  const biz=activeOpenStoreBiz();
   if(!biz)return '';
   if((biz.invDisplayed||0)<=0&&(biz.invStored||0)>0){biz.invStored--;biz.invDisplayed=(biz.invDisplayed||0)+1;}
   if((biz.invDisplayed||0)<=0)return `📦 ${biz.name} se quedó sin mercancía disponible. Espera al próximo abastecimiento o busca otro comercio.`;
   biz.invDisplayed--;
-  biz.cash=(biz.cash||0)+cost;
-  if(biz.stats){biz.stats.totalSales=(biz.stats.totalSales||0)+cost;biz.stats.customersServed=(biz.stats.customersServed||0)+1;}
+  biz.cash=Math.round(((Number(biz.cash)||0)+(Number(cost)||0))*100)/100;
+  if(biz.stats){biz.stats.totalSales=Math.round(((Number(biz.stats.totalSales)||0)+(Number(cost)||0))*100)/100;biz.stats.customersServed=(biz.stats.customersServed||0)+1;}
   return '';
 }
-function buyItem(id){const it=ITEMS[id],c=p(it.c);if(S.m<c)return `No te alcanza ($${c}).`;const stErr=consumeActiveStoreStock(c);if(stErr)return stErr;const err=addItem(id);if(err)return err;S.m-=c;if(typeof DAILY_LIFE_DIRECTOR!=='undefined')DAILY_LIFE_DIRECTOR.emit('buy_item',{subject:'Jugador',itemId:id});return `Compraste ${it.n} (${it.w}kg).`}
-function buyItemAtPrice(id,cost){const it=ITEMS[id];if(!it)return 'Artículo no disponible.';if(S.m<cost)return `No te alcanza ($${cost}).`;if(typeof consumeActiveStoreStock==='function'){const stErr=consumeActiveStoreStock(cost);if(stErr)return stErr;}const err=addItem(id);if(err)return err;S.m-=cost;return `Compraste ${it.n} (${it.w}kg).`}
-function buyDrinkHere(id,shopPrice){const it=ITEMS[id];if(!it||!it.food)return 'Bebida no disponible.';const cost=Number.isFinite(shopPrice)?shopPrice:p(it.c);if(S.m<cost)return `No te alcanza ($${cost}).`;S.m-=cost;const sed=id==='agua'?35:id==='botella_agua'?38:id==='funda_agua'?28:30;S.thirst=Math.min(100,(S.thirst||0)+sed);S.e=Math.min(100,(S.e||0)+(it.e||0));if(typeof anm==='function')anm(pl,'drink',1.8);return `Bebiste ${it.n} aquí: +${sed} sed. Sed actual: ${Math.round(S.thirst)}%.`}
+function buyItem(id){
+  const it=ITEMS[id];if(!it)return 'Artículo no disponible.';
+  const c=Math.max(0,Math.round((Number(p(it.c))||0)*100)/100);
+  if(S.m<c)return `No te alcanza ($${c}).`;
+  if(typeof invCap==='function'&&Array.isArray(S.inv)&&S.inv.length>=invCap())return `Sin espacio en bolsillos/mochila (${S.inv.length}/${invCap()}).`;
+  if(typeof invW==='function'&&typeof maxW==='function'&&invW()+(it.w||0)>maxW()+1e-6)return `Demasiado peso (${invW().toFixed(1)}/${maxW()}kg). Consigue una mochila más grande.`;
+  if(typeof canConsumeActiveStoreStock==='function'){const preErr=canConsumeActiveStoreStock();if(preErr)return preErr;}
+  const invBefore=Array.isArray(S.inv)?S.inv.length:0;
+  const err=addItem(id);if(err)return err;
+  if(typeof consumeActiveStoreStock==='function'){
+    const stErr=consumeActiveStoreStock(c);
+    if(stErr){if(Array.isArray(S.inv)&&S.inv.length>invBefore)S.inv.splice(S.inv.lastIndexOf(id),1);return stErr;}
+  }
+  S.m=Math.max(0,Math.round(((Number(S.m)||0)-c)*100)/100);
+  if(typeof DAILY_LIFE_DIRECTOR!=='undefined')DAILY_LIFE_DIRECTOR.emit('buy_item',{subject:'Jugador',itemId:id});
+  return `Compraste ${it.n} (${it.w}kg).`;
+}
+function buyItemAtPrice(id,cost){
+  const it=ITEMS[id];if(!it)return 'Artículo no disponible.';
+  const c=Math.max(0,Math.round((Number(cost)||0)*100)/100);
+  if(S.m<c)return `No te alcanza ($${c}).`;
+  if(typeof invCap==='function'&&Array.isArray(S.inv)&&S.inv.length>=invCap())return `Sin espacio en bolsillos/mochila (${S.inv.length}/${invCap()}).`;
+  if(typeof invW==='function'&&typeof maxW==='function'&&invW()+(it.w||0)>maxW()+1e-6)return `Demasiado peso (${invW().toFixed(1)}/${maxW()}kg). Consigue una mochila más grande.`;
+  if(typeof canConsumeActiveStoreStock==='function'){const preErr=canConsumeActiveStoreStock();if(preErr)return preErr;}
+  const invBefore=Array.isArray(S.inv)?S.inv.length:0;
+  const err=addItem(id);if(err)return err;
+  if(typeof consumeActiveStoreStock==='function'){
+    const stErr=consumeActiveStoreStock(c);
+    if(stErr){if(Array.isArray(S.inv)&&S.inv.length>invBefore)S.inv.splice(S.inv.lastIndexOf(id),1);return stErr;}
+  }
+  S.m=Math.max(0,Math.round(((Number(S.m)||0)-c)*100)/100);
+  return `Compraste ${it.n} (${it.w}kg).`;
+}
+function buyDrinkHere(id,shopPrice){
+  const it=ITEMS[id];if(!it||!it.food)return 'Bebida no disponible.';
+  const rawCost=Number.isFinite(shopPrice)?shopPrice:(typeof p==='function'?p(it.c):it.c);
+  const cost=Math.max(0,Math.round((Number(rawCost)||0)*100)/100);
+  if(S.m<cost)return `No te alcanza ($${cost}).`;
+  if(typeof canConsumeActiveStoreStock==='function'){const preErr=canConsumeActiveStoreStock();if(preErr)return preErr;}
+  if(typeof consumeActiveStoreStock==='function'){const stErr=consumeActiveStoreStock(cost);if(stErr)return stErr;}
+  S.m=Math.max(0,Math.round(((Number(S.m)||0)-cost)*100)/100);
+  const sed=id==='agua'?35:id==='botella_agua'?38:id==='funda_agua'?28:30;
+  S.thirst=Math.min(100,(S.thirst||0)+sed);
+  S.e=Math.min(100,(S.e||0)+(it.e||0));
+  if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,'drink',1.8);
+  return `Bebiste ${it.n} aquí (-$${cost}): +${sed} sed. Sed actual: ${Math.round(S.thirst)}%.`;
+}
 function ownKey(){return riding&&riding.t!=='bici'?riding.t:S.car?'car':S.moto?'moto':null}
 function workshopServiceOptions(prices,place){
 const costs=prices||{eng:S.edu.courses.mec?20:35,tir:S.edu.courses.mec?16:25,oil:15};
@@ -928,9 +981,9 @@ const st=S.vs[v.t],fk=FK(v),tCap=v.t==='car'?6:2,gCap=v.t==='car'?3:0;
 const summary=()=>`Estado de tu ${v.n}:\n• Motor: ${Math.round(st.eng)}% ${st.eng<25?'⚠️ (echa humo)':''}\n• Emisores: ${Math.round(st.tir)}% ${st.tir<25?'⚠️ (campo inestable)':''}\n• Aceite: ${Math.round(st.oil)}% ${st.oil<20?'⚠️ (bajo)':''}\n• Gasolina: ${Math.round(S[fk])}%\n\nMaletero${v.t==='moto'?' / Parrilla':''}: ${st.trunk.length}/${tCap}${gCap?` · Guantera: ${st.glove.length}/${gCap} ($${S.gCash||0})`:''}`;
 const openBox=(kind)=>{const arr=kind==='trunk'?st.trunk:st.glove,cap=kind==='trunk'?tCap:gCap,nm=kind==='trunk'?(v.t==='moto'?'Parrilla de Moto':'Maletero del Carro'):'Guantera del Carro';
   const o={n:nm,x:v.x,z:v.z,pieChip:`${arr.length}/${cap} esp${kind==='glove'&&arr.includes('papeles')?' · ✅ AMET':''}`,o:()=>{const ops=[];
-    arr.forEach((id,i)=>{const it=ITEMS[id]||{n:id};ops.push([`Usar: ${it.n}`,()=>useOnVeh(v,id,arr)]);ops.push([`Sacar: ${it.n}`,()=>{const err=addItem(id);if(err)return err;arr.splice(i,1);return `Sacaste ${it.n}.`}])});
-    if(arr.length<cap)S.inv.forEach((id,i)=>{const it=ITEMS[id]||{n:id};ops.push([`Guardar: ${it.n}`,()=>{if(arr.length>=cap)return 'No cabe más aquí.';S.inv.splice(i,1);arr.push(id);return `Guardaste ${it.n} en ${nm}.`}])});
-    if(kind==='glove'){ops.push([`Guardar $20 (hay $${S.gCash||0})`,()=>{if(S.m<20)return 'No tienes $20.';S.m-=20;S.gCash=(S.gCash||0)+20;return `Efectivo en guantera: $${S.gCash}.`}]);if((S.gCash||0)>0)ops.push([`Sacar $${S.gCash}`,()=>{const g=S.gCash;S.m+=g;S.gCash=0;return `Sacaste $${g} de la guantera.`}])}
+    arr.forEach(id=>{const it=ITEMS[id]||{n:id};ops.push([`Usar: ${it.n}`,()=>useOnVeh(v,id,arr)]);ops.push([`Sacar: ${it.n}`,()=>{const idx=arr.indexOf(id);if(idx<0)return 'Ese artículo ya no está aquí.';const err=addItem(id);if(err)return err;arr.splice(idx,1);return `Sacaste ${it.n}.`}])});
+    if(arr.length<cap)S.inv.forEach(id=>{const it=ITEMS[id]||{n:id};ops.push([`Guardar: ${it.n}`,()=>{if(arr.length>=cap)return 'No cabe más aquí.';const idx=S.inv.indexOf(id);if(idx<0)return 'Ya no llevas ese artículo.';S.inv.splice(idx,1);arr.push(id);return `Guardaste ${it.n} en ${nm}.`}])});
+    if(kind==='glove'){ops.push([`Guardar $20 (hay $${S.gCash||0})`,()=>{if(S.m<20)return 'No tienes $20.';if(typeof depositCashToStash==='function'){const r=depositCashToStash('gCash','gIllicitCash',20);if(!r.ok)return 'No tienes $20.';}else{S.m-=20;S.gCash=(S.gCash||0)+20;}return `Efectivo en guantera: $${S.gCash}.`}]);if((S.gCash||0)>0)ops.push([`Sacar $${S.gCash}`,()=>{if(typeof withdrawCashFromStash==='function'){const r=withdrawCashFromStash('gCash','gIllicitCash');if(!r.ok)return 'La guantera está vacía.';return `Sacaste $${r.moved} de la guantera.`}const g=S.gCash;S.m+=g;S.gCash=0;return `Sacaste $${g} de la guantera.`}])}
     ops.push(['← Volver',()=>{vehDlg(v);return ''},'cls']);return ops}};
   show(o)};
 const vHtml=`<div class="card"><h4><span>Estado mecánico</span><span>⛽ ${Math.round(S[fk])}%</span></h4><div class="kv">`
@@ -945,7 +998,7 @@ const o={n:`🚘 ${v.n}${partLabel?` · ${partLabel}`:''}`,x:v.x,z:v.z,pieChip:`
   ['🔑 Conducir',()=>{v.locked=0;closeDlg();mount2(v);return ''},'pri'],
   [`🧭 Manejo: ${(S.driveMode||'simple')==='simple'?'Simple (Carriles)':'Libre'}`,()=>{S.driveMode=(S.driveMode||'simple')==='simple'?'libre':'simple';return `🧭 Modo de manejo cambiado a: ${S.driveMode==='simple'?'Simple (Carriles e intersecciones)':'Libre'}.`}],
   [v.locked?'🔓 Quitar seguro':'🔒 Poner seguro',()=>{v.locked=v.locked?0:1;return v.locked?'🔒 Pusiste seguro a las puertas de tu vehículo.':'🔓 Quitaste el seguro de las puertas.'}],
-  ...(v.stolen?[['💰 Vender vehículo robado (+$180)',()=>{const nearFence=Math.hypot(v.x-13,v.z+10)<18||Math.hypot(v.x-26,v.z+10)<18;if(!nearFence)return 'Lleva el vehículo robado cerca del Taller de Chino o Empeño El Gato (Barrio Sur) para venderlo.';const vi=VH.indexOf(v);if(vi>=0)VH.splice(vi,1);S.m+=180;H('c',6);return '💰 Vendiste el vehículo robado por piezas (+$180).'},'pri']]:[]),
+  ...(v.stolen&&!v._sold?[['💰 Vender vehículo robado (+$180)',()=>{if(!v.stolen||v._sold)return 'Este vehículo ya fue vendido.';const nearFence=Math.hypot(v.x-13,v.z+10)<18||Math.hypot(v.x-26,v.z+10)<18;if(!nearFence)return 'Lleva el vehículo robado cerca del Taller de Chino o Empeño El Gato (Barrio Sur) para venderlo.';const vi=VH.indexOf(v);if(vi<0)return 'Este vehículo ya no está disponible para la venta.';VH.splice(vi,1);v._sold=1;v.stolen=0;S.m=cashRound((Number(S.m)||0)+180);if(typeof markIllicitCash==='function')markIllicitCash(180,'Venta de vehículo robado');H('c',6);if(typeof closeDlg==='function')closeDlg();if(typeof save==='function')save();return '💰 Vendiste el vehículo robado por piezas (+$180 en efectivo ilícito).'},'pri']]:[]),
   [`🧰 Maletero (${st.trunk.length}/${tCap})`,()=>{openBox('trunk');return ''}],
   ...(gCap?[[`📂 Guantera (${st.glove.length}/${gCap})`,()=>{openBox('glove');return ''}]]:[]),
   ...(['bidon','aceite','parche'].filter(id=>S.inv.includes(id)||st.trunk.includes(id)).map(id=>[`🔧 Usar ${ITEMS[id].n}`,()=>useOnVeh(v,id,st.trunk.includes(id)?st.trunk:S.inv)])),

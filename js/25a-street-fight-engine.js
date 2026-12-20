@@ -71,7 +71,7 @@
 
   const STATE_TRANSITIONS = Object.freeze({
     NEUTRAL: ['WINDUP', 'GUARD_HIGH', 'GUARD_LOW', 'DODGE_LEFT', 'DODGE_RIGHT', 'LEAN_BACK', 'STEP_BACK', 'COUNTER', 'STUNNED', 'FATIGUED', 'KNOCKDOWN', 'SURRENDER', 'FLEE'],
-    WINDUP: ['ATTACK', 'NEUTRAL', 'STUNNED', 'KNOCKDOWN', 'FLEE'],
+    WINDUP: ['ATTACK', 'RECOVERY', 'NEUTRAL', 'STUNNED', 'KNOCKDOWN', 'FLEE'],
     ATTACK: ['IMPACT', 'RECOVERY', 'STUNNED', 'KNOCKDOWN'],
     IMPACT: ['RECOVERY', 'NEUTRAL', 'STUNNED', 'KNOCKDOWN'],
     RECOVERY: ['NEUTRAL', 'WINDUP', 'GUARD_HIGH', 'GUARD_LOW', 'DODGE_LEFT', 'DODGE_RIGHT', 'LEAN_BACK', 'STEP_BACK', 'STUNNED', 'FATIGUED', 'KNOCKDOWN', 'SURRENDER', 'FLEE'],
@@ -481,6 +481,7 @@
       facingZ: 0,
       // IA (solo usado por NPC)
       aiThinkCd: 0.45,
+      observedStrike: -1,
       aiStyleShiftTimer: 6.0,
       aiAggroMod: 1.0,
       playerPatternWindow: [], // Últimos golpes VISIBLES del jugador (sin leer inputs)
@@ -583,6 +584,8 @@
       const gym = this.ensureGym();
       const cond = evaluatePhysicalCondition(S);
 
+      this.holdState.guardHeld = false;
+      this.holdState.guardHeight = 'high';
       const plActor = o.playerActor || global.pl || { x: 0, z: 0, fx: 1 };
       const foeActor = foeNpc || { n: profile.label, x: plActor.x + 2.1, z: plActor.z, vis: 1 };
 
@@ -631,6 +634,8 @@
         lastMsgUntil: nowSec() + 3.2,
         hitFlash: 0,
         counterFlash: 0,
+        pendingStrike: null,
+        lastImpact: null,
         cameraBlend: 0,
         cameraSide: 1,
         outcome: null
@@ -656,6 +661,7 @@
       if (!fighter) return false;
       if (!COMBAT_STATES[nextState]) return false;
       if (!canTransition(fighter.state, nextState)) return false;
+      if (fighter.state === nextState && (nextState === COMBAT_STATES.GUARD_HIGH || nextState === COMBAT_STATES.GUARD_LOW)) return false;
       fighter.state = nextState;
       fighter.stateTime = 0;
       fighter.stateDuration = duration !== undefined ? duration : (STATE_MAX_DURATION[nextState] || 0.5);
@@ -776,7 +782,14 @@
       const strike = STRIKE_CATALOG[resolvedId];
       if (!strike) return { ok: false, reason: 'unknown_strike', msg: 'Golpe desconocido.' };
 
-      return this._initiateStrike(plF, ses.enemy, strike, o);
+      const result = this._initiateStrike(plF, ses.enemy, strike, o);
+      if (result.ok) ses.pendingStrike = null;
+      else if (result.reason === 'busy_state' && plF.state === COMBAT_STATES.RECOVERY &&
+               plF.stateDuration - plF.stateTime <= 0.18) {
+        ses.pendingStrike = { id: resolvedId, opts: { ...o }, until: ses.elapsed + 0.2 };
+        return { ok: true, queued: true, hit: false, msg: 'Siguiente golpe preparado.' };
+      }
+      return result;
     },
 
     _initiateStrike(attacker, defender, strike, opts) {
@@ -846,8 +859,8 @@
 
       // Acercar ligeramente (paso ofensivo) si está casi a distancia
       const dist = this.getDistance();
-      if (dist > 1.5 && dist < 3.1 && !strike.isFeint) {
-        const step = Math.min(0.28, (dist - 1.45) * 0.35);
+      if (dist > 1.5 && dist <= strike.reach + 0.65 && !strike.isFeint) {
+        const step = Math.min(0.65, Math.max(0.12, dist - strike.reach + 0.18));
         this.moveFighter(attacker, attacker.facingX * step, attacker.facingZ * step);
       }
 
@@ -1017,6 +1030,7 @@
         defender.counterUntil = Math.max(defender.counterUntil, ses.elapsed + 0.65);
         defender.counterSource = 'whiff';
         this.logEvent('strike_whiff', { who: attacker.id, strike: strike.id, dist: +dist.toFixed(2) });
+        ses.lastImpact = { who: attacker.isPlayer ? 'player' : 'enemy', text: 'Fuera de alcance', until: ses.elapsed + 1.5 };
         if (attacker.isPlayer) this.setMessage(`Golpe al aire (${strike.name}): quedas expuesto.`);
         return { outcome: 'whiff' };
       }
@@ -1028,6 +1042,7 @@
         defender.state === COMBAT_STATES.STEP_BACK;
 
       if (isDodging && doesDodgeEvadeStrike(defender.state, strike)) {
+        ses.lastImpact = { who: attacker.isPlayer ? 'player' : 'enemy', text: 'Esquivado', until: ses.elapsed + 1.5 };
         defender.stats.dodges++;
         defender.counterUntil = ses.elapsed + 0.95;
         defender.counterSource = 'dodge';
@@ -1050,6 +1065,7 @@
         const isPrecise = guardAge >= 0 && guardAge <= defender.preciseBlockWindow;
 
         if (isPrecise) {
+          ses.lastImpact = { who: attacker.isPlayer ? 'player' : 'enemy', text: 'Bloqueo preciso', until: ses.elapsed + 1.5 };
           defender.stats.preciseBlocks++;
           defender.stats.blocks++;
           defender.stamina = Math.min(defender.maxStamina, defender.stamina + 8);
@@ -1084,6 +1100,7 @@
         if (!brokeGuard) {
           const chip = Math.max(1, Math.round(strike.damage * 0.2));
           defender.hp = Math.max(1, defender.hp - chip);
+          ses.lastImpact = { who: attacker.isPlayer ? 'player' : 'enemy', text: `Bloqueado · -${chip} HP`, until: ses.elapsed + 1.5 };
           if (defender.isPlayer && ses.stateRef) ses.stateRef.hp = defender.hp;
           if (!ses.headless && typeof global.AUDIO !== 'undefined') {
             global.AUDIO.play('melee_block', { x: actorPos(defender.actor)[0], z: actorPos(defender.actor)[1], volMult: 0.75 });
@@ -1133,6 +1150,7 @@
         defender.stamina = Math.max(0, defender.stamina - Math.round(dmg * 0.3));
       }
 
+      ses.lastImpact = { who: attacker.isPlayer ? 'player' : 'enemy', text: `Impacto · -${dmg} HP`, until: ses.elapsed + 1.5 };
       attacker.stats.strikesLanded++;
       attacker.stats.damageDealt += dmg;
       attacker.points += strike.damage >= 16 ? 2 : 1;
@@ -1265,15 +1283,17 @@
       }
 
       // Observación visual del ataque EN CURSO del jugador (solo cuando ya está en WINDUP visible, nunca leyendo teclas)
-      if (plF.state === COMBAT_STATES.WINDUP && plF.activeStrike && plF.stateTime >= 0.08 &&
-          (ai.state === COMBAT_STATES.NEUTRAL || ai.state === COMBAT_STATES.GUARD_HIGH || ai.state === COMBAT_STATES.GUARD_LOW)) {
+      if (plF.state === COMBAT_STATES.WINDUP && plF.activeStrike && plF.stateTime >= 0.12 + prof.mistakeRate * 0.25 &&
+           ai.observedStrike !== plF.stats.strikesThrown && ai.state === COMBAT_STATES.NEUTRAL) {
         const visibleStrike = plF.activeStrike;
         // Analizar si el jugador repite el mismo golpe en el historial visible
         const recent = ai.playerPatternWindow.slice(-4);
         const sameCount = recent.filter(r => r.id === visibleStrike.id).length;
         const patternBonus = sameCount >= 2 ? prof.adaptRate * 0.48 : 0;
 
-        const reactChance = clamp((prof.defense * 0.55 + patternBonus) * dt * 6.5, 0, 0.92);
+        // Una sola lectura por golpe observado, no una oportunidad por fotograma.
+        ai.observedStrike = plF.stats.strikesThrown;
+        const reactChance = clamp((prof.defense * 0.72 + patternBonus) * (1 - prof.mistakeRate), 0, 0.78);
         if (this.rand() < reactChance) {
           // Decidir entre esquivar direccionalmente o cubrir la altura correcta
           if (ai.stamina >= 12 && this.rand() < prof.dodgeSkill + patternBonus * 0.4) {
@@ -1289,7 +1309,9 @@
               return;
             }
           } else {
-            const gState = visibleStrike.height === 'low' ? COMBAT_STATES.GUARD_LOW : COMBAT_STATES.GUARD_HIGH;
+            const misread = this.rand() < prof.mistakeRate;
+            const low = (visibleStrike.height === 'low') !== misread;
+            const gState = low ? COMBAT_STATES.GUARD_LOW : COMBAT_STATES.GUARD_HIGH;
             if (this.transitionState(ai, gState, 0.65)) {
               this._setAnim(ai, gState === COMBAT_STATES.GUARD_LOW ? 'sf_guard_lo' : 'sf_guard_hi', 0.65);
               return;
@@ -1410,7 +1432,7 @@
         // Aplicar impacto justo al entrar en la ventana activa
         if (!fighter.hitResolved) {
           this._resolveStrikeImpact(fighter, opponent);
-          if (!this.isActive()) return;
+          if (!this.isActive() || fighter.state !== COMBAT_STATES.ATTACK) return;
         }
         if (fighter.stateTime >= fighter.stateDuration) {
           const strike = fighter.activeStrike;
@@ -1426,8 +1448,7 @@
       // Fin de estados temporizados (failsafe anti-bloqueo permanente)
       const maxDur = Math.min(fighter.stateDuration || STATE_MAX_DURATION[fighter.state] || 1.0, STATE_MAX_DURATION[fighter.state] || 2.0);
       if (fighter.state !== COMBAT_STATES.NEUTRAL &&
-          fighter.state !== COMBAT_STATES.GUARD_HIGH &&
-          fighter.state !== COMBAT_STATES.GUARD_LOW &&
+          (!fighter.isPlayer || (fighter.state !== COMBAT_STATES.GUARD_HIGH && fighter.state !== COMBAT_STATES.GUARD_LOW)) &&
           fighter.stateTime >= maxDur) {
         fighter.state = COMBAT_STATES.NEUTRAL;
         fighter.stateTime = 0;
@@ -1440,7 +1461,13 @@
 
     tick(rawDt) {
       if (!this.isActive()) return;
-      const dt = clamp(Number(rawDt) || 0.016, 0.001, 0.05); // Estable tanto a 30 como 60 FPS
+      const total = clamp(Number(rawDt) || 0.016, 0.001, 0.1);
+      if (total > 0.025) {
+        const count = Math.ceil(total / 0.025);
+        for (let i = 0; i < count && this.isActive(); i++) this.tick(total / count);
+        return;
+      }
+      const dt = total; // Estable tanto a 30 como 60 FPS
       const ses = this.session;
       ses.elapsed += dt;
       ses.cameraBlend = Math.min(1, ses.cameraBlend + dt * 4.5);
@@ -1482,6 +1509,17 @@
       if (!this.isActive()) return;
       this._tickFighter(ses.enemy, ses.player, dt);
       if (!this.isActive()) return;
+      if (ses.pendingStrike) {
+        const pending = ses.pendingStrike;
+        if (ses.elapsed > pending.until) ses.pendingStrike = null;
+        else if (ses.player.state === COMBAT_STATES.NEUTRAL) {
+          ses.pendingStrike = null;
+          this.playerStrike(pending.id, pending.opts);
+        }
+      }
+      if (this.holdState.guardHeld && ses.player.state === COMBAT_STATES.NEUTRAL && !ses.pendingStrike) {
+        this.playerGuard(true, this.holdState.guardHeight);
+      }
       this._updateAI(dt);
 
       // Sincronizar estructura CQC heredada para compatibilidad con HUD/sistemas legados
@@ -1740,6 +1778,8 @@
         round: ses.round,
         maxRounds: ses.maxRounds,
         roundTimer: Math.ceil(ses.roundTimer),
+        distance: this.getDistance(),
+        lastImpact: ses.lastImpact && ses.lastImpact.until > ses.elapsed ? ses.lastImpact : null,
         player: {
           name: plF.name, hp: plF.hp, maxHp: plF.maxHp,
           stamina: Math.round(plF.stamina), maxStamina: plF.maxStamina,
@@ -1772,20 +1812,21 @@
     // ------------------------------------------------------------------------
     drawCombatHud(ctx) {
       const hud = this.getHudSnapshot();
-      if (!hud || !ctx || typeof global.SW !== 'number') return;
-      const SW = global.SW;
+      if (!hud || !ctx) return;
+      const SW = ctx.canvas?.width || global.SW || 320;
+      const SH = ctx.canvas?.height || global.SH || 560;
 
       ctx.save();
       // Destello sutil al recibir impacto o abrir contraataque
       if (hud.hitFlash > 0) {
         ctx.fillStyle = `rgba(244,63,94,${(hud.hitFlash * 0.35).toFixed(2)})`;
-        ctx.fillRect(0, 0, SW, global.SH || 600);
+        ctx.fillRect(0, 0, SW, SH);
       } else if (hud.counterFlash > 0) {
         ctx.fillStyle = `rgba(56,189,248,${(hud.counterFlash * 0.22).toFixed(2)})`;
-        ctx.fillRect(0, 0, SW, global.SH || 600);
+        ctx.fillRect(0, 0, SW, SH);
       }
 
-      const barW = Math.min(200, SW * 0.34);
+      const barW = Math.max(40, Math.min(240, (SW - 88) / 2 - 8));
       const topY = 14;
       const gap = 36;
       const lx = SW / 2 - gap - barW;
@@ -1797,7 +1838,7 @@
       ctx.fillStyle = '#e2e8f0';
       ctx.font = '700 11px system-ui';
       ctx.textAlign = 'left';
-      ctx.fillText(`${hud.player.name}${hud.player.counterReady ? ' · ⚡CONTRA!' : ''}`, lx, topY + 9);
+      ctx.fillText(`${hud.player.name} ${Math.ceil(hud.player.hp)}/${hud.player.maxHp}`, lx, topY + 9, barW);
       // HP Jugador
       ctx.fillStyle = '#1e293b'; ctx.fillRect(lx, topY + 13, barW, 9);
       ctx.fillStyle = '#10b981'; ctx.fillRect(lx, topY + 13, barW * clamp(hud.player.hp / hud.player.maxHp, 0, 1), 9);
@@ -1811,13 +1852,20 @@
       ctx.fillRect(rx - 6, topY - 4, barW + 12, 42);
       ctx.fillStyle = '#fda4af';
       ctx.textAlign = 'right';
-      ctx.fillText(`${hud.enemy.name} (${hud.enemy.profile})`, rx + barW, topY + 9);
+      ctx.fillText(`${hud.enemy.name} ${Math.ceil(hud.enemy.hp)}/${hud.enemy.maxHp}`, rx + barW, topY + 9, barW);
       // HP Rival
       ctx.fillStyle = '#1e293b'; ctx.fillRect(rx, topY + 13, barW, 9);
       ctx.fillStyle = '#f43f5e'; ctx.fillRect(rx, topY + 13, barW * clamp(hud.enemy.hp / hud.enemy.maxHp, 0, 1), 9);
       // Resistencia Rival
       ctx.fillStyle = '#1e293b'; ctx.fillRect(rx, topY + 25, barW, 6);
       ctx.fillStyle = '#38bdf8'; ctx.fillRect(rx, topY + 25, barW * clamp(hud.enemy.stamina / hud.enemy.maxStamina, 0, 1), 6);
+
+      ctx.font = '700 10px system-ui';
+      ctx.fillStyle = '#e2e8f0';
+      ctx.textAlign = 'left';
+      ctx.fillText(`RES ${hud.player.stamina}/${hud.player.maxStamina}`, lx, topY + 41, barW);
+      ctx.textAlign = 'right';
+      ctx.fillText(`RES ${hud.enemy.stamina}/${hud.enemy.maxStamina}`, rx + barW, topY + 41, barW);
 
       // Centro: Asalto / VS
       ctx.fillStyle = 'rgba(11,18,30,0.88)';
@@ -1851,6 +1899,16 @@
         ctx.fillText(mt, SW / 2, topY + 60);
       }
 
+      ctx.textAlign = 'center';
+      ctx.font = '700 12px system-ui';
+      ctx.fillStyle = 'rgba(15,23,42,0.9)';
+      ctx.fillRect(Math.max(0, SW / 2 - 110), topY + 76, Math.min(220, SW), 38);
+      ctx.fillStyle = hud.distance <= STRIKE_CATALOG.left_jab.reach ? '#86efac' : '#fbbf24';
+      const rangeLabel = hud.distance <= STRIKE_CATALOG.left_jab.reach ? 'En alcance' : hud.distance <= STRIKE_CATALOG.right_cross.reach + 0.65 ? 'A un paso' : 'Acércate';
+      ctx.fillText(`${rangeLabel} · ${hud.distance.toFixed(1)}`, SW / 2, topY + 90);
+      ctx.fillStyle = '#f8fafc';
+      const impact = hud.lastImpact ? `${hud.lastImpact.who === 'player' ? 'Tú' : 'Rival'}: ${hud.lastImpact.text}` : hud.player.counterReady ? '¡Contraataque!' : hud.player.state === COMBAT_STATES.RECOVERY ? 'Recuperando postura' : '';
+      ctx.fillText(impact, SW / 2, topY + 106, Math.min(210, SW - 8));
       ctx.restore();
     },
 
