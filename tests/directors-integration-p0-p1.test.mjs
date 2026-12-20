@@ -187,3 +187,39 @@ test('P1: Initial life physical events require reaching the world location befor
     assert.equal(sandbox.S.m, moneyBefore + physicalChoice.effect.m, 'Reward granted upon physical completion');
   }
 });
+
+test('Regression: DAILY_LIFE_DIRECTOR never leaks autonomous NPC anims or shouts onto global.pl', () => {
+  const playerCalls = [];
+  const sandbox = {
+    Math, Date, JSON, Object, Array, Number, String, Boolean, Set, Map, console,
+    performance: { now: () => 3000 },
+    S: { hp: 100, e: 25, h: 25, y: 15, m: 50, d: 2, t: 600, hon: { g: 0, m: 0, c: 0 }, vices: { drunk: 0 }, mask: 0, rel: {}, grid: { watCut: 0 } },
+    pl: { x: 10, z: 10, fx: 1, mv: 0 },
+    NP: [
+      { n: 'Doña Rosa', x: 13, z: 10, vis: 1 },
+      { n: 'Chino, mecánico', x: 14, z: 12, vis: 1 }
+    ],
+    AM: [],
+    tm: 100,
+    clamp: (v, a, b) => Math.max(a, Math.min(b, v)),
+    anm: (actor, name) => { if (actor === sandbox.pl) playerCalls.push({ kind: 'anm', name }); },
+    shout: (actor, text) => { if (actor === sandbox.pl) playerCalls.push({ kind: 'shout', text }); }
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  const ctx = vm.createContext(sandbox);
+
+  vm.runInContext(read('js/79-daily-life-catalog.js'), ctx);
+  vm.runInContext(read('js/79-daily-life-director.js'), ctx);
+
+  const dld = sandbox.DAILY_LIFE_DIRECTOR;
+  // Trigger multiple situations with Jugador as subject and step them through all stages
+  const cat = sandbox.DAILY_LIFE_CATALOG.slice(0, 10);
+  for (const def of cat) {
+    const res = dld.triggerById(def.id, { subject: 'Jugador', x: 10, z: 10, force: true });
+    if (res && res.instance) {
+      for (let s = 0; s < 8; s++) dld.stepInstance(res.instance);
+    }
+  }
+  assert.equal(playerCalls.length, 0, `Player must never receive autonomous INICIO anims/shouts, got: ${JSON.stringify(playerCalls)}`);
+});

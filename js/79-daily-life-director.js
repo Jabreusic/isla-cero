@@ -1441,8 +1441,9 @@
         sit.trace.push({ stage: 'PERCEPCION', detail: `${perceivedCount}/${perceptions.length} NPC percibieron (${def.sensory})`, t: Math.round((global.S && global.S.t) || 0) });
       } else if (sit.stage === 'INICIO') {
         const sv = sit.startVariant;
-        if (sit.mode !== 'simplified') {
-          const subjObj = sit.subject === 'Jugador' ? global.pl : findNpcByName(sit.subject);
+        // Nunca inyectar animaciones ni burbujas autónomas de NPC sobre el jugador
+        if (sit.mode !== 'simplified' && sit.subject !== 'Jugador') {
+          const subjObj = findNpcByName(sit.subject);
           if (subjObj) {
             if (sv.anim && sv.anim !== 'idle' && typeof global.anm === 'function') {
               try { global.anm(subjObj, sv.anim, 2.2); } catch (_) {}
@@ -1626,18 +1627,32 @@
       const catalog = getCatalog();
       if (!catalog.length) return;
 
-      // 1) Evaluar 3 candidatas aleatorias cercanas al jugador (sin recorrer todo el catálogo)
+      // 1) Evaluar 3 candidatas aleatorias cercanas al jugador (sin colar situaciones de NPC al jugador)
       if (canSpawnMore('full')) {
         const [px, pz] = getPlayerPos();
+        const nearNpcs = getAllLiveNpcs().filter(n => {
+          if (isNpcEssentialBusy(n)) return false;
+          const [nx, nz] = getNpcPos(n);
+          return Math.hypot(nx - px, nz - pz) <= 22;
+        });
         for (let k = 0; k < 3; k++) {
           const def = pick(catalog);
           if (!def) continue;
           if (rand() > 0.35) continue;
+          let subject = 'Jugador';
+          let sx = px, sz = pz;
+          if (!def.requiresPlayer && def.allowsNpcOnly) {
+            const npcCand = pick(nearNpcs);
+            if (!npcCand) continue;
+            subject = npcCand.n;
+            const np = getNpcPos(npcCand);
+            sx = np[0]; sz = np[1];
+          }
           const sit = tryTriggerDefinition(def, {
             eventName: 'world_scan',
-            subject: 'Jugador',
-            x: px,
-            z: pz
+            subject,
+            x: sx,
+            z: sz
           });
           if (sit) break;
         }
@@ -1671,8 +1686,13 @@
         global.WORLD_NEXUS.on('*', (signal, payload) => {
           if (!signal) return;
           if (['power_cut', 'trash_overflow', 'stock_depleted', 'social_tension_peak', 'relief_event'].includes(signal)) {
+            const [px, pz] = getPlayerPos();
+            const nearNpc = getAllLiveNpcs().find(n => {
+              const [nx, nz] = getNpcPos(n);
+              return Math.hypot(nx - px, nz - pz) <= 24;
+            });
             emit(signal, {
-              subject: 'Jugador',
+              subject: nearNpc ? nearNpc.n : 'Vecindario',
               district: payload && payload.district,
               cause: `world_nexus:${signal}`
             });
