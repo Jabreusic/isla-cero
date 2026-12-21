@@ -63,6 +63,17 @@ window.ISLA_PILOT_SOURCE={
   },
   spatialAt(x,z){return WSD.hierarchyAt(x,z)},
   spatialAudit(){return WSD.auditWorld()},
+  screenMediaClip(object){
+    if(object.screenMedia==='cinema')
+      return typeof hasPower==='function'&&hasPower('cine_centro','ciudad')?0:null;
+    const propId=object.screenHome||object.homeFixture;
+    const item=object.decorUid
+      ?S.phys?.homeDecor?.[propId]?.placed?.find(entry=>entry.uid===object.decorUid)
+      :S.homeSys?.props?.[propId]?.placed?.find(entry=>entry.uid===object.placedUid);
+    if(!item?.on||item.condition<=10||typeof HOME==='undefined'||!HOME.hasPower(propId))return null;
+    const channel=Number(item.screenChannel??0);
+    return Number.isInteger(channel)&&channel>=0&&channel<4?channel+1:1;
+  },
   spatialAddress(id){return WSD.getAddress(id)},
   spatialVersion(){
     return typeof S!=='undefined'&&S.spatial&&S.spatial.mutations

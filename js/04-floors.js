@@ -230,7 +230,7 @@ const FLOORS={
     ],
     walls:[[-8,3.9,-1.8,4.15,2.6,'#334155'],[1.8,3.9,8,4.15,2.6,'#334155']],
     st:[
-      {k:'tv',n:'Pantalla de Cine',i:'Pantalla panorámica de proyección caribeña.',x:0,z:-6.2,w:7.6,d:.45,h:3.1,c:'#e2e8f0',sol:1,o:()=>[['🎬 Disfrutar la función ($14 · +32 energía)',()=>{const c=p(14);if(S.m<c)return `Necesitas $${c}.`;S.m-=c;S.e=Math.min(100,S.e+32);S.hp=Math.min(100,S.hp+10);adv(110);return 'Disfrutas la película en pantalla grande (+32 energía, +10 salud).'}]]},
+      {k:'tv',screenMedia:'cinema',n:'Pantalla de Cine',i:'Pantalla panorámica de proyección caribeña.',x:0,z:-6.2,w:7.6,d:.45,h:3.1,c:'#e2e8f0',sol:1,o:()=>[['🎬 Disfrutar la función ($14 · +32 energía)',()=>{const c=p(14);if(S.m<c)return `Necesitas $${c}.`;S.m-=c;S.e=Math.min(100,S.e+32);S.hp=Math.min(100,S.hp+10);adv(110);return 'Disfrutas la película en pantalla grande (+32 energía, +10 salud).'}]]},
       {k:'sofa',n:'Butacas Fila A (Izquierda)',x:-4.4,z:-2.2,w:3.4,d:.9,h:.85,c:'#991b1b',sol:1},
       {k:'sofa',n:'Butacas Fila A (Derecha)',x:4.4,z:-2.2,w:3.4,d:.9,h:.85,c:'#991b1b',sol:1},
       {k:'sofa',n:'Butacas Fila B (Izquierda)',x:-4.4,z:0,w:3.4,d:.9,h:.85,c:'#991b1b',sol:1},

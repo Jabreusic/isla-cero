@@ -112,7 +112,56 @@ const RADIO_STATIONS=[
     'musica/salsa-bachata-941/Boleto_Partido.mp3',
     'musica/salsa-bachata-941/Mi_nombre_y_mi_verdad.mp3'
   ]},
-  {id:'cero_info',n:'🏛️ Cero Informa · Tráfico y Economía',genre:'Boletines en vivo',bpm:84,baseHz:174,tracks:[]}
+  {id:'cero_info',n:'🏛️ Cero Informa · Tráfico y Economía',genre:'Boletines en vivo',bpm:84,baseHz:174,tracks:[
+    'musica/cero-informa/Cero_Informa_cortinilla.mp3',
+    'musica/cero-informa/Apertura_de_la_mañana.mp3',
+    'musica/cero-informa/El_recibo_del_Consorcio.mp3',
+    'musica/cero-informa/Precios_en_el_colmado.mp3',
+    'musica/cero-informa/Huelga_de_transporte.mp3',
+    'musica/cero-informa/Tapón_en_el_Distrito_Central.mp3',
+    'musica/cero-informa/Operativo_policial_en_Barrio_Sur.mp3',
+    'musica/cero-informa/Tormenta_en_la_costa.mp3',
+    'musica/cero-informa/Temporada_alta_en_Costa_Dorada.mp3',
+    'musica/cero-informa/Alquileres_por_las_nubes.mp3',
+    'musica/cero-informa/Buscando_trabajo.mp3',
+    'musica/cero-informa/La_quiniela_del_barrio.mp3',
+    'musica/cero-informa/El_vecino_del_que_todos_hablan.mp3',
+    'musica/cero-informa/Sofia_apagon_en_vivo.mp3',
+    'musica/cero-informa/Sofia_en_el_colmado_de_Rosa.mp3',
+    'musica/cero-informa/Sofia_en_el_Taller_de_Chino.mp3',
+    'musica/cero-informa/Sofia_tapon_y_motoconchos.mp3',
+    'musica/cero-informa/Sofia_en_Costa_Dorada.mp3',
+    'musica/cero-informa/Sofia_en_el_Puerto.mp3',
+    'musica/cero-informa/Sofia_operativo_en_el_barrio.mp3',
+    'musica/cero-informa/Sofia_buscando_al_vecino.mp3'
+  ]}
+];
+
+
+// Fase 2: director de programación de Cero Informa. Cada boletín tiene trigger
+// sobre el estado real del mundo, prioridad y cooldown en horas de juego.
+// Sin trigger activo, la emisora rota en orden como siempre.
+const CERO_INFO_PROGRAM=[
+  {f:'Sofia_apagon_en_vivo.mp3',pri:95,cd:24,when:c=>c.ev==='apagon'||c.blk},
+  {f:'Operativo_policial_en_Barrio_Sur.mp3',pri:90,cd:72,when:c=>c.ev==='redada'},
+  {f:'Sofia_operativo_en_el_barrio.mp3',pri:88,cd:72,when:c=>c.ev==='redada'||c.wanted>0},
+  {f:'Tormenta_en_la_costa.mp3',pri:90,cd:72,when:c=>c.ev==='tormenta'||c.rain>0.5},
+  {f:'Huelga_de_transporte.mp3',pri:90,cd:72,when:c=>c.ev==='huelga'},
+  {f:'Sofia_buscando_al_vecino.mp3',pri:75,cd:96,when:c=>c.rep>=15},
+  {f:'El_vecino_del_que_todos_hablan.mp3',pri:70,cd:96,when:c=>c.rep>=15},
+  {f:'Precios_en_el_colmado.mp3',pri:60,cd:48,when:c=>c.ev==='alza'},
+  {f:'Sofia_en_el_colmado_de_Rosa.mp3',pri:58,cd:48,when:c=>c.ev==='alza'&&c.dist==='barrio'},
+  {f:'Apertura_de_la_mañana.mp3',pri:50,cd:24,when:c=>c.hour>=6&&c.hour<10},
+  {f:'Sofia_tapon_y_motoconchos.mp3',pri:50,cd:24,when:c=>c.dist==='ciudad'&&((c.hour>=7&&c.hour<9)||(c.hour>=17&&c.hour<19))},
+  {f:'Tapón_en_el_Distrito_Central.mp3',pri:46,cd:24,when:c=>c.dist==='ciudad'&&((c.hour>=7&&c.hour<9)||(c.hour>=17&&c.hour<19))},
+  {f:'Sofia_en_el_Taller_de_Chino.mp3',pri:45,cd:72,when:c=>c.job===0&&c.dist==='barrio'},
+  {f:'Buscando_trabajo.mp3',pri:42,cd:72,when:c=>c.job===0},
+  {f:'El_recibo_del_Consorcio.mp3',pri:42,cd:72,when:c=>c.bill>0||c.debt>0},
+  {f:'Sofia_en_Costa_Dorada.mp3',pri:40,cd:96,when:c=>c.dist==='playa'},
+  {f:'Temporada_alta_en_Costa_Dorada.mp3',pri:38,cd:96,when:c=>c.dist==='playa'},
+  {f:'Sofia_en_el_Puerto.mp3',pri:40,cd:72,when:c=>c.dist==='puerto'},
+  {f:'Alquileres_por_las_nubes.mp3',pri:36,cd:96,when:c=>c.rentDue},
+  {f:'La_quiniela_del_barrio.mp3',pri:26,cd:24,when:c=>c.hour>=18&&c.hour<21}
 ];
 
 const DISTRICT_RADIO={
@@ -506,6 +555,63 @@ const AUDIO={
     return h*17;
   },
 
+
+  ceroInfoContext(){
+    const hon=(typeof S!=='undefined'&&S.hon)||{};
+    return {
+      ev:(typeof S!=='undefined'&&S.ev)||'',
+      blk:typeof BLK!=='undefined'&&!!BLK,
+      rain:typeof RAIN==='number'?RAIN:0,
+      hour:typeof S!=='undefined'?(S.t||0)/60:12,
+      dist:typeof curDist==='string'?curDist:'barrio',
+      wanted:(typeof S!=='undefined'&&S.wanted)||0,
+      bill:(typeof S!=='undefined'&&S.bill)||0,
+      debt:(typeof S!=='undefined'&&S.debt)||0,
+      job:typeof S!=='undefined'?S.job:undefined,
+      rep:Math.max(hon.g||0,hon.m||0,hon.c||0),
+      rentDue:typeof S!=='undefined'&&!!S.rent&&S.rent>=(S.d||1)&&(S.rent-(S.d||1))<=2,
+      gameHours:typeof S!=='undefined'?((S.d||1)*24+(S.t||0)/60):0
+    };
+  },
+
+  // Elige el próximo boletín: trigger activo de mayor prioridad fuera de
+  // cooldown; si ninguno aplica, -1 y la emisora sigue su rotación.
+  ceroInfoPick(){
+    const station=this.stationById('cero_info');
+    if(!station)return -1;
+    const ctx=this.ceroInfoContext();
+    this._ceroLast=this._ceroLast||{};
+    let best=-1,bestPri=-1;
+    CERO_INFO_PROGRAM.forEach(rule=>{
+      const idx=station.tracks.findIndex(t=>t.endsWith('/'+rule.f));
+      if(idx<0||!rule.when(ctx))return;
+      const last=this._ceroLast[rule.f];
+      if(last!==undefined&&ctx.gameHours-last<rule.cd)return;
+      if(rule.pri>bestPri){bestPri=rule.pri;best=idx}
+    });
+    return best;
+  },
+
+  ceroInfoMarkPlayed(path){
+    const file=String(path||'').split('/').pop();
+    this._ceroLast=this._ceroLast||{};
+    this._ceroLast[file]=this.ceroInfoContext().gameHours;
+  },
+
+  // Evento urgente nuevo (apagón, redada, tormenta, huelga): el boletín
+  // entra al terminar el que suena, sin cortar a mitad de frase.
+  ceroInfoUrgentCheck(){
+    const player=this.musicPlayers.radio;
+    if(!player||player.stationId!=='cero_info')return;
+    const ctx=this.ceroInfoContext();
+    const key=(ctx.blk?'apagon':ctx.ev)||'';
+    if(key===this._ceroUrgentKey)return;
+    this._ceroUrgentKey=key;
+    if(!['apagon','redada','tormenta','huelga'].includes(key))return;
+    const idx=this.ceroInfoPick();
+    if(idx>=0&&idx!==player.index)player.pendingIndex=idx;
+  },
+
   syncMusicPlayer(kind,stationId,gain,immediate){
     const player=this.musicPlayers[kind],station=this.stationById(stationId);
     const tracks=station&&Array.isArray(station.tracks)?station.tracks:[];
@@ -520,6 +626,7 @@ const AUDIO={
       player.stationId=stationId||'';
       const liveNow=Date.now()/1000+this._stationSeedSec(stationId);
       player.index=kind==='world'&&tracks.length?Math.floor(liveNow/180)%tracks.length:0;
+      if(stationId==='cero_info'){const pick=this.ceroInfoPick();player.index=pick>=0?pick:0;player.pendingIndex=undefined}
       player.url='';
       player.error='';
       joinLive=true;
@@ -550,13 +657,20 @@ const AUDIO={
             try{current.currentTime=Math.max(4,Math.min(dur-8,liveSec))}catch(e){}
           }
         };
-        if(joinLive){
+        if(joinLive&&stationId!=='cero_info'){
           current.addEventListener?.('loadedmetadata',seekLive,{once:true});
           if(current.readyState>=1)seekLive();
         }
+        if(stationId==='cero_info')this.ceroInfoMarkPlayed(path);
         current.onended=()=>{
           if(player.el!==current)return;
-          player.index=(player.index+1)%tracks.length;
+          if(stationId==='cero_info'&&player.pendingIndex!==undefined){
+            player.index=player.pendingIndex;player.pendingIndex=undefined;
+          }else if(stationId==='cero_info'){
+            const pick=this.ceroInfoPick();
+            player.index=pick>=0?pick:(player.index+1)%tracks.length;
+            if(player.index===0)player.index=1%tracks.length;
+          }else player.index=(player.index+1)%tracks.length;
           player.el=null;
           player.url='__next__';
           this.syncMusic();
@@ -675,6 +789,7 @@ const AUDIO={
   },
 
   syncMusic(){
+    this.ceroInfoUrgentCheck();
     const c=this.cfg(),station=RADIO_STATIONS[(c.radioStation||0)%RADIO_STATIONS.length];
     const ridingMusic=typeof riding!=='undefined'&&riding&&riding.veh&&riding.t!=='bici'&&
       S.vs&&S.vs[riding.t]&&S.vs[riding.t].musicOn&&(S.vs[riding.t].sound||0)>0;
@@ -808,8 +923,7 @@ const AUDIO={
     const realNews=(S.life&&S.life.newsPortal&&S.life.newsPortal[0])?S.life.newsPortal[0].title:(S.news[0]||'Tránsito fluido en los cuatro distritos.');
     this.play('ui_click');
     const track=this.currentTrack('radio');
-    const music=st.id==='cero_info'?'🎙️ Boletín local en pantalla · cortina pendiente':
-      st.tracks&&st.tracks.length?(track?`🎵 Ahora suena: ${track}`:'🎵 Música disponible'):'🎵 Sin canciones cargadas todavía';
+    const music=st.tracks&&st.tracks.length?(track?`${st.id==='cero_info'?'🎙️':'🎵'} Ahora suena: ${track}`:'🎵 Música disponible'):'🎵 Sin canciones cargadas todavía';
     return`${st.n}\n${music}\n📰 Boletín en vivo: «${realNews}»`;
   },
 

@@ -1,3 +1,4 @@
+import {screenFrame,SCREEN_ATLAS_URL,SCREEN_FRAME_MS} from './60-screen-media.mjs';
 import {surfaceColor} from './60-pilot-materials.mjs';
 import {addNativeFacade} from './60-pilot-facades.mjs?v=4';
 import {createUmbrella,positionUmbrella} from './60-pilot-umbrella.mjs';
@@ -1247,6 +1248,45 @@ function addInteriorOutletsAndCables(g,floor,x0,x1,z0,z1,entry,doorWidth,devices
     g.add(cord);
   }
 }
+let screenAtlasMaterial=null;
+const inactiveScreenMaterial=new THREE.MeshBasicMaterial({color:'#111622'});
+function getScreenAtlasMaterial(){
+  if(screenAtlasMaterial)return screenAtlasMaterial;
+  const texture=new THREE.TextureLoader().load(SCREEN_ATLAS_URL);
+  texture.colorSpace=THREE.SRGBColorSpace;
+  texture.generateMipmaps=false;
+  texture.minFilter=THREE.LinearFilter;
+  screenAtlasMaterial=new THREE.MeshBasicMaterial({map:texture,toneMapped:false});
+  return screenAtlasMaterial;
+}
+function mountInteriorScreen(group,object,fitted,dims,baseY,yaw){
+  const cinema=object.screenMedia==='cinema';
+  const width=Math.min(dims.x*(cinema?.96:.94),dims.y*(cinema?.94:.90)*16/9);
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(width,width*9/16),inactiveScreenMaterial);
+  const front=dims.z/2+.012;
+  mesh.position.set(fitted.x+Math.sin(yaw)*front,baseY+dims.y/2,fitted.z+Math.cos(yaw)*front);
+  mesh.rotation.y=yaw;
+  mesh.userData.screenMedia=true;
+  group.add(mesh);
+  state.interiorScreens.push({mesh,object,tile:-1});
+}
+function updateInteriorScreens(now,active){
+  if(!active||!state.interiorScreens?.length||now<(state.nextScreenFrame??0))return;
+  state.nextScreenFrame=now+SCREEN_FRAME_MS;
+  for(const screen of state.interiorScreens){
+    const {mesh,object}=screen;
+    const clip=source.screenMediaClip(object);
+    if(clip===null){mesh.material=inactiveScreenMaterial;continue}
+    const activeMaterial=getScreenAtlasMaterial();
+    mesh.material=activeMaterial.map.image?activeMaterial:inactiveScreenMaterial;
+    const {tile,u0,u1,v0,v1}=screenFrame(now/1000,clip);
+    if(tile===screen.tile)continue;
+    const uv=mesh.geometry.attributes.uv;
+    uv.setXY(0,u0,v1);uv.setXY(1,u1,v1);uv.setXY(2,u0,v0);uv.setXY(3,u1,v0);
+    uv.needsUpdate=true;
+    screen.tile=tile;
+  }
+}
 function syncInterior(room='casa_barrio_ground',building=null){
   const house=source.house();
   if(!state.interiorGroup){
@@ -1329,6 +1369,9 @@ function syncInterior(room='casa_barrio_ground',building=null){
   releaseCompiledMeshes(state.interiorGroup);
   state.interiorGroup.clear();
   state.interiorLeds=[];
+  for(const screen of state.interiorScreens||[])screen.mesh.geometry.dispose();
+  state.interiorScreens=[];
+  state.nextScreenFrame=0;
   const g=state.interiorGroup;
   box(g,floor.cx,-.04,floor.cz,floor.w,.08,floor.d,'#8c6b4e','propstone');
   state.floorSurface?.geometry.dispose();
@@ -1427,12 +1470,16 @@ function syncInterior(room='casa_barrio_ground',building=null){
         }
       }
     }
-    if(!modelParts(g,model,
+    if(o.screenMedia==='cinema'){
+      box(g,fitted.x,vertical.baseY+dims.y/2,fitted.z,dims.x,dims.y,dims.z,'#141827');
+    }else if(!modelParts(g,model,
       {x:fitted.x,y:vertical.baseY,z:fitted.z},dims,o.c||'#64748b',pose.rotationY,null,`furniture:${modelKey||o.k||'prop'}`)){
       const fallback=new THREE.Group();fallback.position.set(fitted.x,vertical.baseY,fitted.z);
       fallback.rotation.y=pose.rotationY;g.add(fallback);
       box(fallback,0,dims.y/2,0,dims.x,dims.y,dims.z,o.c||'#64748b','propwood');
     }
+    if(o.screenMedia==='cinema'||(o.homeItemId==='tv_smart'||o.homeItemId==='smart_tv'))
+      mountInteriorScreen(g,o,fitted,dims,vertical.baseY,pose.rotationY);
     if(mounted.length||ELECTRICAL_INTERIOR_RE.test(o.k||'')||ELECTRICAL_INTERIOR_RE.test(modelKey||'')||ELECTRICAL_INTERIOR_RE.test(o.n||'')){
       electricalDevices.push({x:fitted.x,y:vertical.baseY+dims.y*.42,z:fitted.z});
     }
@@ -1453,7 +1500,7 @@ function syncInterior(room='casa_barrio_ground',building=null){
     state.interiorLeds.push(led);
   }
   compileStaticMeshes(g,mesh=>{
-    if(mesh===state.floorSurface||mesh.material===ledDiffuserMaterial)return true;
+    if(mesh.userData.screenMedia||mesh===state.floorSurface||mesh.material===ledDiffuserMaterial)return true;
     for(let parent=mesh.parent;parent&&parent!==g;parent=parent.parent){
       if(parent.name&&(parent.name.startsWith('interior-wall-')||parent.name==='micro-led'))return true;
     }
@@ -5509,6 +5556,7 @@ function animate(now){
   state.worldGroup.visible=!frame.upperFloor;
   if(state.houseExterior)state.houseExterior.visible=!frame.upperFloor;
   if(state.interiorGroup)state.interiorGroup.visible=!!state.visibleInteriorId;
+  updateInteriorScreens(now,state.interiorGroup?.visible&&state.visibleInteriorId===frame.roomId&&!!frame.roomId);
   const showLighting=!performanceLab||performanceLab.isEnabled('lighting');
   const atmo=showLighting
     ?(performanceLab?performanceLab.measure('pilot.lighting',()=>updateLighting(frame,now)):updateLighting(frame,now))

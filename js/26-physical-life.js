@@ -1385,7 +1385,7 @@ const PHYS={
         const stObj={
           k:item.k||'table',n:item.name,i:`Objeto personalizado colocado en tu hogar (${item.itemId}).`,
           x:item.x,z:item.z,w:item.w||1.1,d:item.d||0.8,h:item.h||0.95,c:item.c||'#38bdf8',rot:item.rot||0,
-          sol:1,b:hb,customDecor:1,decorUid:item.uid,
+          sol:1,b:hb,customDecor:1,decorUid:item.uid,screenHome:'casa_barrio',homeItemId:item.itemId,
           o:()=>[
             ...(typeof HOME!=='undefined'?HOME.decorActions('casa_barrio',item):[]),
             [`📐 Mover ${item.name} a otra posición`,()=>{this.startDecorPlace('casa_barrio',item.itemId,item.name,item.c,item.k,item.w,item.d,item.h,{decorUid:item.uid,ignoreUid:item.uid,origRot:item.rot||0});return ''}],
@@ -1416,7 +1416,7 @@ const PHYS={
           if(item.inFloor!==fid)return;
           fl.st.push({
             k:item.k||'table',n:item.name,x:item.x,z:item.z,w:item.w||1.1,d:item.d||0.8,h:item.h||0.95,c:item.c||'#38bdf8',rot:item.rot||0,
-            sol:1,customDecor:1,decorUid:item.uid,pieChip:'📐 Mueble colocado',
+            sol:1,customDecor:1,decorUid:item.uid,screenHome:fid,homeItemId:item.itemId,pieChip:'📐 Mueble colocado',
             o:()=>[
               ...(typeof HOME!=='undefined'?HOME.decorActions(fid,item):[]),
               [`📐 Mover ${item.name}`,()=>{this.startDecorPlace(fid,item.itemId,item.name,item.c,item.k,item.w,item.d,item.h,{decorUid:item.uid,ignoreUid:item.uid,origRot:item.rot||0});return ''},'pri'],
@@ -1451,7 +1451,7 @@ const PHYS={
       for(const item of dec.placed||[]){
         const o={k:item.k||'table',n:item.name||item.itemId,i:'Mueble de tu propiedad.',
           x:item.x,z:item.z,w:item.w||1,d:item.d||.8,h:item.h||.9,c:item.c||'#64748b',rot:item.rot||0,
-          sol:1,b,customDecor:1,regionalDecor:1,decorUid:item.uid,
+          sol:1,b,customDecor:1,regionalDecor:1,decorUid:item.uid,screenHome:pid,homeItemId:item.itemId,
           o:()=>[...(typeof HOME!=='undefined'?HOME.decorActions(pid,item):[]),
             [`📐 Mover ${item.name||item.itemId}`,()=>{this.startDecorPlace(pid,item.itemId,item.name||item.itemId,item.c,item.k,item.w,item.d,item.h,{decorUid:item.uid,ignoreUid:item.uid,origRot:item.rot||0});return ''}],
             ['Guardar mueble',()=>{const r=this.removeDecorItem(pid,item.uid,false);return r.msg||`${item.name} guardado.`}]]};
