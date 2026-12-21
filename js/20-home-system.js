@@ -279,7 +279,15 @@ const HOME={
     if(typeof B!=='undefined'&&Array.isArray(B)){
       const bMatch=B.find(b=>b&&b.int&&(b.int.id===propId||(propId==='lomas_home'&&b.int.id==='casa_lomas')||(propId==='ensanche_apto'&&b.int.id==='condo_ensanche')));
       if(bMatch&&bMatch.int&&Array.isArray(bMatch.int.st)){
-        bMatch.int.st=bMatch.int.st.filter(s=>s&&(keepKinds.has(s.k)||s.homeFixture||s.decorUid));
+        const removed=new Set(bMatch.int.st.filter(s=>s&&!keepKinds.has(s.k)&&!s.homeFixture&&!s.decorUid));
+        bMatch.int.st=bMatch.int.st.filter(s=>s&&!removed.has(s));
+        for(const list of [typeof ST!=='undefined'&&ST,typeof MOBJ!=='undefined'&&MOBJ]){
+          if(list)for(let i=list.length-1;i>=0;i--)if(removed.has(list[i]))list.splice(i,1);
+        }
+        if(typeof CO!=='undefined'){
+          const rects=new Set([...removed].map(s=>s._collisionRect).filter(Boolean));
+          for(let i=CO.length-1;i>=0;i--)if(removed.has(CO[i].modelOwner)||rects.has(CO[i]))CO.splice(i,1);
+        }
       }
     }
     if(typeof FLOORS!=='undefined'&&FLOORS[propId]&&Array.isArray(FLOORS[propId].st)){
@@ -379,7 +387,7 @@ const HOME={
     H('g',8);H('m',8);
     news(`Compraste ${pr.n} (${furnished?'amueblada':'vacía para decorar'}). Acceso residencial y llaves activadas.`);
     save();
-    const message=`🏡 ¡Felicidades! Compraste ${pr.n} ${furnished?'amueblada':'vacía'} (-$${totalPrice}). ${furnished?'Incluye mobiliario básico.':'Está vacía y lista para que compres y coloques tus propios muebles en 3D.'}`;
+    const message=`🏡 ¡Felicidades! Compraste ${pr.n} ${furnished?'amueblada':'vacía'} (-$${totalPrice}). ${furnished?'Incluye mobiliario básico.':'Abre Mi vivienda en el teléfono para colocar muebles. En Mapa → Casa y vehículos puedes marcar la entrada.'}`;
     return typeof offerHomePower==="function"?offerHomePower(propId,message):message;
   },
 
@@ -579,6 +587,7 @@ const HOME={
     let total=0;
     for(const pid of targets){
       const pr=h.props[pid];
+      if(pr?.role==='owner'&&pr.furnished===false)this.stripStarterFurniture(pid);
       const hb=B.find(b=>b&&b.int&&b.int.id===pid);
       if(!pr||!hb||!hb.int||!Array.isArray(hb.int.st))continue;
       if(typeof ST!=='undefined'){
@@ -648,7 +657,8 @@ const HOME={
           sol:vis.k==='camera'||vis.k==='alarm'||['alfombra_arcoiris','lampara_techo','abanico_techo'].includes(placed.itemId)?0:1,b:hb,homeFixture:pid,homeItemId:placed.itemId,placedUid:placed.uid,
           surfaceVariant:it.surfaceVariant||undefined,surfaceSlots:it.surfaceSlots||undefined,
           o:()=>[
-            [`▶ Usar ${it.n}`,()=>{const result=this.useAppliance(pid,placed.uid);save();return result.msg}],
+            ...(this.itemAction(it)?[['Usar · '+this.itemAction(it),()=>{const result=this.useAppliance(pid,placed.uid);save();return result.msg}]]:[]),
+            ...(placed.on&&it.needsPower?[[`Apagar ${it.n}`,()=>this.toggleAppliance(pid,placed.uid).msg]]:[]),
             ...(typeof PHYS!=='undefined'?[[`📐 Mover ${it.n} libremente en 3D`,()=>{PHYS.startDecorPlace(pid,placed.itemId,it.n,vis.c,vis.k,vw,vd,vis.h,{homePlacedUid:placed.uid,ignoreUid:placed.uid,origRot:placed.rot||0});return ''}]]:[]),
             [`⚙️ Gestionar ${it.n}`,()=>{this.openItemDlg(pid,placed.uid);return ''}]
           ]
@@ -735,7 +745,9 @@ const HOME={
       const order=it.cat==='cocina'?[searchZones[0],searchZones[2],searchZones[1]]:it.cat==='bano'||it.cat==='limpieza'?[searchZones[1],searchZones[0],searchZones[2]]:[searchZones[2],searchZones[0],searchZones[1]];
       const category=homeVisualCategory(it);
       const pos=(Number.isFinite(placed.worldX)&&Number.isFinite(placed.worldZ)&&placed.worldPropId===propId)?{x:placed.worldX,z:placed.worldZ}:findFreeSpot(vw,vd,order,category,placed.roomId);
-      const model={k:vis.k,n:it.n,i:it.desc,x:pos.x,z:pos.z,w:vw,d:vd,h:vis.h,c:vis.c,rot:placed.rot||0,sol:vis.k==='camera'||vis.k==='alarm'||['alfombra_arcoiris','lampara_techo','abanico_techo'].includes(placed.itemId)?0:1,homeFixture:propId,homeItemId:placed.itemId,placedUid:placed.uid,surfaceVariant:it.surfaceVariant||undefined,surfaceSlots:it.surfaceSlots||undefined,o:()=>[[`▶ Usar ${it.n}`,()=>{const result=this.useAppliance(propId,placed.uid);save();return result.msg}],...(typeof PHYS!=='undefined'?[[`📐 Mover ${it.n} libremente en 3D`,()=>{PHYS.startDecorPlace(propId,placed.itemId,it.n,vis.c,vis.k,vw,vd,vis.h,{homePlacedUid:placed.uid,ignoreUid:placed.uid,origRot:placed.rot||0});return ''}]]:[]),[`⚙️ Gestionar ${it.n}`,()=>{this.openItemDlg(propId,placed.uid);return ''}]]};
+      const model={k:vis.k,n:it.n,i:it.desc,x:pos.x,z:pos.z,w:vw,d:vd,h:vis.h,c:vis.c,rot:placed.rot||0,sol:vis.k==='camera'||vis.k==='alarm'||['alfombra_arcoiris','lampara_techo','abanico_techo'].includes(placed.itemId)?0:1,homeFixture:propId,homeItemId:placed.itemId,placedUid:placed.uid,surfaceVariant:it.surfaceVariant||undefined,surfaceSlots:it.surfaceSlots||undefined,o:()=>[
+        ...(this.itemAction(it)?[['Usar · '+this.itemAction(it),()=>{const result=this.useAppliance(propId,placed.uid);save();return result.msg}]]:[]),
+        ...(placed.on&&it.needsPower?[[`Apagar ${it.n}`,()=>this.toggleAppliance(propId,placed.uid).msg]]:[]),...(typeof PHYS!=='undefined'?[[`📐 Mover ${it.n} libremente en 3D`,()=>{PHYS.startDecorPlace(propId,placed.itemId,it.n,vis.c,vis.k,vw,vd,vis.h,{homePlacedUid:placed.uid,ignoreUid:placed.uid,origRot:placed.rot||0});return ''}]]:[]),[`⚙️ Gestionar ${it.n}`,()=>{this.openItemDlg(propId,placed.uid);return ''}]]};
       if(it.surfaceVariant&&typeof SURFACE_SYS!=='undefined')SURFACE_SYS.bindSurface(model,it.surfaceVariant,[]);
       occupied.push(model);objects.push(model);
     }
@@ -897,9 +909,9 @@ const HOME={
     },0);
   },
 
-  toggleAppliance(propId,uid,opts){
+  toggleAppliance(propId,uid,opts,decor=null){
     const h=this.ensure(),pr=h.props[propId];
-    const obj=pr&&pr.placed.find(p=>p.uid===uid);
+    const obj=pr&&(decor||pr.placed.find(p=>p.uid===uid));
     if(!obj)return{ok:false,msg:'Electrodoméstico no encontrado.'};
     const it=HOME_CATALOG[obj.itemId];
     const o=opts||{};
@@ -926,9 +938,30 @@ const HOME={
     return{ok:true,on:!!obj.on,watts,msg:`${obj.on?'🟢 Encendido':'⚪ Apagado'}: ${it.n}${obj.on&&it.speeds?` (Vel. ${obj.speed})`:''}${obj.on&&it.tempRange?` (${obj.targetTemp}°C)`:''} · Consumo total hogar: ${watts}W.`};
   },
 
-  useAppliance(propId,uid,action){
+  decorActions(pid,item){
+    const itemId=({smart_tv:'tv_smart',aire_acondicionado:'aire_ac'})[item.itemId]||item.itemId;
+    const it=HOME_CATALOG[itemId];
+    if(!it)return [];
+    const run=(toggle=false)=>{
+      const obj={condition:100,channel:0,...item,itemId};
+      const result=toggle?this.toggleAppliance(pid,item.uid,{},obj):this.useAppliance(pid,item.uid,null,obj);
+      item.on=obj.on;item.channel=obj.channel;save();
+      return result.msg;
+    };
+    const label=this.itemAction(it),actions=[];
+    if(label)actions.push([label,()=>run()]);
+    if(it.needsPower&&item.on)actions.push(['Apagar '+it.n,()=>run(true)]);
+    return actions;
+  },
+
+  itemAction(it){
+    const labels={tv_smart:'Ver televisión y cambiar de canal',nevera:'Revisar alimentos',congelador:'Revisar congelados',estufa:'Cocinar ($4)',microondas:'Calentar comida ($3)',licuadora:'Preparar batida',freidora_aire:'Preparar tostones ($4)',cafetera:'Preparar café',tostadora:'Preparar tostadas ($2)',purificador:'Beber agua',lavadora:'Lavar ropa con detergente',aspiradora:'Aspirar la vivienda',estacion_limpieza_hogar:'Limpiar la vivienda',camara_hogar:'Activar vigilancia',alarma_hogar:'Activar alarma',botellon_3d:'Beber agua',tanque_gas_3d:'Abrir recetas',inversor_hogar:'Consultar respaldo'};
+    return labels[it.id]||(it.cat==='clima'?'Climatizar la habitación':it.needsPower?'Encender '+it.n:'');
+  },
+
+  useAppliance(propId,uid,action,decor=null){
     const h=this.ensure(),pr=h.props[propId];
-    const obj=pr&&pr.placed.find(p=>p.uid===uid);
+    const obj=pr&&(decor||pr.placed.find(p=>p.uid===uid));
     if(!obj)return{ok:false,msg:'Objeto no encontrado.'};
     const it=HOME_CATALOG[obj.itemId];
     if(obj.condition<=10)return{ok:false,msg:`⚠️ ${it.n} necesita reparación.`};
@@ -937,6 +970,7 @@ const HOME={
       if(!this.hasPower(propId))return{ok:false,msg:'⚡ Sin luz eléctrica no funciona el televisor.'};
       obj.on=1;
       if(typeof PLAYER_LIFE!=='undefined'){advanceGameMinutes(15,'tv');PLAYER_LIFE.gain(0,20)}
+      obj.channel=obj.channel||0;
       const ch=it.channels[obj.channel%it.channels.length];
       obj.channel=(obj.channel+1)%it.channels.length;
       S.e=Math.min(100,S.e+12);
@@ -989,12 +1023,19 @@ const HOME={
       return{ok:true,msg:`🧹 Limpiaste ${pr.n} con ${it.n}. Limpieza al 100% (+comodidad).`};
     }
     if(it.cat==='seguridad'){
-      obj.on=1;
+      const activation=this.toggleAppliance(propId,uid,{on:true},decor);
+      if(!activation.ok)return activation;
       return{ok:true,msg:`🔒 ${it.n} activo y protegiendo ${pr.n}.`};
     }
     const legacy={cafetera:'cafetera',abanico_pedestal:'ventilador',aire_ac:'ac',microondas:'microondas',licuadora:'licuadora',freidora_aire:'freidora_aire',purificador:'purificador',tostadora:'tostadora'}[it.id];
-    if(legacy&&typeof useAppliance==='function')return{ok:true,msg:useAppliance(legacy,propId)};
-    return this.toggleAppliance(propId,uid,{on:true});
+    if(legacy&&typeof useAppliance==='function'){
+      if(it.cat==='clima'){
+        const result=this.toggleAppliance(propId,uid,{on:true},decor);
+        if(!result.ok)return result;
+      }
+      return{ok:true,msg:useAppliance(legacy,propId,true)};
+    }
+    return this.toggleAppliance(propId,uid,{on:true},decor);
   },
 
   cleanHome(propId){
@@ -1237,15 +1278,20 @@ const HOME={
       if(typeof INTERIOR_EDITOR!=='undefined')actions.push({ic:'🗺️',lb:'Reubicar en el plano',sub:'Arrástralo o pulsa Buscar espacio libre',price:'Editar',close:1,fn:()=>INTERIOR_EDITOR.open(propId,{selectUid:uid})});
       if(typeof PHYS!=='undefined')actions.push({ic:'📐',lb:'Mover libremente en 3D',sub:'Camina por tu casa y colócalo exactamente donde quieras (R rotar · E confirmar)',price:'Colocar 3D',close:1,fn:()=>{PHYS.startDecorPlace(propId,obj.itemId,it.n,vis.c,vis.k,vis.w,vis.d,vis.h,{homePlacedUid:uid,ignoreUid:uid});return ''}});
       if(it.needsPower||it.cat==='clima')actions.push({ic:obj.on?'⚪':'🟢',lb:obj.on?'Apagar equipo':'Encender equipo',sub:'Control eléctrico directo',price:obj.on?'OFF':'ON',fn:()=>this.toggleAppliance(propId,uid).msg});
+      if(it.speeds)actions.push({ic:'🌀',lb:'Cambiar velocidad',sub:'Enciende el equipo a la siguiente velocidad',price:(obj.speed||1)+' / '+it.speeds,fn:()=>this.toggleAppliance(propId,uid,{on:true,speed:(obj.speed||1)%it.speeds+1}).msg});
+      if(it.tempRange)for(const delta of [-1,1]){
+        const temp=(obj.targetTemp||24)+delta;
+        if(temp>=it.tempRange[0]&&temp<=it.tempRange[1])actions.push({ic:'🌡️',lb:delta<0?'Bajar temperatura':'Subir temperatura',sub:'Encender y ajustar el aire',price:temp+' °C',fn:()=>this.toggleAppliance(propId,uid,{on:true,targetTemp:temp}).msg});
+      }
       if(obj.itemId==='inversor_hogar'&&typeof openInverterDlg==='function'){
         const invSt=typeof getInverterStatus==='function'?getInverterStatus(propId):{pct:Math.round(S.util?.invCharge||0),whNow:0,whMax:2500,nextTier:null};
         actions.push({ic:'🔋',lb:`Energía y mejoras (${invSt.pct}% · ${invSt.whNow}/${invSt.whMax} Wh)`,sub:invSt.nextTier?`Ver respaldo o mejorar a ${invSt.nextTier.n}`:'Ver estado y horas de respaldo',price:invSt.nextTier?`$${invSt.nextTier.cost}`:'Ver',close:1,fn:()=>{openInverterDlg(propId);return ''}});
       }
-      actions.push({ic:'▶',lb:`Usar ${it.n}`,sub:'Activa el efecto real del artículo',price:'Usar',fn:()=>{const r=this.useAppliance(propId,uid);save();return r.msg}});
+      if(this.itemAction(it)&&!this.itemAction(it).startsWith('Encender '))actions.unshift({ic:'▶',lb:this.itemAction(it),sub:it.desc,price:'Usar',fn:()=>{const r=this.useAppliance(propId,uid);save();return r.msg}});
       for(const r of pr.rooms)actions.push({ic:'📍',lb:`Mover a ${r.n}`,sub:'Reubica el objeto dentro de la vivienda',price:'Mover',fn:()=>this.moveItem(propId,uid,r.id).msg});
       actions.push({ic:'🔄',lb:'Girar 90°',sub:'Cambia la orientación 3D del objeto',price:'Girar',fn:()=>this.rotateItem(propId,uid).msg||'Objeto girado.'});
     }
-    const html=`<div class="storefront"><div class="store-hero"><small>EQUIPO 3D INSTALADO · ${esc(room?.n||obj.roomId)} · ${here?'📍 PRESENTE':'📱 REMOTO'}</small><strong>${esc(it.n)}</strong><span>${esc(it.desc||'')}</span><div class="store-balances"><b>${obj.on?'🟢 Encendido':'⚪ Apagado'}</b><b>Estado: ${obj.condition}%</b><b>⚡ ${it.powerW}W</b></div>${here?'':'<div class="store-notice">Acude físicamente a esta vivienda para encender, usar, mover o girar este equipo.</div>'}${notice?`<div class="store-notice" role="status">${esc(notice)}</div>`:''}</div>`
+    const html=`<div class="storefront"><div class="store-hero"><small>EQUIPO 3D INSTALADO · ${esc(room?.n||obj.roomId)} · ${here?'📍 PRESENTE':'📱 REMOTO'}</small><strong>${esc(it.n)}</strong><span>${esc(it.desc||'')}</span><div class="store-balances">${it.needsPower?`<b>${obj.on?'🟢 Encendido':'⚪ Apagado'}</b>`:''}<b>Estado: ${obj.condition}%</b><b>⚡ ${it.powerW}W</b></div>${here?'':'<div class="store-notice">Acude físicamente a esta vivienda para encender, usar, mover o girar este equipo.</div>'}${notice?`<div class="store-notice" role="status">${esc(notice)}</div>`:''}</div>`
       +`<div class="store-list">${actions.map((a,i)=>`<div class="store-entry"><button type="button" class="store-product" data-item-act="${i}"><span class="store-icon" aria-hidden="true">${a.ic}</span><span class="store-copy"><strong>${esc(a.lb)}</strong><small>${esc(a.sub)}</small></span><span class="store-price">${esc(a.price)}</span></button></div>`).join('')}</div>`
       +`<button type="button" class="store-back" data-item-back>← Volver a Mi Vivienda</button></div>`;
     show({n:`🛠️ ${it.n}`,phone:1,o:()=>[]},here?'Elige cómo usar o ubicar este objeto.':'Solo consulta remota: acude físicamente a la vivienda.',html);
@@ -1340,9 +1386,12 @@ const HOME={
     if(pr.role==='owner'&&pr.expansions.includes('nueva_habitacion')){
       allActions.push({area:'convivencia',ctx:'📱 Teléfono',ic:'🔑',lb:pr.rentedOutIncome?'Habitación adicional alquilada (+$35/día)':'Alquilar habitación adicional (+$35/día)',sub:'Genera ingresos diarios automáticos por alquiler',price:pr.rentedOutIncome?'Activa':'Alquilar',stay:1,fn:()=>{pr.rentedOutIncome=pr.rentedOutIncome?0:35;save();return pr.rentedOutIncome?'Habitación alquilada (+$35/día).':'Dejaste de alquilar la habitación.'}});
     }
-    pr.placed.forEach(p=>allActions.push({area:'mobiliario',ctx:'📍 Objeto en casa',ic:'🛠️',lb:HOME_CATALOG[p.itemId]?.n||p.itemId,sub:`${pr.rooms.find(r=>r.id===p.roomId)?.n||p.roomId} · ${p.on?'🟢 ON':'⚪ OFF'} · Estado ${p.condition}%`,price:'Gestionar',fn:()=>{this.openItemDlg(pid,p.uid)}}));
+    pr.placed.forEach(p=>allActions.push({area:'mobiliario',ctx:'📍 Objeto en casa',ic:'🛠️',lb:HOME_CATALOG[p.itemId]?.n||p.itemId,sub:`${pr.rooms.find(r=>r.id===p.roomId)?.n||p.roomId} · ${HOME_CATALOG[p.itemId]?.needsPower?(p.on?'🟢 Encendido · ':'⚪ Apagado · '):''}Estado ${p.condition}%`,price:'Gestionar',fn:()=>{this.openItemDlg(pid,p.uid)}}));
     Object.values(h.props).filter(p=>p.id!==pid&&['owner','tenant'].includes(p.role)).forEach(p=>allActions.push({area:'resumen',ctx:'📱 Teléfono',ic:'🏠',lb:`Cambiar a ${p.n}`,sub:'Gestionar esta otra propiedad',price:'Abrir',fn:()=>{this.openMyHomeDlg(p.id)}}));
 
+    if(!here&&typeof phoneMapPlace==='function'&&phoneMapPlace('home_'+pid)){
+      allActions.unshift({area:'resumen',ctx:'📍 GPS',ic:'🗺️',lb:'Cómo llegar a mi vivienda',sub:'Marcar la entrada en el mapa',price:'Ruta',fn:()=>phoneMapSelect('home_'+pid)});
+    }
     const actions=activeArea==='resumen'
       ?allActions
       :allActions.filter(a=>a.area===activeArea);

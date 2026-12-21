@@ -12,10 +12,17 @@ const WORLD_ACTIVITY={
   _simulationSteps:new WeakMap(),
 
   isCritical(npc){
-    const goal=npc&&npc.L&&npc.L.gl;
-    return !!(npc&&(npc===cur||npc===riding||
-      npc.errand||npc.publicServiceAssignment||npc.transportAssignment||
-      goal&&(goal.tx===pl||goal.act==='chase')));
+    if(!npc)return false;
+    const goal=npc.L&&npc.L.gl;
+    if(npc===cur||npc===riding||(goal&&(goal.tx===pl||goal.act==='chase')))return true;
+    if(npc.errand||npc.publicServiceAssignment||npc.transportAssignment){
+      const x=npc.px!==undefined?npc.px:npc.x;
+      const z=npc.pz!==undefined?npc.pz:npc.z;
+      if(typeof pl==='undefined'||!Number.isFinite(x)||!Number.isFinite(z))return true;
+      const dx=x-pl.x,dz=z-pl.z;
+      return dx*dx+dz*dz<=this.mediumRadius*this.mediumRadius;
+    }
+    return false;
   },
 
   isInCameraRange(npc){

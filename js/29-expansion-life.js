@@ -1293,7 +1293,7 @@ var EXP_LIFE={
       regIcs.forEach(([ix,iz,off])=>{
         if(!ICS.some(q=>q[0]===ix&&q[1]===iz))ICS.push([ix,iz,off]);
         if(!TL.some(t=>t.ix===ix&&t.iz===iz)){
-          TL.push({x:ix-4.3,z:iz-4.3,ix,iz,ax:'z',off},{x:ix+4.3,z:iz+4.3,ix,iz,ax:'x',off});
+          addIntersectionSignals(ix,iz,off);
         }
         if(typeof paintCrosswalk==='function')paintCrosswalk(ix,iz);
       });

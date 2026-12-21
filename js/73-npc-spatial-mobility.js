@@ -319,14 +319,20 @@ var NPC_SPATIAL_MOBILITY={
     if(this.routePumpRunning)return;
     this.routePumpScheduled=false;
     this.routePumpRunning=true;
-    const started=this.clock(),budgetMs=1.5,maxExpansions=64;
-    let expanded=0;
+    const started=this.clock(),budgetMs=1.0,maxExpansions=32;
+    let expanded=0,startedNew=0;
     try{
       while(this.routeQueue.length&&expanded<maxExpansions&&this.clock()-started<budgetMs){
         const request=this.routeQueue.shift();
         if(request.cancelled||this.pendingByActor.get(request.actorKey)!==request)continue;
         let stepStarted=this.clock();
         if(!request.search){
+          if(Math.hypot(request.destination.x-request.start.x,request.destination.z-request.start.z)<2.2){
+            this.completeRouteRequest(request,{ok:true,path:[{x:request.destination.x,z:request.destination.z}],roadIds:[],distance:0});
+            continue;
+          }
+          if(startedNew>=1){this.insertRouteRequest(request);break}
+          startedNew++;
           request.status='searching';
           const initial=WSD.beginRouteSearch(request.start,request.destination,request.routingMode);
           request.workMs+=Math.max(0,this.clock()-stepStarted);
@@ -337,7 +343,7 @@ var NPC_SPATIAL_MOBILITY={
           request.search=initial.search;
           stepStarted=this.clock();
         }
-        const advanced=WSD.advanceRouteSearch(request.search,Math.min(16,maxExpansions-expanded));
+        const advanced=WSD.advanceRouteSearch(request.search,Math.min(12,maxExpansions-expanded));
         request.workMs+=Math.max(0,this.clock()-stepStarted);
         expanded+=advanced.expanded||1;
         if(advanced.done)this.completeRouteRequest(request,advanced.route);
@@ -715,6 +721,33 @@ var NPC_SPATIAL_MOBILITY={
     return !!this.crosswalkAt(x,z,margin);
   },
 
+  animalCrossingExit(animal,tx,tz){
+    const {x,z}=animal;
+    if(animal._crossExit){
+      const exit=animal._crossExit;
+      if(!animal._blocked&&Math.hypot(exit.x-x,exit.z-z)>.28&&Math.hypot(exit.x-x,exit.z-z)<24)return exit;
+      animal._crossExit=null;
+      return null;
+    }
+    if(typeof WSD==='undefined'||!WSD.topology?.crosswalks)return null;
+    const g=this.crosswalkAt(x,z,0)?.geometry;
+    if(!g)return null;
+    const horizontal=g.x1-g.x0>=g.z1-g.z0;
+    const lo=horizontal?g.x0:g.z0,hi=horizontal?g.x1:g.z1;
+    const current=horizontal?x:z,goal=horizontal?tx:tz;
+    const forward=goal>hi||(goal>=lo&&current>(lo+hi)/2);
+    if(goal>=lo&&goal<=hi&&animal.species&&animal.tx===tx&&animal.tz===tz)animal.stateTimer=0;
+    for(const side of [forward,!forward]){
+      const end=side?hi+.55:lo-.55;
+      const exit=horizontal?{x:end,z:(g.z0+g.z1)/2}:{x:(g.x0+g.x1)/2,z:end};
+      const building=typeof bldAt==='function'&&bldAt(exit.x,exit.z,.25);
+      if(building&&!building.openAir)continue;
+      animal._crossExit=exit;
+      return exit;
+    }
+    return null;
+  },
+
   crosswalkGuidePoint(x,z,tx,tz){
     const cross=this.crosswalkAt(x,z,.4);
     if(!cross||!cross.geometry)return null;
@@ -901,6 +934,10 @@ if(typeof WSD!=='undefined'&&typeof WSD.subscribeSpatialMutation==='function'){
 if(typeof navStep==='function'){
   const _npcSpatialOriginalNavStep=navStep;
   navStep=function npcSpatialNavStep(npc,gx,gz,speed,dt){
+    if(npc&&(npc.t==='dog'||npc.species)){
+      const exit=NPC_SPATIAL_MOBILITY.animalCrossingExit(npc,gx,gz);
+      return _npcSpatialOriginalNavStep(npc,exit?.x??gx,exit?.z??gz,speed,dt);
+    }
     if(npc&&npc.drivingTrip&&npc.drivingTrip.phase==='driving'){
       return false;
     }

@@ -26,6 +26,18 @@ export function characterRepaintInterval(distance,animated,renderInterval){
   return Math.max(1200,renderInterval);
 }
 
+// La antigüedad evita que una multitud en primer plano congele al resto.
+export function scheduleCharacterPaints(queue,now,lowPower){
+  let moving=0;
+  for(const job of queue){
+    if(job.active)moving++;
+    const age=now-job.card.lastPaint;
+    job.priority=age+(job.active?100:0)+(job.distance<12?65:0)+(job.becameVisible?90:0);
+  }
+  queue.sort((a,b)=>b.priority-a.priority);
+  return Math.min(queue.length,Math.min(lowPower?6:12,Math.max(3,Math.ceil(moving/3))));
+}
+
 export function shouldRepaintCharacter({
   visible,becameVisible=false,stateChanged=false,viewChanged=false,
   lastPaint=0,now=0,interval

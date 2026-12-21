@@ -265,7 +265,7 @@ function buyAppliance(id){const ap=APPLIANCES[id];if(!ap)return 'Electrodomésti
   if(result.ok)H('m',2);
   return result.msg;
 }if(S.m<ap.price)return `Necesitas $${ap.price}.`;S.m-=ap.price;S.appliances[id]=1;H('m',2);return `🏠 ¡Compraste ${ap.n} (-$${ap.price})! Ya está instalado en tu vivienda.`}
-function useAppliance(id,place){S.appliances=S.appliances||{};if(!S.appliances[id])return 'No tienes ese electrodoméstico instalado.';
+function useAppliance(id,place,installed=false){S.appliances=S.appliances||{};if(!installed&&!S.appliances[id])return 'No tienes ese electrodoméstico instalado.';
   const pwr=typeof homePower==='function'?homePower(place||'cuarto_p2'):true,wat=typeof homeWater==='function'?homeWater(place||'cuarto_p2'):true;
   if(id==='estufa'){const usedGas=typeof consumeHomeGas==='function'&&consumeHomeGas(place||'cuarto_p2',8);if(!usedGas&&!pwr)return '🔥 Sin luz ni Tanque de Gas GLP conectado. Coloca un Tanque de Gas GLP en tu vivienda o espera que regrese la luz.';if(S.m<4)return 'Necesitas $4 para ingredientes.';S.m-=4;S.h=Math.min(100,S.h+(usedGas?62:55));S.e=Math.max(0,S.e-4);if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,'eat',2.2);if(typeof AUDIO!=='undefined')AUDIO.play('eat_bite');if(typeof HUELLA!=='undefined')HUELLA.practice('coc','cocinar_casa',{diff:1,tool:1});adv(25);return usedGas?`🔥 Cocinas un plato casero a fuego de Gas GLP (-$4, +62 hambre · Gas restante: ${Math.round(S.gas.tank.level)}%).`:'🍳 Cocinas un plato casero caliente (-$4, +55 hambre).'}
   if(id==='cafetera'){if(!pwr)return '⚡ Necesitas luz eléctrica en tu vivienda para usar la cafetera.';S.e=Math.min(100,S.e+28);S.thirst=Math.min(100,S.thirst+20);if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,'drink',2.0);if(typeof AUDIO!=='undefined')AUDIO.play('drink_sip');adv(10);return '☕ Café recién colado en casa (+28 energía, +20 sed, gratis).'}
@@ -328,7 +328,13 @@ const OUTFITS=[
   {n:'Cuello Alto Nocturno',c:'#334155',ot:'turtleneck',pt:'#0f172a',sh:'#111827',pants:'chinos',shoes:'loafers',price:98,cat:'Elegante',gender:'unisex'},
   {n:'Chaleco Motero',c:'#18181b',ot:'biker_vest',pt:'#0f172a',sh:'#111827',pants:'jeans',shoes:'boots',price:118,cat:'Calle',gender:'male'},
   {n:'Conjunto Fitness',c:'#06b6d4',ot:'crop_top',pt:'#0f172a',sh:'#22d3ee',pants:'joggers',shoes:'sneakers',price:74,cat:'Deportivo',gender:'female'},
-  {n:'Guayabera Azul Rey',c:'#1d4ed8',ot:'guayabera',pt:'#e2e8f0',sh:'#92400e',pants:'chinos',shoes:'loafers',price:96,cat:'Elegante',gender:'male'}
+  {n:'Guayabera Azul Rey',c:'#1d4ed8',ot:'guayabera',pt:'#e2e8f0',sh:'#92400e',pants:'chinos',shoes:'loafers',price:96,cat:'Elegante',gender:'male'},
+  {n:'Bomber de montaña',c:'#b91c1c',ot:'bomber',pt:'#78764b',pants:'cargo',sh:'#c47a39',shoes:'boots',price:108,cat:'Urbano',bottom:'Cargo oliva',footwear:'Botas de montaña'},
+  {n:'Polo de la costa',c:'#0f766e',ot:'polo',pt:'#fff1ca',pants:'shorts',sh:'#164e63',shoes:'sandals',price:54,cat:'Resort',bottom:'Bermudas arena',footwear:'Sandalias marinas'},
+  {n:'Cortaviento eléctrico',c:'#312e81',ot:'windbreaker',pt:'#475569',pants:'joggers',sh:'#2dd4bf',shoes:'sneakers',price:89,cat:'Deportivo',bottom:'Joggers grafito',footwear:'Tenis menta'},
+  {n:'Guayabera de fiesta',c:'#fda4af',ot:'guayabera',pt:'#fafafa',pants:'chinos',sh:'#881337',shoes:'loafers',price:98,cat:'Elegante',bottom:'Chinos blancos',footwear:'Mocasines vino'},
+  {n:'Sudadera de patinaje',c:'#facc15',ot:'hoodie',pt:'#5688b4',pants:'jeans',sh:'#7c3aed',shoes:'sneakers',price:67,cat:'Calle',bottom:'Jeans desteñidos',footwear:'Tenis violeta'},
+  {n:'Chaleco de rescate',c:'#ea580c',ot:'travelvest',pt:'#152f46',pants:'cargo',sh:'#27272a',shoes:'boots',price:92,cat:'Trabajo',bottom:'Cargo marino',footwear:'Botas negras'}
 ];
 const invCap=()=>S.bag==='grande'?12:S.bag==='peq'?8:4;
 const maxW=()=>+( (S.bag==='grande'?24:S.bag==='peq'?14:6) + (S.huella&&S.huella.apt?Math.max(0,Math.floor(((S.huella.apt.str||10)-10)/8)):0) + (S.huella&&S.huella.upgrades?((S.huella.upgrades.cardio||0)+(S.huella.upgrades.resistencia||0))*0.7:0) ).toFixed(1);
@@ -738,11 +744,18 @@ function buyOutfit(idx,payMode,toCloset){const of=OUTFITS[idx];if(!of)return 'Pr
   if(of.price>=100&&typeof PLAYER_LIFE!=='undefined')PLAYER_LIFE.state().purchases++;
   S.ownedOutfits.push(idx);if(toCloset){if(!S.closet.includes(idx))S.closet.push(idx)}
   H('m',2);return `🛍️ Compraste «${of.n}» ($${of.price}${payMode&&payMode!=='cash'?' con tarjeta':' en efectivo'}). ${toCloset?'Enviada al armario de tu vivienda.':'Ya disponible en tu guardarropa.'}`}
+function equippedOutfit(){
+  const top=OUTFITS[S.outfit||0]||OUTFITS[0];
+  const piece=key=>S.ownedOutfits?.includes(S.wardrobe?.[key])&&OUTFITS[S.wardrobe[key]]||top;
+  const bottom=piece('bottomIndex'),feet=piece('footwearIndex');
+  return {...top,pt:bottom.pt,pants:bottom.pants,sh:feet.sh,shoes:feet.shoes};
+}
 function changeOutfit(idx){const of=OUTFITS[idx%OUTFITS.length],realIdx=idx%OUTFITS.length;
   if(!S.ownedOutfits.includes(realIdx))return `🔒 No eres dueño de «${of.n}» ($${of.price}). Cómprala en Empeño El Gato, Boutique Sol Dorado o en el Catálogo del teléfono.`;
   const prev=S.outfit;
   S.outfit=realIdx;LO[9].ot=of.ot;LO[9].pt=of.pt;LO[9].sh=of.sh||'#f8fafc';LO[9].pants=of.pants||'regular';LO[9].shoes=of.shoes||'sneakers';delete LK[9];
   if(!S.wardrobe)S.wardrobe=defaultWardrobe();
+  delete S.wardrobe.bottomIndex;delete S.wardrobe.footwearIndex;
   S.wardrobe.topOn=1;S.wardrobe.pantsOn=1;S.wardrobe.shoesOn=1;
   if(prev!==realIdx){
     const w=S.wardrobe;
@@ -1045,6 +1058,7 @@ function clothPurchaseDlg(index,fromPhone,notice=''){
         <span class="cloth-purchase-category">${esc(of.cat)}</span>
       </div>
       <div class="cloth-purchase-details">
+        ${of.bottom?`<div><span>Incluye</span><strong>${esc(of.bottom)} · ${esc(of.footwear)}</strong></div>`:''}
         <div><span>Precio</span><strong>${owned?'Adquirida':`$${of.price}`}</strong></div>
         <div><span>Pago</span><strong>${esc(fromPhone?'Tarjeta bancaria':'Efectivo')}</strong></div>
       </div>

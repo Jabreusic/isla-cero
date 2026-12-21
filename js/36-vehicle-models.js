@@ -113,6 +113,53 @@
         .57, .18, .16, .22, metal, 3));
     }
     hoverModules(p, w, l, .34, .17); lights(p, w, l, .7, .68);
+    // Variantes con la misma posición del conductor y los mismos anclajes de levitación.
+    // set eleva las piezas, por eso se clonan antes de registrar el modelo base.
+    function variant(id,height,omit,extras){
+      const parts=p.filter(piece=>!omit.test(piece.id)).map(piece=>({
+        ...piece,position:{...piece.position},size:{...piece.size}
+      }));
+      set(id,{x:w,y:height,z:l},parts.concat(extras));
+    }
+    const ivory=paint('#fff1cf'),chrome=paint('#dbeafe','#97a9bf','#f8fafc');
+    const sides=make=>[-1,1].flatMap(make);
+    variant('brisa',1.45,/^(roof|rear-window|rear-post|b-pillar|.*side-window)/,[
+      part('folded-top',0,1.04,-1.32,1.47,.16,.32,pod),
+      ...sides(i=>[part('roll-hoop-'+i,i*.35,1.21,-.51,.43,.12,.11,chrome),
+        part('belt-'+i,i*.85,.89,0,.04,.08,3.5,ivory)])
+    ]);
+    variant('trueno',1.52,/^front-grille/,[
+      part('intake',0,.62,1.93,1.23,.31,.07,pod),
+      part('wing',0,1.29,-1.72,1.78,.08,.34,pod),
+      part('splitter',0,.22,1.91,1.76,.07,.24,pod),
+      ...sides(i=>[part('wing-post-'+i,i*.55,1.12,-1.72,.08,.31,.14,metal),
+        part('roof-stripe-'+i,i*.16,1.495,-.29,.16,.02,1.36,ivory),
+        tilted(part('race-stripe-'+i,i*.16,1.08,1.29,.16,.04,1.07,ivory),.11)])
+    ]);
+    variant('sierra',1.86,/^roof/,[
+      part('canopy',0,1.49,-.35,1.51,.14,1.57,body),
+      part('roof-basket',0,1.59,-.36,1.35,.09,1.29,metal),
+      part('field-case',0,1.74,-.54,1.14,.22,.76,paint('#ac8144')),
+      part('bull-bar',0,.74,2,1.48,.1,.1,metal),
+      ...sides(i=>[part('guard-'+i,i*.48,.56,2,.09,.57,.1,metal),
+        part('spot-'+i,i*.5,1.64,.38,.23,.19,.15,lamp)])
+    ]);
+    variant('coral',1.59,/^(roof|rear-window|trunk)/,[
+      part('long-roof',0,1.51,-.63,1.45,.15,2.08,ivory),
+      part('hatch-glass',0,1.2,-1.72,1.33,.49,.06,glass),
+      part('hatch-lip',0,.98,-1.76,1.52,.1,.21,body),
+      ...sides(i=>[part('cargo-glass-'+i,i*.69,1.21,-1.39,.06,.48,.55,glass),
+        part('hatch-post-'+i,i*.69,1.21,-1.68,.1,.5,.12,ivory)])
+    ]);
+    variant('lucero',1.52,/^(roof|front-grille|headlamp)/,[
+      part('vinyl-roof',0,1.44,-.29,1.36,.13,1.46,ivory),
+      part('chrome-grille',0,.69,1.93,.9,.38,.09,chrome),
+      ...Array.from({length:7},(_,i)=>part('slot-'+i,(i-3)*.12,.69,1.98,.045,.32,.02,pod)),
+      ...sides(i=>[wedge('fin-'+i,i*.78,1,-1.46,.14,.46,.85,body,.9),
+        part('chrome-line-'+i,i*.86,.73,0,.04,.055,3.74,chrome),
+        part('lamp-frame-'+i,i*.65,.73,1.93,.34,.31,.09,chrome),
+        part('classic-light-'+i,i*.65,.73,1.99,.25,.23,.07,lamp)])
+    ]);
     set('car', { x: w, y: 1.5, z: l }, p);
   }
 

@@ -1289,3 +1289,20 @@ body.hud-ctx-shopping #hudMinimap{
   opacity:0!important;
   pointer-events:none!important;
 }
+
+/* Mantener filas completas al instalar más aplicaciones. */
+#dlg.phone.phone-launcher .app-grid{
+  grid-template-rows:none;grid-auto-rows:minmax(72px,auto);align-content:start;
+  overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding-bottom:8px
+}
+#dlg.phone .map-categories{flex-wrap:wrap;overflow:visible;flex:none}
+#dlg.phone #dbody{touch-action:pan-y}
+#pilotAim{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;pointer-events:none;width:5px;height:5px;border-radius:50%;background:white;box-shadow:0 0 0 1px #0009,0 1px 4px #000}
+#pilotAim.ready{background:#65ffbf;outline:2px solid #65ffbf;outline-offset:4px;filter:drop-shadow(0 1px 2px #000)}
+body:is(.dlg-open,.deep-conversation,.dock-open) #pilotAim{display:none}
+
+#driveHud #dhLight:not(:empty){
+  position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);
+  padding:6px 12px;border-radius:12px;background:#081522ed;color:#fff;
+  font:800 13px/1.2 system-ui;white-space:nowrap;pointer-events:none
+}

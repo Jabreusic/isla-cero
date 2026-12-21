@@ -6,10 +6,26 @@ const FK=v=>v.t==='car'?'fuel2':'fuel',IN={l:0,r:0,a:0,b:0},GS={moto:{R:-3,N:0,1
 $('cK').addEventListener('click',()=>toggleEng());$('cU').addEventListener('click',()=>shift(1));$('cD').addEventListener('click',()=>shift(-1));if($('cH'))$('cH').addEventListener('click',()=>honkHorn());
 function honkHorn(){if(!riding)return;shout(pl,riding.t==='bici'?'¡Riiing! ¡Paso!':'¡PIIIIII!',1.6);if(typeof ANIMALIA!=='undefined')ANIMALIA.onLoudNoise(pl.x,pl.z,9.5);NP.concat(AM).forEach(o=>{if(!o.vis||o.t==='dog')return;const q=pp(o),d=Math.hypot(q[0]-pl.x,q[1]-pl.z);if(d<8.5&&!(o.dg>tm)){o.dg=tm+2.5;anm(o,'dodge',.8);const sg=(q[0]-pl.x)>=0?1:-1;movo(o,sg*1.5,0)}})}
 function spawnCar(){if(S.impound&&S.impound.car)return;S.fuel2=S.fuel2||0;if(VH.some(v=>v.t==='car'))return;const v=mkV('car',(S.vs&&S.vs.car&&S.vs.car.col)||'#8ecae6',-6.5,-4.8);Object.assign(v,{len:3.8,wd:1.7,ax:'x',wait:0,hold:0,k:90})}
+if(S.car)spawnCar();
 function buyCar(){if(S.car)return 'Ya tienes carro.';if(S.m<2400)return 'El sedán usado cuesta $2400.';S.m-=2400;S.car=1;S.fuel2=30;spawnCar();H('g',2);news('Compraste un sedán usado.');return '«Es tuyo.» El sedán está estacionado cerca del colmado de Rosa.'}
 function refuelC(){const c=p(18);if(S.fuel2>=100)return 'El tanque está lleno.';if(S.m<c)return 'No te alcanza para gasolina.';S.m-=c;S.fuel2=Math.min(100,S.fuel2+50);return 'Llenas medio tanque del sedán.'}
-function nextLight(){const ax=Math.abs(Math.sin(ang))>=Math.abs(Math.cos(ang))?'x':'z',dir=(ax==='x'?Math.sign(Math.sin(ang)):Math.sign(Math.cos(ang)))||1;
-  for(const[ix,iz]of ICS){const onLn=ax==='z'?Math.abs(pl.x-ix)<4.5:Math.abs(pl.z-iz)<4.5;if(!onLn)continue;const al=((ax==='z'?iz-pl.z:ix-pl.x))*dir;if(al>-1.8&&al<16)return{ix,iz,ax,dir,al,ph:tlPhase(ix,iz,ax)}}return null}
+function nextLight(){
+  const ax=Math.abs(Math.sin(ang))>=Math.abs(Math.cos(ang))?'x':'z';
+  const dir=Math.sign(ax==='x'?Math.sin(ang):Math.cos(ang))||1;
+  const front=vehicleHalfExtents(riding).halfLen;
+  let nearest=null;
+  for(const head of TL){
+    if(head.ax!==ax||head.dir!==dir)continue;
+    const {ix,iz}=head;
+    const across=ax==='z'?pl.x-ix:pl.z-iz;
+    if(Math.abs(across)>3.65)continue;
+    const al=(ax==='z'?iz-pl.z:ix-pl.x)*dir;
+    const gap=al-4.55-front;
+    if(gap< -3||gap>38||nearest&&gap>=nearest.gap)continue;
+    nearest={ix,iz,ax,dir,al,gap,head,ph:tlPhase(ix,iz,ax)};
+  }
+  return nearest;
+}
 function playerMustYieldAtCrossing(){
   const px=pl.x,pz=pl.z;
   for(let i=0;i<ICS.length;i++){
@@ -32,6 +48,15 @@ function playerMustYieldAtCrossing(){
   return false;
 }
 function wrapAng(a){while(a>Math.PI)a-=Math.PI*2;while(a<-Math.PI)a+=Math.PI*2;return a}
+function crossedWarnedRed(v,light,dt){
+  const prev=v.signalApproach;
+  if(!light||light.ph!=='r'||vel<=0&&light.gap<0){v.signalApproach=null;return false}
+  const same=prev&&prev.head===light.head&&tm-prev.time<=Math.max(.25,dt*2);
+  const canStop=light.gap>Math.max(1,vel*.45+vel*vel/16);
+  const warned=same?prev.warned||canStop:canStop;
+  v.signalApproach={head:light.head,time:tm,gap:light.gap,warned,displayed:same&&prev.displayed};
+  return !!(same&&prev.displayed&&prev.warned&&prev.gap>=0&&light.gap<0&&vel>2.2);
+}
 const DRIVE_TRAIL=[];
 function getDriveMode(){return S.driveMode==='rotary'?'rotary':S.driveMode==='steer_north'?'steer_north':'arcade'}
 function driveModeLabel(mode){
@@ -71,6 +96,10 @@ function cycleDriveMode(){
 }
 try{const savedDm=localStorage.getItem('islacero_drive_mode');if(savedDm==='arcade'||savedDm==='rotary'||savedDm==='steer_north')S.driveMode=savedDm;else if(S.driveMode==='simple'||!S.driveMode)S.driveMode='steer_north'}catch(e){}
 function driveTrafficNotice(light){
+  if(light&&light.gap>=0&&light.ph!=='off'){
+    const notice={r:'🔴 ALTO',y:'🟡 PRECAUCIÓN',g:'🟢 PASO'}[light.ph];
+    return notice+' · '+Math.ceil(light.gap)+' m';
+  }
   const vertical=Math.abs(Math.cos(ang))>Math.abs(Math.sin(ang));
   const across=vertical?pl.x:pl.z,along=vertical?pl.z:pl.x;
   const roads=vertical?[-88,0,76]:[-152,-76,0,84];
@@ -98,7 +127,7 @@ function dismount2(){const v=riding;if(Math.abs(vel)>3.5){toast('Frena antes de 
 function lawTick(dt,road=roadAt(pl.x,pl.z)){const v=riding;if(!v||v.t==='bici'||cur)return;
   const spA=Math.abs(vel),copNear=TR.some(q=>q.cop&&Math.hypot(q.x-pl.x,q.z-pl.z)<24);
   const nl=nextLight();
-  if(nl&&nl.ph==='r'&&nl.al>-1.2&&nl.al<1.8&&vel>2.2&&tm>lawCd){
+  if(crossedWarnedRed(v,nl,dt)&&tm>lawCd){
     lawCd=tm+10;
     if(road.signals||road.isRegional||copNear||S.ev==='redada'){flash=.25;addCrime(1,'Pasarse semáforo en rojo',30,true);toast('📸 ¡Fotomulta! Te volaste un semáforo en rojo (+$30).')}
     else{wit(['¡Ey, loco, estaba en rojo!','¡Casi chocas, animal!']);toast('⚠️ Te volaste un semáforo en rojo (cuidado si hay patrulla).')}
@@ -106,19 +135,21 @@ function lawTick(dt,road=roadAt(pl.x,pl.z)){const v=riding;if(!v||v.t==='bici'||
   if(road.speedLimit>0&&spA*3.6>road.speedLimit+.001&&(road.signals||road.isRegional||copNear)){spdT+=dt;if(spdT>2.2&&tm>lawCd){lawCd=tm+14;spdT=0;addCrime(1,'Exceso de velocidad',35,true);toast(`📸 Multa por exceso de velocidad (límite ${road.speedLimit} km/h).`)}}else spdT=Math.max(0,spdT-dt*2);
   if(vel>5.2&&copNear&&tm>lawCd){const ax=Math.abs(Math.sin(ang))>=Math.abs(Math.cos(ang))?'x':'z',dir=(ax==='x'?Math.sign(Math.sin(ang)):Math.sign(Math.cos(ang)))||1;
     const lnC=ax==='z'?(Math.abs(pl.x)<3.6?0:Math.abs(pl.x-76)<3.6?76:null):(Math.abs(pl.z)<3.6?0:Math.abs(pl.z+76)<3.6?-76:null);
-    if(lnC!==null){const latOff=(ax==='z'?pl.x-lnC:pl.z-lnC)*dir;if(latOff<-.55){lawCd=tm+16;addCrime(1,'Conducir en contravía',30,true);toast('🚔 ¡Contravía! La patrulla te abrió multa (+$30).');return}}
+    if(lnC!==null){const latOff=(ax==='z'?pl.x-lnC:pl.z-lnC)*dir;if((ax==='z'?-latOff:latOff)<-.55){lawCd=tm+16;addCrime(1,'Conducir en contravía',30,true);toast('🚔 ¡Contravía! La patrulla te abrió multa (+$30).');return}}
     if(S.vices&&S.vices.drunk>=40&&tm>lawCd){lawCd=tm+20;addCrime(2,'Conducir bajo efectos del alcohol',55,true);toast('🚔 ¡DUI! Conducías borracho frente a una patrulla (+$55).');return}
     if(!S.lic&&Math.random()<.15){lawCd=tm+22;addCrime(1,'Conducir sin licencia',40,true);toast('🚔 Patrulla detectó que conduces sin Licencia (+$40). Saca tu licencia en Comisaría.')}}}
 function ride2(dt){const v=riding,t=v.t,fk=FK(v),stV=t!=='bici'?S.vs[t]:null;
 const mode=getDriveMode();
 const capK=stV?((stV.tir<25?.76:1)*(stV.eng<25?.78:1)*(stV.turbo?1.25:1)):1;
-const topGearSpeed=t==='moto'?14.5:t==='car'?13.8:9.2;
+// Escala urbana del sedán base (135 km/h en el catálogo).
+const spec=t==='car'&&typeof VEH_CATALOG!=='undefined'&&VEH_CATALOG[v.bodyModel];
+const topGearSpeed=t==='moto'?14.5:t==='car'?13.8*(spec?.maxSpd||135)/135:9.2;
 const road=roadAt(pl.x,pl.z);
 v.speedLimit=Number(road.speedLimit)||0;
 const assisted=S.driveAssist!==false&&v.speedLimit>0;
 const power=t==='bici'&&S.boardCharge<=0?.35:1;
 const maxSpd=Math.min(topGearSpeed*capK*power,assisted?v.speedLimit/3.6:Infinity);
-const acceleration=t==='moto'?8:t==='car'?7:5;
+const acceleration=t==='moto'?8:t==='car'?(spec?.accel||7):5;
 const entrySpeed=vel;
 const _isRotaryDrive=typeof getDriveMode==='function'&&getDriveMode()==='rotary';
 const hb=!!(K[' ']||(typeof gpButtons!=='undefined'&&(_isRotaryDrive?gpButtons[2]:gpButtons[4])));

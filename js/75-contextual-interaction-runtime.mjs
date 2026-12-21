@@ -1,4 +1,4 @@
-import {ContextualInteractionRegistry} from './74-contextual-interactions.mjs?v=3';
+import {ContextualInteractionRegistry} from './74-contextual-interactions.mjs?v=4';
 
 const host=window.ISLA_LEGACY_INTERACTION;
 if(!host)throw new Error('No se pudo conectar el registro contextual con el mundo.');
@@ -49,7 +49,7 @@ function render(){
   if(hidden){renderedState='';return}
   const signature=candidates.map(candidate=>
     `${candidate.entity.id}:${candidate.entity.name}:${candidate.primaryAvailable?candidate.primary.label:candidate.secondary.label}`).join('|');
-  const next=[signature,registry.selectedId,selected.primaryAvailable,selected.secondaryAvailable,
+  const next=[signature,!!registry.aimScore,registry.selectedId,selected.primaryAvailable,selected.secondaryAvailable,
     selected.secondary?.buttonLabel,selected.secondary?.label].join('|');
   if(next===renderedState)return;
   renderedState=next;
@@ -64,7 +64,7 @@ function render(){
     targetSelect.value=selectedId||'';
     renderedTargetIds=signature;
   }else targetSelect.value=registry.selectedId||'';
-  targetSelect.hidden=candidates.length<2;
+  targetSelect.hidden=!!registry.aimScore||candidates.length<2;
   targetLabel.textContent=`${selected.entity.name} · ${
     selected.primaryAvailable?selected.primary.label:selected.secondary.label}`;
   primaryButton.hidden=!selected.primaryAvailable;
@@ -126,13 +126,16 @@ window.addEventListener('keydown',event=>{
   if(typeof riding!=='undefined'&&riding)return;
   if(event.repeat||event.ctrlKey||event.metaKey||event.altKey||isEditableTarget(event.target))return;
   const key=event.key.toLowerCase(),selected=registry.selected;
+  if(key==='e'&&registry.aimScore&&!selected){
+    event.preventDefault();event.stopImmediatePropagation();return;
+  }
   if(key==='e'&&selected&&selected.primaryAvailable){
     event.preventDefault();event.stopImmediatePropagation();execute('primary');return;
   }
   if(key==='f'&&selected&&selected.secondaryAvailable&&!combatOwnsContextKeys()){
     event.preventDefault();event.stopImmediatePropagation();execute('secondary');return;
   }
-  if(key==='tab'&&registry.candidates.length>1&&!combatOwnsContextKeys()){
+  if(key==='tab'&&!registry.aimScore&&registry.candidates.length>1&&!combatOwnsContextKeys()){
     event.preventDefault();event.stopImmediatePropagation();registry.cycle();render();
   }
 },true);

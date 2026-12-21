@@ -525,13 +525,24 @@ export function createAmbientDetails(THREE,world,heightAt,buildings=[]){
         root.remove(group);tiles.delete(key);tileColliders.delete(key);colliderVersion++;
       }
     },
-    update(time){
-      if(pending.length){
+    update(time,focusX=NaN,focusZ=NaN,skipBuild=false){
+      if(!skipBuild&&pending.length){
         const {key,tile}=pending.shift();
         makeTile(key,tile);
       }
+      const hasFocus=Number.isFinite(focusX)&&Number.isFinite(focusZ);
       for(const mesh of moving){
         if(!mesh.parent||!mesh.parent.visible)continue;
+        if(hasFocus){
+          const mx=mesh.userData.baseX??mesh.position.x;
+          const mz=mesh.userData.baseZ??mesh.position.z;
+          const dx=mx-focusX,dz=mz-focusZ;
+          if(dx*dx+dz*dz>576){
+            if(mesh.visible)mesh.visible=false;
+            continue;
+          }
+          if(!mesh.visible)mesh.visible=true;
+        }
         const t=time*.001+mesh.userData.phase;
         if(mesh.userData.flutter){
           mesh.position.y=mesh.userData.baseY+.1+.12*Math.sin(t*2);

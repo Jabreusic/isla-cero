@@ -218,7 +218,7 @@ function phoneWifiHomeId(){if(typeof upFloor==='undefined'||!upFloor)return '';
 function phoneOnWifi(){const id=phoneWifiHomeId();return !!(id&&typeof homeNet==='function'&&typeof homePower==='function'&&homeNet(id)&&homePower(id))||(typeof NEIGHBOR_UTILS!=='undefined'&&NEIGHBOR_UTILS.phoneWifi())}
 function updatePhoneStatusBar(){if(!cur||!cur.phone)return;const bt=Math.round((S.phone&&S.phone.bat)||0),dtM=Math.round((S.phone&&S.phone.data)||0),wifi=phoneOnWifi(),netOk=wifi||dtM>0,hh=Math.floor(S.t/60),mm=Math.floor(S.t%60),bIc=bt<=0?'🪫':bt<15?'🔴':bt<30?'🟠':'🔋';$('pnet').textContent=`${wifi?'🛜 Wi-Fi ·':!netOk?'📵':'📶'} ${dtM}MB`;$('pclk').textContent=`${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')} · ${dayN()} · Día ${S.d} · ${bIc}${bt}%`}
 function phoneBack(){if(!cur)return;if(phoneHistory.length){const prev=phoneHistory.pop();phTab=prev.tab;if(prev.o.phoneLauncher)return menu('home');if(prev.o.refreshPhone)return prev.o.refreshPhone();show(prev.o,prev.m,prev.html===null?undefined:prev.html);return}closeDlg()}
-function showPhoneRecents(){const html=phoneRecentApps.length?`<div class="recent-apps">${phoneRecentApps.map(app=>`<button class="recent-app" onclick="openApp('${app.id}')"><i style="background:${esc(app.color)}">${esc(app.icon)}</i><span>${esc(app.label)}</span></button>`).join('')}</div>`:'<div class="recent-empty"><span>▢</span><strong>No hay aplicaciones recientes</strong><small>Las apps que abras aparecerán aquí.</small></div>';show({n:'Aplicaciones recientes',phone:1,phoneRecent:1,o:()=>[]},'Aplicaciones abiertas recientemente',html)}
+function showPhoneRecents(){const html=phoneRecentApps.length?`<div class="recent-apps">${phoneRecentApps.map(app=>`<button class="recent-app" onclick="openApp('${app.id}')"><i style="background:${esc(app.color)}">${phoneAppIcon(app.id,esc(app.icon))}</i><span>${esc(app.label)}</span></button>`).join('')}</div>`:'<div class="recent-empty"><span>▢</span><strong>No hay aplicaciones recientes</strong><small>Las apps que abras aparecerán aquí.</small></div>';show({n:'Aplicaciones recientes',phone:1,phoneRecent:1,o:()=>[]},'Aplicaciones abiertas recientemente',html)}
 function openPhoneRecents(){if(!cur||!cur.phone||cur.phoneRecent)return;const prev=capturePhoneView();if(prev)phoneHistory.push(prev);showPhoneRecents()}
 function setTheme(t){try{localStorage.setItem('islacero_theme',t)}catch(e){}if(document.documentElement)document.documentElement.setAttribute('data-theme',t)}
 try{const th=localStorage.getItem('islacero_theme');if(th&&document.documentElement)document.documentElement.setAttribute('data-theme',th)}catch(e){}
@@ -642,7 +642,12 @@ function showPie(o,opts,chipTxt){
     dialogue.classList.toggle('bottom',py<(typeof innerHeight==='number'?innerHeight:720)*.4);
   }
   const nm=String(o.n||'').replace(/^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\s]+/u,'').split(/[·,(]/)[0].trim()||'Acción';
-  if($('pieIc'))$('pieIc').textContent=dlgCat?'↩️':(o&&o.deepConversation&&o.moodIcon)?o.moodIcon:pieIconFor(o);
+  if($('pieIc')){
+    const icon=!dlgCat&&o&&!o.deepConversation&&typeof placeIcon==='function'
+      ?placeIcon(o.b?.int?.id||(o.veh&&o.t==='car'?'vehicle_car':'')):'';
+    if(icon)$('pieIc').innerHTML=icon;
+    else $('pieIc').textContent=dlgCat?'↩️':(o&&o.deepConversation&&o.moodIcon)?o.moodIcon:pieIconFor(o);
+  }
   if($('pieNm'))$('pieNm').textContent=dlgCat?'Volver':o.deepConversation?'Cerrar':nm;
   hub.setAttribute('aria-label',dlgCat?'Volver a las opciones de '+nm:'Cerrar conversación con '+nm);
   hub.onclick=()=>{if(typeof AUDIO!=='undefined')AUDIO.play('ui_click');if(dlgCat){dlgCat=null;piePage=0;o._pieNav=1;show(o,dlgLastMsg);delete o._pieNav}else closeDlg()};
@@ -1563,7 +1568,7 @@ function rememberPhoneApp(id){const tile=Array.from(document.querySelectorAll('.
 function openApp(id){if(id==='cfg'&&S.phone.bat<=0)return appAjustes(true);if(S.phone.bat<=0){phoneDeadScreen();return}
   const kidsSafeIds=['mp','familia','animalia','map','radio','eats','inv'];
   const inKids=typeof HOME_LIFE!=='undefined'&&HOME_LIFE.isKidsMode();
-  if(id!=='inv'&&id!=='appstore'&&!(inKids&&kidsSafeIds.includes(id))&&!isAppInstalled(id)){const meta=PHONE_APP_STORE_CATALOG.find(a=>a.id===id);toast(`🛍️ Descarga «${meta?meta.name:id}» primero en Cero App Store.`);return openApp('appstore')}
+  if(id!=='vivienda'&&id!=='inv'&&id!=='appstore'&&!(inKids&&kidsSafeIds.includes(id))&&!isAppInstalled(id)){const meta=PHONE_APP_STORE_CATALOG.find(a=>a.id===id);toast(`🛍️ Descarga «${meta?meta.name:id}» primero en Cero App Store.`);return openApp('appstore')}
   if(id!=='cfg'&&drainBat(1)<=0){phoneDeadScreen();return}
   const previous=capturePhoneView(),fromPhone=!!(cur&&cur.phone);if(previous)phoneHistory.push(previous);rememberPhoneApp(id);if(fromPhone)phoneFlowDepth++;
   try{
@@ -1575,6 +1580,7 @@ function openApp(id){if(id==='cfg'&&S.phone.bat<=0)return appAjustes(true);if(S.
     if(id==='consorcio')return appConsorcio();
     if(id==='net')return appInternet('home');
     if(id==='msg')return menu('msg');
+    if(id==='vivienda')return HOME.openMyHomeDlg();
     if(id==='map')return menu('map');
     if(id==='inv')return invDlg();
     if(id==='recipes')return craftDlg('cook','phone');
@@ -1612,10 +1618,50 @@ const PHONE_MAP_PLACES=[
   {id:'glp2',icon:'🔥',cat:'transporte',desc:'Envasadora Caribe-Gas GLP (Distrito Central)'}
 ];
 let phoneMapCategory='cerca';
-function phoneMapPlace(id){const info=PHONE_MAP_PLACES.find(p=>p.id===id)||{id,icon:'📍',cat:'otros',desc:'Lugar de Isla Cero'},b=typeof B!=='undefined'&&B.find(x=>x.int&&x.int.id===id);return b?{...info,n:b.n,x:b.x,z:b.z,d:Math.round(Math.hypot(pl.x-b.x,pl.z-b.z))}:null}
+function phonePersonalPlaces(){
+  const pins=[];
+  function add(id,icon,n,desc,x,z){
+    pins.push({id,icon,n,desc,x,z,cat:'mios',d:Math.round(Math.hypot(pl.x-x,pl.z-z))});
+  }
+  if(typeof B!=='undefined'&&typeof HOME!=='undefined'){
+    const homes=Object.values(HOME.ensure().props);
+    const regional=S.worldExp?.homes||{};
+    for(const [key,id] of [['lomas','casa_lomas'],['ensanche','condo_ensanche']]){
+      if((regional[key+'Own']||regional[key+'Rent']>=S.d)&&!homes.some(p=>p.id===id&&['owner','tenant'].includes(p.role))){
+        homes.push({id,role:regional[key+'Own']?'owner':'tenant'});
+      }
+    }
+    for(const p of homes){
+      if(!['owner','tenant'].includes(p.role))continue;
+      const b=B.find(q=>p.id==='apto_ciudad'?q.n==='Residencial Mirador':q.int?.id===(p.id==='cuarto_p2'?'cuarto':p.id));
+      if(!b)continue;
+      const side=b.int?.entrySide||'north';
+      const dx=side==='east'?1:side==='west'?-1:0,dz=side==='north'?1:side==='south'?-1:0;
+      add('home_'+p.id,'🏠',p.n||b.n,p.id==='cuarto_p2'?'Entra y sube las escaleras':p.id==='apto_ciudad'?'Interactúa con el residencial para subir':'Entrada · Cruza la puerta a pie',b.x+dx*(b.w/2+.7),b.z+dz*(b.d/2+.7));
+    }
+  }
+  if(typeof VH!=='undefined')for(const t of ['car','moto']){
+    const v=VH.find(q=>q.t===t);
+    if(!v||!S[t]||S.impound?.[t])continue;
+    const pos=typeof riding!=='undefined'&&v===riding?pl:v;
+    add('vehicle_'+t,t==='car'?'🚗':'🛵',t==='car'?'Mi carro':'Mi moto',pos===pl?'En uso':'Ubicación del vehículo',pos.x,pos.z);
+  }
+  return pins;
+}
+function phoneMapPlace(id){
+  if(typeof id==='string'&&/^(home_|vehicle_)/.test(id)){
+    const personal=phonePersonalPlaces().find(p=>p.id===id);
+    if(personal)return personal;
+  }
+  const info=PHONE_MAP_PLACES.find(p=>p.id===id)||{id,icon:'📍',cat:'otros',desc:'Lugar de Isla Cero'},b=typeof B!=='undefined'&&B.find(x=>x.int&&x.int.id===id);return b?{...info,n:b.n,x:b.x,z:b.z,d:Math.round(Math.hypot(pl.x-b.x,pl.z-b.z))}:null}
 function phoneMapAllPlaces(){const ids=new Set(PHONE_MAP_PLACES.map(p=>p.id));if(typeof B!=='undefined')B.forEach(b=>{if(b.int&&b.int.id&&b.n&&!/(_back|_p2|trastienda|boveda|bóveda)/i.test(b.int.id))ids.add(b.int.id)});return [...ids].map(phoneMapPlace).filter(Boolean).sort((a,b)=>a.d-b.d)}
 function phoneMapOpen(category){phoneMapCategory=category;menu('map')}
-function phoneMapSelect(id){const place=phoneMapPlace(id);if(!place)return toast('Destino no disponible.');if(typeof NAV_HUD!=='undefined'&&typeof NAV_HUD.setPersonalRoute==='function')NAV_HUD.setPersonalRoute(place);else{S.phone.route=id;S.phone.routeSource='personal';save()}menu('map');toast(`📍 ${place.n} · ${place.d} m · Ruta personal marcada`)}
+function phoneMapSelect(id){const place=phoneMapPlace(id);if(!place)return toast('Destino no disponible.');
+  if(place.cat==='mios'&&typeof WORLD_EXP!=='undefined'&&S.worldExp){
+    const span=WORLD_EXP.ZOOM_LEVELS[S.worldExp.mapZoom??1]?.span;
+    if(Math.max(Math.abs(place.x-pl.x),Math.abs(place.z-pl.z))>span*.46)S.worldExp.mapZoom=0;
+  }
+  if(typeof NAV_HUD!=='undefined'&&typeof NAV_HUD.setPersonalRoute==='function')NAV_HUD.setPersonalRoute(place);else{S.phone.route=id;S.phone.routeSource='personal';save()}menu('map');toast(`📍 ${place.n} · ${place.d} m · Ruta personal marcada`)}
 function phoneMapClear(){if(typeof NAV_HUD!=='undefined'&&typeof NAV_HUD.clearGpsRoute==='function')NAV_HUD.clearGpsRoute({silent:true});else{delete S.phone.route;delete S.phone.personalRoute;delete S.phone.routeSource}save();menu('map');toast('Ruta personal eliminada.')}
 function phoneMapZoom(delta){if(typeof WORLD_EXP==='undefined')return;WORLD_EXP.setMapZoom(delta);menu('map')}
 function phoneTuneRadio(index){if(typeof AUDIO==='undefined'||typeof RADIO_STATIONS==='undefined')return;toast(AUDIO.tuneRadio(index));menu('radio')}
@@ -1623,9 +1669,18 @@ function drawPhoneMapRoute(){
   const mc=$('mm');
   if(!mc)return;
   let span=330,cx=-10,cz=-36;
-  if(typeof WORLD_EXP!=='undefined'){const idx=clamp(S.worldExp.mapZoom||0,0,WORLD_EXP.ZOOM_LEVELS.length-1);span=WORLD_EXP.ZOOM_LEVELS[idx].span;if(idx){cx=pl.x;cz=pl.z}}
+  if(typeof WORLD_EXP!=='undefined'){const idx=clamp(S.worldExp.mapZoom??1,0,WORLD_EXP.ZOOM_LEVELS.length-1);span=WORLD_EXP.ZOOM_LEVELS[idx].span;if(idx){cx=pl.x;cz=pl.z}}
   if(typeof MP_LOCAL!=='undefined'&&MP_LOCAL.drawMapPins)MP_LOCAL.drawMapPins(mc,cx,cz,span);
-  const place=phoneMapPlace(S.phone.route);if(!place)return;
+  const ctx=mc.getContext('2d');
+  ctx.save();
+  ctx.font='15px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+  for(const pin of phonePersonalPlaces()){
+    const x=(pin.x-cx)/span*mc.width+mc.width/2,z=(pin.z-cz)/span*mc.height+mc.height/2;
+    if(x<0||z<0||x>mc.width||z>mc.height)continue;
+    ctx.fillStyle=pin.id===S.phone.route?'#ffcc66':'#10263e';ctx.beginPath();ctx.arc(x,z,10,0,Math.PI*2);ctx.fill();ctx.fillText(pin.icon,x,z);
+  }
+  ctx.restore();
+  const place=phoneMapPlace(S.phone.route);if(!place||place.cat==='mios')return;
   const g=mc.getContext('2d');
   const x=(place.x-(cx-span/2))/span*mc.width,z=(place.z-(cz-span/2))/span*mc.height;if(x<0||x>mc.width||z<0||z>mc.height)return;g.fillStyle='#ffcc66';g.strokeStyle='#172234';g.lineWidth=2;g.beginPath();g.arc(x,z,7,0,Math.PI*2);g.fill();g.stroke();g.fillStyle='#172234';g.font='bold 10px system-ui';g.textAlign='center';g.fillText('✓',x,z+3)}
 const CREATOR_NAMES_BY_GENDER={
@@ -2237,8 +2292,10 @@ function menu(tab){if(S.phone&&S.phone.bat<=0&&tab!=='force'){phoneDeadScreen();
       ? allApps.filter(([id])=>kidsAllowed.has(id))
       : allApps.filter(([id])=>installed.includes(id));
     const hour=Math.floor(S.t/60),minute=Math.floor(S.t%60);
+    if(!inKidsMode&&typeof HOME!=='undefined'&&Object.values(HOME.ensure().props).some(p=>['owner','tenant'].includes(p.role)))
+      apps.splice(2,0,['vivienda','🏠','Mi vivienda','#087d68','']);
     const html=`<div class="ph-home"><div class="ph-wallpaper"><div class="ph-greeting">ISLA CERO <span>· CERO-TEL</span></div><div class="ph-time">${String(hour).padStart(2,'0')}:${String(minute).padStart(2,'0')}</div><div class="ph-date">${dayN()} · Día ${S.d}</div><div class="ph-widget"><span>✦ Tu día en la isla</span><strong>${S.task?esc(S.task.t):unr?`${unr} mensaje${unr===1?'':'s'} sin leer`:'Explora la ciudad a tu ritmo'}</strong><small>${S.task?'Encargo activo':unr?'Abre Mensajes para leerlos':`${Math.round(S.phone.bat)}% batería · ${Math.round(S.phone.data)} MB disponibles`}</small></div></div><div class="ph-apps-title">Aplicaciones</div><div class="app-grid">`
-      +apps.map(([id,ic,lb,col,bdg])=>`<button class="app-ic" type="button" data-app="${id}" onclick="openApp('${id}')" aria-label="${esc(lb)}"><span class="app-icon"><i style="background:${col}">${ic}</i>${bdg?`<span class="app-bdg">${esc(bdg)}</span>`:''}</span><span class="app-label">${esc(lb)}</span></button>`).join('')
+      +apps.map(([id,ic,lb,col,bdg])=>`<button class="app-ic" type="button" data-app="${id}" onclick="openApp('${id}')" aria-label="${esc(lb)}"><span class="app-icon"><i style="background:${col}">${phoneAppIcon(id,ic)}</i>${bdg?`<span class="app-bdg">${esc(bdg)}</span>`:''}</span><span class="app-label">${esc(lb)}</span></button>`).join('')
       +`</div></div>`;
     const body=`CERO-TEL · Pantalla de Inicio\n🔋 Batería: ${Math.round(S.phone.bat)}% (${phoneBatState()}) · 📡 Datos: ${Math.round(S.phone.data)} MB\nToca un icono para abrir una aplicación.`;
     show({n:'📱 CERO-TEL',phone:1,phoneLauncher:1,o:()=>[]},body,html);
@@ -2336,15 +2393,16 @@ if(phTab==='hoy'){
   opts.push(['← Pantalla de Inicio',()=>{menu('home');return ''}]);
 }else if(phTab==='map'){
   drawMap();drawPhoneMapRoute();if(typeof HUELLA!=='undefined')HUELLA.learn('rutas_isla','Mapa CERO-TEL');
+  const personal=phonePersonalPlaces();
   const all=phoneMapAllPlaces();
-  const visible=(phoneMapCategory==='cerca'?all.slice(0,6):phoneMapCategory==='todos'?all:all.filter(p=>p.cat===phoneMapCategory));
+  const visible=phoneMapCategory==='mios'?personal:phoneMapCategory==='cerca'?[...personal,...all.slice(0,6)]:phoneMapCategory==='todos'?[...personal,...all]:all.filter(p=>p.cat===phoneMapCategory);
   const personalId=(S.phone&&S.phone.personalRoute&&(S.phone.personalRoute.placeId||S.phone.personalRoute.id))||(S.phone&&S.phone.routeSource!=='mission'?S.phone.route:null);
   const route=personalId?phoneMapPlace(personalId):null;
   const activeObj=typeof NAV_HUD!=='undefined'&&typeof NAV_HUD.getPrimaryObjective==='function'?NAV_HUD.getPrimaryObjective():null;
   const routeInfo=(route&&typeof NAV_HUD!=='undefined'&&typeof NAV_HUD.computeRoute==='function'&&typeof pl!=='undefined'&&pl)
     ?NAV_HUD.computeRoute({x:pl.x,z:pl.z},{x:route.x,z:route.z}):null;
   const routeDistLabel=route?(routeInfo&&routeInfo.ok?`${routeInfo.distance} m por red vial`:`${route.d} m`):'';
-  const categories=[['cerca','Cerca'],['tramites','Trámites'],['salud','Salud'],['compras','Compras'],['dinero','Dinero'],['trabajo','Trabajo'],['transporte','Transporte'],['todos','Todos']];
+  const categories=[['cerca','Cerca'],['mios','Casa y vehículos'],['tramites','Trámites'],['salud','Salud'],['compras','Compras'],['dinero','Dinero'],['trabajo','Trabajo'],['transporte','Transporte'],['todos','Todos']];
   body=`Mapa de Isla Cero · Estás en ${dn.n}. ${route?`Destino personal: ${route.n} (${routeDistLabel}).`:activeObj?`Objetivo activo: ${activeObj.title}.`:'Elige un destino para marcarlo.'}`;
   html=`<div class="map-location"><span>📍 Tu ubicación</span><strong>${esc(dn.n)}</strong><small>${esc(dn.sub)} · Punto azul en el mapa</small></div>`
     +(route?`<div class="map-route"><div><small>🔵 RUTA GPS PERSONAL</small><strong>${esc(route.n)}</strong><span>${esc(routeDistLabel)}</span></div><button type="button" onclick="phoneMapClear()" aria-label="Quitar destino personal">✕</button></div>`:'')
@@ -2352,7 +2410,7 @@ if(phTab==='hoy'){
     +`<div class="map-zoom"><button type="button" onclick="phoneMapZoom(-1)" aria-label="Alejar mapa">−</button><span>${typeof WORLD_EXP!=='undefined'?esc(WORLD_EXP.ZOOM_LEVELS[clamp(S.worldExp.mapZoom||0,0,WORLD_EXP.ZOOM_LEVELS.length-1)].label):'Mapa'}</span><button type="button" onclick="phoneMapZoom(1)" aria-label="Acercar mapa">+</button></div>`
     +`<div class="map-categories">${categories.map(([id,label])=>`<button type="button" class="${id===phoneMapCategory?'on':''}" onclick="phoneMapOpen('${id}')">${label}</button>`).join('')}</div>`
     +`<div class="id-section-title">${phoneMapCategory==='cerca'?'Cerca de ti':categories.find(c=>c[0]===phoneMapCategory)?.[1]||'Lugares'} <span>${visible.length} lugares</span></div>`
-    +visible.map(place=>`<button class="map-place" type="button" onclick="phoneMapSelect('${place.id}')"><span class="map-place-icon">${place.icon}</span><span class="map-place-copy"><strong>${esc(place.n)}</strong><small>${esc(place.desc)}</small></span><b>${place.d} m</b></button>`).join('');
+    +visible.map(place=>`<button class="map-place" type="button" onclick="phoneMapSelect('${place.id}')"><span class="map-place-icon">${placeIcon(place.id)||place.icon}</span><span class="map-place-copy"><strong>${esc(place.n)}</strong><small>${esc(place.desc)}</small></span><b>${place.d} m</b></button>`).join('');
 }else if(phTab==='gente'){
   const ppl=['Doña Rosa','Chino, mecánico','Mikey','Yeyo, ambulante','Vecina Carmen','Doña Milagros','Sofía, periodista','Lic. Vargas','Mateo, sindicalista','El Capitán','Camila, hotel'];
   const socTxt=`❤️ Pareja: ${(S.social&&S.social.partner)||'Soltero/a'} · 🤝 Panas: ${(S.social&&S.social.allies.length)?S.social.allies.join(', '):'ninguno'} · 💀 Enemigos: ${(S.social&&S.social.enemies.length)?S.social.enemies.join(', '):'ninguno'}`;
@@ -2655,6 +2713,8 @@ function emoteDlg(){
     const botHere=!!(homeId&&bot&&bot.placedAt===homeId);
     const canPlaceBot=!!(homeId&&S.inv.includes('botellon_agua'));
     return [
+      ...(homeId&&typeof HOME!=='undefined'&&['owner','tenant'].includes(HOME.ensure().props[homeId]?.role)
+        ?[['🏠 Mi vivienda',()=>{HOME.openMyHomeDlg(homeId);return ''},'pri']]:[]),
       ['🧘 Posturas y Descanso',openPoses,'cat'],
       ['🎭 Gestos',openGestures,'cat'],
       ['👕 Prendas y Aseo',openGarments,'cat'],

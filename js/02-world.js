@@ -429,9 +429,14 @@ function atmOpts(bk,place){return[
   {k:'bench_park',outdoor:1,n:'🪑 Banco del Paseo Costero (Playa)',i:'Brisa marina frente al Mar Caribe.',x:88.5,z:-78.0,w:2.1,d:.8,h:.65,c:'#92400e',sol:1,o:()=>[['🪑 Sentarte mirando el mar 30m (+26 energía)',()=>{pl.pose='sit';if(typeof anm==='function')anm(pl,'sit',2.5);adv(30,'sleep');S.e=Math.min(100,S.e+26);return 'Disfrutas la brisa marina desde el banco del malecón (+26 energía).'}]]},
   {k:'garage_sign',outdoor:1,n:'🅿️ Garaje Privado · Tu Casa',i:'Guarda, estaciona o llama tus vehículos comprados (patineta eléctrica, moto de plataforma, carro) junto a tu casa en Barrio Sur.',x:34.2,z:12.2,w:1.1,d:.9,h:1.8,c:'#0284c7',sol:1,o:()=>typeof PHYS!=='undefined'?[['🅿️ Abrir Garaje Privado (Guardar / Sacar vehículos)',()=>{PHYS.openHomeGarageDlg();return ''}]]:[]}
 ].forEach(s=>ST.push(s));
-function mkV(t,c,x,z){const v={n:{moto:'Moto de plataforma',car:'Carro',bici:'Patineta eléctrica'}[t],veh:1,t,c,x,z,dir:1,sp:8,g:t==='bici'?1:'N',on:false,lean:0,stall:0};VH.push(v);return v}
+function mkV(t,c,x,z){const v={n:{moto:'Moto de plataforma',car:'Carro',bici:'Patineta eléctrica'}[t],veh:1,t,c,x,z,dir:1,sp:8,g:t==='bici'?1:'N',on:false,lean:0,stall:0};
+  if(t==='car'){
+    const car=S.vs?.car,unit=S.vehWorld?.units?.[car?.unitId];
+    if(unit?.owner==='Jugador')Object.assign(v,{bodyModel:car.bodyModel,n:unit.n,c:car.col||unit.color});
+  }
+  VH.push(v);return v}
 mkV('bici','#e63946',-4,7);
-function spawnMoto(){if(S.impound&&S.impound.moto)return;S.fuel=S.fuel||0;if(!VH.some(v=>v.t==='moto'))mkV('moto',(S.vs&&S.vs.moto&&S.vs.moto.col)||'#2b2d42',9,-5)}if(S.moto)spawnMoto();if(S.car)spawnCar();
+function spawnMoto(){if(S.impound&&S.impound.moto)return;S.fuel=S.fuel||0;if(!VH.some(v=>v.t==='moto'))mkV('moto',(S.vs&&S.vs.moto&&S.vs.moto.col)||'#2b2d42',9,-5)}if(S.moto)spawnMoto();
 function buyMoto(){if(S.moto)return 'Ya tienes moto.';if(S.m<650)return 'La moto usada cuesta $650.';S.m-=650;S.moto=1;S.fuel=40;spawnMoto();H('g',1);news('Compraste una moto usada.');return '«Es tuya. Tiene algo de gasolina.» La moto está frente al taller.'}
 function refuel(){const c=p(12);if(S.fuel>=100)return 'El tanque está lleno.';if(S.m<c)return 'No te alcanza para gasolina.';S.m-=c;S.fuel=Math.min(100,S.fuel+50);return 'Llenas medio tanque.'}
 

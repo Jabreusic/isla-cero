@@ -22,6 +22,23 @@ vm.runInContext(extract(main,'function trafficRecovery(v,dt,stoppedAtSignal,lead
 
 const car=(pos,dir=1)=>({ax:'z',dir,t:'car',laneC:0,off:dir*1.2,pos,x:dir*1.2,z:pos,mn:-50,mx:50,len:3.8,wd:1.7,v:0,st:'drive'});
 
+test('contravía despeja el cruce libre y retrocede solo con espacio detrás',()=>{
+  vm.runInContext(extract(main,'function trafficPoseClear','function parkVeh'),scope);
+  vm.runInContext(extract(main,'function trafficMotoCanRunRed','function advanceCityTraffic'),scope);
+  const v={...car(0),overtake:{homeOff:-1.2,blocked:2,phase:'passing'}};
+  const leader={...car(0),x:-1.2,off:-1.2};
+  const cross={...car(0),ax:'x'};
+  assert.equal(scope.trafficMotoCanRunRed(v,0,0,[v,leader],[],{}),true);
+  assert.equal(scope.trafficMotoCanRunRed(v,0,0,[v,cross],[],{}),false);
+  assert.equal(scope.trafficMotoCanRunRed(v,0,0,[v],[{x:0,z:1}],{}),false);
+  assert.equal(scope.trafficBackOut(v,[v,leader,car(-3.92)],[],.1),false);
+  assert.equal(scope.trafficBackOut(v,[v,leader],[{x:v.x,z:-2}],.1),false);
+  assert.equal(v.pos,0);
+  assert.equal(scope.trafficBackOut(v,[v,leader],[],.1),true);
+  assert.ok(v.z<0);
+  assert.equal(v.overtake.phase,'shift_back');
+});
+
 test('se circula por la derecha en ambos ejes y en ambos sentidos',()=>{
   for(const dir of [-1,1])for(const t of ['moto','car','bus']){
     assert.ok(scope.trafficLaneOffset({ax:'z',dir,t})*dir<0);

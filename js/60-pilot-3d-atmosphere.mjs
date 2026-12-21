@@ -310,13 +310,23 @@ export function createDistantBackdrop(THREE,bounds={x0:-38,x1:38,z0:-38,z1:38},l
     {x:cx-50,z:bounds.z0-145,r:50,h:27,far:true}
   ];
   const coneGeo=new THREE.ConeGeometry(1,1,7);
-  for(const h of hillSpecs){
-    const mesh=new THREE.Mesh(coneGeo,h.far?hillFarMaterial:hillNearMaterial);
-    mesh.position.set(h.x,h.h*.44-.4,h.z);
-    mesh.scale.set(h.r,h.h,h.r*.88);
-    mesh.rotation.y=(h.x+h.z)*.03;
-    group.add(mesh);
-  }
+  const nearHills=hillSpecs.filter(h=>!h.far);
+  const farHills=hillSpecs.filter(h=>h.far);
+  const dummy=new THREE.Object3D();
+  const buildHillInst=(specs,mat)=>{
+    const inst=new THREE.InstancedMesh(coneGeo,mat,specs.length);
+    specs.forEach((h,i)=>{
+      dummy.position.set(h.x,h.h*.44-.4,h.z);
+      dummy.scale.set(h.r,h.h,h.r*.88);
+      dummy.rotation.set(0,(h.x+h.z)*.03,0);
+      dummy.updateMatrix();
+      inst.setMatrixAt(i,dummy.matrix);
+    });
+    inst.instanceMatrix.needsUpdate=true;
+    return inst;
+  };
+  if(nearHills.length)group.add(buildHillInst(nearHills,hillNearMaterial));
+  if(farHills.length)group.add(buildHillInst(farHills,hillFarMaterial));
 
   // Distant city and port silhouettes sit beyond the northern edge.
   const skylineMaterial=new THREE.MeshBasicMaterial({
@@ -334,16 +344,20 @@ export function createDistantBackdrop(THREE,bounds={x0:-38,x1:38,z0:-38,z1:38},l
     {x:cx+64,z:bounds.z0-98,w:12,h:17,d:9},
   ];
   const beaconPositions=[];
-  for(const b of skylineSpecs){
-    const mesh=new THREE.Mesh(silhouetteGeo,skylineMaterial);
-    mesh.position.set(b.x,b.h/2-.3,b.z);
-    mesh.scale.set(b.w,b.h,b.d);
-    group.add(mesh);
+  const skylineInst=new THREE.InstancedMesh(silhouetteGeo,skylineMaterial,skylineSpecs.length);
+  skylineSpecs.forEach((b,i)=>{
+    dummy.position.set(b.x,b.h/2-.3,b.z);
+    dummy.scale.set(b.w,b.h,b.d);
+    dummy.rotation.set(0,0,0);
+    dummy.updateMatrix();
+    skylineInst.setMatrixAt(i,dummy.matrix);
     if(b.h>=18){
       beaconPositions.push([b.x,b.h*.72,b.z+b.d*.52]);
       beaconPositions.push([b.x-b.w*.25,b.h*.5,b.z+b.d*.52]);
     }
-  }
+  });
+  skylineInst.instanceMatrix.needsUpdate=true;
+  group.add(skylineInst);
 
   // Tiny warm city lights on the distant skyline at night
   const beaconMaterial=new THREE.MeshBasicMaterial({

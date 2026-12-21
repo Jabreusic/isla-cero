@@ -1342,7 +1342,7 @@ const PHYS={
           x:item.x,z:item.z,w:item.w||1.1,d:item.d||0.8,h:item.h||0.95,c:item.c||'#38bdf8',rot:item.rot||0,
           sol:1,b:hb,customDecor:1,decorUid:item.uid,
           o:()=>[
-            [item.on?`🔌 Apagar ${item.name}`:`⚡ Encender / Usar ${item.name}`,()=>{item.on=item.on?0:1;if(typeof anm==='function')anm(pl,'use',1.1);if(typeof AUDIO!=='undefined')AUDIO.play('ui_click');return `${item.name}: ${item.on?'🟢 Encendido y funcionando':'⚫ Apagado'}.`}],
+            ...(typeof HOME!=='undefined'?HOME.decorActions('casa_barrio',item):[]),
             [`📐 Mover ${item.name} a otra posición`,()=>{this.startDecorPlace('casa_barrio',item.itemId,item.name,item.c,item.k,item.w,item.d,item.h,{decorUid:item.uid,ignoreUid:item.uid,origRot:item.rot||0});return ''}],
             [`📦 Guardar ${item.name} en almacenamiento`,()=>{const r=this.removeDecorItem('casa_barrio',item.uid,false);toast(r.msg);return ''}]
           ]
@@ -1353,6 +1353,9 @@ const PHYS={
     }
     if(typeof HOME!=='undefined'&&typeof HOME.syncGroundHomeObjects==='function'){
       HOME.syncGroundHomeObjects('casa_barrio');
+      for(const p of Object.values(S.homeSys?.props||{})){
+        if(p.id!=='casa_barrio'&&p.role==='owner'&&p.furnished===false)HOME.stripStarterFurniture(p.id);
+      }
       for(const [id,prop] of Object.entries(S.homeSys?.props||{})){
         if(this.isRegionalDecorHome(id)&&prop.placed?.length)HOME.syncGroundHomeObjects(id);
       }
@@ -1370,6 +1373,7 @@ const PHYS={
             k:item.k||'table',n:item.name,x:item.x,z:item.z,w:item.w||1.1,d:item.d||0.8,h:item.h||0.95,c:item.c||'#38bdf8',rot:item.rot||0,
             sol:1,customDecor:1,decorUid:item.uid,pieChip:'📐 Mueble colocado',
             o:()=>[
+              ...(typeof HOME!=='undefined'?HOME.decorActions(fid,item):[]),
               [`📐 Mover ${item.name}`,()=>{this.startDecorPlace(fid,item.itemId,item.name,item.c,item.k,item.w,item.d,item.h,{decorUid:item.uid,ignoreUid:item.uid,origRot:item.rot||0});return ''},'pri'],
               [`📦 Guardar ${item.name}`,()=>{const r=this.removeDecorItem(fid,item.uid,false);toast(r.msg);return ''}]
             ]
@@ -1403,7 +1407,7 @@ const PHYS={
         const o={k:item.k||'table',n:item.name||item.itemId,i:'Mueble de tu propiedad.',
           x:item.x,z:item.z,w:item.w||1,d:item.d||.8,h:item.h||.9,c:item.c||'#64748b',rot:item.rot||0,
           sol:1,b,customDecor:1,regionalDecor:1,decorUid:item.uid,
-          o:()=>[[item.on?'Apagar / usar':'Encender / usar',()=>{item.on=item.on?0:1;save();return `${item.name}: ${item.on?'encendido':'apagado'}.`}],
+          o:()=>[...(typeof HOME!=='undefined'?HOME.decorActions(pid,item):[]),
             [`📐 Mover ${item.name||item.itemId}`,()=>{this.startDecorPlace(pid,item.itemId,item.name||item.itemId,item.c,item.k,item.w,item.d,item.h,{decorUid:item.uid,ignoreUid:item.uid,origRot:item.rot||0});return ''}],
             ['Guardar mueble',()=>{const r=this.removeDecorItem(pid,item.uid,false);return r.msg||`${item.name} guardado.`}]]};
         b.int.st.push(o);

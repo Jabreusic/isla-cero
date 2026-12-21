@@ -20,6 +20,45 @@ function homeContext() {
   return { context, views, home: context.HOME };
 }
 
+test('empty home clears starter furniture from collision and interaction lists only', () => {
+  const {context,home}=homeContext();
+  const desk={k:'desk'},door={k:'door'},own={k:'tv',homeFixture:'casa_barrio'};
+  desk._collisionRect=[1,2,3,4];
+  context.B=[{int:{id:'casa_barrio',st:[desk,door,own]}}];
+  context.ST=[desk,door,own];
+  context.MOBJ=[desk,own];
+  context.CO=[desk._collisionRect,{modelOwner:own}];
+  home.stripStarterFurniture('casa_barrio');
+  assert.deepEqual(context.ST,[door,own]);
+  assert.deepEqual(context.MOBJ,[own]);
+  assert.deepEqual(context.CO,[{modelOwner:own}]);
+});
+
+test('phone routes to the entrance and tracks the parked car', () => {
+  const {context,home}=homeContext();
+  home.ensure();
+  context.B=[{x:10,z:20,w:8,d:6,int:{id:'casa_barrio',entrySide:'west'}}];
+  context.S.car=1;
+  context.pl={x:0,z:0};
+  context.VH=[{t:'car',x:12,z:18}];
+  const ui=readFileSync(new URL('../js/06-ui.js', import.meta.url),'utf8');
+  runInContext(ui.slice(ui.indexOf('function phonePersonalPlaces'),ui.indexOf('function phoneMapAllPlaces')),context);
+  assert.equal(context.phoneMapPlace('home_casa_barrio').x,5.3);
+  context.VH[0].x=33;
+  assert.equal(context.phoneMapPlace('vehicle_car').x,33);
+});
+
+test('manually placed TV changes channels and furniture has no power switch',()=>{
+  const {context,home}=homeContext();
+  context.S.news=[];context.S.e=20;
+  const tv={itemId:'smart_tv',uid:'decor_tv'};
+  const watch=home.decorActions('casa_barrio',tv)[0];
+  assert.match(watch[0],/televisión/);
+  assert.match(watch[1](),/Viendo/);
+  assert.equal(tv.channel,1);
+  assert.equal(home.decorActions('casa_barrio',{itemId:'sofa'}).length,0);
+});
+
 test('automatic home layout groups appliances by room and keeps the entrance clear', () => {
   const {context, home} = homeContext();
   context.FLOORS = {casa_barrio: {

@@ -1,0 +1,33 @@
+/* Cada celda ocupa 1/8 de la hoja. El recorrido del fondo es de 7 celdas. */
+.game-icon {
+  display:inline-block;
+  width:1em;
+  height:1em;
+  flex:none;
+  vertical-align:middle;
+  pointer-events:none;
+  background-image:url("../icons/interfaz.png");
+  background-size:800% 800%;
+  background-position:calc(var(--ix) * 100% / 7) calc(var(--iy) * 100% / 7);
+  background-repeat:no-repeat;
+}
+.game-icon-2 {background-image:url("../icons/interfaz-2.png")}
+.game-icon-3 {background-image:url("../icons/interfaz-3.png")}
+.game-icon-2,.game-icon-3 {
+  background-size:800% 600%;
+  background-position-y:calc(var(--iy) * 100% / 5);
+}
+.game-icon.product-art {display:block;width:100%;height:100%}
+#bM .game-icon,#bI .game-icon {width:74%;height:74%}
+#bars .game-icon {width:14px;height:14px}
+#needsGauge .game-icon {width:16px;height:16px}
+#pieIc .game-icon {width:1.25em;height:1.25em}
+.app-icon .game-icon,.recent-app .game-icon,.map-place-icon .game-icon {width:90%;height:90%}
+@media (pointer:fine) and (min-width:761px) {
+  #bars>:is(#s2,#s3,#s4) {min-width:54px}
+}
+@media (pointer: coarse), (max-width:760px) {
+  #bars :is(#s2,#s3,#s4) span::before {content:none}
+  #bars .game-icon {width:19px;height:19px}
+  #needsGauge .game-icon {width:14px;height:14px}
+}

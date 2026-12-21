@@ -75,7 +75,65 @@ const PRODUCT_ART_SHAPES = {
   toy:'<circle cx="32" cy="33" r="20"/><path d="M17 19l30 28M16 44l30-27" class="art-stroke"/>',
   collar:'<circle cx="32" cy="31" r="20" class="art-stroke"/><path d="M26 47h12v11H26z"/>'
 };
+// 8 columnas de 96 px. La primera hoja tiene 8 filas y las siguientes tienen 6.
+const GAME_ICON_CELLS = new Map(`
+casa colmado taller clinica empanada hotdog chimi fritura
+salud energia hambre sed mangu plato_criollo pescado coco_fresco
+agua jabon botiquin efectivo refresco cafe_taza helado_tropical coctel_tropical
+telefono mochila mapa ajustes cafe_grano termo_cafe cerveza_bar ron_bar
+destornillador alicate llave_inglesa linterna banco comisaria hotel gasolinera
+taladro sierra multimetro cinta_metrica barberia lavanderia cafeteria heladeria
+bidon aceite cinta_aislante candado trabajo misiones contactos mensajes
+pilas powerbank usb laptop cartera reloj vehiculos vivienda
+identidad perfil multijugador appstore consorcio internet tienda recetas
+infraestructura prestamos camino animalia facciones legado radio agenda
+suero_oral antipiretico jarabe_tos vendaje antibioticos posima_energia posima_inmunidad posima_nutricion
+comida_mascota golosina_mascota juguete_mascota collar_mascota champu_mascota botiquin_vet perfume paraguas
+funda_agua cubeta_agua galon_agua botellon_agua escoba suape recogedor detergente
+olla sarten aceite_cocina pan_agua rueda_repuesto bateria_auto gato_hidraulico cables_arranque
+botica panaderia ferreteria boutique academia planta puerto cerotech
+banca ducha comedor casino cantina mercado_playa club_vip glp1
+martillo clavos tornillos pintura piezas_fontaneria soldador tanque_gas ganzua
+caja_mercancia paquete_envio recibo_compra bolsa_reutilizable esponja platos vasos cubiertos
+llaves_casa cartera_propia audifonos cargador_cel cadena joya tablet papeles
+pasamontanas artesania licor ron_grabul azucar vegetales cerveza_gobernador coctel_neon
+`.trim().split(/\s+/).map((name,i)=>[name,i]));
+
+function gameIcon(name,extra=''){
+  const cell=GAME_ICON_CELLS.get(name);
+  if(cell===undefined)return '';
+  const sheet=cell<64?'':' game-icon-'+(2+Math.floor((cell-64)/48));
+  const local=cell<64?cell:(cell-64)%48;
+  return `<span aria-hidden="true" class="game-icon${sheet} ${extra}" style="--ix:${local%8};--iy:${Math.floor(local/8)}"></span>`;
+}
+
+const PRODUCT_ICON_ALIASES = new Map(Object.entries({
+  botella_agua:'agua',celular:'telefono',coco:'coco_fresco',
+  empanada_casera:'empanada',empanada_horneada:'empanada',
+  cafe_especialidad:'cafe_taza',cafe_valle:'cafe_taza',cafe_carretera:'cafe_taza',
+  cafe_camionero:'cafe_taza',cafe_espeso:'cafe_taza',cafe_expresso:'cafe_taza'
+}));
+
+function placeIcon(id){
+  const places={rosa:'colmado',nuevo:'colmado',colmado_esquina:'colmado',colmado_puerto:'colmado',
+    cuarto:'casa',casa_barrio:'casa',dispensario:'clinica',gas1:'gasolinera',gas2:'gasolinera',
+    barber:'barberia',cafe:'cafeteria',vehicle_car:'vehiculos',ayuntamiento:'infraestructura',glp2:'glp1'};
+  return gameIcon(String(id).startsWith('home_')?'vivienda':places[id]||id);
+}
+
+function phoneAppIcon(id,fallback){
+  const apps={msg:'mensajes',map:'mapa',hoy:'misiones',bank:'banco',cfg:'ajustes',
+    vivienda:'vivienda',familia:'casa',eats:'chimi',agenda:'agenda',
+    id:'identidad',perfil:'perfil',mp:'multijugador',appstore:'appstore',
+    consorcio:'consorcio',net:'internet',shop:'tienda',recipes:'recetas',
+    infra:'infraestructura',loans:'prestamos',miCamino:'camino',animalia:'animalia',
+    gente:'facciones',patrimonio:'legado',radio:'radio'};
+  return gameIcon(apps[id])||fallback;
+}
+
 function productArt(id){
+  const icon=gameIcon(PRODUCT_ICON_ALIASES.get(id)||id,'product-art');
+  if(icon)return icon;
   const type=PRODUCT_ART_TYPES[id]||'bag';
   const [fill,dark]=PRODUCT_ART_PALETTE[type];
   return `<svg class="product-art" viewBox="0 0 64 64" aria-hidden="true" focusable="false" style="--art-fill:${fill};--art-dark:${dark}"><circle cx="32" cy="33" r="29" fill="${dark}" opacity=".22"/><g fill="${fill}" stroke="${dark}" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">${PRODUCT_ART_SHAPES[type]}</g></svg>`;

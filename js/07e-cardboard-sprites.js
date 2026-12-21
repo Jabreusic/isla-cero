@@ -549,7 +549,7 @@ ctx.restore()}
 function pose(k,w,an,sp,fx){const d=fx>=0?1:-1,t=tm,P={rot:0,dx:0,dy:0,sx:1,sy:1,hr:0,lg:[0,0],kn:[0,0],ar:[[.12,.18],[.12,.18]],tool:0},p=t*9.2+k,q=t*15.5+k;
 if(an==='walk'){const s=Math.sin(p),c2=Math.cos(p),b=Math.abs(s);P.lg=[.62*s,-.62*s];P.kn=[Math.max(0,c2)*.55,Math.max(0,-c2)*.55];P.ar=[[-.42*s,.18+.22*Math.max(0,-s)],[.42*s,.18+.22*Math.max(0,s)]];P.dy=b*.09;P.rot=.03*s+d*.03;P.hr=-.03*s;P.sx=1+(1-b)*.04;P.sy=1+b*.04}
 else if(an==='sit'){P.dy=-.28;P.lg=[1.15,1.05];P.kn=[-1.1,-1.0];P.ar=[[.25,.45],[.25,.45]];P.rot=-d*.05}
-else if(an==='lie'){P.rot=-d*1.44;P.dx=-d*.48;P.dy=-.08;P.ar=[[.15,.25],[.45,.6]];P.lg=[.08,-.05];P.kn=[.12,.1]}
+else if(an==='lie'){P.rot=-d*1.44;P.dy=.48;P.ar=[[.15,.25],[.45,.6]];P.lg=[.08,-.05];P.kn=[.12,.1]}
 else if(an==='crouch'){const s=w?Math.sin(t*7.5+k):0;P.dy=-.22+Math.abs(s)*.04;P.lg=[.65+.35*s,-.35-.35*s];P.kn=[.95,.85];P.rot=d*.24;P.ar=[[.35-.25*s,.65],[.35+.25*s,.65]];P.hr=-d*.14}
 else if(an==='dance'){const beat=Math.sin(t*7+k),step=Math.sin(t*14+k);P.dx=d*beat*.16;P.dy=Math.abs(step)*.13;P.rot=beat*.16;P.hr=-beat*.18;P.lg=[.36*beat,-.36*beat];P.kn=[Math.max(0,step)*.45,Math.max(0,-step)*.45];P.ar=[[1.6+beat*.55,.45],[1.6-beat*.55,.45]];P.sx=1+Math.abs(beat)*.05}
 else if(an==='think'){const s=Math.sin(t*2.2+k);P.ar=[[.24,.38],[1.85+s*.08,1.42]];P.hr=d*(.18+s*.07);P.rot=d*.04;P.dy=s*.012}
@@ -574,8 +574,8 @@ else if(an==='ride'){P.ar=[[1.2,.2],[1.2,.2]];P.lg=[1,1];P.kn=[1,1]}
 else if(an==='slam'){const b=Math.abs(Math.sin(t*9));P.ar=[[.2,.25],[1.55-b,.35]];P.hr=b*.1}
 else if(an==='wave'){P.ar=[[.12,.18],[2.68,Math.sin(t*10)*.75]];P.hr=-d*.08;P.dy=Math.abs(Math.sin(t*5))*.03}
 else if(an==='cheer'){const b=Math.abs(Math.sin(t*8.5));P.ar=[[2.85,.18],[2.85,.18]];P.dy=b*.3;P.kn=[b*.45,b*.45];P.sx=1+(1-b)*.08;P.sy=1+b*.08;P.hr=Math.sin(t*8.5)*.08}
-else if(an==='down'){P.rot=-d*1.48;P.dx=-d*.55;P.dy=-.05;P.ar=[[1.6,.4],[.7,.6]];P.lg=[.2,-.15];P.kn=[.35,.2]}
-else if(an==='fall'){P.rot=-d*(.55+Math.sin(t*12)*.35);P.dy=.28;P.dx=-d*.32;P.ar=[[2.55,.4],[2.25,.5]];P.lg=[1.2,-.5];P.kn=[.6,.4]}
+else if(an==='down'){P.rot=-d*1.48;P.dy=.5;P.ar=[[1.6,.4],[.7,.6]];P.lg=[.2,-.15];P.kn=[.35,.2]}
+else if(an==='fall'){P.rot=-d*(.55+Math.sin(t*12)*.35);P.dy=.28;P.ar=[[2.55,.4],[2.25,.5]];P.lg=[1.2,-.5];P.kn=[.6,.4]}
 else if(an==='dazed'){P.rot=Math.sin(t*4.5)*.2;P.hr=Math.cos(t*4.5)*.16;P.ar=[[.55,.45],[1.25,.65]];P.lg=[.1,-.1];P.kn=[.25,.25]}
 else if(an==='panic'){P.ar=[[2.35+Math.sin(t*13)*.18,.3],[2.35-Math.sin(t*13)*.18,.3]];P.hr=Math.sin(t*15)*.12;P.rot=Math.sin(t*12)*.08;P.dy=Math.abs(Math.sin(t*11))*.08;P.lg=[.25,-.25];P.kn=[.3,.3]}
 else if(an==='argue'){P.ar=[[1.05+Math.sin(t*9+k)*.65,.55],[1.45+Math.sin(t*11+k)*.75,.45+Math.sin(t*8)*.4]];P.dx=d*.12*(.5+Math.sin(t*3.2));P.rot=d*.1;P.hr=d*.08+Math.sin(t*10)*.07;P.lg=[.22,-.22];P.kn=[.15,.15];P.dy=Math.abs(Math.sin(t*9))*.03}
@@ -583,7 +583,7 @@ else if(an==='dodge'){P.dy=Math.abs(Math.sin(t*10))*.32;P.ar=[[2.25,.25],[2.25,.
 else if(an==='pay'){const s=Math.sin(t*5+k);P.ar=[[.15,.22],[1.22+s*.15,.18]];P.hr=d*(.08+s*.04);P.rot=d*.05;P.tool='cash'}
 else if(an==='handshake'){const s=Math.sin(t*9+k);P.ar=[[.14,.2],[1.15+s*.22,.32-s*.18]];P.hr=d*.06+s*.05;P.rot=d*.05;P.dy=Math.abs(s)*.02}
 else if(an==='shower'){const s=Math.sin(t*8.5+k);P.ar=[[1.95+s*.35,1.25],[1.95-s*.35,1.25]];P.hr=Math.sin(t*5)*.1;P.dy=Math.abs(s)*.025}
-else if(an==='sleep'){const b=Math.sin(t*1.8+k);P.dy=-.32+b*.02;P.rot=-d*1.38;P.dx=-d*.45;P.hr=d*(.08+b*.025);P.ar=[[.2,.45],[.2,.45]];P.kn=[.25,.25]}
+else if(an==='sleep'){const b=Math.sin(t*1.8+k);P.dy=.43+b*.02;P.rot=-d*1.38;P.hr=d*(.08+b*.025);P.ar=[[.2,.45],[.2,.45]];P.kn=[.25,.25]}
 else if(an==='cook'){const s=Math.sin(t*7.5+k);P.ar=[[.55,.45],[1.05+s*.28,.45+Math.cos(t*7.5+k)*.22]];P.hr=d*.1;P.rot=d*.04;P.tool='pan'}
 else if(an==='wrench'){const s=Math.sin(t*8+k);P.dy=-.14;P.kn=[.45,.45];P.rot=d*.16;P.hr=d*.12;P.ar=[[.65,.4],[1.15+s*.45,.35-s*.25]];P.tool='wrench'}
 else if(an==='knock'){const c=(t*5.5+k)%1,hit=c<.35?1.55:1.1;P.ar=[[.15,.2],[hit,.95]];P.rot=d*(c<.35?.06:0);P.hr=d*.05}
@@ -616,7 +616,7 @@ else if(an==='sf_hit_hi'){P.rot=-d*.32;P.dx=-d*.22;P.hr=-d*.30;P.ar=[[1.55,.45],
 else if(an==='sf_hit_lo'){P.rot=d*.34;P.dx=-d*.10;P.dy=-.16;P.hr=d*.24;P.ar=[[.85,1.45],[.95,1.40]];P.lg=[.32,-.30];P.kn=[.65,.62]}
 else if(an==='sf_stunned'){P.rot=Math.sin(t*7.5)*.24;P.hr=Math.cos(t*7.5)*.22;P.ar=[[.65,.55],[1.15,.72]];P.lg=[.18,-.18];P.kn=[.36,.36]}
 else if(an==='sf_fatigued'){const b=Math.sin(t*4.5);P.rot=d*(.24+b*.04);P.dy=-.10+b*.02;P.hr=d*.22;P.ar=[[.42,.72],[.48,.75]];P.lg=[.28,-.26];P.kn=[.48,.46]}
-else if(an==='sf_knockdown'){P.rot=-d*1.48;P.dx=-d*.55;P.dy=-.06;P.ar=[[1.7,.45],[.85,.62]];P.lg=[.25,-.18];P.kn=[.35,.22]}
+else if(an==='sf_knockdown'){P.rot=-d*1.48;P.dy=.5;P.ar=[[1.7,.45],[.85,.62]];P.lg=[.25,-.18];P.kn=[.35,.22]}
 else if(an==='sf_surrender'){P.ar=[[2.65,.22],[2.65,.22]];P.lg=[.22,-.22];P.kn=[.25,.25];P.rot=-d*.06;P.hr=-d*.08}
 else{const br=Math.sin(t*2.4+k);P.dy=br*.016;P.sy=1+br*.022;P.sx=1-br*.012;P.hr=Math.sin(t*1.1+k*1.7)*.045;P.ar=[[.08+br*.045,.18],[.08+Math.sin(t*2.4+k+1)*.045,.18]]}
 if(w&&an!=='carry'&&UPPER_BODY_ANIMATIONS.has(an)){const s=Math.sin(p),c2=Math.cos(p),b=Math.abs(s);P.lg=[.58*s,-.58*s];P.kn=[Math.max(0,c2)*.5,Math.max(0,-c2)*.5];P.dy+=b*.07;P.rot+=.025*s}
@@ -681,15 +681,24 @@ function sprite(c,x,y,s,k,w,fx,bob,sp,an,bk,fm,umb,npcDirty,renderIdentity=null,
 }
 function drawSprite(c,x,y,s,k,w,fx,bob,sp,an,bk,fm,umb,npcDirty){ // personaje cartoon 3D articulado (frente, espalda y perfil)
 const appearance=window.ISLA_MODEL_DATA&&window.ISLA_MODEL_DATA.characters&&window.ISLA_MODEL_DATA.characters[String(k)],u=s,L=look(k),act=an||(w?'walk':sp?'talk':'idle'),P=pose(k,w,act,sp,fx);if(appearance){if(typeof appearance.shirt==='string')c=appearance.shirt;const body=appearance.body||{};P.sx*=Number.isFinite(body.width)?clamp(body.width,.65,1.45):1;P.sy*=Number.isFinite(body.height)?clamp(body.height,.65,1.45):1}DR=fx>=0?1:-1;
-const diagonal=(fm==='df'||fm==='db')&&!['sit','lie','sleep','down','fall'].includes(act);
+const prone=['sleep','lie','down','fall','sf_knockdown'].includes(act);
+const diagonal=(fm==='df'||fm==='db')&&act!=='sit'&&!prone;
 const view=bk||fm==='db'?'b':fm==='df'?'f':(fm||(w?'s':'f'));
 ctx.save();ctx.translate(x,y);
 const onBed=k===9&&act==='sleep'&&typeof pl!=='undefined'&&pl.bedSleep&&pl.bedSleep.until>tm;
 const shS=clamp(1-P.dy*.75,.55,1.08);
 if(!onBed){ctx.fillStyle='rgba(0,0,0,.32)';ctx.beginPath();ctx.ellipse(0,0,.52*u*shS,.18*u*shS,0,0,7);ctx.fill()}
 if(act==='run'){ctx.fillStyle='rgba(245,235,215,.55)';for(let i=0;i<2;i++){const ph=(tm*6+k+i*.5)%1;ctx.beginPath();ctx.arc((view==='s'?-DR:0)*(.25+ph*.65)*u,-(.08+ph*.22)*u,(.14*(1-ph)+.04)*u,0,7);ctx.fill()}}
-const prone=['sleep','lie','down','fall'].includes(act);
-ctx.rotate(view==='s'||prone?P.rot:P.rot*.35);ctx.translate((view==='s'||prone?P.dx:0)*u,-P.dy*u);ctx.scale(P.sx,P.sy);ctx.lineWidth=Math.max(1.2,u*.078);ctx.strokeStyle=OL;
+
+if(prone){
+  // Centrar el torso al girar y mantener la elevación en el eje vertical del lienzo.
+  ctx.translate(-Math.sin(P.rot)*1.32*P.sy*u,-P.dy*P.sx*u);
+  ctx.rotate(P.rot);
+}else{
+  ctx.rotate(view==='s'?P.rot:P.rot*.35);
+  ctx.translate(view==='s'?P.dx*u:0,-P.dy*u);
+}
+ctx.scale(P.sx,P.sy);ctx.lineWidth=Math.max(1.2,u*.078);ctx.strokeStyle=OL;
 const isPl=k===9,wd=isPl&&S.wardrobe?S.wardrobe:null,isFem=L.gender==='female';
 const sleeveless=['tank','sundress','jersey','offshoulder','corset_top'].includes(L.ot);
 const sk=L.sk,slC=(wd&&!wd.topOn)||sleeveless?sk:c,pt=(wd&&!wd.pantsOn)?sk:(L.pt||'#33415c'),shC=(wd&&!wd.shoesOn)?null:(L.sh||'#f8fafc');
@@ -726,7 +735,7 @@ if(diagonal){
   ctx.restore();
 }else if(view==='f'||view==='b'){
   const sw=act==='run'?Math.sin(tm*15.5+k):act==='walk'?Math.sin(tm*9.2+k):act==='dance'?Math.sin(tm*7+k)*.7:act==='tired'&&w?Math.sin(tm*5.5+k)*.5:act==='crouch'&&w?Math.sin(tm*7.5+k)*.6:(w&&(act==='carry'||UPPER_BODY_ANIMATIONS.has(act)))?Math.sin(tm*9.2+k)*.85:0;
-  if(['sit','lie','sleep','down','fall'].includes(act)){
+  if(act==='sit'||prone){
     limb(u,-.17,-.52,-P.lg[0],P.kn[0],.52,.17,pt,shC,0,wd&&!wd.pantsOn?'regular':L.pants,L.shoes,sk);
     limb(u,.17,-.52,-P.lg[1],P.kn[1],.52,.17,pt,shC,0,wd&&!wd.pantsOn?'regular':L.pants,L.shoes,sk);
   }else{
@@ -760,7 +769,7 @@ else if(act==='think'){ctx.fillStyle='#e2e8f0';ctx.strokeStyle=OL;ctx.lineWidth=
 else if(act==='doubt'){ctx.fillStyle='#fbbf24';ctx.font=`900 ${Math.max(8,u*.38)}px system-ui`;ctx.textAlign='center';ctx.fillText('?',DR*.42*u,(-2.22-Math.abs(Math.sin(tm*4))*.12)*u)}
 else if(act==='panic'){ctx.fillStyle='#ef4444';ctx.font=`900 ${Math.max(8,u*.4)}px system-ui`;ctx.textAlign='center';ctx.fillText('!',0,(-2.45-Math.abs(Math.sin(tm*9))*.14)*u)}
 else if(act==='block'){ctx.strokeStyle='rgba(96,165,250,.85)';ctx.lineWidth=Math.max(1.4,u*.07);ctx.beginPath();ctx.arc(DR*.22*u,-1.35*u,.48*u,DR>0?-.9:Math.PI-.9,DR>0?.9:Math.PI+.9);ctx.stroke()}
-if(umb&&!['down','fall','punch','hit','dodge','swim','shower','sleep','lie','block','aim'].includes(act)){const uc=['#e63946','#0284c7','#f59e0b','#10b981','#8b5cf6'][k%5];ctx.strokeStyle='#1e293b';ctx.lineWidth=Math.max(1.2,u*.06);ctx.beginPath();ctx.moveTo(.22*u,-1.05*u);ctx.lineTo(.08*u,-2.48*u);ctx.stroke();ctx.fillStyle=uc;ctx.strokeStyle=OL;ctx.lineWidth=Math.max(1.2,u*.07);ctx.beginPath();ctx.arc(.08*u,-2.15*u,.92*u,Math.PI*1.05,Math.PI*1.95);ctx.closePath();ctx.fill();ctx.stroke();ctx.fillStyle='rgba(255,255,255,.22)';ctx.beginPath();ctx.arc(-.18*u,-2.45*u,.36*u,Math.PI*1.1,Math.PI*1.85);ctx.fill()}
+if(umb&&!prone&&!['punch','hit','dodge','swim','shower','block','aim'].includes(act)){const uc=['#e63946','#0284c7','#f59e0b','#10b981','#8b5cf6'][k%5];ctx.strokeStyle='#1e293b';ctx.lineWidth=Math.max(1.2,u*.06);ctx.beginPath();ctx.moveTo(.22*u,-1.05*u);ctx.lineTo(.08*u,-2.48*u);ctx.stroke();ctx.fillStyle=uc;ctx.strokeStyle=OL;ctx.lineWidth=Math.max(1.2,u*.07);ctx.beginPath();ctx.arc(.08*u,-2.15*u,.92*u,Math.PI*1.05,Math.PI*1.95);ctx.closePath();ctx.fill();ctx.stroke();ctx.fillStyle='rgba(255,255,255,.22)';ctx.beginPath();ctx.arc(-.18*u,-2.45*u,.36*u,Math.PI*1.1,Math.PI*1.85);ctx.fill()}
 ctx.restore()}
 
 function resolveBuildingModelKey(b){

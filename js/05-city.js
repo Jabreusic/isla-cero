@@ -239,7 +239,13 @@ TR.forEach(v=>{v.loco=(v.t==='moto'?RN()<.22:RN()<.08)?1:0});
 if(TR[28]){TR[28].amb=1;TR[28].loco=0;TR[28].t='truck';TR[28].len=5.2;TR[28].wd=2;TR[28].c='#f8fafc';TR[28].sp=7.6}
 // Semáforos 3D en los 4 cruces principales
 const ICS=[[0,0,0],[0,-76,5],[76,0,10],[76,-76,15]],TL=[];
-ICS.forEach(([ix,iz,off])=>{TL.push({x:ix-4.3,z:iz-4.3,ix,iz,ax:'z',off},{x:ix+4.3,z:iz+4.3,ix,iz,ax:'x',off})});
+function addIntersectionSignals(ix,iz,off){
+  for(const dir of [-1,1]){
+    TL.push({x:ix-dir*4.3,z:iz-dir*4.3,ix,iz,ax:'z',dir,off},
+      {x:ix-dir*4.3,z:iz+dir*4.3,ix,iz,ax:'x',dir,off});
+  }
+}
+ICS.forEach(([ix,iz,off])=>addIntersectionSignals(ix,iz,off));
 function tlPhase(ix,iz,ax){if(BLK)return 'off';const ic=ICS.find(q=>q[0]===ix&&q[1]===iz),off=ic?ic[2]:0,cy=(tm+off)%20;
   if(ax==='z')return cy<8?'g':cy<10?'y':'r';return cy>=10&&cy<18?'g':cy>=18?'y':'r'}
 const PAL=['#e76f51','#f4a261','#2a9d8f','#e9c46a','#9b5de5','#00bbf9','#f15bb5','#8ac926','#ff924c','#c1121f','#48cae4','#fee440'];

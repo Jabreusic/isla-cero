@@ -84,7 +84,7 @@ var MP_LOCAL = (function () {
   }
 
   function buildLocalSnapshot() {
-    var outfit = (typeof OUTFITS !== 'undefined' && typeof S !== 'undefined') ? (OUTFITS[S.outfit || 0] || OUTFITS[0]) : { c: '#3a86ff', ot: 'hoodie', pt: '#2b3a55', sh: '#f8fafc', pants: 'regular', shoes: 'sneakers' };
+    var outfit = (typeof OUTFITS !== 'undefined' && typeof S !== 'undefined') ? equippedOutfit() : { c: '#3a86ff', ot: 'hoodie', pt: '#2b3a55', sh: '#f8fafc', pants: 'regular', shoes: 'sneakers' };
     var lk = (typeof S !== 'undefined' && S.look) ? S.look : {};
     var wd = (typeof S !== 'undefined' && S.wardrobe) ? S.wardrobe : { topOn: 1, pantsOn: 1, shoesOn: 1, braCol: '#f472b6', underwearCol: '#f8fafc', dirty: 0 };
     var pObj = typeof pl !== 'undefined' && pl ? pl : { x: 0, z: 0, fx: 1, bk: false, fm: 'f', mv: 0 };

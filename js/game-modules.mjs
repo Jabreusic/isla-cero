@@ -1,5 +1,5 @@
 import * as SpatialSanitization from './74-spatial-sanitization.mjs';
-import {installGlobalCharacterRenderer} from './73-global-character-renderer.mjs?v=3';
+import {installGlobalCharacterRenderer} from './73-global-character-renderer.mjs?v=4';
 
 window.SpatialSanitization=SpatialSanitization;
 try{

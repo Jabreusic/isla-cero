@@ -117,6 +117,11 @@ export class ContextualInteractionRegistry{
         score:priority*1.5+facing*.55-distance*.25});
     }
     candidates.sort((a,b)=>b.score-a.score||a.distance-b.distance||a.entity.id.localeCompare(b.entity.id));
+    if(this.aimScore){
+      this.candidates=candidates;
+      this.setAim(this.aimScore);
+      return candidates;
+    }
     if(this.pinnedId){
       const pinned=candidates.find(candidate=>candidate.entity.id===this.pinnedId);
       if(pinned){
@@ -138,7 +143,20 @@ export class ContextualInteractionRegistry{
     return candidates;
   }
 
+  setAim(score){
+    this.aimScore=score;
+    this.pinnedId=null;
+    if(!score)return this.#select(this.candidates[0]?.entity.id??null);
+    let best=Infinity,id=null;
+    for(const {entity} of this.candidates){
+      const error=score(entity);
+      if(error<best){best=error;id=entity.id}
+    }
+    this.#select(id);
+  }
+
   cycle(step=1){
+    if(this.aimScore)return this.selected;
     if(this.candidates.length<2)return this.selected;
     const index=this.candidates.findIndex(candidate=>candidate.entity.id===this.selectedId);
     const next=(Math.max(0,index)+step+this.candidates.length)%this.candidates.length;
@@ -148,6 +166,7 @@ export class ContextualInteractionRegistry{
   }
 
   select(id){
+    if(this.aimScore)return false;
     if(!this.candidates.some(candidate=>candidate.entity.id===id))return false;
     this.pinnedId=id;
     this.#select(this.pinnedId);
@@ -163,6 +182,8 @@ export class ContextualInteractionRegistry{
     const currentEntity=typeof entity.revalidate==='function'
     ?entity.revalidate(context):entity;
     if(!currentEntity)return false;
+    if(this.aimScore&&(context.interactionEnabled===false
+      ||!Number.isFinite(this.aimScore(currentEntity))))return false;
     const action=actionOf(currentEntity,name);
     if(!action)return false;
     const player=pointOf(context&&context.player),point=currentEntity.interactionPoint||currentEntity.position||currentEntity;

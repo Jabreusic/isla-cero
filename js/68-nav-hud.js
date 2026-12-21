@@ -864,7 +864,7 @@ var NAV_HUD = (() => {
       const legacyId = (!pr && state.phone.route && state.phone.routeSource !== 'mission') ? state.phone.route : null;
       if (pr || legacyId) {
         let place = null;
-        if (pr && Number.isFinite(pr.x) && Number.isFinite(pr.z)) {
+        if (pr && !String(pr.placeId).startsWith('vehicle_') && Number.isFinite(pr.x) && Number.isFinite(pr.z)) {
           place = { id: pr.id, n: pr.label || 'Destino GPS', x: pr.x, z: pr.z, interiorId: pr.interiorId, floorId: pr.floorId };
         } else {
           const lookupId = (pr && (pr.placeId || pr.id)) || legacyId;

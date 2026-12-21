@@ -116,6 +116,11 @@ const VEH_CATALOG={
   deportivo:{id:'deportivo',cat:'particular',n:'Coupé Deportivo',price:4200,maxSpd:195,accel:10.5,brake:10.2,weight:1240,turnRadius:4.8,traction:0.98,cargoCap:2,fuelCap:58,fuelRate:0.13,secLvl:3},
   suv:{id:'suv',cat:'particular',n:'SUV / Jeepeta 4x4',price:3100,maxSpd:145,accel:6.4,brake:7.5,weight:1950,turnRadius:5.8,traction:1.05,cargoCap:10,fuelCap:72,fuelRate:0.115,secLvl:3},
   pickup:{id:'pickup',cat:'particular',n:'Camioneta Pickup',price:2600,maxSpd:130,accel:5.8,brake:7.2,weight:2100,turnRadius:6.0,traction:1.02,cargoCap:16,fuelCap:75,fuelRate:0.12,secLvl:2},
+  brisa:{id:'brisa',bodyModel:'brisa',cat:'particular',n:'Brisa Cabrio',color:'#14b8a6',price:2850,maxSpd:155,accel:7.8,brake:8.7,weight:1130,turnRadius:4.6,traction:.93,cargoCap:3,fuelCap:47,fuelRate:.085,secLvl:2},
+  trueno:{id:'trueno',bodyModel:'trueno',cat:'particular',n:'Trueno GT',color:'#dc2626',price:4950,maxSpd:210,accel:11,brake:10.6,weight:1290,turnRadius:4.9,traction:1,cargoCap:2,fuelCap:62,fuelRate:.14,secLvl:3},
+  sierra:{id:'sierra',bodyModel:'sierra',cat:'particular',n:'Sierra Expedición',color:'#657638',price:3450,maxSpd:138,accel:6,brake:7.7,weight:1990,turnRadius:5.7,traction:1.09,cargoCap:13,fuelCap:75,fuelRate:.12,secLvl:3},
+  coral:{id:'coral',bodyModel:'coral',cat:'particular',n:'Coral Familiar',color:'#f97316',price:2190,maxSpd:128,accel:6.3,brake:8.1,weight:1460,turnRadius:5.2,traction:.95,cargoCap:9,fuelCap:56,fuelRate:.078,secLvl:2},
+  lucero:{id:'lucero',bodyModel:'lucero',cat:'particular',n:'Lucero Clásico',color:'#7e22ce',price:3680,maxSpd:148,accel:7,brake:7.9,weight:1680,turnRadius:5.5,traction:.91,cargoCap:5,fuelCap:65,fuelRate:.105,secLvl:3},
   // Comerciales
   furgoneta:{id:'furgoneta',cat:'comercial',n:'Furgoneta de Reparto',price:2900,maxSpd:110,accel:4.8,brake:6.5,weight:2450,turnRadius:6.4,traction:0.88,cargoCap:28,fuelCap:80,fuelRate:0.135,secLvl:2},
   camion_carga:{id:'camion_carga',cat:'comercial',n:'Camión de Carga Mediano',price:5200,maxSpd:92,accel:3.2,brake:5.2,weight:5600,turnRadius:8.5,traction:0.84,cargoCap:60,fuelCap:140,fuelRate:0.22,secLvl:2},
@@ -217,7 +222,7 @@ const VEH_WORLD={
     if(S.moto&&!w.units.player_moto){
       this.createUnit({id:'player_moto',model:'moto',owner:'Jugador',color:(S.vs&&S.vs.moto&&S.vs.moto.col)||'#2b2d42',x:9,z:-5,dist:'barrio',fuel:Math.max(4,Math.round((S.fuel||60)*0.16))});
     }
-    if(S.car&&!w.units.player_car){
+    if(S.car&&!w.units.player_car&&!w.units[S.vs?.car?.unitId]){
       this.createUnit({id:'player_car',model:'sedan',owner:'Jugador',color:(S.vs&&S.vs.car&&S.vs.car.col)||'#8ecae6',x:12,z:-5,dist:'barrio',fuel:Math.max(10,Math.round((S.fuel2||70)*0.55))});
     }
   },
@@ -369,14 +374,27 @@ const VEH_WORLD={
     return{ok:true,cost,msg:`🔧 ${u.n} reparado al 100% (-$${cost}).`};
   },
 
+  selectCar(u){
+    if(u.owner!=='Jugador'||u.cat!=='particular')return;
+    const car=S.vs.car,previous=S.vehWorld.units[car.unitId];
+    if(previous)previous.color=car.col;
+    car.unitId=u.id;
+    car.bodyModel=VEH_CATALOG[u.model]?.bodyModel||'car';
+    car.col=u.color;
+    S.car=1;
+    if(typeof spawnCar==='function')spawnCar();
+    const v=typeof VH!=='undefined'&&VH.find(v=>v.t==='car');
+    if(v)Object.assign(v,{bodyModel:car.bodyModel,n:u.n,c:u.color});
+  },
+
   buyVehicle(modelId,color){
     const spec=VEH_CATALOG[modelId];
     if(!spec||!spec.price)return{ok:false,msg:'Modelo no disponible a la venta.'};
     if(S.m<spec.price)return{ok:false,msg:`Necesitas $${spec.price} para comprar ${spec.n}.`};
     S.m-=spec.price;
-    const u=this.createUnit({model:modelId,owner:'Jugador',color:color||'#3a86ff',x:10.5,z:-5.4,dist:'barrio',parked:true,insured:true});
+    const u=this.createUnit({model:modelId,owner:'Jugador',color:color||spec.color||'#3a86ff',x:10.5,z:-5.4,dist:'barrio',parked:true,insured:true});
     if(modelId==='moto'){S.moto=1;S.fuel=Math.max(S.fuel||0,50);if(typeof spawnMoto==='function')spawnMoto();}
-    if(spec.cat==='particular'&&modelId!=='moto'){S.car=1;S.fuel2=Math.max(S.fuel2||0,50);if(typeof spawnCar==='function')spawnCar();}
+    if(spec.cat==='particular'&&modelId!=='moto'){S.fuel2=Math.max(S.fuel2||0,50);this.selectCar(u);}
     save();
     return{ok:true,unit:u,msg:`🎉 Compraste ${u.n} (Matrícula ${u.plate}) por $${spec.price}.`};
   },
@@ -559,13 +577,18 @@ const VEH_WORLD={
       +`<div class="card"><h4>🛣️ Red Vial (${ROAD_SEGMENTS.length} vías)</h4>${ROAD_SEGMENTS.slice(0,5).map(r=>`<div style="font-size:11.5px">• <b>${esc(r.n)}</b> (${ROAD_TYPES[r.type].speedLimit} km/h · ${ROAD_TYPES[r.type].surface})</div>`).join('')}</div>`;
     const ops=[];
     if(myUnits.length){
-      const u=myUnits[0];
+      const u=myUnits.find(unit=>unit.id===S.vs?.car?.unitId)||myUnits[0];
+      for(const car of myUnits.filter(unit=>unit.owner==='Jugador'&&unit.cat==='particular'&&unit.id!==S.vs?.car?.unitId)){
+        ops.push([`🔑 Usar ${car.n} (${car.plate})`,()=>{this.selectCar(car);save();this.openVehWorldDlg();return ''}]);
+      }
       ops.push([`🚗 Conducir ${u.n} (${u.plate}) a Distrito Central`,()=>{toast(this.driveUnit(u.id,'ciudad').msg);this.openVehWorldDlg();return ''}]);
       ops.push([`⛽ Repostar ${u.n} (${Math.round(u.fuel)}/${u.fuelCap}L)`,()=>{toast(this.refuelUnit(u.id).msg);this.openVehWorldDlg();return ''}]);
       ops.push([`⚡ Revisión integral y emisores · ${u.n}`,()=>{toast(this.repairUnit(u.id,'wb_taller').msg);this.openVehWorldDlg();return ''}]);
     }
-    ops.push(['🛒 Comprar Sedán Familiar ($1850)',()=>{toast(this.buyVehicle('sedan').msg);this.openVehWorldDlg();return ''}]);
-    ops.push(['🛒 Comprar Camioneta Pickup ($2600)',()=>{toast(this.buyVehicle('pickup').msg);this.openVehWorldDlg();return ''}]);
+    for(const id of ['sedan','pickup','brisa','trueno','sierra','coral','lucero']){
+      const spec=VEH_CATALOG[id];
+      ops.push([`🛒 Comprar ${spec.n} (${spec.price})`,()=>{toast(this.buyVehicle(id).msg);this.openVehWorldDlg();return ''}]);
+    }
     ops.push(['← Volver al Teléfono',()=>{menu('home');return ''}]);
     show({n:'🚘 Red Vial, Vehículos y Logística',phone:1,o:()=>ops},'Gestión de vehículos, viajes entre distritos, talleres y logística.',html);
   }

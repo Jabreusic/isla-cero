@@ -324,6 +324,8 @@ uniform sampler2D uGroundDetail;
 uniform vec2 uDetailRepeat;
 uniform sampler2D uGroundMaterials;
 uniform sampler2D uGroundSplat;
+uniform float uRoadWet;
+uniform float uRainTime;
 
 float groundHash21(vec2 p){
   p = fract(p * vec2(123.34, 456.21));
@@ -401,6 +403,18 @@ float groundNoise2D(vec2 p){
        * step(-112.0, vGroundWorldPos.z) * step(vGroundWorldPos.z, -38.0);
      float gSurfaceSpec = gSplat.g * 0.72 + gSplat.b * (0.35 + 0.45 * gCentralDistrict)
        + gSplat.a * 0.14 + gSplat.r * 0.08 + gWetCoast * 0.85;
+
+     if (uRoadWet > 0.001 && gRoadMask > 0.01) {
+       vec2 p = vGroundWorldPos.xz;
+       float wet = uRoadWet * gRoadMask;
+       float low = groundNoise2D(p * 0.88) * 0.68 + gMacroNoise * 0.32;
+       float puddle = smoothstep(0.78 - wet * 0.25, 0.85 - wet * 0.25, low) * wet;
+       float ripple = sin(p.x * 24.0 + p.y * 9.0 + uRainTime * 4.0 + groundGrain * 2.0);
+       float sky = 0.24 + 0.56 * pow(1.0 - abs(normalize(vViewPosition).z), 2.0);
+       diffuseColor.rgb *= 1.0 - wet * 0.30;
+       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36,0.51,0.64) * (sky + ripple * 0.045), puddle * 0.76);
+       gSurfaceSpec += 0.4 * wet + 0.8 * puddle;
+     }
 
      float pilotDayMix = smoothstep(0.04, 0.5, uPilotDaylight);
      diffuseColor.rgb *= mix(vec3(0.84, 0.89, 0.98), vec3(1.0), pilotDayMix);

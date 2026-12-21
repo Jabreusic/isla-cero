@@ -1838,7 +1838,7 @@ var ANIMALIA = (function () {
     // Detector anti-atasco: si el animal se queda patinando en una esquina, cambiar de rumbo limpio
     a._stallTime = (a._stallTime || 0) + dt;
     if (a._stallTime >= 1.35) {
-      var netDist = _dist(a.x, a.z, a._lastMoveX || a.x, a._lastMoveZ || a.z);
+      var netDist = _dist(a.x, a.z, a._lastMoveX ?? a.x, a._lastMoveZ ?? a.z);
       a._lastMoveX = a.x;
       a._lastMoveZ = a.z;
       a._stallTime = 0;
@@ -2080,6 +2080,15 @@ var ANIMALIA = (function () {
       }
 
       // Ejecutar movimiento del estado actual
+      if(a.inFloor||sp.canFly)a._crossExit=null;
+      else if((doDecisions||a._crossExit)&&typeof NPC_SPATIAL_MOBILITY!=='undefined'&&NPC_SPATIAL_MOBILITY.animalCrossingExit){
+        const follows=hasPl&&['follow_player','approach_player','chase_attack'].includes(a.state);
+        const exit=NPC_SPATIAL_MOBILITY.animalCrossingExit(a,follows?pl.x:a.tx??a.x,follows?pl.z:a.tz??a.z);
+        if(exit){
+          _moveToward(a,exit.x,exit.z,Math.max(1.8,sp.baseSpeed),dt);
+          continue;
+        }
+      }
       if (a.state === 'chase_attack' && plOnFoot) {
         _moveToward(a, pl.x, pl.z, sp.runSpeed * 0.95, dt);
         if (_dist(a.x, a.z, pl.x, pl.z) < 1.25 && a.attackCd <= 0) {
@@ -2112,7 +2121,7 @@ var ANIMALIA = (function () {
         var arrivedFly = _moveToward(a, a.tx !== undefined ? a.tx : a.homeX, a.tz !== undefined ? a.tz : a.homeZ, sp.runSpeed * 0.82, dt);
         if (arrivedFly) _pickNextTarget(a, sp);
       } else if (a.state === 'flee') {
-        var arrivedFlee = _moveToward(a, a.tx || a.homeX, a.tz || a.homeZ, sp.runSpeed, dt);
+        var arrivedFlee = _moveToward(a, a.tx ?? a.homeX, a.tz ?? a.homeZ, sp.runSpeed, dt);
         if (arrivedFlee) a.stateTimer = 0;
       } else if (a.state === 'play' || a.state === 'interact_npc') {
         var arrivedSoc = _moveToward(a, a.tx !== undefined ? a.tx : a.homeX, a.tz !== undefined ? a.tz : a.homeZ, a.state === 'play' ? sp.runSpeed * 0.72 : sp.baseSpeed, dt);

@@ -1,11 +1,11 @@
 import * as THREE from '../vendor/three/package/build/three.module.js';
 
-const CARD_WIDTH = 128;
-const CARD_HEIGHT = 160;
+const CARD_WIDTH = 224;
+const CARD_HEIGHT = 192;
 const MAX_TRACKED_ACTORS = 2000;
 const STALE_FRAMES = 180;
 const ANIMATED_ACTIONS = new Set([
-  'walk', 'run', 'swim', 'talk', 'wave', 'argue', 'dance', 'hammer',
+  'fall', 'sleep', 'walk', 'run', 'swim', 'talk', 'wave', 'argue', 'dance', 'hammer',
   'sweep', 'carry', 'ride', 'crouch', 'tired', 'cheer', 'handshake'
 ]);
 
@@ -185,7 +185,9 @@ export function createGlobalCharacterRenderer({
   function paint(record) {
     const context = record.canvas.getContext('2d');
     context.clearRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
-    drawSprite(context, ...record.args);
+    // Añadir el mismo margen a ambos lados del punto de apoyo original.
+    const [color, x, y, ...pose] = record.args;
+    drawSprite(context, color, x + (CARD_WIDTH - 128) / 2, y + (CARD_HEIGHT - 160) / 2, ...pose);
     record.texture.needsUpdate = true;
     const performanceLab = windowRef.ISLA_PERFORMANCE;
     if (performanceLab) performanceLab.recordTextureUpdate();
@@ -245,7 +247,7 @@ export function createGlobalCharacterRenderer({
     record.targetY = height - y + size * 1.55;
     record.moveStarted = timestamp;
     record.moveDuration = Math.min(100, Math.max(16, timestamp - lastSimulationFrame));
-    record.mesh.scale.set(size * 2.3, size * 3.1, 1);
+    record.mesh.scale.set(size * 2.3 * CARD_WIDTH / 128, size * 3.1 * CARD_HEIGHT / 160, 1);
     record.mesh.renderOrder = order++;
     record.mesh.material.opacity = 1;
     record.spatial = resolveSpatial(details.actor, details.spatial);

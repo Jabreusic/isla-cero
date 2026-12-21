@@ -1191,14 +1191,30 @@ function closetDlg(cat='all',notice=''){
     :owned.filter(idx=>OUTFITS[idx]&&(cat==='all'||outfitCat(OUTFITS[idx])===cat));
   const cleanState=(S.y||0)>=55?['ok','✨ Ropa limpia']:(S.y||0)>=30?['warn','🧺 Algo usada']:['bad','🧼 Necesita lavado/ducha'];
   const isSaved=S.savedOutfits.includes(curIdx);
+  const worn=equippedOutfit();
+  const pieces=[['bottomIndex','Pantalones','bottom'],['footwearIndex','Calzado','footwear']];
+  const selectors=pieces.map(([key,label,name])=>{
+    const selected=S.wardrobe?.[key]??curIdx;
+    return '<label>'+label+' <select style="padding:6px;border-radius:6px;max-width:100%" data-piece="'+key+'">'+owned.filter(i=>OUTFITS[i]).map(i=>
+      '<option value="'+i+'" '+(i===selected?'selected':'')+'>'+esc(OUTFITS[i][name]||OUTFITS[i].n)+'</option>').join('')+'</select></label>';
+  }).join(' ');
   const body=`Armario de Ropa — Prendas en propiedad: ${owned.length}/${OUTFITS.length}\nEquipada: ${curOf.n}`;
-  const html=`<div class="storefront"><div class="store-hero"><small>MI ARMARIO · ${owned.length}/${OUTFITS.length} PRENDAS</small><strong>Vestimenta actual</strong><div class="wardrobe-preview"><div class="wardrobe-avatar" style="--outfit-col:${esc(curOf.c||'#3b82f6')}"><span class="wardrobe-head"></span><span class="wardrobe-torso"></span><span class="wardrobe-legs"></span></div><div class="wardrobe-meta"><strong>${esc(curOf.n)}</strong><span>${outfitTag(curOf)}</span><span class="xfer-state ${cleanState[0]}">${cleanState[1]}</span><button type="button" class="wardrobe-save-btn" data-wardrobe-save="${curIdx}">${isSaved?'★ Quitar de conjuntos':'☆ Guardar como conjunto'}</button></div></div>${notice?`<div class="store-notice" role="status">${esc(notice)}</div>`:''}</div><div class="store-tabs">${tabs.map(([k,lb])=>`<button type="button" class="${k===cat?'on':''}" data-wardrobe-tab="${k}">${lb}</button>`).join('')}</div><div class="wardrobe-grid">${list.length?list.map(idx=>{const of=OUTFITS[idx],eq=curIdx===idx;return `<button type="button" class="wardrobe-card${eq?' on':''}" data-wardrobe-equip="${idx}"><span class="wardrobe-swatch" style="background:${esc(of.c||'#3b82f6')}"></span><span class="wardrobe-card-copy"><strong>${esc(of.n)}</strong><small>${outfitTag(of)}</small></span><span class="wardrobe-badge">${eq?'✓ Puesta':'Equipar'}</span></button>`}).join(''):'<div class="xfer-empty">No tienes prendas en esta categoría.</div>'}</div><button type="button" class="store-back" data-wardrobe-shop>🛍️ Ver Catálogo de Ropa</button></div>`;
+  const html=`<div class="storefront"><div class="store-hero"><small>MI ARMARIO · ${owned.length}/${OUTFITS.length} PRENDAS</small><strong>Vestimenta actual</strong><div class="wardrobe-preview"><div class="wardrobe-avatar" style="--outfit-col:${esc(curOf.c||'#3b82f6')}"><span class="wardrobe-head"></span><span class="wardrobe-torso"></span><span class="wardrobe-legs" style="background:${worn.pt};border-bottom:4px solid ${worn.sh||'#f8fafc'}"></span></div><div class="wardrobe-meta"><strong>${esc(curOf.n)}</strong><span>${outfitTag(curOf)}</span><span class="xfer-state ${cleanState[0]}">${cleanState[1]}</span><button type="button" class="wardrobe-save-btn" data-wardrobe-save="${curIdx}">${isSaved?'★ Quitar de conjuntos':'☆ Guardar como conjunto'}</button></div></div>${notice?`<div class="store-notice" role="status">${esc(notice)}</div>`:''}</div><div class="store-tabs">${tabs.map(([k,lb])=>`<button type="button" class="${k===cat?'on':''}" data-wardrobe-tab="${k}">${lb}</button>`).join('')}</div><div style="display:flex;flex-wrap:wrap;gap:10px;padding:10px 0">${selectors}</div><div class="wardrobe-grid">${list.length?list.map(idx=>{const of=OUTFITS[idx],eq=curIdx===idx;return `<button type="button" class="wardrobe-card${eq?' on':''}" data-wardrobe-equip="${idx}"><span class="wardrobe-swatch" style="background:${esc(of.c||'#3b82f6')}"></span><span class="wardrobe-card-copy"><strong>${esc(of.n)}</strong><small>${outfitTag(of)}</small></span><span class="wardrobe-badge">${eq?'✓ Puesta':'Equipar'}</span></button>`}).join(''):'<div class="xfer-empty">No tienes prendas en esta categoría.</div>'}</div><button type="button" class="store-back" data-wardrobe-shop>🛍️ Ver Catálogo de Ropa</button></div>`;
   show({n:'👕 Armario de Tu Vivienda',modal:1,o:()=>[]},body,html);
   if(typeof document==='undefined')return;
+  document.querySelectorAll('#dv [data-piece]').forEach(select=>select.addEventListener('change',()=>{
+    const idx=Number(select.value),key=select.dataset.piece;
+    if(!owned.includes(idx)||!pieces.some(([k])=>k===key))return;
+    const w=S.wardrobe||(S.wardrobe=defaultWardrobe());
+    w[key]=idx;
+    w[key==='bottomIndex'?'pantsOn':'shoesOn']=1;
+    applyPlayerLook();save();
+    closetDlg(cat,'Combinación actualizada.');
+  }));
   document.querySelectorAll('#dv [data-wardrobe-tab]').forEach(btn=>btn.addEventListener('click',()=>closetDlg(btn.dataset.wardrobeTab)));
   document.querySelectorAll('#dv [data-wardrobe-equip]').forEach(btn=>btn.addEventListener('click',()=>{
     const idx=Number(btn.dataset.wardrobeEquip);
-    if(idx===curIdx)return;
+    if(idx===curIdx&&S.wardrobe?.bottomIndex==null&&S.wardrobe?.footwearIndex==null)return;
     const msg=changeOutfit(idx);
     toast(msg);
     closetDlg(cat,msg);
@@ -1306,7 +1322,7 @@ const NOSE_STYLES=[['normal','Nariz clásica'],['small','Nariz pequeña'],['roun
 const MOUTH_STYLES=[['normal','Boca clásica'],['smile','Sonrisa'],['soft','Labios suaves'],['wide','Boca ancha'],['freckles','Sonrisa con hoyuelos']];
 function applyPlayerLook(){if(typeof LO==='undefined'||!LO[9])return;const lk=S.look||{hs:'short',hc:'#1a1410',bd:'none',ac:'none',cc:'#e63946',sk:'#c68642',gender:'male',hairType:'liso'};
   LO[9].hs=lk.hs||'short';LO[9].hc=lk.hc||'#1a1410';LO[9].bd=lk.bd||'none';LO[9].ac=lk.ac==='none'?undefined:lk.ac;LO[9].cc=lk.cc||'#e63946';LO[9].eye=lk.eye||'normal';LO[9].nose=lk.nose||'normal';LO[9].mouth=lk.mouth||'normal';LO[9].gender=lk.gender==='female'?'female':'male';LO[9].hairType=typeof resolveHairType==='function'?resolveHairType(lk):(lk.hairType||'liso');if(lk.sk)LO[9].sk=lk.sk;
-  const of=OUTFITS[S.outfit||0]||OUTFITS[0];LO[9].ot=of.ot;LO[9].pt=of.pt;LO[9].sh=of.sh||'#f8fafc';LO[9].pants=of.pants||'regular';LO[9].shoes=of.shoes||'sneakers';if(typeof LK!=='undefined')delete LK[9]}
+  const of=equippedOutfit();LO[9].ot=of.ot;LO[9].pt=of.pt;LO[9].sh=of.sh||'#f8fafc';LO[9].pants=of.pants||'regular';LO[9].shoes=of.shoes||'sneakers';if(typeof LK!=='undefined')delete LK[9]}
 function setLook(field,val,cost){if(S.m<cost)return `Necesitas $${cost}.`;S.m-=cost;S.look=S.look||{hs:'short',hc:'#1a1410',bd:'none',ac:'none',cc:'#e63946',gender:'male',hairType:'liso'};if(!S.groom&&typeof defaultGroom==='function')S.groom=defaultGroom();S.look[field]=val;if(field==='hs'){if(typeof HAIR_STYLE_META!=='undefined'&&HAIR_STYLE_META[val]&&HAIR_STYLE_META[val].type)S.look.hairType=HAIR_STYLE_META[val].type;if(typeof syncHairGroomFromLook==='function')syncHairGroomFromLook(S.look);if(S.groom){S.groom.savedHs=val;S.groom.savedHairLen=S.groom.hairLen;S.groom.savedHairType=S.look.hairType;S.groom.hairDays=0}}else if(field==='hairType'){if(S.groom){S.groom.hairDays=0;S.groom.savedHairType=val}}else if(field==='bd'){if(S.groom){const bIdx=typeof BEARD_GROWTH_STAGES!=='undefined'?BEARD_GROWTH_STAGES.indexOf(val):-1;if(bIdx>=0)S.groom.beardLen=bIdx;S.groom.beardDays=0;S.groom.savedBd=val;S.groom.savedBeardLen=S.groom.beardLen}}applyPlayerLook();H('m',1);return `💈 Estilo actualizado (-$${cost}). ¡Te ves nítido!`}
 function applyUsualCut(cost){
   const price=Number.isFinite(cost)?cost:12;

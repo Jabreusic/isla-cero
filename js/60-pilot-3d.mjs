@@ -28,7 +28,8 @@ import {
 } from './60-pilot-3d-atmosphere.mjs?v=3';
 import {createTerrainTileGeometry,terrainTilesNear,terrainHeightAt,terrainFootprintRange,terrainVehiclePose,planBuildingSteps,entryHeightAt} from './60-pilot-3d-terrain.mjs?v=2';
 import {createSidewalkRelief} from './60-pilot-3d-sidewalks.mjs?v=1';
-import {createGroundMaterialPack,createGroundSplatTexture,applyGround3DShader} from './60-pilot-3d-ground.mjs?v=1';
+import {advanceStreetWater,createStreetWater} from './60-street-water.mjs';
+import {createGroundMaterialPack,createGroundSplatTexture,applyGround3DShader} from './60-pilot-3d-ground.mjs?v=2';
 import {classifyBuildingPartSurface,createBuildingTexturePack,applyBuilding3DShader} from './60-pilot-3d-buildings.mjs?v=1';
 import {PROP_SURFACE_SPEC,classifyVehiclePartSurface,classifyObjectPartSurface,createPropTexturePack,applyProp3DShader} from './60-pilot-3d-props.mjs?v=1';
 import {computeLedPulse,createLedHaloTexture,createMicroLed,updateMicroLeds} from './60-pilot-3d-lighting.mjs?v=1';
@@ -57,10 +58,11 @@ import {
   releaseCompiledMeshes
 } from './60-pilot-3d-model-compiler.mjs?v=4';
 import {
+  scheduleCharacterPaints,
   characterRepaintInterval,
   interpolateCharacterPosition,
   shouldRepaintCharacter
-} from './60-pilot-3d-character-visuals.mjs?v=1';
+} from './60-pilot-3d-character-visuals.mjs?v=2';
 import {activeSpeech,vehicleSpeech,wrapSpeechLines} from './60-pilot-3d-dialogue.mjs?v=2';
 import {measureBuildingFootprint} from './60-pilot-footprint.mjs?v=1';
 
@@ -80,8 +82,13 @@ const canvas=document.createElement('canvas');
 canvas.id='pilot3dCanvas';
 canvas.setAttribute('aria-label','Vista tridimensional piloto de Isla Cero');
 Object.assign(canvas.style,{position:'fixed',inset:'0',width:'100%',height:'100%',zIndex:'1',
-  pointerEvents:'none',display:'none'});
+  pointerEvents:'none',touchAction:'none',display:'none'});
 document.body.appendChild(canvas);
+const reticle=document.createElement('div');
+reticle.id='pilotAim';
+reticle.hidden=true;
+reticle.setAttribute('aria-hidden','true');
+document.body.appendChild(reticle);
 const cameraHelp=document.createElement('div');
 Object.assign(cameraHelp.style,{position:'fixed',left:'50%',bottom:'calc(env(safe-area-inset-bottom, 0px) + 12px)',
   transform:'translateX(-50%)',zIndex:'4',display:'none',alignItems:'center',justifyContent:'center',
@@ -432,9 +439,12 @@ function applyCameraCulling(frame){
   const showVegetation=!window.ISLA_PERFORMANCE
     ||window.ISLA_PERFORMANCE.isEnabled('vegetation');
   for(const group of state.sceneryGroups)
-    group.visible=showVegetation&&!outside&&cameraSees(group,detailRange)&&!blocksRoom(group);
+    group.visible=group.userData.performanceLabel==='traffic light'
+      ?!outside&&cameraSees(group,Math.max(55,detailRange))
+      :showVegetation&&!outside&&cameraSees(group,detailRange)&&!blocksRoom(group);
+  const ambientRange=Math.min(detailRange,56);
   if(state.ambientDetails)for(const group of state.ambientDetails.tiles.values())
-    group.visible=showVegetation&&!outside&&!occupied&&cameraSees(group,detailRange);
+    group.visible=showVegetation&&!outside&&!occupied&&cameraSees(group,ambientRange);
   if(state.vehicles)state.vehicles.visible=showTraffic&&!outside;
   const playerShowering=!!(frame.player&&frame.player.showeringUntil>frame.worldTime);
   const playerBedSleeping=!!(frame.player&&frame.player.bedSleep&&frame.player.bedSleep.until>frame.worldTime);
@@ -562,7 +572,9 @@ function updateTerrainTiles(x,z,maxNewTiles=Infinity){
     const near=terrainTilesNear(state.land,x,z,state.streamRadius,32);
     const distance=tile=>(tile.bounds.x0+tile.bounds.x1-2*x)**2+(tile.bounds.z0+tile.bounds.z1-2*z)**2;
     const sorted=near.slice().sort((a,b)=>distance(a)-distance(b));
-    state.ambientDetails?.sync(sorted,true);
+    const ambientMaxD2=(Math.min(state.detailRange,64)*2)**2;
+    const ambientTiles=sorted.filter(tile=>distance(tile)<=ambientMaxD2);
+    state.ambientDetails?.sync(ambientTiles,true);
     state.pendingTerrainTiles.length=0;
     for(const entry of sorted){
       wanted.add(entry.key);
@@ -1555,11 +1567,12 @@ function addGroundSurface(){
       uGroundDetail:{value:state.groundDetailTexture},
       uDetailRepeat:{value:new THREE.Vector2(width/4,depth/4)},
       uGroundMaterials:{value:state.groundMaterialPack},
-      uGroundSplat:{value:state.groundSplatTexture}
+      uGroundSplat:{value:state.groundSplatTexture},
+      uRoadWet:{value:0},uRainTime:{value:0}
     });
     state.groundShader=shader;
   };
-  state.groundMaterial.customProgramCacheKey=()=> 'isla-ground-3d-splat-v6';
+  state.groundMaterial.customProgramCacheKey=()=> 'isla-ground-3d-splat-v7';
   refreshGroundTexture(true);
   // Keep distant land under the streamed tiles, including in aerial views.
   const land=state.land;
@@ -1621,7 +1634,7 @@ function addExploreMarker(){
 }
 const palmTrunkGeometry=new THREE.CylinderGeometry(.11,.19,3.4,7);
 const lampBulbGeometry=new THREE.SphereGeometry(.11,8,6);
-const trafficBulbGeometry=new THREE.SphereGeometry(.14,8,6);
+const trafficBulbGeometry=new THREE.SphereGeometry(.17,8,6);
 const overheadWireMaterial=new THREE.MeshBasicMaterial({color:'#1a1410',toneMapped:false});
 const overheadFlagMaterial=new THREE.MeshBasicMaterial({
   vertexColors:true,side:THREE.DoubleSide,toneMapped:false
@@ -1731,18 +1744,20 @@ function addStreetScenery(){
     signal.userData.performanceLabel='traffic light';
     const groundY=terrainHeightAt(light.x,light.z);
     signal.position.set(light.x,groundY,light.z);
-    const direction=light.ax==='z'?1:-1;
+    const direction=-1,dir=light.dir||1;
+    signal.rotation.y=light.ax==='z'?(dir>0?Math.PI:0):-dir*Math.PI/2;
     box(signal,0,2.3,0,.2,4.6,.2,'#334155');
-    box(signal,direction*.62,4.5,0,1.25,.16,.2,'#334155');
-    box(signal,direction*.85,3.84,0,.52,1.22,.35,'#0f172a');
+    box(signal,direction*1.4,4.5,0,2.8,.16,.2,'#334155');
+    box(signal,direction*2.55,3.84,0,.64,1.32,.38,'#0f172a');
     const bulbs={},bulbMeshes=new Set();
     for(const [phase,y,color] of [['r',4.2,'#ef4444'],['y',3.84,'#facc15'],['g',3.48,'#22c55e']]){
       const bulb=new THREE.Mesh(trafficBulbGeometry,material('#1e293b'));
-      bulb.position.set(direction*.85,y,.2);
+      bulb.position.set(direction*2.55,y,.23);
       signal.add(bulb);
       bulbMeshes.add(bulb);
       bulbs[phase]={mesh:bulb,color,
-        x:light.x+direction*.85,y:groundY+y,z:light.z+.2};
+        x:light.x+(light.ax==='z'?2.55:-.23)*dir,y:groundY+y,
+        z:light.z+(light.ax==='x'?-2.55:-.23)*dir};
     }
     compileStaticMeshes(signal,mesh=>bulbMeshes.has(mesh));
     group.add(signal);
@@ -2272,9 +2287,9 @@ function syncOutdoorObjects(player,budgetMs=Infinity){
   }
   return deferred;
 }
-function processPendingStaticCompiles(limit=4){
-  if(!state.pendingStaticCompiles.length)return;
-  const deadline=performance.now()+1.5;
+function processPendingStaticCompiles(limit=6,budgetMs=1.8){
+  if(!state.pendingStaticCompiles.length)return 0;
+  const deadline=performance.now()+budgetMs;
   let processed=0;
   while(state.pendingStaticCompiles.length&&processed<limit&&(!processed||performance.now()<deadline)){
     const job=state.pendingStaticCompiles.shift();
@@ -2292,6 +2307,7 @@ function processPendingStaticCompiles(limit=4){
     }
     processed++;
   }
+  return processed;
 }
 function recordGroupUpdate(group,started){
   if(!started||!group.userData.performance)return;
@@ -2717,6 +2733,9 @@ function initialize(){
     state.interiorGroup=null;
     state.houseExterior=null;
     state.trafficHeads=[];
+    state.streetWater?.material?.uniforms.mask.value.dispose();
+    state.streetWater?.material?.dispose();
+    state.streetWater=null;
     state.streetLamps=[];
     state.uboxLights=[];
     state.parkLights=[];
@@ -2841,17 +2860,24 @@ function syncVehicleModels(vehicles,ridingVehicle=null,vehicleHeading=null,playe
   const maxActiveRangeSq=maxActiveRange*maxActiveRange;
   const camX=state.camera?state.camera.position.x:(player?player.x:0);
   const camZ=state.camera?state.camera.position.z:(player?player.z:0);
+  let builtVehiclesThisFrame=0;
   for(const vehicle of vehicles){
     const x=Number(vehicle.x),z=Number(vehicle.z);
     if(!Number.isFinite(x)||!Number.isFinite(z)||!source.isPilotPoint(x,z))continue;
+    const vdx=x-camX,vdz=z-camZ;
+    if(vehicle!==ridingVehicle&&vdx*vdx+vdz*vdz>maxActiveRangeSq)continue;
     const updateStarted=performance.now();
-    const model=source.model(`vehicle:${vehicle.t}`);
+    const model=source.model(`vehicle:${vehicle.bodyModel||vehicle.t}`);
     if(!model){_fallbackVehicles.push(vehicle);continue}
-    _seenVehicles.add(vehicle);
     const width=Math.max(.1,Number(vehicle.wd)||model.bounds.x);
     const length=Math.max(.1,Number(vehicle.len)||model.bounds.z);
-    const signature=[vehicle.t,width,length,vehicle.c].join('|');
+    const signature=[vehicle.bodyModel||vehicle.t,width,length,vehicle.c].join('|');
     let group=state.vehicleGroups.get(vehicle);
+    if(!group||group.userData.signature!==signature){
+      if(vehicle!==ridingVehicle&&builtVehiclesThisFrame>=1)continue;
+      builtVehiclesThisFrame++;
+    }
+    _seenVehicles.add(vehicle);
     if(!group||group.userData.signature!==signature){
       const previousMetrics=group&&group.userData.performance;
       if(group){
@@ -2862,7 +2888,7 @@ function syncVehicleModels(vehicles,ridingVehicle=null,vehicleHeading=null,playe
       const buildStarted=performance.now();
       group=new THREE.Group();
       modelParts(group,model,{x:0,z:0},
-        {x:width,y:model.bounds.y,z:length},vehicle.c||'#64748b',0,null,`vehicle:${vehicle.t}`);
+        {x:width,y:model.bounds.y,z:length},vehicle.c||'#64748b',0,null,`vehicle:${vehicle.bodyModel||vehicle.t}`);
       const shade=new THREE.Mesh(shadowGeometry,shadowMaterial);
       shade.name='hover-shadow';
       group.userData.hoverShadow=shade;
@@ -2948,7 +2974,7 @@ function syncVehicleModels(vehicles,ridingVehicle=null,vehicleHeading=null,playe
 function createCharacterCard(){
   const buildStarted=performance.now();
   const surface=document.createElement('canvas');
-  surface.width=176;
+  surface.width=224;
   surface.height=184;
   const texture=new THREE.CanvasTexture(surface);
   texture.colorSpace=THREE.SRGBColorSpace;
@@ -2974,6 +3000,7 @@ function acquireCharacterCard(){
   card.lastViewKey=null;
   card.lastStateKey=null;
   card.lastWorldPosition=null;
+  card.movingUntil=0;
   card.renderPosition=null;
   card.wasVisible=false;
   card.sprite.visible=true;
@@ -3052,7 +3079,7 @@ function refreshRenderProfile(now){
     const fast=fps>=(state.mobileBudget?state.targetFps*.96:Math.min(47,state.targetFps*.94));
     state.slowWindows=slow?(state.slowWindows||0)+1:0;
     state.fastWindows=fast?(state.fastWindows||0)+1:0;
-    if(state.slowWindows>=2||state.fastWindows>=6){
+    if(state.slowWindows>=4||state.fastWindows>=10){
       state.detailStep=clamp((state.detailStep||0)+(slow?1:-1),0,2);
       state.slowWindows=state.fastWindows=0;
     }
@@ -3078,7 +3105,8 @@ shadowContext.fillStyle=shadowGradient;
 shadowContext.fillRect(0,0,64,64);
 const shadowTexture=new THREE.CanvasTexture(shadowCanvas);
 shadowTexture.colorSpace=THREE.SRGBColorSpace;
-const characterCardGeometry=new THREE.PlaneGeometry(1,1);
+// Ampliar solo el margen transparente sin estirar la figura ni los pasajeros.
+const characterCardGeometry=new THREE.PlaneGeometry(224/176,1);
 const shadowGeometry=new THREE.PlaneGeometry(1,1);
 const shadowMaterial=new THREE.MeshBasicMaterial({map:shadowTexture,transparent:true,
   depthWrite:false,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
@@ -3264,11 +3292,13 @@ function updateCharacters(frame,now,daylight,delta){
   player.sprite.visible=playerVisible;
   player.wasVisible=playerVisible;
   const playerStateKey=characterCardStateKey(frame.player,true);
+  const playerActive=!!(frame.player.mv||Number(frame.player.at)>tm||frame.player.talking||frame.riding);
+  const playerInterval=characterRepaintInterval(0,playerActive,state.renderInterval);
   if(shouldRepaintCharacter({
     visible:playerVisible,becameVisible:playerBecameVisible,
     viewChanged:playerView.key!==player.lastViewKey,
     stateChanged:playerStateKey!==player.lastStateKey,
-    lastPaint:player.lastPaint,now,interval:state.renderInterval
+    lastPaint:player.lastPaint,now,interval:playerInterval
   })){
     recordCharacterPaint(player,()=>source.renderCharacterCard(
       frame.player,player.surface,true,playerView));
@@ -3280,6 +3310,7 @@ function updateCharacters(frame,now,daylight,delta){
   }
   player.lastWorldPosition={x:frame.player.x,z:frame.player.z};
   _seenCharacters.clear();
+  const paintQueue=[];
   const processCharacter=(npc,peer)=>{
     if(peer)npc.remotePlayer=true;
     if(npc.gone||npc.dead||npc.vis===0||npc.vis===false)return;
@@ -3318,7 +3349,9 @@ function updateCharacters(frame,now,daylight,delta){
     card.sprite.material.color.setScalar(characterLight);
     // Simulation can skip a tick while the camera still renders.
     const last=card.lastWorldPosition;
-    if(!last||!npc.mv||Math.hypot(x-last.x,z-last.z)>.008)
+    const moved=last?Math.hypot(x-last.x,z-last.z):0;
+    if(moved>.006&&moved<3)card.movingUntil=now+150;
+    if(!last||moved>.006||(!npc.mv&&now>=card.movingUntil))
       card.travelYaw=inferWorldFacing(npc,last);
     card.lastWorldPosition={x,z};
     const visible=cameraSees(card.sprite);
@@ -3328,10 +3361,12 @@ function updateCharacters(frame,now,daylight,delta){
     card.wasVisible=visible;
     if(!visible)return;
     const distanceToPlayer=Math.hypot(x-frame.player.x,z-frame.player.z);
-    const active=!!npc.mv||Number(npc.at)>tm
+    const inferredWalk=!npc.mv&&now<card.movingUntil&&!npc.pose&&!npc.sleepTask&&!npc.drivingTrip?.veh;
+    const active=inferredWalk||!!npc.mv||Number(npc.at)>tm
       ||!!(npc.sAct&&!['idle','stand','rest'].includes(npc.sAct));
     const repaintInterval=characterRepaintInterval(
       distanceToPlayer,active,state.renderInterval);
+
     if(!becameVisible&&!active&&distanceToPlayer>28&&card.lastPaint&&(now-card.lastPaint)<repaintInterval){
       card.sprite.rotation.y=Math.atan2(state.camera.position.x-x,state.camera.position.z-z);
       return;
@@ -3341,24 +3376,30 @@ function updateCharacters(frame,now,daylight,delta){
       camX:state.camera.position.x,camZ:state.camera.position.z
     });
     card.sprite.rotation.y=view.billboardYaw;
-    const stateKey=characterCardStateKey(npc);
+    const stateKey=characterCardStateKey(npc)+(inferredWalk?'|moving':'');
     if(shouldRepaintCharacter({
       visible,becameVisible,viewChanged:view.key!==card.lastViewKey,
       stateChanged:stateKey!==card.lastStateKey,
       lastPaint:card.lastPaint,now,interval:repaintInterval
     })){
-      recordCharacterPaint(card,()=>source.renderCharacterCard(
-        npc,card.surface,false,view));
-      card.texture.needsUpdate=true;
-      if(window.ISLA_PERFORMANCE)window.ISLA_PERFORMANCE.recordTextureUpdate();
-      card.lastPaint=now;
-      card.lastViewKey=view.key;
-      card.lastStateKey=stateKey;
+      paintQueue.push({npc,card,view,stateKey,active,becameVisible,inferredWalk,distance:distanceToPlayer});
     }
   };
   for(let i=0;i<frame.npcs.length;i++)processCharacter(frame.npcs[i],false);
   if(frame.peers&&frame.peers.length)
     for(let i=0;i<frame.peers.length;i++)processCharacter(frame.peers[i],true);
+  const limit=scheduleCharacterPaints(paintQueue,now,!!state.mobileBudget);
+  for(let i=0;i<paintQueue.length;i++){
+    const {npc,card,view,stateKey,inferredWalk}=paintQueue[i];
+    if(i>=limit&&card.lastPaint)continue;
+    const actor=inferredWalk?Object.assign(Object.create(npc),{mv:1}):npc;
+    recordCharacterPaint(card,()=>source.renderCharacterCard(actor,card.surface,false,view));
+    card.texture.needsUpdate=true;
+    if(window.ISLA_PERFORMANCE)window.ISLA_PERFORMANCE.recordTextureUpdate();
+    card.lastPaint=now;
+    card.lastViewKey=view.key;
+    card.lastStateKey=stateKey;
+  }
   for(const [npc,card] of state.characterCards){
     if(_seenCharacters.has(npc))continue;
     releaseCharacterCard(card);
@@ -4072,6 +4113,31 @@ function updateRdScenes(frame,now){
   }
 }
 function setRgb(color,rgb){color.setRGB(rgb[0],rgb[1],rgb[2],THREE.SRGBColorSpace)}
+function updateStreetWater(frame,now,delta){
+  const water=state.streetWater??={wet:0,depth:0};
+  advanceStreetWater(water,frame.rain,delta);
+  if(state.groundShader){
+    state.groundShader.uniforms.uRoadWet.value=water.wet;
+    state.groundShader.uniforms.uRainTime.value=now*.001;
+  }
+  if(water.depth>.005&&!water.material){
+    water.material=createStreetWater(THREE,state.world,state.world.bounds);
+  }
+  if(!water.material)return;
+  const mat=water.material;
+  mat.uniforms.depth.value=water.depth;
+  mat.uniforms.seconds.value=now*.001;
+  mat.uniforms.day.value=state.groundShader?.uniforms.uPilotDaylight.value??1;
+  for(const tile of state.terrainTiles.values()){
+    const show=!frame.insideRoom&&water.depth>.005&&Math.hypot(tile.position.x-frame.player.x,tile.position.z-frame.player.z)<72;
+    if(show&&!tile.streetWater){
+      tile.streetWater=new THREE.Mesh(tile.geometry,mat);
+      tile.streetWater.name='street-water';
+      tile.add(tile.streetWater);
+    }
+    if(tile.streetWater)tile.streetWater.visible=show;
+  }
+}
 function updateRain(frame,now){
   const intensity=frame.insideRoom?0:frame.rain;
   if(!(intensity>.005)){if(state.rain)state.rain.visible=false;return}
@@ -4642,7 +4708,7 @@ function updateCameraBar(){
   camModeButton.textContent=state.top?'Cenital (F6)':state.orbitCamera?'Libre GTA (F7)':'Clásica (F7)';
   if(state.protagonistLab)state.protagonistLab.setOrbit(state.orbitCamera);
   camHintText.textContent=state.orbitCamera
-    ?'Arrastra · Rueda/Pellizco zoom · Doble clic centrar'
+    ?'Arrastra · Zoom máximo para primera persona · Clic, toque o E para usar'
     :'F7 activar cámara libre tipo GTA · F6 cenital';
 }
 
@@ -4697,6 +4763,8 @@ function setOrbitCamera(enabled,player=null,insideRoom=null){
     lastInsideRoom=!!insideRoom;
   }else{
     state.top=state.orbitFromTop;
+    state.firstPerson=false;
+    syncAim();
     orbitDrag=null;
     activePointers.clear();
     pinchDistance=0;
@@ -4728,21 +4796,55 @@ state.getCameraSettings=()=>({
   cameraControls:!!state.debugUi.cameraControls
 });
 
+function aimScore(entity){
+  if(entity.id==='player:context-action')return -1;
+  const point=entity.interactionPoint||entity.position||entity;
+  const dx=point.x-state.camera.position.x,dz=point.z-state.camera.position.z;
+  const depth=-dx*Math.sin(orbitYaw)-dz*Math.cos(orbitYaw);
+  if(depth<=0)return Infinity;
+  const lateral=Math.abs(dx*Math.cos(orbitYaw)-dz*Math.sin(orbitYaw));
+  const height=1.55-depth*Math.tan(orbitPitch);
+  const low=entity.target?.groundItemId||point.y<.35;
+  const vertical=Math.abs(height-(point.y??.8));
+  // Most legacy interaction points represent a whole standing object or person.
+  if(lateral>.28+depth*.07||vertical>(low ? .27 : .83))return Infinity;
+  return lateral/depth+vertical*.12+depth*.04;
+}
+
+function syncAim(){
+  const registry=window.ISLA_CONTEXTUAL_INTERACTIONS;
+  if(reticle.hidden===!!state.firstPerson)reticle.hidden=!state.firstPerson;
+  if(state.firstPerson){
+    registry?.setAim(aimScore);
+    reticle.classList.toggle('ready',!!registry?.selected?.primaryAvailable);
+  }else if(registry?.aimScore)registry.setAim(null);
+}
+
 let walkingOrbit=null;
 function updateOrbitCamera(frame,delta,now){
+  const wasFirstPerson=state.firstPerson;
+  state.firstPerson=false;
   if(typeof applyCombatCameraIfActive==='function'&&applyCombatCameraIfActive(frame,delta))return;
   const camera=state.camera,player=frame.player,insideRoom=!!frame.upperFloor||insideGroundFloorStructure(frame);
   const preset=getPreset(state.cameraPresetIndex);
 
   if(insideRoom!==lastInsideRoom){
     lastInsideRoom=insideRoom;
-    orbitDistance=insideRoom
-      ?clamp(preset.indoorDistance,CAMERA_LIMITS.indoorMinDistance,CAMERA_LIMITS.indoorMaxDistance)
-      :clamp(preset.distance,CAMERA_LIMITS.minDistance,CAMERA_LIMITS.maxDistance);
-    orbitPitch=clampCameraPitch(insideRoom?preset.indoorPitch:preset.pitch,insideRoom);
+    if(wasFirstPerson){
+      orbitDistance=insideRoom?CAMERA_LIMITS.indoorMinDistance:CAMERA_LIMITS.minDistance;
+    }else{
+      orbitDistance=insideRoom
+        ?clamp(preset.indoorDistance,CAMERA_LIMITS.indoorMinDistance,CAMERA_LIMITS.indoorMaxDistance)
+        :clamp(preset.distance,CAMERA_LIMITS.minDistance,CAMERA_LIMITS.maxDistance);
+      orbitPitch=clampCameraPitch(insideRoom?preset.indoorPitch:preset.pitch,insideRoom);
+    }
   }
 
   const driving=frame.riding&&!insideRoom&&Number.isFinite(frame.vehicleHeading);
+  state.firstPerson=!!state.orbitCamera&&!frame.riding&&
+    orbitDistance<=(insideRoom?CAMERA_LIMITS.indoorMinDistance:CAMERA_LIMITS.minDistance);
+  if(state.firstPerson&&!wasFirstPerson)orbitPitch=.12;
+  if(!state.firstPerson&&wasFirstPerson)orbitPitch=clampCameraPitch(orbitPitch,insideRoom);
   if(driving&&!walkingOrbit){
     walkingOrbit={pitch:orbitPitch,yaw:orbitYaw};
     orbitYaw=frame.vehicleHeading+Math.PI;
@@ -4765,7 +4867,8 @@ function updateOrbitCamera(frame,delta,now){
       orbitYaw,orbitPitch,lookInput,delta,insideRoom
     );
     orbitYaw=rotated.yaw;
-    orbitPitch=rotated.pitch;
+    orbitPitch=state.firstPerson
+      ?clamp(orbitPitch+lookInput.y*1.6*delta,-1.4,1.5):rotated.pitch;
     recenterTargetYaw=null;
     lastManualOrbitAt=now;
   }
@@ -4796,6 +4899,15 @@ function updateOrbitCamera(frame,delta,now){
 
   const targetY=insideRoom?state.roomGroundY+preset.indoorTargetY
     :groundYForPosition(frame,player.x,player.z)+preset.targetY;
+  if(state.firstPerson){
+    const eyeY=targetY-(insideRoom?preset.indoorTargetY:preset.targetY)+1.55;
+    camera.position.set(player.x,eyeY,player.z);
+    camera.up.set(0,1,0);
+    camera.lookAt(player.x-Math.sin(orbitYaw),eyeY-Math.tan(orbitPitch),player.z-Math.cos(orbitYaw));
+    state.cameraRoom=null;
+    state.cameraBlocked=false;
+    return;
+  }
   const ahead=driving?1.15:0;
   orbitDestination.set(player.x-Math.sin(orbitYaw)*ahead,targetY+(driving?.32:0),
     player.z-Math.cos(orbitYaw)*ahead);
@@ -5145,7 +5257,8 @@ canvas.addEventListener('pointerdown',event=>{
   if(event.pointerType==='mouse'&&event.button!==0&&event.button!==2)return;
   activePointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
   if(activePointers.size===1){
-    orbitDrag={id:event.pointerId,x:event.clientX,y:event.clientY};
+    orbitDrag={id:event.pointerId,x:event.clientX,y:event.clientY,
+      startX:event.clientX,startY:event.clientY,tap:state.firstPerson&&event.button===0};
     canvas.style.cursor='grabbing';
   }else if(activePointers.size===2){
     const pts=Array.from(activePointers.values());
@@ -5176,9 +5289,9 @@ canvas.addEventListener('pointermove',event=>{
   }
   if(!orbitDrag||orbitDrag.id!==event.pointerId)return;
   orbitYaw-=(event.clientX-orbitDrag.x)*.0048;
-  orbitPitch=clampCameraPitch(
-    orbitPitch+(event.clientY-orbitDrag.y)*.0042,lastInsideRoom
-  );
+  if(Math.hypot(event.clientX-orbitDrag.startX,event.clientY-orbitDrag.startY)>5)orbitDrag.tap=false;
+  const pitch=orbitPitch+(event.clientY-orbitDrag.y)*.0042;
+  orbitPitch=state.firstPerson?clamp(pitch,-1.4,1.5):clampCameraPitch(pitch,lastInsideRoom);
   orbitDrag.x=event.clientX;
   orbitDrag.y=event.clientY;
   lastManualOrbitAt=performance.now();
@@ -5189,13 +5302,18 @@ const endOrbitDrag=event=>{
   activePointers.delete(event.pointerId);
   if(activePointers.size<2)pinchDistance=0;
   if(orbitDrag&&orbitDrag.id===event.pointerId){
+    const use=event.type==='pointerup'&&orbitDrag.tap&&state.firstPerson&&
+      Math.hypot(event.clientX-orbitDrag.startX,event.clientY-orbitDrag.startY)<=5;
     orbitDrag=null;
     canvas.style.cursor=state.orbitCamera?'grab':'auto';
+    if(use&&window.ISLA_CONTEXTUAL_INTERACTIONS?.selected?.primaryAvailable)
+      window.ISLA_CONTEXTUAL_RUNTIME?.execute('primary');
   }
 };
 canvas.addEventListener('pointerup',endOrbitDrag);
 canvas.addEventListener('pointercancel',endOrbitDrag);
 canvas.addEventListener('dblclick',event=>{
+  if(state.firstPerson)return;
   if(state.spatialInspector?.active)return;
   if(!state.active||!state.orbitCamera)return;
   event.preventDefault();
@@ -5238,7 +5356,6 @@ function animate(now){
   animationFrameId=null;
   if(!state.active||document.hidden)return;
   scheduleAnimationFrame();
-  processPendingStaticCompiles();
   if(state.spatialInspector?.update(now))return;
   const performanceLab=window.ISLA_PERFORMANCE;
   refreshRenderProfile(now);
@@ -5269,29 +5386,41 @@ function animate(now){
     syncBuildings(frame);
     state.lastSync=now;
   }
+  if(!state.lastSignalSync||now-state.lastSignalSync>=80){
+    updateTrafficLights();
+    state.lastSignalSync=now;
+  }
   const syncInterval=frame.riding?450:1000;
+  let didStreamWork=false;
   if(state.streamPending||now-state.lastSync>syncInterval){
-    const streamBudget=frame.riding?3.5:5;
+    const streamBudget=frame.riding?1.8:2.2;
     if(performanceLab)performanceLab.measure('pilot.building-stream',()=>syncBuildings(frame,streamBudget));
     else syncBuildings(frame,streamBudget);
+    didStreamWork=true;
     if(now-state.lastSync>1000){
-      updateTrafficLights();
+      // Actualizar el terreno sin condicionar la señalización a la carga de edificios.
       refreshGroundTexture();
       state.lastSync=now;
     }else if(!state.streamPending){
       state.lastSync=now;
     }
   }
-  const terrainLimit=frame.riding?1:2;
-  if(performanceLab)performanceLab.measure('pilot.terrain-stream',()=>updateTerrainTiles(frame.player.x,frame.player.z,terrainLimit));
-  else updateTerrainTiles(frame.player.x,frame.player.z,terrainLimit);
+  if(!didStreamWork&&state.pendingStaticCompiles.length){
+    if(processPendingStaticCompiles(6,1.8)>0)didStreamWork=true;
+  }
+  const terrainLimit=didStreamWork?0:(frame.riding?1:1);
+  if(terrainLimit>0){
+    if(performanceLab)performanceLab.measure('pilot.terrain-stream',()=>updateTerrainTiles(frame.player.x,frame.player.z,terrainLimit));
+    else updateTerrainTiles(frame.player.x,frame.player.z,terrainLimit);
+  }
   if(!performanceLab||performanceLab.isEnabled('vegetation'))
-    state.ambientDetails?.update(now);
+    state.ambientDetails?.update(now,frame.player.x,frame.player.z,didStreamWork);
   else if(state.ambientDetails)
     for(const tile of state.ambientDetails.tiles.values())tile.visible=false;
   for(const group of state.sceneryGroups)
     if(performanceLab&&!performanceLab.isEnabled('vegetation'))group.visible=false;
   updateOutdoorAnimations(now);
+  updateStreetWater(frame,now,delta);
   updateRain(frame,now);
   state.worldGroup.visible=!frame.upperFloor;
   if(state.houseExterior)state.houseExterior.visible=!frame.upperFloor;
@@ -5319,6 +5448,7 @@ function animate(now){
   if(state.orbitCamera||(!state.top&&(frame.riding||walkingOrbit)))updateOrbitCamera(frame,delta,now);
   else if(frame.upperFloor)updateInteriorCamera(frame.player,frame.roomId);
   else{state.cameraRoom='';updateCamera(frame.player,delta,frame)}
+  syncAim();
   if(!performanceLab||performanceLab.isEnabled('effects'))
     updateContextualIndicator(frame,now);
   else if(state.contextualIndicator)
@@ -5368,6 +5498,13 @@ function animate(now){
   if(!performanceLab||performanceLab.isEnabled('characters'))
     syncSpeechCardPositions(frame);
   applyCameraCulling(frame);
+  if(state.firstPerson){
+    if(state.playerCard){
+      state.playerCard.sprite.visible=false;
+      state.playerCard.shadow.visible=false;
+    }
+    if(state.protagonist3d)state.protagonist3d.root.visible=false;
+  }
   updateExploreHud(frame,now);
   if(state.skyDome&&!frame.upperFloor)state.skyDome.mesh.position.copy(state.camera.position);
   if(!state.protagonistStudio?.render(innerWidth,innerHeight,now*.001)
