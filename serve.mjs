@@ -12,6 +12,8 @@ const types = {
   '.json': 'application/json; charset=utf-8',
   '.jpg': 'image/jpeg',
   '.png': 'image/png',
+  ".gif": "image/gif",
+  ".webp": "image/webp",
   '.svg': 'image/svg+xml',
   '.ogg': 'audio/ogg',
   '.wav': 'audio/wav',

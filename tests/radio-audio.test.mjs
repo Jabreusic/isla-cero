@@ -71,11 +71,13 @@ test('radio stations point to existing local tracks and retain their district li
   const isla = RADIO_STATIONS.find(station => station.id === 'isla985');
   const caribe = RADIO_STATIONS.find(station => station.id === 'caribe_hits');
   const salsa = RADIO_STATIONS.find(station => station.id === 'salsa_oro');
+  const cero = RADIO_STATIONS.find(station => station.id === 'cero_info');
 
   assert.equal(isla.tracks.length, 3);
   assert.equal(caribe.tracks.length, 4);
   assert.equal(salsa.tracks.length, 2);
-  for (const track of [...isla.tracks, ...caribe.tracks, ...salsa.tracks]) {
+  assert.equal(cero.tracks.length, 21);
+  for (const track of [...isla.tracks, ...caribe.tracks, ...salsa.tracks, ...cero.tracks]) {
     assert.equal(existsSync(new URL(`../${track}`, import.meta.url)), true, track);
   }
   assert.equal(DISTRICT_RADIO.barrio, 'isla985');
@@ -133,13 +135,14 @@ test('a running chipeo car broadcasts the selected station within its level radi
   assert.equal(source.gain, 0.68);
 });
 
-test('a station with no packaged audio does not start a made-up replacement track', () => {
+test('tuning Cero Informa plays its packaged news bulletins', () => {
   const { AUDIO } = createAudioWorld();
 
   const message = AUDIO.tuneRadio(3);
 
-  assert.match(message, /Boletín local en pantalla/);
-  assert.equal(AUDIO.musicPlayers.radio.el, null);
+  assert.match(message, /Ahora suena: Cero Informa cortinilla/);
+  assert.equal(AUDIO.musicPlayers.radio.el.paused, false);
+  assert.match(decodeURI(AUDIO.musicPlayers.radio.el.src), /Cero_Informa_cortinilla\.mp3$/);
 });
 
 test('venue music follows its speaker, opening hours and electrical supply', () => {

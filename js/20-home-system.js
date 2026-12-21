@@ -928,7 +928,10 @@ const HOME={
     obj.on=wantOn?1:0;
     if(o.speed&&it.speeds)obj.speed=clamp(o.speed,1,it.speeds);
     if(o.targetTemp&&it.tempRange)obj.targetTemp=clamp(o.targetTemp,it.tempRange[0],it.tempRange[1]);
-    if(o.channel!==undefined&&it.channels)obj.channel=o.channel%it.channels.length;
+    if(o.channel!==undefined&&it.channels){
+      obj.channel=o.channel%it.channels.length;
+      obj.screenChannel=obj.channel;
+    }
     const watts=this.powerLoadWatts(propId);
     if(watts>pr.powerCap){
       obj.on=0;
@@ -945,7 +948,7 @@ const HOME={
     const run=(toggle=false)=>{
       const obj={condition:100,channel:0,...item,itemId};
       const result=toggle?this.toggleAppliance(pid,item.uid,{},obj):this.useAppliance(pid,item.uid,null,obj);
-      item.on=obj.on;item.channel=obj.channel;save();
+      item.on=obj.on;item.channel=obj.channel;item.screenChannel=obj.screenChannel;save();
       return result.msg;
     };
     const label=this.itemAction(it),actions=[];
@@ -971,7 +974,8 @@ const HOME={
       obj.on=1;
       if(typeof PLAYER_LIFE!=='undefined'){advanceGameMinutes(15,'tv');PLAYER_LIFE.gain(0,20)}
       obj.channel=obj.channel||0;
-      const ch=it.channels[obj.channel%it.channels.length];
+      obj.screenChannel=obj.channel%it.channels.length;
+      const ch=it.channels[obj.screenChannel];
       obj.channel=(obj.channel+1)%it.channels.length;
       S.e=Math.min(100,S.e+12);
       const topNews=(S.life&&S.life.newsPortal&&S.life.newsPortal[0])?S.life.newsPortal[0].title:(S.news[0]||'Jornada tranquila en Isla Cero.');

@@ -112,7 +112,29 @@ const RADIO_STATIONS=[
     'musica/salsa-bachata-941/Boleto_Partido.mp3',
     'musica/salsa-bachata-941/Mi_nombre_y_mi_verdad.mp3'
   ]},
-  {id:'cero_info',n:'🏛️ Cero Informa · Tráfico y Economía',genre:'Boletines en vivo',bpm:84,baseHz:174,tracks:[]}
+  {id:'cero_info',n:'🏛️ Cero Informa · Tráfico y Economía',genre:'Boletines en vivo',bpm:84,baseHz:174,tracks:[
+    'musica/cero-informa/Cero_Informa_cortinilla.mp3',
+    'musica/cero-informa/Apertura_de_la_mañana.mp3',
+    'musica/cero-informa/El_recibo_del_Consorcio.mp3',
+    'musica/cero-informa/Precios_en_el_colmado.mp3',
+    'musica/cero-informa/Huelga_de_transporte.mp3',
+    'musica/cero-informa/Tapón_en_el_Distrito_Central.mp3',
+    'musica/cero-informa/Operativo_policial_en_Barrio_Sur.mp3',
+    'musica/cero-informa/Tormenta_en_la_costa.mp3',
+    'musica/cero-informa/Temporada_alta_en_Costa_Dorada.mp3',
+    'musica/cero-informa/Alquileres_por_las_nubes.mp3',
+    'musica/cero-informa/Buscando_trabajo.mp3',
+    'musica/cero-informa/La_quiniela_del_barrio.mp3',
+    'musica/cero-informa/El_vecino_del_que_todos_hablan.mp3',
+    'musica/cero-informa/Sofia_apagon_en_vivo.mp3',
+    'musica/cero-informa/Sofia_en_el_colmado_de_Rosa.mp3',
+    'musica/cero-informa/Sofia_en_el_Taller_de_Chino.mp3',
+    'musica/cero-informa/Sofia_tapon_y_motoconchos.mp3',
+    'musica/cero-informa/Sofia_en_Costa_Dorada.mp3',
+    'musica/cero-informa/Sofia_en_el_Puerto.mp3',
+    'musica/cero-informa/Sofia_operativo_en_el_barrio.mp3',
+    'musica/cero-informa/Sofia_buscando_al_vecino.mp3'
+  ]}
 ];
 
 const DISTRICT_RADIO={
@@ -808,8 +830,7 @@ const AUDIO={
     const realNews=(S.life&&S.life.newsPortal&&S.life.newsPortal[0])?S.life.newsPortal[0].title:(S.news[0]||'Tránsito fluido en los cuatro distritos.');
     this.play('ui_click');
     const track=this.currentTrack('radio');
-    const music=st.id==='cero_info'?'🎙️ Boletín local en pantalla · cortina pendiente':
-      st.tracks&&st.tracks.length?(track?`🎵 Ahora suena: ${track}`:'🎵 Música disponible'):'🎵 Sin canciones cargadas todavía';
+    const music=st.tracks&&st.tracks.length?(track?`${st.id==='cero_info'?'🎙️':'🎵'} Ahora suena: ${track}`:'🎵 Música disponible'):'🎵 Sin canciones cargadas todavía';
     return`${st.n}\n${music}\n📰 Boletín en vivo: «${realNews}»`;
   },
 
