@@ -8,6 +8,8 @@ Juego de simulación y supervivencia urbana en navegador ambientado en **Barrio 
 
 ## Sistemas incluidos
 
+- **Trapicheo de Niebla**. Instala Facciones desde Cero App Store y abre Trapicheo. Compra semillas o paquetes, planta a pie fuera de la calzada y vuelve con el GPS cuando aparezca la flor violeta. Puedes cosechar, empacar y vender por tu cuenta o contratar personal por tres tareas. La presión del sector cambia con el día y las ventas. Los ingresos quedan registrados como efectivo ilícito.
+
 - **Supervivencia y tiempo**: ciclo día/noche de 24h, hambre, energía, higiene, salud, apagones y alzas de precios.
 - **Economía del barrio**: trabajo por turnos en el Taller de Chino, colmados, ducha pública, alquiler semanal de cuarto, banca de lotería (quiniela), recados ilegales y deuda con intereses con Mikey.
 - **Reputación**: honor general, policía y calle con impacto en precios y rumores.

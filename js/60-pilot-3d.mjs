@@ -2529,7 +2529,8 @@ function syncGangPaint(group,entity,base){
   const mark=!entity||typeof GANGAS==='undefined'?null:GANGAS.mark(entity.id);
   const previous=group.userData.gangPaint;
   if(!previous&&!mark)return;
-  const key=JSON.stringify(mark);
+  const art=mark&&GANGAS.wallArt?.();
+  const key=JSON.stringify(mark)+(art?'#art':'');
   if(previous?.key===key)return;
   if(previous){
     const mesh=previous.mesh;
@@ -2543,6 +2544,12 @@ function syncGangPaint(group,entity,base){
   const canvas=document.createElement('canvas');
   canvas.width=512;canvas.height=256;
   const ctx=canvas.getContext('2d');
+  if(art){
+    const i=mark.emblem;
+    ctx.drawImage(art,(i%8)*96,Math.floor(i/8)*96,96,96,0,13,230,230);
+    ctx.translate(178,22);
+    ctx.scale(.65,.82);
+  }
   ctx.translate(256,130);
   ctx.rotate(-.095);
   ctx.transform(1,0,-.17,1,0,0);
@@ -3867,6 +3874,53 @@ function buildDroppedItemMesh(group,itemId){
   box(group,0,.11,0,.36,.22,.28,'#b97842');
   box(group,0,.112,0,.07,.23,.285,'#ffe6af');
   box(group,.1,.222,0,.09,.005,.13,'#f8fafc');
+}
+const nieblaMeshes=new Map();
+function createNieblaPlant(){
+  const pot=new THREE.Group(),plant=new THREE.Group();
+  function part(parent,geometry,color,y){
+    const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color,roughness:.84}));
+    mesh.position.y=y;
+    parent.add(mesh);
+    return mesh;
+  }
+  part(pot,new THREE.CylinderGeometry(.27,.19,.33,10),0xb45a40,.17);
+  part(pot,new THREE.CylinderGeometry(.29,.29,.065,10),0xe29860,.32);
+  part(pot,new THREE.CylinderGeometry(.25,.25,.02,10),0x382837,.356);
+  plant.position.y=.366;
+  pot.add(plant);
+  part(plant,new THREE.CylinderGeometry(.014,.035,.82,6),0x357257,.41);
+  for(let i=0;i<10;i++){
+    const angle=i*2.4,r=.16-i*.008;
+    const leaf=part(plant,new THREE.OctahedronGeometry(1),i%2?0x36a895:0x96d981,.18+i*.06);
+    leaf.scale.set(.095,r*1.8,.042);
+    leaf.rotation.order='YXZ';
+    leaf.rotation.set(.95-i*.045,angle,0);
+    leaf.position.x=Math.sin(angle)*r;
+    leaf.position.z=Math.cos(angle)*r;
+  }
+  const flower=part(plant,new THREE.IcosahedronGeometry(.135),0xde8dff,.86);
+  flower.material.emissive.setHex(0x8125aa);
+  return {pot,plant,flower};
+}
+function syncNieblaPlants(frame){
+  const plots=typeof TRAPICHEO==='undefined'?[]:TRAPICHEO.plots();
+  for(const [id,{pot}] of nieblaMeshes){
+    if(plots.some(p=>p.id===id))continue;
+    pot.removeFromParent();
+    pot.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});
+    nieblaMeshes.delete(id);
+  }
+  for(const p of plots){
+    if(!nieblaMeshes.has(p.id))nieblaMeshes.set(p.id,createNieblaPlant());
+    const {pot,plant,flower}=nieblaMeshes.get(p.id);
+    if(pot.parent!==state.scene)state.scene.add(pot);
+    pot.visible=!frame.insideRoom&&!frame.upperFloor&&Math.hypot(frame.player.x-p.x,frame.player.z-p.z)<70;
+    if(!pot.visible)continue;
+    pot.position.set(p.x,groundYForPosition(frame,p.x,p.z),p.z);
+    plant.scale.setScalar(.22+.78*p.growth);
+    flower.visible=p.growth>=1;
+  }
 }
 function updateGroundItems(frame){
   if(!frame.groundItems.length&&!droppedMeshes.size)return;
@@ -5576,6 +5630,10 @@ function animate(now){
   if(!state.lastSignalSync||now-state.lastSignalSync>=80){
     updateTrafficLights();
     state.lastSignalSync=now;
+  }
+  if(!state.lastPlantSync||now-state.lastPlantSync>=500){
+    syncNieblaPlants(frame);
+    state.lastPlantSync=now;
   }
   const syncInterval=frame.riding?450:1000;
   let didStreamWork=false;

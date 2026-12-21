@@ -127,6 +127,7 @@ function faint(){if(cur)closeDlg();if(riding){vel=0;riding=null}
     ['Negarte a subir (evitar factura · quedas herido)',()=>{doneE=1;S.hp=28;S.h=Math.max(S.h,30);S.e=30;addMedicalAilment('golpe',55,'rechazo de ambulancia');addMedicalAilment('hematoma',45,'rechazo de ambulancia');return 'Rechazas la ambulancia para no endeudarte con el Consorcio. Te levantas adolorido y cojeando — busca la Botica de Doña Milagros.'}]]},
     'Te desplomas sin fuerzas. En segundos llega una ambulancia privada del Consorcio Cero.\n\nEl paramédico prepara el datáfono antes que la camilla: «¿Aprobamos el traslado a Clínica Consorcio Cero?»')}
 function tick(dm,md){S.t+=dm;
+if(typeof TRAPICHEO!=='undefined')TRAPICHEO.tick();
 if(S.boardCharge<100&&(typeof riding==='undefined'||riding?.t!=='bici'))S.boardCharge=Math.min(100,S.boardCharge+dm*.8);
 if(typeof PLAYER_LIFE!=='undefined')PLAYER_LIFE.tick(dm,md);
 if(S.t>=360&&S.t-dm<360&&!upFloor&&!inBld)toast('Un gallo canta. Amanece en Barrio Sur.',{channel:'ambient'});if(S.t>=1200&&S.t-dm<1200&&!upFloor&&!inBld)toast('Suena el reguetón en los colmados.',{channel:'ambient'});
@@ -2412,7 +2413,7 @@ if(phTab==='hoy'){
     +`<div class="id-section-title">${phoneMapCategory==='cerca'?'Cerca de ti':categories.find(c=>c[0]===phoneMapCategory)?.[1]||'Lugares'} <span>${visible.length} lugares</span></div>`
     +visible.map(place=>`<button class="map-place" type="button" onclick="phoneMapSelect('${place.id}')"><span class="map-place-icon">${placeIcon(place.id)||place.icon}</span><span class="map-place-copy"><strong>${esc(place.n)}</strong><small>${esc(place.desc)}</small></span><b>${place.d} m</b></button>`).join('');
 }else if(phTab==='gente'){
-  opts.push(['🎨 Gangas y territorio',()=>GANGAS.open()]);
+  opts.push(['🎨 Gangas y territorio',()=>GANGAS.open()],['🌙 Trapicheo · Niebla',()=>TRAPICHEO.open()]);
   const ppl=['Doña Rosa','Chino, mecánico','Mikey','Yeyo, ambulante','Vecina Carmen','Doña Milagros','Sofía, periodista','Lic. Vargas','Mateo, sindicalista','El Capitán','Camila, hotel'];
   const socTxt=`❤️ Pareja: ${(S.social&&S.social.partner)||'Soltero/a'} · 🤝 Panas: ${(S.social&&S.social.allies.length)?S.social.allies.join(', '):'ninguno'} · 💀 Enemigos: ${(S.social&&S.social.enemies.length)?S.social.enemies.join(', '):'ninguno'}`;
   body=`${socTxt}\n\nCONFIANZA EN LA ISLA:\n${ppl.map(n=>`• ${n}: ${relTag(R(n))} (${f(R(n))})`).join('\n')}\n\nFACCIONES DE ISLA CERO:\n• Barrio Sur: ${f(S.hon.g)}\n• Comerciantes: ${f(S.hon.m)}\n• Calle / Pandillas: ${f(S.hon.c)}\n• Policía Metropolitana: ${f(S.hon.p)}\n• Consorcio Cero: ${f(S.hon.k)}`;

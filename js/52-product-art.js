@@ -97,6 +97,18 @@ martillo clavos tornillos pintura piezas_fontaneria soldador tanque_gas ganzua
 caja_mercancia paquete_envio recibo_compra bolsa_reutilizable esponja platos vasos cubiertos
 llaves_casa cartera_propia audifonos cargador_cel cadena joya tablet papeles
 pasamontanas artesania licor ron_grabul azucar vegetales cerveza_gobernador coctel_neon
+grafiti_faro grafiti_ola grafiti_corona grafiti_calavera grafiti_tigre grafiti_pitbull grafiti_cobra grafiti_tiburon
+grafiti_murcielago grafiti_gallo grafiti_pulpo grafiti_iguana grafiti_buho grafiti_pantera grafiti_cangrejo grafiti_rana
+grafiti_spray grafiti_tornamesa grafiti_parlante grafiti_patineta grafiti_domino grafiti_dado grafiti_guante grafiti_tenis
+grafiti_casco grafiti_moto grafiti_palmera grafiti_sol grafiti_ojo grafiti_fantasma grafiti_corazon_roto grafiti_trueno
+niebla_luna niebla_semillas niebla_cosecha niebla_paquete niebla_neon niebla_eclipse niebla_brote niebla_flor
+niebla_cira niebla_nelo niebla_rubi niebla_contrato niebla_calor niebla_frio niebla_riesgo niebla_historial
+spray_pintura parche chatarra cable_cobre bateria_celda tubo_metal platano arroz
+pollo salami huevo mangu_3golpes bandera_rd sancocho cigarrillo vape
+pawn coop mybiz pension_palma torres_sur armeria minimarket_centro galeria
+dispensario oasis drink_sur casa_barrio rosa nuevo colmado_esquina colmado_puerto
+accion_pintar accion_personaje vital_wc vital_social vital_fun golpe_izq golpe_der guardia
+esquivar apuntar disparar encendido bocina salir_auto vehicle_moto accion_correr
 `.trim().split(/\s+/).map((name,i)=>[name,i]));
 
 function gameIcon(name,extra=''){
@@ -115,8 +127,8 @@ const PRODUCT_ICON_ALIASES = new Map(Object.entries({
 }));
 
 function placeIcon(id){
-  const places={rosa:'colmado',nuevo:'colmado',colmado_esquina:'colmado',colmado_puerto:'colmado',
-    cuarto:'casa',casa_barrio:'casa',dispensario:'clinica',gas1:'gasolinera',gas2:'gasolinera',
+  const places={
+    cuarto:'casa',gas1:'gasolinera',gas2:'gasolinera',
     barber:'barberia',cafe:'cafeteria',vehicle_car:'vehiculos',ayuntamiento:'infraestructura',glp2:'glp1'};
   return gameIcon(String(id).startsWith('home_')?'vivienda':places[id]||id);
 }

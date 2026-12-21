@@ -239,6 +239,7 @@ const ITEMS={
   martillo:{n:'Martillo de carpintero',c:16,w:.9,tool:1,d:'Clava, ajusta y repara estructuras de madera'},
   clavos:{n:'Caja de clavos',c:6,w:.6,part:1,d:'Insumo básico de carpintería y reparaciones'},
   tornillos:{n:'Caja de tornillos',c:7,w:.6,part:1,d:'Fijación resistente para muebles e instalaciones'},
+  spray_pintura:{n:'Spray de pintura',c:12,w:.4,tool:1,d:'Aerosol reutilizable. Llevarlo reduce en 1 segundo el tiempo de pintar grafitis.'},
   pintura:{n:'Galón de pintura',c:26,w:3.5,part:1,d:'Renueva paredes interiores y fachadas'},
   piezas_fontaneria:{n:'Piezas de fontanería',c:19,w:1.1,part:1,d:'Codos, sellos y tuberías para reparar fugas'},
   caja_mercancia:{n:'Caja de mercancía',c:32,w:3.2,val:44,d:'Lote comercial para surtir negocios o vender'},

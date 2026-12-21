@@ -3,6 +3,35 @@ const GANGAS=(()=>{
   const rivals=[{name:'Los del Faro',tag:'FARO',color:'#ff6046'},{name:'La Ola',tag:'OLA',color:'#22d3ee'}];
   const colors=['#c084fc','#bef264','#facc15','#fb71ac'];
   const data=()=>S.st.gangas;
+  const designs=typeof GAME_ICON_CELLS==='undefined'?[]:
+    [...GAME_ICON_CELLS.keys()].filter(name=>name.startsWith('grafiti_'));
+  const selected=g=>Number.isInteger(g.emblem)&&g.emblem>=2&&g.emblem<designs.length?g.emblem:2;
+  const badge=i=>designs[i]?gameIcon(designs[i],'street-art'):'';
+  let atlas;
+  function wallArt(){
+    if(!atlas&&typeof Image!=='undefined'){
+      atlas=new Image();
+      atlas.src='icons/interfaz-4.png';
+    }
+    return atlas?.naturalWidth?atlas:null;
+  }
+  function choose(i){
+    const g=data();
+    if(!g||!Number.isInteger(i)||i<2||i>=designs.length)return;
+    g.emblem=i;
+    save();
+    return open();
+  }
+  function gallery(g){
+    const buttons=designs.map((name,i)=>{
+      if(i<2)return '';
+      const label=name.slice(8).replaceAll('_',' ');
+      return `<button type="button" title="${label}" aria-label="${label}" aria-pressed="${selected(g)===i}" onclick="GANGAS.choose(${i})">${gameIcon(name)}</button>`;
+    }).join('');
+    show({phone:1,n:'Emblema de la ganga',o:()=>[['← Volver',()=>open()]]},'',
+      '<div class="card">Elige el emblema que acompañará tu firma en todas tus fachadas.</div><div class="gang-gallery">'+buttons+'</div>');
+    return '';
+  }
   const label=id=>SEC_LABELS[id]||id.replaceAll('_',' ');
   function seed(){
     WSD.ensure();
@@ -45,6 +74,8 @@ const GANGAS=(()=>{
     }
     return best;
   }
+  const hasSpray=()=>S.inv?.includes('spray_pintura');
+  const paintTime=g=>(g.members.some(m=>m.painter)?3:6)-(hasSpray()?1:0);
   function paint(target){
     const g=data(),b=nearby();
     if(!g||!b||target?.id!==b.id||b.side!==target.side||b.sign!==target.sign)return 'Acércate a la misma fachada a pie.';
@@ -52,7 +83,7 @@ const GANGAS=(()=>{
     if(S.e<5)return 'Necesitas 5 de energía.';
     const {id,sector,side,sign,offset}=b;
     return WORK_SHIFT.start({title:'Pintando · '+g.tag,subtitle:b.name,timed:true,
-      durationSec:g.members.some(m=>m.painter)?3:6,gameMinutes:10,stayPos:{x:pl.x,z:pl.z},maxRadius:1.4,
+      durationSec:paintTime(g),gameMinutes:10,stayPos:{x:pl.x,z:pl.z},maxRadius:1.4,
       onComplete(){
         const here=nearby();
         if(data()!==g||here?.id!==id||here.side!==side||here.sign!==sign||S.e<5)return 'Pintada interrumpida.';
@@ -83,10 +114,16 @@ const GANGAS=(()=>{
       const scores=map.get(sector)||[0,0,0];
       const row=(s,v)=>esc(label(s))+' · '+(esc(teams[control(v)]?.name||'En disputa'))+' ('+v[2]+' tuyas)';
       html='<div class="card"><h4 style="color:'+g.color+'">'+esc(g.name)+' / '+esc(g.tag)+'</h4>'+row(sector,scores)+'<br>'+
-        teams.map((t,i)=>'<b style="color:'+t.color+'">'+esc(t.name)+' · '+scores[i]+'</b>').join(' / ')+
+        teams.map((t,i)=>'<b style="color:'+t.color+'">'+badge(i===2?selected(g):i)+esc(t.name)+' · '+scores[i]+'</b>').join(' / ')+
         '<p>Domina con al menos dos fachadas y más firmas que cada rival. Puedes tapar sus grafitis.</p>'+
         (b?esc(b.name)+' · '+esc(teams[g.walls[b.id]?.owner]?.name||'Sin marca'):'Acércate a menos de 2,8 m de una pared exterior a pie.')+'</div>';
+      if(typeof gameIcon==='function'){
+        html+='<div class="card"><h4>'+gameIcon('accion_pintar','street-art')+'Pintar fachada · '+paintTime(g)+' s</h4>'+
+          gameIcon('spray_pintura','street-art')+(hasSpray()?'Spray en la mochila · 1 s menos':'Spray opcional en la Ferretería del Muelle · 1 s menos')+'</div>';
+      }
       if(b&&g.walls[b.id]?.owner!==2)opts.push(['🎨 Pintar fachada · 5 energía',()=>data()===g?paint(b):open()]);
+      opts.push(['🌙 Trapicheo · Niebla',()=>TRAPICHEO.open()]);
+      if(designs.length)opts.push(['Elegir emblema del grafiti',()=>gallery(g)]);
       action('Cambiar color de la ganga',()=>{g.color=colors[(colors.indexOf(g.color)+1)%colors.length]});
       html+='<div class="card"><h4>Miembros · '+g.members.length+'/6</h4>Recluta contactos con 20 de confianza. Un pintor reduce el tiempo de 6 a 3 segundos.</div>';
       for(const m of g.members){
@@ -111,7 +148,7 @@ const GANGAS=(()=>{
     const g=data(),w=g?.walls[id];
     if(!w)return null;
     const team=w.owner===2?g:rivals[w.owner];
-    return {...w,color:team.color,tag:team.tag};
+    return {...w,color:team.color,tag:team.tag,emblem:w.owner===2?selected(g):w.owner};
   }
-  return {open,mark,paint,nearby,control,totals};
+  return {open,mark,paint,nearby,control,totals,choose,wallArt};
 })();
