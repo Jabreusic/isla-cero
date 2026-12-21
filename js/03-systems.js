@@ -764,6 +764,7 @@ const WORK_SHIFT={
   },
   start(cfg){
     if(this.active)return '⏳ Ya tienes un turno en curso. Termínalo o cancélalo antes de empezar otro.';
+    if(typeof ACTIVITIES!=='undefined')return ACTIVITIES.shift(cfg);
     const hud=this._hud();
     // En entornos de prueba sin DOM de juego, resuelve síncronamente para mantener compatibilidad
     if(!hud){
@@ -1009,25 +1010,32 @@ function diceDlg(host,last){const res=last||null;
     S.m+=gain;if(gain>bet2)H('c',1);if(S.ev==='redada'&&Math.random()<.28)addCrime(1,'Apuestas callejeras ilegales',35,true);
     diceDlg(host,{a,b,win:gain>=bet2,msg:msg2});return ''};
   show({n:`🎲 Dados Callejeros · ${host}`,o:()=>[[`🎲 Tirar por $5 (tienes $${S.m})`,()=>roll(5)],[`🎲 Tirar por $15`,()=>roll(15)],[`🎲 Tirar por $30`,()=>roll(30)]]},res?res.msg:'Apuesta callejera de dados 7-11.',html)}
-function cupsDlg(betSel,res){const bet2=betSel||10;
-  const html=res?`<div class="card"><h4><span>🥤 3 Vasitos Callejeros</span><span>${res.win?'🏆 ACERTASTE':'💨 VACÍO'}</span></h4><div class="reels">${[0,1,2].map(i=>`<div class="reel">${i===res.ball?'⚪':'🥤'}</div>`).join('')}</div><div style="text-align:center;font-weight:800">${esc(res.msg)}</div></div>`
-    :`<div class="card"><h4><span>🥤 Trileros — ¿Dónde está la bolita?</span><span>Apuesta $${bet2}</span></h4><div class="reels"><div class="reel">🥤</div><div class="reel">🥤</div><div class="reel">🥤</div></div><div>Acierta el vaso y gana <b>x2.5</b>.${S.hon.c>=15?' <i>(Tu ojo callejero detecta el truco: +probabilidad)</i>':''}</div></div>`;
-  const pick=i=>{if(S.m<bet2)return `No tienes $${bet2}.`;S.m-=bet2;const edge=S.hon.c>=15?.5:.34,win=Math.random()<edge,ball=win?i:((i+1+(Math.random()*2|0))%3);
-    const gain=win?Math.round(bet2*2.5):0;S.m+=gain;if(win)H('c',2);
-    cupsDlg(bet2,{ball,win,msg:win?`¡Leíste el truco! La bolita estaba en el vaso ${ball+1}. +$${gain}`:`Estaba en el vaso ${ball+1}. Te durmieron $${bet2}.`});return ''};
-  show({n:'🥤 3 Vasitos Callejeros',o:()=>[[`🥤 Elegir Vaso 1 ($${bet2})`,()=>pick(0)],[`🥤 Elegir Vaso 2 ($${bet2})`,()=>pick(1)],[`🥤 Elegir Vaso 3 ($${bet2})`,()=>pick(2)],[`Cambiar apuesta a $${bet2===10?25:10}`,()=>{cupsDlg(bet2===10?25:10);return ''}]]},res?res.msg:`Apuesta $${bet2} en los 3 vasitos.`,html)}
+function cupsDlg(){
+  show({n:'🥤 Tres vasitos',o:()=>[10,25].map(bet=>['Seguir la bolita · PC$ '+bet,()=>ACTIVITIES.cups(bet)])},
+    'Mira dónde se esconde la bolita y sigue los intercambios. Acierta y cobras ×2.5.');
+}
+function slotMultiplier([a,b,c]){
+  if(a===b&&b===c)return [5,5,5,12,20,25][a];
+  return a===b||a===c||b===c?1.4:0;
+}
 const SL_SYM=['🍒','🍋','🥥','🔔','💎','7️⃣'];
 function slotDlg(bId,place,vip,last){const b=B.find(x=>x.int&&x.int.id===bId),d=b?b.sty:'barrio';
   if(!hasPower(bId,d)){show({n:`🎰 Tragamonedas · ${place}`,o:()=>[]},`⚡ La máquina tragamonedas de ${place} está apagada: no hay luz en este local ahora mismo.`);return}
-  const bets=vip?[50,150]:[5,15,30],r=last||{s:['🍒','💎','7️⃣'],msg:vip?'Tragamonedas VIP High-Roller · 💎💎💎 x20 · 7️⃣7️⃣7️⃣ x25':'Par x2 · Triple fruta x5 · 🔔🔔🔔 x12 · 7️⃣7️⃣7️⃣ x25',win:false};
+  const bets=vip?[50,150]:[5,15,30],r=last||{s:['🍒','💎','7️⃣'],msg:'Par ×1.4 · Fruta ×5 · 🔔 ×12 · 💎 ×20 · 7️⃣ ×25',win:false};
   const html=`<div class="card"><h4><span>🎰 ${esc(place)}</span><span>💵 $${S.m}</span></h4><div class="reels">${r.s.map(x=>`<div class="reel">${x}</div>`).join('')}</div><div style="text-align:center;font-weight:800;color:${r.win?'var(--ok)':'var(--tx)'}">${esc(r.msg)}</div></div>`;
-  const spin=bet2=>{if(S.m<bet2)return `No tienes $${bet2}.`;S.m-=bet2;
-    const drawS=()=>{const x=Math.random();return x<.28?0:x<.52?1:x<.72?2:x<.86?3:x<.95?4:5};
-    const s=[SL_SYM[drawS()],SL_SYM[drawS()],SL_SYM[drawS()]];let mult=0;
-    if(s[0]===s[1]&&s[1]===s[2])mult=s[0]==='7️⃣'?25:s[0]==='💎'?20:s[0]==='🔔'?12:5;
-    else if(s[0]===s[1]||s[1]===s[2]||s[0]===s[2])mult=2;
-    const gain=bet2*mult;S.m+=gain;if(mult>=12)anm(pl,'cheer',2.5);
-    slotDlg(bId,place,vip,{s,win:gain>bet2,msg:gain?`¡PREMIO x${mult}! Cobras +$${gain}.`:`Sin suerte (-$${bet2}).`});return ''};
+  const spin=bet=>MINIGAME_ENGINE.start({id:'slots',title:'Tragamonedas',bet,energy:1,minutes:2,
+    check:()=>hasPower(bId,d)?'':'Máquina sin luz.',
+    settle(win,{gain=0},interrupted){if(!interrupted)S.m+=gain}
+  },g=>{
+    const draw=()=>{const x=Math.random();return x<.28?0:x<.52?1:x<.72?2:x<.86?3:x<.95?4:5};
+    const roll=[draw(),draw(),draw()],gain=Math.round(bet*slotMultiplier(roll));
+    const reels='<div class="reels mg-spin">'+roll.map(i=>'<div class="reel">'+SL_SYM[i]+'</div>').join('')+'</div>';
+    g.draw(reels,[],'Girando…');
+    let time=0;
+    g.animate(dt=>{
+      if((time+=dt)>1.3)g.finish(gain>0,roll.map(i=>SL_SYM[i]).join(' ')+' · Cobras PC$ '+gain,{gain});
+    });
+  });
   const hackSlot=()=>{if(!S.inv.includes('usb'))return 'Necesitas el USB Hackeador Cero-OS.';if(S.st['hsl_'+bId]===S.d)return 'Esta máquina ya bloqueó el puerto hoy.';
     S.st['hsl_'+bId]=S.d;const cam=camActive(bId),ok=Math.random()<(cam&&!S.mask?.35:.75);
     if(ok){const g=vip?220:65;S.m+=g;H('c',5);slotDlg(bId,place,vip,{s:['7️⃣','7️⃣','7️⃣'],win:true,msg:`💻 ¡Jackpot forzado con USB Cero-OS! +$${g}`});return ''}
@@ -1035,33 +1043,39 @@ function slotDlg(bId,place,vip,last){const b=B.find(x=>x.int&&x.int.id===bId),d=
   show({n:`🎰 Tragamonedas · ${place}`,o:()=>bets.map(bt=>[`🎰 Girar por $${bt}`,()=>spin(bt)]).concat(S.inv.includes('usb')?[['💻 Hackear tragamonedas (USB Cero-OS)',hackSlot]]:[])},r.msg,html)}
 let BJ=null;
 function bjVal(hand){let s=0,a=0;for(const c of hand){if(c.r==='A'){s+=11;a++}else if(['K','Q','J'].includes(c.r))s+=10;else s+=Number(c.r)}while(s>21&&a>0){s-=10;a--}return s}
-function bjDraw(){const rs=['A','2','3','4','5','6','7','8','9','10','J','Q','K'],ss=['♠','♥','♦','♣'];return{r:rs[Math.random()*rs.length|0],s:ss[Math.random()*4|0]}}
+function bjDeck(){
+  return MINIGAME_ENGINE.shuffle(['♠','♥','♦','♣'].flatMap(s=>['A','2','3','4','5','6','7','8','9','10','J','Q','K'].map(r=>({r,s}))));
+}
+function bjDraw(){return BJ.deck.pop()}
 function bjCardsHtml(arr,hide2){return arr.map((c,i)=>hide2&&i===1?'<span class="pcard">🂠</span>':`<span class="pcard${c.s==='♥'||c.s==='♦'?' red':''}">${c.r}${c.s}</span>`).join('')}
 function bjDlg(note){if(S.y<40&&S.outfit!==2){show({n:'🃏 Blackjack 21 · Casino Sol Dorado',o:()=>[]},'El portero del Casino te mira de arriba abajo: «Código de vestimenta VIP: higiene mínima 40% o ropa Ejecutivo Negro.»');return}
+  if(BJ&&BJ.owner!==S)BJ=null;
   const st=BJ;
-  const html=st?`<div class="card"><h4><span>🃏 Blackjack 21 · Apuesta $${st.bet}</span><span>💵 $${S.m}</span></h4><div><small style="color:var(--mut)">Crupier (${st.over?bjVal(st.d):'?'})</small><div>${bjCardsHtml(st.d,!st.over)}</div></div><div style="margin-top:6px"><small style="color:var(--mut)">Tu mano (${bjVal(st.p)})</small><div>${bjCardsHtml(st.p,false)}</div></div>${note?`<div style="margin-top:6px;font-weight:800;color:var(--ac)">${esc(note)}</div>`:''}</div>`
+  const html=st?`<div class="card mg-blackjack"><h4><span>🃏 Blackjack 21 · Apuesta $${st.bet}</span><span>💵 $${S.m}</span></h4><div><small style="color:var(--mut)">Crupier (${st.over?bjVal(st.d):'?'})</small><div>${bjCardsHtml(st.d,!st.over)}</div></div><div style="margin-top:6px"><small style="color:var(--mut)">Tu mano (${bjVal(st.p)})</small><div>${bjCardsHtml(st.p,false)}</div></div>${note?`<div style="margin-top:6px;font-weight:800;color:var(--ac)">${esc(note)}</div>`:''}</div>`
     :`<div class="card"><h4><span>🃏 Blackjack 21 · Sol Dorado</span><span>💵 $${S.m}</span></h4><div>Acércate a <b>21</b> sin pasarte. Blackjack natural paga <b>2.5x</b>.</div></div>`;
-  const start=bt=>{if(S.m<bt)return `No tienes $${bt}.`;S.m-=bt;BJ={bet:bt,p:[bjDraw(),bjDraw()],d:[bjDraw(),bjDraw()],over:0};
+  const start=bt=>{if(S.m<bt)return `No tienes $${bt}.`;if(BJ&&!BJ.over)return '';
+    if(S.e<1)return 'Te falta energía.';
+    S.e--;S.m-=bt;adv(5);BJ={bet:bt,p:[],d:[],over:0,deck:bjDeck(),owner:S};
+    BJ.p.push(bjDraw(),bjDraw());BJ.d.push(bjDraw(),bjDraw());
+    if(bjVal(BJ.d)===21){BJ.over=1;const tie=bjVal(BJ.p)===21;if(tie)S.m+=bt;bjDlg(tie?'Empate natural.':'Blackjack del crupier.');return ''}
     if(bjVal(BJ.p)===21){BJ.over=1;const g=Math.round(bt*2.5);S.m+=g;anm(pl,'cheer',2.5);bjDlg(`🎉 ¡BLACKJACK NATURAL! Cobras +$${g}.`);return ''}
     bjDlg('Tu turno: ¿Pides carta o te plantas?');return ''};
-  const hit=()=>{BJ.p.push(bjDraw());const v=bjVal(BJ.p);if(v>21){BJ.over=1;bjDlg(`💥 Te pasaste (${v}). Pierdes $${BJ.bet}.`);return ''}if(v===21)return stand();bjDlg(`Tienes ${v}. ¿Otra carta?`);return ''};
-  const stand=()=>{while(bjVal(BJ.d)<17)BJ.d.push(bjDraw());BJ.over=1;const vp=bjVal(BJ.p),vd=bjVal(BJ.d);
+  const hit=()=>{if(BJ!==st||BJ.over)return '';BJ.p.push(bjDraw());const v=bjVal(BJ.p);if(v>21){BJ.over=1;bjDlg(`💥 Te pasaste (${v}). Pierdes $${BJ.bet}.`);return ''}if(v===21)return stand();bjDlg(`Tienes ${v}. ¿Otra carta?`);return ''};
+  const stand=()=>{if(BJ!==st||BJ.over)return '';while(bjVal(BJ.d)<17)BJ.d.push(bjDraw());BJ.over=1;const vp=bjVal(BJ.p),vd=bjVal(BJ.d);
     if(vd>21||vp>vd){const g=BJ.bet*2;S.m+=g;anm(pl,'cheer',2);bjDlg(`🏆 ¡Ganaste (${vp} vs ${vd})! Cobras +$${g}.`);return ''}
     if(vp===vd){S.m+=BJ.bet;bjDlg(`🤝 Empate (${vp}). Recuperas tus $${BJ.bet}.`);return ''}
     bjDlg(`Crupier gana (${vd} vs ${vp}). Pierdes $${BJ.bet}.`);return ''};
-  const dbl=()=>{if(S.m<BJ.bet)return 'No tienes saldo para doblar.';S.m-=BJ.bet;BJ.bet*=2;BJ.p.push(bjDraw());if(bjVal(BJ.p)>21){BJ.over=1;bjDlg(`💥 Te pasaste al doblar (${bjVal(BJ.p)}). Pierdes $${BJ.bet}.`);return ''}return stand()};
+  const dbl=()=>{if(BJ!==st||BJ.over||BJ.p.length!==2)return '';if(S.m<BJ.bet)return 'No tienes saldo para doblar.';S.m-=BJ.bet;BJ.bet*=2;BJ.p.push(bjDraw());if(bjVal(BJ.p)>21){BJ.over=1;bjDlg(`💥 Te pasaste al doblar (${bjVal(BJ.p)}). Pierdes $${BJ.bet}.`);return ''}return stand()};
   const ops=st&&!st.over?[['🃏 Pedir carta (Hit)',hit],['✋ Plantarse (Stand)',stand],...(st.p.length===2&&S.m>=st.bet?[['💰 Doblar apuesta (Double)',dbl]]:[])]:[['🃏 Apostar $25',()=>start(25)],['🃏 Apostar $75',()=>start(75)],['🃏 Apostar $200',()=>start(200)]];
   show({n:'🃏 Blackjack 21 · Sol Dorado',o:()=>ops},note||'Mesa de Blackjack 21 en Casino Sol Dorado.',html)}
-function roulDlg(betSel,res){if(S.y<40&&S.outfit!==2){show({n:'🎡 Ruleta Sol Dorado',o:()=>[]},'Código VIP del Casino: necesitas higiene ≥ 40% o ropa Ejecutivo Negro.');return}
-  const bt=betSel||25,reds=[1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36];
-  const html=res?`<div class="card"><h4><span>🎡 Ruleta Sol Dorado</span><span>💵 $${S.m}</span></h4><div class="reels"><div class="reel" style="background:${res.col};color:#fff;width:72px">${res.n}</div></div><div style="text-align:center;font-weight:800">${esc(res.msg)}</div></div>`
-    :`<div class="card"><h4><span>🎡 Ruleta Sol Dorado</span><span>Apuesta $${bt} · 💵 $${S.m}</span></h4><div>Rojo/Negro/Par/Impar pagan <b>x2</b> · Docena 1-12 paga <b>x3</b> · 🟢 Cero 0 paga <b>x14</b>.</div></div>`;
-  const spin=kind=>{if(S.m<bt)return `No tienes $${bt}.`;S.m-=bt;const n=Math.random()*37|0,isR=reds.includes(n),col=n===0?'#10b981':isR?'#dc2626':'#18181b';
-    let mult=0;
-    if(kind==='red'&&isR)mult=2;else if(kind==='blk'&&n>0&&!isR)mult=2;else if(kind==='even'&&n>0&&n%2===0)mult=2;else if(kind==='odd'&&n%2===1)mult=2;else if(kind==='d1'&&n>=1&&n<=12)mult=3;else if(kind==='zero'&&n===0)mult=14;
-    const gain=bt*mult;S.m+=gain;if(mult>=3)anm(pl,'cheer',2.2);
-    roulDlg(bt,{n,col,msg:gain?`🎉 Cayó ${n} (${n===0?'Verde':isR?'Rojo':'Negro'})! Ganas +$${gain}.`:`Cayó ${n} (${n===0?'Verde':isR?'Rojo':'Negro'}). Sin suerte (-$${bt}).`});return ''};
-  show({n:'🎡 Ruleta Sol Dorado',o:()=>[[`🔴 Rojo x2 ($${bt})`,()=>spin('red')],[`⚫ Negro x2 ($${bt})`,()=>spin('blk')],[`🔢 Par x2 ($${bt})`,()=>spin('even')],[`🔢 1.ª Docena 1-12 x3 ($${bt})`,()=>spin('d1')],[`🟢 Cero (0) x14 ($${bt})`,()=>spin('zero')],[`Cambiar ficha ($${bt===25?75:bt===75?150:25})`,()=>{roulDlg(bt===25?75:bt===75?150:25);return ''}]]},res?res.msg:`Ruleta europea en Casino Sol Dorado ($${bt}).`,html)}
+function roulDlg(){
+  if(S.y<40&&S.outfit!==2){
+    show({n:'🎡 Ruleta Sol Dorado',o:()=>[]},'Código VIP del Casino: necesitas higiene ≥ 40% o ropa Ejecutivo Negro.');
+    return;
+  }
+  show({n:'🎡 Ruleta Sol Dorado',o:()=>[25,75,150].map(bet=>['Comprar ficha · PC$ '+bet,()=>ACTIVITIES.roulette(bet)])},
+    'La ficha se descuenta al entrar. Elige número, color, paridad o docena. Si abandonas, pierdes la ficha.');
+}
 function workMedic(){const h=S.t/60;if(h<7||h>19)return 'Turnos de emergencias de 7:00 a 19:00.';if(S.y<45)return 'Dra. Salcedo: «Higiene mínima 45% para tocar camillas.»';if(S.e<25)return 'Estás agotado para turno médico.';const cert=!!S.edu.courses.med,base=Math.round((cert?92:62)*eduMult()),bon=(S.idDoc&&!S.wanted&&!S.charges.length)?10:0;
   return WORK_SHIFT.start({title:`🏥 Turno ${cert?'Paramédico':'Camillero'}`,subtitle:'Atendiendo pacientes en Emergencias',durationSec:6.5,gameMinutes:240,anim:'use',onComplete:()=>{
     S.m+=base+bon;S.e=Math.max(0,S.e-24);S.y=Math.max(0,S.y-10);S.shifts++;H('g',3);H('k',2);checkCh();
@@ -1286,6 +1300,7 @@ function bizDlg(notice=''){const b=S.biz,base=b.type?BIZ_TYPES[b.type]:null,bt=b
     }
     if((b.cash||0)>0)ops.push([`💰 Retirar ganancias de caja (+$${b.cash})`,()=>{const g=b.cash;S.m+=g;b.cash=0;H('m',2);toast(`Retiraste $${g} de tu negocio.`);return ''}]);
     if((b.stock||0)<bt.maxStock)ops.push([`📦 Reponer +10 stock ($20 · tienes ${b.stock}/${bt.maxStock})`,()=>{if(S.m<20)return 'Necesitas $20.';S.m-=20;b.stock=Math.min(bt.maxStock,(b.stock||0)+10);bizDlg();return ''}]);
+    if(['chimi','colmado'].includes(b.type))ops.push(['Atender pedido · 1 de stock',()=>ACTIVITIES.business(b)]);
     if(!b.inverter)ops.push(['🔋 Instalar inversor comercial ($240)',()=>upgradeNeighborhoodShop('inverter')]);
     if(bt.needWater&&!b.tank)ops.push(['💧 Instalar depósito de agua ($120 · 12 días de reserva)',()=>upgradeNeighborhoodShop('tank')]);
     if(!b.shelves)ops.push(['📦 Instalar estanterías ($70 · +25 de stock)',()=>upgradeNeighborhoodShop('shelves')]);
@@ -1396,6 +1411,7 @@ function barberDlg(sub){const lk=S.look||{hs:'short',hc:'#1a1410',bd:'none',ac:'
       ['✂️ Solo recortar cabello ($8)',()=>{if(S.m<8){toast('Necesitas $8.');return ''}S.m-=8;const lv=Number.isFinite(g.savedHairLen)?g.savedHairLen:Math.max(0,(g.hairLen||2)-1);toast(trimGroom('hair',lv));barberDlg('menu');return ''}]
     ];
     if(!isFem)quick.push(['🪒 Solo perfilar / afeitar barba ($6)',()=>{if(S.m<6){toast('Necesitas $6.');return ''}S.m-=6;const lv=Number.isFinite(g.savedBeardLen)?g.savedBeardLen:0;toast(trimGroom('beard',lv));barberDlg('menu');return ''}]);
+    quick.push(['💈 Practicar corte con un vecino',()=>ACTIVITIES.run('barber')]);
     quick.push(['✂️ Cambiar de peinado ($12)',()=>{barberDlg('hs');return ''}]);
     if(!isFem)quick.push(['🧔 Cambiar estilo de barba ($8)',()=>{barberDlg('bd');return ''}]);
     quick.push(['🎨 Tinte, textura y accesorios',()=>{barberDlg('more');return ''}]);

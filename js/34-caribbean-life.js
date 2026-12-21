@@ -63,7 +63,7 @@ const CARIB = (() => {
   };
 
   let ridingTransit = null;
-  let dominoState = null;
+
   let booted = false;
 
   function ensure() {
@@ -350,9 +350,9 @@ const CARIB = (() => {
       ST.push({
         _domino:1, outdoor:1, k:'table', n:'🁢 Mesa de Dominó · Barrio Sur', x:-5.1, z:-16.0, w:1.25, d:1.05, h:.76, c:'#b45309', sol:1,
         pieChip:'🁢 Dominó Caribeño', o:()=>[
-          ['🁢 Jugar Dominó ($10)',()=>{CARIB.openDomino(10);return ''},'pri'],
-          ['🁢 Jugar Dominó ($25)',()=>{CARIB.openDomino(25);return ''}],
-          ['🁢 Partida Fuerte ($50)',()=>{CARIB.openDomino(50);return ''}]
+          ['🁢 Amistosa a 200',()=>openDomino(),'pri'],
+          ...[10,25,50].map(bet=>['🁢 A 200 · $'+bet,()=>openDomino(bet)]),
+          ['🎯 Actividades del barrio',()=>ACTIVITIES.menu()]
         ]
       });
     }
@@ -677,112 +677,8 @@ const CARIB = (() => {
   }
 
   // 5. Juego de Dominó Caribeño Jugable (28 fichas)
-  function openDomino(bet) {
-    if (S.m < bet) { toast(`Necesitas $${bet} para sentarte a jugar dominó.`); return; }
-    const deck = [];
-    for (let i = 0; i <= 6; i++) for (let j = i; j <= 6; j++) deck.push([i, j]);
-    for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
-    dominoState = {
-      bet,
-      player: deck.slice(0, 7),
-      cpu: deck.slice(7, 14),
-      board: [],
-      left: null, right: null,
-      log: 'Empieza la mano. Tira tu mejor ficha.',
-      done: 0
-    };
-    S.m -= bet;
-    renderDomino();
-  }
-
-  function playDominoTile(idx) {
-    const st = dominoState; if (!st || st.done) return '';
-    const tile = st.player[idx]; if (!tile) return '';
-    if (st.board.length === 0) {
-      st.board.push(tile); st.left = tile[0]; st.right = tile[1];
-    } else if (tile[0] === st.left) {
-      st.board.unshift([tile[1], tile[0]]); st.left = tile[1];
-    } else if (tile[1] === st.left) {
-      st.board.unshift([tile[0], tile[1]]); st.left = tile[0];
-    } else if (tile[0] === st.right) {
-      st.board.push([tile[0], tile[1]]); st.right = tile[1];
-    } else if (tile[1] === st.right) {
-      st.board.push([tile[1], tile[0]]); st.right = tile[0];
-    } else {
-      st.log = `⚠️ La ficha [${tile[0]}|${tile[1]}] no cuadra con ${st.left} ni ${st.right}.`;
-      renderDomino(); return '';
-    }
-    st.player.splice(idx, 1);
-    if (typeof anm === 'function') anm(pl, 'slam', 1.2);
-    if (typeof shout === 'function') shout(pl, `¡Toma [${tile[0]}|${tile[1]}]!`, 2.2);
-    if (!st.player.length) return finishDomino('win', '🎉 ¡DOMINÓ! Ganaste la mano.');
-    cpuDominoTurn();
-    return '';
-  }
-
-  function passDomino() {
-    const st = dominoState; if (!st || st.done) return '';
-    st.log = 'Pasaste turno («¡Agua!»). Le toca a Don Pancho.';
-    if (typeof shout === 'function') shout(pl, '¡Paso!', 1.8);
-    cpuDominoTurn(true);
-    return '';
-  }
-
-  function cpuDominoTurn(playerPassed) {
-    const st = dominoState; if (!st || st.done) return;
-    const matchIdx = st.cpu.findIndex(t => st.left === null || t[0] === st.left || t[1] === st.left || t[0] === st.right || t[1] === st.right);
-    if (matchIdx >= 0) {
-      const t = st.cpu.splice(matchIdx, 1)[0];
-      if (t[0] === st.left) { st.board.unshift([t[1], t[0]]); st.left = t[1]; }
-      else if (t[1] === st.left) { st.board.unshift([t[0], t[1]]); st.left = t[0]; }
-      else if (t[0] === st.right) { st.board.push([t[0], t[1]]); st.right = t[1]; }
-      else { st.board.push([t[1], t[0]]); st.right = t[0]; }
-      st.log = `Don Pancho tira [${t[0]}|${t[1]}]. Puntas: ${st.left} y ${st.right}.`;
-      if (!st.cpu.length) { finishDomino('loss', 'Don Pancho cerró con dominó.'); return; }
-    } else {
-      if (playerPassed) {
-        const pSum = st.player.reduce((a, t) => a + t[0] + t[1], 0);
-        const cSum = st.cpu.reduce((a, t) => a + t[0] + t[1], 0);
-        if (pSum <= cSum) finishDomino('win', `🔒 ¡TRANCA! Ganas por puntos (${pSum} vs ${cSum}).`);
-        else finishDomino('loss', `🔒 ¡TRANCA! Pierdes por puntos (${pSum} vs ${cSum}).`);
-        return;
-      }
-      st.log = 'Don Pancho dice «¡Paso!». Te toca de nuevo.';
-    }
-    renderDomino();
-  }
-
-  function finishDomino(res, reason) {
-    const st = dominoState, c = ensure();
-    if (!st || st.paid) return '';
-    st.done = 1; st.paid = 1; c.domino.played++;
-    adv(18);
-    if(typeof PLAYER_LIFE!=='undefined')PLAYER_LIFE.gain(15,35);
-    if (res === 'win') {
-      c.domino.wins++;
-      const prize = st.bet * 2;
-      S.m += prize; H('g', 3);
-      st.log = `${reason} Cobras $${prize}.`;
-    } else {
-      st.log = `${reason} Perdiste $${st.bet}.`;
-    }
-    renderDomino();
-    return '';
-  }
-
-  function renderDomino() {
-    const st = dominoState; if (!st) return;
-    const canPlay = t => st.left === null || t[0] === st.left || t[1] === st.left || t[0] === st.right || t[1] === st.right;
-    const boardHtml = st.board.length ? st.board.slice(-8).map(t => `<span class="pcard">[${t[0]}|${t[1]}]</span>`).join('') : '<span style="color:var(--mut)">Mesa vacía — tira primero</span>';
-    const html = `<div class="card"><h4><span>🁢 Mesa de Dominó · Apuesta $${st.bet}</span><span>Rival: ${st.cpu.length} fichas</span></h4><div style="margin:6px 0">${boardHtml}</div><div style="font-size:12px;color:var(--ac)">${esc(st.log)}</div></div>`
-      + `<div class="card"><h4><span>Tus Fichas (${st.player.length})</span><span>Puntas: ${st.left ?? '-'} · ${st.right ?? '-'}</span></h4><div>${st.player.map(t => `<span class="pcard${canPlay(t)?'':' red'}">[${t[0]}|${t[1]}]</span>`).join('')}</div></div>`;
-    const ops = st.done
-      ? [['🁢 Jugar otra ($' + st.bet + ')', () => { openDomino(st.bet); return ''; }, 'pri']]
-      : [
-          ...st.player.map((t, i) => canPlay(t) ? [`🁢 Tirar [${t[0]}|${t[1]}]`, () => playDominoTile(i), 'pri'] : null).filter(Boolean),
-          ['✋ Pasar turno', () => passDomino()]
-        ];
-    show({ n: '🁢 Dominó Caribeño', modal: 1, o: () => ops }, st.log, html);
+  function openDomino(bet=0) {
+    return DOMINO.open(bet);
   }
 
   // 6. Guaguas Concho y Carros Concho con Sindicatos
@@ -1159,7 +1055,7 @@ const CARIB = (() => {
     ensure, init, tick, nearExtra, drawWorldExtras, sanitizeWorldProps, populateDistricts,
     vaultOpts, registerOpts, vitrinaOpts, trashBinOpts, supplierOpts,
     bettaTankOpts, bettaClubOpts, runBettaMatch,
-    openDomino, playDominoTile, passDomino,
+    openDomino,
     transitOpts, exitTransit, npcVehDlg, stealNpcVeh, forceNpcVehLock,
     isRidingTransit: () => !!ridingTransit,
     getRidingTransit: () => ridingTransit

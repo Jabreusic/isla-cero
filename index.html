@@ -56,18 +56,23 @@
 <script src="js/01-state.js?v=88"></script>
 <script src="js/81-interaction-architecture.js?v=1"></script>
 <script src="js/76-player-life.js?v=1"></script>
-<script src="js/02-world.js?v=79"></script>
-<script src="js/03-systems.js?v=64"></script>
+<script src="js/02-world.js?v=80"></script>
+<link rel="stylesheet" href="css/minigames.css?v=2">
+<script src="js/83-minigame-art.js?v=1"></script>
+<script src="js/83-minigames.js?v=2"></script>
+<script src="js/84-domino.js?v=2"></script>
+<script src="js/85-activities.js?v=2"></script>
+<script src="js/03-systems.js?v=65"></script>
 <script src="js/04-floors.js?v=67"></script>
 <script src="js/05-city.js?v=57"></script>
-<script src="js/06-ui.js?v=118"></script>
+<script src="js/06-ui.js?v=119"></script>
 <script src="js/07c-gfx-config.js?v=2"></script>
 <script src="js/07-render.js?v=111"></script>
 <script src="js/07a-ground-texture.js?v=1"></script>
 <script src="js/07b-vehicle-physics.js?v=4"></script>
 <script src="js/07e-cardboard-sprites.js?v=2"></script>
 <script src="js/07d-world-simulation.js?v=1"></script>
-<script src="js/08-main.js?v=126"></script>
+<script src="js/08-main.js?v=127"></script>
 <script src="js/09-missions.js?v=47"></script>
 <script src="js/10-huella.js?v=53"></script>
 <script src="js/11-eco.js?v=48"></script>
@@ -94,7 +99,7 @@
 <script src="js/31-objects-3d.js?v=50"></script>
 <script src="js/32-npc-mind.js?v=58"></script>
 <script src="js/33-info-institutions.js?v=48"></script>
-<script src="js/34-caribbean-life.js?v=53"></script>
+<script src="js/34-caribbean-life.js?v=54"></script>
 <script src="js/36-model-editor-data.js?v=1"></script>
 <script src="js/36-vehicle-models.js?v=7"></script>
 <script src="js/36-chino-repair-models.js?v=1"></script>
@@ -140,9 +145,9 @@
 <script src="js/73-npc-spatial-mobility.js?v=7"></script>
 <script src="js/77-game-filters.js?v=1"></script>
 <script src="js/78a-cruces-catalog.js?v=1"></script>
-<script src="js/78-dominican-street-life.js?v=3"></script>
+<script src="js/78-dominican-street-life.js?v=4"></script>
 <script src="js/79-daily-life-catalog.js?v=1"></script>
-<script src="js/79-daily-life-director.js?v=3"></script>
+<script src="js/79-daily-life-director.js?v=4"></script>
 <script>
 if(new URLSearchParams(location.search).get('dev')==='1'){
   ['js/25b-street-fight-lab.js?v=1','js/79-daily-life-lab.js?v=1'].forEach(src=>{
@@ -171,7 +176,7 @@ if(new URLSearchParams(location.search).get('dev')==='1'){
   const load=()=>loading||(loading=new Promise((resolve,reject)=>{
     const bridge=document.createElement('script');
     bridge.src='js/59-pilot-3d-source.js?v=34';
-    bridge.onload=()=>import('./js/60-pilot-3d.mjs?v=99').then(resolve,reject);
+    bridge.onload=()=>import('./js/60-pilot-3d.mjs?v=100').then(resolve,reject);
     bridge.onerror=()=>reject(new Error('No se pudo cargar el módulo 3D.'));
     document.body.appendChild(bridge);
   }).catch(error=>{loading=null;throw error}));

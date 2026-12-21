@@ -2496,7 +2496,11 @@ function pollGamepad(){
   const triggerVal=i=>Number(pad.buttons[i]?.value||0);
   gpDrive={steer:gpMove.x,gas:triggerVal(7),brake:triggerVal(6)};
   const inFight=typeof STREET_FIGHT_ENGINE!=='undefined'&&STREET_FIGHT_ENGINE.isActive()&&!riding;
-  if(cur){
+  if(typeof MINIGAME_ENGINE!=='undefined'&&MINIGAME_ENGINE.active){
+    gpMove={x:0,y:0};
+    if(pilot3d)pilot3d.gamepadLook.x=pilot3d.gamepadLook.y=0;
+    MINIGAME_ENGINE.pad(edge);
+  }else if(cur){
     releaseGamepadGuard();
     if(typeof GAMEPAD_UI!=='undefined')GAMEPAD_UI.update(pad,edge);
   }else{

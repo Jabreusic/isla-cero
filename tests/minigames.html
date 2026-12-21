@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Isla Cero · Sala de práctica</title>
+<link rel="stylesheet" href="../css/minigames.css?v=2">
+</head>
+<body class="mg-lobby">
+<main>
+  <header><strong>ISLA <em>CERO</em></strong><small>Práctica sin guardado</small></header>
+  <div class="mg-banner">
+    <div><small>BARRIO SUR &nbsp; / &nbsp; 2041</small><h1>Minijuegos</h1><p>Elige una actividad y practica sin afectar tu partida.</p></div>
+  </div>
+  <nav aria-label="Filtrar minijuegos"></nav>
+  <div class="mg-grid"></div>
+</main>
+<script src="../js/83-minigame-art.js?v=1"></script>
+<script src="../js/83-minigames.js?v=2"></script>
+<script src="../js/84-domino.js?v=2"></script>
+<script src="../js/85-activities.js?v=2"></script>
+<script>
+const S={d:1,t:600,e:100,m:500,grid:{}},CARIB={ensure:()=>S};
+function closeDlg(){}
+function save(){}
+function adv(){}
+function H(){}
+function hasPower(){return true}
+document.querySelector('.mg-banner').insertAdjacentHTML('afterbegin',MG_ART.coast());
+const grid=document.querySelector('.mg-grid'),nav=document.querySelector('nav');
+const sections={
+  'Todos':[],
+  'Mesa':['domino','pool','cups','roulette'],
+  'Oficios':['wash','mechanic','chimi','colmado','barber','phone','route','warehouse','electric','parking'],
+  'Deportes':['free','triple','penalty','sparring','fish'],
+  'Cultura y ocio':['arcade','photo_session','dance','freestyle','trivia','mime_game']
+};
+function button(id,label,play){
+  const b=document.createElement('button');
+  b.setAttribute('aria-label',label);
+  b.dataset.id=id;
+  b.innerHTML=MG_ART.card(id,label);
+  b.onclick=()=>{S.e=100;S.m=500;play()};
+  grid.append(b);
+}
+button('domino','Dominó',()=>DOMINO.open(0,{target:1}));
+button('wash','Lavadero',()=>{
+  const car={vehicle:'Yipeta',id:1,pay:15};
+  ACTIVITIES.wash({queue:[car],water:100,soap:50},car,()=>true);
+});
+button('fish','Pesca',()=>ACTIVITIES.fish({stockFish:0}));
+button('mechanic','Mecánica',()=>ACTIVITIES.shift({title:'Taller de Chino'}));
+button('cups','Tres vasitos',()=>ACTIVITIES.cups(10));
+button('roulette','Ruleta',()=>ACTIVITIES.roulette(25));
+for(const [id,[name]] of Object.entries(ACTIVITIES.games))button(id,name,()=>ACTIVITIES.run(id));
+button('chimi','Chimi',()=>ACTIVITIES.business({type:'chimi',stock:2}));
+button('colmado','Colmado',()=>ACTIVITIES.business({type:'colmado',stock:2}));
+button('domino','Dominó a 200',()=>DOMINO.open());
+for(const [title,ids] of Object.entries(sections)){
+  const b=document.createElement('button');
+  b.textContent=title;
+  b.setAttribute('aria-pressed',String(!ids.length));
+  b.onclick=()=>{
+    for(const btn of nav.children)btn.setAttribute('aria-pressed',String(btn===b));
+    for(const card of grid.children)card.hidden=!!ids.length&&!ids.includes(card.dataset.id);
+  };
+  nav.append(b);
+}
+</script>
+</body>
+</html>

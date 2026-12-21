@@ -1803,6 +1803,11 @@
           return { ok: false, message: 'Estás demasiado lejos para intervenir.' };
         }
       }
+      if(sit.sitId==='social_invitacion_domino' && actionType==='ayudar' && typeof DOMINO!=='undefined'){
+        if(sit.playerIntervention)return {ok:false,message:'Ya respondiste a esta invitación.'};
+        const message=DOMINO.open(0,{target:1,x:sit.x,z:sit.z,invited:true});
+        if(message)return {ok:false,message};
+      }
       sit.playerIntervention = {
         action: actionType || 'ayudar',
         time: Math.round((global.S && global.S.t) || 0)

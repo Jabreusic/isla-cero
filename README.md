@@ -29,6 +29,27 @@ Juego de simulación y supervivencia urbana en navegador ambientado en **Barrio 
 - **Transferencias NPC desde Banco Móvil**: enviar o recibir dinero con NPCs según sus fondos disponibles, pagar la deuda con Mikey desde una cuenta y elegir transferencia bancaria en comercios compatibles; los movimientos quedan en el historial.
 - **Guardado automático**: persistencia local en `localStorage` bajo la clave `islacero2`.
 
+## Minijuegos
+
+En la **mesa de Barrio Sur** juega gratis o apuesta PC$ 10, 25 o 50 a una partida a 200. En la **mesa Capicúa** puedes jugar una mano de PC$ 15 o una partida amistosa. Papo propone una mano dentro de su encuentro. También puedes aceptar una invitación de la vida cotidiana.
+
+- Juegas con Mery contra los dos vecinos de los lados. Cada jugador recibe siete fichas. Sale el doble seis en cada mano. Si hay dos extremos válidos, eliges dónde jugar. Solo puedes pasar cuando no tienes jugada.
+- Una salida suma los puntos que les quedan a los rivales. Cerrar con una ficha no doble que entra por dos extremos distintos añade 25 puntos. Cuatro pases consecutivos trancan la mano. Gana la pareja con menos puntos en mano. Un empate reparte de nuevo.
+- Se descuenta la apuesta al entrar. Ganar devuelve la entrada y otro tanto. Abandonar pierde la apuesta. Las mesas públicas comparten un límite de cinco apuestas por día. Las amistosas gastan tiempo y energía. Se guardan los resultados y niveles, pero las partidas interrumpidas al recargar no se reanudan.
+- Toca o haz clic en una opción. Con teclado usa flechas, Intro y Esc. Con mando estándar usa la cruceta, A y B. El nivel sube cada tres victorias hasta el quinto.
+
+| Lugar | Actividades |
+| --- | --- |
+| Lavadero de la esquina, 7 a 19 h | Moja, enjabona, enjuaga y seca las zonas señaladas. Cada encargo reserva un cliente, 15 L de agua y 12 unidades de jabón. El tiempo y los errores afectan la propina. |
+| Taller de Chino y otros turnos | Inspecciona, selecciona herramientas, repara y prueba. El resto de los turnos propone tareas breves según el oficio. |
+| Chimi y colmado propios | Atiende un pedido desde el panel del negocio. Cada intento consume una unidad de stock. Las ventas van a la caja. |
+| Coros de playa | Baile y pesca con venta al puesto local. |
+| Mesa de Barrio Sur → Actividades del barrio | Práctica de billar, tiros, penaltis, boxeo, ritmo, oficios y otros retos. Las prácticas dan ocio y socialización. |
+| Escritorio de casa | Lluvia de cocos, un arcade que requiere electricidad. |
+| Calle y casino | Sigue la bolita, juega al blackjack con una baraja por ronda, elige un pleno o grupo en la ruleta y gira los rodillos. El par paga ×1,4 y el retorno medio de los rodillos es del 93,65822 %. |
+
+Para probar actividades sin tocar la partida, abre [la sala de práctica](tests/minigames.html) con el servidor local del proyecto. Para verificar reglas y pagos ejecuta `node --test tests/minigames.test.mjs tests/economy-exploit-audit.test.mjs`.
+
 ## Controles
 
 ### Mando estándar (PC)

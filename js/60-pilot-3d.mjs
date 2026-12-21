@@ -4054,7 +4054,10 @@ function buildRdSceneGroup(sc){
     // Mesa de dominó con fichas blancas y 4 banquitos
     box(stat,0,.74,0,1.05,.08,1.05,'#92400e');
     for(const lx of [-.44,.44])for(const lz of [-.44,.44])box(stat,lx,.36,lz,.07,.72,.07,'#451a03');
-    for(let i=0;i<6;i++)box(stat,-.28+i*.11,.8,(i%2-.5)*.18,.08,.025,.14,'#f8fafc');
+    const idle=new THREE.Group();
+    root.add(idle);
+    root.userData.idleTiles=idle;
+    for(let i=0;i<6;i++)box(idle,-.28+i*.11,.8,(i%2-.5)*.18,.08,.025,.14,'#f8fafc');
     for(const [sx,sz] of [[0,-.82],[0,.82],[-.82,0],[.82,0]])box(stat,sx,.26,sz,.36,.52,.36,'#1d4ed8');
     setCullBounds(root,0,.6,0,1.6);
   }else if(sc.kind==='carwash'){
@@ -4070,6 +4073,52 @@ function buildRdSceneGroup(sc){
   root.userData.anim=anim;
   root.userData.kind=sc.kind;
   return root;
+}
+// Mirror the live chain on either table without rebuilding geometry every frame.
+function updateDominoTable(frame,now){
+  const board=typeof MINIGAME_ENGINE==='undefined'?null:MINIGAME_ENGINE.active?.board;
+  const idle=state.rdSceneObjects.get('domino_capicua')?.userData.idleTiles;
+  if(idle)idle.visible=board?.x!==10;
+  if(!board||board.invited){
+    if(state.dominoTiles)state.dominoTiles.visible=false;
+    return;
+  }
+  if(!state.dominoTiles){
+    const group=state.dominoTiles=new THREE.Group();
+    // 28 fichas y, como máximo, 12 puntos y una raya por ficha.
+    const backs=new THREE.InstancedMesh(boxGeometry,material('#fff4cf'),28);
+    const marks=new THREE.InstancedMesh(boxGeometry,material('#15242b'),28*13);
+    backs.frustumCulled=marks.frustumCulled=false;
+    group.add(backs,marks);
+    group.userData.transform=new THREE.Matrix4();
+    state.worldGroup.add(group);
+  }
+  const tiles=state.dominoTiles;
+  tiles.visible=true;
+  tiles.position.set(board.x,groundYForPosition(frame,board.x,board.z)+.805,board.z);
+  if(tiles.userData.board!==board){
+    tiles.userData.board=board;
+    tiles.userData.start=now;
+  }else if(tiles.userData.settled)return;
+  const lift=Math.max(0,1-(now-tiles.userData.start)/430);
+  tiles.userData.settled=lift===0;
+  const [backs,marks]=tiles.children,matrix=tiles.userData.transform;
+  backs.count=board.chain.length;
+  marks.count=0;
+  board.chain.forEach((tile,i)=>{
+    const x=(i%7-3)*.135,z=(Math.floor(i/7)-1.5)*.09;
+    const y=tile===board.last?lift*lift*.22:0;
+    backs.setMatrixAt(i,matrix.makeScale(.125,.023,.066).setPosition(x,y,z));
+    marks.setMatrixAt(marks.count++,matrix.makeScale(.002,.002,.06).setPosition(x,y+.012,z));
+    tile.forEach((value,half)=>{
+      for(const dot of DOMINO.dots[value]){
+        const dx=(half-.5)*.062+((dot-1)%3-1)*.016;
+        const dz=(Math.floor((dot-1)/3)-1)*.016;
+        marks.setMatrixAt(marks.count++,matrix.makeScale(.009,.002,.009).setPosition(x+dx,y+.012,z+dz));
+      }
+    });
+  });
+  backs.instanceMatrix.needsUpdate=marks.instanceMatrix.needsUpdate=true;
 }
 function updateRdScenes(frame,now){
   const seen=new Set();
@@ -5510,6 +5559,7 @@ function animate(now){
       updateSpeechCards(frame);
     }
   }else hidePilotCharacters();
+  updateDominoTable(frame,now);
   state.lastCharacterUpdate=now;
   state.lastDaylight=atmo.daylight;
   if(!performanceLab||performanceLab.isEnabled('effects')){

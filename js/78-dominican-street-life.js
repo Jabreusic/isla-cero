@@ -1263,6 +1263,43 @@ var CERO_ENCOUNTER_DIRECTOR = (function () {
   }
 
   // Resolución verificada de objetivos reales
+  function resolveChallenge(ch,rec,won,stake,prepaid=false) {
+      if(prepaid && won) S.m+=stake;
+      if (won) {
+        const pay = prepaid ? stake : stake || ch.rewards.moneyMax || 0;
+        const g = _grantRewardOnce(ch, rec, `win_ch${rec.chapter}`, { money: pay });
+        if (typeof PLAYER_LIFE !== 'undefined' && PLAYER_LIFE.gain) PLAYER_LIFE.gain(12, 16);
+        rec.state = STATES.RESUELTO;
+        rec.stage = 'desenlace';
+        rec.lastOutcome = 'exito';
+        rec.lastResolvedDay = _nowDay();
+        rec.activeObjective = null;
+        rec.trust = Math.min(100, (rec.trust || 0) + (ch.rewards.trustDelta || 14));
+        rec.reencounterPending = true;
+        _setCooldown(ch, rec);
+        _recordDecision(rec, 'completar_reto', 'exito', `Superaste el reto con ${ch.name}.`);
+        _syncSystemsMemory(ch, rec, `Superaste el desafío con ${ch.name}.`, 2);
+        if (typeof save === 'function') save();
+        return { ok: true, outcome: 'exito', granted: g, msg: `🏆 ${ch.narrative.outcomes.exito}${g.money ? ` (+PC$ ${g.money})` : ''}` };
+      } else {
+        if (!prepaid && stake > 0 && typeof S !== 'undefined' && S) {
+          S.m = Math.max(0, Math.round(((Number(S.m) || 0) - stake) * 100) / 100);
+          if (typeof syncCashState === 'function') syncCashState();
+        }
+        rec.state = STATES.FALLIDO;
+        rec.stage = 'consecuencias';
+        rec.lastOutcome = 'fallo';
+        rec.lastResolvedDay = _nowDay();
+        rec.activeObjective = null;
+        rec.reencounterPending = true;
+        _setCooldown(ch, rec, 1);
+        _recordDecision(rec, 'fallar_reto', 'fallo', `Perdiste el reto ante ${ch.name}.`);
+        _syncSystemsMemory(ch, rec, `Perdiste el reto con ${ch.name}.`, -1);
+        if (typeof save === 'function') save();
+        return { ok: true, outcome: 'fallo', msg: `📉 ${ch.narrative.outcomes.fallo}${stake ? ` (-PC$ ${stake})` : ''}` };
+      }
+  }
+
   function completeObjective(id, actionChoice) {
     const ch = _byId(id);
     const rec = getRecord(id);
@@ -1322,10 +1359,6 @@ var CERO_ENCOUNTER_DIRECTOR = (function () {
       if (ao.minHygiene && (Number(S && S.y) || 0) < ao.minHygiene) {
         return { ok: false, msg: `Necesitas al menos ${ao.minHygiene}% de higiene/presencia para esta sesión.` };
       }
-      if (ao.energyCost && typeof S !== 'undefined' && S) {
-        S.e = Math.max(0, (Number(S.e) || 0) - ao.energyCost);
-      }
-
       let won = true;
       let stake = (choice === 'friendly' || rec.negotiated) ? 0 : (ao.stake || 0);
       if (stake > 0 && (Number(S && S.m) || 0) < stake) {
@@ -1333,9 +1366,18 @@ var CERO_ENCOUNTER_DIRECTOR = (function () {
       }
 
       if (ao.challengeKind === 'domino') {
-        // Si investigó el patrón de Papo o elige jugada táctica ('trancar_seises'), gana limpiamente
-        won = choice === 'trancar_seises' || rec.investigated;
-      } else if (ao.challengeKind === 'grabul_duel') {
+        if (stake > rec.remainingBudget) return {ok:false,msg:'Papo solo puede jugar amistoso hoy.'};
+        const msg=DOMINO.open(stake,{target:1,x:10,z:-31,energy:ao.energyCost||5,
+          challenge:win=>resolveChallenge(ch,rec,win,stake,true).msg});
+        return {ok:!msg,msg};
+      }
+      if (typeof ACTIVITIES!=='undefined' && ACTIVITIES.games[ao.challengeKind]) {
+        const msg=ACTIVITIES.run(ao.challengeKind,{energy:ao.energyCost||4,bet:stake,
+          settle:win=>resolveChallenge(ch,rec,win,stake,stake>0).msg});
+        return {ok:!msg,msg};
+      }
+      if (ao.energyCost) S.e=Math.max(0,S.e-ao.energyCost);
+      if (ao.challengeKind === 'grabul_duel') {
         if (choice === 'calm_down') {
           won = true;
           stake = 0;
@@ -1349,8 +1391,7 @@ var CERO_ENCOUNTER_DIRECTOR = (function () {
           }
           won = choice === 'steady_pulse' || (Number(S && S.vices && S.vices.drunk) || 0) < 65;
         }
-      } else if (ao.challengeKind === 'freestyle' || ao.challengeKind === 'trivia') {
-        won = choice !== 'wrong';
+
       } else if (ao.challengeKind === 'mime_game' || ao.challengeKind === 'banter_deal' || ao.challengeKind === 'style_chat') {
         if (choice === 'tip' && ao.optionalTip && typeof S !== 'undefined' && (Number(S.m) || 0) >= ao.optionalTip) {
           S.m = Math.round(((Number(S.m) || 0) - ao.optionalTip) * 100) / 100;
@@ -1359,39 +1400,7 @@ var CERO_ENCOUNTER_DIRECTOR = (function () {
         won = true;
       }
 
-      if (won) {
-        const pay = stake > 0 ? stake : (ch.rewards.moneyMax || 0);
-        const g = _grantRewardOnce(ch, rec, `win_ch${rec.chapter}`, { money: pay });
-        if (typeof PLAYER_LIFE !== 'undefined' && PLAYER_LIFE.gain) PLAYER_LIFE.gain(12, 16);
-        rec.state = STATES.RESUELTO;
-        rec.stage = 'desenlace';
-        rec.lastOutcome = 'exito';
-        rec.lastResolvedDay = _nowDay();
-        rec.activeObjective = null;
-        rec.trust = Math.min(100, (rec.trust || 0) + (ch.rewards.trustDelta || 14));
-        rec.reencounterPending = true;
-        _setCooldown(ch, rec);
-        _recordDecision(rec, 'completar_reto', 'exito', `Superaste el reto con ${ch.name}.`);
-        _syncSystemsMemory(ch, rec, `Superaste el desafío con ${ch.name}.`, 2);
-        if (typeof save === 'function') save();
-        return { ok: true, outcome: 'exito', granted: g, msg: `🏆 ${ch.narrative.outcomes.exito}${g.money ? ` (+$${g.money})` : ''}` };
-      } else {
-        if (stake > 0 && typeof S !== 'undefined' && S) {
-          S.m = Math.max(0, Math.round(((Number(S.m) || 0) - stake) * 100) / 100);
-          if (typeof syncCashState === 'function') syncCashState();
-        }
-        rec.state = STATES.FALLIDO;
-        rec.stage = 'consecuencias';
-        rec.lastOutcome = 'fallo';
-        rec.lastResolvedDay = _nowDay();
-        rec.activeObjective = null;
-        rec.reencounterPending = true;
-        _setCooldown(ch, rec, 1);
-        _recordDecision(rec, 'fallar_reto', 'fallo', `Perdiste el reto ante ${ch.name}.`);
-        _syncSystemsMemory(ch, rec, `Perdiste el reto con ${ch.name}.`, -1);
-        if (typeof save === 'function') save();
-        return { ok: true, outcome: 'fallo', msg: `📉 ${ch.narrative.outcomes.fallo}${stake ? ` (-$${stake})` : ''}` };
-      }
+      return resolveChallenge(ch,rec,won,stake);
     }
 
     // 3. RESTO DE OBJETIVOS REALES: deben estar realmente cumplidos
@@ -1529,7 +1538,7 @@ var CERO_ENCOUNTER_DIRECTOR = (function () {
         ops.push([`💸 Pagar $${ao.scamCost} sin revisar más`, () => completeObjective(ch.id, 'buy_blind').msg]);
       } else if (ao.type === 'skill_challenge') {
         if (ao.challengeKind === 'domino') {
-          ops.push(['🁣 Jugar táctico (trancar seises)', () => completeObjective(ch.id, 'trancar_seises').msg]);
+          ops.push(['🁣 Jugar contra Papo ($15)', () => completeObjective(ch.id, 'play').msg]);
           ops.push(['🁣 Jugar mano amistosa (sin apuesta)', () => completeObjective(ch.id, 'friendly').msg]);
         } else if (ao.challengeKind === 'grabul_duel') {
           ops.push(['🥃 Aceptar el trago y probar pulso', () => completeObjective(ch.id, 'steady_pulse').msg]);
@@ -2020,7 +2029,7 @@ var DOMINICAN_LIFE = (function () {
     {
       id: 'domino_capicua', kind: 'domino', name: 'Mesa de Dominó Capicúa', dist: 'barrio',
       x: 10, z: -31, yOff: 0, color: '#10b981',
-      shouts: ['¡CAPICÚA, COÑASO! 🁣', '¡Pasa con el doble seis, manín!', '¡Te la tranqué, paga la ronda de Gobernador!']
+      shouts: ['¡Falta uno! ¿Te sientas a jugar dominó?', '¡Pasa con el doble seis, manín!', '¡Te la tranqué, paga la ronda de Gobernador!']
     },
     {
       id: 'lavadero_esquina', kind: 'carwash', name: 'Lavadero Callejero de la Esquina', dist: 'ensanche_sur',
@@ -2717,13 +2726,10 @@ var DOMINICAN_LIFE = (function () {
             return '🎶 Acabas de bailar en la arena y te falta el aire. Toma un respiro y vuelve en una hora.';
           }
           if ((S.e || 0) < 8) return 'Estás muy cansado para bailar en la arena.';
-          st.lastDanceMin = nowM;
-          S.e = Math.max(0, (S.e || 0) - 8);
-          if (typeof adv === 'function') adv(20);
-          if (typeof PLAYER_LIFE !== 'undefined' && PLAYER_LIFE.gain) PLAYER_LIFE.gain(14, 20);
-          if (typeof save === 'function') save();
-          return '🎶 Bailas merengue y dembow frente a las olas con todo el coro (+20 ocio · +14 social).';
-        }]
+          return ACTIVITIES.run('dance',{energy:8,minutes:20,enter(){st.lastDanceMin=nowM},
+            settle(win){if(win)PLAYER_LIFE.gain(14,20)}});
+        }],
+        ['🎣 Pescar y vender al puesto',()=>ACTIVITIES.fish(st)]
       ];
     }
     if (sc.kind === 'domino') {
@@ -2733,21 +2739,9 @@ var DOMINICAN_LIFE = (function () {
           if ((st.pot || 0) < 15) return '🁣 Nadie en la mesa tiene efectivo para cubrir otra apuesta hoy.';
           if ((S.m || 0) < 15) return 'Necesitas $15 para la mano.';
           if ((S.e || 0) < 5) return 'Estás demasiado cansado para concentrarte en el dominó.';
-          st.handsToday = (st.handsToday || 0) + 1;
-          S.e = Math.max(0, (S.e || 0) - 5);
-          if (typeof adv === 'function') adv(20);
-          if (Math.random() < 0.48) {
-            st.pot = Math.max(0, (st.pot || 0) - 15);
-            S.m = Math.round(((S.m || 0) + 15) * 100) / 100;
-            if (typeof PLAYER_LIFE !== 'undefined' && PLAYER_LIFE.gain) PLAYER_LIFE.gain(10, 18);
-            if (typeof save === 'function') save();
-            return '🁣 ¡CAPICÚA! Golpeas la mesa y cobras +$15. «¡Coñaso, qué mano!»';
-          }
-          st.pot = (st.pot || 0) + 15;
-          S.m = Math.max(0, Math.round(((S.m || 0) - 15) * 100) / 100);
-          if (typeof save === 'function') save();
-          return '🁣 Te trancaron la mano con el doble seis. Pierdes $15 pero te ríes con el coro.';
-        }]
+          return DOMINO.open(15,{table:st,target:1,x:sc.x,z:sc.z});
+        }],
+        ['🁣 Amistosa a 200',()=>DOMINO.open(0,{x:sc.x,z:sc.z})]
       ];
     }
     // Lavadero callejero con horario real, agua, jabón, clientes finitos según tráfico y propinas
@@ -2761,23 +2755,7 @@ var DOMINICAN_LIFE = (function () {
         if (!st.queue || !st.queue.length) return '🧽 «Manín, vuelve más tarde, que ahora mismo esto está muerto — no hay vehículos esperando lavado.»';
         if ((S.e || 0) < 12) return 'Estás demasiado cansado para lavar un vehículo.';
         const car = st.queue[0];
-        if (!_claimRewardOnce(car.id)) {
-          st.queue.shift();
-          return '🧽 Ese vehículo ya fue lavado y entregado a su dueño.';
-        }
-        st.queue.shift();
-        st.water = Math.max(0, (st.water || 0) - 15);
-        st.soap = Math.max(0, (st.soap || 0) - 12);
-        st.washedToday = (st.washedToday || 0) + 1;
-        const tip = ((S.hon && S.hon.g >= 10) || (S.e || 0) >= 60) ? 2 : 0;
-        const pay = car.pay + tip;
-        // El cliente paga el lavado completo; el dueño retiene comisión de insumos y paga tu parte
-        st.ownerCash = Math.round(((st.ownerCash || 0) + 4) * 100) / 100;
-        S.e = Math.max(0, (S.e || 0) - 12);
-        S.m = Math.round(((S.m || 0) + pay) * 100) / 100;
-        if (typeof adv === 'function') adv(25, 'work');
-        if (typeof save === 'function') save();
-        return `🧽 Lavaste un ${car.vehicle} con agua (${st.water}L) y jabón (${st.soap}%): cobras +$${car.pay}${tip ? ` + $${tip} propina` : ''}. «¡Quedó nítido, manín!»`;
+        return ACTIVITIES.wash(st,car,_claimRewardOnce);
       }]
     ];
   }
@@ -2789,6 +2767,16 @@ var DOMINICAN_LIFE = (function () {
   function syncWorldActors() {
     if (typeof PD === 'undefined' || !Array.isArray(PD)) return;
     ensure();
+    // Los compañeros de mesa comparten los controles de su anfitrión.
+    for (const [x,z,scene] of [[-5.1,-16,null],[10,-31,RD_SCENES.find(s=>s.kind==='domino')]]) {
+      for(const seat of [1,2,3]){
+        if(scene&&seat===1)continue;
+        if(PD.some(p=>p&&!p.gone&&p._dominoSeat===seat&&Math.abs(p.x-x)<2))continue;
+        PD.push({x:x+([0,-.84,0,.84][seat]),z:z-(seat===2?.84:0),_dominoSeat:seat,
+          n:['','Rafa','Mery','Bolo'][seat],k:151+seat,c:['','#10b981','#e87951','#4f77c9'][seat],
+          vis:1,mv:0,fx:seat===3?-1:1,sp:0,o:()=>scene?_rdSceneMenu(scene):ST.find(t=>t._domino)?.o()||[]});
+      }
+    }
     // 0. Mantener los NPCs de escenas icónicas RD
     for (let i = 0; i < RD_SCENES.length; i++) {
       const sc = RD_SCENES[i];
@@ -2800,6 +2788,7 @@ var DOMINICAN_LIFE = (function () {
         mv: 0, fx: i % 2 ? 1 : -1, sp: 0,
         vis: sc.kind === 'broken_concho' && sc.repaired ? 0 : 1,
         n: sc.name,
+        ...(sc.kind==='domino'?{_dominoSeat:1,x:sc.x-.84}:{}),
         _rdSceneId: sc.id,
         _rdSceneKind: sc.kind,
         o: () => _rdSceneMenu(sc)
