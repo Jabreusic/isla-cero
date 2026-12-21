@@ -62,7 +62,7 @@
 <script src="js/05-city.js?v=57"></script>
 <script src="js/06-ui.js?v=118"></script>
 <script src="js/07c-gfx-config.js?v=2"></script>
-<script src="js/07-render.js?v=110"></script>
+<script src="js/07-render.js?v=111"></script>
 <script src="js/07a-ground-texture.js?v=1"></script>
 <script src="js/07b-vehicle-physics.js?v=4"></script>
 <script src="js/07e-cardboard-sprites.js?v=2"></script>
@@ -71,7 +71,7 @@
 <script src="js/09-missions.js?v=47"></script>
 <script src="js/10-huella.js?v=53"></script>
 <script src="js/11-eco.js?v=48"></script>
-<script src="js/12-city-alive.js?v=48"></script>
+<script src="js/12-city-alive.js?v=49"></script>
 <script src="js/13-campaign-full.js?v=47"></script>
 <script src="js/14-life-craft.js?v=52"></script>
 <script src="js/15-nightlife-env.js?v=49"></script>
@@ -86,7 +86,7 @@
 <script src="js/24-npc-coherence.js?v=49"></script>
 <script src="js/25a-street-fight-engine.js?v=3"></script>
 <script src="js/25-combat-weapons.js?v=51"></script>
-<script src="js/26-physical-life.js?v=65"></script>
+<script src="js/26-physical-life.js?v=66"></script>
 <script src="js/27-spatial-director.js?v=65"></script>
 <script src="js/28-world-expansion.js?v=53"></script>
 <script src="js/29-expansion-life.js?v=66"></script>
@@ -171,7 +171,7 @@ if(new URLSearchParams(location.search).get('dev')==='1'){
   const load=()=>loading||(loading=new Promise((resolve,reject)=>{
     const bridge=document.createElement('script');
     bridge.src='js/59-pilot-3d-source.js?v=34';
-    bridge.onload=()=>import('./js/60-pilot-3d.mjs?v=98').then(resolve,reject);
+    bridge.onload=()=>import('./js/60-pilot-3d.mjs?v=99').then(resolve,reject);
     bridge.onerror=()=>reject(new Error('No se pudo cargar el módulo 3D.'));
     document.body.appendChild(bridge);
   }).catch(error=>{loading=null;throw error}));

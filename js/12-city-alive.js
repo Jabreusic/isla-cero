@@ -57,7 +57,7 @@ const URBAN={
     if((S.m||0)<info.wage)return `Necesitas $${info.wage} en efectivo para el primer día de ${info.n}.`;
     S.m=Math.round(((S.m||0)-info.wage)*100)/100;
     lot.crew=lv;lot.crewProgress=0;
-    if(lot.st==='halted'&&lot.funds>=25&&lot.mats>=1)lot.st='building';
+    if(lot.st==='halted'&&lot.funds>=25&&lot.mats>=1){lot.st='building';this.syncVisual(id)}
     this.logHist(lot,`Contratado: ${info.n} ($${info.wage}/día)`);
     this.syncVisual(id);
     return `👷 Contrataste ${info.n} (-$${info.wage} primer día). Avanzará 1 fase cada ${info.daysPerPhase===1?'día':'2 días'} automáticamente mientras haya fondos y materiales.`;
@@ -95,7 +95,7 @@ const URBAN={
       return false}
     lot.st='building';lot.funds-=25;lot.mats-=1;lot.phase=Math.min(8,(lot.phase||1)+1);
     if(lot.phase>=8){
-      lot.st=lot.targetUse&&/Apartamentos/i.test(lot.targetUse)?'apartments':'business';
+      lot.st=lot.targetUse&&/Apartamentos|Residencias/i.test(lot.targetUse)?'apartments':'business';
       lot.use=lot.targetUse||'Local Comercial';lot.profit=40;lot.crew=0;lot.crewProgress=0;
       const dv=this.ensure().distVal;dv[lot.dist]=+(Math.min(1.6,(dv[lot.dist]||1)+.06)).toFixed(2);
       this.logHist(lot,`Inauguración: ${lot.use}`);
@@ -122,6 +122,8 @@ const URBAN={
     this.syncVisual(id);return true},
   syncVisual(id){const b=LOT_BLDS[id],lot=this.ensure().lots[id];if(!b||!lot)return;
     const st=lot.st;
+    b.workPhase=st==='building'||st==='halted'?lot.phase:0;
+    b.lotState=st;
     b.n=`${lot.id} · ${lot.use}`;
     if(st==='vacant'||st==='demolished'){b.h=.45;b.col='#8b7355';b.f2=0;b.sg=st==='vacant'?'SOLAR EN VENTA':'DEMOLIDO'}
     else if(st==='building'||st==='halted'){b.h=1.1+(lot.phase||1)*.48;b.col=st==='halted'?'#64748b':'#94a3b8';b.f2=lot.phase>=5?1:0;b.sg=st==='halted'?'OBRA DETENIDA':`OBRA F.${lot.phase}/8`}
@@ -130,6 +132,48 @@ const URBAN={
     else if(st==='empty_shop'){b.h=3.6;b.col='#cbd5e1';b.f2=0;b.sg='LOCAL VACÍO'}
     else if(st==='apartments'){b.h=7.4;b.col='#38bdf8';b.f2=1;b.sg='APARTAMENTOS'}
     else{b.h=4.4;b.col=lot.dist==='playa'?'#f59e0b':lot.dist==='ciudad'?'#0284c7':'#2a9d8f';b.f2=0;b.sg=lot.use.slice(0,18).toUpperCase()}
+    b.c=b.col;
+    b.i=b.workPhase?BUILD_PHASES[b.workPhase]:lot.use;
+    const finished=st==='apartments'||st==='business';
+    if(finished&&!b.int){
+      const index=CO.indexOf(b._collisionRect);
+      if(index>=0)CO.splice(index,1);
+      const home=st==='apartments',hotel=/hotel|posada/i.test(lot.use);
+      const desk={k:home?'sofa':'counter',n:lot.use,i:'Servicios y administración',x:b.x,z:b.z-.8,
+        w:2,d:.8,h:1,c:'#986747',b,o:()=>this.lotMenuOpts(id)};
+      b.int={id,fl:'tile',wc:'#f1e9da',dw:2,st:[desk],nativeFacade:{trim:'#fbce78',frame:'#344650',central:home,kind:home?'home':hotel?'hotel':'market',label:b.sg}};
+      ST.push(desk);
+      b._entrySideAuthored=!!lot.entrySide;
+      reorientBuildingEntry(b,lot.entrySide||'north');
+      _intBldsLen=-1;
+    }else if(!finished&&b.int?.id===id){
+      for(const item of b.int.st){const i=ST.indexOf(item);if(i>=0)ST.splice(i,1)}
+      for(const wall of b._wallCollisionRects||[]){const i=CO.indexOf(wall);if(i>=0)CO.splice(i,1)}
+      b._wallCollisionRects=[];b._wallEntrySide=null;b.int=null;b.open=0;
+      CO.push(b._collisionRect);
+      _intBldsLen=-1;
+    }
+    if(typeof WSD!=='undefined'&&WSD.entities){
+      const entity=WSD.entities[b.wsdId];
+      if(entity){
+        Object.assign(entity,{name:b.n,h:b.h});
+        if(finished){
+          for(const side of ['north','south','east','west']){
+            reorientBuildingEntry(b,side);
+            entity.legacyAccess=WSD.legacyPedestrianAccess(b,entity.district);
+            if(entity.legacyAccess)break;
+          }
+          if(!entity.legacyAccess)reorientBuildingEntry(b,'north');
+          lot.entrySide=b.int.entrySide;
+          WSD.INT.registerBuildingInterior(b);
+        }else if(entity.legacyAccess){
+          entity.legacyAccess=null;
+          delete WSD.INT.interiors['int_'+id];
+        }
+        entity.roadConnected=!!(entity.sitePlan||entity.legacyAccess);
+        WSD._accessDirty=true;
+      }
+    }
   },
   initWorld(){this.ensure();
     LOT_DEFS.forEach(df=>{
@@ -166,6 +210,38 @@ const URBAN={
     const workedToday=lot.lastPlayerWorkDay===S.d;
     const crew=this.crewInfo(lot.crew||0);
     ops.push([`📋 Ficha y progreso (${lot.st==='building'||lot.st==='halted'?`Fase ${lot.phase}/8`:lot.use})`,()=>{this.openLotCard(id);return ''}]);
+    if(lot.st==='business'||lot.st==='apartments'){
+      if(/bancaria/i.test(lot.use))ops.push(['🏦 Ventanilla del Banco de Cero',()=>{bankDlg('cero');return ''}]);
+      if(/taller/i.test(lot.use))ops.push(...workshopServiceOptions(null,lot.use));
+      if(/ferretería|estación de servicio/i.test(lot.use)){
+        for(const item of ['bidon','aceite','parche']){
+          ops.push([`Comprar ${ITEMS[item].n} · $${p(ITEMS[item].c)}`,()=>buyItem(item)]);
+        }
+      }
+      if(/gimnasio/i.test(lot.use))ops.push(['🏋️ Entrenar fuerza 1 h · $10',()=>{
+        if(S.e<15||S.m<10)return 'Necesitas $10 y 15% de energía.';
+        S.e-=15;S.m-=10;HUELLA.trainApt('str',1);adv(60,'work');
+        return 'Completaste el entrenamiento de fuerza.';
+      }]);
+      const stay=lot.st==='apartments'||/hotel|posada/i.test(lot.use);
+      const food=/mercado|colmado|restaurante|panadería|café|cafetería|parador/i.test(lot.use);
+      const health=/farmacia|médico|clínica/i.test(lot.use);
+      const service=stay?'Descansar 2 h (+35 energía)':food?'Comprar comida (+30 saciedad)':health?'Consulta (+20 salud)':'Trabajar 2 h (+$30)';
+      const cost=stay&&lot.playerOwned&&!lot.rented?0:stay?20:food?10:health?15:0;
+      ops.push([service+(cost?' · $'+cost:''),()=>{
+        if(stay||food||health){
+          if(S.m<cost)return 'Dinero insuficiente.';
+          S.m-=cost;
+          if(stay){adv(120,'rest');S.e=Math.min(100,S.e+35)}
+          else if(food)S.h=Math.min(100,S.h+30);
+          else S.hp=Math.min(100,S.hp+20);
+        }else{
+          if(S.e<15)return 'Estás demasiado cansado.';
+          S.e-=15;S.m+=30;adv(120,'work');
+        }
+        return lot.use+' · '+service;
+      }]);
+    }
     if(lot.st==='building'){
       const workLabel=workedToday?'✅ Turno diario en esta obra completado (vuelve mañana)':(lot.playerOwned?'👷 Trabajar tu turno diario en tu obra (1/día · avanza fase)':'👷 Trabajar turno de obrero (+$48 · 1/día · avanza fase)');
       ops.push([workLabel,()=>{
@@ -207,23 +283,27 @@ const URBAN={
       // 1. Ingresos pasivos por propiedades del jugador alquiladas
       if(lot.playerOwned&&lot.rented){const r=Math.round(this.estValue(lot)*.06);S.m+=r;msg('Bienes Raíces',`🏠 Alquiler cobrado de ${lot.id}: +$${r}.`)}
       // 2. Evolución autónoma condicionada por economía, luz, cuadrilla y seguridad
-      if(lot.st==='building'){
+      if(!lot.playerOwned&&lot.st==='halted'&&secOk){
+        lot.funds=Math.max(lot.funds,25*(8-lot.phase));
+        lot.mats=Math.max(lot.mats,8-lot.phase);
+        this.logHist(lot,'La constructora repuso presupuesto y materiales.');
+        this.advanceBuild(lot.id);
+      }else if(lot.st==='building'){
         if(lot.playerOwned){
           const crew=this.crewInfo(lot.crew||0);
-          if(crew.wage>0){
-            if((lot.funds||0)>=crew.wage){lot.funds-=crew.wage}
+          if(crew.wage>0&&secOk){
+            if(lot.funds<25||lot.mats<1){this.advanceBuild(lot.id);return}
+            if(lot.funds>=crew.wage+25){lot.funds-=crew.wage}
             else if((S.m||0)>=crew.wage){S.m=Math.round((S.m-crew.wage)*100)/100}
             else{
               lot.crew=0;lot.crewProgress=0;
               if(typeof msg==='function')msg('Maestro de Obra',`⚠️ Se pausó tu cuadrilla en ${lot.id}: faltan $${crew.wage} para el jornal diario.`);
               return;
             }
-            if(secOk){
-              lot.crewProgress=(lot.crewProgress||0)+1;
-              if(lot.crewProgress>=crew.daysPerPhase){
-                lot.crewProgress=0;
-                this.advanceBuild(lot.id);
-              }
+            lot.crewProgress=(lot.crewProgress||0)+1;
+            if(lot.crewProgress>=crew.daysPerPhase){
+              lot.crewProgress=0;
+              this.advanceBuild(lot.id);
             }
           }
         }else if(secOk){

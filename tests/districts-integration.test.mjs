@@ -10,7 +10,7 @@ const ALL_DISTRICTS = [
   'bahia_norte', 'ensanche_sur', 'parque_ind_sur'
 ];
 
-function createFullWorldContext() {
+function createFullWorldContext(saved=null) {
   const html = readFileSync(new URL('index.html', root), 'utf8');
   const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1].split('?')[0]);
   const noop = () => {};
@@ -38,7 +38,7 @@ function createFullWorldContext() {
     Math, Date, JSON, Object, Array, Number, String, Boolean, Set, Map, WeakMap, RegExp, Error,
     parseInt, parseFloat, isNaN, isFinite, URLSearchParams, performance: { now: () => 0 },
     setTimeout: () => 0, clearTimeout: noop, setInterval: () => 0, clearInterval: noop, requestAnimationFrame: () => 0,
-    localStorage: { getItem: () => null, setItem: noop, removeItem: noop },
+    localStorage: { getItem: key => key==='islacero2'?saved:null, setItem: noop, removeItem: noop },
     innerWidth: 1280, innerHeight: 720, devicePixelRatio: 1,
     addEventListener: noop, removeEventListener: noop,
     location: { search: '', href: '' },
@@ -58,6 +58,120 @@ function createFullWorldContext() {
   }
   return { ctx, html, scripts };
 }
+
+test('Cero Eats exige recogida y cliente presente, con un solo cobro',()=>{
+  const {ctx}=createFullWorldContext();
+  ctx.check=assert.ok;
+  vm.runInContext(`(()=>{
+    S.t=600;S.e=100;S.phone.data=0;S.phone.bat=0;
+    phoneOnWifi=()=>false;
+    const run=()=>PHYS.workAsCourier('independiente');
+    check(!run().ok);
+    S.phone.bat=90;check(!run().ok);
+    S.phone.data=10;
+    const initial=S.m,time=S.t;
+    check(run().ok);
+    const job=S.phys.deliveryJob,order=job.order;
+    check(S.phone.missionRoute.id===order.id);
+    pl.x=order.entry[0]+10;pl.z=order.entry[1];
+    check(!run().ok&&!PHYS.workAsCourier('paquetes').ok);
+    [pl.x,pl.z]=order.entry;
+    check(run().ok&&order.picked&&!run().ok);
+    check(S.m===initial&&S.t===time&&job.completed===0&&S.e===95);
+    const p=PHYS.courierGps(order),balance=p.npc.L.m;
+    pl.x=p.x;pl.z=p.z;
+    S.phone.bat=0;check(!run().ok);S.phone.bat=80;
+    const payment=run();
+    check(payment.ok&&!job.order&&!S.phone.missionRoute);
+    run();
+    check(job.completed===1&&job.rep===12&&job.earnings===payment.total);
+    check(S.m===initial+payment.total&&p.npc.L.m===balance-payment.total);
+  })()`,ctx);
+});
+
+test('paquetería respeta la cancelación y deposita una sola vez',()=>{
+  const {ctx}=createFullWorldContext();
+  ctx.check=assert.ok;
+  vm.runInContext(`(()=>{
+    S.t=600;S.e=100;S.phone.data=10;S.phone.bat=90;
+    bankAccounts=()=>({cero:true,coop:false});
+    S.banks.cero=100;
+    const run=()=>PHYS.workAsCourier('paquetes');
+    check(run().ok);
+    const job=S.phys.deliveryJob;
+    PHYS.clearCourier(job);
+    check(!job.order&&!S.phone.missionRoute&&S.banks.cero===100);
+    check(run().ok&&job.order.shop==='cerologistica');
+    [pl.x,pl.z]=job.order.entry;
+    check(run().ok);
+    const p=PHYS.courierGps(job.order);
+    pl.x=p.x;pl.z=p.z;
+    const payment=run();
+    run();
+    check(payment.ok&&S.banks.cero===100+payment.total&&job.completed===1);
+  })()`,ctx);
+});
+
+test('turnos, cuadrillas y obras públicas avanzan sin cobrar jornadas improductivas',()=>{
+  const {ctx}=createFullWorldContext();
+  ctx.check=assert.ok;
+  vm.runInContext(`(()=>{
+    WSD.ensure();
+    const lots=S.city.lots,own=lots.LOT_02;
+    own.playerOwned=1;
+    S.m=500;S.e=100;S.t=420;
+    URBAN.startBuild(own.id,'Ferretería',120);
+    const work=URBAN.lotMenuOpts(own.id)[1][1];
+    work();work();
+    check(own.phase===2&&LOT_BLDS.LOT_02.workPhase===2);
+    own.crew=2;own.mats=0;
+    const budget=own.funds,cash=S.m;
+    S.d++;URBAN.dailyTick();
+    check(own.st==='halted'&&own.funds===budget&&cash===S.m);
+    URBAN.supplyMaterials(own.id);
+    S.d++;URBAN.dailyTick();
+    check(own.phase===3);
+    for(let day=0;day<7;day++){S.d++;URBAN.dailyTick()}
+    check(lots.LOT_09.st==='apartments'&&lots.LOT_14.st==='business');
+  })()`,ctx);
+});
+
+test('las obras abren puertas transitables y mantienen los servicios al cargar',()=>{
+  const {ctx}=createFullWorldContext();
+  ctx.check=assert.ok;
+  const saved=vm.runInContext(`(()=>{
+    WSD.ensure();
+    for(const b of Object.values(LOT_BLDS)){
+      const lot=S.city.lots[b._lot];
+      if(lot.st==='house_poor')continue;
+      URBAN.startBuild(lot.id,lot.id==='LOT_09'?'Apartamentos Populares':'Colmado',200);
+      lot.mats=7;
+      for(let phase=1;phase<8;phase++){
+        check(b.workPhase===phase&&WSD.entities[b.wsdId].h===b.h);
+        URBAN.advanceBuild(lot.id);
+      }
+      check(!b.workPhase&&b.int.id===lot.id&&!CO.includes(b._collisionRect));
+    }
+    return serializeGameState(S);
+  })()`,ctx);
+  for(const world of [ctx,createFullWorldContext(saved).ctx]){
+    const issues=vm.runInContext(`(()=>{
+      const t=WSD.rebuildTopology(true),issues=[];
+      for(const b of Object.values(LOT_BLDS)){
+        if(S.city.lots[b._lot].st==='house_poor')continue;
+        const entry=t.entrances['entr_'+b.wsdId];
+        if(!entry?.accessible||!b.int?.st[0]?.o){issues.push(b._lot);continue}
+        const [x,z]=navPoints(b).entry,q={x,z};col(q,.5,true);
+        if(Math.hypot(x-q.x,z-q.z)>.01)issues.push(b._lot+' bloqueado');
+      }
+      S.m=100;S.h=40;
+      LOT_BLDS.LOT_02.int.st[0].o()[1][1]();
+      if(S.m!==90||S.h!==70)issues.push('servicio');
+      return issues;
+    })()`,world);
+    assert.deepEqual([...issues],[]);
+  }
+});
 
 test('el sistema procedural fue retirado limpiamente de index.html', () => {
   const html = readFileSync(new URL('index.html', root), 'utf8');

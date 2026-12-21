@@ -818,34 +818,78 @@ const PHYS={
     return {ok:true,items:o.items,msg:`📦 Recibiste tu pedido de ${o.bizName} (${o.items.map(i=>ITEMS[i].n).join(', ')}).`};
   },
 
-  courierVehicleProfile(){
-    const carUsable=!!(S.car&&!(S.impound&&S.impound.car)&&!(S.vs&&S.vs.car&&(S.vs.car.eng<=5||S.vs.car.tir<=5))&&!(typeof S.fuel2==='number'&&S.fuel2<=0));
-    if(carUsable)return {mode:'carro',label:'🚘 Carro',energyCost:8,mins:25,bonus:8};
-    const motoUsable=!!(S.moto&&!(S.impound&&S.impound.moto)&&!(S.vs&&S.vs.moto&&(S.vs.moto.eng<=5||S.vs.moto.tir<=5))&&!(typeof S.fuel==='number'&&S.fuel<=0));
-    if(motoUsable)return {mode:'moto',label:'🛵 Moto de plataforma',energyCost:10,mins:30,bonus:6};
-    if(S.bici)return {mode:'bici',label:'🛴 Patineta eléctrica',energyCost:3,mins:38,bonus:3};
-    const disabledNote=(S.car||S.moto)?' (vehículo averiado o sin gasolina)':'';
-    return {mode:'pie',label:`🚶 A pie${disabledNote}`,energyCost:18,mins:50,bonus:0};
+  clearCourier(job){
+    if(S.phone?.missionRoute?.id===job.activeOrderId)NAV_HUD.clearMissionRoute({silent:true});
+    job.activeOrderId='';
+    delete job.order;
   },
 
-  // Trabajos de repartidor (restaurante, independiente, paquetes)
+  courierGps(order,tracking=false){
+    const npc=order.picked&&BIZ_ECO.allRealNpcs().find(n=>n.n===order.client&&n.vis&&!n.gone&&Number.isFinite(n.L?.m));
+    if(order.picked&&!npc)return null;
+    const [x,z]=npc?pp(npc):order.entry;
+    const label=npc?npc.n:order.store;
+    const previous=S.phone.missionRoute;
+    if(tracking&&previous?.id===order.id&&Math.hypot(previous.x-x,previous.z-z)<1)return;
+    NAV_HUD.setGpsTarget({id:order.id,x,z,label,radius:2},{source:'activity',silent:true});
+    return {x,z,label,npc};
+  },
+
   workAsCourier(role){
-    const ph=this.ensure();
-    const valid=['restaurante','independiente','paquetes'];
-    const r=valid.includes(role)?role:'independiente';
-    const veh=this.courierVehicleProfile();
-    if(S.e<veh.energyCost)return {ok:false,msg:`Estás demasiado cansado para repartir (${veh.label} requiere ${veh.energyCost}% energía).`};
-    const pay=(r==='paquetes'?34:r==='restaurante'?28:30)+veh.bonus;
-    const tip=Math.round(3+Math.random()*9);
-    const total=pay+tip;
-    S.e=Math.max(0,S.e-veh.energyCost);
-    if(veh.mode==='carro'){
-      if(typeof S.fuel2==='number')S.fuel2=Math.max(0,S.fuel2-6);
-      if(S.vs&&S.vs.car){S.vs.car.eng=Math.max(0,S.vs.car.eng-1);S.vs.car.tir=Math.max(0,S.vs.car.tir-1);S.vs.car.oil=Math.max(0,S.vs.car.oil-1);}
-    }else if(veh.mode==='moto'){
-      if(typeof S.fuel==='number')S.fuel=Math.max(0,S.fuel-6);
-      if(S.vs&&S.vs.moto){S.vs.moto.eng=Math.max(0,S.vs.moto.eng-1);S.vs.moto.tir=Math.max(0,S.vs.moto.tir-1);S.vs.moto.oil=Math.max(0,S.vs.moto.oil-1);}
+    const ph=this.ensure(),job=ph.deliveryJob,order=job.order;
+    const fail=msg=>({ok:false,msg});
+    if(!(S.phone?.bat>0))return fail('Carga el teléfono.');
+    if(!phoneOnWifi()&&!(S.phone.data>=.1))return fail('Necesitas datos o Wi-Fi.');
+    const r=['restaurante','paquetes'].includes(role)?role:'independiente';
+    if(!order){
+      const shops=r==='paquetes'?[{id:'cerologistica'}]:this.getDeliveryBusinesses().filter(b=>b.open);
+      const stores=shops.map(shop=>B.find(b=>b.int?.id===shop.id&&!bldClosed(b))).filter(Boolean);
+      stores.sort((a,b)=>Math.hypot(a.x-pl.x,a.z-pl.z)-Math.hypot(b.x-pl.x,b.z-pl.z));
+      const store=stores[0];
+      if(!store)return fail('No hay locales abiertos.');
+      const entry=navPoints(store).entry;
+      const pay=r==='paquetes'?34:r==='restaurante'?28:30,tip=Math.round(3+Math.random()*9);
+      const people=BIZ_ECO.allRealNpcs();
+      const names=new Set(),duplicates=new Set();
+      for(const n of people){
+        if(names.has(n.n))duplicates.add(n.n);
+        names.add(n.n);
+      }
+      const clients=people.filter(n=>{
+        if(duplicates.has(n.n))return false;
+        if(!n.vis||n.gone||!(n.L?.m>=pay+tip))return false;
+        const [x,z]=pp(n);
+        return Math.hypot(x-entry[0],z-entry[1])>=12;
+      });
+      if(!clients.length)return fail('Sin clientes disponibles.');
+      const client=clients[Math.floor(Math.random()*clients.length)].n;
+      job.sequence=(job.sequence||0)+1;
+      job.activeOrderId='courier-'+job.sequence;
+      job.order={id:job.activeOrderId,role:r,client,entry,store:store.n,shop:store.int.id,pay,tip,picked:false};
+      useData(.1);
+      this.courierGps(job.order);
+      return {ok:true,msg:'Recoge en '+store.n+' desde Cero Eats.'};
     }
+    if(order.role!==r)return fail('Ya tienes un pedido activo.');
+    const point=this.courierGps(order);
+    if(!point)return fail('Cliente ausente. Espera o cancela.');
+    if(upFloor||!(Math.hypot(pl.x-point.x,pl.z-point.z)<=2))return fail('Acércate a '+point.label+'. GPS actualizado.');
+    if(!order.picked){
+      const store=B.find(b=>b.int?.id===order.shop);
+      if(!store||bldClosed(store)||(r!=='paquetes'&&!this.getDeliveryBusinesses().some(b=>b.id===order.shop&&b.open)))return fail('Local cerrado. Espera o cancela.');
+      if(S.e<5)return fail('Necesitas 5% de energía.');
+      useData(.1);
+      S.e-=5;
+      order.picked=true;
+      this.courierGps(order);
+      return {ok:true,msg:'Entrega el pedido a '+order.client+'.'};
+    }
+    if(Math.hypot(pl.x-order.entry[0],pl.z-order.entry[1])<6)return fail('Aléjate del punto de recogida para entregar.');
+    const {tip,pay}=order,total=pay+tip;
+    if(!(point.npc.L?.m>=total))return fail('Cliente sin fondos. Puedes cancelar.');
+    useData(.1);
+    point.npc.L.m-=total;
+    this.clearCourier(job);
     ph.deliveryJob.role=r;
     ph.deliveryJob.completed++;
     ph.deliveryJob.earnings+=total;
@@ -861,8 +905,7 @@ const PHYS={
       S.m+=total;
       if(r==='paquetes')paidNote='en efectivo (sin cuenta bancaria abierta)';
     }
-    if(typeof adv==='function')adv(veh.mins,'work');
-    return {ok:true,role:r,vehicle:veh.mode,total,msg:`${veh.label} Entrega completada como repartidor (${r}): +$${total} (incluye $${tip} propina · ${paidNote}).`};
+    return {ok:true,role:r,total,msg:`Entrega a ${order.client}: +$${total} (incluye $${tip} propina · ${paidNote}).`};
   },
 
   // =========================================================================
@@ -1204,18 +1247,20 @@ const PHYS={
         return this.openDeliveryBizMenu(b.id);
       }]);
     });
-    const veh=this.courierVehicleProfile();
-    const accts=typeof bankAccounts==='function'?bankAccounts():{cero:false,coop:false};
-    const pkgBank=accts.cero?'Banco de Cero':accts.coop?'Cooperativa Sur':'efectivo';
-    ops.push([`${veh.label} Reparto local (${veh.mins}m · -${veh.energyCost}% energía · +$${30+veh.bonus}+propina)`,()=>{toast(this.workAsCourier('independiente').msg);this.openDeliveryApp();return ''}]);
-    ops.push([`📦 Reparto de paquetes (${veh.mins}m · pago a ${pkgBank})`,()=>{toast(this.workAsCourier('paquetes').msg);this.openDeliveryApp();return ''}]);
-    const html=`<div class="app-hero eats-hero"><small>COMIDA Y REPARTIDORES · ${esc(veh.label)}</small><strong>¿Qué se come hoy?</strong><span>Arma tu carrito en cualquier local y recibe todo junto con un solo envío.</span></div>`
+    const job=ph.deliveryJob,order=job.order,offset=ops.length;
+    const run=role=>{toast(this.workAsCourier(role).msg);this.openDeliveryApp();return ''};
+    const actions=order
+      ?[[order.picked?'Entregar a '+order.client:'Recoger en '+order.store,()=>run(order.role)],
+        ['Cancelar pedido',()=>{this.clearCourier(job);this.openDeliveryApp();return 'Pedido cancelado.'}]]
+      :[['🛵 Reparto local ($30 + propina)',()=>run('independiente')],['📦 Paquetería ($34 + propina)',()=>run('paquetes')]];
+    ops.push(...actions);
+    const html=`<div class="app-hero eats-hero"><small>COMIDA Y REPARTIDORES</small><strong>¿Qué se come hoy?</strong><span>Arma tu carrito en cualquier local y recibe todo junto con un solo envío.</span></div>`
       +`<div class="app-stat-row"><span>💵 Efectivo <b>$${S.m}</b></span><span>⚡ Energía <b>${Math.round(S.e||0)}%</b></span><span>🛵 Entregas <b>${ph.deliveryJob.completed||0}</b></span></div>`
       +`<div class="id-section-title">Tus pedidos</div>`
       +(activeOrders.length?activeOrders.map(o=>{const idx=ready.indexOf(o);const destLb=o.destProp==='ubicacion_actual'?'Tu ubicación':(o.destLabel||o.destProp||'Vivienda');return `<div class="app-order"><span>🥡</span><div><strong>${esc(o.bizName)} (${o.items.length} art.)</strong><small>#${esc(o.id)} · ${esc(o.status)} · ${o.courierName?`Repartidor: ${esc(o.courierName)} · `:''}${esc(destLb)} · ${Math.ceil(o.remainingMins)} min</small></div>${idx>=0?`<button type="button" onclick="phoneRunAction(${idx})">Recoger</button>`:''}</div>`}).join(''):'<div class="app-empty">Sin pedidos activos. Elige un local para empezar.</div>')
       +`<div class="id-section-title">Locales <span>${bizList.filter(b=>b.open).length} abiertos</span></div>`
       +bizList.map((b,i)=>`<button class="app-restaurant" type="button" onclick="phoneRunAction(${ready.length+i})"><span>🍽️</span><div><strong>${esc(b.name)}</strong><small>${esc(b.foodType)} · Envío $${b.fee}</small></div><b class="${b.open?'open':''}">${b.open?'Abierto':'Cerrado'}</b></button>`).join('')
-      +`<div class="id-section-title">Trabajar como repartidor · ${esc(veh.label)} (Rep. ${ph.deliveryJob.rep||10})</div><div class="app-work-actions"><button type="button" onclick="phoneRunAction(${ready.length+bizList.length})">🛵 Reparto local (+$${30+veh.bonus})</button><button type="button" onclick="phoneRunAction(${ready.length+bizList.length+1})">📦 Paquetería (${esc(pkgBank)})</button></div>`;
+      +`<div class="id-section-title">Repartos · Rep. ${job.rep||10} · ${order?'Pedido para '+esc(order.client)+' · $'+(order.pay+order.tip):'5% energía al recoger'}</div><div class="app-work-actions">${actions.map(([label],i)=>`<button type="button" onclick="phoneRunAction(${offset+i})">${esc(label)}</button>`).join('')}</div>`;
     show({n:'CeroEats',phone:1,phoneInline:1,o:()=>ops},'Comida y entregas en Isla Cero.',html);
   },
 
@@ -2203,6 +2248,14 @@ const PHYS={
   tick(dt){
     // Convertir dt de tiempo real a minutos de juego aproximados (~1 min/s de simulación activa)
     if(dt>0)this.advanceFoodOrders(dt*0.8);
+    const order=S.phys?.deliveryJob?.order;
+    if(order?.picked&&S.phone?.bat>0&&S.phone.missionRoute?.id===order.id){
+      this.courierTimer=(this.courierTimer||0)+dt;
+      if(this.courierTimer>=1){
+        this.courierTimer=0;
+        if(S.phone.data>0||phoneOnWifi())this.courierGps(order,true);
+      }
+    }
     this.tickSmartNotifications();
   },
 

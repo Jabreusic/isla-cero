@@ -987,6 +987,7 @@ function addBuildingExpansionVisuals(parent,x,z,w,d,h,rotationY,base,expansions)
   parent.add(g);
 }
 function buildingHeight(entity,key){
+  if(entity.ref?._lot)return entity.ref.h;
   const height=Math.max(1,Number(entity.h)||3);
   const exps=buildingExpansions(entity);
   const twoFloor=key==='home-2f'||key==='home-2f-patio'||exps.includes('segundo_nivel_casa')||exps.includes('segundo_nivel');
@@ -1877,6 +1878,37 @@ function addOverheadWires(){
     state.sceneryGroups.push(flags);
   }
 }
+function makeLotSite(group,lot,w,d,h,base,rotationY){
+  const site=new THREE.Group(),phase=lot.workPhase;
+  group.add(site);
+  site.position.y=base;
+  site.rotation.y=rotationY;
+  const beam=(x,y,z,width,height,depth,color)=>box(site,x,y,z,width,height,depth,color);
+  beam(0,.09,0,w,.18,d,phase>=2?'#929494':'#997452');
+  if(!phase)return;
+  const safety=lot.lotState==='halted'?'#dc3838':'#ffb719';
+  for(const side of [-1,1]){
+    for(const end of [-1,1]){
+      beam(side*(w/2-.2),.48,end*(d/2-.2),.14,.96,.14,safety);
+      if(phase>=2)beam(side*(w/2-.42),h/2,end*(d/2-.42),.29,h,.29,'#a7a9ad');
+    }
+    beam(0,.65,side*(d/2-.2),w,.13,.1,safety);
+    if(phase>=3){
+      beam(0,h-.14,side*(d/2-.42),w-.55,.28,.29,'#85898c');
+      beam(side*(w/2-.42),h-.14,0,.29,.28,d-.55,'#85898c');
+    }
+    if(phase>=4){
+      const wall=phase===7?'#edce96':'#b9694b';
+      beam(side*(w/2-.42),h/2,0,.22,h-.25,d-.6,wall);
+      beam(side*(w/4+.35),h/2,d/2-.4,w/2-1.25,h-.25,.22,wall);
+      if(phase>=6)beam(side*1.02,h/2,d/2-.22,.1,h,.1,'#38bdf8');
+      if(phase===7)beam(side*w*.3,2,d/2-.23,1.1,1.3,.12,'#264860');
+    }
+  }
+  if(phase>=4)beam(0,h/2,-d/2+.4,w-.6,h-.25,.22,'#bb7550');
+  if(phase>=5)beam(0,h,0,w,.23,d,'#939ca2');
+}
+
 function makeBuilding(entity,preserveEntryAccess=false){
   const buildStarted=performance.now();
   const group=new THREE.Group();
@@ -1889,7 +1921,10 @@ function makeBuilding(entity,preserveEntryAccess=false){
   const facade=(entity.ref||entity).int?.nativeFacade;
   const model=facade?null:source.model(`building:${key}`);
   const entry=openBusinessEntryOpening(model,entity.ref||entity);
-  if(!modelParts(group,model,{x:0,y:base,z:0},
+  const lot=entity.ref;
+  if(lot?._lot&&(lot.workPhase||['vacant','demolished'].includes(lot.lotState))){
+    makeLotSite(group,lot,local.w,local.d,h,base,rotationY);
+  }else if(!modelParts(group,model,{x:0,y:base,z:0},
     {x:local.w,y:h,z:local.d},color,rotationY,entry,key)){
     const shell=new THREE.Group();
     shell.position.y=base;
@@ -1938,7 +1973,7 @@ function makeBuilding(entity,preserveEntryAccess=false){
     ||entity.int&&entity.int.id||'';
   group.userData.facadeCenter={x:entity.x,z:entity.z};
   group.userData.facadeRotationY=rotationY;
-  group.userData.signature=[entity.x,entity.z,w,d,h,base,color,key,rotationY,
+  group.userData.signature=[entity.x,entity.z,w,d,h,base,color,key,rotationY,entity.ref?._lot&&entity.ref.n,
     source.buildingIsOpen(entity.ref||entity),exps.join(',')].join('|');
   group.userData.performance={
     category:'buildings',id:String(entity.id),buildMs:performance.now()-buildStarted,
@@ -2467,7 +2502,7 @@ function syncBuildings(frame=source.frame(),budgetMs=Infinity){
     const rotationY=source.buildingRotation(entity),height=buildingHeight(entity,key);
     const base=buildingGround(entity,rotationY).base;
     const signature=[entity.x,entity.z,Math.max(1,Number(entity.w)||4),Math.max(1,Number(entity.d)||4),
-      height,base,color,key,rotationY,source.buildingIsOpen(entity.ref||entity),buildingExpansions(entity).join(',')].join('|');
+      height,base,color,key,rotationY,entity.ref?._lot&&entity.ref.n,source.buildingIsOpen(entity.ref||entity),buildingExpansions(entity).join(',')].join('|');
     if(current&&current.userData.signature===signature){
       const metrics=current.userData.performance;
       if(metrics){
