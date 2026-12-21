@@ -234,3 +234,38 @@ test('world music fades when leaving a source and stops immediately when muted',
   AUDIO.syncMusic();
   assert.equal(player.el, null);
 });
+
+test('Cero Informa director picks the blackout report during an apagon', () => {
+  const { AUDIO, context } = createAudioWorld();
+  context.S.ev = 'apagon';
+  context.BLK = true;
+  AUDIO.tuneRadio(3);
+  assert.match(decodeURI(AUDIO.musicPlayers.radio.el.src), /Sofia_apagon_en_vivo\.mp3$/);
+});
+
+test('Cero Informa director respects cooldowns and queues urgent bulletins', () => {
+  const { AUDIO, context } = createAudioWorld();
+  context.S.ev = 'redada';
+  AUDIO.tuneRadio(3);
+  assert.match(decodeURI(AUDIO.musicPlayers.radio.el.src), /Operativo_policial_en_Barrio_Sur\.mp3$/);
+  // Mismo evento: el boletín ya sonó y está en cooldown, no se repite.
+  assert.equal(AUDIO.ceroInfoPick(), 19); // Sofia operativo sigue disponible
+  context.S.ev = 'apagon';
+  context.BLK = true;
+  AUDIO.syncMusic();
+  const player = AUDIO.musicPlayers.radio;
+  assert.equal(player.pendingIndex, 13); // Sofia apagon en cola
+  player.el.onended();
+  assert.match(decodeURI(player.el.src), /Sofia_apagon_en_vivo\.mp3$/);
+});
+
+test('Cero Informa director follows reputation and morning hour', () => {
+  const { AUDIO, context } = createAudioWorld();
+  context.S.hon = { g: 20, m: 0, c: 0, p: 0, k: 0 };
+  AUDIO.tuneRadio(3);
+  assert.match(decodeURI(AUDIO.musicPlayers.radio.el.src), /Sofia_buscando_al_vecino\.mp3$/);
+  const morning = createAudioWorld();
+  morning.context.S.t = 7 * 60;
+  morning.AUDIO.tuneRadio(3);
+  assert.match(decodeURI(morning.AUDIO.musicPlayers.radio.el.src), /Apertura_de_la_mañana\.mp3$/);
+});
