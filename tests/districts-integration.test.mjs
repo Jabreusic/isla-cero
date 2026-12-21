@@ -28,7 +28,7 @@ function createFullWorldContext(saved=null) {
   const makeEl = () => ({
     getContext: make2dCtx,
     style: {}, classList: { add: noop, remove: noop, toggle: noop },
-    addEventListener: noop, setAttribute: noop, getAttribute: () => null, removeAttribute: noop, appendChild: noop, remove: noop, focus: noop, blur: noop,
+    addEventListener: noop, setAttribute: noop, getAttribute: () => null, removeAttribute: noop, append: noop, appendChild: noop, remove: noop, focus: noop, blur: noop,
     getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 }),
     querySelectorAll: () => [], querySelector: () => null,
     width: 1280, height: 720, hidden: false, innerHTML: '', textContent: ''
@@ -512,4 +512,47 @@ test('Chino atiende su surtidor y las viviendas compradas conservan decoración 
       preview?.valid,placed.ok,rendered.length,rendered[0]?.x===preview?.x];
   })()`,ctx);
   assert.deepEqual([...result],[true,2,true,true,true,1,true]);
+});
+
+test('Gangas, relevos y tráfico con los módulos reales del juego',()=>{
+  const {ctx}=createFullWorldContext();
+  const run=code=>vm.runInContext(code,ctx);
+  run(`
+    WSD.ensure();
+    const oldGet=document.getElementById;
+    document.getElementById=id=>id==='gangName'?{value:'Los Pinos'}:oldGet(id);
+    GANGAS.open();
+    cur.o()[0][1]();
+    const gang=S.st.gangas;
+    const sample=Object.keys(gang.walls).map(id=>WSD.entities[id]).find(b=>b.w>5);
+    pl.x=sample.x;pl.z=sample.z+sample.d/2+.6;
+    inBld=null;upFloor=null;riding=null;S.e=100;
+    const target=GANGAS.nearby();
+    GANGAS.paint(target);
+  `);
+  assert.equal(run('WORK_SHIFT.active.title'),'Pintando · LOSPI');
+  run('WORK_SHIFT.cancel()');
+  assert.notEqual(run('GANGAS.mark(target.id)?.owner'),2);
+  run('GANGAS.paint(target); WORK_SHIFT.tick(6)');
+  assert.equal(run('GANGAS.mark(target.id).owner'),2);
+  assert.equal(run('JSON.parse(serializeGameState(S)).st.gangas.name'),'Los Pinos');
+  assert.equal(run('GANGAS.control([1,1,2])'),2);
+  assert.equal(run('GANGAS.control([2,1,2])'),-1);
+  run(`
+    let paid=0;
+    WORK_SHIFT.start({title:'Mostrador',durationSec:5,npcRelieved:'Rosa',gameMinutes:30,onComplete:()=>{paid++}});
+    WORK_SHIFT.tick(2);
+  `);
+  assert.equal(run('paid'),0);
+  assert.equal(run("WORK_SHIFT.isRelieved('Rosa')"),true);
+  run('WORK_SHIFT.tick(3); WORK_SHIFT.tick(5)');
+  assert.equal(run('paid'),1);
+  run(`
+    const testCar={t:'car',st:'drive',x:1.65,z:10,ax:'z',dir:1,laneC:0,off:1.65,pos:10,len:4,wd:1.8,mn:0,mx:100,sp:8};
+    const obstacle={...testCar,z:14.4,pos:14.4};
+    trafficEnsureRoute=()=>null;
+  `);
+  assert.equal(run('trafficSafeMacro(testCar,.2,[testCar,obstacle])'),false);
+  assert.equal(run('testCar.z'),10);
+  assert.equal(run("trafficCrossBusy(testCar,0,0,1,[{...testCar,ax:'x',x:6,z:1.6,len:9}])"),true);
 });

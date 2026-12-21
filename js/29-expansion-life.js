@@ -95,6 +95,7 @@ var EXP_LIFE={
   // --- Helpers de acciones de edificios de expansión ---
   shiftWork(label,pay,eCost,mins,skill,hKey,hVal){
     if(S.e<eCost+4)return 'Estás demasiado cansado para completar este turno.';
+    return timedJob(label,mins,()=>{
     S.e=Math.max(0,S.e-eCost);
     S.y=Math.max(0,S.y-Math.round(eCost*0.45));
     const bonus=S.idDoc?10:0;
@@ -104,9 +105,9 @@ var EXP_LIFE={
     if(hKey)H(hKey,hVal||2);
     if(skill&&typeof HUELLA!=='undefined')HUELLA.practice(skill,'exp_'+skill,{diff:2});
     if(skill&&typeof EDU!=='undefined')EDU.recordWorkExp(skill,1);
-    adv(mins,'work');
     news(`Completaste turno en ${label}.`);
     return `✅ Turno en ${label} completado (+$${total}${bonus?' incluye +$10 Cédula':''}).`;
+    });
   },
 
   restSuburban(homeKey,label,eGain,hpGain){

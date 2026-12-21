@@ -702,10 +702,12 @@ const CARIB = (() => {
           return `✊ Te afiliaste a ${u.n} (${u.route}). Pasajes gratis y acceso a turnos de chofer/cobrador.`;
         }
         if (S.e < 16) return 'Estás muy cansado para echar turno.';
+        return timedJob(u.n,45,()=>{
         S.e = Math.max(0, S.e - 14);
         const pay = v.guagua ? 38 : 52;
-        S.m += pay; c.union.shifts++; adv(45, 'work');
+        S.m += pay; c.union.shifts++;
         return `🚌 Completaste un turno en ${u.n} (+$${pay}).`;
+        });
       }]
     ];
   }

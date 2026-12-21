@@ -2525,6 +2525,58 @@ function syncBuildingWindows(entities,house){
     x:window.x,y:window.y,z:window.z,color:'#ffb866',intensity:1.6,distance:7
   }));
 }
+function syncGangPaint(group,entity,base){
+  const mark=!entity||typeof GANGAS==='undefined'?null:GANGAS.mark(entity.id);
+  const previous=group.userData.gangPaint;
+  if(!previous&&!mark)return;
+  const key=JSON.stringify(mark);
+  if(previous?.key===key)return;
+  if(previous){
+    const mesh=previous.mesh;
+    group.remove(mesh);
+    mesh.geometry.dispose();
+    mesh.material.map.dispose();
+    mesh.material.dispose();
+    delete group.userData.gangPaint;
+  }
+  if(!mark)return;
+  const canvas=document.createElement('canvas');
+  canvas.width=512;canvas.height=256;
+  const ctx=canvas.getContext('2d');
+  ctx.translate(256,130);
+  ctx.rotate(-.095);
+  ctx.transform(1,0,-.17,1,0,0);
+  ctx.fillStyle=mark.color;
+  for(let i=0;i<110;i++){
+    const x=Math.sin(i*72)*210,y=Math.cos(i*37)*70;
+    ctx.fillRect(x,y,3+i%6,3+i%5);
+    if(i%11===0)ctx.fillRect(x,28,4,40+i%32);
+  }
+  ctx.font='italic 1000 144px Impact, Arial Black, sans-serif';
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
+  ctx.strokeStyle='#151323';ctx.lineWidth=24;
+  ctx.strokeText(mark.tag,0,0,404);
+  ctx.strokeStyle='#fff9df';ctx.lineWidth=6;
+  ctx.strokeText(mark.tag,0,0,404);
+  ctx.fillText(mark.tag,0,0,404);
+  ctx.fillRect(-195,70,375,9);
+  const texture=new THREE.CanvasTexture(canvas);
+  texture.colorSpace=THREE.SRGBColorSpace;
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(2.12,1.06),
+    new THREE.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
+  const alongX=mark.side==='z',half=(alongX?entity.d:entity.w)/2;
+  const normal=new THREE.Vector3(alongX?0:mark.sign,0,alongX?mark.sign:0);
+  const origin=new THREE.Vector3(alongX?mark.offset:0,base+1.52,alongX?0:mark.offset);
+  // Medir la pared real del modelo, que puede estar retranqueada respecto al solar.
+  group.updateWorldMatrix(true,true);
+  const ray=new THREE.Raycaster(group.localToWorld(origin.clone().addScaledVector(normal,half+1.5)),normal.clone().negate(),0,half+1.5);
+  const hit=ray.intersectObject(group,true).find(h=>h.face&&Math.abs(h.face.normal.y)<.4);
+  mesh.position.copy(origin).addScaledVector(normal,half+.025+(hit?1.5-hit.distance:0));
+  mesh.rotation.y=Math.atan2(normal.x,normal.z);
+  mesh.name='Grafiti territorial';
+  group.add(mesh);
+  group.userData.gangPaint={mesh,key};
+}
 function syncBuildings(frame=source.frame(),budgetMs=Infinity){
   const seen=new Set();
   const house=source.house();
@@ -2551,6 +2603,7 @@ function syncBuildings(frame=source.frame(),budgetMs=Infinity){
     const signature=[entity.x,entity.z,Math.max(1,Number(entity.w)||4),Math.max(1,Number(entity.d)||4),
       height,base,color,key,rotationY,entity.ref?._lot&&entity.ref.n,source.buildingIsOpen(entity.ref||entity),buildingExpansions(entity).join(',')].join('|');
     if(current&&current.userData.signature===signature){
+      syncGangPaint(current,entity,base);
       const metrics=current.userData.performance;
       if(metrics){
         metrics.updates++;
@@ -2569,11 +2622,13 @@ function syncBuildings(frame=source.frame(),budgetMs=Infinity){
         restoreExteriorCutaway(current);
         state.facadeCutawayGroup=null;
       }
+      syncGangPaint(current,null);
       disposeStorefrontGlass(current);
       releaseCompiledMeshes(current);
       state.scene.remove(current);
     }
     const group=makeBuilding(entity);
+    syncGangPaint(group,entity,base);
     if(previousMetrics){
       group.userData.performance.rebuilds=previousMetrics.rebuilds+1;
       group.userData.performance.updates=previousMetrics.updates+1;
@@ -2593,6 +2648,7 @@ function syncBuildings(frame=source.frame(),budgetMs=Infinity){
       restoreExteriorCutaway(group);
       state.facadeCutawayGroup=null;
     }
+    syncGangPaint(group,null);
     disposeStorefrontGlass(group);
     releaseCompiledMeshes(group);
     state.scene.remove(group);

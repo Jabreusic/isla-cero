@@ -737,7 +737,12 @@ function uboxDlg(ub,notice='',recordVisit=true){const id=ub.bId;
   }));
 }
 // ---------- Sistema de Turnos y Trabajos con Barra de Progreso en Vivo ----------
+function timedJob(title,gameMinutes,onComplete,npcRelieved=''){
+  return WORK_SHIFT.start({title,gameMinutes,onComplete,npcRelieved,timed:true,
+    durationSec:Math.max(4,gameMinutes/18)});
+}
 const WORK_SHIFT={
+  isActive(){return !!this.active},
   active:null,
   isRelieved(npcName){
     return !!(this.active&&this.active.npcRelieved&&this.active.npcRelieved===npcName);
@@ -764,7 +769,7 @@ const WORK_SHIFT={
   },
   start(cfg){
     if(this.active)return '⏳ Ya tienes un turno en curso. Termínalo o cancélalo antes de empezar otro.';
-    if(typeof ACTIVITIES!=='undefined')return ACTIVITIES.shift(cfg);
+    if(!cfg.timed&&!cfg.npcRelieved&&typeof ACTIVITIES!=='undefined')return ACTIVITIES.shift(cfg);
     const hud=this._hud();
     // En entornos de prueba sin DOM de juego, resuelve síncronamente para mantener compatibilidad
     if(!hud){
@@ -780,7 +785,7 @@ const WORK_SHIFT={
       gameMinutes:Math.max(0,Number(cfg.gameMinutes)||180),
       advancedMin:0,
       anim:cfg.anim||'use',
-      stayPos:cfg.stayPos||null,
+      stayPos:cfg.stayPos||(typeof pl!=='undefined'?{x:pl.x,z:pl.z}:null),
       maxRadius:Number(cfg.maxRadius)||8,
       npcRelieved:cfg.npcRelieved||'',
       onComplete:cfg.onComplete||null,
@@ -958,17 +963,19 @@ function remoteWork(flId,mounted=false){const fid=flId||(upFloor&&upFloor.id)||'
   if(!homePower(fid))return '⚡ No hay luz en tu vivienda para encender la computadora.';
   if(!homeNet(fid))return '📡 No tienes Internet activo. Contrata Cero-Net (o piratea Wi-Fi) en el Panel de Servicios.';
   if(S.e<22)return 'Estás demasiado cansado para trabajar en pantalla.';
+  if(WORK_SHIFT.isActive())return 'Ya tienes un turno en curso.';
   const pwrUse=consumeHomePower(220,fid,'trabajo remoto PC');
   if(!pwrUse.ok)return pwrUse.reason;
   const base=fid==='apto_ciudad'?75:fid==='casa_barrio'?58:45;
   const bon=(S.idDoc&&!S.wanted&&!S.charges.length?10:0)+(S.util.fibra||fid==='apto_ciudad'?12:0)+(S.edu.courses.prog?28:0);
   const total=base+bon;
+  return timedJob('Trabajo remoto',180,()=>{
   const bankReady=typeof bankAccounts!=='function'||bankAccounts().cero;
   if(typeof PHYS!=='undefined'){
     PHYS.payToBank({bank:'cero',amount:total,employer:'Clientes Remotos Cero-Net',concept:`Trabajo remoto freelance (${fid})`});
   }else if(bankReady){S.banks=S.banks||{cero:0,coop:0};S.banks.cero=(S.banks.cero||0)+total;syncBankTotal()}else S.m+=total;
-  S.e=Math.max(0,S.e-20);S.shifts++;H('m',2);adv(180,'work');checkCh();
-  return `💻 Turno freelance remoto completado (3h): +$${total} ${bankReady?'depositados en Banco de Cero':'pagados en efectivo; abre una cuenta para recibir depósitos'}${bon?' (incluye bonos Cédula/Fibra/Informática)':''}.`}
+  S.e=Math.max(0,S.e-20);S.shifts++;H('m',2);checkCh();
+  return `💻 Turno freelance remoto completado (3h): +$${total} ${bankReady?'depositados en Banco de Cero':'pagados en efectivo; abre una cuenta para recibir depósitos'}${bon?' (incluye bonos Cédula/Fibra/Informática)':''}.`})}
 function gridPanelDlg(src){const eSt=BLK?'⚠️ Apagón general':S.grid.eliteCut&&!S.grid.fairMode?'🔴 Desviada a Costa Dorada (Barrio Sur a oscuras)':'🟢 Estable';
   const wSt=S.grid.watCut&&!S.grid.fairMode?'🔴 Escasez en Barrio Sur (desviada a Hotel/Casino)':'🟢 Presión normal';
   const nSt=S.grid.netCut?'🔴 Restringida por Consorcio':'🟢 Cero-Net activa';
@@ -1151,9 +1158,9 @@ function bailContact(who){if(S.jail<=0&&!S.wanted)return 'No necesitas fianza ah
   if(who==='mikey'){S.debt+=70;clearPolice();addR('Mikey',5);H('c',4);news('Mikey sacó a alguien bajo fianza en Comisaría.');return 'Mikey manda a pagar tu fianza. Quedas libre, pero tu deuda con él sube +$70.'}
   if(who==='barrio'){if(S.hon.g<18)return 'Necesitas al menos +18 de Honor en Barrio Sur para que hagan colecta por ti.';H('g',-5);clearPolice();news('Vecinos de Barrio Sur hicieron colecta para pagar una fianza.');return 'Doña Rosa y Carmen reúnen la fianza del barrio y te sacan sin cobrarte un peso.'}
   return ''}
-function jailWork(){if(S.jail<=0)return 'Ya cumpliste tu condena. Puedes salir.';adv(120,'work');S.jail=Math.max(0,S.jail-2);S.m+=8;S.e=Math.max(0,S.e-14);
+function jailWork(){if(S.jail<=0)return 'Ya cumpliste tu condena. Puedes salir.';return timedJob('Trabajo penitenciario',120,()=>{S.jail=Math.max(0,S.jail-2);S.m+=8;S.e=Math.max(0,S.e-14);
   if(S.jail<=0){clearPolice();return 'Terminaste tu turno penitenciario (+$8) y cumpliste tu condena. ¡Eres libre!'}
-  return `Armas regletas para el Consorcio (+$8). Restan ${S.jail}h de custodia.`}
+  return `Armas regletas para el Consorcio (+$8). Restan ${S.jail}h de custodia.`})}
 function unimpound(k){if(!S.impound[k])return 'Ese vehículo no está en el depósito.';const c=k==='car'?75:45;if(S.m<c)return `Sacar el vehículo del depósito cuesta $${c} (grúa + multa).`;S.m-=c;delete S.impound[k];
   const v=k==='car'?mkV('car','#8ecae6',15,-70.4):mkV('moto','#2b2d42',15,-70.4);if(k==='car')Object.assign(v,{len:3.8,wd:1.7,ax:'x',wait:0,hold:0,k:90});
   return `Pagaste $${c}. Tu ${k==='car'?'carro':'moto'} ya está estacionado frente a la Comisaría.`}

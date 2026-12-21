@@ -5,7 +5,7 @@ import vm from 'node:vm';
 
 const root = new URL('../', import.meta.url);
 const src = readFileSync(new URL('districts-integration.test.mjs', import.meta.url), 'utf8');
-const setup = src.slice(src.indexOf('function createFullWorldContext()'), src.indexOf("test('el sistema procedural"));
+const setup = src.slice(src.indexOf('function createFullWorldContext('), src.indexOf("test('"));
 const createFullWorldContext = new Function('readFileSync', 'vm', 'root', `${setup}; return createFullWorldContext;`)(readFileSync, vm, root);
 
 test('P2-1: LOD móvil clasifica vehículos en full/medium/far y completa viajes lejanos preservando destino y parqueo', () => {

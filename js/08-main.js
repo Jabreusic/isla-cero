@@ -521,6 +521,14 @@ function trafficPlanWsdRoute(v,dest){
       waypoints.push({x:pt.x,z:pt.z});
     }
   }
+  // La ruta comienza en un nodo de la vía que puede quedar detrás del vehículo.
+  const [a,b]=waypoints;
+  if(b){
+    const dx=b.x-a.x,dz=b.z-a.z,length=Math.hypot(dx,dz);
+    const along=((v.x-a.x)*dx+(v.z-a.z)*dz)/length;
+    const lateral=Math.abs((v.x-a.x)*dz-(v.z-a.z)*dx)/length;
+    if(lateral<4&&along>0&&along<length)waypoints.shift();
+  }
   return{
     dest:{x:dest.x,z:dest.z,stopId:dest.stopId||''},
     waypoints,index:0,
@@ -760,7 +768,7 @@ function vehicleFootprint(v,x=v.x,z=v.z,pad=0){
   let entry=cache.get(v);
   const time=typeof tm==='number'?tm:undefined;
   if(!entry||entry.time!==time||entry.model!==model||entry.type!==v.t||
-      entry.ax!==v.ax||entry.dir!==v.dir||entry.len!==v.len||entry.wd!==v.wd||
+      entry.ax!==v.ax||entry.dir!==v.dir||entry.yaw!==v.trafficYaw||entry.len!==v.len||entry.wd!==v.wd||
       entry.x!==x||entry.z!==z){
     const boxes=vehicleCollisionBoxes(v,x,z,0);
     let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;
@@ -768,7 +776,7 @@ function vehicleFootprint(v,x=v.x,z=v.z,pad=0){
       x0=Math.min(x0,b.x0);z0=Math.min(z0,b.z0);
       x1=Math.max(x1,b.x1);z1=Math.max(z1,b.z1);
     }
-    entry={time,model,type:v.t,ax:v.ax,dir:v.dir,len:v.len,wd:v.wd,x,z,
+    entry={time,model,type:v.t,ax:v.ax,dir:v.dir,yaw:v.trafficYaw,len:v.len,wd:v.wd,x,z,
       box:{x0,z0,x1,z1,hx:(x1-x0)/2,hz:(z1-z0)/2}};
     cache.set(v,entry);
   }
@@ -838,13 +846,14 @@ function trafficClearance(v,vehicles){let best=Infinity,leader=null;const A=vehi
 function trafficSignalStopGap(v,intersection){return(intersection-v.pos)*v.dir-v.len/2-4.55}
 function trafficShoulderStep(v,vehicles,people,dt){
   const zx=v.ax==='z',peer=v.shoulderPeer;
+  if(peer===v&&!(v.hold>0))v.shoulderPeer=null;
   if(peer){const ahead=((zx?peer.z-v.z:peer.x-v.x)*v.dir);if(peer.towed||(peer.st==='parked'&&ahead<-(v.len+peer.len)/2-1)||ahead<-(v.len+peer.len)/2-2)v.shoulderPeer=null}
   if(!v.shoulderPeer){
     if(v.hold>0){v.shoulderPeer=v}
     else if(v.wait>1.2){
       const near=trafficClearance(v,vehicles);
       if(near.leader&&near.gap<8){
-        const isBigOpposite=(v.t==='bus'||v.t==='truck')&&near.leader.st==='drive'&&near.leader.dir!==v.dir&&near.gap<7;
+        const isBigOpposite=near.leader.ax===v.ax&&near.leader.st==='drive'&&near.leader.dir!==v.dir&&near.gap<7;
         const isStalledObstacle=near.leader.hold>0||near.leader.st==='parked'||(near.leader.stallTime||0)>3||(near.leader.v||0)<.15&&v.wait>3.2;
         if(isBigOpposite||isStalledObstacle)v.shoulderPeer=near.leader;
       }
@@ -853,10 +862,15 @@ function trafficShoulderStep(v,vehicles,people,dt){
   const laneOff=typeof trafficRoadLaneOffset==='function'&&typeof trafficRoadById==='function'
     ?trafficRoadLaneOffset(v,trafficRoadById(v.roadId)):trafficLaneOffset(v);
   const baseOff=Math.abs(laneOff);
-  const side=Math.sign(laneOff);
-  const passOff=v.shoulderPeer?(baseOff>0?Math.min(3.05-v.wd/2,baseOff+.85):.35):baseOff;
+  const side=Math.sign(laneOff)||(zx?-v.dir:v.dir);
+  const passOff=v.shoulderPeer?(baseOff>0?Math.min(3.05-v.wd/2,baseOff+.85):Math.min(1.35,v.wd/2+.2)):baseOff;
   const bias=v.shoulderPeer||!v.k||baseOff===0?0:Math.min(.16,Math.max(0,baseOff-v.wd/2-.25))*Math.sin(v.pos*.095+v.k*2.4);
-  const target=v.laneC+(v.shoulderPeer&&v.off!==v.laneC?Math.sign(v.off-v.laneC):side)*(passOff+bias);
+  // Si ambos vienen de frente por el mismo lado, cada uno toma su derecha.
+  const other=v.shoulderPeer;
+  const sameSideHeadOn=other&&other.ax===v.ax&&other.dir!==v.dir&&
+    (other.off-v.laneC)*(v.off-v.laneC)>=0;
+  const shoulder=other&&!sameSideHeadOn&&v.off!==v.laneC?Math.sign(v.off-v.laneC):side;
+  const target=v.laneC+shoulder*(passOff+bias);
   if(Math.abs(target-v.off)<.01)return;
   const next=v.off+Math.sign(target-v.off)*Math.min(Math.abs(target-v.off),dt*.9);
   const x=zx?next:v.pos,z=zx?v.pos:next,probe={...v,off:next,x,z};
@@ -963,9 +977,17 @@ function trafficAdvanceMacro(v,stepDt){
     let remain=Math.min(1.25,macroSpeed*stepDt);
     while(remain>0.01&&route.index<route.waypoints.length){
       const wp=route.waypoints[route.index];
-      const dx=wp.x-v.x,dz=wp.z-v.z,dist=Math.hypot(dx,dz);
+      // Los nodos WSD describen el eje de la calle. Seguir el carril derecho.
+      const road=trafficRoadById(v.roadId)||trafficRoadAt(v.x,v.z,v.ax);
+      let tx=wp.x,tz=wp.z;
+      if(road&&road.ax===v.ax&&Math.abs((v.ax==='z'?tx:tz)-road.laneC)<.5){
+        const dir=wp[v.ax]>=v[v.ax]?1:-1;
+        const off=road.laneC+trafficRoadLaneOffset(v,road,dir,v.ax);
+        if(v.ax==='z')tx=off;else tz=off;
+      }
+      const dx=tx-v.x,dz=tz-v.z,dist=Math.hypot(dx,dz);
       if(dist<=remain){
-        v.x=wp.x;v.z=wp.z;remain-=dist;route.index++;
+        v.x=tx;v.z=tz;remain-=dist;route.index++;
       }else{
         const ratio=remain/dist;
         v.x+=dx*ratio;v.z+=dz*ratio;
@@ -1112,6 +1134,40 @@ function trafficMotoCanRunRed(v,ix,iz,vehicles,roadUsers,profile){
   if(roadUsers.some(p=>p&&!p.gone&&Math.hypot(p.x-ix,p.z-iz)<7))return false;
   return true;
 }
+// Comprobar el avance lejano antes de confirmar la posición y el índice de ruta.
+function trafficSafeMacro(v,dt,vehicles){
+  if(v.turn||v.bayMove||v.overtake||v.motoManeuver||v.macroBlocked>0){
+    v.macroBlocked=Math.max(0,(v.macroBlocked||0)-dt);
+    return false;
+  }
+  const probe={...v,wsdRoute:v.wsdRoute&&{...v.wsdRoute}};
+  trafficAdvanceMacro(probe,dt);
+  const near=vehicles.filter(q=>q!==v&&!q.down&&!q.towed&&Math.abs((q===riding?pl.x:q.x)-v.x)<14&&Math.abs((q===riding?pl.z:q.z)-v.z)<14);
+  const steps=near.length?Math.max(1,Math.ceil(Math.hypot(probe.x-v.x,probe.z-v.z)/.4)):0;
+  for(let i=1;i<=steps;i++){
+    const pose={...probe,x:v.x+(probe.x-v.x)*i/steps,z:v.z+(probe.z-v.z)*i/steps};
+    if(!trafficPoseClear(v,pose,near,[],.28)){
+      v.macroBlocked=2;
+      return false;
+    }
+  }
+  Object.assign(v,probe);
+  return true;
+}
+function trafficCrossBusy(v,ix,iz,gap,vehicles){
+  return vehicles.some(q=>{
+    if(q===v||q.towed||q.down||q.st==='parked'||(q.ax===v.ax&&!q.turn))return false;
+    const dx=ix-q.x,dz=iz-q.z;
+    if(Math.abs(dx)>17||Math.abs(dz)>17)return false;
+    const along=q.ax==='z'?dz:dx,side=q.ax==='z'?dx:dz;
+    if(Math.abs(side)>4.55+(q.wd||2)/2)return false;
+    const otherGap=Math.abs(along)-(q.len||3.8)/2-4.55;
+    // Una vez dentro, conservar el paso hasta que salga la cola.
+    if(otherGap<0||q.turn&&Math.abs(along)<6)return true;
+    if(along*q.dir<=0||otherGap>3||gap>3||!(q.v>.3))return false;
+    return otherGap<gap-.1||(Math.abs(otherGap-gap)<=.1&&q.ax==='z');
+  });
+}
 function advanceCityTraffic(dt){
 _trafficRoutesPlannedFrame=0;
 const rdObstacles=typeof DOMINICAN_LIFE!=='undefined'&&typeof DOMINICAN_LIFE.getTrafficObstacles==='function'?DOMINICAN_LIFE.getTrafficObstacles():[];
@@ -1128,12 +1184,13 @@ for(const v of TR){
   if(simTier==='far'){
     if(v.driveElapsed<.2)continue;
     const macroDt=Math.min(v.driveElapsed,.22);
-    v.driveElapsed=Math.max(0,v.driveElapsed-macroDt);
-    trafficAdvanceMacro(v,macroDt);
-    continue;
+    if(trafficSafeMacro(v,macroDt,trafficVehicles)){
+      v.driveElapsed=Math.max(0,v.driveElapsed-macroDt);
+      continue;
+    }
   }
   if(simTier==='medium'&&v.driveElapsed<.1)continue;
-  const stepDt=Math.min(v.driveElapsed,simTier==='medium'?.15:.1);
+  const stepDt=Math.min(v.driveElapsed,simTier==='far'?.2:simTier==='medium'?.15:.1);
   v.driveElapsed=Math.max(0,v.driveElapsed-stepDt);
   const nearRoadUsers=simTier==='full'?roadUsers:[];
   if(v.bayMove){trafficBayStep(v,v.bayMove.pk,v.bayMove.leaving,trafficVehicles,roadUsers,stepDt);continue}
@@ -1180,6 +1237,7 @@ for(const v of TR){
   }
   if(!yieldingEmergency&&!overtaking&&!motoRdActive)trafficShoulderStep(v,trafficVehicles,nearRoadUsers,stepDt);
   let blk=v.hold>0||!!v.overtake?.reversing,atRed=false,signalGap=Infinity;if(blk)v.hold=Math.max(0,v.hold-stepDt);
+  if(yieldingEmergency||overtaking||motoRdActive||v.shoulderPeer)clearance=trafficClearance(v,trafficVehicles);
   const curRoadClosed=!!(curRoad&&trafficRoadIsClosed(curRoad.id));
   if(curRoadClosed){v.wsdRoute=null}
   if(!blk){
@@ -1207,12 +1265,8 @@ for(const v of TR){
       const ph=hasSignal?tlPhase(ix,iz,v.ax):'off';
       let red=ph==='r'||ph==='y'&&gap>v.v*v.v/20;
       if(red&&trafficMotoCanRunRed(v,ix,iz,trafficVehicles,roadUsers,profile))red=false;
-      const occupied=TR.some(q=>q!==v&&q.st!=='parked'&&(q.ax!==v.ax||q.turn)&&
-        Math.abs(q.x-ix)<4.8&&Math.abs(q.z-iz)<4.8);
-      // En cruces sin semáforo, conductores prudentes/novatos ceden si viene alguien con prioridad
-      const unsigYield=!hasSignal&&profile.yieldBias>=1.2&&TR.some(q=>q!==v&&q.st!=='parked'&&q.ax!==v.ax&&
-        Math.hypot(q.x-ix,q.z-iz)<9.5&&(q.v||0)>1.5);
-      if(red||occupied||unsigYield||(!motoRdActive&&clearance.leader&&clearance.leader.v<.25&&clearance.gap<gap+v.len+7.4)){
+      const occupied=trafficCrossBusy(v,ix,iz,gap,TR);
+      if(red||occupied||(!motoRdActive&&clearance.leader&&clearance.leader.v<.25&&clearance.gap<gap+v.len+7.4)){
         signalGap=Math.min(signalGap,gap);atRed=red;
       }
     }

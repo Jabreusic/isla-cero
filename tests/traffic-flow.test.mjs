@@ -193,3 +193,12 @@ test('vehículo recto no frena por camión rotado en el carril contrario y giro 
   const oncoming={ax:'x',dir:1,t:'car',laneC:-76,off:-73.81,pos:-47,x:-47,z:-73.81,mn:-133,mx:86,len:3.8,wd:1.7,v:6,st:'drive'};
   assert.equal(scope.trafficTurnClear(turner,plan,[turner,oncoming],[]),false,'el giro a la izquierda cede ante el tráfico que viene de frente');
 });
+
+test('dos coches de frente en el mismo carril se separan en direcciones opuestas',()=>{
+  const a={...car(0),wait:2},b={...car(5,-1),wait:2};
+  b.x=b.off=a.off;
+  const origin=a.off;
+  scope.trafficShoulderStep(a,[a,b],[],.1);
+  scope.trafficShoulderStep(b,[a,b],[],.1);
+  assert.ok(a.off<origin&&b.off>origin);
+});
