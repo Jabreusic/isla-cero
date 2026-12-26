@@ -214,24 +214,58 @@ var CINEMATICS = (() => {
   // =========================================================================
   // RESOLUCIÓN DE CÁMARA EN VIVO SOBRE EL MUNDO (3D Three.js + 2D Mode-7)
   // =========================================================================
+  const SCENE_PRESENCE_RADIUS = 12;
+
+  function findLiveNpc(name) {
+    if (!name || typeof name !== 'string') return null;
+    const pools = [];
+    if (typeof NP !== 'undefined' && Array.isArray(NP)) pools.push(NP);
+    if (typeof AM !== 'undefined' && Array.isArray(AM)) pools.push(AM);
+    for (const pool of pools) {
+      const npc = pool.find(n => n && n.n === name);
+      if (!npc) continue;
+      let nx = Number.isFinite(npc.px) ? npc.px : npc.x;
+      let nz = Number.isFinite(npc.pz) ? npc.pz : npc.z;
+      if (typeof pp === 'function') {
+        try {
+          const p = pp(npc);
+          if (Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])) { nx = p[0]; nz = p[1]; }
+        } catch (_) {}
+      }
+      if (!Number.isFinite(nx) || !Number.isFinite(nz)) continue;
+      return { npc, x: nx, z: nz };
+    }
+    return null;
+  }
+
+  function isSpeakerInScene(speaker) {
+    if (!speaker || speaker === 'Jugador' || speaker === 'Narrador' || speaker === playerName()) return true;
+    const live = findLiveNpc(speaker);
+    if (!live) return false;
+    const px = typeof pl !== 'undefined' && pl && Number.isFinite(pl.x) ? pl.x : 0;
+    const pz = typeof pl !== 'undefined' && pl && Number.isFinite(pl.z) ? pl.z : 0;
+    const dist = Math.hypot(live.x - px, live.z - pz);
+    if (dist > SCENE_PRESENCE_RADIUS) return false;
+    const curFloorId = typeof upFloor !== 'undefined' && upFloor ? upFloor.id : null;
+    const npcFloorId = live.npc.floorId || null;
+    if (curFloorId !== npcFloorId) return false;
+    return true;
+  }
+
   function resolveWorldPoint(target) {
     const px = typeof pl !== 'undefined' && pl && Number.isFinite(pl.x) ? pl.x : 0;
     const pz = typeof pl !== 'undefined' && pl && Number.isFinite(pl.z) ? pl.z : 0;
-    if (!target || target === 'player') return { x: px, z: pz };
+    if (!target || target === 'player') return { x: px, z: pz, inScene: true };
     if (typeof target === 'object' && Number.isFinite(target.x) && Number.isFinite(target.z)) {
-      return { x: target.x, z: target.z };
+      return { x: target.x, z: target.z, inScene: Math.hypot(target.x - px, target.z - pz) <= SCENE_PRESENCE_RADIUS };
     }
     if (typeof target === 'string') {
-      if (typeof NP !== 'undefined' && Array.isArray(NP)) {
-        const npc = NP.find(n => n && n.n === target);
-        if (npc && Number.isFinite(npc.x) && Number.isFinite(npc.z)) return { x: npc.x, z: npc.z };
-      }
-      if (typeof MD !== 'undefined' && typeof MD.resolveEntityCoords === 'function') {
-        const loc = MD.resolveEntityCoords(target, null);
-        if (loc && Number.isFinite(loc.x) && Number.isFinite(loc.z)) return { x: loc.x, z: loc.z };
+      const live = findLiveNpc(target);
+      if (live) {
+        return { x: live.x, z: live.z, inScene: isSpeakerInScene(target) };
       }
     }
-    return { x: px, z: pz };
+    return { x: px, z: pz, inScene: false };
   }
 
   function getCameraPose(elapsedSec = 0) {
@@ -239,25 +273,31 @@ var CINEMATICS = (() => {
     const beat = _active.beats[_active.index];
     if (!beat) return null;
     const cam = beat.camera || {};
-    const mode = cam.mode || 'two_shot';
+    let mode = cam.mode || 'two_shot';
     const px = typeof pl !== 'undefined' && pl && Number.isFinite(pl.x) ? pl.x : 0;
     const pz = typeof pl !== 'undefined' && pl && Number.isFinite(pl.z) ? pl.z : 0;
-    const focus = resolveWorldPoint(cam.target || (beat.speaker && beat.speaker !== 'Narrador' && beat.speaker !== 'Jugador' ? beat.speaker : 'player'));
+    const targetName = cam.target || (beat.speaker && beat.speaker !== 'Narrador' && beat.speaker !== 'Jugador' ? beat.speaker : 'player');
+    const focus = resolveWorldPoint(targetName);
+    const isPhoneCall = !!(beat.phoneCall || (typeof targetName === 'string' && targetName !== 'player' && !focus.inScene));
 
-    // Si el objetivo está demasiado lejos (> 28m, otro distrito sin cargar), encuadrar al jugador para evitar chunks vacíos
-    const distToFocus = Math.hypot(focus.x - px, focus.z - pz);
-    let lookX = distToFocus > 28 ? px : focus.x;
-    let lookZ = distToFocus > 28 ? pz : focus.z;
-    if (mode === 'two_shot' && distToFocus > 0.2 && distToFocus < 14) {
-      lookX = (px + focus.x) * 0.5;
-      lookZ = (pz + focus.z) * 0.5;
+    // Si el personaje NO está físicamente en la escena, mantener la cámara en el jugador (modo llamada CERO-TEL)
+    let lookX = isPhoneCall ? px : focus.x;
+    let lookZ = isPhoneCall ? pz : focus.z;
+    if (isPhoneCall) {
+      if (mode !== 'establishing') mode = 'closeup';
+    } else if (mode === 'two_shot') {
+      const dist = Math.hypot(focus.x - px, focus.z - pz);
+      if (dist > 0.2 && dist <= SCENE_PRESENCE_RADIUS) {
+        lookX = (px + focus.x) * 0.5;
+        lookZ = (pz + focus.z) * 0.5;
+      }
     }
 
     const t = Math.max(0, elapsedSec);
-    const drift = Math.sin(t * 0.35) * (cam.drift != null ? cam.drift : 0.16);
-    const distance = cam.distance != null
-      ? cam.distance
-      : (mode === 'establishing' ? 11.5 : mode === 'closeup' ? 4.4 : 5.8);
+    const drift = Math.sin(t * 0.35) * (cam.drift != null ? cam.drift : 0.14);
+    const distance = isPhoneCall && mode !== 'establishing'
+      ? 4.2
+      : (cam.distance != null ? cam.distance : (mode === 'establishing' ? 11.5 : mode === 'closeup' ? 4.4 : 5.8));
     const pitch = cam.pitch != null
       ? cam.pitch
       : (mode === 'establishing' ? 0.44 : mode === 'closeup' ? 0.18 : 0.26);
@@ -271,6 +311,7 @@ var CINEMATICS = (() => {
     const vDist = Math.sin(pitch) * distance;
     return {
       mode,
+      phoneCall: isPhoneCall,
       fov,
       lookAt: { x: lookX, y: targetY, z: lookZ },
       position: {
@@ -1211,14 +1252,17 @@ var CINEMATICS = (() => {
     d.panel.hidden = false;
     const spk = beat.speaker || 'Narrador';
     const prof = getPortraitProfile(spk);
-    d.panel.style.setProperty('--cine-accent', prof.accent || '#38bdf8');
+    const isPhoneCall = !!(beat.phoneCall || (spk !== 'Jugador' && spk !== 'Narrador' && spk !== playerName() && !isSpeakerInScene(spk)));
+    d.root.dataset.call = isPhoneCall ? 'phone' : 'live';
+    d.panel.style.setProperty('--cine-accent', isPhoneCall ? '#25d366' : (prof.accent || '#38bdf8'));
     d.speaker.textContent = spk === 'Jugador' ? playerName() : spk;
-    d.role.textContent = beat.role || prof.role || '';
+    const baseRole = beat.role || prof.role || '';
+    d.role.textContent = isPhoneCall ? `📞 Llamada CERO-TEL${baseRole ? ' · ' + baseRole : ''}` : baseRole;
     d.beatCount.textContent = `${_active.index + 1}/${_active.beats.length}`;
 
     if (prof.skin) {
       d.portrait.hidden = false;
-      const moodIcon = MOOD_ICONS[beat.mood] || '';
+      const moodIcon = isPhoneCall ? '📞' : (MOOD_ICONS[beat.mood] || '');
       d.portrait.innerHTML = buildPortraitSVG(spk, beat.mood || 'neutral')
         + (moodIcon ? `<span class="cine-portrait-mood">${moodIcon}</span>` : '');
     } else {
@@ -1630,6 +1674,7 @@ var CINEMATICS = (() => {
     finish,
     isActive,
     getActive,
+    isSpeakerInScene,
     getCameraPose,
     get2DCamera,
     recordMemory,

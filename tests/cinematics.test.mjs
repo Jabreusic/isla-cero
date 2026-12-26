@@ -190,8 +190,10 @@ test('Flujo conectado extremo a extremo: prólogo → misión → GPS automátic
   const beat0 = runInContext('CINEMATICS.getActive().beats[0]', context);
   assert.match(beat0.subtitle, /Lomas del Oeste/i);
   runInContext('CINEMATICS.advance()', context);
-  runInContext('CINEMATICS.advance()', context); // Beat de Vecina Carmen (a > 28m)
+  runInContext('CINEMATICS.advance()', context); // Beat de Vecina Carmen (a > 12m -> modo llamada CERO-TEL)
+  assert.equal(runInContext("CINEMATICS.isSpeakerInScene('Vecina Carmen')", context), false);
   const safePose = runInContext('CINEMATICS.getCameraPose(0.5)', context);
+  assert.equal(safePose.phoneCall, true);
   assert.equal(safePose.lookAt.x, -80);
   assert.equal(safePose.lookAt.z, -90);
 
