@@ -707,7 +707,14 @@ const MD={
     if(ef.doc&&!c.docs.includes(ef.doc))c.docs.unshift(ef.doc);
     if(ef.pending&&!c.pending.includes(ef.pending))c.pending.unshift(ef.pending);
     if(ef.restoreSec&&S.sectors&&S.sectors[ef.restoreSec]){S.sectors[ef.restoreSec].st='normal';S.sectors[ef.restoreSec].cause='';S.sectors[ef.restoreSec].stage='idle'}
-    if(res.advanceCh&&S.ch<res.advanceCh){S.ch=res.advanceCh;msg('Sofía, periodista','Ya escuché tu nombre por todo Barrio Sur. Cuando quieras entender quién gana dinero con las deudas de la isla, pásate por Distrito Central.')}
+    if(res.advanceCh&&S.ch<res.advanceCh){
+      S.ch=res.advanceCh;
+      msg('Sofía, periodista','Ya escuché tu nombre por todo Barrio Sur. Cuando quieras entender quién gana dinero con las deudas de la isla, pásate por Distrito Central.');
+      if(typeof CINEMATICS!=='undefined'&&typeof CINEMATICS.playOnce==='function'){
+        const chScene=S.ch===2?'ch2_intro':S.ch===3?'ch3_intro':S.ch===4?'ch4_intro':null;
+        if(chScene)CINEMATICS.playOnce(chScene);
+      }
+    }
     if(ef.news)news(ef.news);
     delete c.active[id];c.done[id]={res:resId,d:S.d,state:this.STATES.COMPLETED};
     if(typeof WORLD_NEXUS!=='undefined'){
@@ -789,6 +796,7 @@ const MD={
       if(this.canStart('ch1_cuenta_luz'))ops.push(['⚡ [Cap. 1] «La cuenta de la luz» — Investigar los apagones',()=>this.start('ch1_cuenta_luz')]);
       if(c.active.ch1_cuenta_luz){
         if(this.ready('ch1_cuenta_luz')){
+          if(typeof CINEMATICS!=='undefined')ops.push(['🎬 [La cuenta de la luz] Tomar decisión (escena)',()=>{CINEMATICS.playMissionDecision('ch1_cuenta_luz');return ''}]);
           ops.push(['⚖️ [La cuenta de la luz] Exponer el desvío ante los vecinos',()=>this.resolve('ch1_cuenta_luz','expose')]);
           ops.push(['🔧 [La cuenta de la luz] Reparar la caja eléctrica tú mismo',()=>this.resolve('ch1_cuenta_luz','repair')]);
         }
@@ -813,6 +821,7 @@ const MD={
         ops.push(['🔎 [El precio del barrio] Preguntar quién cobra arriba de él',()=>{this.clue('ch1_precio_barrio','mikey');return 'Mikey entrecierra los ojos: «¿Tú crees que yo me quedo con todo? El orden en esta isla se paga hasta en las oficinas de cristal.»'}]);
       }
       if(c.active.ch1_precio_barrio&&this.ready('ch1_precio_barrio')){
+        if(typeof CINEMATICS!=='undefined')ops.push(['🎬 [El precio del barrio] Decidir frente a Mikey (escena)',()=>{CINEMATICS.playMissionDecision('ch1_precio_barrio');return ''}]);
         ops.push(['🕶️ [El precio del barrio] Colaborar con el sistema (+$50)',()=>this.resolve('ch1_precio_barrio','pay_protect')]);
         ops.push(['🤝 [El precio del barrio] Negociar rebaja para Rosa',()=>this.resolve('ch1_precio_barrio','split_deal')]);
         ops.push(['🤷 [El precio del barrio] Mantenerte al margen',()=>this.resolve('ch1_precio_barrio','stay_out')]);
@@ -921,11 +930,15 @@ function journalDlg(tab='activas'){const c=MD.ensure();
   const epTxt=c.epilogue?(epNames[c.epilogue]||c.epilogue):'';
   const typeTag=m=>m.id.startsWith('reg_')?'Regional':m.type==='main'?`Principal · Cap. ${m.chapter}`:'Secundaria';
   const body=`DIARIO NARRATIVO · CAPÍTULO ${S.ch} (Cap. 1: ${ch1Done}/${ch1Main.length} · Principales: ${mainDone}/${mainIds.length} · Total: ${doneIds.length}/${allIds.length})${epTxt?'\n🏁 '+epTxt:''}\n• Activas: ${actIds.length} · Disponibles: ${avail.length} · Contratos emergentes: ${emergent.length} · Completadas: ${doneIds.length}`;
+  const cineState=typeof CINEMATICS!=='undefined'&&typeof CINEMATICS.getState==='function'?CINEMATICS.getState():null;
+  const cineScenes=typeof CINEMATICS!=='undefined'&&typeof CINEMATICS.listScenes==='function'?CINEMATICS.listScenes():[];
+  const cineSeenCount=cineScenes.filter(s=>s.seen).length;
   const tabBar=`<div class="inv-tabs">${[
     ['activas',`📖 Activas (${actIds.length})`],
     ['disponibles',`🗺️ Disponibles (${avail.length})`],
     ['emergentes',`🚨 Emergentes (${emergent.length})`],
-    ['historial',`⚖️ Historial (${doneIds.length})`]
+    ['historial',`⚖️ Historial (${doneIds.length})`],
+    ...(cineState?[['escenas',`🎬 Escenas (${cineSeenCount}/${cineScenes.length})`]]:[])
   ].map(([k,lb])=>`<button type="button" class="inv-tab${tab===k?' on':''}" onclick="journalDlg('${k}')">${lb}</button>`).join('')}</div>`;
   let sectionHtml='';
   if(tab==='activas'){
@@ -937,6 +950,18 @@ function journalDlg(tab='activas'){const c=MD.ensure();
   }else if(tab==='emergentes'){
     sectionHtml=`<div class="card"><h4><span>🚨 Contratos Emergentes (WORLD_NEXUS)</span><span>${emergent.length}</span></h4>`
       +(emergent.length?emergent.map(e=>{const here=MD.isAtEmergentLocation(e);return `<div style="padding:6px 0;border-bottom:1px solid var(--bd)"><b>${e.status==='active'?'🎯 ':''}${esc(e.title)}</b> <span class="pill">+$${e.pay}</span>${e.status==='active'?` <span class="pill">${here?'✅ En la zona':'📍 Requiere acudir'}</span>`:''}<div style="font-size:11.5px;color:var(--mut)">${esc(e.desc)} · Energía: -${e.energy} · ${e.mins} min</div></div>`}).join(''):'<div style="color:var(--mut)">Todos los distritos están estables ahora mismo. Cuando haya apagones, escasez o tensión, aparecerán contratos urgentes aquí.</div>')+`</div>`;
+  }else if(tab==='escenas'&&cineState){
+    const mems=cineState.memories||[];
+    const hist=cineState.history||[];
+    sectionHtml=`<div class="card"><h4><span>🎬 Escenas de Historia</span><span>${cineSeenCount}/${cineScenes.length} vistas</span></h4>`
+      +cineScenes.map(sc=>`<div style="padding:5px 0;border-bottom:1px solid var(--bd)"><b>${sc.seen?'🎬':'🔒'} ${esc(sc.title)}</b> <span class="pill">${esc(sc.badge)}</span> ${sc.seen?`<span class="pill">Día ${sc.seenDay||1}</span>`:'<span class="pill">Pendiente</span>'}</div>`).join('')
+      +`</div>`
+      +`<div class="card"><h4><span>🧠 Memoria de Personajes</span><span>${mems.length}</span></h4>`
+      +(mems.length?mems.slice(0,8).map(x=>`<div style="font-size:11.5px;padding:3px 0">Día ${x.day} · <b>${esc(x.npc)}</b>: ${esc(x.text)}</div>`).join(''):'<div style="color:var(--mut)">Aún no hay recuerdos grabados. Toma decisiones en escenas clave.</div>')
+      +`</div>`
+      +`<div class="card"><h4><span>⚖️ Registro de Decisiones Cinematográficas</span><span>${hist.length}</span></h4>`
+      +(hist.length?hist.slice(0,8).map(x=>`<div style="font-size:11.5px;padding:3px 0">Día ${x.day} · <b>${esc(x.title)}</b> → ${esc(x.choiceLabel)}${x.impacts&&x.impacts.length?` <span style="color:var(--ac)">(${esc(x.impacts.slice(0,3).join(' · '))})</span>`:''}</div>`).join(''):'<div style="color:var(--mut)">Tus elecciones dramáticas aparecerán aquí.</div>')
+      +`</div>`;
   }else{
     sectionHtml=`<div class="card"><h4><span>🔎 Pistas y Documentos</span><span>${c.docs.length} docs</span></h4>`
       +(c.docs.length?c.docs.map(d=>`<span class="pill">📄 ${esc(d)}</span>`).join(''):'')
@@ -956,7 +981,12 @@ function journalDlg(tab='activas'){const c=MD.ensure();
       ?avail.slice(0,6).map(id=>[`📍 Marcar ruta a ${MISSIONS[id].giver} (${MD.districtLabel(MISSIONS[id].district)}): ${MISSIONS[id].title}`,()=>{const target=MD.mapTarget(MISSIONS[id].giver);if(target){if(typeof NAV_HUD!=='undefined'&&typeof NAV_HUD.setPersonalRoute==='function')NAV_HUD.setPersonalRoute(target);else if(S.phone){S.phone.route=target;S.phone.routeSource='personal'}}toast(`📍 Ruta marcada hacia ${MISSIONS[id].giver} para iniciar «${MISSIONS[id].title}».`);if(typeof menu!=='undefined')menu('map');return ''}])
       :tab==='emergentes'
         ?emergent.map(e=>[e.status==='active'?(MD.isAtEmergentLocation(e)?`✅ Completar contrato aquí: ${e.title} (+$${e.pay})`:`📍 Marcar GPS a ${MD.districtLabel(e.district)}: ${e.title}`):`🚨 Aceptar contrato: ${e.title} (+$${e.pay})`,()=>e.status==='active'?MD.completeEmergent(e.id):MD.acceptEmergent(e.id),'pri'])
-        :[];
+        :tab==='escenas'&&cineState
+          ?[
+            [`⏱️ Temporizador en decisiones tensas: ${cineState.timerEnabled?'ACTIVADO':'DESACTIVADO'}`,()=>{CINEMATICS.toggleDecisionTimer();journalDlg('escenas');return ''}],
+            ...cineScenes.filter(sc=>sc.seen||sc.id==='prologue_arrival').map(sc=>[`🎬 Ver escena: ${sc.title}`,()=>{CINEMATICS.play(sc.id,{replay:sc.seen});return ''},'pri'])
+          ]
+          :[];
   const o={n:'📖 Diario de Campaña · CERO-TEL',phone:1,o:()=>[
     ...actionOps,
     ...(typeof CERO_ENCOUNTER_DIRECTOR!=='undefined'?[[(()=>{const st=CERO_ENCOUNTER_DIRECTOR.getSummaryStats();return `🧭 Cruces de Cero (${st.discovered}/${st.total}${st.active?` · ${st.active} act.`:''})`})(),()=>{CERO_ENCOUNTER_DIRECTOR.openCrucesDlg('activos');return ''}]]:[]),

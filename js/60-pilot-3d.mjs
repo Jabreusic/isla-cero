@@ -4744,6 +4744,30 @@ function applyCombatCameraIfActive(frame,delta){
   return true;
 }
 
+function applyCinematicCameraIfActive(frame,delta){
+  const cine=typeof window!=='undefined'?window.CINEMATICS:null;
+  if(!cine||!cine.isActive||!cine.isActive())return false;
+  const active=cine.getActive&&cine.getActive();
+  const elapsed=active?(Date.now()-active.beatStartedAt)/1000:0;
+  const pose=cine.getCameraPose&&cine.getCameraPose(elapsed);
+  if(!pose||!pose.position||!pose.lookAt)return false;
+  const camera=state.camera;
+  const insideRoom=!!frame.upperFloor||insideGroundFloorStructure(frame);
+  const groundY=insideRoom?state.roomGroundY:groundYForPosition(frame,pose.lookAt.x,pose.lookAt.z);
+  const lookAt={x:pose.lookAt.x,y:groundY+pose.lookAt.y,z:pose.lookAt.z};
+  const desired={x:pose.position.x,y:groundY+pose.position.y,z:pose.position.z};
+  const safePos=insideRoom?desired:positionCameraAboveTerrain(desired,lookAt,delta);
+  const blend=1-Math.exp(-4.5*Math.max(0.001,Math.min(0.1,delta||0.016)));
+  camera.position.lerp(new THREE.Vector3(safePos.x,safePos.y,safePos.z),blend);
+  if(Number.isFinite(pose.fov)&&Math.abs(camera.fov-pose.fov)>.05){
+    camera.fov+=(pose.fov-camera.fov)*blend;
+    camera.updateProjectionMatrix();
+  }
+  camera.up.set(0,1,0);
+  camera.lookAt(lookAt.x,lookAt.y,lookAt.z);
+  return true;
+}
+
 function updateCamera(player,delta,frame){
   if(applyCombatCameraIfActive(frame,delta))return;
   const {x,z}=player;
@@ -5691,7 +5715,8 @@ function animate(now){
     for(const light of state.localLights)
       light.intensity=(light.userData.basePower||0)*state.poolBrightness;
   }
-  if(state.orbitCamera||(!state.top&&(frame.riding||walkingOrbit)))updateOrbitCamera(frame,delta,now);
+  if(applyCinematicCameraIfActive(frame,delta)){}
+  else if(state.orbitCamera||(!state.top&&(frame.riding||walkingOrbit)))updateOrbitCamera(frame,delta,now);
   else if(frame.upperFloor)updateInteriorCamera(frame.player,frame.roomId);
   else{state.cameraRoom='';updateCamera(frame.player,delta,frame)}
   syncAim();

@@ -212,7 +212,8 @@ var HUD_MANAGER = (() => {
     const pieMode = pie && !pie.hidden ? (pie.dataset.mode || '') : '';
 
     const inConversation = !!(
-      (body && body.classList.contains('deep-conversation')) ||
+      (body && (body.classList.contains('deep-conversation') || body.classList.contains('cinematic-active'))) ||
+      (typeof CINEMATICS !== 'undefined' && typeof CINEMATICS.isActive === 'function' && CINEMATICS.isActive()) ||
       pieMode === 'talk' ||
       pieMode === 'deep' ||
       (typeof cur !== 'undefined' && cur && cur.liveDock && dlgOpen)

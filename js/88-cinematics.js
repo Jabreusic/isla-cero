@@ -1,0 +1,1351 @@
+// ISLA CERO — 88: Motor de Cinemáticas Híbridas, Historia y Decisiones (CINEMATICS)
+// Combina cámara en vivo sobre el mundo (3D Three.js + 2D Mode-7), retratos expresivos,
+// tarjetas de decisión con consecuencias visibles, memoria NPC ("recordará esto") y
+// temporizador opcional en momentos de alta tensión.
+
+var CINEMATICS = (() => {
+  const MAX_HISTORY = 30;
+  const MAX_MEMORIES = 24;
+
+  // Perfiles visuales para retratos expresivos SVG (coherentes con el canon de Isla Cero)
+  const PORTRAIT_PROFILES = {
+    'Jugador': { skin: '#d8a47f', hair: '#1e293b', shirt: '#0284c7', accent: '#38bdf8', role: 'Protagonista', accessory: 'none' },
+    'Narrador': { skin: null, hair: null, shirt: null, accent: '#94a3b8', role: 'República de Cero · 2041' },
+    'Vecina Carmen': { skin: '#c6865c', hair: '#475569', shirt: '#d97706', accent: '#fbbf24', role: 'Representante de Barrio Sur', accessory: 'earrings' },
+    'Doña Rosa': { skin: '#b97a56', hair: '#cbd5e1', shirt: '#059669', accent: '#34d399', role: 'Dueña del Colmado', accessory: 'bun' },
+    'Chino, mecánico': { skin: '#d49a6a', hair: '#0f172a', shirt: '#334155', accent: '#f97316', role: 'Mecánico · Barrio Sur', accessory: 'cap' },
+    'Mikey': { skin: '#8d5524', hair: '#0f172a', shirt: '#991b1b', accent: '#f87171', role: 'Poder informal · Barrio Sur', accessory: 'shades' },
+    'Sofía, periodista': { skin: '#e0ac89', hair: '#3b1d14', shirt: '#4f46e5', accent: '#818cf8', role: 'Periodista clandestina', accessory: 'glasses' },
+    'Lic. Vargas': { skin: '#deb08e', hair: '#64748b', shirt: '#0f172a', accent: '#38bdf8', role: 'Consorcio Cero · Legal', accessory: 'tie' },
+    'Secretaria Magaly': { skin: '#c88c64', hair: '#1e1b4b', shirt: '#7c3aed', accent: '#c084fc', role: 'Ayuntamiento de Isla Cero', accessory: 'glasses' },
+    'Sargento Ortiz': { skin: '#a86f4c', hair: '#1e293b', shirt: '#1d4ed8', accent: '#60a5fa', role: 'Policía Metropolitana', accessory: 'cap' },
+    'Mateo, sindicalista': { skin: '#9a613c', hair: '#1e293b', shirt: '#b45309', accent: '#fb923c', role: 'Sindicato · El Puerto', accessory: 'cap' },
+    'Camila, hotel': { skin: '#d89b72', hair: '#451a03', shirt: '#0891b2', accent: '#22d3ee', role: 'Costa Dorada · Hotel', accessory: 'earrings' },
+    'Doña Lourdes, casera': { skin: '#b57b56', hair: '#94a3b8', shirt: '#be185d', accent: '#f472b6', role: 'Casa de cuartos', accessory: 'bun' },
+    'El Capitán': { skin: '#8c5633', hair: '#cbd5e1', shirt: '#1e3a8a', accent: '#38bdf8', role: 'Muelle · Zona Industrial', accessory: 'cap' },
+    'Ing. Valdés': { skin: '#c9936d', hair: '#475569', shirt: '#0f766e', accent: '#2dd4bf', role: 'Planta Cero-Agua y Luz', accessory: 'glasses' },
+    'Doña Milagros': { skin: '#a86f4c', hair: '#e2e8f0', shirt: '#15803d', accent: '#4ade80', role: 'Botica comunitaria', accessory: 'bun' },
+    'Doña Elsa, cajera': { skin: '#c78c65', hair: '#334155', shirt: '#0369a1', accent: '#38bdf8', role: 'Cooperativa Popular del Sur', accessory: 'glasses' }
+  };
+
+  const TONE_META = {
+    barrio: { label: '⚖️ Barrio', color: '#34d399' },
+    corp: { label: '💼 Consorcio', color: '#38bdf8' },
+    calle: { label: '🕶️ Calle', color: '#f87171' },
+    mediador: { label: '🤝 Mediador', color: '#fbbf24' },
+    prensa: { label: '📰 Prensa', color: '#818cf8' },
+    tecnico: { label: '🔧 Técnico', color: '#2dd4bf' },
+    libre: { label: '🔥 Libre', color: '#fb923c' },
+    neutral: { label: '🧭 Neutral', color: '#cbd5e1' }
+  };
+
+  const MOOD_ICONS = {
+    neutral: '',
+    warm: '🙂',
+    serious: '😐',
+    tense: '😠',
+    smirk: '😏',
+    worried: '😟',
+    shocked: '😮'
+  };
+
+  let _active = null;
+  let _queue = [];
+  let _dom = null;
+  let _typeTimer = null;
+  let _decisionTimer = null;
+  let _decisionStart = 0;
+  let _decisionDuration = 0;
+  let _keyHandler = null;
+  let _memoryTimers = [];
+
+  function clamp(v, lo, hi) {
+    return Math.max(lo, Math.min(hi, v));
+  }
+
+  function escHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function ensureState() {
+    if (typeof S === 'undefined') {
+      return { seen: {}, memories: [], history: [], timerEnabled: true };
+    }
+    const camp = typeof MD !== 'undefined' && typeof MD.ensure === 'function'
+      ? MD.ensure()
+      : (S.camp = S.camp || { active: {}, done: {}, flags: {}, decisions: [], clues: [], docs: [], pending: [] });
+    if (!camp.cinematics || typeof camp.cinematics !== 'object') {
+      camp.cinematics = { seen: {}, memories: [], history: [], timerEnabled: true };
+    }
+    const cs = camp.cinematics;
+    if (!cs.seen || typeof cs.seen !== 'object') cs.seen = {};
+    if (!Array.isArray(cs.memories)) cs.memories = [];
+    if (!Array.isArray(cs.history)) cs.history = [];
+    if (typeof cs.timerEnabled !== 'boolean') cs.timerEnabled = true;
+    return cs;
+  }
+
+  function hasFlag(flag) {
+    const c = typeof MD !== 'undefined' && typeof MD.ensure === 'function' ? MD.ensure() : (typeof S !== 'undefined' && S.camp);
+    return !!(c && c.flags && c.flags[flag]);
+  }
+
+  function playerName() {
+    return (typeof S !== 'undefined' && S.playerName) ? S.playerName : 'Alex';
+  }
+
+  function getPortraitProfile(speaker) {
+    if (speaker === 'Jugador' || speaker === playerName()) {
+      const lk = typeof S !== 'undefined' && S.look ? S.look : {};
+      return {
+        skin: lk.sk || '#d8a47f',
+        hair: lk.hc || '#1e293b',
+        shirt: '#0284c7',
+        accent: '#38bdf8',
+        role: `${playerName()} · Protagonista`,
+        accessory: lk.ac && lk.ac !== 'none' ? 'glasses' : 'none'
+      };
+    }
+    if (PORTRAIT_PROFILES[speaker]) return PORTRAIT_PROFILES[speaker];
+    // Hash fallback so any NPC in Isla Cero gets a coherent portrait
+    let h = 0;
+    const str = String(speaker || 'NPC');
+    for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
+    const skins = ['#e0ac89', '#d49a6a', '#c6865c', '#a86f4c', '#8d5524'];
+    const shirts = ['#0284c7', '#059669', '#d97706', '#7c3aed', '#be123c', '#334155'];
+    return {
+      skin: skins[h % skins.length],
+      hair: '#1e293b',
+      shirt: shirts[(h >> 3) % shirts.length],
+      accent: '#7dd3fc',
+      role: 'Habitante de Isla Cero',
+      accessory: 'none'
+    };
+  }
+
+  function buildPortraitSVG(speaker, mood = 'neutral') {
+    const p = getPortraitProfile(speaker);
+    if (!p.skin) return '';
+    const mouthPath = mood === 'warm'
+      ? 'M26 42 Q34 48 42 42'
+      : mood === 'tense'
+        ? 'M26 45 Q34 40 42 45'
+        : mood === 'worried'
+          ? 'M27 45 Q34 42 41 45'
+          : mood === 'smirk'
+            ? 'M27 43 Q36 45 43 40'
+            : mood === 'shocked'
+              ? 'M31 43 A3 3.5 0 1 0 37 43 A3 3.5 0 1 0 31 43'
+              : 'M27 43 L41 43';
+    const browL = mood === 'tense' ? 'M22 28 L30 31' : mood === 'worried' ? 'M22 31 L30 28' : 'M22 29 L30 29';
+    const browR = mood === 'tense' ? 'M46 28 L38 31' : mood === 'worried' ? 'M46 31 L38 28' : 'M38 29 L46 29';
+    let accSvg = '';
+    if (p.accessory === 'shades') {
+      accSvg = '<rect x="20" y="30" width="12" height="7" rx="2" fill="#020617"/><rect x="36" y="30" width="12" height="7" rx="2" fill="#020617"/><line x1="32" y1="33" x2="36" y2="33" stroke="#020617" stroke-width="2"/>';
+    } else if (p.accessory === 'glasses') {
+      accSvg = '<rect x="21" y="30" width="11" height="7" rx="2" fill="none" stroke="#e2e8f0" stroke-width="1.6"/><rect x="36" y="30" width="11" height="7" rx="2" fill="none" stroke="#e2e8f0" stroke-width="1.6"/><line x1="32" y1="33" x2="36" y2="33" stroke="#e2e8f0" stroke-width="1.4"/>';
+    } else if (p.accessory === 'cap') {
+      accSvg = `<path d="M18 22 Q34 10 50 22 Z" fill="${p.shirt}"/><rect x="16" y="20" width="38" height="4" rx="2" fill="${p.accent}"/>`;
+    } else if (p.accessory === 'tie') {
+      accSvg = '<polygon points="34,53 31,66 34,68 37,66" fill="#ef4444"/>';
+    } else if (p.accessory === 'bun') {
+      accSvg = `<circle cx="34" cy="11" r="6" fill="${p.hair}"/>`;
+    } else if (p.accessory === 'earrings') {
+      accSvg = '<circle cx="17" cy="39" r="2.2" fill="#facc15"/><circle cx="51" cy="39" r="2.2" fill="#facc15"/>';
+    }
+    return `<svg viewBox="0 0 68 68" aria-hidden="true">
+      <path d="M12 68 Q14 51 34 51 Q54 51 56 68 Z" fill="${p.shirt}"/>
+      <rect x="29" y="45" width="10" height="9" rx="4" fill="${p.skin}"/>
+      <circle cx="34" cy="33" r="16" fill="${p.skin}"/>
+      <path d="M18 31 Q18 14 34 14 Q50 14 50 31 Q46 21 34 21 Q22 21 18 31 Z" fill="${p.hair}"/>
+      <circle cx="27" cy="34" r="2.1" fill="#0f172a"/>
+      <circle cx="41" cy="34" r="2.1" fill="#0f172a"/>
+      <path d="${browL}" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="${browR}" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="${mouthPath}" fill="none" stroke="#451a03" stroke-width="2" stroke-linecap="round"/>
+      ${accSvg}
+    </svg>`;
+  }
+
+  // =========================================================================
+  // RESOLUCIÓN DE CÁMARA EN VIVO SOBRE EL MUNDO (3D Three.js + 2D Mode-7)
+  // =========================================================================
+  function resolveWorldPoint(target) {
+    const px = typeof pl !== 'undefined' && pl && Number.isFinite(pl.x) ? pl.x : 0;
+    const pz = typeof pl !== 'undefined' && pl && Number.isFinite(pl.z) ? pl.z : 0;
+    if (!target || target === 'player') return { x: px, z: pz };
+    if (typeof target === 'object' && Number.isFinite(target.x) && Number.isFinite(target.z)) {
+      return { x: target.x, z: target.z };
+    }
+    if (typeof target === 'string') {
+      if (typeof NP !== 'undefined' && Array.isArray(NP)) {
+        const npc = NP.find(n => n && n.n === target);
+        if (npc && Number.isFinite(npc.x) && Number.isFinite(npc.z)) return { x: npc.x, z: npc.z };
+      }
+      if (typeof MD !== 'undefined' && typeof MD.resolveEntityCoords === 'function') {
+        const loc = MD.resolveEntityCoords(target, null);
+        if (loc && Number.isFinite(loc.x) && Number.isFinite(loc.z)) return { x: loc.x, z: loc.z };
+      }
+    }
+    return { x: px, z: pz };
+  }
+
+  function getCameraPose(elapsedSec = 0) {
+    if (!_active) return null;
+    const beat = _active.beats[_active.index];
+    if (!beat) return null;
+    const cam = beat.camera || {};
+    const mode = cam.mode || 'two_shot';
+    const px = typeof pl !== 'undefined' && pl && Number.isFinite(pl.x) ? pl.x : 0;
+    const pz = typeof pl !== 'undefined' && pl && Number.isFinite(pl.z) ? pl.z : 0;
+    const focus = resolveWorldPoint(cam.target || (beat.speaker && beat.speaker !== 'Narrador' && beat.speaker !== 'Jugador' ? beat.speaker : 'player'));
+
+    let lookX = focus.x;
+    let lookZ = focus.z;
+    if (mode === 'two_shot') {
+      const dist = Math.hypot(focus.x - px, focus.z - pz);
+      if (dist > 0.2 && dist < 14) {
+        lookX = (px + focus.x) * 0.5;
+        lookZ = (pz + focus.z) * 0.5;
+      }
+    }
+
+    const t = Math.max(0, elapsedSec);
+    const drift = Math.sin(t * 0.35) * (cam.drift != null ? cam.drift : 0.16);
+    const distance = cam.distance != null
+      ? cam.distance
+      : (mode === 'establishing' ? 11.5 : mode === 'closeup' ? 4.4 : 5.8);
+    const pitch = cam.pitch != null
+      ? cam.pitch
+      : (mode === 'establishing' ? 0.44 : mode === 'closeup' ? 0.18 : 0.26);
+    const yaw = (cam.yaw != null ? cam.yaw : 0.32) + drift;
+    const fov = cam.fov != null
+      ? cam.fov
+      : (mode === 'establishing' ? 56 : mode === 'closeup' ? 46 : 50);
+    const targetY = cam.targetY != null ? cam.targetY : (mode === 'establishing' ? 1.8 : 1.42);
+
+    const hDist = Math.cos(pitch) * distance;
+    const vDist = Math.sin(pitch) * distance;
+    return {
+      mode,
+      fov,
+      lookAt: { x: lookX, y: targetY, z: lookZ },
+      position: {
+        x: lookX + Math.sin(yaw) * hDist,
+        y: targetY + Math.max(0.85, vDist),
+        z: lookZ + Math.cos(yaw) * hDist
+      }
+    };
+  }
+
+  function get2DCamera(fallbackX, fallbackZ) {
+    if (!_active) return [fallbackX, fallbackZ];
+    const pose = getCameraPose((Date.now() - _active.beatStartedAt) / 1000);
+    if (!pose) return [fallbackX, fallbackZ];
+    const zOff = pose.mode === 'establishing' ? 10.2 : pose.mode === 'closeup' ? 6.6 : 7.8;
+    return [pose.lookAt.x, pose.lookAt.z + zOff];
+  }
+
+  // =========================================================================
+  // MEMORIA NPC ("X recordará esto") + REGISTRO EN NARRATIVE_DIRECTOR
+  // =========================================================================
+  function recordMemory(npcName, text, tone = 'neutral', sceneId = '') {
+    const cs = ensureState();
+    const day = typeof S !== 'undefined' && Number.isFinite(S.d) ? S.d : 1;
+    const entry = { day, npc: npcName, text, tone, sceneId };
+    cs.memories.unshift(entry);
+    if (cs.memories.length > MAX_MEMORIES) cs.memories.length = MAX_MEMORIES;
+    if (typeof NARRATIVE_DIRECTOR !== 'undefined' && typeof NARRATIVE_DIRECTOR.recordEmotionalMemory === 'function') {
+      try {
+        const intensity = tone === 'barrio' || tone === 'mediador' ? 28 : tone === 'calle' || tone === 'corp' ? -18 : 15;
+        NARRATIVE_DIRECTOR.recordEmotionalMemory(npcName, playerName(), 'cinematic_decision', intensity, text);
+      } catch (_) {}
+    }
+    showMemoryBanner(npcName, text);
+    if (typeof save === 'function') save();
+    return entry;
+  }
+
+  function showMemoryBanner(npcName, detail) {
+    if (!_dom || !_dom.memoryStack) return;
+    const el = document.createElement('div');
+    el.className = 'cine-memory-pill';
+    el.innerHTML = `<span>🧠</span><div><div>${escHtml(npcName)} recordará esto.</div>${detail ? `<small>${escHtml(detail)}</small>` : ''}</div>`;
+    _dom.memoryStack.appendChild(el);
+    const tid = setTimeout(() => {
+      el.style.opacity = '0';
+      el.style.transition = 'opacity 0.35s ease';
+      setTimeout(() => el.remove(), 380);
+    }, 4600);
+    _memoryTimers.push(tid);
+  }
+
+  // =========================================================================
+  // CONSTRUCCIÓN DE IMPACTO VISIBLE
+  // =========================================================================
+  function formatEffectsToPills(effects, customBadges) {
+    const pills = [];
+    if (Array.isArray(customBadges)) {
+      customBadges.forEach(b => pills.push(b));
+    }
+    if (!effects || typeof effects !== 'object') return pills;
+    if (effects.money) {
+      const pos = effects.money > 0;
+      pills.push({ text: `${pos ? '+' : '-'}$${Math.abs(effects.money)}`, cls: pos ? 'gold' : 'neg' });
+    }
+    if (effects.hon) {
+      const names = { g: 'Barrio', m: 'Comerciantes', c: 'Calle', k: 'Consorcio', p: 'Policía' };
+      Object.entries(effects.hon).forEach(([k, v]) => {
+        if (!v) return;
+        pills.push({ text: `${v > 0 ? '+' : ''}${v} ${names[k] || k}`, cls: v > 0 ? 'pos' : 'neg' });
+      });
+    }
+    if (effects.rel) {
+      Object.entries(effects.rel).forEach(([npc, v]) => {
+        if (!v) return;
+        pills.push({ text: `${v > 0 ? '+' : ''}${v} ${npc.split(',')[0]}`, cls: v > 0 ? 'pos' : 'neg' });
+      });
+    }
+    if (effects.doc) pills.push({ text: `📄 ${effects.doc}`, cls: 'gold' });
+    if (effects.restoreSec) pills.push({ text: `⚡ Sector ${effects.restoreSec} restaurado`, cls: 'pos' });
+    return pills;
+  }
+
+  function applyDirectEffects(effects) {
+    if (!effects || typeof effects !== 'object') return;
+    if (typeof S !== 'undefined') {
+      if (effects.money) S.m = Math.max(0, (S.m || 0) + effects.money);
+      if (effects.hon && typeof H === 'function') {
+        Object.entries(effects.hon).forEach(([k, v]) => H(k, v));
+      }
+      if (effects.rel && typeof addR === 'function') {
+        Object.entries(effects.rel).forEach(([k, v]) => addR(k, v));
+      }
+      const c = typeof MD !== 'undefined' && typeof MD.ensure === 'function' ? MD.ensure() : S.camp;
+      if (c && effects.flags) {
+        c.flags = c.flags || {};
+        effects.flags.forEach(f => { c.flags[f] = 1; });
+      }
+      if (c && effects.doc && Array.isArray(c.docs) && !c.docs.includes(effects.doc)) {
+        c.docs.unshift(effects.doc);
+      }
+      if (c && effects.pending && Array.isArray(c.pending) && !c.pending.includes(effects.pending)) {
+        c.pending.unshift(effects.pending);
+      }
+      if (effects.news && typeof news === 'function') news(effects.news);
+    }
+  }
+
+  // =========================================================================
+  // CATÁLOGO DE ESCENAS CINEMATOGRÁFICAS DE LA HISTORIA
+  // =========================================================================
+  const SCENES = {
+    prologue_arrival: {
+      id: 'prologue_arrival',
+      chapter: 1,
+      badge: 'Prólogo · Cap. 1',
+      title: 'Llegada a República de Cero',
+      mood: 'barrio',
+      buildBeats() {
+        const name = playerName();
+        return [
+          {
+            type: 'title',
+            eyebrow: 'REPÚBLICA DE CERO · 2041',
+            title: 'CAPÍTULO 1 · NADIE TE CONOCE',
+            subtitle: 'La isla funciona a la perfección... para quienes la controlan. Hoy empiezas desde cero en Barrio Sur.',
+            camera: { target: 'Vecina Carmen', mode: 'establishing', distance: 12, pitch: 0.45 }
+          },
+          {
+            speaker: 'Narrador',
+            text: `Barrio Sur amanece entre olor a café colado, motores cansados y postes que chispean cuando el Consorcio decide recortar la luz. Llegas con lo puesto, una deuda que pesa y toda una isla por descubrir, ${name}.`,
+            camera: { target: 'player', mode: 'establishing', distance: 9.2, pitch: 0.36 }
+          },
+          {
+            speaker: 'Vecina Carmen',
+            mood: 'warm',
+            text: `«¡Ey, cara nueva! Bienvenido a Barrio Sur. Aquí nadie te regala nada, pero tampoco te dejan solo si sabes caminar derecho. El Consorcio manda arriba; abajo nos sostenemos entre vecinos... o cada quien por su cuenta.»`,
+            camera: { target: 'Vecina Carmen', mode: 'two_shot', distance: 5.2, pitch: 0.24 }
+          },
+          {
+            speaker: 'Vecina Carmen',
+            mood: 'serious',
+            text: `«Dime algo antes de que empiece tu primer día: ¿con qué intención pisas República de Cero?»`,
+            camera: { target: 'Vecina Carmen', mode: 'closeup', distance: 4.3, pitch: 0.2 },
+            decision: {
+              prompt: 'Tu postura inicial definirá cómo te mira Barrio Sur desde el día uno.',
+              choices: [
+                {
+                  id: 'barrio_solidario',
+                  tone: 'barrio',
+                  label: '«Vengo a ganarme la vida sin pisar a nadie y a echar una mano aquí.»',
+                  meta: '+6 Barrio · +6 Vecina Carmen · Inicia «Llegada a Cero»',
+                  effects: { hon: { g: 6 }, rel: { 'Vecina Carmen': 6 }, flags: ['intro_solidario'] },
+                  memory: { npc: 'Vecina Carmen', text: 'Prometiste caminar derecho junto a Barrio Sur.' },
+                  reply: {
+                    speaker: 'Vecina Carmen',
+                    mood: 'warm',
+                    text: '«Eso me gusta oír. Pasa por donde Doña Rosa o Doña Lourdes cuando estés listo. Ya te dejé apuntada tu primera pista en el Diario.»'
+                  },
+                  onSelect() {
+                    if (typeof MD !== 'undefined' && MD.canStart('ch1_llegada')) MD.start('ch1_llegada');
+                  }
+                },
+                {
+                  id: 'ambicion_pragmatica',
+                  tone: 'corp',
+                  label: '«Vengo a subir rápido. Si el sistema tiene reglas, aprenderé a usarlas.»',
+                  meta: '+$20 · +4 Comerciantes · +3 Consorcio',
+                  effects: { money: 20, hon: { m: 4, k: 3 }, rel: { 'Vecina Carmen': 2 }, flags: ['intro_pragmatico'] },
+                  memory: { npc: 'Vecina Carmen', text: 'Notó tu ambición práctica desde el primer encuentro.' },
+                  reply: {
+                    speaker: 'Vecina Carmen',
+                    mood: 'serious',
+                    text: '«Pragmático... bueno, aquí los que aprenden rápido llegan lejos. Solo no te olvides de dónde arrancaste cuando cruces hacia Distrito Central.»'
+                  },
+                  onSelect() {
+                    if (typeof MD !== 'undefined' && MD.canStart('ch1_llegada')) MD.start('ch1_llegada');
+                  }
+                },
+                {
+                  id: 'calle_supervivencia',
+                  tone: 'calle',
+                  label: '«No confío en promesas. Sobreviviré a mi manera, sin deber favores.»',
+                  meta: '+6 Calle · +4 Mikey · Inicia «Llegada a Cero»',
+                  effects: { hon: { c: 6 }, rel: { Mikey: 4, 'Vecina Carmen': -2 }, flags: ['intro_callejero'] },
+                  memory: { npc: 'Vecina Carmen', text: 'Vio que prefieres abrirte paso sin depender de nadie.' },
+                  reply: {
+                    speaker: 'Vecina Carmen',
+                    mood: 'worried',
+                    text: '«Duro desde el día uno... ten cuidado con Mikey y con los callejones de noche. Cuando necesites techo o café, sabes dónde estamos.»'
+                  },
+                  onSelect() {
+                    if (typeof MD !== 'undefined' && MD.canStart('ch1_llegada')) MD.start('ch1_llegada');
+                  }
+                }
+              ]
+            }
+          }
+        ];
+      }
+    },
+
+    ch1_cuenta_luz_climax: {
+      id: 'ch1_cuenta_luz_climax',
+      chapter: 1,
+      missionId: 'ch1_cuenta_luz',
+      badge: 'Cap. 1 · Decisión Clave',
+      title: 'La Cuenta de la Luz',
+      mood: 'tense',
+      buildBeats() {
+        const m = typeof MISSIONS !== 'undefined' ? MISSIONS.ch1_cuenta_luz : null;
+        return [
+          {
+            speaker: 'Doña Rosa',
+            mood: 'worried',
+            text: '«Mira las neveras, hijo... tres noches seguidas sin luz mientras en Costa Dorada ni parpadean los letreros. Tú viste los cables y los registros. ¿Qué vamos a hacer con esas pruebas?»',
+            camera: { target: 'Doña Rosa', mode: 'two_shot', distance: 5.0, pitch: 0.22 }
+          },
+          {
+            speaker: 'Narrador',
+            text: 'Tu celular vibra: un mensaje anónimo con el sello del Lic. Vargas ofrece comprar el silencio antes de que el barrio se entere. La decisión es tuya.',
+            camera: { target: 'Doña Rosa', mode: 'closeup', distance: 4.2, pitch: 0.2 },
+            decision: {
+              missionId: 'ch1_cuenta_luz',
+              timerSec: 22,
+              defaultChoiceId: 'ignore',
+              choices: m ? buildMissionChoices(m, {
+                expose: { tone: 'barrio', memory: { npc: 'Doña Rosa', text: 'Expusiste el desvío eléctrico para defender el barrio.' } },
+                repair: { tone: 'tecnico', memory: { npc: 'Doña Rosa', text: 'Reparaste la caja eléctrica con tus propias manos.' } },
+                sell_corp: { tone: 'corp', memory: { npc: 'Lic. Vargas', text: 'Vendiste el informe de Barrio Sur al Consorcio.' } },
+                ignore: { tone: 'neutral', memory: { npc: 'Doña Rosa', text: 'Miraste hacia otro lado durante los apagones.' } }
+              }) : []
+            }
+          }
+        ];
+      }
+    },
+
+    ch1_precio_barrio_climax: {
+      id: 'ch1_precio_barrio_climax',
+      chapter: 1,
+      missionId: 'ch1_precio_barrio',
+      badge: 'Cap. 1 · Tensión en la Esquina',
+      title: 'El Precio del Barrio',
+      mood: 'tense',
+      buildBeats() {
+        const m = typeof MISSIONS !== 'undefined' ? MISSIONS.ch1_precio_barrio : null;
+        return [
+          {
+            speaker: 'Mikey',
+            mood: 'smirk',
+            text: '«Ya sé que estuviste husmeando la libreta de Rosa. Te voy a hablar claro: sin orden en esta esquina, entran bandas peores. Y los de arriba también cobran su parte.»',
+            camera: { target: 'Mikey', mode: 'two_shot', distance: 4.9, pitch: 0.22 }
+          },
+          {
+            speaker: 'Mikey',
+            mood: 'tense',
+            text: '«Así que decide ahora mismo dónde te paras. No me gustan las medias tintas.»',
+            camera: { target: 'Mikey', mode: 'closeup', distance: 4.0, pitch: 0.18 },
+            decision: {
+              missionId: 'ch1_precio_barrio',
+              timerSec: 18,
+              defaultChoiceId: 'stay_out',
+              choices: m ? buildMissionChoices(m, {
+                pay_protect: { tone: 'calle', memory: { npc: 'Mikey', text: 'Te integraste a su círculo de control en Barrio Sur.' } },
+                expose_quota: { tone: 'prensa', memory: { npc: 'Mikey', text: 'Entregaste el registro de cuotas a Sofía.' } },
+                split_deal: { tone: 'mediador', memory: { npc: 'Doña Rosa', text: 'Mediaste con Mikey para bajarle la cuota al colmado.' } },
+                stay_out: { tone: 'neutral', memory: { npc: 'Mikey', text: 'Elegiste mantenerte al margen de las cuotas.' } }
+              }) : []
+            }
+          }
+        ];
+      }
+    },
+
+    ch2_intro: {
+      id: 'ch2_intro',
+      chapter: 2,
+      badge: 'Transición · Cap. 2',
+      title: 'La Deuda',
+      mood: 'corp',
+      buildBeats() {
+        const allyLine = hasFlag('luz_expuesta') || hasFlag('mikey_expuesto')
+          ? 'Tu nombre ya suena entre quienes se atreven a incomodar al Consorcio.'
+          : hasFlag('luz_negociada') || hasFlag('mikey_aliado')
+            ? 'Ya entiendes cómo se mueve el dinero detrás del telón en Isla Cero.'
+            : 'Sobreviviste a Barrio Sur, pero el verdadero tablero está más arriba.';
+        return [
+          {
+            type: 'title',
+            eyebrow: 'CAPÍTULO 2',
+            title: 'LA DEUDA',
+            subtitle: 'Todos le deben algo a alguien: comercios, obreros, inquilinos y hasta el propio Ayuntamiento.',
+            camera: { target: 'Sofía, periodista', mode: 'establishing', distance: 12.5, pitch: 0.44 }
+          },
+          {
+            speaker: 'Sofía, periodista',
+            mood: 'serious',
+            text: `«${allyLine} Descubrí que tu deuda inicial y las facturas de Doña Rosa nacen de la misma red financiera en Distrito Central.»`,
+            camera: { target: 'Sofía, periodista', mode: 'two_shot', distance: 5.2, pitch: 0.24 }
+          },
+          {
+            speaker: 'Lic. Vargas',
+            mood: 'smirk',
+            text: '«La deuda no es un accidente, es arquitectura económica. Quien entiende el crédito en República de Cero decide quién abre un negocio... y quién lo pierde.»',
+            camera: { target: 'Lic. Vargas', mode: 'closeup', distance: 4.5, pitch: 0.2 },
+            decision: {
+              prompt: 'Define tu estrategia para el Capítulo 2:',
+              choices: [
+                {
+                  id: 'ch2_ruta_verdad',
+                  tone: 'prensa',
+                  label: 'Seguir el rastro del dinero junto a Sofía y la Cooperativa',
+                  meta: '+6 Barrio · +6 Sofía · Ventaja investigativa',
+                  effects: { hon: { g: 6 }, rel: { 'Sofía, periodista': 6 }, flags: ['ch2_stance_verdad'] },
+                  memory: { npc: 'Sofía, periodista', text: 'Decidiste seguir el rastro financiero del Consorcio.' },
+                  reply: { speaker: 'Sofía, periodista', mood: 'warm', text: '«Perfecto. Empieza revisando los proveedores de Barrio Sur y las facturas de Doña Milagros.»' }
+                },
+                {
+                  id: 'ch2_ruta_poder',
+                  tone: 'corp',
+                  label: 'Aprender el juego de Vargas y ganar peso en Distrito Central',
+                  meta: '+$35 · +6 Consorcio · +6 Lic. Vargas',
+                  effects: { money: 35, hon: { k: 6 }, rel: { 'Lic. Vargas': 6 }, flags: ['ch2_stance_poder'] },
+                  memory: { npc: 'Lic. Vargas', text: 'Aceptaste jugar bajo las reglas de Distrito Central.' },
+                  reply: { speaker: 'Lic. Vargas', mood: 'smirk', text: '«Inteligente. Cuando quieras negociar contratos reales, sabes dónde encontrarme.»' }
+                },
+                {
+                  id: 'ch2_ruta_libre',
+                  tone: 'libre',
+                  label: 'No casarme con ningún bando y moverme a conveniencia',
+                  meta: '+5 Comerciantes · +5 Calle',
+                  effects: { hon: { m: 5, c: 5 }, flags: ['ch2_stance_libre'] },
+                  memory: { npc: 'Sofía, periodista', text: 'Dejaste claro que no perteneces a ningún bando.' },
+                  reply: { speaker: 'Narrador', text: 'El Capítulo 2 está abierto. Tus decisiones en los 4 distritos definirán tu reputación.' }
+                }
+              ]
+            }
+          }
+        ];
+      }
+    },
+
+    ch3_intro: {
+      id: 'ch3_intro',
+      chapter: 3,
+      badge: 'Transición · Cap. 3',
+      title: 'La Reputación',
+      mood: 'barrio',
+      buildBeats() {
+        const repTone = hasFlag('ch2_fin_coop')
+          ? 'Tras respaldar la Cooperativa Popular del Sur, los vecinos ven en ti una voz capaz de frenar al Consorcio.'
+          : 'Tu acuerdo financiero con Distrito Central abrió puertas en los pisos altos... y despertó sospechas abajo.';
+        return [
+          {
+            type: 'title',
+            eyebrow: 'CAPÍTULO 3',
+            title: 'LA REPUTACIÓN',
+            subtitle: 'Ya nadie pregunta quién eres. Ahora todos quieren saber de qué lado estás.',
+            camera: { target: 'player', mode: 'establishing', distance: 11.5, pitch: 0.42 }
+          },
+          {
+            speaker: 'Narrador',
+            text: `${repTone} El puerto, Costa Dorada, el Ayuntamiento y Barrio Sur esperan tu próximo movimiento.`,
+            camera: { target: 'player', mode: 'closeup', distance: 4.8, pitch: 0.22 }
+          },
+          {
+            speaker: 'Sofía, periodista',
+            mood: 'serious',
+            text: '«Se acerca el choque final por las concesiones de agua y energía. Reúne apoyos y busca las llaves del archivo maestro en Distrito Central.»',
+            camera: { target: 'Sofía, periodista', mode: 'two_shot', distance: 5.0, pitch: 0.24 }
+          }
+        ];
+      }
+    },
+
+    ch4_intro: {
+      id: 'ch4_intro',
+      chapter: 4,
+      badge: 'Capítulo Final · Cap. 4',
+      title: 'República de Cero',
+      mood: 'epilogue',
+      buildBeats() {
+        return [
+          {
+            type: 'title',
+            eyebrow: 'CAPÍTULO 4 · FINAL',
+            title: 'REPÚBLICA DE CERO',
+            subtitle: 'El Expediente Maestro está en tus manos. Una sola decisión cambiará el destino de toda la isla.',
+            camera: { target: 'Sofía, periodista', mode: 'establishing', distance: 12.8, pitch: 0.45 }
+          },
+          {
+            speaker: 'Sofía, periodista',
+            mood: 'worried',
+            text: '«Aquí están las firmas que conectan los apagones, el desvío del agua y las obras fantasma. Si lo publicamos, la isla entera despierta... pero el Consorcio responderá con todo.»',
+            camera: { target: 'Sofía, periodista', mode: 'two_shot', distance: 5.0, pitch: 0.22 }
+          },
+          {
+            speaker: 'Lic. Vargas',
+            mood: 'serious',
+            text: '«No seas ingenuo. Puedes quemar la isla por un titular de un día... o sentarte a la mesa donde se decide el futuro de República de Cero. Habla con Sofía cuando estés listo para decidir.»',
+            camera: { target: 'Lic. Vargas', mode: 'closeup', distance: 4.4, pitch: 0.2 }
+          }
+        ];
+      }
+    },
+
+    ch4_verdad_climax: {
+      id: 'ch4_verdad_climax',
+      chapter: 4,
+      missionId: 'ch4_verdad',
+      badge: 'Final · República de Cero',
+      title: 'La Decisión Final',
+      mood: 'epilogue',
+      buildBeats() {
+        const m = typeof MISSIONS !== 'undefined' ? MISSIONS.ch4_verdad : null;
+        return [
+          {
+            speaker: 'Narrador',
+            text: 'El Expediente Maestro descansa sobre la mesa. Afuera, Barrio Sur aguanta otro corte de voltaje mientras las luces de Costa Dorada brillan sobre el mar.',
+            camera: { target: 'player', mode: 'establishing', distance: 10.5, pitch: 0.36 }
+          },
+          {
+            speaker: 'Sofía, periodista',
+            mood: 'serious',
+            text: '«Todo lo que viviste desde tu primera noche en Barrio Sur te trajo hasta aquí. ¿Qué haces con la verdad de República de Cero?»',
+            camera: { target: 'Sofía, periodista', mode: 'closeup', distance: 4.2, pitch: 0.2 },
+            decision: {
+              missionId: 'ch4_verdad',
+              choices: m ? buildMissionChoices(m, {
+                expose: { tone: 'barrio', memory: { npc: 'Sofía, periodista', text: 'Exposiste al Consorcio Cero frente a toda la isla.' } },
+                negotiate: { tone: 'mediador', memory: { npc: 'Lic. Vargas', text: 'Negociaste un nuevo pacto de poder en República de Cero.' } },
+                sell: { tone: 'corp', memory: { npc: 'Doña Rosa', text: 'Vendiste el expediente y enterraste la verdad por dinero.' } },
+                destroy: { tone: 'libre', memory: { npc: 'Sofía, periodista', text: 'Quemaste el expediente para mantener tu libertad total.' } }
+              }) : []
+            }
+          }
+        ];
+      }
+    }
+  };
+
+  // =========================================================================
+  // GENERADOR UNIVERSAL PARA CUALQUIER MISIÓN LISTA (33 MISIONES)
+  // =========================================================================
+  function inferTone(resId, label, effects) {
+    const s = `${resId} ${label}`.toLowerCase();
+    const hon = (effects && effects.hon) || {};
+    if (/expon|denunc|filtr|prensa|sofía|public/.test(s)) return 'prensa';
+    if (/repar|arregl|técnic|estabil/.test(s)) return 'tecnico';
+    if (/mediar|negoci|pact|acuerd|equilib|compens|cooperat/.test(s)) return 'mediador';
+    if (/destru|quem|libre|margen|ignorar/.test(s)) return 'libre';
+    if ((hon.k || 0) >= 6 || /vender|consorcio|vargas|cubrir|callar|soborno/.test(s)) return 'corp';
+    if ((hon.c || 0) >= 6 || /mikey|tajada|chantaj|calle|presionar/.test(s)) return 'calle';
+    if ((hon.g || 0) >= 6 || /barrio|defender|ayudar|respald|pueblo/.test(s)) return 'barrio';
+    return 'neutral';
+  }
+
+  function buildMissionChoices(mission, overrides = {}) {
+    return Object.entries(mission.resolutions || {}).map(([resId, res]) => {
+      const ov = overrides[resId] || {};
+      const reqs = [];
+      let disabled = false;
+      let disabledReason = '';
+      if (res.cost) {
+        reqs.push(`Costo: $${res.cost}`);
+        if (typeof S !== 'undefined' && (S.m || 0) < res.cost) {
+          disabled = true;
+          disabledReason = `Te faltan $${res.cost - (S.m || 0)}`;
+        }
+      }
+      if (res.reqTool) {
+        reqs.push('Req: Herramienta / Electricidad');
+        if (typeof hasElecTool === 'function' && !hasElecTool()) {
+          disabled = true;
+          disabledReason = 'Requiere herramienta eléctrica o curso';
+        }
+      }
+      const pills = formatEffectsToPills(res.effects).slice(0, 3).map(p => p.text);
+      const meta = disabled
+        ? `🔒 ${disabledReason}`
+        : [...reqs, ...pills].join(' · ') || 'Decisión con consecuencias permanentes';
+      return {
+        id: resId,
+        missionResId: resId,
+        tone: ov.tone || inferTone(resId, res.lb, res.effects),
+        label: res.lb,
+        meta,
+        disabled,
+        effects: res.effects,
+        memory: ov.memory || {
+          npc: mission.giver,
+          text: `Decidiste «${res.lb.replace(/^[^\wÁÉÍÓÚáéíóúÑñ]+/, '').slice(0, 64)}» en ${mission.title}.`
+        },
+        reply: {
+          speaker: mission.giver,
+          mood: ((res.effects && res.effects.hon && res.effects.hon.g) || 0) < 0 ? 'worried' : 'serious',
+          text: res.msg
+        }
+      };
+    });
+  }
+
+  function buildMissionScene(missionId) {
+    if (missionId === 'ch1_cuenta_luz') return SCENES.ch1_cuenta_luz_climax;
+    if (missionId === 'ch1_precio_barrio') return SCENES.ch1_precio_barrio_climax;
+    if (missionId === 'ch4_verdad') return SCENES.ch4_verdad_climax;
+    const m = typeof MISSIONS !== 'undefined' ? MISSIONS[missionId] : null;
+    if (!m) return null;
+    const c = typeof MD !== 'undefined' && typeof MD.ensure === 'function' ? MD.ensure() : null;
+    const active = c && c.active && c.active[missionId];
+    const clueLines = active && Array.isArray(active.clues)
+      ? active.clues.map(k => m.clues && m.clues[k]).filter(Boolean)
+      : Object.values(m.clues || {}).slice(0, 1);
+    return {
+      id: `mission_${missionId}`,
+      chapter: m.chapter || 1,
+      missionId,
+      badge: m.type === 'main' ? `Cap. ${m.chapter} · Decisión` : 'Historia Secundaria',
+      title: m.title,
+      mood: m.district === 'ciudad' ? 'corp' : m.district === 'puerto' ? 'tense' : 'barrio',
+      buildBeats() {
+        return [
+          {
+            speaker: m.giver,
+            mood: 'serious',
+            text: `«${m.summary}»`,
+            camera: { target: m.giver, mode: 'two_shot', distance: 5.2, pitch: 0.24 }
+          },
+          {
+            speaker: 'Narrador',
+            text: clueLines.length
+              ? `Lo que descubriste:\n• ${clueLines.join('\n• ')}\n\nHa llegado el momento de decidir.`
+              : 'Has reunido lo necesario. Ha llegado el momento de decidir.',
+            camera: { target: m.giver, mode: 'closeup', distance: 4.3, pitch: 0.2 },
+            decision: {
+              missionId,
+              choices: buildMissionChoices(m)
+            }
+          }
+        ];
+      }
+    };
+  }
+
+  // =========================================================================
+  // DOM & RENDERIZADO DEL OVERLAY CINEMATOGRÁFICO
+  // =========================================================================
+  function ensureDom() {
+    if (typeof document === 'undefined') return null;
+    if (_dom && document.body.contains(_dom.root)) return _dom;
+    const root = document.createElement('div');
+    root.id = 'cineRoot';
+    root.hidden = true;
+    root.setAttribute('role', 'dialog');
+    root.setAttribute('aria-modal', 'true');
+    root.setAttribute('aria-label', 'Escena cinematográfica de Isla Cero');
+    root.innerHTML = `
+      <div class="cine-vignette"></div>
+      <div class="cine-bar-top">
+        <div class="cine-meta">
+          <span class="cine-badge" id="cineBadge">ESCENA</span>
+          <span class="cine-scene-title" id="cineSceneTitle">Isla Cero</span>
+        </div>
+        <div class="cine-top-actions">
+          <button type="button" class="cine-ctrl-btn" id="cineTimerToggle" title="Activar o pausar temporizador de decisiones">⏱️ Reloj: ON</button>
+          <button type="button" class="cine-ctrl-btn" id="cineSkipBtn" title="Avanzar a la siguiente decisión o cerrar">⏭️ Saltar</button>
+        </div>
+      </div>
+      <div class="cine-stage">
+        <div class="cine-memory-stack" id="cineMemoryStack"></div>
+        <div class="cine-title-card" id="cineTitleCard" hidden>
+          <div class="cine-title-eyebrow" id="cineTitleEyebrow"></div>
+          <h2 class="cine-title-main" id="cineTitleMain"></h2>
+          <p class="cine-title-sub" id="cineTitleSub"></p>
+          <span class="cine-title-cta">Toca o pulsa Espacio para continuar ▸</span>
+        </div>
+        <div class="cine-panel" id="cinePanel" hidden>
+          <div class="cine-impact-strip" id="cineImpactStrip" hidden></div>
+          <div class="cine-dialogue-card" id="cineDialogueCard">
+            <div class="cine-portrait" id="cinePortrait"></div>
+            <div class="cine-copy">
+              <div class="cine-speaker-row">
+                <span class="cine-speaker" id="cineSpeaker"></span>
+                <span class="cine-role" id="cineRole"></span>
+              </div>
+              <div class="cine-text" id="cineText"></div>
+              <div class="cine-next-hint" id="cineNextHint">
+                <span id="cineHintLeft">Toca o pulsa Espacio para continuar</span>
+                <span id="cineBeatCount">1/1</span>
+              </div>
+            </div>
+          </div>
+          <div class="cine-timer-wrap" id="cineTimerWrap" hidden>
+            <span class="cine-timer-label" id="cineTimerLabel">⏱️ Decide pronto · 15s</span>
+            <div class="cine-timer-track"><div class="cine-timer-fill" id="cineTimerFill"></div></div>
+          </div>
+          <div class="cine-choices" id="cineChoices" hidden></div>
+        </div>
+      </div>
+      <div class="cine-bar-bot" id="cineFoot">ISLA CERO · Cinemática interactiva · Espacio: continuar · 1-4: decidir</div>
+    `;
+    document.body.appendChild(root);
+    _dom = {
+      root,
+      badge: root.querySelector('#cineBadge'),
+      sceneTitle: root.querySelector('#cineSceneTitle'),
+      timerToggle: root.querySelector('#cineTimerToggle'),
+      skipBtn: root.querySelector('#cineSkipBtn'),
+      memoryStack: root.querySelector('#cineMemoryStack'),
+      titleCard: root.querySelector('#cineTitleCard'),
+      titleEyebrow: root.querySelector('#cineTitleEyebrow'),
+      titleMain: root.querySelector('#cineTitleMain'),
+      titleSub: root.querySelector('#cineTitleSub'),
+      panel: root.querySelector('#cinePanel'),
+      impactStrip: root.querySelector('#cineImpactStrip'),
+      dialogueCard: root.querySelector('#cineDialogueCard'),
+      portrait: root.querySelector('#cinePortrait'),
+      speaker: root.querySelector('#cineSpeaker'),
+      role: root.querySelector('#cineRole'),
+      text: root.querySelector('#cineText'),
+      nextHint: root.querySelector('#cineNextHint'),
+      hintLeft: root.querySelector('#cineHintLeft'),
+      beatCount: root.querySelector('#cineBeatCount'),
+      timerWrap: root.querySelector('#cineTimerWrap'),
+      timerLabel: root.querySelector('#cineTimerLabel'),
+      timerFill: root.querySelector('#cineTimerFill'),
+      choices: root.querySelector('#cineChoices'),
+      foot: root.querySelector('#cineFoot')
+    };
+
+    _dom.titleCard.addEventListener('click', () => advance());
+    _dom.dialogueCard.addEventListener('click', () => {
+      if (!_active) return;
+      if (_active.typing) { finishTypewriter(); return; }
+      const beat = _active.beats[_active.index];
+      if (beat && beat.decision && !_active.choiceMadeOnBeat) return;
+      advance();
+    });
+    _dom.skipBtn.addEventListener('click', () => skipToDecisionOrEnd());
+    _dom.timerToggle.addEventListener('click', () => toggleDecisionTimer());
+    return _dom;
+  }
+
+  function clearTimers() {
+    if (_typeTimer) { clearInterval(_typeTimer); _typeTimer = null; }
+    if (_decisionTimer) { clearInterval(_decisionTimer); _decisionTimer = null; }
+  }
+
+  function syncTimerToggleBtn() {
+    if (!_dom || !_dom.timerToggle) return;
+    const cs = ensureState();
+    _dom.timerToggle.textContent = cs.timerEnabled ? '⏱️ Reloj: ON' : '⏱️ Reloj: OFF';
+  }
+
+  function toggleDecisionTimer() {
+    const cs = ensureState();
+    cs.timerEnabled = !cs.timerEnabled;
+    syncTimerToggleBtn();
+    if (!cs.timerEnabled && _decisionTimer) {
+      clearInterval(_decisionTimer);
+      _decisionTimer = null;
+      if (_dom && _dom.timerWrap) _dom.timerWrap.hidden = true;
+    }
+    if (typeof save === 'function') save();
+    return cs.timerEnabled;
+  }
+
+  function finishTypewriter() {
+    if (!_active || !_active.typing) return;
+    if (_typeTimer) { clearInterval(_typeTimer); _typeTimer = null; }
+    _active.typing = false;
+    if (_dom && _dom.text) _dom.text.textContent = _active.fullText;
+    const beat = _active.beats[_active.index];
+    if (beat && beat.decision && !_active.choiceMadeOnBeat) {
+      showDecisionCards(beat.decision);
+    }
+  }
+
+  function renderBeat() {
+    if (!_active) return;
+    clearTimers();
+    const beat = _active.beats[_active.index];
+    if (!beat) { finish(); return; }
+    _active.beatStartedAt = Date.now();
+    _active.choiceMadeOnBeat = false;
+    _active.typing = false;
+    _active.fullText = String(beat.text || '');
+
+    const d = ensureDom();
+    if (!d) return;
+
+    d.root.dataset.mood = beat.mood || _active.scene.mood || 'barrio';
+    d.impactStrip.hidden = true;
+    d.impactStrip.innerHTML = '';
+    d.choices.hidden = true;
+    d.choices.innerHTML = '';
+    d.timerWrap.hidden = true;
+
+    if (beat.type === 'title') {
+      d.titleCard.hidden = false;
+      d.panel.hidden = true;
+      d.titleEyebrow.textContent = beat.eyebrow || '';
+      d.titleMain.textContent = beat.title || _active.scene.title;
+      d.titleSub.textContent = beat.subtitle || '';
+      return;
+    }
+
+    d.titleCard.hidden = true;
+    d.panel.hidden = false;
+    const spk = beat.speaker || 'Narrador';
+    const prof = getPortraitProfile(spk);
+    d.panel.style.setProperty('--cine-accent', prof.accent || '#38bdf8');
+    d.speaker.textContent = spk === 'Jugador' ? playerName() : spk;
+    d.role.textContent = beat.role || prof.role || '';
+    d.beatCount.textContent = `${_active.index + 1}/${_active.beats.length}`;
+
+    if (prof.skin) {
+      d.portrait.hidden = false;
+      const moodIcon = MOOD_ICONS[beat.mood] || '';
+      d.portrait.innerHTML = buildPortraitSVG(spk, beat.mood || 'neutral')
+        + (moodIcon ? `<span class="cine-portrait-mood">${moodIcon}</span>` : '');
+    } else {
+      d.portrait.hidden = true;
+      d.portrait.innerHTML = '';
+    }
+
+    d.hintLeft.textContent = beat.decision
+      ? 'Elige una decisión abajo'
+      : 'Toca o pulsa Espacio para continuar';
+
+    // Typewriter suave (en entorno headless o texto corto se muestra directo)
+    const full = _active.fullText;
+    if (full.length <= 2) {
+      d.text.textContent = full;
+      if (beat.decision) showDecisionCards(beat.decision);
+      return;
+    }
+    _active.typing = true;
+    let cursor = 0;
+    d.text.textContent = '';
+    _typeTimer = setInterval(() => {
+      cursor += 3;
+      if (cursor >= full.length) {
+        finishTypewriter();
+      } else {
+        d.text.textContent = full.slice(0, cursor);
+      }
+    }, 18);
+  }
+
+  function showDecisionCards(decision) {
+    if (!_active || !_dom) return;
+    const d = _dom;
+    const choices = (decision.choices || []).filter(Boolean);
+    d.choices.innerHTML = '';
+    d.choices.hidden = false;
+
+    choices.forEach((ch, idx) => {
+      const tone = TONE_META[ch.tone] || TONE_META.neutral;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cine-choice-btn';
+      btn.style.setProperty('--choice-accent', tone.color);
+      btn.disabled = !!ch.disabled;
+      btn.innerHTML = `
+        <div class="cine-choice-top">
+          <span class="cine-choice-tone">${escHtml(tone.label)}</span>
+          <span class="cine-choice-key">${idx + 1}</span>
+        </div>
+        <div class="cine-choice-label">${escHtml(ch.label)}</div>
+        ${ch.meta ? `<div class="cine-choice-meta">${escHtml(ch.meta)}</div>` : ''}
+      `;
+      btn.addEventListener('click', () => choose(ch.id));
+      d.choices.appendChild(btn);
+    });
+
+    const cs = ensureState();
+    if (decision.timerSec && decision.timerSec > 0 && cs.timerEnabled && !_active.replay) {
+      _decisionDuration = decision.timerSec * 1000;
+      _decisionStart = Date.now();
+      d.timerWrap.hidden = false;
+      d.timerFill.style.width = '100%';
+      d.timerLabel.textContent = `⏱️ Momento tenso · ${Math.ceil(decision.timerSec)}s`;
+      _decisionTimer = setInterval(() => {
+        if (!_active) { clearTimers(); return; }
+        const elapsed = Date.now() - _decisionStart;
+        const rem = Math.max(0, _decisionDuration - elapsed);
+        const pct = clamp((rem / _decisionDuration) * 100, 0, 100);
+        d.timerFill.style.width = `${pct.toFixed(1)}%`;
+        d.timerLabel.textContent = `⏱️ Momento tenso · ${Math.ceil(rem / 1000)}s`;
+        if (rem <= 0) {
+          clearInterval(_decisionTimer);
+          _decisionTimer = null;
+          const fallback = choices.find(c => c.id === decision.defaultChoiceId && !c.disabled)
+            || choices.find(c => !c.disabled);
+          if (fallback) choose(fallback.id, true);
+        }
+      }, 100);
+    } else {
+      d.timerWrap.hidden = true;
+    }
+  }
+
+  // =========================================================================
+  // EJECUCIÓN DE DECISIONES (CONSECUENCIAS REALES + MEMORIA + REPLAY SEGURO)
+  // =========================================================================
+  function choose(choiceId, timedOut = false) {
+    if (!_active) return false;
+    const beat = _active.beats[_active.index];
+    if (!beat || !beat.decision || _active.choiceMadeOnBeat) return false;
+    const decision = beat.decision;
+    const ch = (decision.choices || []).find(c => c.id === choiceId);
+    if (!ch || ch.disabled) return false;
+
+    clearTimers();
+    _active.choiceMadeOnBeat = true;
+    _active.lastChoice = ch;
+
+    const cs = ensureState();
+    const pills = formatEffectsToPills(ch.effects);
+    let outcomeMsg = ch.reply && ch.reply.text ? ch.reply.text : '';
+
+    // En modo replay no se duplican recompensas ni se re-resuelve la misión
+    if (!_active.replay) {
+      if (decision.missionId && ch.missionResId && typeof MD !== 'undefined' && typeof MD.resolve === 'function') {
+        const resOut = MD.resolve(decision.missionId, ch.missionResId);
+        if (resOut && !outcomeMsg) outcomeMsg = resOut;
+      } else {
+        applyDirectEffects(ch.effects);
+        if (typeof ch.onSelect === 'function') {
+          try { ch.onSelect(); } catch (_) {}
+        }
+      }
+
+      if (ch.memory && ch.memory.npc) {
+        recordMemory(ch.memory.npc, ch.memory.text, ch.tone || 'neutral', _active.scene.id);
+      }
+
+      const day = typeof S !== 'undefined' && Number.isFinite(S.d) ? S.d : 1;
+      cs.history.unshift({
+        day,
+        sceneId: _active.scene.id,
+        title: _active.scene.title,
+        choiceId: ch.id,
+        choiceLabel: ch.label,
+        tone: ch.tone || 'neutral',
+        timedOut: !!timedOut,
+        impacts: pills.map(p => p.text)
+      });
+      if (cs.history.length > MAX_HISTORY) cs.history.length = MAX_HISTORY;
+      if (typeof save === 'function') save();
+    }
+
+    // Inyectar beat de respuesta inmediata con los pills de impacto visibles
+    if (ch.reply || pills.length) {
+      const replyBeat = {
+        speaker: (ch.reply && ch.reply.speaker) || beat.speaker || 'Narrador',
+        mood: (ch.reply && ch.reply.mood) || 'serious',
+        text: (timedOut ? '(El tiempo se agotó.)\n' : '') + (outcomeMsg || 'Tu decisión ha quedado grabada en Isla Cero.'),
+        camera: beat.camera,
+        _impactPills: pills
+      };
+      _active.beats.splice(_active.index + 1, 0, replyBeat);
+    }
+
+    _active.index += 1;
+    renderBeat();
+
+    // Mostrar banda de impacto en el beat de respuesta
+    const current = _active && _active.beats[_active.index];
+    if (_dom && current && Array.isArray(current._impactPills) && current._impactPills.length) {
+      _dom.impactStrip.innerHTML = current._impactPills
+        .map(p => `<span class="cine-impact-pill ${escHtml(p.cls || '')}">${escHtml(p.text)}</span>`)
+        .join('');
+      _dom.impactStrip.hidden = false;
+    }
+    return true;
+  }
+
+  function advance() {
+    if (!_active) return false;
+    if (_active.typing) { finishTypewriter(); return true; }
+    const beat = _active.beats[_active.index];
+    if (beat && beat.decision && !_active.choiceMadeOnBeat) return false;
+    _active.index += 1;
+    if (_active.index >= _active.beats.length) {
+      finish();
+    } else {
+      renderBeat();
+    }
+    return true;
+  }
+
+  function skipToDecisionOrEnd() {
+    if (!_active) return;
+    if (_active.typing) finishTypewriter();
+    const curBeat = _active.beats[_active.index];
+    if (curBeat && curBeat.decision && !_active.choiceMadeOnBeat) {
+      if (typeof toast === 'function') toast('⚖️ Debes tomar esta decisión para continuar la escena.');
+      return;
+    }
+    // Buscar la próxima decisión pendiente en la escena
+    for (let i = _active.index + 1; i < _active.beats.length; i++) {
+      if (_active.beats[i] && _active.beats[i].decision) {
+        _active.index = i;
+        renderBeat();
+        return;
+      }
+    }
+    finish();
+  }
+
+  function finish() {
+    if (!_active) return;
+    clearTimers();
+    const finished = _active;
+    _active = null;
+
+    const cs = ensureState();
+    if (!finished.replay) {
+      cs.seen[finished.scene.id] = {
+        day: typeof S !== 'undefined' && Number.isFinite(S.d) ? S.d : 1,
+        choice: finished.lastChoice ? finished.lastChoice.id : null
+      };
+      if (typeof save === 'function') save();
+    }
+
+    if (typeof document !== 'undefined') {
+      document.body.classList.remove('cinematic-active');
+      if (_dom && _dom.root) {
+        _dom.root.classList.remove('open');
+        _dom.root.hidden = true;
+      }
+      if (_keyHandler) {
+        window.removeEventListener('keydown', _keyHandler, true);
+        _keyHandler = null;
+      }
+    }
+
+    if (typeof HUD_MANAGER !== 'undefined' && typeof HUD_MANAGER.sync === 'function') {
+      try { HUD_MANAGER.sync(); } catch (_) {}
+    }
+
+    if (typeof finished.onDone === 'function') {
+      try { finished.onDone(finished.lastChoice || null); } catch (_) {}
+    }
+
+    if (_queue.length > 0) {
+      const next = _queue.shift();
+      play(next.sceneOrId, next.opts);
+    }
+  }
+
+  function bindKeys() {
+    if (typeof window === 'undefined') return;
+    if (_keyHandler) window.removeEventListener('keydown', _keyHandler, true);
+    _keyHandler = (e) => {
+      if (!_active) return;
+      const k = e.key;
+      if (k === ' ' || k === 'Enter') {
+        e.preventDefault();
+        e.stopPropagation();
+        advance();
+      } else if (k >= '1' && k <= '4') {
+        const beat = _active.beats[_active.index];
+        if (beat && beat.decision && !_active.choiceMadeOnBeat) {
+          const ch = (beat.decision.choices || [])[Number(k) - 1];
+          if (ch && !ch.disabled) {
+            e.preventDefault();
+            e.stopPropagation();
+            choose(ch.id);
+          }
+        }
+      } else if (k === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        skipToDecisionOrEnd();
+      }
+    };
+    window.addEventListener('keydown', _keyHandler, true);
+  }
+
+  // =========================================================================
+  // API PÚBLICA
+  // =========================================================================
+  function play(sceneOrId, opts = {}) {
+    const scene = typeof sceneOrId === 'string' ? SCENES[sceneOrId] : sceneOrId;
+    if (!scene || typeof scene.buildBeats !== 'function') return false;
+    if (_active) {
+      _queue.push({ sceneOrId: scene, opts });
+      return true;
+    }
+    const beats = scene.buildBeats();
+    if (!Array.isArray(beats) || !beats.length) return false;
+
+    // Cerrar diálogo abierto para que la cinemática respire sobre el mundo
+    if (typeof closeDlg === 'function' && typeof cur !== 'undefined' && cur) {
+      try { closeDlg(); } catch (_) {}
+    }
+
+    _active = {
+      scene,
+      beats: beats.slice(),
+      index: 0,
+      replay: !!opts.replay,
+      onDone: opts.onDone || null,
+      beatStartedAt: Date.now(),
+      typing: false,
+      fullText: '',
+      choiceMadeOnBeat: false,
+      lastChoice: null
+    };
+
+    const d = ensureDom();
+    if (d) {
+      d.badge.textContent = scene.badge || 'CINEMÁTICA';
+      d.sceneTitle.textContent = scene.title || 'Isla Cero';
+      syncTimerToggleBtn();
+      d.root.hidden = false;
+      requestAnimationFrame(() => d.root.classList.add('open'));
+      document.body.classList.add('cinematic-active');
+      bindKeys();
+    }
+
+    if (typeof HUD_MANAGER !== 'undefined' && typeof HUD_MANAGER.sync === 'function') {
+      try { HUD_MANAGER.sync(); } catch (_) {}
+    }
+
+    renderBeat();
+    return true;
+  }
+
+  function playOnce(sceneId, opts = {}) {
+    const cs = ensureState();
+    if (cs.seen[sceneId] && !opts.force) {
+      if (typeof opts.onDone === 'function') {
+        try { opts.onDone(null); } catch (_) {}
+      }
+      return false;
+    }
+    return play(sceneId, opts);
+  }
+
+  function playMissionDecision(missionId, opts = {}) {
+    const scene = buildMissionScene(missionId);
+    if (!scene) return false;
+    return play(scene, opts);
+  }
+
+  function isActive() {
+    return !!_active;
+  }
+
+  function getActive() {
+    return _active;
+  }
+
+  function listScenes() {
+    const cs = ensureState();
+    return Object.values(SCENES).map(s => ({
+      id: s.id,
+      chapter: s.chapter,
+      badge: s.badge,
+      title: s.title,
+      seen: !!cs.seen[s.id],
+      seenDay: cs.seen[s.id] ? cs.seen[s.id].day : null
+    }));
+  }
+
+  function getState() {
+    return ensureState();
+  }
+
+  function reset() {
+    clearTimers();
+    _memoryTimers.forEach(t => clearTimeout(t));
+    _memoryTimers = [];
+    _queue = [];
+    if (_active) {
+      _active = null;
+      if (typeof document !== 'undefined') {
+        document.body.classList.remove('cinematic-active');
+        if (_dom && _dom.root) {
+          _dom.root.classList.remove('open');
+          _dom.root.hidden = true;
+        }
+      }
+    }
+  }
+
+  return {
+    SCENES,
+    PORTRAIT_PROFILES,
+    TONE_META,
+    play,
+    playOnce,
+    playMissionDecision,
+    advance,
+    choose,
+    skipToDecisionOrEnd,
+    finish,
+    isActive,
+    getActive,
+    getCameraPose,
+    get2DCamera,
+    recordMemory,
+    toggleDecisionTimer,
+    listScenes,
+    getState,
+    reset
+  };
+})();
+
+if (typeof window !== 'undefined') {
+  window.CINEMATICS = CINEMATICS;
+}

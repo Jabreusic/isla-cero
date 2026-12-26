@@ -2023,7 +2023,6 @@ function creatorBackgroundHistory(bg){
   return `<div style="margin-top:7px;padding-top:6px;border-top:1px solid var(--bd);font-size:10px;color:var(--mut)"><b style="color:var(--tx)">Trayectoria previa</b>${entries.length?entries.join(''):'<div>Sin cursos ni experiencia laboral registrada.</div>'}</div>`;
 }
 function drawCreatorAvatar(look){
-
   const canvas=$('creatorAvatar');
   if(!canvas)return;
   const width=canvas.clientWidth,height=canvas.clientHeight,ratio=Math.min(window.devicePixelRatio||1,2);
@@ -2032,8 +2031,16 @@ function drawCreatorAvatar(look){
   canvas.height=Math.round(height*ratio);
   const context=canvas.getContext('2d');
   context.setTransform(ratio,0,0,ratio,0,0);
-  context.fillStyle='#0b1725';
+  const bgGrad=context.createRadialGradient(width*.5,height*.36,8,width*.5,height*.45,Math.max(width,height)*.72);
+  bgGrad.addColorStop(0,'#172b45');
+  bgGrad.addColorStop(1,'#091321');
+  context.fillStyle=bgGrad;
   context.fillRect(0,0,width,height);
+  // Subtle studio floor shadow ellipse
+  context.fillStyle='rgba(0,0,0,.38)';
+  context.beginPath();
+  context.ellipse(width*.5,height*.87,width*.26,height*.045,0,0,Math.PI*2);
+  context.fill();
   // Draw into an isolated buffer without loading a second game in an iframe.
   const source=document.createElement('canvas');
   source.width=320;
@@ -2054,8 +2061,6 @@ function drawCreatorAvatar(look){
   const previousAppearance=gameData.characters['9'];
   gameData.characters['9']={shirt:outfit.c,look:characterLook,body:{width:1,height:1}};
   sourceContext.clearRect(0,0,source.width,source.height);
-  sourceContext.fillStyle='#0b1725';
-  sourceContext.fillRect(0,0,source.width,source.height);
   const unit=Math.max(20,Math.min(62,source.height*.16));
   const baseline=source.height*.77;
   const pv=_creatorPreviewView||'f';
@@ -2066,12 +2071,42 @@ function drawCreatorAvatar(look){
     else delete gameData.characters['9'];
   }
   const cropWidth=unit*3.2,cropHeight=unit*3.65;
-  const destHeight=Math.min(height*.82,width*.9),destWidth=destHeight*cropWidth/cropHeight;
+  const destHeight=Math.min(height*.84,width*.92),destWidth=destHeight*cropWidth/cropHeight;
   context.drawImage(
     source,
     source.width/2-cropWidth/2,baseline-cropHeight+unit*.2,cropWidth,cropHeight,
-    (width-destWidth)/2,height*.08,destWidth,destHeight
+    (width-destWidth)/2,height*.06,destWidth,destHeight
   );
+}
+let _crOutfitFilter='recommended';
+let _crActivePreset='';
+function randomizeCreatorLook(){
+  const pick=arr=>arr[Math.floor(Math.random()*arr.length)];
+  const g=S.look&&S.look.gender==='female'?'female':'male';
+  const hairTypes=typeof HAIR_TYPES!=='undefined'?HAIR_TYPES:[['liso','Liso'],['rizo','Rizo / Ondulado'],['crespo','Crespo / Afro']];
+  const ht=pick(hairTypes)[0];
+  const matchingHair=typeof HAIR_STYLE_META!=='undefined'
+    ?HAIR_STYLES.filter(([id])=>HAIR_STYLE_META[id]&&HAIR_STYLE_META[id].type===ht)
+    :HAIR_STYLES;
+  const hs=pick(matchingHair.length?matchingHair:HAIR_STYLES)[0];
+  const matchingOutfits=OUTFITS.map((o,i)=>({o,i})).filter(({o})=>!o.gender||o.gender===g);
+  const chosenOutfit=pick(matchingOutfits.length?matchingOutfits:OUTFITS.map((o,i)=>({o,i})));
+  S.look=Object.assign({},S.look||{},{
+    gender:g,
+    sk:pick(CREATOR_SKINS)[0],
+    hairType:ht,
+    hs,
+    hc:pick(HAIR_COLS)[0],
+    eye:pick(EYE_STYLES)[0],
+    nose:pick(NOSE_STYLES)[0],
+    mouth:pick(MOUTH_STYLES)[0],
+    bd:g==='male'?pick(BEARDS)[0]:'none',
+    ac:Math.random()<.45?pick(ACCS)[0]:'none'
+  });
+  S.outfit=chosenOutfit.i;
+  _crActivePreset='';
+  if(typeof syncHairGroomFromLook==='function')syncHairGroomFromLook(S.look);
+  if(typeof applyPlayerLook==='function')applyPlayerLook();
 }
 function creatorSkillSummary(bg){
   const skills=Object.entries(bg.skills).map(([trade,value])=>{
@@ -2085,8 +2120,11 @@ function creatorSkillSummary(bg){
   });
   return skills.concat(aptitudes).join('');
 }
-function charCreatorDlg(view){
-  const page=view||'home';
+function charCreatorDlg(view,keepScroll){
+  const tabMap={home:'identity',presets:'identity',identity:'identity',appearance:'face',face:'face',style:'style',origin:'origin'};
+  const tab=tabMap[view]||'identity';
+  const prevPanel=keepScroll&&typeof document!=='undefined'?document.querySelector('#dv .cr-panel'):null;
+  const savedScroll=prevPanel?prevPanel.scrollTop:0;
   S.look=S.look||{hs:'short',hc:'#1a1410',bd:'none',ac:'none',cc:'#e63946',sk:'#c68642',gender:'male',hairType:'liso'};
   if(S.look.gender!=='female'&&S.look.gender!=='male')S.look.gender='male';
   if(!S.look.hairType&&typeof resolveHairType==='function')S.look.hairType=resolveHairType(S.look);
@@ -2099,27 +2137,146 @@ function charCreatorDlg(view){
     :{id:_crMode,icon:'🧭',name:'Origen personalizado',desc:'Elige cómo quieres comenzar tu vida en Isla Cero.'};
   const gN=g==='female'?'Femenino':'Masculino';
   const htVal=typeof resolveHairType==='function'?resolveHairType(lk):(lk.hairType||'liso');
-  const htN=(typeof HAIR_TYPES!=='undefined'?(HAIR_TYPES.find(x=>x[0]===htVal)||HAIR_TYPES[0])[1]:htVal);
-  const hsN=(HAIR_STYLES.find(x=>x[0]===lk.hs)||['','Corto'])[1],hcN=(HAIR_COLS.find(x=>x[0]===lk.hc)||['','Negro'])[1],bdN=(BEARDS.find(x=>x[0]===lk.bd)||['','Sin barba'])[1],acN=(ACCS.find(x=>x[0]===lk.ac)||['','Ninguno'])[1],skN=(CREATOR_SKINS.find(x=>x[0]===lk.sk)||['','Canela'])[1];
-  const eyeN=(EYE_STYLES.find(x=>x[0]===lk.eye)||EYE_STYLES[0])[1],noseN=(NOSE_STYLES.find(x=>x[0]===lk.nose)||NOSE_STYLES[0])[1],mouthN=(MOUTH_STYLES.find(x=>x[0]===lk.mouth)||MOUTH_STYLES[0])[1],outfitN=(OUTFITS[S.outfit||0]||OUTFITS[0]).n;
-  const pvLabel=_creatorPreviewView==='b'?'Espalda':_creatorPreviewView==='s'?'Perfil':'Frente';
-  const cyc=(arr,curVal)=>arr[(arr.findIndex(x=>x[0]===curVal)+1)%arr.length][0];
+  const hairTypes=typeof HAIR_TYPES!=='undefined'?HAIR_TYPES:[['liso','Liso'],['rizo','Rizo / Ondulado'],['crespo','Crespo / Afro']];
+  const hsN=(HAIR_STYLES.find(x=>x[0]===lk.hs)||['','Corto'])[1];
+  const hcN=(HAIR_COLS.find(x=>x[0]===lk.hc)||['','Negro'])[1];
+  const bdN=(BEARDS.find(x=>x[0]===lk.bd)||['','Sin barba'])[1];
+  const acN=(ACCS.find(x=>x[0]===lk.ac)||['','Ninguno'])[1];
+  const skN=(CREATOR_SKINS.find(x=>x[0]===lk.sk)||['','Canela'])[1];
+  const outfitObj=OUTFITS[S.outfit||0]||OUTFITS[0];
+  const pv=_creatorPreviewView||'f';
   const namePool=CREATOR_NAMES_BY_GENDER[g]||CREATOR_NAMES;
   const presets=CREATOR_PRESETS[g]||CREATOR_PRESETS.male;
-  const preview=`<div class="creator-preview-card"><canvas id="creatorAvatar" class="creator-avatar" aria-label="Vista previa fiel del personaje">Vista previa fiel del personaje.</canvas><strong>${esc(nm)}</strong><small>${g==='female'?'♀️':'♂️'} ${esc(gN)} · Vista: ${pvLabel}</small><small>${modeInfo.icon} ${esc(modeInfo.name)}</small><small>${_crMode==='random'?'🎲 Vida desconocida hasta comenzar':`${bg.icon} ${esc(bg.name)}`}</small><div class="creator-skills">${_crMode==='random'?'<span class="creator-skill">Circunstancias aleatorias coherentes</span>':creatorSkillSummary(bg)}</div></div>`;
-  const body=`DESTINOS DE CERO · CREADOR DE PERSONAJE\n${page==='origin'?'Elige tu modalidad de inicio, trayectoria y circunstancias iniciales.':page==='presets'?`Elige un preset ${gN} o cambia de género para explorar estilos listos.`:page==='appearance'?'Personaliza género, textura de cabello, peinado, rasgos y ropa inicial.':'Cada nueva partida genera una vida, distrito y primer acontecimiento distintos.'}`;
   const distLabels={auto:'Automático',barrio:'Barrio Sur',ciudad:'Distrito Central',puerto:'Zona Industrial',playa:'Costa Dorada',lomas_oeste:'Lomas del Oeste',ensanche_sur:'Ensanche Sur',centro_norte:'Parque Logístico Norte',parque_ind_sur:'Complejo Industrial Sur'};
   const houseLabels={auto:'Automático',none:'Sin vivienda',rent_cuarto:'Cuarto alquilado',rent_pension:'Pensión',own_barrio:'Casa propia',rent_apto:'Apto alquilado',own_apto:'Apto propio',hotel:'Hotel'};
   const debtLabels={auto:'Automático',none:'Sin deuda',legal_small:'Préstamo cooperativo',legal_due:'Préstamo bancario',barrio_mikey:'Deuda de calle'};
-  const details=page==='origin'
-    ?`<div class="creator-detail"><h4>${modeInfo.icon} ${esc(modeInfo.name)}</h4><p>${esc(modeInfo.desc)}</p>${_crMode==='random'?'<p>El director elegirá trayectoria, distrito, vivienda, empleo, contactos y primer acontecimiento al comenzar.</p>':`<h4>${bg.icon} ${esc(bg.name)}</h4><p>${esc(bg.desc)}</p><div class="creator-skills">${creatorSkillSummary(bg)}</div><small>Distrito: ${esc(distLabels[_crPrefs.district]||_crPrefs.district)} · Vivienda: ${esc(houseLabels[_crPrefs.housing]||_crPrefs.housing)} · Deuda: ${esc(debtLabels[_crPrefs.debt]||_crPrefs.debt)}</small>`}<div style="margin-top:6px;font-size:11px;color:var(--mut)">Semilla: <b>${_crSeed!=null?esc(String(_crSeed)):'Aleatoria'}</b></div></div>`
-    :page==='presets'
-      ?`<div class="creator-detail"><h4>🎭 Presets · ${esc(gN)}</h4><p>Género activo: <b>${esc(gN)}</b> · Nombre: <b>${esc(nm)}</b></p><p>Cabello: ${esc(hsN)} · Textura: ${esc(htN)}</p><p>Ropa: ${esc(outfitN)}</p><p style="color:var(--mut);font-size:11px">Selecciona un preset para aplicarlo al instante y gira la vista para inspeccionar frente, perfil y espalda.</p></div>`
-      :`<div class="creator-detail"><h4>${page==='appearance'?'🧍 Apariencia':'🧑‍🎨 Tu personaje'}</h4><p>Nombre: <b>${esc(nm)}</b> · Género: <b>${esc(gN)}</b></p><p>Modalidad: <b>${modeInfo.icon} ${esc(modeInfo.name)}</b></p><p>Piel: ${esc(skN)} · Cabello: ${esc(hsN)} (${esc(hcN)})</p><p>Textura de pelo: <b>${esc(htN)}</b></p><p>Ojos: ${esc(eyeN)} · Nariz: ${esc(noseN)} · Boca: ${esc(mouthN)}</p><p>Barba: ${esc(bdN)} · Accesorios: ${esc(acN)}</p><p>Ropa: ${esc(outfitN)}</p>${page==='home'&&_crMode!=='random'?`<p>${esc(bg.desc)}</p>`:''}</div>`;
-  const html=`<div class="creator-layout">${preview}${details}</div>`;
-  const cyclePreviewView=(pg)=>{_creatorPreviewView=_creatorPreviewView==='f'?'s':_creatorPreviewView==='s'?'b':'f';charCreatorDlg(pg);return ''};
+
+  const stageHtml=`<aside class="cr-stage">
+    <div class="cr-avatar-wrap"><canvas id="creatorAvatar" class="creator-avatar" aria-label="Vista previa fiel del personaje"></canvas></div>
+    <div class="cr-cam-bar" role="group" aria-label="Ángulo de cámara">
+      <button type="button" class="cr-cam-btn${pv==='f'?' on':''}" data-cr-view="f" aria-pressed="${pv==='f'}">Frente</button>
+      <button type="button" class="cr-cam-btn${pv==='s'?' on':''}" data-cr-view="s" aria-pressed="${pv==='s'}">Perfil</button>
+      <button type="button" class="cr-cam-btn${pv==='b'?' on':''}" data-cr-view="b" aria-pressed="${pv==='b'}">Espalda</button>
+      <button type="button" class="cr-cam-btn rand" data-cr-random="1" title="Aspecto aleatorio" aria-label="Aspecto aleatorio">🎲</button>
+    </div>
+    <div class="cr-identity-card">
+      <div class="cr-identity-name" id="crStageName">${esc(nm)}</div>
+      <div class="cr-identity-meta">
+        <span class="cr-badge">${g==='female'?'♀️':'♂️'} ${esc(gN)}</span>
+        <span class="cr-badge accent">${modeInfo.icon} ${esc(_crMode==='random'?'Destino aleatorio':bg.name)}</span>
+      </div>
+      <div class="creator-skills">${_crMode==='random'?'<span class="creator-skill">Circunstancias aleatorias coherentes</span>':creatorSkillSummary(bg)}</div>
+    </div>
+  </aside>`;
+
+  let panelHtml='';
+  if(tab==='identity'){
+    panelHtml=`<section class="cr-section">
+        <div class="cr-section-head"><h4>Nombre del personaje</h4><span>Máx. 24 caracteres</span></div>
+        <div class="cr-name-row">
+          <input id="crNameInput" class="cr-input" type="text" maxlength="24" value="${esc(nm)}" placeholder="Escribe tu nombre..." aria-label="Nombre del personaje">
+          <button type="button" class="cr-mini-btn" data-cr-suggest-name="1">🎲 Sugerir</button>
+        </div>
+      </section>
+      <section class="cr-section">
+        <div class="cr-section-head"><h4>Género</h4><span>${esc(gN)}</span></div>
+        <div class="cr-gender-row">
+          <button type="button" class="cr-gender-btn${g==='male'?' on':''}" data-cr-gender="male" aria-pressed="${g==='male'}">♂️ Masculino</button>
+          <button type="button" class="cr-gender-btn${g==='female'?' on':''}" data-cr-gender="female" aria-pressed="${g==='female'}">♀️ Femenino</button>
+        </div>
+      </section>
+      <section class="cr-section">
+        <div class="cr-section-head"><h4>Presets listos · ${esc(gN)}</h4><span>Aplicación instantánea</span></div>
+        <div class="cr-presets-grid">${presets.map(pr=>`<button type="button" class="cr-preset-card${_crActivePreset===pr.id?' on':''}" data-cr-preset="${pr.id}"><strong>${pr.icon} ${esc(pr.name)}</strong><small>${esc(pr.desc)}</small></button>`).join('')}</div>
+      </section>`;
+  }else if(tab==='face'){
+    panelHtml=`<section class="cr-section">
+        <div class="cr-section-head"><h4>Tono de piel</h4><span>${esc(skN)}</span></div>
+        <div class="cr-swatches">${CREATOR_SKINS.map(([hex,label])=>`<button type="button" class="cr-swatch${lk.sk===hex?' on':''}" data-cr-sk="${hex}" style="background:${hex}" title="${esc(label)}" aria-label="Piel ${esc(label)}" aria-pressed="${lk.sk===hex}"></button>`).join('')}</div>
+      </section>
+      <section class="cr-section">
+        <div class="cr-section-head"><h4>Cabello y textura</h4><span>${esc(hsN)} · ${esc(hcN)}</span></div>
+        <div class="cr-chips">${hairTypes.map(([id,label])=>`<button type="button" class="cr-chip${htVal===id?' on':''}" data-cr-ht="${id}" aria-pressed="${htVal===id}">${esc(label)}</button>`).join('')}</div>
+        <div class="cr-swatches">${HAIR_COLS.map(([hex,label])=>`<button type="button" class="cr-swatch${lk.hc===hex?' on':''}" data-cr-hc="${hex}" style="background:${hex}" title="${esc(label)}" aria-label="Color de pelo ${esc(label)}" aria-pressed="${lk.hc===hex}"></button>`).join('')}</div>
+        <div class="cr-chips">${HAIR_STYLES.map(([id,label])=>`<button type="button" class="cr-chip${lk.hs===id?' on':''}" data-cr-hs="${id}" aria-pressed="${lk.hs===id}">${esc(label)}</button>`).join('')}</div>
+      </section>
+      <section class="cr-section">
+        <div class="cr-section-head"><h4>Rasgos faciales</h4><span>Ojos · Nariz · Boca</span></div>
+        <div class="cr-chips">${EYE_STYLES.map(([id,label])=>`<button type="button" class="cr-chip${(lk.eye||'normal')===id?' on':''}" data-cr-eye="${id}">${esc(label)}</button>`).join('')}</div>
+        <div class="cr-chips">${NOSE_STYLES.map(([id,label])=>`<button type="button" class="cr-chip${(lk.nose||'normal')===id?' on':''}" data-cr-nose="${id}">${esc(label)}</button>`).join('')}</div>
+        <div class="cr-chips">${MOUTH_STYLES.map(([id,label])=>`<button type="button" class="cr-chip${(lk.mouth||'normal')===id?' on':''}" data-cr-mouth="${id}">${esc(label)}</button>`).join('')}</div>
+      </section>
+      ${g==='male'?`<section class="cr-section">
+        <div class="cr-section-head"><h4>Barba</h4><span>${esc(bdN)}</span></div>
+        <div class="cr-chips">${BEARDS.map(([id,label])=>`<button type="button" class="cr-chip${(lk.bd||'none')===id?' on':''}" data-cr-bd="${id}">${esc(label)}</button>`).join('')}</div>
+      </section>`:''}`;
+  }else if(tab==='style'){
+    const indexedOutfits=OUTFITS.map((o,i)=>({o,i}));
+    const shownOutfits=_crOutfitFilter==='all'?indexedOutfits:indexedOutfits.filter(({o})=>!o.gender||o.gender===g);
+    panelHtml=`<section class="cr-section">
+        <div class="cr-section-head"><h4>Accesorios</h4><span>${esc(acN)}</span></div>
+        <div class="cr-chips">${ACCS.map(([id,label])=>`<button type="button" class="cr-chip${(lk.ac||'none')===id?' on':''}" data-cr-ac="${id}">${esc(label)}</button>`).join('')}</div>
+      </section>
+      <section class="cr-section">
+        <div class="cr-section-head"><h4>Ropa inicial · ${esc(outfitObj.n)}</h4><span>${shownOutfits.length} conjuntos</span></div>
+        <div class="cr-chips">
+          <button type="button" class="cr-chip${_crOutfitFilter==='recommended'?' on':''}" data-cr-of="recommended">Recomendados (${esc(gN)})</button>
+          <button type="button" class="cr-chip${_crOutfitFilter==='all'?' on':''}" data-cr-of="all">Todos (${OUTFITS.length})</button>
+        </div>
+        <div class="cr-outfits-grid">${shownOutfits.map(({o,i})=>`<button type="button" class="cr-outfit-card${(S.outfit||0)===i?' on':''}" data-cr-outfit="${i}"><span class="cr-outfit-dots"><i style="background:${o.c}"></i><i style="background:${o.pt||'#334155'}"></i></span><span>${esc(o.n)}</span></button>`).join('')}</div>
+      </section>`;
+  }else{
+    const modes=[
+      ['custom','🧭','Personalizado','Elige trayectoria, distrito y vivienda.'],
+      ['random','🎲','Destino aleatorio','Vida y punto de inicio sorpresa.'],
+      ['from_zero','🌱','Desde cero','Empieza humilde y forja todo tú.']
+    ];
+    panelHtml=`<section class="cr-section">
+        <div class="cr-section-head"><h4>Modalidad de inicio</h4><span>${esc(modeInfo.name)}</span></div>
+        <div class="cr-modes-grid">${modes.map(([id,ic,title,desc])=>`<button type="button" class="cr-mode-card${_crMode===id?' on':''}" data-cr-mode="${id}"><strong>${ic} ${esc(title)}</strong><small>${esc(desc)}</small></button>`).join('')}</div>
+      </section>
+      ${_crMode==='custom'?`<section class="cr-section">
+        <div class="cr-section-head"><h4>Circunstancias y semilla</h4><span>Opcional</span></div>
+        <div class="cr-select-grid">
+          <div class="cr-field"><label for="crDistSel">Distrito inicial</label><select id="crDistSel" class="cr-select">${Object.entries(distLabels).map(([k,v])=>`<option value="${k}"${_crPrefs.district===k?' selected':''}>${esc(v)}</option>`).join('')}</select></div>
+          <div class="cr-field"><label for="crHouseSel">Vivienda inicial</label><select id="crHouseSel" class="cr-select">${Object.entries(houseLabels).map(([k,v])=>`<option value="${k}"${_crPrefs.housing===k?' selected':''}>${esc(v)}</option>`).join('')}</select></div>
+          <div class="cr-field"><label for="crDebtSel">Deuda inicial</label><select id="crDebtSel" class="cr-select">${Object.entries(debtLabels).map(([k,v])=>`<option value="${k}"${_crPrefs.debt===k?' selected':''}>${esc(v)}</option>`).join('')}</select></div>
+          <div class="cr-field"><label for="crSeedInput">Semilla reproducible</label><input id="crSeedInput" class="cr-input" style="height:34px;font-size:12px" type="text" maxlength="24" value="${_crSeed!=null?esc(String(_crSeed)):''}" placeholder="Aleatoria"></div>
+        </div>
+      </section>`:`<section class="cr-section">
+        <div class="cr-section-head"><h4>Semilla reproducible</h4><span>Opcional</span></div>
+        <input id="crSeedInput" class="cr-input" style="height:34px;font-size:12px" type="text" maxlength="24" value="${_crSeed!=null?esc(String(_crSeed)):''}" placeholder="Deja vacío para semilla aleatoria">
+      </section>`}
+      ${_crMode!=='random'?`<section class="cr-section">
+        <div class="cr-section-head"><h4>Trayectoria previa</h4><span>${esc(bg.name)}</span></div>
+        <div class="cr-origin-grid">${bgPool.map((origin,index)=>`<button type="button" class="cr-origin-card${index===_crBg?' on':''}" data-cr-bg="${index}"><strong>${origin.icon} ${esc(origin.name)}</strong><small>${esc(origin.desc)}</small><div class="creator-skills">${creatorSkillSummary(origin)}</div></button>`).join('')}</div>
+      </section>`:''}`;
+  }
+
+  const tabsHtml=`<div class="cr-tabs" role="tablist" aria-label="Secciones del creador">
+    <button type="button" class="cr-tab${tab==='identity'?' on':''}" role="tab" aria-selected="${tab==='identity'}" data-cr-tab="identity">🎭 Identidad</button>
+    <button type="button" class="cr-tab${tab==='face'?' on':''}" role="tab" aria-selected="${tab==='face'}" data-cr-tab="face">🧍 Rostro y Pelo</button>
+    <button type="button" class="cr-tab${tab==='style'?' on':''}" role="tab" aria-selected="${tab==='style'}" data-cr-tab="style">👕 Estilo</button>
+    <button type="button" class="cr-tab${tab==='origin'?' on':''}" role="tab" aria-selected="${tab==='origin'}" data-cr-tab="origin">🧭 Origen</button>
+  </div>`;
+
+  const html=`<div class="creator-studio">
+    <div class="creator-studio-main">
+      ${stageHtml}
+      <div class="cr-inspector">
+        ${tabsHtml}
+        <div class="cr-panel">${panelHtml}</div>
+      </div>
+    </div>
+    <div class="cr-footer">
+      <button type="button" class="cr-btn-back" data-cr-back="1">← Menú</button>
+      <button type="button" class="cr-btn-start" data-cr-start="1">🌴 Comenzar nueva vida</button>
+    </div>
+  </div>`;
+
   const start=()=>{
-    const chosenName=S.playerName;
+    const chosenName=(S.playerName||'').trim()||(g==='female'?'Camila':'Alex');
+    S.playerName=chosenName;
     const chosenLook=S.look?JSON.parse(JSON.stringify(S.look)):null;
     const chosenOutfit=S.outfit||0;
     const chosenMode=_crMode;
@@ -2127,7 +2284,6 @@ function charCreatorDlg(view){
     const chosenBg=_crBg;
     const chosenPrefs=Object.assign({},_crPrefs);
     if(_pendingNewGameCreator){
-      // Restaurar el estado anterior solo para recolectar sus IDs de limpieza antes de reiniciar
       if(_suspendedSaveSnapshot){S=_suspendedSaveSnapshot;_suspendedSaveSnapshot=null;}
       resetForNewGame({mode:chosenMode,seed:chosenSeed});
       _crBg=chosenBg;_crMode=chosenMode;_crSeed=chosenSeed;_crPrefs=chosenPrefs;
@@ -2150,70 +2306,100 @@ function charCreatorDlg(view){
     const place=life&&life.state&&typeof INITIAL_LIFE_DIRECTOR!=='undefined'?INITIAL_LIFE_DIRECTOR.districtLabel(life.state.district):'Isla Cero';
     const role=life&&life.state?` · ${life.state.variantLabel}`:'';
     toast(`🌴 ¡${welcome} a ${place}, ${S.playerName}${role}!`);
-    if(life&&life.state&&life.state.openingEvent&&typeof INITIAL_LIFE_DIRECTOR!=='undefined'){
-      GAME_SESSION.schedule(()=>{if(!cur)INITIAL_LIFE_DIRECTOR.openOpeningEventDlg()},350);
-    }
+    const runOpening=()=>{
+      if(life&&life.state&&life.state.openingEvent&&typeof INITIAL_LIFE_DIRECTOR!=='undefined'){
+        GAME_SESSION.schedule(()=>{if(!cur)INITIAL_LIFE_DIRECTOR.openOpeningEventDlg()},350);
+      }
+    };
+    if(typeof CINEMATICS!=='undefined'&&typeof CINEMATICS.playOnce==='function'){
+      GAME_SESSION.schedule(()=>{
+        if(!CINEMATICS.playOnce('prologue_arrival',{onDone:runOpening}))runOpening();
+      },420);
+    }else runOpening();
     return '';
   };
-  const cycKey=(obj,curV)=>{const ks=Object.keys(obj);return ks[(ks.indexOf(curV)+1)%ks.length]};
-  const options=page==='origin'
-    ?[
-      [`${_crMode==='custom'?'✅ ':''}🧭 Modo: Origen personalizado`,()=>{_crMode='custom';charCreatorDlg('origin');return ''}],
-      [`${_crMode==='random'?'✅ ':''}🎲 Modo: Destino aleatorio`,()=>{_crMode='random';charCreatorDlg('origin');return ''}],
-      [`${_crMode==='from_zero'?'✅ ':''}🌱 Modo: Desde cero`,()=>{_crMode='from_zero';charCreatorDlg('origin');return ''}],
-      ...(_crMode==='custom'?[
-        [`🗺️ Distrito: ${distLabels[_crPrefs.district]||_crPrefs.district}`,()=>{_crPrefs.district=cycKey(distLabels,_crPrefs.district);charCreatorDlg('origin');return ''}],
-        [`🏠 Vivienda: ${houseLabels[_crPrefs.housing]||_crPrefs.housing}`,()=>{_crPrefs.housing=cycKey(houseLabels,_crPrefs.housing);charCreatorDlg('origin');return ''}],
-        [`💳 Deuda inicial: ${debtLabels[_crPrefs.debt]||_crPrefs.debt}`,()=>{_crPrefs.debt=cycKey(debtLabels,_crPrefs.debt);charCreatorDlg('origin');return ''}]
-      ]:[]),
-      [`🔑 Semilla: ${_crSeed!=null?_crSeed:'Aleatoria'} · Definir`,()=>{const raw=typeof prompt==='function'?prompt('Semilla reproducible (deja vacío para aleatoria):',_crSeed!=null?String(_crSeed):''):'';const clean=String(raw||'').trim();_crSeed=clean||null;charCreatorDlg('origin');return ''}],
-      ...(_crMode!=='random'?bgPool.map((origin,index)=>[`${index===_crBg?'✅ ':''}${origin.icon} ${origin.name}`,()=>{_crBg=index;charCreatorDlg('origin');return ''}]):[])
-    ]
-    :page==='presets'
-      ?[
-        [`${g==='male'?'✅ ':''}♂️ Género Masculino`,()=>{setCreatorGender('male');charCreatorDlg('presets');return ''}],
-        [`${g==='female'?'✅ ':''}♀️ Género Femenino`,()=>{setCreatorGender('female');charCreatorDlg('presets');return ''}],
-        ...presets.map(pr=>[`${pr.icon} ${pr.name} — ${pr.desc}`,()=>{applyCreatorPreset(pr);charCreatorDlg('presets');return ''}]),
-        [`🔄 Girar vista (${pvLabel})`,()=>cyclePreviewView('presets')],
-        ['← Volver al creador',()=>{charCreatorDlg();return ''}]
-      ]
-    :page==='appearance'
-      ?[
-        [`✏️ Escribir nombre: ${nm}`,()=>{const raw=typeof prompt==='function'?prompt('Escribe el nombre de tu personaje:',nm):'';const clean=String(raw||'').trim().slice(0,24);if(clean)S.playerName=clean;charCreatorDlg('appearance');return ''}],
-        [`🏷️ Nombre sugerido: ${nm} · Otro`,()=>{const idx=namePool.indexOf(nm);S.playerName=namePool[(idx+1)%namePool.length];charCreatorDlg('appearance');return ''}],
-        [`${g==='female'?'♀️':'♂️'} Género: ${gN} · Cambiar`,()=>{setCreatorGender(g==='male'?'female':'male');charCreatorDlg('appearance');return ''}],
-        [`🔄 Girar vista (${pvLabel})`,()=>cyclePreviewView('appearance')],
-        [`🎨 Piel: ${skN} · Cambiar`,()=>{lk.sk=cyc(CREATOR_SKINS,lk.sk||'#c68642');applyPlayerLook();charCreatorDlg('appearance');return ''}],
-        [`🌀 Textura pelo: ${htN} · Cambiar`,()=>{lk.hairType=cyc(typeof HAIR_TYPES!=='undefined'?HAIR_TYPES:[['liso','Liso'],['rizo','Rizo / Ondulado'],['crespo','Crespo / Afro']],htVal);applyPlayerLook();charCreatorDlg('appearance');return ''}],
-        [`💇 Peinado: ${hsN} · Cambiar`,()=>{lk.hs=cyc(HAIR_STYLES,lk.hs||'short');if(typeof HAIR_STYLE_META!=='undefined'&&HAIR_STYLE_META[lk.hs]&&HAIR_STYLE_META[lk.hs].type)lk.hairType=HAIR_STYLE_META[lk.hs].type;if(typeof syncHairGroomFromLook==='function')syncHairGroomFromLook(lk);applyPlayerLook();charCreatorDlg('appearance');return ''}],
-        [`👁️ Ojos: ${eyeN} · Cambiar`,()=>{lk.eye=cyc(EYE_STYLES,lk.eye||'normal');applyPlayerLook();charCreatorDlg('appearance');return ''}],
-        [`👃 Nariz: ${noseN} · Cambiar`,()=>{lk.nose=cyc(NOSE_STYLES,lk.nose||'normal');applyPlayerLook();charCreatorDlg('appearance');return ''}],
-        [`👄 Boca: ${mouthN} · Cambiar`,()=>{lk.mouth=cyc(MOUTH_STYLES,lk.mouth||'normal');applyPlayerLook();charCreatorDlg('appearance');return ''}],
-        [`🖌️ Color de pelo: ${hcN} · Cambiar`,()=>{lk.hc=cyc(HAIR_COLS,lk.hc||'#1a1410');applyPlayerLook();charCreatorDlg('appearance');return ''}],
-        ...(g==='male'?[[`🧔 Barba: ${bdN} · Cambiar`,()=>{lk.bd=cyc(BEARDS,lk.bd||'none');applyPlayerLook();charCreatorDlg('appearance');return ''}]]:[]),
-        [`🕶️ Accesorio: ${acN} · Cambiar`,()=>{lk.ac=cyc(ACCS,lk.ac||'none');applyPlayerLook();charCreatorDlg('appearance');return ''}],
-        [`👕 Ropa inicial: ${outfitN} · Cambiar`,()=>{S.outfit=((S.outfit||0)+1)%OUTFITS.length;applyPlayerLook();charCreatorDlg('appearance');return ''}],
-        ['← Volver al creador',()=>{charCreatorDlg();return ''}]
-      ]
-      :[
-        [`✏️ Nombre: ${nm} · Escribir`,()=>{const raw=typeof prompt==='function'?prompt('Escribe el nombre de tu personaje:',nm):'';const clean=String(raw||'').trim().slice(0,24);if(clean)S.playerName=clean;charCreatorDlg('home');return ''}],
-        [`🎭 Género y Presets (${gN})`,()=>{charCreatorDlg('presets');return ''}],
-        ['🧍 Personalizar Apariencia',()=>{charCreatorDlg('appearance');return ''}],
-        [`🧭 Destinos de Cero (${modeInfo.name}${_crMode!=='random'?` · ${bg.name}`:''})`,()=>{charCreatorDlg('origin');return ''}],
-        [`🔄 Girar vista (${pvLabel})`,()=>cyclePreviewView('home')],
-        ['🌴 Comenzar nueva vida',start],
-        ['← Volver al Menú Principal',()=>{
-          if(_pendingNewGameCreator&&_suspendedSaveSnapshot){
-            S=_suspendedSaveSnapshot;
-            _suspendedSaveSnapshot=null;
-          }
-          _pendingNewGameCreator=false;
-          startScreen();
-          return '';
-        }]
-      ];
-  if(page==='origin')options.push(['← Volver al creador',()=>{charCreatorDlg();return ''}]);
-  show({n:'🧑‍🎨 Crear Personaje · ISLA CERO',modal:1,lock:()=>true,o:()=>options},body,html);requestAnimationFrame(()=>drawCreatorAvatar(lk))}
+
+  show({n:'🧑‍🎨 Estudio de Personaje · ISLA CERO',modal:1,lock:()=>true,o:()=>[]},'',html);
+
+  const root=typeof document!=='undefined'?document.querySelector('#dv .creator-studio'):null;
+  if(root){
+    const panel=root.querySelector('.cr-panel');
+    if(panel&&savedScroll>0)panel.scrollTop=savedScroll;
+    const nameIn=root.querySelector('#crNameInput');
+    if(nameIn){
+      nameIn.addEventListener('input',()=>{
+        const clean=nameIn.value.slice(0,24);
+        S.playerName=clean.trim()||(g==='female'?'Camila':'Alex');
+        const stName=root.querySelector('#crStageName');
+        if(stName)stName.textContent=S.playerName;
+      });
+    }
+    const seedIn=root.querySelector('#crSeedInput');
+    if(seedIn){
+      seedIn.addEventListener('input',()=>{
+        const clean=seedIn.value.trim();
+        _crSeed=clean||null;
+      });
+    }
+    const distSel=root.querySelector('#crDistSel');
+    if(distSel)distSel.addEventListener('change',()=>{_crPrefs.district=distSel.value});
+    const houseSel=root.querySelector('#crHouseSel');
+    if(houseSel)houseSel.addEventListener('change',()=>{_crPrefs.housing=houseSel.value});
+    const debtSel=root.querySelector('#crDebtSel');
+    if(debtSel)debtSel.addEventListener('change',()=>{_crPrefs.debt=debtSel.value});
+
+    root.addEventListener('click',ev=>{
+      const btn=ev.target.closest('button');
+      if(!btn)return;
+      if(btn.dataset.crTab){charCreatorDlg(btn.dataset.crTab,false);return}
+      if(btn.dataset.crView){
+        _creatorPreviewView=btn.dataset.crView;
+        root.querySelectorAll('[data-cr-view]').forEach(b=>{
+          const on=b.dataset.crView===_creatorPreviewView;
+          b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));
+        });
+        drawCreatorAvatar(S.look);return;
+      }
+      if(btn.dataset.crRandom){randomizeCreatorLook();charCreatorDlg(tab,true);return}
+      if(btn.dataset.crSuggestName){
+        const idx=namePool.indexOf(S.playerName);
+        S.playerName=namePool[(idx+1)%namePool.length];
+        charCreatorDlg(tab,true);return;
+      }
+      if(btn.dataset.crGender){setCreatorGender(btn.dataset.crGender);_crActivePreset=(CREATOR_PRESETS[btn.dataset.crGender]||[])[0]?.id||'';charCreatorDlg(tab,true);return}
+      if(btn.dataset.crPreset){
+        const pr=presets.find(p=>p.id===btn.dataset.crPreset);
+        if(pr){applyCreatorPreset(pr);_crActivePreset=pr.id;charCreatorDlg(tab,true)}
+        return;
+      }
+      if(btn.dataset.crSk){lk.sk=btn.dataset.crSk;_crActivePreset='';applyPlayerLook();charCreatorDlg(tab,true);return}
+      if(btn.dataset.crHc){lk.hc=btn.dataset.crHc;_crActivePreset='';applyPlayerLook();charCreatorDlg(tab,true);return}
+      if(btn.dataset.crHt){lk.hairType=btn.dataset.crHt;_crActivePreset='';applyPlayerLook();charCreatorDlg(tab,true);return}
+      if(btn.dataset.crHs){
+        lk.hs=btn.dataset.crHs;_crActivePreset='';
+        if(typeof HAIR_STYLE_META!=='undefined'&&HAIR_STYLE_META[lk.hs]&&HAIR_STYLE_META[lk.hs].type)lk.hairType=HAIR_STYLE_META[lk.hs].type;
+        if(typeof syncHairGroomFromLook==='function')syncHairGroomFromLook(lk);
+        applyPlayerLook();charCreatorDlg(tab,true);return;
+      }
+      if(btn.dataset.crEye){lk.eye=btn.dataset.crEye;_crActivePreset='';applyPlayerLook();charCreatorDlg(tab,true);return}
+      if(btn.dataset.crNose){lk.nose=btn.dataset.crNose;_crActivePreset='';applyPlayerLook();charCreatorDlg(tab,true);return}
+      if(btn.dataset.crMouth){lk.mouth=btn.dataset.crMouth;_crActivePreset='';applyPlayerLook();charCreatorDlg(tab,true);return}
+      if(btn.dataset.crBd){lk.bd=btn.dataset.crBd;_crActivePreset='';applyPlayerLook();charCreatorDlg(tab,true);return}
+      if(btn.dataset.crAc){lk.ac=btn.dataset.crAc;_crActivePreset='';applyPlayerLook();charCreatorDlg(tab,true);return}
+      if(btn.dataset.crOf){_crOutfitFilter=btn.dataset.crOf;charCreatorDlg(tab,true);return}
+      if(btn.dataset.crOutfit!==undefined){S.outfit=Number(btn.dataset.crOutfit)||0;_crActivePreset='';applyPlayerLook();charCreatorDlg(tab,true);return}
+      if(btn.dataset.crMode){_crMode=btn.dataset.crMode;charCreatorDlg(tab,true);return}
+      if(btn.dataset.crBg!==undefined){_crBg=Number(btn.dataset.crBg)||0;charCreatorDlg(tab,true);return}
+      if(btn.dataset.crStart){start();return}
+      if(btn.dataset.crBack){
+        if(_pendingNewGameCreator&&_suspendedSaveSnapshot){S=_suspendedSaveSnapshot;_suspendedSaveSnapshot=null;}
+        _pendingNewGameCreator=false;
+        startScreen();return;
+      }
+    });
+  }
+  requestAnimationFrame(()=>drawCreatorAvatar(lk));
+}
 function startQuickGame(opts){
   resetForNewGame();
   const generated=startGeneratedWorld();
@@ -2231,6 +2417,9 @@ function startQuickGame(opts){
   const place=life&&life.state&&typeof INITIAL_LIFE_DIRECTOR!=='undefined'?INITIAL_LIFE_DIRECTOR.districtLabel(life.state.district):'Isla Cero';
   const role=life&&life.state?` · ${life.state.variantLabel}`:'';
   toast(`🌴 ¡Bienvenido a ${place}, ${S.playerName||'Alex'}${role}!`);
+  if(typeof CINEMATICS!=='undefined'&&typeof CINEMATICS.playOnce==='function'&&typeof GAME_SESSION!=='undefined'){
+    GAME_SESSION.schedule(()=>{CINEMATICS.playOnce('prologue_arrival')},450);
+  }
   return life;
 }
 function startSettings(){

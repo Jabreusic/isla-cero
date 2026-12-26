@@ -276,7 +276,10 @@ MD.npcOpts=function(n){
       const st=c.active[m.id],clueKeys=Object.keys(m.clues||{});
       const nextClue=clueKeys.find(k=>!st.clues.includes(k));
       if(nextClue)ops.push([`🔎 [${m.title}] Investigar pista`,()=>{this.clue(m.id,nextClue);return `🔎 Pista obtenida (${m.title}):\n${m.clues[nextClue]}`}]);
-      if(this.ready(m.id))Object.entries(m.resolutions).forEach(([rk,rv])=>ops.push([`✅ [${m.title}] ${rv.lb}`,()=>this.resolve(m.id,rk)]));
+      if(this.ready(m.id)){
+        if(typeof CINEMATICS!=='undefined')ops.push([`🎬 [${m.title}] Tomar decisión (escena)`,()=>{CINEMATICS.playMissionDecision(m.id);return ''}]);
+        Object.entries(m.resolutions).forEach(([rk,rv])=>ops.push([`✅ [${m.title}] ${rv.lb}`,()=>this.resolve(m.id,rk)]));
+      }
     }
   });
   return ops;
