@@ -4755,7 +4755,22 @@ function applyCinematicCameraIfActive(frame,delta){
   const insideRoom=!!frame.upperFloor||insideGroundFloorStructure(frame);
   const groundY=insideRoom?state.roomGroundY:groundYForPosition(frame,pose.lookAt.x,pose.lookAt.z);
   const lookAt={x:pose.lookAt.x,y:groundY+pose.lookAt.y,z:pose.lookAt.z};
-  const desired={x:pose.position.x,y:groundY+pose.position.y,z:pose.position.z};
+  let desired={x:pose.position.x,y:groundY+pose.position.y,z:pose.position.z};
+  if(insideRoom){
+    // En interiores, acercar la cámara y limitar al recinto para no atravesar paredes ni techos
+    const dx=desired.x-lookAt.x,dy=desired.y-lookAt.y,dz=desired.z-lookAt.z;
+    const dist=Math.hypot(dx,dy,dz)||1;
+    const maxIndoor=2.9;
+    if(dist>maxIndoor){
+      const k=maxIndoor/dist;
+      desired={x:lookAt.x+dx*k,y:Math.min(groundY+2.3,lookAt.y+dy*k),z:lookAt.z+dz*k};
+    }
+    const roomBox=frame.upperFloor?state.roomFloorInfo:(frame.interiorBuilding?{cx:frame.interiorBuilding.x,cz:frame.interiorBuilding.z,w:frame.interiorBuilding.w,d:frame.interiorBuilding.d,groundY,ceilingY:groundY+2.45}:null);
+    if(roomBox&&typeof clampSegmentToRoom==='function'){
+      const tLim=clampSegmentToRoom(lookAt,desired,roomBox,0.35);
+      desired={x:lookAt.x+(desired.x-lookAt.x)*tLim,y:lookAt.y+(desired.y-lookAt.y)*tLim,z:lookAt.z+(desired.z-lookAt.z)*tLim};
+    }
+  }
   const safePos=insideRoom?desired:positionCameraAboveTerrain(desired,lookAt,delta);
   const blend=1-Math.exp(-4.5*Math.max(0.001,Math.min(0.1,delta||0.016)));
   camera.position.lerp(new THREE.Vector3(safePos.x,safePos.y,safePos.z),blend);

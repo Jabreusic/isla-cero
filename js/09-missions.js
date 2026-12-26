@@ -300,11 +300,16 @@ const MD={
         let nz=Number.isFinite(npc.pz)?npc.pz:npc.z;
         if(typeof pp==='function'){try{const p=pp(npc);if(Array.isArray(p)&&Number.isFinite(p[0])&&Number.isFinite(p[1])){nx=p[0];nz=p[1]}}catch(_){}}
         if(Number.isFinite(nx)&&Number.isFinite(nz)){
+          let inferredInB=npc.inB&&typeof npc.inB==='object'?(npc.inB.int&&npc.inB.int.id):npc.inB;
+          if(!inferredInB&&typeof B!=='undefined'&&Array.isArray(B)){
+            const bHit=B.find(b=>b&&b.int&&b.int.id&&Math.abs(nx-b.x)<=((b.w||6)/2+0.45)&&Math.abs(nz-b.z)<=((b.d||6)/2+0.45));
+            if(bHit)inferredInB=bHit.int.id;
+          }
           return {
             x:nx,z:nz,
             entity:npc.n,
             placeId:placeId||this.mapTarget(npc.n)||null,
-            interiorId:npc.inB||null,
+            interiorId:inferredInB||null,
             floorId:npc.floorId||null,
             dynamic:true
           };
@@ -611,15 +616,6 @@ const MD={
     }
     const activeEm=(c.emergent||[]).find(e=>e.status==='active');
     if(activeEm)return `🚨 Contrato (${this.districtLabel(activeEm.district)}): ${activeEm.title} (+$${activeEm.pay})`;
-    if(!c.trackPaused){
-      const nextStory=this.getNextStoryMission();
-      if(nextStory){
-        const nextT=this.getNextTarget(nextStory.id);
-        const distTag=(nextT&&typeof pl!=='undefined'&&pl&&Number.isFinite(nextT.x)&&Number.isFinite(nextT.z)&&!(typeof upFloor!=='undefined'&&upFloor))
-          ?` · ${Math.round(Math.hypot(nextT.x-pl.x,nextT.z-pl.z))} m`:'';
-        return `📖 Historia Cap. ${nextStory.chapter} (${this.districtLabel(nextStory.district)}${distTag}): Habla con ${nextStory.giver} — «${nextStory.title}»`;
-      }
-    }
     return '';
   },
   districtAnchor(dist){
@@ -905,9 +901,6 @@ const MD={
     }
     if(typeof MI_CAMINO!=='undefined')MI_CAMINO.onEvent(ev,payload)},
   npcOpts(n){const c=this.ensure(),ops=[];
-    if(CAST[n.n]){
-      ops.push(['💬 [Personaje clave] Opinión, vínculos y confidencia',()=>CAST_SYS.talk(n.n)]);
-    }
     // 1. Llegada a Cero + Una isla de oportunidades (Vecina Carmen)
     if(n.n==='Vecina Carmen'){
       if(this.canStart('ch1_llegada'))ops.push(['🏠 [Cap. 1] «Llegada a Cero» — Empezar en Barrio Sur',()=>this.startWithScene('ch1_llegada')]);
@@ -1008,6 +1001,9 @@ const MD={
     if(n.n==='Pelao'&&c.active.side_barrio_fiado){
       if(!c.active.side_barrio_fiado.clues.includes('pelao'))ops.push(['🔎 [Libreta de fiado] Investigar la mercancía de Pelao',()=>{this.clue('side_barrio_fiado','pelao');return 'Notas cajas sin factura detrás de Pelao. Tiene dinero de sobra para pagarle a Doña Rosa.'}]);
       else ops.push(['💪 [Libreta de fiado] Cobrarle la deuda de Doña Rosa (+$55)',()=>this.resolve('side_barrio_fiado','confront_pelao')]);
+    }
+    if(CAST[n.n]){
+      ops.push(['💬 [Personaje clave] Opinión, vínculos y confidencia',()=>CAST_SYS.talk(n.n)]);
     }
     return ops}
 };

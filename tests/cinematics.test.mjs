@@ -195,27 +195,31 @@ test('Flujo conectado extremo a extremo: prólogo → misión → GPS automátic
   assert.equal(safePose.lookAt.x, -80);
   assert.equal(safePose.lookAt.z, -90);
 
-  // Elegir opción en prólogo inicia ch1_llegada y muestra siguiente paso
+  // Elegir opción en prólogo inicia ch1_llegada sin contaminar el diálogo hablado
   runInContext('CINEMATICS.advance()', context);
   assert.equal(runInContext("CINEMATICS.choose('barrio_solidario')", context), true);
-  const replyBeat = runInContext('CINEMATICS.getActive().beats[CINEMATICS.getActive().index]', context);
-  assert.match(replyBeat.text, /Siguiente paso:/);
+  assert.ok(S.camp.active.ch1_llegada);
   runInContext('CINEMATICS.advance()', context);
 
-  // 2. Completar ch1_llegada deja 0 activas, pero HUD y NAV_HUD guían automáticamente a la siguiente misión principal (ch1_favor)
+  // 2. Completar ch1_llegada deja 0 activas y NO auto-marca la siguiente misión (queda libre como blip GTA)
   runInContext("MD.clue('ch1_llegada', 'casera')", context);
   runInContext("MD.resolve('ch1_llegada', 'ask_shelter')", context);
-  const hudAfter = runInContext('MD.hudObjective()', context);
-  assert.match(hudAfter, /Historia Cap\. 1/i);
-  assert.match(hudAfter, /Chino, mecánico/i);
+  assert.equal(runInContext('MD.hudObjective()', context), '');
+  assert.equal(runInContext('NAV_HUD.getPrimaryObjective()', context), null);
+  const availBlips = runInContext('MD.getMapBlips()', context);
+  assert.ok(availBlips.some(b => b.missionId === 'ch1_favor' && b.letter === 'CH' && b.status === 'available'));
 
-  const primaryObj = runInContext('NAV_HUD.getPrimaryObjective()', context);
-  assert.ok(primaryObj);
-  assert.equal(primaryObj.source, 'story_next');
-  assert.equal(primaryObj.missionId, 'ch1_favor');
-  assert.equal(primaryObj.nextAction, 'Hablar con Chino, mecánico');
+  // 3. Al entrar al edificio donde está el NPC (incluso sin npc.inB), NAV_HUD NO pide salir al exterior
+  const rosaBld = { x: 14, z: -8, w: 7, d: 6, n: 'Colmado de Rosa', int: { id: 'rosa', entrySide: 'north' } };
+  context.B = [rosaBld];
+  const guidanceInside = runInContext(
+    "NAV_HUD.resolveSpatialGuidance({ x: 14.2, z: -8.1, placeId: 'rosa', interiorId: null }, { x: 14, z: -6.5 }, { inBld: B[0], upFloor: null })",
+    context
+  );
+  assert.equal(guidanceInside.floorRelation, 'same');
+  assert.equal(guidanceInside.spaceHint, '');
 
-  // 3. NARRATIVE_DIRECTOR.arcs (no .active) se recoge en NAV_HUD.collectObjectives()
+  // 4. NARRATIVE_DIRECTOR.arcs (no .active) se recoge en NAV_HUD.collectObjectives()
   S.narrative = {
     arcs: [{ id: 'arc_1', scope: 'player', status: 'active', title: 'Deuda oculta', leadNpc: 'Mikey', stage: 1, totalStages: 3 }]
   };
@@ -329,4 +333,28 @@ test('GPS prioriza entradas 3D/WSD (no centro 2D invertido), detecta NPCs en AM 
   assert.match(indexHtml, /ISLA_3D_PRIMARY\s*=\s*true/);
   assert.match(indexHtml, /bootPrimary3D/);
   assert.match(titleJs, /bootPrimary3D/);
+});
+
+test('groupNpcOpts promueve pistas (🔎), escenas de decisión (🎬) e inicios de misión al primer clic', () => {
+  const uiSource = readFileSync(new URL('../js/06-ui.js', import.meta.url), 'utf8');
+  const startIdx = uiSource.indexOf('function groupNpcOpts(raw){');
+  const endIdx = uiSource.indexOf('const NPC_CATS=', startIdx);
+  const fnCode = uiSource.slice(startIdx, endIdx);
+  const ctx = createContext({});
+  runInContext(fnCode, ctx);
+
+  const grouped = ctx.groupNpcOpts([
+    ['Saludar', () => {}],
+    ['💬 [Personaje clave] Opinión, vínculos y confidencia', () => {}],
+    ['⚡ [Cap. 1] «La cuenta de la luz» — Investigar los apagones', () => {}],
+    ['🔎 [La cuenta de la luz] Preguntar qué vio en los apagones', () => {}],
+    ['🎬 [La cuenta de la luz] Tomar decisión (escena)', () => {}],
+    ['🎁 Regalar algo', () => {}]
+  ]);
+
+  assert.equal(grouped.urgent.length, 2);
+  assert.match(grouped.urgent[0][0], /^🎬/);
+  assert.match(grouped.urgent[1][0], /^🔎/);
+  assert.match(grouped.story[0][0], /\[Cap\. 1\]/);
+  assert.match(grouped.story[1][0], /\[Personaje clave\]/);
 });

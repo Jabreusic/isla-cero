@@ -267,14 +267,23 @@ function servingSeller(name,sx,sz){
 }
 function groupNpcOpts(raw){
   const g={urgent:[],story:[],work:[],talk:[],social:[],street:[]};
+  const isActiveMissionAction=l=>/^(🎬|🔎|✅)\s*\[/i.test(l)
+    ||(/^[^\w\s]*\s*\[(Llegada a Cero|Un favor pendiente|La cuenta de la luz|El precio del barrio|Gente de confianza|Cap\. 1 Final|Libreta de fiado)\]/i.test(l));
+  const isMissionStart=l=>/\[Cap\.\s*\d|\[Secundaria\]/i.test(l);
   raw.forEach(opt=>{const l=String(opt[0]||'');
-    if(/^(📦|🔧 Recoger|🔧 Entregar|🌿 Entregar|💼 Entregar|📞 Completar favor|✅ Cumplir promesa|🚨 Hablar del asalto|⚡ Asunto pendiente:|Ayudar: compartir|Ayudar: usar)/i.test(l))g.urgent.push(opt);
-    else if(/\[Cap\.|\[Secundaria\]|\[Personaje clave\]|\[Llegada|\[La cuenta|\[Un favor|\[El precio|\[Gente de|\[Final|Exponer los archivos|pruebas de corrupción|🔎 \[/i.test(l))g.story.push(opt);
+    if(/^(📦|🔧 Recoger|🔧 Entregar|🌿 Entregar|💼 Entregar|📞 Completar favor|✅ Cumplir promesa|🚨 Hablar del asalto|⚡ Asunto pendiente:|Ayudar: compartir|Ayudar: usar)/i.test(l)||isActiveMissionAction(l))g.urgent.push(opt);
+    else if(isMissionStart(l)||/\[Personaje clave\]|\[Final|Exponer los archivos|pruebas de corrupción/i.test(l))g.story.push(opt);
     else if(/bolsillear|estafa|amenazar|^pelear$/i.test(l))g.street.push(opt);
     else if(/^saludar$|^hablar\b|^preguntar\b|^vender\b|^escuchar cómo se siente|^💬 Conversación profunda|^✨ /i.test(l))g.talk.push(opt);
     else if(/^ayudar|dar \$10|🎁 Regalar|🎁 Beneficios|👤 Ver perfil|💬 Escribir por Cero-Chat|🎤 Tirar freestyle|pana|pareja|cita romántica|salir a pasar|disculparte/i.test(l))g.social.push(opt);
     else g.work.push(opt);
   });
+  // Prioridad dentro de urgentes: 🎬 escena de decisión > 🔎 pista > ✅ resolución > otros urgentes
+  const urgentRank=label=>/^🎬/.test(label)?0:/^🔎/.test(label)?1:/^✅/.test(label)?2:/^[^\w\s]*\s*\[/.test(label)?3:4;
+  g.urgent.sort((a,b)=>urgentRank(String(a[0]))-urgentRank(String(b[0])));
+  // Prioridad dentro de historia: iniciar misión Cap. / Secundaria antes de [Personaje clave]
+  const storyRank=label=>/\[Cap\.\s*\d/i.test(label)?0:/\[Secundaria\]/i.test(label)?1:/\[Personaje clave\]/i.test(label)?3:2;
+  g.story.sort((a,b)=>storyRank(String(a[0]))-storyRank(String(b[0])));
   const talkRank=label=>/^hablar$/i.test(label)?0:/^💬 Conversación profunda/i.test(label)?1:/^✨ /i.test(label)?2:/^escuchar/i.test(label)?3:/^saludar$/i.test(label)?4:5;
   g.talk.sort((a,b)=>talkRank(String(a[0]))-talkRank(String(b[0])));
   return g}
@@ -701,6 +710,7 @@ function showPie(o,opts,chipTxt){
       if(typeof _dlgActionBusy!=='undefined')_dlgActionBusy=true;
       try{r=f()}finally{if(typeof _dlgActionBusy!=='undefined')_dlgActionBusy=false}
       if(isNav){delete o._pieNav;return}
+      if(typeof CINEMATICS!=='undefined'&&typeof CINEMATICS.isActive==='function'&&CINEMATICS.isActive()){closeDlg();return}
       const norm=(typeof INTERACTION_ARCH!=='undefined'&&INTERACTION_ARCH.normalizeResult)?INTERACTION_ARCH.normalizeResult(r):null;
       const resStr=norm?norm.message:(r===undefined||r===null||r==='undefined'?'':String(r));
       if(cur!==prevObj&&cur!==null){if(resStr.trim())toast(resStr);return}
@@ -845,11 +855,18 @@ if(isNpcDlg){
     const quickTalk=unmet
       ?(g.talk.find(x=>/^saludar$/i.test(String(x[0]||'')))||g.talk.find(x=>/^hablar$/i.test(String(x[0]||''))))
       :(canDeep?deepOpt:(g.talk.find(x=>/^hablar$/i.test(String(x[0]||'')))||g.talk.find(x=>/^saludar$/i.test(String(x[0]||'')))));
-    opts=g.urgent.length<=3?[...g.urgent]:[...g.urgent.slice(0,2),[`⚡ Más urgentes (${g.urgent.length})`,()=>{dlgCat='urgent';piePage=0;o._pieNav=1;show(o,dlgLastMsg);delete o._pieNav;return ''},'pri']];
-    if(quickTalk&&!opts.includes(quickTalk))opts.push([quickTalk[0],quickTalk[1],'pri']);
+    opts=g.urgent.length<=2
+      ?g.urgent.map(u=>[u[0],u[1],'pri'])
+      :[...g.urgent.slice(0,2).map(u=>[u[0],u[1],'pri']),[`⚡ Más de misión (${g.urgent.length})`,()=>{dlgCat='urgent';piePage=0;o._pieNav=1;show(o,dlgLastMsg);delete o._pieNav;return ''},'pri']];
+    // Si el NPC tiene una misión disponible para iniciar, ponerla al primer clic (sin buscar en submenús)
+    const missionStartOpt=g.story.find(x=>/\[Cap\.\s*\d|\[Secundaria\]/i.test(String(x[0]||'')));
+    if(missionStartOpt&&!opts.some(x=>x[0]===missionStartOpt[0])){
+      opts.push([missionStartOpt[0],missionStartOpt[1],'pri']);
+    }
+    if(quickTalk&&!opts.some(x=>x[0]===quickTalk[0]))opts.push([quickTalk[0],quickTalk[1],g.urgent.length||missionStartOpt?'soc':'pri']);
     if(opts.length<2){
       const smartAction=g.story[0]||g.social.find(x=>/^(🕊️|🤝 Hacerse Pana|❤️ Proponer)/i.test(String(x[0]||'')));
-      if(smartAction&&!opts.includes(smartAction))opts.push([smartAction[0],smartAction[1],'soc']);
+      if(smartAction&&!opts.some(x=>x[0]===smartAction[0]))opts.push([smartAction[0],smartAction[1],'soc']);
     }
     NPC_CATS.forEach(([k,lb])=>{if(g[k].length)opts.push([`${lb} (${g[k].length})`,()=>{dlgCat=k;piePage=0;o._pieNav=1;show(o,dlgLastMsg);delete o._pieNav;return ''},'cat'])});
   }else{

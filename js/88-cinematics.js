@@ -1111,9 +1111,10 @@ var CINEMATICS = (() => {
       foot: root.querySelector('#cineFoot')
     };
 
-    _dom.titleCard.addEventListener('click', () => advance());
-    _dom.dialogueCard.addEventListener('click', () => {
+    _dom.titleCard.addEventListener('click', (e) => { e.stopPropagation(); advance(); });
+    _dom.root.addEventListener('click', (e) => {
       if (!_active) return;
+      if (e.target && e.target.closest && e.target.closest('button, input, .cine-choices')) return;
       if (_active.typing) { finishTypewriter(); return; }
       const beat = _active.beats[_active.index];
       if (beat && beat.decision && !_active.choiceMadeOnBeat) return;
@@ -1356,21 +1357,12 @@ var CINEMATICS = (() => {
       }
     }
 
-    // Construir pista clara de siguiente paso para no dejar al jugador sin dirección tras cerrar la escena
-    let nextStepNote = '';
-    if (!_active.replay && typeof MD !== 'undefined') {
-      if (typeof MD.hudObjective === 'function') {
-        const hudNext = MD.hudObjective();
-        if (hudNext) nextStepNote = `\n\n🧭 Siguiente paso: ${hudNext}`;
-      }
-    }
-
-    // Inyectar beat de respuesta inmediata con los pills de impacto visibles
-    if (ch.reply || pills.length || nextStepNote) {
+    // Inyectar beat de respuesta inmediata con los pills de impacto visibles (sin texto técnico pegado al diálogo)
+    if (ch.reply || pills.length) {
       const replyBeat = {
         speaker: (ch.reply && ch.reply.speaker) || beat.speaker || 'Narrador',
         mood: (ch.reply && ch.reply.mood) || 'serious',
-        text: (timedOut ? '(El tiempo se agotó.)\n' : '') + (outcomeMsg || 'Tu decisión ha quedado grabada en Isla Cero.') + nextStepNote,
+        text: (timedOut ? '(El tiempo se agotó.)\n' : '') + (outcomeMsg || 'Tu decisión ha quedado grabada en Isla Cero.'),
         camera: beat.camera,
         _impactPills: pills
       };
@@ -1508,9 +1500,15 @@ var CINEMATICS = (() => {
     const beats = scene.buildBeats();
     if (!Array.isArray(beats) || !beats.length) return false;
 
-    // Cerrar diálogo abierto para que la cinemática respire sobre el mundo
-    if (typeof closeDlg === 'function' && typeof cur !== 'undefined' && cur) {
+    // Cerrar diálogo/pie/scrim abiertos para que la cinemática respire limpia sobre el mundo 3D
+    if (typeof closeDlg === 'function') {
       try { closeDlg(); } catch (_) {}
+    }
+    if (typeof document !== 'undefined') {
+      ['pie', 'dlg', 'scrim'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.hidden = true;
+      });
     }
 
     _active = {

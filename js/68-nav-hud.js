@@ -182,6 +182,18 @@ var NAV_HUD = (() => {
     return null;
   }
 
+  function buildingIdAtPoint(x, z, pad = 0.5) {
+    if (!Number.isFinite(x) || !Number.isFinite(z) || typeof B === 'undefined' || !Array.isArray(B)) return null;
+    for (let i = 0; i < B.length; i++) {
+      const b = B[i];
+      if (!b || !b.int || !b.int.id) continue;
+      const hw = (b.w || 6) / 2 + pad;
+      const hd = (b.d || 6) / 2 + pad;
+      if (Math.abs(x - b.x) <= hw && Math.abs(z - b.z) <= hd) return b.int.id;
+    }
+    return null;
+  }
+
   function resolveLiveNpcCoords(npcName) {
     if (!npcName) return null;
     const pools = [];
@@ -199,11 +211,13 @@ var NAV_HUD = (() => {
         } catch (_) {}
       }
       if (!Number.isFinite(nx) || !Number.isFinite(nz)) continue;
+      const rawInB = npc.inB && typeof npc.inB === 'object' ? (npc.inB.int && npc.inB.int.id) : npc.inB;
+      const inferredInB = rawInB || buildingIdAtPoint(nx, nz, 0.45);
       return {
         x: nx,
         z: nz,
         entity: npc.n,
-        interiorId: npc.inB || null,
+        interiorId: inferredInB || null,
         floorId: npc.floorId || null
       };
     }
@@ -220,7 +234,11 @@ var NAV_HUD = (() => {
     const playerBldId = curInBld && curInBld.int ? curInBld.int.id : (curFloor && curFloor.parentId ? curFloor.parentId : null);
 
     const targetFloorId = target.floorId || null;
-    const targetBldId = target.interiorId || null;
+    let targetBldId = target.interiorId || null;
+    if (!targetBldId && !targetFloorId && Number.isFinite(target.x) && Number.isFinite(target.z)) {
+      const insideId = buildingIdAtPoint(target.x, target.z, 0.45);
+      if (insideId) targetBldId = insideId;
+    }
     const targetSpace = targetFloorId ? 'upper_floor' : (targetBldId ? 'interior' : 'exterior');
 
     const out = {
@@ -231,6 +249,20 @@ var NAV_HUD = (() => {
       floorRelation: 'same', // 'same' | 'up' | 'down' | 'enter' | 'exit'
       spaceHint: ''
     };
+
+    // Si el jugador ya está dentro del edificio donde está el objetivo (por ID o por coordenadas), guiar directo al objetivo sin pedir salir
+    if (playerSpace === 'interior' && curInBld && targetSpace !== 'upper_floor') {
+      const sameById = !!(playerBldId && (targetBldId === playerBldId || target.placeId === playerBldId));
+      const sameByBox = Number.isFinite(target.x) && Number.isFinite(target.z) &&
+        Math.abs(target.x - curInBld.x) <= ((curInBld.w || 6) / 2 + 1.35) &&
+        Math.abs(target.z - curInBld.z) <= ((curInBld.d || 6) / 2 + 1.35);
+      if (sameById || sameByBox) {
+        out.targetSpace = 'interior';
+        out.floorRelation = 'same';
+        out.spaceHint = '';
+        return out;
+      }
+    }
 
     // Caso 1: Jugador en planta superior y objetivo en otra planta o exterior -> guiar a escaleras/salida
     if (playerSpace === 'upper_floor' && (targetSpace !== 'upper_floor' || targetFloorId !== playerFloorId)) {
@@ -666,61 +698,6 @@ var NAV_HUD = (() => {
           canClear: false,
           dynamic: !!next.dynamic
         });
-      }
-
-      // Si no hay misiones activas (y no se pausó el seguimiento), guiar a la siguiente misión principal del capítulo
-      if (!orderedIds.length && !camp.trackPaused && typeof MD.getNextStoryMission === 'function') {
-        const nextStory = MD.getNextStoryMission();
-        const nextT = nextStory && typeof MD.getNextTarget === 'function' ? MD.getNextTarget(nextStory.id) : null;
-        if (nextStory && nextT) {
-          let tx = nextT.x;
-          let tz = nextT.z;
-          let interiorId = nextT.interiorId || null;
-          let floorId = nextT.floorId || null;
-          if (nextT.npc) {
-            const liveNpc = resolveLiveNpcCoords(nextT.npc);
-            if (liveNpc) {
-              tx = liveNpc.x;
-              tz = liveNpc.z;
-              interiorId = liveNpc.interiorId;
-              floorId = liveNpc.floorId;
-            }
-          }
-          if ((!Number.isFinite(tx) || !Number.isFinite(tz)) && nextT.placeId) {
-            const place = resolvePlaceCoords(nextT.placeId);
-            if (place) { tx = place.x; tz = place.z; }
-          }
-          if (Number.isFinite(tx) && Number.isFinite(tz)) {
-            const st = styleForKind('main_mission');
-            const blipMeta = typeof MD.getBlipMeta === 'function' ? MD.getBlipMeta(nextStory) : { letter: 'M' };
-            list.push({
-              id: `story_next_${nextStory.id}`,
-              missionId: nextStory.id,
-              source: 'story_next',
-              kind: 'main_mission',
-              blipLetter: blipMeta.letter,
-              priority: 66,
-              title: nextStory.title,
-              description: `Habla con ${nextStory.giver} para iniciar «${nextStory.title}»`,
-              nextAction: `Hablar con ${nextStory.giver}`,
-              x: tx,
-              z: tz,
-              placeId: nextT.placeId || null,
-              entity: nextStory.giver,
-              interiorId,
-              floorId,
-              progress: 0,
-              total: 1,
-              ready: false,
-              available: true,
-              color: st.color,
-              accent: st.accent,
-              icon: '📖',
-              canClear: false,
-              dynamic: !!nextT.dynamic
-            });
-          }
-        }
       }
 
       // Contratos emergentes activos (WORLD_NEXUS)
