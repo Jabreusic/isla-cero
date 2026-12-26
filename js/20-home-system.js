@@ -21,6 +21,10 @@ const HOME_STORES={
 };
 
 // Catálogo ampliable de equipamiento y mobiliario doméstico (8 categorías)
+function homeItemArt(id,fallback='🏠'){
+  return typeof productArt==='function'&&HOME_CATALOG[id]?productArt(id):fallback;
+}
+
 const HOME_CATALOG={
   // Climatización
   abanico_pedestal:{id:'abanico_pedestal',n:'Abanico de Pedestal',cat:'clima',price:75,w:1,d:1,powerW:65,store:'electro',needsPower:1,speeds:3,coolC:4,desc:'3 velocidades · consume 65W · baja hasta -4°C'},
@@ -1237,7 +1241,7 @@ const HOME={
     const selectedHtml=selected?`<div class="store-inline-detail"><div class="store-inline-copy"><strong>${esc(selected.n)}</strong><span>${esc(selected.desc||'')}</span><small>${selected.needsPower?'⚡ Requiere luz · ':''}${selected.needsWater?'💧 Requiere agua · ':''}${selected.powerW}W ${online?'· Envío $12':''}</small></div><div class="store-actions">${here&&!online&&typeof PHYS!=='undefined'?`<button type="button" data-home-buy-3d="${selected.id}"><strong>📐 Comprar y colocar en 3D</strong><span>$${selected.price}</span></button>`:''}<button type="button" data-home-buy="${selected.id}"><strong>🛒 Comprar e instalar 3D</strong><span>$${selected.price+(online?12:0)}</span></button></div></div>`:'';
     const html=`<div class="storefront"><div class="store-hero"><small>HOGAR · ${online?'TIENDA EN LÍNEA':'TIENDA RESIDENCIAL'}</small><strong>${esc(prop?.n||'Vivienda')}</strong><span>Compra muebles y equipos con presencia 3D y efectos reales en tu hogar.</span><div class="store-balances"><b>💵 Efectivo: $${S.m}</b><b>${list.length} opciones</b></div></div>`
       +`<div class="store-tabs" role="tablist" aria-label="Categorías del hogar">${Object.entries(HOME_CATS).map(([key,label])=>`<button type="button" role="tab" aria-selected="${key===curCat}" class="${key===curCat?'on':''}" data-home-category="${key}">${label}</button>`).join('')}</div>`
-      +`<div class="store-list">${list.map(it=>`<div class="store-entry"><button type="button" class="store-product${selected&&selected.id===it.id?' on':''}" aria-expanded="${!!(selected&&selected.id===it.id)}" data-home-item="${it.id}"><span class="store-icon" aria-hidden="true">${it.cat==='clima'?'❄️':it.cat==='entretenimiento'?'📺':it.cat==='cocina'?'🍳':it.cat==='limpieza'?'🧹':it.cat==='seguridad'?'🔒':it.cat==='mobiliario'?'🛋️':'🏠'}</span><span class="store-copy"><strong>${esc(it.n)}</strong><small>${esc(it.desc||'')}</small></span><span class="store-price">$${it.price+(online?12:0)}</span></button>${selected&&selected.id===it.id?selectedHtml:''}</div>`).join('')}</div>`
+      +`<div class="store-list">${list.map(it=>`<div class="store-entry"><button type="button" class="store-product${selected&&selected.id===it.id?' on':''}" aria-expanded="${!!(selected&&selected.id===it.id)}" data-home-item="${it.id}"><span class="store-icon" aria-hidden="true">${homeItemArt(it.id)}</span><span class="store-copy"><strong>${esc(it.n)}</strong><small>${esc(it.desc||'')}</small></span><span class="store-price">$${it.price+(online?12:0)}</span></button>${selected&&selected.id===it.id?selectedHtml:''}</div>`).join('')}</div>`
       +`<button type="button" class="store-back" data-home-back>← Volver a Mi Vivienda</button></div>`;
     show({n:online?'📦 Tienda Residencial Online':'🏬 Tienda de Muebles y Electrodomésticos',phone:1,o:()=>[]},`Destino: ${prop?.n||'sin vivienda'}. Se instala físicamente en 3D o colócalo donde quieras.`,html);
     if(typeof document==='undefined')return;
@@ -1295,7 +1299,7 @@ const HOME={
       for(const r of pr.rooms)actions.push({ic:'📍',lb:`Mover a ${r.n}`,sub:'Reubica el objeto dentro de la vivienda',price:'Mover',fn:()=>this.moveItem(propId,uid,r.id).msg});
       actions.push({ic:'🔄',lb:'Girar 90°',sub:'Cambia la orientación 3D del objeto',price:'Girar',fn:()=>this.rotateItem(propId,uid).msg||'Objeto girado.'});
     }
-    const html=`<div class="storefront"><div class="store-hero"><small>EQUIPO 3D INSTALADO · ${esc(room?.n||obj.roomId)} · ${here?'📍 PRESENTE':'📱 REMOTO'}</small><strong>${esc(it.n)}</strong><span>${esc(it.desc||'')}</span><div class="store-balances">${it.needsPower?`<b>${obj.on?'🟢 Encendido':'⚪ Apagado'}</b>`:''}<b>Estado: ${obj.condition}%</b><b>⚡ ${it.powerW}W</b></div>${here?'':'<div class="store-notice">Acude físicamente a esta vivienda para encender, usar, mover o girar este equipo.</div>'}${notice?`<div class="store-notice" role="status">${esc(notice)}</div>`:''}</div>`
+    const html=`<div class="storefront"><div class="store-hero"><small>EQUIPO 3D INSTALADO · ${esc(room?.n||obj.roomId)} · ${here?'📍 PRESENTE':'📱 REMOTO'}</small><strong><span class="home-art">${homeItemArt(obj.itemId)}</span>${esc(it.n)}</strong><span>${esc(it.desc||'')}</span><div class="store-balances">${it.needsPower?`<b>${obj.on?'🟢 Encendido':'⚪ Apagado'}</b>`:''}<b>Estado: ${obj.condition}%</b><b>⚡ ${it.powerW}W</b></div>${here?'':'<div class="store-notice">Acude físicamente a esta vivienda para encender, usar, mover o girar este equipo.</div>'}${notice?`<div class="store-notice" role="status">${esc(notice)}</div>`:''}</div>`
       +`<div class="store-list">${actions.map((a,i)=>`<div class="store-entry"><button type="button" class="store-product" data-item-act="${i}"><span class="store-icon" aria-hidden="true">${a.ic}</span><span class="store-copy"><strong>${esc(a.lb)}</strong><small>${esc(a.sub)}</small></span><span class="store-price">${esc(a.price)}</span></button></div>`).join('')}</div>`
       +`<button type="button" class="store-back" data-item-back>← Volver a Mi Vivienda</button></div>`;
     show({n:`🛠️ ${it.n}`,phone:1,o:()=>[]},here?'Elige cómo usar o ubicar este objeto.':'Solo consulta remota: acude físicamente a la vivienda.',html);
@@ -1314,8 +1318,8 @@ const HOME={
     const hasBotInv=Array.isArray(S.inv)&&S.inv.includes('botellon_agua');
     const hasGasInv=Array.isArray(S.inv)&&S.inv.includes('tanque_gas');
     const actions=[];
-    if(here&&hasBotInv)actions.push({ic:'💧',lb:'Instalar Botellón de Agua 3D (de mochila)',sub:'Coloca el botellón físicamente en tu vivienda para beber agua potable',price:'Instalar 3D',fn:()=>typeof placeBotellonAtHome==='function'?placeBotellonAtHome(propId):'No disponible.'});
-    if(here&&hasGasInv)actions.push({ic:'🔥',lb:'Conectar Tanque de Gas GLP 3D (de mochila)',sub:'Conecta el cilindro de gas a tu estufa doméstica',price:'Conectar 3D',fn:()=>typeof placeGasTankAtHome==='function'?placeGasTankAtHome(propId):'No disponible.'});
+    if(here&&hasBotInv)actions.push({ic:homeItemArt('botellon_3d','💧'),lb:'Instalar Botellón de Agua 3D (de mochila)',sub:'Coloca el botellón físicamente en tu vivienda para beber agua potable',price:'Instalar 3D',fn:()=>typeof placeBotellonAtHome==='function'?placeBotellonAtHome(propId):'No disponible.'});
+    if(here&&hasGasInv)actions.push({ic:homeItemArt('tanque_gas_3d','🔥'),lb:'Conectar Tanque de Gas GLP 3D (de mochila)',sub:'Conecta el cilindro de gas a tu estufa doméstica',price:'Conectar 3D',fn:()=>typeof placeGasTankAtHome==='function'?placeGasTankAtHome(propId):'No disponible.'});
     if(here){
       for(const {entry,index} of entries){
         const it=HOME_CATALOG[entry.itemId];
@@ -1326,7 +1330,7 @@ const HOME={
           continue;
         }
         const vis=this.itemVisualMeta(entry.itemId);
-        actions.push({ic:'📐',lb:`Posicionar en 3D: ${it?.n||entry.itemId}`,sub:'Elige tú mismo el lugar exacto dentro de tu vivienda',price:'Colocar 3D',close:1,fn:()=>{if(typeof PHYS!=='undefined')PHYS.startDecorPlace(propId,entry.itemId,it?.n||entry.itemId,vis.c,vis.k,vis.w,vis.d,vis.h,{storageIdx:index});return ''}});
+        actions.push({ic:homeItemArt(entry.itemId,'📐'),lb:`Posicionar en 3D: ${it?.n||entry.itemId}`,sub:'Elige tú mismo el lugar exacto dentro de tu vivienda',price:'Colocar 3D',close:1,fn:()=>{if(typeof PHYS!=='undefined')PHYS.startDecorPlace(propId,entry.itemId,it?.n||entry.itemId,vis.c,vis.k,vis.w,vis.d,vis.h,{storageIdx:index});return ''}});
         if(typeof INTERIOR_EDITOR!=='undefined'&&it)actions.push({ic:'🗺️',lb:`Buscar espacio para ${it.n}`,sub:'Revisa la ubicación en el plano antes de confirmar',price:'Plano',close:1,fn:()=>INTERIOR_EDITOR.open(propId,{...vis,id:it.id,n:it.n,storageIdx:index,findSpace:true})});
         for(const room of pr.rooms){
           actions.push({ic:'📍',lb:`Instalar automático: ${it?.n||entry.itemId} → ${room.n}`,sub:'Ubica en el primer espacio libre de esa habitación',price:'Auto',fn:()=>this.placeStoredItem(index,propId,room.id).msg});
@@ -1390,7 +1394,7 @@ const HOME={
     if(pr.role==='owner'&&pr.expansions.includes('nueva_habitacion')){
       allActions.push({area:'convivencia',ctx:'📱 Teléfono',ic:'🔑',lb:pr.rentedOutIncome?'Habitación adicional alquilada (+$35/día)':'Alquilar habitación adicional (+$35/día)',sub:'Genera ingresos diarios automáticos por alquiler',price:pr.rentedOutIncome?'Activa':'Alquilar',stay:1,fn:()=>{pr.rentedOutIncome=pr.rentedOutIncome?0:35;save();return pr.rentedOutIncome?'Habitación alquilada (+$35/día).':'Dejaste de alquilar la habitación.'}});
     }
-    pr.placed.forEach(p=>allActions.push({area:'mobiliario',ctx:'📍 Objeto en casa',ic:'🛠️',lb:HOME_CATALOG[p.itemId]?.n||p.itemId,sub:`${pr.rooms.find(r=>r.id===p.roomId)?.n||p.roomId} · ${HOME_CATALOG[p.itemId]?.needsPower?(p.on?'🟢 Encendido · ':'⚪ Apagado · '):''}Estado ${p.condition}%`,price:'Gestionar',fn:()=>{this.openItemDlg(pid,p.uid)}}));
+    pr.placed.forEach(p=>allActions.push({area:'mobiliario',ctx:'📍 Objeto en casa',ic:homeItemArt(p.itemId,'🛠️'),lb:HOME_CATALOG[p.itemId]?.n||p.itemId,sub:`${pr.rooms.find(r=>r.id===p.roomId)?.n||p.roomId} · ${HOME_CATALOG[p.itemId]?.needsPower?(p.on?'🟢 Encendido · ':'⚪ Apagado · '):''}Estado ${p.condition}%`,price:'Gestionar',fn:()=>{this.openItemDlg(pid,p.uid)}}));
     Object.values(h.props).filter(p=>p.id!==pid&&['owner','tenant'].includes(p.role)).forEach(p=>allActions.push({area:'resumen',ctx:'📱 Teléfono',ic:'🏠',lb:`Cambiar a ${p.n}`,sub:'Gestionar esta otra propiedad',price:'Abrir',fn:()=>{this.openMyHomeDlg(p.id)}}));
 
     if(!here&&typeof phoneMapPlace==='function'&&phoneMapPlace('home_'+pid)){

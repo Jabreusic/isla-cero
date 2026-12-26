@@ -109,6 +109,12 @@ pawn coop mybiz pension_palma torres_sur armeria minimarket_centro galeria
 dispensario oasis drink_sur casa_barrio rosa nuevo colmado_esquina colmado_puerto
 accion_pintar accion_personaje vital_wc vital_social vital_fun golpe_izq golpe_der guardia
 esquivar apuntar disparar encendido bocina salir_auto vehicle_moto accion_correr
+nevera estufa microondas licuadora freidora_aire cafetera congelador tostadora
+purificador fregadero_trastes lavadora secadora aspiradora plancha estacion_limpieza_hogar zafacon_hogar
+cama_basica cama_ortopedica sofa mesa_comedor mesa_hogar armario escritorio estanteria
+cama_infantil mesa_dibujo_kids estante_peluches alfombra_arcoiris lampara_luna casita_juegos lampara_pie lampara_techo
+abanico_pedestal abanico_techo abanico_pared aire_ac extractor tv_smart equipo_sonido bocinas_bt
+consola calentador_agua espejo_bano inversor_hogar cerradura_ref camara_hogar alarma_hogar detector_humo
 `.trim().split(/\s+/).map((name,i)=>[name,i]));
 
 function gameIcon(name,extra=''){
@@ -120,6 +126,7 @@ function gameIcon(name,extra=''){
 }
 
 const PRODUCT_ICON_ALIASES = new Map(Object.entries({
+  botellon_3d:'botellon_agua',tanque_gas_3d:'tanque_gas',
   botella_agua:'agua',celular:'telefono',coco:'coco_fresco',
   empanada_casera:'empanada',empanada_horneada:'empanada',
   cafe_especialidad:'cafe_taza',cafe_valle:'cafe_taza',cafe_carretera:'cafe_taza',

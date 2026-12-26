@@ -592,7 +592,18 @@ else if(a==='cool_off'){anm(o,'tired',2.5);L.comfort=Math.min(100,L.comfort+2.5*
 else if(a==='fetch_water'){if(!L.rs)L.rs=tm+8;anm(o,'use',2);if(tm>L.rs){L.rs=0;L.thirst=Math.min(100,L.thirst+32);shout(o,'Conseguí algo de agua pa resolver.',2.2);done(o)}}
 else if(a==='flee_bank'||a==='flee_robbery'){o.mv=0}
 else if(a==='watch'){if(tm>g.tx||!ACC.length)done(o)}else if(a==='back'){L.gl=null;L.lastDecision='rutina_normal';if(o.t0){o.t=o.t0;o.t0=null}if(typeof NPC_MIND!=='undefined')NPC_MIND.getMind(o.n,o).lastDecision='rutina_normal'}}
-function bump(a,b){a.bc=b.bc=tm+4;anm(a,'hit',.5);anm(b,'hit',.5);variedShout(a,'choque_persona',['¡Fíjate!','¡Ey, mira por dónde vas!','¡Ay, cuidado ahí!','¡Casi me tumbas!'],1.5);variedShout(b,'choque_persona',['¡Ay, cuidado!','¡Oye, suave!','¡Mira por dónde caminas!','¡Tú me empujaste!'],1.5);const k=a.t==='kid'?a:b.t==='kid'?b:null;if(k&&Math.random()<.5)trip(k);else if(Math.random()<.2)argue(a,b,4,['¡Mira por dónde caminas!','¡Fíjate, manín!','¡Casi me tumbas!'],['¡Tú me empujaste!','¡Iba mirando, loco!','¡Suave, que no hay que pelear!'], 'discusion_choque')}
+function bump(a,b){
+  a.bc=b.bc=tm+12;
+  const ap=typeof pp==='function'?pp(a):[a.x,a.z];
+  const nearJam=typeof TR!=='undefined'&&TR.some(v=>v&&v.st==='drive'&&(v.v||0)<.35&&Math.hypot((v.x||0)-ap[0],(v.z||0)-ap[1])<5.5);
+  if(nearJam)return;
+  anm(a,'hit',.5);anm(b,'hit',.5);
+  variedShout(a,'choque_persona',['¡Fíjate!','¡Ey, mira por dónde vas!','¡Ay, cuidado ahí!','¡Casi me tumbas!'],1.5);
+  variedShout(b,'choque_persona',['¡Ay, cuidado!','¡Oye, suave!','¡Mira por dónde caminas!','¡Tú me empujaste!'],1.5);
+  const k=a.t==='kid'?a:b.t==='kid'?b:null;
+  if(k&&Math.random()<.5)trip(k);
+  else if(Math.random()<.12)argue(a,b,4,['¡Mira por dónde caminas!','¡Fíjate, manín!','¡Casi me tumbas!'],['¡Tú me empujaste!','¡Iba mirando, loco!','¡Suave, que no hay que pelear!'], 'discusion_choque');
+}
 function knockH(h,v){h.L.hp=Math.max(0,h.L.hp-20);h.L.inj=h.L.hp<40?'fractura':'golpe';h.L.injuryRest=0;tumble(h,3.5);variedShout(h,'atropello_victima',['¡Ay, me pegó!','¡Diache, me diste!','¡Llamen a alguien, me duele!','¡Mira cómo me dejaste!'],3);v.hold=8;v.v=0;variedShout(v,'atropello_conductor',['¡Se me atravesó!','¡Frena, frena!','¡Ay, no lo vi!','¡Qué lío, déjame ver si está bien!'],3);if(v.t==='moto')v.dn=tm+8;news(`${h.n} fue atropellado por un ${v.t==='moto'?'motorista':'vehículo'}.`);const p=pp(h);spawnAmb(p[0],p[1],'¡Atropello en la calle!');witAt(p[0],p[1],['¡Lo atropellaron!','¡Llamen a alguien!','¡Oye, busca una ambulancia!','¡Tenía que venir más despacio!'],'testigo_atropello')}
 function summarizeNpcLife(o,dt){
 const L=o.L,scale=o.vis?1:.7,pos=pp(o),indoors=!!bldAt(pos[0],pos[1],.1);

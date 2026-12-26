@@ -223,7 +223,30 @@ function showPhoneRecents(){const html=phoneRecentApps.length?`<div class="recen
 function openPhoneRecents(){if(!cur||!cur.phone||cur.phoneRecent)return;const prev=capturePhoneView();if(prev)phoneHistory.push(prev);showPhoneRecents()}
 function setTheme(t){try{localStorage.setItem('islacero_theme',t)}catch(e){}if(document.documentElement)document.documentElement.setAttribute('data-theme',t)}
 try{const th=localStorage.getItem('islacero_theme');if(th&&document.documentElement)document.documentElement.setAttribute('data-theme',th)}catch(e){}
-let dlgCat=null,dlgObj=null,dlgLastMsg='',piePage=0,subTmr=null,lastPiePos=null,pieDialogueText='';
+let dlgCat=null,dlgObj=null,dlgLastMsg='',piePage=0,subTmr=null,lastPiePos=null,pieDialogueText='',pieDialogueLog=[];
+function pushPieDialogueTurn(who,text,role){
+  const clean=formatPCMoneyText(String(text||'').replace(/\s+\n/g,'\n').trim());
+  if(!clean)return;
+  const last=pieDialogueLog[pieDialogueLog.length-1];
+  if(last&&last.role===role&&last.text===clean)return;
+  pieDialogueLog.push({who:String(who||'').trim(),text:clean,role:role||'npc'});
+  if(pieDialogueLog.length>4)pieDialogueLog.splice(0,pieDialogueLog.length-4);
+}
+function renderPieDialogue(el,o){
+  if(!el)return;
+  const turns=pieDialogueLog.length?pieDialogueLog:(pieDialogueText?[{who:o?.n||'Personaje',text:pieDialogueText,role:'npc'}]:[]);
+  if(!turns.length){el.hidden=true;el.innerHTML='';return}
+  el.hidden=false;
+  const moodBadge=o&&o.deepConversation&&o.moodIcon&&o.emotion?` <span class="pie-mood">${esc(o.moodIcon+' '+o.emotion)}</span>`:'';
+  el.innerHTML=turns.map((t,idx)=>{
+    const latest=idx===turns.length-1?' pie-turn-latest':'';
+    const cls=t.role==='you'?'pie-turn pie-turn-you':'pie-turn pie-turn-npc';
+    const label=t.role==='you'?'Tú':esc(t.who||o?.n||'');
+    const badge=(t.role!=='you'&&idx===turns.length-1)?moodBadge:'';
+    return `<div class="${cls}${latest}"><span class="pie-speaker">${label}${badge}</span><div class="pie-text">${esc(t.text)}</div></div>`;
+  }).join('');
+  el.scrollTop=el.scrollHeight;
+}
 window.DEEP_CONVERSATION_CAMERA={
   state:null,
   start(npc){
@@ -245,7 +268,7 @@ window.DEEP_CONVERSATION_CAMERA={
 };
 function showSub(who,txt,sec){const el=$('sub');if(!el)return;const clean=formatPCMoneyText(String(txt||'').replace(/\s+/g,' ').trim());if(!clean){el.hidden=true;return}el.textContent=clean.length>180?clean.slice(0,177).trim()+'…':clean;el.hidden=false;clearTimeout(subTmr);subTmr=setTimeout(()=>{if($('sub'))$('sub').hidden=true},(sec||4.2)*1000)}
 let _dlgRenderSeq=0,_dlgActionBusy=false;
-function closeDlg(){_dlgRenderSeq++;if(!cur&&!(!window.DEEP_CONVERSATION_CAMERA||!window.DEEP_CONVERSATION_CAMERA.state))return;const invPopup=$('invSelectedActions');if(invPopup)invPopup.remove();cur=null;phoneHistory=[];phoneInternetCache.clear();dlgCat=null;dlgObj=null;dlgLastMsg='';piePage=0;pieDialogueText='';lastPiePos=null;if(typeof projectTargetScreen==='function')projectTargetScreen._anchor=null;if(window.DEEP_CONVERSATION_CAMERA)window.DEEP_CONVERSATION_CAMERA.end();const d=$('dlg'),p=$('pie'),pn=$('phone-nav');if(d){d.hidden=true;if(d.classList){d.classList.toggle('phone',false);d.classList.toggle('phone-launcher',false);d.classList.toggle('phone-recent',false);d.classList.toggle('live-dock',false)}}if(p)p.hidden=true;if(pn)pn.hidden=true;$('scrim').hidden=true;$('tabs').hidden=true;$('mm').hidden=true;$('dv').hidden=true;$('dm').hidden=false;if(document.body&&document.body.classList){document.body.classList.toggle('dlg-open',false);document.body.classList.toggle('dock-open',false);document.body.classList.toggle('deep-conversation',false)}save()}
+function closeDlg(){_dlgRenderSeq++;if(!cur&&!(!window.DEEP_CONVERSATION_CAMERA||!window.DEEP_CONVERSATION_CAMERA.state))return;const invPopup=$('invSelectedActions');if(invPopup)invPopup.remove();cur=null;phoneHistory=[];phoneInternetCache.clear();dlgCat=null;dlgObj=null;dlgLastMsg='';piePage=0;pieDialogueText='';pieDialogueLog=[];lastPiePos=null;if(typeof projectTargetScreen==='function')projectTargetScreen._anchor=null;if(window.DEEP_CONVERSATION_CAMERA)window.DEEP_CONVERSATION_CAMERA.end();const d=$('dlg'),p=$('pie'),pn=$('phone-nav');if(d){d.hidden=true;if(d.classList){d.classList.toggle('phone',false);d.classList.toggle('phone-launcher',false);d.classList.toggle('phone-recent',false);d.classList.toggle('live-dock',false)}}if(p)p.hidden=true;if(pn)pn.hidden=true;$('scrim').hidden=true;$('tabs').hidden=true;$('mm').hidden=true;$('dv').hidden=true;$('dm').hidden=false;if(document.body&&document.body.classList){document.body.classList.toggle('dlg-open',false);document.body.classList.toggle('dock-open',false);document.body.classList.toggle('deep-conversation',false)}save()}
 $('dx').addEventListener('click',()=>{if(cur&&!(cur.lock&&cur.lock()))closeDlg()});
 $('scrim').addEventListener('click',()=>{if(cur&&!(cur.lock&&cur.lock()))closeDlg()});
 $('phone-back').addEventListener('click',phoneBack);
@@ -324,8 +347,31 @@ function groupShopOpts(raw){
 function npcGreetingBubble(actor){
   const pick=arr=>arr[Math.floor(Math.random()*arr.length)];
   if(!actor||!actor.n)return pick(['¡Klk! ¿Dime to?','¡Buenas! ¿Qué tal?']);
-  if(typeof isEnemy==='function'&&isEnemy(actor.n))return pick(['¿Y qué tú quieres ahora?','No me busques la lengua hoy.']);
+  const charProf=typeof DIALOGUE_WORLD!=='undefined'&&typeof DIALOGUE_WORLD.getCharacterProfile==='function'
+    ?DIALOGUE_WORLD.getCharacterProfile(actor.n):null;
+  const tier=charProf?charProf.tier:'pueblo_trabajador';
+  if(typeof isEnemy==='function'&&isEnemy(actor.n)){
+    if(tier==='elite_politica'||tier==='elite_corporativa')return pick(['No tengo nada que tratar con usted.','Retírese antes de que llame a seguridad.']);
+    if(tier==='autoridad')return pick(['Circule. No me haga perder la paciencia.','Usted ya está fichado; mantenga distancia.']);
+    return pick(['¿Y qué tú quieres ahora?','No me busques la lengua hoy.']);
+  }
   const rv=typeof R==='function'?R(actor.n):0;
+  if(tier==='elite_politica'){
+    if(rv>=35)return pick(['Bienvenido, ciudadano. Me complace recibirle.','Adelante, siempre hay agenda para gente de confianza.']);
+    return pick(['Buenas. Sea breve, tengo agenda oficial.','Dígame, ciudadano. ¿Tiene audiencia solicitada?','¿En qué le puede servir este despacho?']);
+  }
+  if(tier==='elite_corporativa'){
+    if(rv>=35)return pick(['Buenos días. Siempre es productivo hablar con usted.','Adelante, hablemos de números.']);
+    return pick(['Buenas. Si tiene una propuesta concreta, le escucho.','Tiempo es liquidez. ¿En qué puedo ayudarle?','Dígame, por favor sea directo.']);
+  }
+  if(tier==='autoridad'){
+    if(rv>=35)return pick(['Buenas. Todo en orden por su sector.','Reportando novedad, ciudadano. ¿Qué necesita?']);
+    return pick(['Buenas. Documentos al día y hable claro.','¿Alguna novedad que reportar?','Dígame rápido, estoy de servicio.']);
+  }
+  if(tier==='calle_poder'){
+    if(rv>=35)return pick(['Habla claro, socio. ¿Cuál es la vuelta?','Dime, que contigo se puede hablar directo.']);
+    return pick(['Habla claro y sin rodeos.','Dime a ver qué traes.','¿Qué vuelta hay? Habla rápido.']);
+  }
   if(rv>=35)return pick(['¡Klk mi pana! Qué bueno verte.','¡Dime to, hermano! ¿Cómo anda la vuelta?','¡Ey, dime to! Siempre activo.']);
   if(actor.L){
     if(actor.L.hp<45)return 'No me siento muy bien hoy, coñaso...';
@@ -549,7 +595,7 @@ function positionPiePetals(px,py){
 }
 function updatePiePos(o){
   const pie=$('pie');if(!pie||pie.hidden||!o)return;
-  if(pie.dataset?.mode==='deep'||pie.dataset?.mode==='talk')return;
+  if(pie.dataset?.mode==='deep'||pie.dataset?.mode==='talk'||pie.dataset?.mode==='npc')return;
   const[px,py]=projectTargetScreen(o);
   if(pie.style&&pie.style.setProperty){pie.style.setProperty('--px',px+'px');pie.style.setProperty('--py',py+'px')}
   positionPiePetals(px,py);
@@ -644,12 +690,14 @@ function showPie(o,opts,chipTxt){
   }
   const dialogue=$('pieDialogue');
   if(dialogue){
-    const deep=o&&o.deepConversation&&pieDialogueText;
-    dialogue.hidden=!((dlgCat==='talk'||deep)&&pieDialogueText);
+    const isNpcConv=!!(pie.dataset&&(pie.dataset.mode==='npc'||pie.dataset.mode==='talk'||pie.dataset.mode==='deep'));
     if(dialogue.dataset)dialogue.dataset.tone=(o&&o.moodTone)||'neutral';
-    const moodBadge=deep&&o.moodIcon&&o.emotion?` [${o.moodIcon} ${o.emotion}]`:'';
-    dialogue.scrollTop=0;
-    dialogue.textContent=dialogue.hidden?'':`${o.n}${moodBadge}: ${pieDialogueText}`;
+    if(isNpcConv){
+      renderPieDialogue(dialogue,o);
+    }else{
+      dialogue.hidden=true;
+      dialogue.innerHTML='';
+    }
     dialogue.classList.toggle('bottom',py<(typeof innerHeight==='number'?innerHeight:720)*.4);
   }
   const nm=String(o.n||'').replace(/^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\s]+/u,'').split(/[·,(]/)[0].trim()||'Acción';
@@ -657,9 +705,9 @@ function showPie(o,opts,chipTxt){
     const icon=!dlgCat&&o&&!o.deepConversation&&typeof placeIcon==='function'
       ?placeIcon(o.b?.int?.id||(o.veh&&o.t==='car'?'vehicle_car':'')):'';
     if(icon)$('pieIc').innerHTML=icon;
-    else $('pieIc').textContent=dlgCat?'↩️':(o&&o.deepConversation&&o.moodIcon)?o.moodIcon:pieIconFor(o);
+    else $('pieIc').textContent=dlgCat?'↩️':(pie.dataset&&(pie.dataset.mode==='npc'||pie.dataset.mode==='talk'||pie.dataset.mode==='deep'))?'✕':pieIconFor(o);
   }
-  if($('pieNm'))$('pieNm').textContent=dlgCat?'Volver':o.deepConversation?'Cerrar':nm;
+  if($('pieNm'))$('pieNm').textContent=dlgCat?'Volver':(pie.dataset&&(pie.dataset.mode==='npc'||pie.dataset.mode==='talk'||pie.dataset.mode==='deep'))?'Cerrar':nm;
   hub.setAttribute('aria-label',dlgCat?'Volver a las opciones de '+nm:'Cerrar conversación con '+nm);
   hub.onclick=()=>{if(typeof AUDIO!=='undefined')AUDIO.play('ui_click');if(dlgCat){dlgCat=null;piePage=0;o._pieNav=1;show(o,dlgLastMsg);delete o._pieNav}else closeDlg()};
   ring.innerHTML='';
@@ -723,17 +771,21 @@ function showPie(o,opts,chipTxt){
         }
         return;
       }
+      const isNpcMode=!!(pie.dataset&&(pie.dataset.mode==='npc'||pie.dataset.mode==='talk'||pie.dataset.mode==='deep'));
+      const exitAction=/despedir|salir|cerrar|pelear|golpear|asaltar|robar|hurtar|bolsillear|subir|abordar|dormir|duchar|viajar/i.test(String(l));
       const keepTalk=dlgCat==='talk'&&/^(?:saludar$|hablar\b|preguntar\b|escuchar cómo se siente|✨ )/i.test(String(l))&&r!==undefined&&r!==null;
-      const keepOpen=keepTalk||(typeof INTERACTION_ARCH!=='undefined'&&INTERACTION_ARCH.shouldKeepRadialOpen&&INTERACTION_ARCH.shouldKeepRadialOpen(o,l,norm||resStr));
+      const keepNpcConv=isNpcMode&&!exitAction&&!!resStr.trim();
+      const keepOpen=keepTalk||keepNpcConv||(typeof INTERACTION_ARCH!=='undefined'&&INTERACTION_ARCH.shouldKeepRadialOpen&&INTERACTION_ARCH.shouldKeepRadialOpen(o,l,norm||resStr));
       if(keepOpen&&r!==undefined&&r!==null){
         piePage=0;
+        const cleanLabel=String(l||'').replace(/^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F\s]+/u,'').trim();
+        if(isNpcMode&&cleanLabel&&!/^más ⋯/i.test(cleanLabel))pushPieDialogueTurn('Tú',cleanLabel,'you');
         const full=String(resStr),quoted=full.match(/«([\s\S]*?)»/),discovery=full.match(/🔍[^\n]*/);
-        if(full)pieDialogueText=(quoted?quoted[1]:full).trim()+(discovery?`\n${discovery[0]}`:'');
-        show(o,resStr);
-        if(!keepTalk&&resStr){
-          const note=actionNotificationText(resStr,bubbles);
-          if(note)showSub(o.n,note,4.4);
+        if(full){
+          pieDialogueText=(quoted?quoted[1]:full).trim()+(discovery&&!(quoted&&quoted[1].includes(discovery[0]))?`\n${discovery[0]}`:'');
+          pushPieDialogueTurn(o.n,pieDialogueText,'npc');
         }
+        show(o,resStr);
         return;
       }
       closeDlg();
@@ -825,7 +877,7 @@ function phoneCheatTap(){
 }
 function show(o,m,html){_dlgRenderSeq++;const attendant=o.seller?servingSeller(o.seller,o.x,o.z):null;if(!m&&!html&&o.b?.int?.id==='armeria'&&o.k==='counter'&&attendant&&!isEnemy(attendant)&&typeof COMBAT!=='undefined')return COMBAT.openArmoryDlg('',o);
 if(!m&&!html&&!o._storeView&&typeof isStorefrontTarget==='function'&&isStorefrontTarget(o)&&(!o.seller||(attendant&&!isEnemy(attendant))))return openStorefront(o);if(phoneFlowDepth&&o.phone===undefined)o={...o,phone:1};const invPopup=$('invSelectedActions');if(invPopup)invPopup.remove();const prevDlgTitle=dlgObj&&dlgObj.n?String(dlgObj.n):'';
-const sameDeepNpc=!!(o&&dlgObj&&o.deepConversation&&dlgObj.deepConversation&&o.n===dlgObj.n);const isNewObj=o!==dlgObj&&!sameDeepNpc;if(isNewObj){dlgObj=o;dlgCat=null;piePage=0;pieDialogueText=''}else if(sameDeepNpc){dlgObj=o;piePage=0}
+const sameDeepNpc=!!(o&&dlgObj&&o.deepConversation&&dlgObj.deepConversation&&o.n===dlgObj.n);const isNewObj=o!==dlgObj&&!sameDeepNpc;if(isNewObj){dlgObj=o;dlgCat=null;piePage=0;pieDialogueText='';pieDialogueLog=[]}else if(sameDeepNpc){dlgObj=o;piePage=0}
 cur=o;const d=$('dlg'),lk=!!(o.lock&&o.lock());
 const isModal=!!(o.phone||o.invModal||lk||typeof o.lock==='function'||o.modal||(o.n&&/Menú Principal|Crear personaje|Gráficos|Controles|CERO-TEL/i.test(o.n)));
 const isLiveDock=!isModal;
@@ -833,7 +885,19 @@ const noSeller=o.seller&&!attendant;
 const enemySeller=!noSeller&&attendant&&isEnemy(attendant);
 let msgTxt=(m!==undefined&&m!==null&&m!=='undefined')?String(m):(o.i||(typeof o.d==='string'?o.d:`${o.n||'Isla Cero'}`));
 if(!msgTxt||msgTxt==='undefined')msgTxt=o.n||'…';
-if(o&&o.deepConversation){const quote=String(msgTxt).match(/«([\s\S]*?)»/);pieDialogueText=(quote?quote[1]:String(msgTxt)).replace(/^[^:]+:\s*/,'').trim();}
+if(o&&o.deepConversation){
+  const quote=String(msgTxt).match(/«([\s\S]*?)»/);
+  pieDialogueText=(quote?quote[1]:String(msgTxt)).replace(/^[^:]+:\s*/,'').trim();
+  if(pieDialogueText)pushPieDialogueTurn(o.n,pieDialogueText,'npc');
+}else if(isNewObj&&o&&(o.L||o.pts||o.hx!==undefined||o.actor)&&!o.phone&&!noSeller&&!enemySeller){
+  const quote=String(msgTxt).match(/«([\s\S]*?)»/);
+  const intro=quote?quote[1].trim():(msgTxt&&msgTxt!==o.n&&msgTxt!=='…'?String(msgTxt).trim():'');
+  if(intro){pieDialogueText=intro;pushPieDialogueTurn(o.n,intro,'npc')}
+  else{
+    const fallback=o.sh&&o.sht>tm?String(o.sh).trim():'Te mira atento esperando qué le dices.';
+    pieDialogueText=fallback;pushPieDialogueTurn(o.n,fallback,'npc');
+  }
+}
 const canBreakInUnattended=!!(S.inv&&(S.inv.includes('ganzua')||S.inv.includes('usb')));
 if(noSeller&&!m){const sn=findNpc(o.seller);const actN=sn&&sn.L&&sn.L.gl?({eat:'comer al colmado',bank:'hacer una diligencia al banco',med:'la botica',rest:'descansar un momento',back:'volver a su puesto'}[sn.L.gl.act]||'hacer una diligencia'):null;const why=!sn||!sn.vis?'fuera de horario laboral':actN?`salió a ${actN}`:'se alejó del mostrador';msgTxt=`🔒 Mostrador cerrado — Caja y vitrina aseguradas:\n${o.seller} no está atendiendo ahora (${why}).\n\nEl local permanece asegurado hasta que regrese.${canBreakInUnattended?'':' (Sin ganzúa ni USB no puedes forzarlo.)'}`}
 if(enemySeller&&!m)msgTxt=`💀 Puerta cerrada — Enemistad:\n${o.seller} te niega el servicio por problemas pasados (Relación: ${R(o.seller)}). Disculpa el daño ($25) para volver a ser atendido.`;

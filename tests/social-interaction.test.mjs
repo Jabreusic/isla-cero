@@ -282,3 +282,125 @@ test('smart dynamic conversation buttons react to NPC needs, questions, tips, an
   const tipReply=ctx.life.respondDeep(carmen,'pedir_dato','general',false);
   assert.match(tipReply,/alza de precios|comparar/i);
 });
+
+test('Phase 1: relationship affinity syncs bidirectionally, urgent help unlocks critical NPCs, promises verify & expire, and no speech leak',()=>{
+  const dwSource=readFileSync(new URL('../js/55-dialogue-world.js',import.meta.url),'utf8');
+  const S={d:2,t:720,ev:'',sectors:{barrio:{st:'normal'}},inv:[],met:{},rel:{},social:{allies:[],enemies:[],partner:''},life:{inited:1,profiles:{},knowledge:{},rels:{},memories:[],posts:[],newsPortal:[],chats:{},rumors:[],rep:{barrio:0,trabajo:0,comercio:0,amigos:0,digital:0},following:[],blocked:[]}};
+  const minds={};
+  const ctx=vm.createContext({
+    S,Math,console,NP:[],AM:[],DINFO:{barrio:{n:'Barrio Sur'}},
+    ITEMS:{empanada:{n:'Empanada',food:1},botiquin:{n:'Botiquín',hp:35}},
+    distAt:()=> 'barrio',pp:n=>[n.x||0,n.z||0],clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),save:()=>{},
+    NPC_MIND:{
+      PLACE_DIRECTORY:{comida:[{id:'rosa',n:'Colmado de Rosa',district:'barrio',cost:8}]},
+      getMind(name){return minds[name]??=({name,occupation:'residente',district:'barrio',needs:{hambre:80},knownPlaces:['rosa'],knownFacts:[],memory:[],inventory:[],dialogueHistory:{}})},
+      getPlayerAwareness:()=>({events:[]}),objectsForNeed:()=>[],recommendPlace:()=>({ok:true,placeName:'Colmado de Rosa'})
+    }
+  });
+  vm.runInContext(`${source}\n${dwSource}\nglobalThis.life=LIFE;`,ctx);
+
+  const npc={n:'Doña Rosa',vis:1,L:{h:80,thirst:80,e:80,hp:90,social:70}};
+  // 1. No debug (${pr.speech}) leak in low-knowledge greeting
+  const firstTalk=ctx.life.converse(npc,'general');
+  assert.doesNotMatch(firstTalk,/\((?:amable y pausado|formal y medido|cortante y reservado|expresivo y bromista)\)/i);
+
+  // 2. Bidirectional affinity sync: adjusting npc -> Jugador updates playerAffinity and S.rel
+  const affBefore=ctx.life.playerAffinity(npc.n);
+  ctx.life.adjustRel(npc.n,'Jugador',{aff:12,trust:8});
+  assert.equal(ctx.life.playerAffinity(npc.n),affBefore+12);
+  assert.equal(S.rel[npc.n],affBefore+12);
+  // And adjusting Jugador -> npc updates npc -> Jugador affinity too
+  const npcSideBefore=ctx.life.relSide(npc.n,'Jugador').aff;
+  ctx.life.adjustRel('Jugador',npc.n,{aff:10});
+  assert.equal(ctx.life.relSide(npc.n,'Jugador').aff,npcSideBefore+10);
+
+  // 3. Critical need blocks conversation without item, but allows urgentHelp when player carries botiquin
+  npc.L.hp=20;
+  assert.equal(ctx.life.conversationAvailability(npc).ok,false);
+  S.inv.push('botiquin');
+  const urgentAvail=ctx.life.conversationAvailability(npc);
+  assert.equal(urgentAvail.ok,true);
+  assert.equal(urgentAvail.urgentHelp,'salud');
+  S.inv.length=0;
+  npc.L.hp=90;
+
+  // 4. Promise cannot be fulfilled immediately on the same day without resolving it, and expires past dueDay
+  ctx.life.adjustRel(npc.n,'Jugador',{aff:35,trust:30,know:30});
+  ctx.life.startDeepConversation(npc,'barrio');
+  ctx.life.respondDeep(npc,'prometer','barrio',false);
+  const optsSameDay=ctx.life.deepOptions(npc,'barrio');
+  assert.equal(optsSameDay.some(o=>o.intention==='cumplir_promesa'),false);
+  const premature=ctx.life.respondDeep(npc,'cumplir_promesa','barrio',false);
+  assert.match(premature,/Todavía no hemos cerrado eso/i);
+  assert.equal(ctx.life.getKnowledge(npc.n).conversation.commitments[0].status,'pendiente');
+
+  // Advance past dueDay (day 2 + 3 = 5 -> day 6) and run dailyTick
+  const trustBeforeExpire=ctx.life.relSide(npc.n,'Jugador').trust;
+  S.d=6;
+  ctx.life.dailyTick();
+  assert.equal(ctx.life.getKnowledge(npc.n).conversation.commitments[0].status,'incumplida');
+  assert.ok(ctx.life.relSide(npc.n,'Jugador').trust<trustBeforeExpire);
+});
+
+test('Phase 2: hierarchy register in greetings & deep responses, non-repeating variety, and NPC loan integration',()=>{
+  const dwSource=readFileSync(new URL('../js/55-dialogue-world.js',import.meta.url),'utf8');
+  const socialSysSource=readFileSync(new URL('../js/57-npc-social-systems.js',import.meta.url),'utf8');
+  const uiSource=readFileSync(new URL('../js/06-ui.js',import.meta.url),'utf8');
+  const greetingMatch=uiSource.match(/function npcGreetingBubble\(actor\)\{[\s\S]*?\n\}/);
+  assert.ok(greetingMatch,'npcGreetingBubble should be extractable from 06-ui.js');
+
+  const S={d:4,t:720,m:10,ev:'',sectors:{barrio:{st:'normal'}},inv:[],met:{},rel:{},social:{allies:[],enemies:[],partner:''},life:{inited:1,profiles:{},knowledge:{},rels:{},memories:[],posts:[],newsPortal:[],chats:{},rumors:[],rep:{barrio:0,trabajo:0,comercio:0,amigos:0,digital:0},following:[],blocked:[]}};
+  const minds={};
+  const ctx=vm.createContext({
+    S,Math,console,NP:[],AM:[],DINFO:{barrio:{n:'Barrio Sur'}},
+    ITEMS:{},
+    distAt:()=> 'barrio',pp:n=>[n.x||0,n.z||0],clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),save:()=>{},
+    isEnemy:()=>false,isAlly:()=>false,
+    R:n=>ctx.life.playerAffinity(n),
+    addR:(n,v)=>ctx.life.adjustRel('Jugador',n,{aff:v}),
+    H:()=>{},
+    NPC_MIND:{
+      PLACE_DIRECTORY:{},
+      getMind(name){return minds[name]??=({name,occupation:'residente',district:'barrio',needs:{hambre:80},knownPlaces:[],knownFacts:[],memory:[],inventory:[],dialogueHistory:{}})},
+      getPlayerAwareness:()=>({events:[]}),objectsForNeed:()=>[],recommendPlace:()=>null,recordPlayerAction:()=>{}
+    }
+  });
+  vm.runInContext(`${source}\n${dwSource}\n${socialSysSource}\n${greetingMatch[0]}\nglobalThis.life=LIFE;\nglobalThis.npcSocial=NPC_SOCIAL;\nglobalThis.greet=npcGreetingBubble;`,ctx);
+
+  // 1. Greetings respect character hierarchy
+  const mayor={n:'Alcalde Don Aurelio',vis:1,L:{h:80,thirst:80,e:80,hp:90,social:80,m:200}};
+  const vargas={n:'Lic. Vargas',vis:1,L:{h:80,thirst:80,e:80,hp:90,social:80,m:200}};
+  const mikey={n:'Mikey',vis:1,L:{h:80,thirst:80,e:80,hp:90,social:80,m:120}};
+  for(let i=0;i<6;i++){
+    assert.doesNotMatch(ctx.greet(mayor),/klk|mi pana|hermano/i);
+    assert.doesNotMatch(ctx.greet(vargas),/klk|mi pana|hermano/i);
+    assert.doesNotMatch(ctx.greet(mikey),/audiencia|despacho|liquidez/i);
+  }
+
+  // 2. Formal register in respondDeep for elites + non-repeating variety
+  ctx.life.adjustRel(mayor.n,'Jugador',{aff:40,trust:35,know:30});
+  ctx.life.startDeepConversation(mayor,'barrio');
+  const formalAgree1=ctx.life.respondDeep(mayor,'coincidir','barrio',false);
+  const formalAgree2=ctx.life.respondDeep(mayor,'coincidir','barrio',false);
+  assert.notEqual(formalAgree1,formalAgree2);
+  assert.doesNotMatch(formalAgree1,/panas|klk|pared/i);
+  const formalThanks=ctx.life.respondDeep(mayor,'agradecer','barrio',false);
+  assert.match(formalThanks,/usted|su |cortesía|gestión/i);
+
+  // 3. NPC_SOCIAL loan integration in deepOptions & respondDeep
+  const rosa={n:'Doña Rosa',vis:1,L:{h:80,thirst:80,e:80,hp:90,social:80,m:80}};
+  ctx.life.adjustRel(rosa.n,'Jugador',{aff:25,trust:20,know:25});
+  ctx.life.startDeepConversation(rosa,'general');
+  const optsNeedCash=ctx.life.deepOptions(rosa,'general');
+  assert.ok(optsNeedCash.some(o=>o.intention==='pedir_prestamo'),'Should surface pedir_prestamo when player is low on cash');
+  const loanReply=ctx.life.respondDeep(rosa,'pedir_prestamo','general',false);
+  assert.match(loanReply,/presta \$/i);
+  assert.ok(ctx.npcSocial.activeLoanWith(rosa.n),'Loan should be active after pedir_prestamo');
+  assert.ok(S.m>10,'Player cash should increase after loan');
+
+  const optsWithLoan=ctx.life.deepOptions(rosa,'general');
+  assert.ok(optsWithLoan.some(o=>o.intention==='pagar_prestamo'),'Should surface pagar_prestamo when loan is active');
+  const repayReply=ctx.life.respondDeep(rosa,'pagar_prestamo','general',false);
+  assert.match(repayReply,/saldado|Saldaste/i);
+  assert.equal(ctx.npcSocial.activeLoanWith(rosa.n),null);
+});

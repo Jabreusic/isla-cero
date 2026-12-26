@@ -1034,32 +1034,48 @@ body.riding #contextualActions{display:none!important}
 #dlg.phone :is(.store-filters,.phone-download) button:active{transform:scale(.96)}
 body.dlg-open #tk:not(:empty){z-index:1100;top:auto;bottom:calc(var(--sab,0px) + 12px);width:max-content;max-width:min(92vw,440px);max-height:none;-webkit-line-clamp:5;font-size:13px;line-height:1.35}
 
-/* Conversación: texto y respuestas en zonas independientes. */
-#pie:is([data-mode="talk"],[data-mode="deep"]):not([hidden]){
+/* Conversación con NPCs: cabecera, texto legible y respuestas en zonas independientes. */
+#pie:is([data-mode="npc"],[data-mode="talk"],[data-mode="deep"]):not([hidden]){
   inset:auto auto calc(var(--sab,0px) + 10px) 50%;transform:translateX(-50%);
   width:min(680px,calc(100vw - var(--sal,0px) - var(--sar,0px) - 24px));
-  display:grid;grid-template-columns:minmax(0,1fr) 70px;gap:8px;align-items:end;
+  display:grid;grid-template-columns:minmax(0,1fr) 74px;gap:8px;align-items:end;
 }
-#pie:is([data-mode="talk"],[data-mode="deep"]) :is(#pieChip,#npcRelCard){display:none!important}
-#pie:is([data-mode="talk"],[data-mode="deep"]) :is(#pieDialogue,#pieHub,#pieRing,.petal){
+#pie:is([data-mode="npc"],[data-mode="talk"],[data-mode="deep"]) #pieChip{display:none!important}
+#pie:is([data-mode="npc"],[data-mode="talk"],[data-mode="deep"]) :is(#npcRelCard,#pieDialogue,#pieHub,#pieRing,.petal){
   position:static!important;transform:none!important;animation:none!important;
   box-sizing:border-box;min-width:0;max-width:none;width:100%;margin:0;
 }
-#pie:is([data-mode="talk"],[data-mode="deep"]) #pieDialogue{
-  grid-column:1/-1;grid-row:1;max-height:30dvh;overflow:auto;overscroll-behavior:contain;
-  text-align:left;font-size:clamp(14px,1.5vw,17px);line-height:1.45;background:#0c1929f7;
+#pie:is([data-mode="npc"],[data-mode="talk"],[data-mode="deep"]) #npcRelCard{
+  grid-column:1/-1;grid-row:1;pointer-events:auto;
+  padding:6px 10px;border-radius:14px;background:rgba(12,19,32,.94);
+  border:1.5px solid rgba(56,189,248,.48);box-shadow:0 6px 18px rgba(0,0,0,.42);
 }
-#pie:is([data-mode="talk"],[data-mode="deep"]) #pieRing{
-  grid-row:2;grid-column:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;
-  max-height:32dvh;overflow:auto;pointer-events:auto;overscroll-behavior:contain;
+#pie:is([data-mode="npc"],[data-mode="talk"],[data-mode="deep"]) #pieDialogue{
+  grid-column:1/-1;grid-row:2;max-height:28dvh;overflow:auto;overscroll-behavior:contain;
+  display:flex;flex-direction:column;gap:6px;padding:10px 12px;
+  text-align:left;font-size:clamp(13.5px,1.45vw,16px);line-height:1.45;
+  background:rgba(10,20,34,.96);border:1.5px solid rgba(125,211,252,.52);border-radius:14px;
 }
-#pie:is([data-mode="talk"],[data-mode="deep"]) #pieHub{grid-row:2;grid-column:2;height:60px;border-radius:16px}
-#pie:is([data-mode="talk"],[data-mode="deep"]) .petal{
+#pieDialogue .pie-turn{display:flex;flex-direction:column;gap:2px;padding:6px 9px;border-radius:10px;opacity:.76;transition:opacity .15s}
+#pieDialogue .pie-turn.pie-turn-latest{opacity:1}
+#pieDialogue .pie-turn-you{align-self:flex-end;max-width:86%;background:rgba(56,189,248,.16);border:1px solid rgba(56,189,248,.35);text-align:right}
+#pieDialogue .pie-turn-npc{align-self:flex-start;max-width:94%;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)}
+#pieDialogue .pie-turn-npc.pie-turn-latest{background:rgba(15,35,60,.82);border-color:rgba(125,211,252,.45)}
+#pieDialogue .pie-speaker{font:800 10.5px/1.2 system-ui;letter-spacing:.02em;color:#7dd3fc}
+#pieDialogue .pie-turn-you .pie-speaker{color:#fde68a}
+#pieDialogue .pie-mood{margin-left:4px;font-weight:700;color:#cbd5e1}
+#pieDialogue .pie-text{color:#f8fafc;white-space:pre-line;word-break:break-word}
+#pie:is([data-mode="npc"],[data-mode="talk"],[data-mode="deep"]) #pieRing{
+  grid-row:3;grid-column:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;
+  max-height:30dvh;overflow:auto;pointer-events:auto;overscroll-behavior:contain;
+}
+#pie:is([data-mode="npc"],[data-mode="talk"],[data-mode="deep"]) #pieHub{grid-row:3;grid-column:2;height:56px;border-radius:14px}
+#pie:is([data-mode="npc"],[data-mode="talk"],[data-mode="deep"]) .petal{
   height:auto;max-height:none;min-height:42px;padding:8px 10px;font-size:12px;white-space:normal;overflow-wrap:anywhere;
 }
-#pie:is([data-mode="talk"],[data-mode="deep"]) .petal:focus-visible{outline:3px solid #f59e0b;outline-offset:-3px}
+#pie:is([data-mode="npc"],[data-mode="talk"],[data-mode="deep"]) .petal:focus-visible{outline:3px solid #f59e0b;outline-offset:-3px}
 @media(max-width:480px){
-  #pie:is([data-mode="talk"],[data-mode="deep"]) #pieRing{grid-template-columns:1fr}
+  #pie:is([data-mode="npc"],[data-mode="talk"],[data-mode="deep"]) #pieRing{grid-template-columns:1fr}
 }
 #dlg .store-entry:has(.store-inline-detail){grid-column:1/-1}
 #dlg .store-actions button:only-child{grid-column:1/-1}

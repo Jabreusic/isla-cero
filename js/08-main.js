@@ -186,8 +186,21 @@ if(v.spark>tm){ctx.strokeStyle='#fde047';ctx.lineWidth=Math.max(1.5,s*.07);for(l
 if(v.alarmOn>tm){const on=Math.sin(tm*20)>0,al=T3(m,0,1.5,0);if(al&&on){GL.push([al[0],al[1],s*2.8,'rgba(239,68,68,.65)']);ctx.fillStyle='#ef4444';ctx.beginPath();ctx.arc(al[0],al[1],Math.max(2,.12*s),0,7);ctx.fill()}if(s>10&&Math.sin(tm*5)>0)bub('🚨 ¡BEEP-BEEP!',x,y-2.4*s,s)}
 if(v.wait>(typeof trafficDriverProfile==='function'?trafficDriverProfile(v).hornThreshold:1.8)&&s>10)bub(v.hold>0?v.say:['¡PIIIII!','¡Muévete, mano!','¡Otro tapón!'][v.k%3],x,y-(bus?3.5:tk?3.3:2.3)*s,s)}
 function vehDoorPt(v){const zx=v.ax==='z',off=((v.wd||1.7)/2+.85)*(v.pk?-Math.sign((zx?v.x:v.z)-v.laneC):1);return zx?[v.x+off,v.z]:[v.x,v.z+off]}
+function vehicleHitsBuilding(pose,x,z,pad=.2){
+  if(typeof B==='undefined'||!Array.isArray(B))return false;
+  const box=vehicleFootprint(pose,x,z,pad);
+  for(let i=0;i<B.length;i++){
+    const b=B[i];
+    if(!b||b.openAir)continue;
+    const hw=(b.w||0)/2,hd=(b.d||0)/2;
+    if(hw<=0||hd<=0)continue;
+    if(box.x1>b.x-hw&&box.x0<b.x+hw&&box.z1>b.z-hd&&box.z0<b.z+hd)return true;
+  }
+  return false;
+}
 function trafficPoseClear(v,pose,vehicles,people,pad=.25){
   const {x,z}=pose;
+  if(typeof vehicleHitsBuilding==='function'&&vehicleHitsBuilding(pose,x,z,Math.max(.18,pad)))return false;
   if(vehicles.some(q=>q!==v&&!q.down&&Math.abs((q===riding?pl.x:q.x)-x)<12&&Math.abs((q===riding?pl.z:q.z)-z)<12&&
     vehiclesOverlapAt(pose,x,z,q,q===riding?pl.x:q.x,q===riding?pl.z:q.z,pad)))return false;
   const box=vehicleFootprint(pose,x,z,.55);
@@ -343,7 +356,7 @@ function trafficOvertakeStep(v,curRoad,clearance,vehicles,people,dt,profile){
         const step=Math.sign(delta)*Math.min(Math.abs(delta),dt*2.4*profile.turnSpeedMult);
         const nextOff=v.off+step;
         const probe=zx?{...v,off:nextOff,x:nextOff,z:v.pos}:{...v,off:nextOff,x:v.pos,z:nextOff};
-        if(trafficPoseClear(v,probe,vehicles,people,.08)){
+        if(trafficPoseClear(v,probe,vehicles,people,.32)){
           v.off=nextOff;if(zx)v.x=nextOff;else v.z=nextOff;
         }
         if(Math.abs(v.off-ot.passOff)<.08)ot.phase='passing';
@@ -355,7 +368,7 @@ function trafficOvertakeStep(v,curRoad,clearance,vehicles,people,dt,profile){
       const step=Math.sign(delta)*Math.min(Math.abs(delta),dt*2.4*profile.turnSpeedMult);
       const nextOff=v.off+step;
       const probe=zx?{...v,off:nextOff,x:nextOff,z:v.pos}:{...v,off:nextOff,x:v.pos,z:nextOff};
-      if(trafficPoseClear(v,probe,vehicles,people,.08)){
+      if(trafficPoseClear(v,probe,vehicles,people,.32)){
         v.off=nextOff;if(zx)v.x=nextOff;else v.z=nextOff;
       }
       if(Math.abs(v.off-homeOff)<.06){
@@ -368,8 +381,10 @@ function trafficOvertakeStep(v,curRoad,clearance,vehicles,people,dt,profile){
   if(v.turn||v.bayMove||v.yieldingToEmergency)return false;
   if(v.passCooldown>0){v.passCooldown=Math.max(0,v.passCooldown-dt);return false}
   if(curRoad&&curRoad.lanes<=1)return false;
+  if(trafficInIntersection(v,15))return false;
   const leader=clearance&&clearance.leader;
   if(!leader||leader.st==='drive'&&leader.dir!==v.dir)return false;
+  if(trafficInIntersection(leader,14))return false;
   if(clearance.gap>9.5||clearance.gap<1.1)return false;
   const slowLeader=(leader.hold>0||leader.st==='parked'||(leader.v||0)<(v.sp||7)*.62);
   if(!slowLeader)return false;
@@ -875,6 +890,7 @@ function trafficShoulderStep(v,vehicles,people,dt){
   const next=v.off+Math.sign(target-v.off)*Math.min(Math.abs(target-v.off),dt*.9);
   const x=zx?next:v.pos,z=zx?v.pos:next,probe={...v,off:next,x,z};
   if(typeof pedestrianZoneAt==='function'&&pedestrianZoneAt(x,z))return;
+  if(typeof vehicleHitsBuilding==='function'&&vehicleHitsBuilding(probe,x,z,.22))return;
   if(vehicles.some(q=>q!==v&&!q.down&&vehiclesOverlapAt(probe,x,z,q,q===riding?pl.x:q.x,q===riding?pl.z:q.z,.05)))return;
   const box=vehicleFootprint(probe,x,z,.35);
   if(people.some(q=>q&&!q.gone&&q!==v&&q.x>box.x0&&q.x<box.x1&&q.z>box.z0&&q.z<box.z1))return;
@@ -902,6 +918,24 @@ function trafficRecovery(v,dt,stoppedAtSignal,leader){
 let _slowTickAcc=0;
 const _slowSlotAcc=[0,0,0,0];
 let _slowSlotNext=0;
+function trafficInIntersection(v,pad=10.5){
+  if(!v||!Number.isFinite(v.x)||!Number.isFinite(v.z))return false;
+  const half=Math.max(2,(v.len||3.8)/2)+pad*.55;
+  if(typeof ICS!=='undefined'&&Array.isArray(ICS)){
+    for(const q of ICS){
+      if(Math.abs(v.x-q[0])<half&&Math.abs(v.z-q[1])<half)return true;
+    }
+  }
+  const curRoad=typeof trafficRoadById==='function'?(trafficRoadById(v.roadId)||trafficRoadAt(v.x,v.z,v.ax)):null;
+  if(curRoad&&typeof trafficCrossingsForRoad==='function'){
+    const zx=v.ax==='z';
+    const pos=zx?v.z:v.x;
+    for(const c of trafficCrossingsForRoad(curRoad)){
+      if(Math.abs(pos-c.ic)<half)return true;
+    }
+  }
+  return false;
+}
 function trf(dt){evn(dt);life(dt);cqcTick(dt);if(typeof PHYS!=='undefined')PHYS.tick(dt);if(typeof DOMINICAN_LIFE!=='undefined')DOMINICAN_LIFE.tick(dt);if(typeof CARIB!=='undefined')CARIB.tick(dt);if(typeof NPC_TRANSIT!=='undefined')NPC_TRANSIT.tick(dt);if(typeof ANIMALIA!=='undefined')ANIMALIA.tick(dt);if(typeof MP_LOCAL!=='undefined')MP_LOCAL.tick(dt);if(typeof HOME_LIFE!=='undefined')HOME_LIFE.tick(dt);
 for(let i=0;i<4;i++)_slowSlotAcc[i]+=dt;
 _slowTickAcc+=dt;
@@ -932,7 +966,7 @@ if(_slowTickAcc>=.0625){
     }
   }
 }else if(!HMN.length){HMN=HUM()}
-tev-=dt;pedTick(dt);if(tev<0){tev=75+Math.random()*65;const c=TR.filter(v=>v.t!=='moto'&&v.t!=='bici'&&v.st==='drive'&&(typeof WORLD_ACTIVITY==='undefined'||WORLD_ACTIVITY.tierFor(v)==='full')),v=c[Math.random()*c.length|0];if(v){v.hold=6+Math.random()*6;v.say='¡Se dañó el carro!'}}
+tev-=dt;pedTick(dt);if(tev<0){tev=75+Math.random()*65;const c=TR.filter(v=>v.t!=='moto'&&v.t!=='bici'&&v.st==='drive'&&!v.turn&&!v.hold&&!trafficInIntersection(v,12)&&!TR.some(q=>q!==v&&q.hold>0&&Math.hypot(q.x-v.x,q.z-v.z)<28)&&(typeof WORLD_ACTIVITY==='undefined'||WORLD_ACTIVITY.tierFor(v)==='full')),v=c[Math.random()*c.length|0];if(v){v.hold=6+Math.random()*6;v.say='¡Se dañó el carro!'}}
 if(window.ISLA_PERFORMANCE)window.ISLA_PERFORMANCE.measure('simulation.traffic',()=>advanceCityTraffic(dt));else advanceCityTraffic(dt)}
 function trafficSimTier(v){
   if(typeof pl==='undefined'||!pl)return 'full';
@@ -1063,8 +1097,8 @@ function trafficMotoRdStep(v,curRoad,clearance,vehicles,people,dt,profile){
         const step=Math.sign(delta)*Math.min(Math.abs(delta),dt*3.4);
         const nextOff=v.off+step;
         const probe=zx?{...v,off:nextOff,x:nextOff,z:v.pos}:{...v,off:nextOff,x:v.pos,z:nextOff};
-        const hitBld=typeof bldAt==='function'&&bldAt(probe.x,probe.z,.45);
-        if(!hitBld&&trafficPoseClear(v,probe,vehicles,people,.06)){
+        const hitBld=vehicleHitsBuilding(probe,probe.x,probe.z,.25);
+        if(!hitBld&&trafficPoseClear(v,probe,vehicles,people,.08)){
           v.off=nextOff;if(zx)v.x=nextOff;else v.z=nextOff;
         }else{
           m.phase='return';
@@ -1072,7 +1106,13 @@ function trafficMotoRdStep(v,curRoad,clearance,vehicles,people,dt,profile){
         if(Math.abs(v.off-m.targetOff)<.08)m.phase='filter';
       }
     }else if(m.phase==='filter'){
-      if(clearedLeader||pedHazard||m.elapsed>5.5)m.phase='return';
+      let bldAhead=false;
+      for(const dAhead of [1.2,3.2,5.5]){
+        const axPos=v.pos+dir*dAhead;
+        const px=zx?v.off:axPos,pz=zx?axPos:v.off;
+        if(vehicleHitsBuilding({...v,x:px,z:pz},px,pz,.28)){bldAhead=true;break}
+      }
+      if(clearedLeader||pedHazard||bldAhead||m.elapsed>5.5)m.phase='return';
     }else if(m.phase==='return'){
       const delta=homeOff-v.off;
       const step=Math.sign(delta)*Math.min(Math.abs(delta),dt*3.2);
@@ -1112,8 +1152,8 @@ function trafficMotoRdStep(v,curRoad,clearance,vehicles,people,dt,profile){
     for(const alongDelta of [0,2.5,5.5]){
       const testAlong=v.pos+dir*alongDelta;
       const px=zx?cand.off:testAlong,pz=zx?testAlong:cand.off;
-      if(typeof bldAt==='function'&&bldAt(px,pz,.5)){clear=false;break}
       const probe={...v,off:cand.off,x:px,z:pz};
+      if(vehicleHitsBuilding(probe,px,pz,.32)){clear=false;break}
       if(!trafficPoseClear(v,probe,vehicles,people,cand.kind==='sidewalk_bypass'?.45:.08)){clear=false;break}
     }
     if(clear){
@@ -1313,7 +1353,8 @@ for(const v of TR){
       nextPos=v.pos;v.v=0;blk=true;
     }
   }
-  if(trafficVehicles.some(q=>q!==v&&!q.down&&Math.abs((q===riding?pl.x:q.x)-nextX)<10&&Math.abs((q===riding?pl.z:q.z)-nextZ)<10&&vehiclesOverlapAt(v,nextX,nextZ,q,q===riding?pl.x:q.x,q===riding?pl.z:q.z,.08))){nextPos=v.pos;v.v=0;blk=true}
+  if(vehicleHitsBuilding({...v,x:nextX,z:nextZ},nextX,nextZ,.15)){nextPos=v.pos;v.v=0;blk=true;if(v.motoManeuver)v.motoManeuver.phase='return';if(v.overtake)v.overtake.phase='shift_back'}
+  if(trafficVehicles.some(q=>q!==v&&!q.down&&Math.abs((q===riding?pl.x:q.x)-nextX)<10&&Math.abs((q===riding?pl.z:q.z)-nextZ)<10&&vehiclesOverlapAt(v,nextX,nextZ,q,q===riding?pl.x:q.x,q===riding?pl.z:q.z,.25))){nextPos=v.pos;v.v=0;blk=true}
   v.wait=blk&&!atRed&&v.v<.2?v.wait+stepDt:0;v.pos=nextPos;
   if(trafficRecovery(v,stepDt,atRed,clearance.gap<8?clearance.leader:null))continue;
   v[v.ax]=v.pos;

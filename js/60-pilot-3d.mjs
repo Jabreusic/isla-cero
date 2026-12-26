@@ -3699,8 +3699,66 @@ function updateAnimals(frame,now){
 function updateSpeechCards(frame){
   const worldTime=Number(frame.worldTime);
   const seen=new Set();
-  function show(entity,text,position,offset,anchorKind){
-    const {x,y,z}=position;
+  const focus=state.orbitCamera?state.camera.position:frame.player;
+  const fx=Number(focus?.x)||0,fz=Number(focus?.z)||0;
+  const pieEl=typeof document!=='undefined'?document.getElementById('pie'):null;
+  const pieConvOpen=!!(pieEl&&!pieEl.hidden&&/^(npc|talk|deep)$/.test(pieEl.dataset?.mode||''));
+  const activeConvNpc=pieConvOpen&&typeof window!=='undefined'&&window.cur?(window.cur.actor||window.cur):null;
+  const candidates=[];
+  function pushCandidate(entity,text,position,offset,anchorKind,priority){
+    if(!text||!position)return;
+    candidates.push({entity,text,position,offset,anchorKind,priority});
+  }
+  if(!pieConvOpen&&frame.player?.sh){
+    const text=activeSpeech({speechText:frame.player.sh,speechExpiresAt:frame.player.sht},worldTime);
+    if(text&&state.playerCard?.sprite?.position){
+      pushCandidate(frame.player,text,state.playerCard.sprite.position,1.55,'player',100);
+    }
+  }
+  for(const [npc,card] of state.characterCards){
+    if(pieConvOpen&&(npc===activeConvNpc||(activeConvNpc?.n&&npc?.n===activeConvNpc.n)))continue;
+    const pos=card?.sprite?.position;
+    if(!pos)continue;
+    const dist=Math.hypot(pos.x-fx,pos.z-fz);
+    if(npc.remotePlayer){
+      const name=String(npc.name||'Jugador').slice(0,28);
+      const text=npc.say&&npc.sayUntil>worldTime?name+' · '+npc.say:name;
+      pushCandidate(npc,text,pos,1.4,'character',90-Math.min(20,dist*.4));
+    }else if(npc.sh&&dist<=22){
+      const text=activeSpeech({speechText:npc.sh,speechExpiresAt:npc.sht},worldTime);
+      if(text)pushCandidate(npc,text,pos,1.55,'character',60-dist);
+    }
+  }
+  for(const vehicle of frame.vehicles){
+    const speech=vehicleSpeech(vehicle,worldTime);
+    if(!speech)continue;
+    const x=Number(vehicle.x),z=Number(vehicle.z);
+    if(!Number.isFinite(x)||!Number.isFinite(z)||frame.upperFloor
+      ||!source.isPilotPoint(x,z))continue;
+    const dist=Math.hypot(x-fx,z-fz);
+    if(dist>22)continue;
+    const group=state.vehicleGroups?.get(vehicle);
+    const position=group?group.position:{x,y:groundYForPosition(frame,x,z),z};
+    pushCandidate(vehicle,speech.text,position,2.46,'vehicle',32-dist);
+  }
+  candidates.sort((a,b)=>b.priority-a.priority);
+  const MAX_SPEECH_CARDS=5;
+  const MAX_VEHICLE_CARDS=2;
+  const accepted=[];
+  let vehicleCards=0;
+  for(const c of candidates){
+    if(accepted.length>=MAX_SPEECH_CARDS&&c.priority<85)break;
+    if(c.anchorKind==='vehicle'){
+      if(vehicleCards>=MAX_VEHICLE_CARDS)continue;
+    }
+    if(c.priority<85&&accepted.some(a=>Math.hypot(a.position.x-c.position.x,a.position.z-c.position.z)<2.8)){
+      continue;
+    }
+    accepted.push(c);
+    if(c.anchorKind==='vehicle')vehicleCards++;
+  }
+  for(const c of accepted){
+    const {entity,text,position,offset,anchorKind}=c;
     seen.add(entity);
     let card=state.dialogueCards.get(entity);
     if(!card){
@@ -3710,32 +3768,9 @@ function updateSpeechCards(frame){
     }
     card.anchorKind=anchorKind;
     card.anchorOffset=offset;
-    card.group.position.set(x,y+offset,z);
+    card.group.position.set(position.x,position.y+offset,position.z);
     paintSpeechCard(card,text);
     card.group.visible=cameraSees(card.group);
-  }
-  // Follow the rendered positions, including interpolation, terrain and flight.
-  function speak(entity,card,speechText,speechExpiresAt,offset,anchorKind){
-    if(!speechText)return;
-    const text=activeSpeech({speechText,speechExpiresAt},worldTime);
-    if(text)show(entity,text,card.sprite.position,offset,anchorKind);
-  }
-  speak(frame.player,state.playerCard,frame.player.sh,frame.player.sht,1.55,'player');
-  for(const [npc,card] of state.characterCards)
-    if(npc.remotePlayer){
-      const name=String(npc.name||'Jugador').slice(0,28);
-      show(npc,npc.say&&npc.sayUntil>worldTime?name+' · '+npc.say:name,card.sprite.position,1.4,'character');
-    }else speak(npc,card,npc.sh,npc.sht,1.55,'character');
-  const focus=state.orbitCamera?state.camera.position:frame.player;
-  for(const vehicle of frame.vehicles){
-    const speech=vehicleSpeech(vehicle,worldTime);
-    if(!speech)continue;
-    const x=Number(vehicle.x),z=Number(vehicle.z);
-    if(!Number.isFinite(x)||!Number.isFinite(z)||frame.upperFloor
-      ||!source.isPilotPoint(x,z)||Math.hypot(x-focus.x,z-focus.z)>35)continue;
-    const group=state.vehicleGroups?.get(vehicle);
-    const position=group?group.position:{x,y:groundYForPosition(frame,x,z),z};
-    show(vehicle,speech.text,position,2.46,'vehicle');
   }
   for(const [entity,card] of state.dialogueCards){
     if(seen.has(entity))continue;

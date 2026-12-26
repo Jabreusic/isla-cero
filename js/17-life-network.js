@@ -86,6 +86,7 @@ const LIFE={
     if(!l.rep)l.rep={barrio:0,trabajo:0,comercio:0,amigos:0,digital:0};
     if(!Array.isArray(l.following))l.following=[];
     if(!Array.isArray(l.blocked))l.blocked=[];
+    if(!Array.isArray(l.meetups))l.meetups=[];
     if(!l.clinics)l.clinics={};
     if(!l.inited)this.initWorld();
     return l;
@@ -570,9 +571,11 @@ const LIFE={
       l.rels[k]={a:a<b?a:b,b:a<b?b:a,aToB:mk(),bToA:mk(),tag:'desconocido',sinceD:S.d};
     }
     if(a==='Jugador'||b==='Jugador'){
-      const name=a==='Jugador'?b:a,rel=l.rels[k],side=rel.a==='Jugador'?rel.aToB:rel.bToA;
-      if(side.aff===0&&side.know===0&&Number.isFinite(S.rel&&S.rel[name])&&S.rel[name]!==0){
-        side.aff=clamp(S.rel[name],-100,100);
+      const name=a==='Jugador'?b:a,rel=l.rels[k],pSide=rel.a==='Jugador'?rel.aToB:rel.bToA,nSide=rel.a==='Jugador'?rel.bToA:rel.aToB;
+      if(pSide.aff===0&&pSide.know===0&&nSide.aff===0&&nSide.know===0&&Number.isFinite(S.rel&&S.rel[name])&&S.rel[name]!==0){
+        const legacy=clamp(S.rel[name],-100,100);
+        pSide.aff=legacy;
+        nSide.aff=legacy;
       }
     }
     return l.rels[k];
@@ -754,12 +757,18 @@ const LIFE={
   adjustRel(from,to,delta,newTag){
     const r=this.getRel(from,to);
     const side=r.a===from?r.aToB:r.bToA;
+    const otherSide=r.a===from?r.bToA:r.aToB;
     Object.entries(delta||{}).forEach(([k,v])=>{
       if(typeof side[k]==='number'){
         const min=(k==='aff'||k==='trust'||k==='respect')?-100:0;
         side[k]=clamp(Math.round(side[k]+v),min,100);
       }
     });
+    // Mantener afinidad sincronizada entre ambos sentidos en la relación con el Jugador
+    // para que R(name), #npcRelCard, converse() y respondDeep() reflejen siempre el mismo vínculo.
+    if((from==='Jugador'||to==='Jugador')&&delta&&typeof delta.aff==='number'&&delta.aff!==0){
+      otherSide.aff=clamp(Math.round(otherSide.aff+delta.aff),-100,100);
+    }
     if(newTag)r.tag=newTag;
     else this.recomputeTag(r);
     // Mantener los campos legados como proyección de la relación canónica.
@@ -1306,10 +1315,18 @@ const LIFE={
     if(explicitTopic)return explicitTopic;
     const s=String(text||'').toLowerCase();
     if(/misi[oó]n|pista|ayuda|trabajo|encargo|que hago|qué hago/.test(s))return 'mision';
+    if(/d[oó]nde est[aá]s|ubicaci[oó]n|por d[oó]nde|en qu[eé] zona/.test(s))return 'ubicacion';
+    if(/pr[eé]stamo|deuda|prestas|pagar/.test(s))return 'prestamo';
+    if(/c[oó]mo te sientes|salud|enferm|cansad|hambre/.test(s))return 'salud';
     if(/salir|juntar|vernos|caf[eé]|birra|reuni|quedar|invit/.test(s))return 'invitar';
     if(/chisme|rumor|barrio|pasa|novedad|noticia/.test(s))return 'chisme';
     if(/perd[oó]n|disculp|lo siento|paz/.test(s))return 'disculpa';
     return 'charla';
+  },
+
+  activeMeetupWith(npcName){
+    const l=this.ensure(),today=(typeof S!=='undefined'&&S.d)||1;
+    return (l.meetups||[]).find(m=>m&&m.who===npcName&&m.status==='pendiente'&&(m.expiresDay||m.day)>=today)||null;
   },
 
   sendChat(threadId,text,topic){
@@ -1328,14 +1345,20 @@ const LIFE={
     const responder=th.isGroup?th.members[Math.floor(Math.random()*th.members.length)]:th.name;
     const pr=this.profile(responder);
     const rel=this.relSide(responder,'Jugador');
-    const quickTopic=resolvedTopic==='mision'||resolvedTopic==='disculpa';
+    const quickTopic=resolvedTopic==='mision'||resolvedTopic==='disculpa'||resolvedTopic==='ubicacion'||resolvedTopic==='prestamo';
     const delayMins=quickTopic?0:(rel.aff<=-20?180:(pr.traits.extro>55?10:45));
     th.pendingReply={who:responder,dueMin:(S.d*1440+(S.t||0))+delayMins,topic:resolvedTopic};
     if(!th.isGroup){
       this.getKnowledge(responder).lastTalkD=S.d;
       const gainAff=resolvedTopic==='disculpa'?5:(rel.aff<-20?0:2);
-      this.adjustRel(responder,'Jugador',{know:3,aff:gainAff,resent:resolvedTopic==='disculpa'?-8:0});
-      if(typeof addR==='function'&&(rel.aff>-20||resolvedTopic==='disculpa'))addR(responder,resolvedTopic==='disculpa'?3:1);
+      const chatDelta={know:3,resent:resolvedTopic==='disculpa'?-8:0};
+      if(typeof addR==='function'&&(rel.aff>-20||resolvedTopic==='disculpa')){
+        this.adjustRel(responder,'Jugador',chatDelta);
+        addR(responder,resolvedTopic==='disculpa'?3:1);
+      }else{
+        chatDelta.aff=gainAff;
+        this.adjustRel(responder,'Jugador',chatDelta);
+      }
       this.revealClue(responder,4,'chat');
     }
     if(delayMins===0)this.processPendingReplies();
@@ -1350,16 +1373,25 @@ const LIFE={
     const amt=Math.max(5,Math.round(Number(amount)||15));
     if((S.m||0)<amt)return `Necesitas $${amt} en efectivo para transferir.`;
     S.m-=amt;
+    const targetNpc=this.liveNpc(th.name);
+    if(targetNpc&&targetNpc.L)targetNpc.L.m=(Number(targetNpc.L.m)||0)+amt;
     const hh=Math.floor((S.t||0)/60),mm=Math.floor((S.t||0)%60);
     th.msgs.push({from:'Jugador',text:`💸 Transferencia enviada: $${amt} («Para que te ayudes por ahí.»)`,d:S.d,h:hh,m:mm,ticks:'✓✓'});
     th.msgs=th.msgs.slice(-30);
     th.lastD=S.d;th.lastT=S.t||0;
-    this.adjustRel(th.name,'Jugador',{aff:8,trust:5,resent:-10});
-    if(typeof addR==='function')addR(th.name,5);
-    th.msgs.push({from:th.name,text:`«¡Wao, gracias por esos $${amt}! De verdad se agradece el detalle, cuenta conmigo.»`,d:S.d,h:hh,m:mm});
-    if(typeof PLAYER_LIFE!=='undefined')PLAYER_LIFE.gain(6,2);
+    const firstToday=th.lastMoneyRelD!==S.d;
+    th.lastMoneyRelD=S.d;
+    if(firstToday){
+      this.adjustRel(th.name,'Jugador',{trust:5,resent:-10});
+      if(typeof addR==='function')addR(th.name,5);
+      else this.adjustRel(th.name,'Jugador',{aff:5});
+    }
+    th.msgs.push({from:th.name,text:firstToday
+      ?`«¡Wao, gracias por esos $${amt}! De verdad se agradece el detalle, cuenta conmigo.»`
+      :`«Recibí los $${amt}, gracias. Ya me ayudaste hoy, no hacía falta mandar más.»`,d:S.d,h:hh,m:mm});
+    if(firstToday&&typeof PLAYER_LIFE!=='undefined')PLAYER_LIFE.gain(6,2);
     save();
-    return `💸 Enviaste $${amt} a ${th.name} (+5 confianza).`;
+    return firstToday?`💸 Enviaste $${amt} a ${th.name} (+5 confianza).`:`💸 Enviaste $${amt} a ${th.name} (acreditado; el bonus de confianza es 1 vez al día).`;
   },
 
   processPendingReplies(){
@@ -1369,6 +1401,7 @@ const LIFE={
       const {who,topic}=th.pendingReply;
       th.pendingReply=null;
       const pr=this.profile(who),rel=this.relSide(who,'Jugador');
+      const live=this.liveNpc(who);
       let reply='';
       if(topic==='mision'&&typeof MD!=='undefined'&&typeof MISSIONS!=='undefined'){
         const camp=MD.ensure();
@@ -1383,30 +1416,92 @@ const LIFE={
         }else{
           reply=`«Por ahora no tengo encargos urgentes para ti, pero mantente atento al Diario y al Mapa.»`;
         }
+      }else if(topic==='ubicacion'){
+        if(live){
+          const pos=typeof pp==='function'?pp(live):[live.px??live.x??0,live.pz??live.z??0];
+          const dKey=typeof distAt==='function'?distAt(pos[0],pos[1]):'barrio';
+          const dName=(typeof DINFO!=='undefined'&&DINFO[dKey]&&DINFO[dKey].n)||dKey;
+          reply=`«Ahora mismo ando por ${dName}. Si quieres pasar, dale al botón 📍 GPS arriba y te sale mi ubicación.»`;
+        }else{
+          reply=`«Ando moviéndome por ${pr.tastes.place}; cuando me veas por la zona hablamos.»`;
+        }
+      }else if(topic==='prestamo'){
+        const loan=typeof NPC_SOCIAL!=='undefined'&&typeof NPC_SOCIAL.activeLoanWith==='function'?NPC_SOCIAL.activeLoanWith(who):null;
+        if(loan){
+          reply=loan.status==='overdue'
+            ?`«Todavía me debes $${loan.remaining} (venció el día ${loan.dueDay}). Pásate en persona a saldar eso cuando puedas.»`
+            :`«Recuerda que tenemos el préstamo de $${loan.remaining} pendiente (vence el día ${loan.dueDay}). Cuando quieras lo saldas en persona.»`;
+        }else if(rel.aff>=18){
+          reply=`«Si necesitas un préstamo de emergencia, búscame en persona y lo cuadramos según lo que tenga disponible.»`;
+        }else{
+          reply=`«De dinero prestado prefiero hablar cuando ya tengamos más confianza.»`;
+        }
+      }else if(topic==='salud'){
+        const L=live&&live.L;
+        if(L&&L.hp<45)reply=`«No me siento nada bien hoy; ando buscando cómo atenderme o un botiquín.»`;
+        else if(L&&L.h<35)reply=`«Ando con bastante hambre y el turno todavía no termina.»`;
+        else if(L&&L.thirst<35)reply=`«Con este calor me urge tomar agua fría.»`;
+        else if(L&&L.e<30)reply=`«Estoy agotado/a hoy; deseando terminar para descansar.»`;
+        else reply=`«Gracias por preguntar, voy aguantando bien el ritmo hoy. ¿Y tú cómo andas?»`;
       }else if(topic==='disculpa'){
         reply=rel.aff<=-15?`«Está bien, agradezco que escribas. Vamos despacio y a ver si arreglamos las cosas.»`:`«Tranquilo, aquí no pasa nada. Seguimos bien.»`;
       }else if(rel.aff<=-20||rel.resent>=35)reply=`Mira, ahora mismo no tengo ganas de hablar contigo.`;
-      else if(topic==='invitar')reply=rel.aff>=15&&rel.trust>=10
-        ?(pr.traits.extro>45?`¡Claro que sí! Me apunto. Nos vemos por ${pr.tastes.place} cuando puedas.`:`Déjame cuadrar mi horario y te confirmo, gracias por pensar en mí.`)
-        :`Gracias por invitarme, pero prefiero que nos conozcamos mejor antes de quedar.`;
-      else if(topic==='chisme'){
+      else if(topic==='invitar'){
+        if(rel.aff>=15&&rel.trust>=10){
+          const existing=this.activeMeetupWith(who);
+          if(!existing){
+            l.meetups.unshift({id:`meet_${S.d}_${who}`,who,place:pr.tastes.place,day:S.d||1,expiresDay:(S.d||1)+1,status:'pendiente'});
+            l.meetups=l.meetups.slice(0,20);
+          }
+          reply=pr.traits.extro>45
+            ?`¡Claro que sí! Me apunto. Quedamos por ${pr.tastes.place} — búscame en persona (puedes usar 📍 GPS) y compartimos.`
+            :`Me viene bien despejarme. Quedamos por ${pr.tastes.place} antes de mañana; pásate a verme y conversamos.`;
+        }else{
+          reply=`Gracias por invitarme, pero prefiero que nos conozcamos mejor antes de quedar.`;
+        }
+      }else if(topic==='chisme'){
         const rum=l.rumors.find(r=>Array.isArray(r.knownBy)&&r.knownBy.includes(who));
         reply=rum&&pr.traits.gossip>=40&&rel.trust>=8?`Oye, no digas que fui yo, pero se comenta esto: ${rum.currentText}`:`Por ahora está tranquila la esquina, si escucho algo te escribo de una vez.`;
       }else{
         const charProf=typeof DIALOGUE_WORLD!=='undefined'&&typeof DIALOGUE_WORLD.getCharacterProfile==='function'?DIALOGUE_WORLD.getCharacterProfile(who):null;
         if(charProf&&!charProf.suffersCero){
-          reply=charProf.tier==='elite_politica'
-            ?`«Agradezco su mensaje, ciudadano. Mi agenda oficial está completa; si tiene un asunto formal, tramítelo con Secretaría.»`
-            :charProf.tier==='elite_corporativa'
-              ?`«Recibido. Si se trata de un acuerdo o contrato de interés para Consorcio Cero, concrete su propuesta.»`
-              :`«Recibido. Mantenga sus papeles en regla y evite novedades.»`;
+          if(S.ev&&typeof DIALOGUE_WORLD.eventReactionFor==='function'){
+            reply=`«${DIALOGUE_WORLD.eventReactionFor(who,S.ev)}»`;
+          }else{
+            reply=charProf.tier==='elite_politica'
+              ?`«Agradezco su mensaje, ciudadano. Mi agenda oficial está completa; si tiene un asunto formal, tramítelo con Secretaría.»`
+              :charProf.tier==='elite_corporativa'
+                ?`«Recibido. Si se trata de un acuerdo o contrato de interés para Consorcio Cero, concrete su propuesta.»`
+                :`«Recibido. Mantenga sus papeles en regla y evite novedades.»`;
+          }
+        }else if(live&&typeof DIALOGUE_WORLD!=='undefined'&&typeof DIALOGUE_WORLD.line==='function'&&typeof NPC_MIND!=='undefined'){
+          const rawLine=DIALOGUE_WORLD.line(live,'general');
+          const m=String(rawLine).match(/«([\s\S]*?)»/);
+          reply=m?m[1]:rawLine;
+        }else if(S.ev&&typeof DIALOGUE_WORLD!=='undefined'&&DIALOGUE_WORLD.EVENTS&&DIALOGUE_WORLD.EVENTS[S.ev]){
+          reply=DIALOGUE_WORLD.EVENTS[S.ev].lines[0];
         }else{
-          reply=`Todo bien por aquí, escuchando un poco de ${pr.tastes.music}. ¿Cómo te va con tus planes en la isla?`;
+          const pool=[
+            `Todo bien por aquí, escuchando un poco de ${pr.tastes.music}. ¿Cómo te va con tus planes en la isla?`,
+            `Aquí en la lucha diaria con ${pr.job.toLowerCase()}. Cuando quieras pásate por ${pr.tastes.place} y conversamos.`,
+            `Se me antoja ${pr.tastes.food.toLowerCase()} después del turno. ¿Cómo va tu día?`
+          ];
+          reply=pool[(S.d+(th.msgs.length||0))%pool.length];
         }
       }
       if(typeof PLAYER_LIFE!=='undefined'&&rel.aff>-20&&rel.resent<35)PLAYER_LIFE.gain(7,2);
       const hh=Math.floor((S.t||0)/60),mm=Math.floor((S.t||0)%60);
       th.msgs.push({from:who,text:reply,d:S.d,h:hh,m:mm});
+      // En grupos vecinales, un segundo participante puede añadir una reacción breve al tema/evento
+      if(th.isGroup&&Array.isArray(th.members)&&th.members.length>=2&&topic!=='disculpa'){
+        const other=th.members.find(m=>m&&m!==who);
+        if(other){
+          const secondLine=S.ev&&typeof DIALOGUE_WORLD!=='undefined'&&DIALOGUE_WORLD.EVENTS&&DIALOGUE_WORLD.EVENTS[S.ev]
+            ?`Confirmo por mi zona: ${DIALOGUE_WORLD.EVENTS[S.ev].lines[1]||DIALOGUE_WORLD.EVENTS[S.ev].lines[0]}`
+            :`¡Así mismo! Cualquier novedad avisen por el grupo.`;
+          th.msgs.push({from:other,text:secondLine,d:S.d,h:hh,m:mm});
+        }
+      }
       th.msgs=th.msgs.slice(-30);
       th.unread=(th.unread||0)+1;
       th.lastD=S.d;
@@ -1684,7 +1779,7 @@ const LIFE={
     let lines;
     if(selectedTopic==='general'){
       lines=contextual.slice();
-      if(kn.level<20)lines.push(`${greet}, vecino/a. Por aquí en ${district} todo el mundo anda corriendo. (${pr.speech}).`);
+      if(kn.level<20)lines.push(`${greet}, vecino/a. Por aquí en ${district} todo el mundo anda corriendo.`);
       else if(kn.level<50)lines.push(`${style} A mí me despeja la mente ${pr.tastes.hobby.toLowerCase()} y escuchar ${pr.tastes.music}.`);
       else if(kn.level<80||rel.trust<45)lines.push(`${style} Me gusta ${pr.tastes.hobby.toLowerCase()}. Con el trabajo, cada día trae lo suyo.`);
       else if(rel.trust>=65&&kn.level>=92)lines.push(`${style} Entre tú y yo, sin que salga de aquí: ${pr.privateInfo.secret}. Confío en que lo guardes.`);
@@ -1742,10 +1837,54 @@ const LIFE={
     if(npc.at&&npc.at>tm&&(npc.aa==='down'||npc.aa==='fall'))return{ok:false,reason:`${npc.n} está atendiendo una emergencia y no puede hablar ahora.`};
     const state=this.socialState(npc);
     if(state.pressure==='salud'||state.pressure==='cansancio'||state.pressure==='hambre'){
+      const inv=Array.isArray(S&&S.inv)?S.inv:[];
+      const canHelpNow=(state.pressure==='salud'&&inv.includes('botiquin'))
+        ||(state.pressure==='hambre'&&inv.some(id=>typeof ITEMS!=='undefined'&&ITEMS[id]&&ITEMS[id].food));
+      if(canHelpNow){
+        return{ok:true,short:true,urgentHelp:state.pressure,reason:`${npc.n} necesita ayuda urgente (${state.pressure}), pero llevas algo para ayudarle.`};
+      }
       return{ok:false,reason:`${npc.n} necesita atender una necesidad crítica antes de conversar.`};
     }
     if(npc.clerk&&S.t>=360&&S.t<1080)return{ok:true,reason:'El NPC está trabajando y puede hablar poco tiempo.',short:true};
     return{ok:true,reason:'Disponible para conversar.',short:false};
+  },
+
+  expireOverdueCommitments(npcName){
+    const kn=this.getKnowledge(npcName),conversation=kn.conversation;
+    const today=(typeof S!=='undefined'&&S.d)||1;
+    let expired=0;
+    (conversation.commitments||[]).forEach(c=>{
+      if(!c||c.status!=='pendiente')return;
+      const due=Number.isFinite(c.dueDay)?c.dueDay:((c.day||1)+3);
+      if(today>due){
+        c.status='incumplida';
+        c.expiredDay=today;
+        expired++;
+        this.adjustRel(npcName,'Jugador',{aff:-3,trust:-5,resent:6});
+        this.addMemory('promesa_incumplida',[npcName,'Jugador'],`No cumpliste a tiempo la promesa con ${npcName} (${c.concern||c.topic}).`,-4,65,[npcName,'Jugador']);
+      }
+    });
+    return expired;
+  },
+
+  canFulfillCommitment(npc,commitment){
+    if(!commitment||commitment.status!=='pendiente')return{ok:false,reason:'No hay compromiso pendiente.'};
+    const inv=Array.isArray(S&&S.inv)?S.inv:[];
+    if(commitment.needsItem==='food'){
+      const hasFood=inv.some(id=>typeof ITEMS!=='undefined'&&ITEMS[id]&&ITEMS[id].food);
+      return hasFood?{ok:true}:{ok:false,reason:'Necesitas llevar comida en tu inventario para cumplir esta promesa.'};
+    }
+    if(commitment.needsItem==='water'){
+      return inv.includes('agua')?{ok:true}:{ok:false,reason:'Necesitas llevar agua en tu inventario para cumplir esta promesa.'};
+    }
+    if(commitment.needsItem==='med'){
+      return inv.includes('botiquin')?{ok:true}:{ok:false,reason:'Necesitas llevar un botiquín en tu inventario para cumplir esta promesa.'};
+    }
+    const today=(typeof S!=='undefined'&&S.d)||1;
+    if(today<=(commitment.day||1)){
+      return{ok:false,reason:'Acabas de hacer esta promesa hoy; vuelve otro día después de gestionarlo.'};
+    }
+    return{ok:true};
   },
 
   deepOptions(npc,topic){
@@ -1776,8 +1915,44 @@ const LIFE={
     const isAllyNpc=typeof isAlly==='function'?isAlly(npc.n):false;
     const relScore=typeof R==='function'?R(npc.n):Math.round((rel.aff||0)+(rel.trust||0)/2);
 
-    if(pendingCommitment){
-      options.push({label:`✅ Cumplir promesa (${pendingCommitment.concern||pendingCommitment.topic})`,intention:'cumplir_promesa',topic:pendingCommitment.topic||current,reason:'Hay un compromiso previo pendiente con este personaje.',priority:100,kind:'action',cls:'pri'});
+    const pendingMeetup=this.activeMeetupWith(npc.n);
+    if(pendingMeetup){
+      options.push({
+        label:`🍻 Cumplir quedada (${pendingMeetup.place})`,
+        intention:'cumplir_quedada',
+        topic:current,
+        reason:'Quedaste por Cero-Chat en encontrarte con esta persona.',
+        priority:97,
+        kind:'social',
+        cls:'pri'
+      });
+    }
+    if(pendingCommitment&&this.canFulfillCommitment(npc,pendingCommitment).ok){
+      options.push({label:`✅ Cumplir promesa (${pendingCommitment.concern||pendingCommitment.topic})`,intention:'cumplir_promesa',topic:pendingCommitment.topic||current,reason:'Hay un compromiso previo pendiente que ya puedes cumplir con este personaje.',priority:100,kind:'action',cls:'pri'});
+    }
+    if(typeof NPC_SOCIAL!=='undefined'&&typeof NPC_SOCIAL.activeLoanWith==='function'){
+      const activeLoan=NPC_SOCIAL.activeLoanWith(npc.n);
+      if(activeLoan){
+        const canPay=(Number(S&&S.m)||0)>0;
+        options.push({
+          label:canPay?`💵 ${Number(S&&S.m)>=activeLoan.remaining?'Saldar':'Abonar'} préstamo ($${activeLoan.remaining})`:`💵 Hablar del préstamo ($${activeLoan.remaining})`,
+          intention:'pagar_prestamo',
+          topic:current,
+          reason:activeLoan.status==='overdue'?'Tienes un préstamo vencido con este personaje.':'Tienes un préstamo pendiente con este personaje.',
+          priority:activeLoan.status==='overdue'?99:91,
+          kind:'social',
+          cls:'pri'
+        });
+      }else if((Number(S&&S.m)||0)<25&&relScore>=18&&!isEnemyNpc&&!usedIntentions.has('pedir_prestamo')&&npc.L&&(Number(npc.L.m)||0)>=15){
+        options.push({
+          label:'💵 Pedir dinero prestado',
+          intention:'pedir_prestamo',
+          topic:current,
+          reason:'Andas corto de efectivo y tienes suficiente confianza para pedirle un préstamo.',
+          priority:70,
+          kind:'social'
+        });
+      }
     }
     if(signals.mentionedNeed==='agua'&&hasWater&&!usedIntentions.has('ayudar_agua')){
       options.push({label:'💧 Compartir agua ahora',intention:'ayudar_agua',topic:current,reason:'El NPC expresó necesidad de agua y llevas una en tu inventario.',priority:95,kind:'action',cls:'pri'});
@@ -1884,6 +2059,7 @@ const LIFE={
     if(!availability.ok){if(typeof toast==='function')toast(availability.reason);return availability.reason;}
     const kn=this.getKnowledge(npc.n),conversation=kn.conversation;
     conversation.commitments=Array.isArray(conversation.commitments)?conversation.commitments:[];
+    this.expireOverdueCommitments(npc.n);
     const mind=typeof NPC_MIND!=='undefined'?NPC_MIND.getMind(npc.n,npc):null;
     const initialMood=typeof DIALOGUE_WORLD!=='undefined'?DIALOGUE_WORLD.emotion(npc,mind):'calma';
     const pendingReminder=conversation.commitments.find(c=>c&&c.status==='pendiente'&&c.day<(S.d||1))||null;
@@ -1910,12 +2086,25 @@ const LIFE={
     if(!opening&&!availability.ok)return `${npc.n}: «Tengo poco tiempo ahora; mejor seguimos después.»`;
     const kn=this.getKnowledge(npc.n),conversation=kn.conversation;
     conversation.commitments=Array.isArray(conversation.commitments)?conversation.commitments:[];
+    this.expireOverdueCommitments(npc.n);
     const profile=this.profile(npc.n),mind=typeof NPC_MIND!=='undefined'?NPC_MIND.getMind(npc.n,npc):null;
     const ctx=typeof DIALOGUE_WORLD!=='undefined'?DIALOGUE_WORLD.situation(npc,mind||{needs:{},knownPlaces:[],knownFacts:[],memory:[],inventory:[],dialogueHistory:{}}):{label:'el barrio',concern:'el día a día',task:'mis asuntos',low:null};
     const session=conversation.session||(conversation.session={startedDay:S.d||1,startedTime:S.t||0,topic:topic||'general',mood:'calma',rapportDelta:0,pending:[],commitments:[],turns:[]});
     session.topic=topic||session.topic||'general';
     const rel=this.relSide(npc.n,'Jugador');
     const mems=this.memoriesFor(npc.n,'Jugador');
+    const charProf=typeof DIALOGUE_WORLD!=='undefined'&&typeof DIALOGUE_WORLD.getCharacterProfile==='function'
+      ?DIALOGUE_WORLD.getCharacterProfile(npc.n)
+      :{tier:'pueblo_trabajador',formality:'tu',suffersCero:true};
+    const regKey=charProf.formality==='usted'?'formal':charProf.tier==='calle_poder'?'calle':'pueblo';
+    const pickReg=(intentKey,variants)=>{
+      const pool=(variants&&variants[regKey]&&variants[regKey].length)?variants[regKey]:(variants&&variants.pueblo)||[];
+      if(!pool.length)return '';
+      if(typeof DIALOGUE_WORLD!=='undefined'&&typeof DIALOGUE_WORLD.pick==='function'&&mind){
+        return DIALOGUE_WORLD.pick(mind,`deepIntent:${intentKey}:${regKey}`,pool);
+      }
+      return pool[Math.floor(Math.random()*pool.length)];
+    };
     const emotional=session.mood||(typeof DIALOGUE_WORLD!=='undefined'?DIALOGUE_WORLD.emotion(npc,mind):'calma');
     const turnsOnTopic=(session.turns||[]).filter(t=>t&&t.topic===session.topic).length;
     conversation.lastIntention=intention;
@@ -1924,11 +2113,60 @@ const LIFE={
 
     if(intention==='despedirse'){
       const pending=conversation.commitments.find(c=>c&&c.status==='pendiente');
-      if(pending)response=`${npc.n}: «Quedamos así entonces. Recuerda lo que hablamos sobre ${pending.concern||pending.topic}; nos vemos pronto.»`;
-      else if(session.rapportDelta>=4)response=`${npc.n}: «Qué buena charla. Cuando quieras seguimos conversando con calma.»`;
-      else if(session.mood==='tenso'||session.mood==='enojo')response=`${npc.n}: «Mejor lo dejamos aquí por ahora. Hablamos otro día.»`;
-      else response=`${npc.n}: «De acuerdo. Seguimos hablando cuando tengas tiempo.»`;
+      if(pending){
+        response=`${npc.n}: «${pickReg('bye_pending',{
+          formal:[`Quedamos en ese entendido respecto a ${pending.concern||pending.topic}. Espero su respuesta.`,`Tome nota de lo acordado sobre ${pending.concern||pending.topic}. Hasta pronto.`],
+          calle:[`Ya quedamos claros con lo de ${pending.concern||pending.topic}. No me quedes mal.`,`Acuérdate de lo de ${pending.concern||pending.topic}. Hablamos luego.`],
+          pueblo:[`Quedamos así entonces. Recuerda lo que hablamos sobre ${pending.concern||pending.topic}; nos vemos pronto.`,`Nos vemos luego; no te olvides de lo de ${pending.concern||pending.topic}.`]
+        })}»`;
+      }else if(session.rapportDelta>=4){
+        response=`${npc.n}: «${pickReg('bye_warm',{
+          formal:[`Ha sido una conversación productiva. Cuando guste, podemos retomarla.`,`Agradezco su tiempo y su claridad. Que tenga una excelente jornada.`],
+          calle:[`Buena charla. Así sí vale la pena sentarse a hablar. Nos vemos por ahí.`,`Todo claro entre nosotros. Cuídate y mantente activo.`],
+          pueblo:[`Qué buena charla. Cuando quieras seguimos conversando con calma.`,`Da gusto hablar así contigo. Cuídate mucho y nos vemos pronto.`]
+        })}»`;
+      }else if(session.mood==='tenso'||session.mood==='enojo'){
+        response=`${npc.n}: «${pickReg('bye_tense',{
+          formal:[`Doy por concluida esta conversación. Que pase buen día.`,`Mejor retomamos esto cuando haya un tono más adecuado.`],
+          calle:[`Mejor dejamos esto aquí antes de que se caliente la esquina.`,`Ya estuvo bueno por hoy. Hablamos otro día.`],
+          pueblo:[`Mejor lo dejamos aquí por ahora. Hablamos otro día.`,`Creo que nos conviene enfriar la cabeza y hablar después.`]
+        })}»`;
+      }else{
+        response=`${npc.n}: «${pickReg('bye_neutral',{
+          formal:[`De acuerdo. Que continúe bien su jornada.`,`Entendido. Si surge otro asunto, me hace saber.`],
+          calle:[`Está bien, nos vemos en la vuelta.`,`Dale, seguimos hablando después.`],
+          pueblo:[`De acuerdo. Seguimos hablando cuando tengas tiempo.`,`Nos vemos por el barrio. Que te rinda el día.`]
+        })}»`;
+      }
       session.ended=true;
+    }else if(intention==='cumplir_quedada'){
+      const meetup=this.activeMeetupWith(npc.n);
+      if(meetup){
+        meetup.status='completada';
+        meetup.completedDay=S.d||1;
+        this.adjustRel(npc.n,'Jugador',{aff:6,trust:4,know:4});
+        if(typeof PLAYER_LIFE!=='undefined')PLAYER_LIFE.gain(20,12);
+        this.addMemory('quedada',[npc.n,'Jugador'],`Cumpliste la quedada de Cero-Chat con ${npc.n} (${meetup.place}).`,5,65,[npc.n,'Jugador']);
+        response=`${npc.n}: «¡Qué bien que llegaste! Hacía falta compartir en persona como quedamos por Cero-Chat.»`;
+        session.mood='entusiasmo';
+        session.rapportDelta=(session.rapportDelta||0)+6;
+      }else{
+        response=`${npc.n}: «Cuando quieras cuadramos otra salida por Cero-Chat.»`;
+      }
+    }else if(intention==='pagar_prestamo'){
+      const res=typeof NPC_SOCIAL!=='undefined'&&typeof NPC_SOCIAL.repayNpcLoan==='function'
+        ?NPC_SOCIAL.repayNpcLoan(npc):'No tienes préstamos registrados.';
+      const paid=/saldado|Saldaste|Abonaste/i.test(String(res));
+      response=paid
+        ?`${npc.n}: «${res}»`
+        :`${npc.n}: «${res}»`;
+      if(paid){session.mood='alivio';session.rapportDelta=(session.rapportDelta||0)+4;}
+    }else if(intention==='pedir_prestamo'){
+      const res=typeof NPC_SOCIAL!=='undefined'&&typeof NPC_SOCIAL.requestLoanFromNpc==='function'
+        ?NPC_SOCIAL.requestLoanFromNpc(npc):'Ahora mismo no puede prestarte dinero.';
+      const granted=/te presta \$/i.test(String(res));
+      response=res.includes('«')?res:`${npc.n}: «${res}»`;
+      if(granted){session.mood='calma';session.rapportDelta=(session.rapportDelta||0)+2;}
     }else if(intention==='ayudar_agua'||intention==='ayudar_comida'||intention==='ayudar_salud'){
       const inv=Array.isArray(S.inv)?S.inv:[];
       let usedLabel='',ok=false;
@@ -1943,8 +2181,9 @@ const LIFE={
         if(idx>=0){inv.splice(idx,1);if(npc.L)npc.L.hp=Math.min(100,(npc.L.hp||40)+38);usedLabel='un botiquín';ok=true;}
       }
       if(ok){
-        this.adjustRel(npc.n,'Jugador',{aff:6,trust:5,gratitude:6});
+        this.adjustRel(npc.n,'Jugador',{trust:5,gratitude:6});
         if(typeof addR==='function')addR(npc.n,5);
+        else this.adjustRel(npc.n,'Jugador',{aff:5});
         if(typeof H==='function')H('g',2);
         this.addMemory('ayuda',[npc.n,'Jugador'],`Compartiste ${usedLabel} con ${npc.n} en plena conversación.`,5,70,[npc.n,'Jugador']);
         session.mood='alivio';
@@ -1987,7 +2226,23 @@ const LIFE={
       }
       session.rapportDelta=(session.rapportDelta||0)+3;
     }else if(intention==='coincidir'){
-      response=`${npc.n}: «Exacto, eso mismo digo yo. Cuando alguien en ${ctx.label} entiende lo de ${ctx.concern}, uno siente que no está hablando con la pared.»`;
+      response=`${npc.n}: «${pickReg('coincidir',{
+        formal:[
+          `Celebro que usted comparta esa lectura sobre ${ctx.concern}. No es frecuente encontrar criterio realista.`,
+          `Exactamente. Cuando se analiza ${ctx.concern} con cabeza fría, la conclusión es evidente.`,
+          `Coincidimos en el diagnóstico. Eso facilita cualquier gestión futura en ${ctx.label}.`
+        ],
+        calle:[
+          `Así mismo es. Tú sí entiendes cómo se mueve ${ctx.concern} en ${ctx.label}.`,
+          `Exacto, sin adornos. Al menos contigo no hay que explicar lo obvio.`,
+          `Totalmente de acuerdo. Aquí sobrevive quien ve claro lo de ${ctx.concern}.`
+        ],
+        pueblo:[
+          `Exacto, eso mismo digo yo. Cuando alguien en ${ctx.label} entiende lo de ${ctx.concern}, uno siente que no está hablando con la pared.`,
+          `¡Tal cual! Da alivio hablar con alguien que vive la realidad de ${ctx.label} y no se hace de la vista gorda.`,
+          `Me quitaste las palabras de la boca. Si más gente pensara así sobre ${ctx.concern}, nos organizaríamos mejor.`
+        ]
+      })}»`;
       this.adjustRel(npc.n,'Jugador',{aff:3,respect:2,trust:1});
       session.mood=session.mood==='tenso'?'calma':'entusiasmo';
       session.rapportDelta=(session.rapportDelta||0)+3;
@@ -2036,10 +2291,15 @@ const LIFE={
     }else if(intention==='proponer_aliado'){
       if(typeof makeAlly==='function'){
         const res=makeAlly(npc);
-        response=`${npc.n}: «Me convenciste. Desde hoy somos panas de verdad: nos avisamos de cualquier vuelta y nos cubrimos la espalda.»${res?` (${res})`:''}`;
+        const line=pickReg('proponer_aliado',{
+          formal:[`Acepto formalizar esta alianza. Usted ha demostrado criterio y lealtad; cuente con mi respaldo.`,`De acuerdo. A partir de hoy usted forma parte de mi círculo de confianza en ${ctx.label}.`],
+          calle:[`Trato sellado. Desde hoy eres de los míos: nos avisamos de cualquier movimiento y nos cubrimos la espalda.`,`Me demostraste que cumples. Cuenta conmigo como socio de verdad.`],
+          pueblo:[`Me convenciste. Desde hoy somos panas de verdad: nos avisamos de cualquier vuelta y nos cubrimos la espalda.`,`¡Hecho! En esta isla tener un pana de confianza vale más que el dinero.`]
+        });
+        response=`${npc.n}: «${line}»${res?` (${res})`:''}`;
       }else{
         this.adjustRel(npc.n,'Jugador',{aff:8,trust:8,respect:6});
-        response=`${npc.n}: «Trato hecho. Desde hoy cuentas conmigo como aliado en ${ctx.label}.»`;
+        response=`${npc.n}: «${regKey==='formal'?`Trato formalizado. Desde hoy usted cuenta con mi respaldo en ${ctx.label}.`:`Trato hecho. Desde hoy cuentas conmigo como aliado en ${ctx.label}.`}»`;
       }
       session.mood='entusiasmo';
       session.rapportDelta=(session.rapportDelta||0)+6;
@@ -2069,17 +2329,29 @@ const LIFE={
     }else if(intention==='bromear'){
       const badTiming=session.mood==='enojo'||session.mood==='tenso'||rel.resent>=20||(S.ev==='tormenta'||S.ev==='redada')&&profile.traits.humor<65;
       if(badTiming){
-        response=`${npc.n}: «Con lo de ${ctx.concern} encima no estoy para chistes ahora mismo. Mejor hablemos en serio.»`;
+        response=`${npc.n}: «${pickReg('bromear_bad',{
+          formal:[`Con todo respeto, no estoy para chistes con lo de ${ctx.concern} sobre la mesa. Mantengamos la seriedad.`,`No es momento para bromas, ciudadano; no estoy para chistes hoy.`],
+          calle:[`Bájale dos rayitas, que con lo de ${ctx.concern} encima no estoy para chistes.`,`Ahora no estoy para chistes. Habla serio o hablamos luego.`],
+          pueblo:[`Con lo de ${ctx.concern} encima no estoy para chistes ahora mismo. Mejor hablemos en serio.`,`Hoy no tengo cabeza para bromas; no estoy para chistes con todo lo que pasa.`]
+        })}»`;
         this.adjustRel(npc.n,'Jugador',{aff:-1});
         session.mood='tenso';
         session.rapportDelta=(session.rapportDelta||0)-1;
       }else if(profile.traits.humor>=55||rel.aff>=25){
-        response=`${npc.n}: «Jaja, hacía falta reírse un poco entre tanto lío con ${ctx.concern}. Contigo se pasa buen rato.»`;
+        response=`${npc.n}: «${pickReg('bromear_good',{
+          formal:[`Ja, admito que tiene usted buen sentido del humor. No viene mal distender la jornada.`,`Ingenioso comentario. Incluso en mi agenda hace falta un respiro así.`],
+          calle:[`Jaja, te pasaste con esa. Hacía falta reírse un poco entre tanto lío con ${ctx.concern}.`,`No te niego que me sacaste una risa. Tienes chispa.`],
+          pueblo:[`Jaja, hacía falta reírse un poco entre tanto lío con ${ctx.concern}. Contigo se pasa buen rato.`,`¡Ay, qué ocurrencia! Me alegraste el rato en medio de la rutina.`,`Jaja, así sí se lleva mejor el día en ${ctx.label}.`]
+        })}»`;
         this.adjustRel(npc.n,'Jugador',{aff:3,trust:1});
         session.mood='entusiasmo';
         session.rapportDelta=(session.rapportDelta||0)+3;
       }else{
-        response=`${npc.n}: «Bueno, al menos intentas levantar el ánimo. Un poco de humor no hace daño si no tapamos lo importante.»`;
+        response=`${npc.n}: «${pickReg('bromear_mild',{
+          formal:[`Aprecio el intento de distender el ambiente, aunque prefiero volver a lo concreto.`,`Tiene gracia, pero no perdamos de vista lo importante.`],
+          calle:[`Está bien, no estuvo mala, pero vamos al grano.`,`Un poco de humor está bien mientras no tapemos lo serio.`],
+          pueblo:[`Bueno, al menos intentas levantar el ánimo. Un poco de humor no hace daño si no tapamos lo importante.`,`Se agradece la buena vibra, aunque todavía tengo la cabeza en ${ctx.concern}.`]
+        })}»`;
         this.adjustRel(npc.n,'Jugador',{aff:2});
         session.mood='calma';
         session.rapportDelta=(session.rapportDelta||0)+1;
@@ -2087,39 +2359,57 @@ const LIFE={
     }else if(intention==='agradecer'){
       const goodMem=mems.find(m=>m&&m.emotion>0);
       response=goodMem
-        ?`${npc.n}: «No hay de qué; todavía me acuerdo de cuando pasó aquello (${goodMem.context}). Aquí nos apoyamos.»`
-        :`${npc.n}: «Gracias por decirlo. En ${ctx.label} uno suele ir a la carrera y rara vez alguien se detiene a reconocer el esfuerzo.»`;
+        ?`${npc.n}: «${regKey==='formal'?`No hay de qué; recuerdo bien aquel gesto (${goodMem.context}). La reciprocidad se valora.`:`No hay de qué; todavía me acuerdo de cuando pasó aquello (${goodMem.context}). Aquí nos apoyamos.`}»`
+        :`${npc.n}: «${pickReg('agradecer',{
+          formal:[`Agradezco su reconocimiento. Es grato tratar con personas que valoran la gestión bien hecha.`,`Es usted muy amable. La cortesía sigue abriendo puertas en República de Cero.`],
+          calle:[`Se agradece que lo reconozcas. Aquí cada favor y cada palabra se recuerdan.`,`Tranquilo, cuando alguien responde derecho yo también respondo.`],
+          pueblo:[`Gracias por decirlo. En ${ctx.label} uno suele ir a la carrera y rara vez alguien se detiene a reconocer el esfuerzo.`,`Qué bonito detalle el tuyo. Saber que se valora el trato anima a cualquiera.`,`A ti también gracias por el respeto; así da gusto compartir barrio.`]
+        })}»`;
       this.adjustRel(npc.n,'Jugador',{aff:4,trust:2,gratitude:3});
       session.mood='entusiasmo';
       session.rapportDelta=(session.rapportDelta||0)+4;
     }else if(intention==='disculparse'){
       const badMem=mems.find(m=>m&&m.emotion<0);
       response=badMem
-        ?`${npc.n}: «Agradezco que des la cara por lo de "${badMem.context}". No se borra en un segundo, pero es un buen primer paso.»`
-        :`${npc.n}: «Lo escucho. Si hubo un malentendido entre nosotros, prefiero aclararlo de frente y seguir adelante.»`;
+        ?`${npc.n}: «${regKey==='formal'?`Tomo nota de sus disculpas respecto a "${badMem.context}". Con hechos podremos recomponer la relación.`:`Agradezco que des la cara por lo de "${badMem.context}". No se borra en un segundo, pero es un buen primer paso.`}»`
+        :`${npc.n}: «${pickReg('disculparse',{
+          formal:[`Acepto su aclaración. Valoro que usted asuma responsabilidad con franqueza.`,`Comprendido. Dejemos el incidente atrás y continuemos con profesionalismo.`],
+          calle:[`Está bien, respeto que des la cara en vez de hacerte el loco. Seguimos adelante.`,`Okey, borrón y cuenta nueva, pero mantén tu palabra.`],
+          pueblo:[`Lo escucho. Si hubo un malentendido entre nosotros, prefiero aclararlo de frente y seguir adelante.`,`Gracias por hablar claro. Aquí todos cometemos errores; lo que importa es corregirlo.`]
+        })}»`;
       this.adjustRel(npc.n,'Jugador',{aff:2,trust:3,resent:-6});
       session.mood=rel.resent>15?'cauteloso':'calma';
       session.rapportDelta=(session.rapportDelta||0)+3;
     }else if(intention==='prometer'){
-      const commitment={id:`promise_${S.d}_${session.turns.length}`,topic:session.topic,concern:ctx.concern,text:`Ayudar a ${npc.n} con ${ctx.concern} (${session.topic}).`,day:S.d||1,status:'pendiente'};
+      const needsItem=(npc.L&&npc.L.h<45)?'food':(npc.L&&npc.L.thirst<45)?'water':(npc.L&&npc.L.hp<55)?'med':null;
+      const dueDay=(S.d||1)+3;
+      const commitment={id:`promise_${S.d}_${session.turns.length}`,topic:session.topic,concern:ctx.concern,text:`Ayudar a ${npc.n} con ${ctx.concern} (${session.topic}).`,day:S.d||1,dueDay,needsItem,status:'pendiente'};
       conversation.commitments.push(commitment);
       conversation.commitments=conversation.commitments.slice(-10);
       session.commitments.push(commitment);
-      response=`${npc.n}: «Si de verdad me echas una mano con ${ctx.concern}, te lo voy a agradecer mucho. Voy a recordar tu palabra.»`;
+      const itemHint=needsItem==='food'?' Si me consigues algo de comer, te lo agradezco el doble.'
+        :needsItem==='water'?' Si me traes agua, me salvas el día.'
+        :needsItem==='med'?' Si consigues un botiquín, pásate por aquí.':'';
+      response=`${npc.n}: «Si de verdad me echas una mano con ${ctx.concern} antes del día ${dueDay}, te lo voy a agradecer mucho.${itemHint} Voy a recordar tu palabra.»`;
       this.addMemory('promesa',[npc.n,'Jugador'],`Prometiste ayudar a ${npc.n} con ${ctx.concern}.`,4,60,[npc.n,'Jugador']);
       session.mood='calma';
       session.rapportDelta=(session.rapportDelta||0)+2;
     }else if(intention==='cumplir_promesa'){
       const pending=conversation.commitments.find(c=>c&&c.status==='pendiente');
+      const check=this.canFulfillCommitment(npc,pending);
       if(!pending){
         response=`${npc.n}: «No tenías nada pendiente conmigo, pero aprecio la intención.»`;
+      }else if(!check.ok){
+        response=`${npc.n}: «Todavía no hemos cerrado eso (${check.reason}). Cuando lo resuelvas me avisas.»`;
       }else{
         let fulfilledNote='cumpliste con tu palabra';
-        if(npc.L&&npc.L.h<45&&Array.isArray(S.inv)){
+        if((pending.needsItem==='food'||(npc.L&&npc.L.h<45))&&Array.isArray(S.inv)){
           const foodIdx=S.inv.findIndex(id=>typeof ITEMS!=='undefined'&&ITEMS[id]&&ITEMS[id].food);
-          if(foodIdx>=0){const id=S.inv.splice(foodIdx,1)[0];npc.L.h=Math.min(100,npc.L.h+38);fulfilledNote=`le trajiste ${ITEMS[id].n}`}
-        }else if(npc.L&&npc.L.thirst<45&&Array.isArray(S.inv)&&S.inv.includes('agua')){
-          S.inv.splice(S.inv.indexOf('agua'),1);npc.L.thirst=Math.min(100,npc.L.thirst+42);fulfilledNote='le trajiste agua';
+          if(foodIdx>=0){const id=S.inv.splice(foodIdx,1)[0];if(npc.L)npc.L.h=Math.min(100,npc.L.h+38);fulfilledNote=`le trajiste ${ITEMS[id].n}`}
+        }else if((pending.needsItem==='water'||(npc.L&&npc.L.thirst<45))&&Array.isArray(S.inv)&&S.inv.includes('agua')){
+          S.inv.splice(S.inv.indexOf('agua'),1);if(npc.L)npc.L.thirst=Math.min(100,npc.L.thirst+42);fulfilledNote='le trajiste agua';
+        }else if((pending.needsItem==='med'||(npc.L&&npc.L.hp<55))&&Array.isArray(S.inv)&&S.inv.includes('botiquin')){
+          S.inv.splice(S.inv.indexOf('botiquin'),1);if(npc.L)npc.L.hp=Math.min(100,npc.L.hp+35);fulfilledNote='le trajiste un botiquín';
         }
         pending.status='cumplida';
         pending.fulfilledDay=S.d||1;
@@ -2133,21 +2423,37 @@ const LIFE={
     }else if(intention==='negociar'){
       const job=profile&&profile.job?profile.job.toLowerCase():'mi oficio';
       if(rel.trust>=25){
-        response=`${npc.n}: «Contigo sí puedo hablar de tratos. En ${job} ahora mismo pesa ${ctx.concern}; si nos coordinamos bien, salimos ganando los dos.»`;
+        response=`${npc.n}: «${pickReg('negociar_high',{
+          formal:[`Con usted sí se puede negociar con seriedad. Presente términos claros sobre ${ctx.concern} y evaluamos un acuerdo.`,`Su trayectoria genera confianza. Si hay beneficio mutuo, podemos coordinarlo.`],
+          calle:[`Contigo sí cuadran los números. Si nos alineamos con lo de ${ctx.concern}, salimos ganando los dos.`,`Sé que cumples tu parte. Dime qué propones y lo cerramos.`],
+          pueblo:[`Contigo sí puedo hablar de tratos. En ${job} ahora mismo pesa ${ctx.concern}; si nos coordinamos bien, salimos ganando los dos.`,`Cuando alguien es serio como tú, vale la pena buscar un punto medio en ${job}.`]
+        })}»`;
         this.adjustRel(npc.n,'Jugador',{trust:2,respect:2});
         session.rapportDelta=(session.rapportDelta||0)+2;
       }else{
-        response=`${npc.n}: «En ${job} no puedo prometer nada al aire, menos con ${ctx.concern}. Si demostramos seriedad y recursos reales, lo hablamos.»`;
+        response=`${npc.n}: «${pickReg('negociar_low',{
+          formal:[`No cierro acuerdos verbales sin garantías. Demuestre solvencia y volveremos a conversar.`,`Las condiciones actuales por ${ctx.concern} exigen cautela; primero necesito ver resultados de su parte.`],
+          calle:[`Aquí nadie firma en blanco. Demuestra primero que cumples y luego hablamos de negocios.`,`Con ${ctx.concern} encima no arriesgo nada con quien apenas conozco.`],
+          pueblo:[`En ${job} no puedo prometer nada al aire, menos con ${ctx.concern}. Si demostramos seriedad y recursos reales, lo hablamos.`,`Primero vamos ganando confianza; después sí podemos cuadrar algún trato en ${job}.`]
+        })}»`;
         this.adjustRel(npc.n,'Jugador',{know:2});
       }
     }else if(intention==='aconsejar'){
       if(rel.trust>=25){
-        response=`${npc.n}: «Tiene sentido lo que dices sobre ${ctx.concern}. Voy a tomarlo en cuenta antes de dar el próximo paso en ${profile.aspiration?profile.aspiration.toLowerCase():'mis planes'}.»`;
+        response=`${npc.n}: «${pickReg('aconsejar_high',{
+          formal:[`Es una observación sensata sobre ${ctx.concern}. La tendré presente en mis próximas decisiones.`,`Valoro su perspectiva. Siempre conviene escuchar a alguien con criterio.`],
+          calle:[`Buen punto ese sobre ${ctx.concern}. Lo voy a tener en cuenta antes de mover ficha.`,`Tiene cabeza lo que dices. Me sirve para cuadrar lo próximo.`],
+          pueblo:[`Tiene sentido lo que dices sobre ${ctx.concern}. Voy a tomarlo en cuenta antes de dar el próximo paso en ${profile.aspiration?profile.aspiration.toLowerCase():'mis planes'}.`,`Gracias por el consejo. A veces uno está tan metido en el problema que necesita otra mirada.`]
+        })}»`;
         this.adjustRel(npc.n,'Jugador',{trust:2,aff:1});
         session.pending.push({text:`Consejo sobre ${session.topic} (${ctx.concern}) valorado`,day:S.d||1,status:'considerando'});
         session.rapportDelta=(session.rapportDelta||0)+2;
       }else{
-        response=`${npc.n}: «Escucho tu punto, aunque todavía nos estamos conociendo. Antes de cambiar mis planes quiero medir bien mis recursos.»`;
+        response=`${npc.n}: «${pickReg('aconsejar_low',{
+          formal:[`Agradezco su opinión, ciudadano, aunque mis decisiones siguen otros criterios institucionales.`,`Escucho su punto de vista, pero todavía no tenemos la confianza para que usted oriente mi agenda.`],
+          calle:[`Te escucho, pero yo manejo mis vueltas a mi manera.`,`Gracias por el consejo, aunque primero prefiero ver cómo te mueves tú.`],
+          pueblo:[`Escucho tu punto, aunque todavía nos estamos conociendo. Antes de cambiar mis planes quiero medir bien mis recursos.`,`Lo anoto, pero prefiero ir paso a paso antes de dar un giro.`]
+        })}»`;
         session.pending.push({text:`Consejo sobre ${session.topic} pendiente de evaluación`,day:S.d||1,status:'considerando'});
       }
     }else if(intention==='compartir'){
@@ -2168,11 +2474,19 @@ const LIFE={
       }
     }else if(intention==='desacuerdo'){
       if(rel.trust>=25||profile.traits.warmth>=60){
-        response=`${npc.n}: «No coincidimos en cómo ves lo de ${ctx.concern}, pero respeto que me lo digas de frente en vez de darme la razón por compromiso.»`;
+        response=`${npc.n}: «${pickReg('desacuerdo_ok',{
+          formal:[`Discrepamos sobre ${ctx.concern}, pero respeto que usted exponga su postura con franqueza.`,`No comparto su lectura, aunque prefiero una objeción honesta a la adulación vacía.`],
+          calle:[`No lo veo igual que tú, pero respeto que me lo digas de frente y no por la espalda.`,`Ahí no coincidimos, aunque se agradece hablar sin hipocresía.`],
+          pueblo:[`No coincidimos en cómo ves lo de ${ctx.concern}, pero respeto que me lo digas de frente en vez de darme la razón por compromiso.`,`Cada quien lo vive distinto en ${ctx.label}; está bien no estar de acuerdo si hay respeto.`]
+        })}»`;
         this.adjustRel(npc.n,'Jugador',{respect:2,know:2});
         session.mood='cauteloso';
       }else{
-        response=`${npc.n}: «Ahí sí no estoy de acuerdo contigo. Desde mi lado en ${ctx.label}, lo de ${ctx.concern} se vive muy distinto.»`;
+        response=`${npc.n}: «${pickReg('desacuerdo_bad',{
+          formal:[`Permítame disentir por completo. Usted desconoce los factores reales detrás de ${ctx.concern}.`,`No estoy de acuerdo con su planteamiento y no creo productivo prolongar esa discusión.`],
+          calle:[`Ahí sí te equivocas. Desde mi esquina en ${ctx.label}, eso de ${ctx.concern} se ve muy distinto.`,`No me vengas con ese cuento; yo sé bien cómo funcionan las cosas aquí.`],
+          pueblo:[`Ahí sí no estoy de acuerdo contigo. Desde mi lado en ${ctx.label}, lo de ${ctx.concern} se vive muy distinto.`,`No lo veo así para nada; cuando te toca lidiar con ${ctx.concern} todos los días, cambia la película.`]
+        })}»`;
         this.adjustRel(npc.n,'Jugador',{aff:-2});
         session.mood='tenso';
         session.rapportDelta=(session.rapportDelta||0)-2;
@@ -2285,6 +2599,7 @@ const LIFE={
     const l=this.ensure();
     if(l.lastDailyD===S.d)return;
     l.lastDailyD=S.d;
+    Object.keys(l.knowledge||{}).forEach(nm=>this.expireOverdueCommitments(nm));
     this.economicTick(true);
     this.socialAbsenceTick();
     this.propagateRumors();

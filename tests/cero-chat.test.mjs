@@ -158,3 +158,63 @@ test('Jerarquía social, escoltas del Ayuntamiento/Consorcio y personalidad dife
   assert.equal(consUsb.allowed, true);
   assert.equal(consUsb.via, 'usb_hack');
 });
+
+test('Phase 3: Cero-Chat contextual topics, daily transfer cooldown + real NPC cash, meetups in deep conversation, and group follow-ups', () => {
+  const { context, S } = createSocialHarness();
+  const dwSource = readFileSync(new URL('../js/55-dialogue-world.js', import.meta.url), 'utf8');
+  runInContext(dwSource, context);
+  context.DINFO = { barrio: { n: 'Barrio Sur' } };
+  context.distAt = () => 'barrio';
+  context.pp = (n) => [n.x || 0, n.z || 0];
+  context.NP[1].L = { h: 80, thirst: 80, e: 80, hp: 90, social: 70, m: 40 };
+  context.NP[1].vis = 1;
+
+  // 1. New free-text topic detection
+  assert.equal(runInContext("LIFE.detectChatTopic('¿Dónde estás ahora mismo?')", context), 'ubicacion');
+  assert.equal(runInContext("LIFE.detectChatTopic('¿Me puedes dar un préstamo?')", context), 'prestamo');
+  assert.equal(runInContext("LIFE.detectChatTopic('¿Cómo te sientes de salud hoy?')", context), 'salud');
+
+  // 2. Ubicación reply reports real district
+  const tid = runInContext("LIFE.threadIdFor('Vecina Carmen')", context);
+  runInContext(`LIFE.ensureThread('${tid}', 'Vecina Carmen', false, ['Vecina Carmen'])`, context);
+  runInContext(`LIFE.sendChat('${tid}', '¿Dónde estás?')`, context);
+  const locBubble = S.life.chats[tid].msgs.at(-1);
+  assert.match(locBubble.text, /Barrio Sur/);
+
+  // 3. sendChatMoney credits real NPC cash and enforces 1/day relationship cooldown
+  const npcCashBefore = context.NP[1].L.m;
+  const relBefore = runInContext("LIFE.playerAffinity('Vecina Carmen')", context);
+  const firstPay = runInContext(`LIFE.sendChatMoney('${tid}', 15)`, context);
+  assert.match(firstPay, /\+5 confianza/);
+  assert.equal(context.NP[1].L.m, npcCashBefore + 15);
+  assert.equal(S.rel['Vecina Carmen'], relBefore + 5);
+
+  const secondPay = runInContext(`LIFE.sendChatMoney('${tid}', 15)`, context);
+  assert.match(secondPay, /1 vez al día/i);
+  assert.equal(context.NP[1].L.m, npcCashBefore + 30);
+  assert.equal(S.rel['Vecina Carmen'], relBefore + 5); // no extra rel farming same day
+
+  // 4. Invitar creates a real meetup that surfaces in deepOptions and completes in respondDeep
+  runInContext("LIFE.adjustRel('Vecina Carmen', 'Jugador', { aff: 25, trust: 20, know: 20 })", context);
+  runInContext(`LIFE.sendChat('${tid}', '¿Nos juntamos más tarde?', 'invitar')`, context);
+  S.life.chats[tid].pendingReply.dueMin = 0;
+  runInContext('LIFE.processPendingReplies()', context);
+  const meetup = runInContext("LIFE.activeMeetupWith('Vecina Carmen')", context);
+  assert.ok(meetup && meetup.status === 'pendiente');
+
+  runInContext('LIFE.startDeepConversation(NP[1], "general")', context);
+  const deepOpts = runInContext('LIFE.deepOptions(NP[1], "general")', context);
+  assert.ok(deepOpts.some(o => o.intention === 'cumplir_quedada'));
+  const meetReply = runInContext('LIFE.respondDeep(NP[1], "cumplir_quedada", "general", false)', context);
+  assert.match(meetReply, /Cero-Chat/i);
+  assert.equal(runInContext("LIFE.activeMeetupWith('Vecina Carmen')", context), null);
+
+  // 5. Group chat gets a chained follow-up from a second neighbor
+  runInContext("LIFE.ensureThread('grp_barrio', 'Barrio Sur', true, ['Doña Rosa', 'Vecina Carmen'])", context);
+  runInContext("LIFE.sendChat('grp_barrio', '¿Cómo anda todo por el barrio?', 'charla')", context);
+  S.life.chats['grp_barrio'].pendingReply.dueMin = 0;
+  runInContext('LIFE.processPendingReplies()', context);
+  const grpMsgs = S.life.chats['grp_barrio'].msgs;
+  assert.ok(grpMsgs.length >= 3, 'Group thread should contain player msg + 2 neighbor replies');
+  assert.notEqual(grpMsgs.at(-1).from, grpMsgs.at(-2).from);
+});

@@ -184,9 +184,19 @@ var NARRATIVE_DIRECTOR = (() => {
     if (typeof msg === 'function') {
       try { msg(from, text); return; } catch (e) { /* fallback */ }
     }
+    if (typeof LIFE !== 'undefined' && typeof LIFE.syncIncomingMsg === 'function') {
+      try { LIFE.syncIncomingMsg(from, text); return; } catch (e) { /* fallback */ }
+    }
     if (typeof S !== 'undefined' && S.life && S.life.chats) {
-      if (!Array.isArray(S.life.chats[from])) S.life.chats[from] = [];
-      S.life.chats[from].push({ from, text, d: currentDay() });
+      const tid = 'dm_' + String(from).toLowerCase().replace(/[^a-z0-9]+/g, '_');
+      const cur = S.life.chats[tid];
+      const th = (cur && !Array.isArray(cur) && Array.isArray(cur.msgs))
+        ? cur
+        : (S.life.chats[tid] = { id: tid, name: from, isGroup: false, members: [from], msgs: [], unread: 0, lastD: currentDay(), lastT: (S && S.t) || 0, blocked: 0 });
+      th.msgs.push({ from, text, d: currentDay(), h: Math.floor(((S && S.t) || 0) / 60), m: Math.floor(((S && S.t) || 0) % 60) });
+      th.msgs = th.msgs.slice(-30);
+      th.unread = (th.unread || 0) + 1;
+      th.lastD = currentDay();
     }
   }
 

@@ -1464,11 +1464,49 @@ function proposePartner(n){if(S.social.partner===n.n)return `${n.n} ya es tu par
   S.social.partner=n.n;if(!S.social.allies.includes(n.n))S.social.allies.push(n.n);H('g',5);
   msg(n.n,'Me hace muy feliz caminar esta isla contigo ❤️. Cuando quieras salimos a tomar algo.');
   return `❤️ ¡${n.n} aceptó ser tu pareja! Ahora pueden salir en citas y cuentas con su apoyo incondicional.`}
-function dateNpc(n){if(S.m<15)return 'Una salida/cita cuesta $15 (café o cena frente al mar).';
+function dateNpc(n,planChoice){if(S.m<15)return 'Una salida/cita cuesta $15 (café o cena frente al mar).';
   if(S.e<12)return 'Estás agotado para salir ahora.';
   if(typeof LIFE!=='undefined'){const side=LIFE.relSide(n.n,'Jugador');if(side.aff<15||side.resent>=25)return `${n.n} prefiere no salir contigo por ahora.`}
-  S.m-=15;S.e=Math.min(100,S.e+25);S.hp=Math.min(100,S.hp+15);addR(n.n,8);if(typeof LIFE!=='undefined')LIFE.onPlayerAction('date',n.n,`Saliste a compartir con ${n.n}.`);adv(60,'sleep');
-  return S.social.partner===n.n?`❤️ Cita romántica con ${n.n} mirando el Caribe: +25 energía, +15 salud y +8 confianza.`:`🍻 Saliste a pasar el rato con ${n.n}: +25 energía, +15 salud y +8 confianza.`}
+  const pr=typeof LIFE!=='undefined'&&typeof LIFE.profile==='function'?LIFE.profile(n.n):null;
+  const tastes=pr&&pr.tastes?pr.tastes:null;
+  let tasteBonus=0,tasteNote='';
+  if(planChoice&&tastes){
+    const ch=String(planChoice).toLowerCase();
+    const matchFood=ch==='food'||(tastes.food&&ch.includes(tastes.food.toLowerCase()));
+    const matchMusic=ch==='music'||(tastes.music&&ch.includes(tastes.music.toLowerCase()));
+    const matchPlace=ch==='place'||(tastes.place&&ch.includes(tastes.place.toLowerCase()));
+    if(matchFood||matchMusic||matchPlace){
+      tasteBonus=4;
+      const fav=matchFood?tastes.food:matchMusic?tastes.music:tastes.place;
+      tasteNote=` Le encantó el plan (${fav}: +${tasteBonus} confianza extra).`;
+    }
+  }
+  S.m-=15;S.e=Math.min(100,S.e+25);S.hp=Math.min(100,S.hp+15);addR(n.n,8+tasteBonus);
+  if(typeof LIFE!=='undefined'){
+    if(tasteBonus)LIFE.adjustRel(n.n,'Jugador',{trust:3,know:4});
+    LIFE.onPlayerAction('date',n.n,`Saliste a compartir con ${n.n}.${tasteNote}`);
+  }
+  adv(60,'sleep');
+  return (S.social.partner===n.n?`❤️ Cita romántica con ${n.n} mirando el Caribe: +25 energía, +15 salud y +${8+tasteBonus} confianza.`:`🍻 Saliste a pasar el rato con ${n.n}: +25 energía, +15 salud y +${8+tasteBonus} confianza.`)+tasteNote}
+function openDatePlanner(n){
+  if(!n||!n.n||typeof show!=='function')return dateNpc(n);
+  if(S.m<15)return 'Una salida/cita cuesta $15 (café o cena frente al mar).';
+  if(S.e<12)return 'Estás agotado para salir ahora.';
+  const pr=typeof LIFE!=='undefined'&&typeof LIFE.profile==='function'?LIFE.profile(n.n):null;
+  const kn=typeof LIFE!=='undefined'&&typeof LIFE.getKnowledge==='function'?LIFE.getKnowledge(n.n):null;
+  const knownTastes=kn&&Array.isArray(kn.revealed)?kn.revealed:[];
+  const favFood=pr&&pr.tastes&&pr.tastes.food||'Comida criolla';
+  const favMusic=pr&&pr.tastes&&pr.tastes.music||'Música local';
+  const favPlace=pr&&pr.tastes&&pr.tastes.place||'el malecón';
+  const hint=knownTastes.length?`Sabes que le gusta: ${knownTastes.slice(0,2).join(', ')}.`:'Elige un plan que conecte con sus gustos.';
+  show({n:`🍻 Planear salida con ${n.n}`,o:()=>[
+    [`🍽️ Invitarle a comer (${favFood}) · $15`,()=>dateNpc(n,'food'),'pri'],
+    [`🎵 Ir a escuchar música (${favMusic}) · $15`,()=>dateNpc(n,'music'),'soc'],
+    [`🌅 Caminar por ${favPlace} · $15`,()=>dateNpc(n,'place'),'soc'],
+    ['← Cancelar',()=>{closeDlg();return ''},'cls']
+  ]},`¿Qué plan le propones a ${n.n}? ${hint}`);
+  return '';
+}
 function completeFavor(n){const fv=S.social&&S.social.favor;if(!fv||fv.who!==n.n)return 'No tienes ningún favor pendiente con esta persona.';
   if(S.e<10)return 'Estás muy cansado para ayudar ahora.';
   S.e=Math.max(0,S.e-10);S.m+=fv.pay;addR(n.n,12);H('g',3);S.social.favor=null;

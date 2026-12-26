@@ -774,7 +774,15 @@ const CARIB = (() => {
           }
         }
         if (v.guagua || v.concho) {
-          if (c.union.strike) { v.hold = Math.max(v.hold, 4); v.say = '✊ Paro sindical'; }
+          if (c.union.strike) {
+            const inCross = typeof trafficInIntersection === 'function' && trafficInIntersection(v, 11.5);
+            if (!inCross && !v.turn) {
+              v.hold = Math.max(v.hold, 4);
+              v.say = '✊ Paro sindical';
+            } else if (v.say === '✊ Paro sindical') {
+              v.hold = 0;
+            }
+          }
           v.shoutCd = (v.shoutCd || 0) - dt;
           if (v.shoutCd <= 0 && !c.union.strike && Math.hypot(v.x - pl.x, v.z - pl.z) < 10.5) {
             v.shoutCd = 11 + Math.random() * 6;

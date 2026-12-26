@@ -15,11 +15,13 @@
 .game-icon-3 {background-image:url("../icons/interfaz-3.png")}
 .game-icon-4 {background-image:url("../icons/interfaz-4.png")}
 .game-icon-5 {background-image:url("../icons/interfaz-5.png")}
-.game-icon-2,.game-icon-3,.game-icon-4,.game-icon-5 {
+.game-icon-6 {background-image:url("../icons/interfaz-6.png")}
+.game-icon-2,.game-icon-3,.game-icon-4,.game-icon-5,.game-icon-6 {
   background-size:800% 600%;
   background-position-y:calc(var(--iy) * 100% / 5);
 }
 .game-icon.product-art {display:block;width:100%;height:100%}
+.store-hero .home-art {float:right;width:56px;height:56px;margin:0 0 6px 10px}
 .card .street-art {width:2em;height:2em;margin-right:4px}
 .card .street-stock {display:flex;flex-wrap:wrap;gap:5px 12px;margin:8px 0}
 .street-stock>span {white-space:nowrap}
