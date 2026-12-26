@@ -254,12 +254,27 @@ var NAV_HUD = (() => {
     if (playerSpace === 'interior' && curInBld && targetSpace !== 'upper_floor') {
       const sameById = !!(playerBldId && (targetBldId === playerBldId || target.placeId === playerBldId));
       const sameByBox = Number.isFinite(target.x) && Number.isFinite(target.z) &&
-        Math.abs(target.x - curInBld.x) <= ((curInBld.w || 6) / 2 + 1.35) &&
-        Math.abs(target.z - curInBld.z) <= ((curInBld.d || 6) / 2 + 1.35);
+        Math.abs(target.x - curInBld.x) <= ((curInBld.w || 6) / 2 + 2.2) &&
+        Math.abs(target.z - curInBld.z) <= ((curInBld.d || 6) / 2 + 2.2);
       if (sameById || sameByBox) {
         out.targetSpace = 'interior';
         out.floorRelation = 'same';
         out.spaceHint = '';
+        // Si el punto venía de la puerta exterior (acera), acercarlo al NPC o mostrador real dentro del local
+        const liveIn = target.entity ? resolveLiveNpcCoords(target.entity) : null;
+        if (liveIn && Number.isFinite(liveIn.x) && Number.isFinite(liveIn.z) &&
+            Math.abs(liveIn.x - curInBld.x) <= (curInBld.w || 6) / 2 + 0.5 &&
+            Math.abs(liveIn.z - curInBld.z) <= (curInBld.d || 6) / 2 + 0.5) {
+          out.navX = liveIn.x;
+          out.navZ = liveIn.z;
+        } else if (curInBld.int && Array.isArray(curInBld.int.st)) {
+          const st = (target.entity && curInBld.int.st.find(s => s && s.seller === target.entity))
+            || curInBld.int.st.find(s => s && (s.k === 'counter' || s.k === 'desk' || s.k === 'grille'));
+          if (st && Number.isFinite(st.x) && Number.isFinite(st.z)) {
+            out.navX = st.x;
+            out.navZ = st.z;
+          }
+        }
         return out;
       }
     }

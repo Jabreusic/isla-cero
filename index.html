@@ -7,7 +7,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/styles.css?v=94">
+<link rel="stylesheet" href="css/styles.css?v=95">
 <link rel="stylesheet" href="css/mi-camino.css?v=2">
 <link rel="stylesheet" href="css/title.css?v=2">
 <link rel="stylesheet" href="css/iconos.css?v=4">
@@ -69,7 +69,7 @@
 <script src="js/05-city.js?v=57"></script>
 <script src="js/86-gangas.js?v=3"></script>
 <script src="js/87-trapicheo.js?v=2"></script>
-<script src="js/06-ui.js?v=122"></script>
+<script src="js/06-ui.js?v=123"></script>
 <script src="js/07c-gfx-config.js?v=2"></script>
 <script src="js/07-render.js?v=111"></script>
 <script src="js/07a-ground-texture.js?v=1"></script>
@@ -77,7 +77,7 @@
 <script src="js/07e-cardboard-sprites.js?v=2"></script>
 <script src="js/07d-world-simulation.js?v=1"></script>
 <script src="js/08-main.js?v=128"></script>
-<script src="js/09-missions.js?v=47"></script>
+<script src="js/09-missions.js?v=48"></script>
 <script src="js/10-huella.js?v=53"></script>
 <script src="js/11-eco.js?v=48"></script>
 <script src="js/12-city-alive.js?v=50"></script>
@@ -141,7 +141,7 @@
 <script src="js/65-animalia.js?v=7"></script>
 <script src="js/66-multiplayer.js?v=7"></script>
 <script src="js/67-patrimonio-vivo.js?v=2"></script>
-<script src="js/68-nav-hud.js?v=1"></script>
+<script src="js/68-nav-hud.js?v=2"></script>
 <script src="js/69-home-chores-kids.js?v=2"></script>
 <script src="js/70-family-expansion.js?v=5"></script>
 <script src="js/71-narrative-director.js?v=1"></script>
@@ -162,7 +162,7 @@ if(new URLSearchParams(location.search).get('dev')==='1'){
 <script src="js/80-initial-life-director.js?v=2"></script>
 <script src="js/82-hud-manager.js?v=2"></script>
 <script src="js/83-hud-minimap.js?v=3"></script>
-<script src="js/88-cinematics.js?v=1"></script>
+<script src="js/88-cinematics.js?v=2"></script>
 <script type="module" src="js/game-modules.mjs?v=2"></script>
 <script>
 (() => {
@@ -186,7 +186,7 @@ if(new URLSearchParams(location.search).get('dev')==='1'){
   const load=()=>loading||(loading=new Promise((resolve,reject)=>{
     const bridge=document.createElement('script');
     bridge.src='js/59-pilot-3d-source.js?v=35';
-    bridge.onload=()=>import('./js/60-pilot-3d.mjs?v=104').then(resolve,reject);
+    bridge.onload=()=>import('./js/60-pilot-3d.mjs?v=105').then(resolve,reject);
     bridge.onerror=()=>reject(new Error('No se pudo cargar el módulo 3D.'));
     document.body.appendChild(bridge);
   }).catch(error=>{loading=null;throw error}));

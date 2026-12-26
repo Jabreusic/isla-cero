@@ -4855,7 +4855,9 @@ function updateExploreHud(frame,now){
       :typeof navHud.resolveGpsTarget==='function'?navHud.resolveGpsTarget({noAutoClear:true}):null)
     :null;
 
-  if(!target||!state.active){
+  const cineOn=!!(typeof window!=='undefined'&&window.CINEMATICS&&window.CINEMATICS.isActive&&window.CINEMATICS.isActive());
+  const uiTalking=!!(typeof document!=='undefined'&&document.body&&(document.body.classList.contains('dock-open')||document.body.classList.contains('dlg-open')));
+  if(!target||!state.active||cineOn||uiTalking){
     if(state.exploreMarker)state.exploreMarker.visible=false;
     if(state.gpsRouteLine)state.gpsRouteLine.visible=false;
     if(state.gpsEdge3d)state.gpsEdge3d.style.display='none';
