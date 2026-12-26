@@ -77,11 +77,11 @@
 <script src="js/07e-cardboard-sprites.js?v=2"></script>
 <script src="js/07d-world-simulation.js?v=1"></script>
 <script src="js/08-main.js?v=128"></script>
-<script src="js/09-missions.js?v=48"></script>
+<script src="js/09-missions.js?v=50"></script>
 <script src="js/10-huella.js?v=53"></script>
 <script src="js/11-eco.js?v=48"></script>
 <script src="js/12-city-alive.js?v=50"></script>
-<script src="js/13-campaign-full.js?v=47"></script>
+<script src="js/13-campaign-full.js?v=49"></script>
 <script src="js/14-life-craft.js?v=53"></script>
 <script src="js/15-nightlife-env.js?v=49"></script>
 <script src="js/16-education.js?v=50"></script>
@@ -185,8 +185,8 @@ if(new URLSearchParams(location.search).get('dev')==='1'){
   }
   const load=()=>loading||(loading=new Promise((resolve,reject)=>{
     const bridge=document.createElement('script');
-    bridge.src='js/59-pilot-3d-source.js?v=35';
-    bridge.onload=()=>import('./js/60-pilot-3d.mjs?v=105').then(resolve,reject);
+    bridge.src='js/59-pilot-3d-source.js?v=36';
+    bridge.onload=()=>import('./js/60-pilot-3d.mjs?v=107').then(resolve,reject);
     bridge.onerror=()=>reject(new Error('No se pudo cargar el módulo 3D.'));
     document.body.appendChild(bridge);
   }).catch(error=>{loading=null;throw error}));

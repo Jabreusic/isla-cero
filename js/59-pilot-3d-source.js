@@ -627,8 +627,13 @@ window.ISLA_PILOT_SOURCE={
         ?{...PHYS.decorMode,...PHYS.previewDecorPos()}:null,
       blackout:typeof BLK!=='undefined'&&!!BLK,
       npcs:upFloor&&roomId?upFloor.npcs||[]:roomId&&inBld
-        ?Array.from(new Set([...NP,...AM,...(inBld.int.npcs||[])])).filter(n=>
-          Math.abs((n.px??n.x)-inBld.x)<inBld.w/2&&Math.abs((n.pz??n.z)-inBld.z)<inBld.d/2)
+        ?Array.from(new Set([...NP,...AM,...PD,...(inBld.int.npcs||[])])).filter(n=>{
+          if(!n)return false;
+          const rawInB=n.inB&&typeof n.inB==='object'?(n.inB.int&&n.inB.int.id):n.inB;
+          if(rawInB===roomId)return true;
+          const pos=typeof pp==='function'?pp(n):[n.px??n.x,n.pz??n.z];
+          return Math.abs(pos[0]-inBld.x)<=inBld.w/2+.75&&Math.abs(pos[1]-inBld.z)<=inBld.d/2+.75;
+        })
         :NP.concat(PD,AM),
       worldTime:typeof tm==='number'?tm:0,
       animals:typeof ANIMALIA!=='undefined'&&typeof ANIMALIA.getAnimals==='function'?ANIMALIA.getAnimals():[],

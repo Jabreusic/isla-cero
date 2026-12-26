@@ -271,7 +271,7 @@ test('MD.getMapBlips expone puntos tipo GTA (C, R, CH, M, ?) con progreso, instr
   const rosaReady = readyBlips.find(b => b.missionId === 'ch1_cuenta_luz');
   assert.equal(rosaReady.status, 'ready');
   assert.equal(rosaReady.pct, 100);
-  assert.match(rosaReady.instruction, /Listo para resolver/i);
+  assert.match(rosaReady.instruction, /Pruebas reunidas/i);
 });
 
 test('Briefings hablados al iniciar misión, toggle de voz opcional y epílogo cinematográfico en Cap. 4', () => {
@@ -359,4 +359,28 @@ test('groupNpcOpts promueve pistas (🔎), escenas de decisión (🎬) e inicios
   assert.match(grouped.urgent[1][0], /^🔎/);
   assert.match(grouped.story[0][0], /\[Cap\. 1\]/);
   assert.match(grouped.story[1][0], /\[Personaje clave\]/);
+});
+
+test('Misiones del puerto requieren pista física con El Capitán/Mateo (no volver a clicar en Chino) y 3D incluye nubes de lluvia, postes por sector y efecto mojado', () => {
+  const { context } = createHarness();
+  context.NP.push({ n: 'Chino, mecánico', x: 16, z: 6 }, { n: 'El Capitán', x: 88, z: -12 });
+
+  runInContext("MD.start('side_puerto_repuestos')", context);
+  const nextTarget = runInContext("MD.getNextTarget('side_puerto_repuestos')", context);
+  assert.equal(nextTarget.npc, 'El Capitán');
+  assert.equal(nextTarget.placeId, 'puerto');
+
+  // Chino NO debe ofrecer "Investigar pista" sobre sí mismo
+  const chinoOps = runInContext("MD.npcOpts({ n: 'Chino, mecánico' })", context);
+  assert.equal(chinoOps.some(o => /Investigar pista/i.test(o[0])), false);
+
+  // El Capitán en El Puerto SÍ ofrece verificar los números de serie
+  const capOps = runInContext("MD.npcOpts({ n: 'El Capitán' })", context);
+  assert.equal(capOps.some(o => /Repuestos de segunda/i.test(o[0])), true);
+
+  const atmoSrc = readFileSync(new URL('../js/60-pilot-3d-atmosphere.mjs', import.meta.url), 'utf8');
+  const pilotSrc = readFileSync(new URL('../js/60-pilot-3d.mjs', import.meta.url), 'utf8');
+  assert.match(atmoSrc, /uRain/);
+  assert.match(pilotSrc, /lampSectorPowered/);
+  assert.match(pilotSrc, /applyCharacterWetness/);
 });

@@ -276,7 +276,16 @@ const MD={
       net_shop:'revisa precios en CERO-NET',
       stable:'consigue empleo, negocio, $100 en banco o un curso técnico',
       pancho:'habla con Don Pancho en Barrio Sur',
-      pelao:'investiga a Pelao en el callejón'
+      pelao:'investiga a Pelao en el callejón',
+      origen:'ve a El Puerto y verifica los números de serie con El Capitán o Mateo',
+      registro:'confirma el corte en Distrito Central con Elena (Torre Consorcio) o Sofía',
+      manifiesto:'pregunta a El Capitán en el muelle por los contenedores nocturnos',
+      chofer:'pregunta a Chino, mecánico por la deuda de la guagua',
+      titulo:'verifica el título original con Sofía o Secretaria Magaly',
+      nota:'pregunta a Beto en Bar Playa Oasis o a Camila en el Hotel',
+      bitacora:'revisa la bitácora del muelle con El Capitán',
+      sello:'comprueba el sello aduanal en Distrito Central con Magaly o Sofía',
+      filtro:'confirma el reporte de filtros con Doña Milagros o Ing. Valdés'
     };
     return hintMap[nextKey]||`investiga con ${m.giver} en ${this.districtLabel(m.district)}`;
   },
@@ -284,7 +293,7 @@ const MD={
     const c=this.ensure(),m=MISSIONS[id];if(!m)return 'Sin misión';
     if(!c.active[id])return `Habla con ${m.giver} (${this.districtLabel(m.district)}) para iniciar la misión.`;
     const st=c.active[id],min=m.minClues||1;
-    if(this.ready(id))return `Listo para resolver: habla con ${m.giver} y elige una resolución.`;
+    if(this.ready(id))return `Pruebas reunidas (${st.clues.length}/${min}): vuelve con ${m.giver} para decidir cómo cerrar «${m.title}».`;
     const rem=min-st.clues.length,hint=this.nextClueHint(id);
     return `Consigue ${rem} pista${rem===1?'':'s'}${hint?` (${hint})`:` investigando con ${m.giver}`}.`;
   },
@@ -398,7 +407,16 @@ const MD={
       net_shop:{npc:null,placeId:null,phoneApp:'net',action:'Revisar precios en CERO-NET'},
       stable:{npc:m.giver,placeId:'taller',action:'Conseguir empleo, negocio, ahorro o curso técnico'},
       pancho:{npc:'Don Pancho',placeId:'rosa',action:'Hablar con Don Pancho'},
-      pelao:{npc:'Pelao',placeId:'rosa',action:'Investigar a Pelao en el callejón'}
+      pelao:{npc:'Pelao',placeId:'rosa',action:'Investigar a Pelao en el callejón'},
+      origen:{npc:'El Capitán',placeId:'puerto',action:'Verificar piezas en El Puerto con El Capitán'},
+      registro:{npc:'Elena, recepción',placeId:'consorcio',action:'Confirmar registro en Torre Consorcio'},
+      manifiesto:{npc:'El Capitán',placeId:'puerto',action:'Revisar manifiesto nocturno con El Capitán'},
+      chofer:{npc:'Chino, mecánico',placeId:'taller',action:'Consultar a Chino por la deuda de la guagua'},
+      titulo:{npc:'Sofía, periodista',placeId:'ayuntamiento',action:'Verificar título original con Sofía o Magaly'},
+      nota:{npc:'Beto, bartender',placeId:'oasis',action:'Buscar la nota en Bar Playa Oasis'},
+      bitacora:{npc:'El Capitán',placeId:'puerto',action:'Revisar bitácora del muelle con El Capitán'},
+      sello:{npc:'Secretaria Magaly',placeId:'ayuntamiento',action:'Comprobar sello aduanal con Magaly'},
+      filtro:{npc:'Doña Milagros',placeId:'botica',action:'Confirmar reporte de filtros con Doña Milagros'}
     };
     const spec=nextKey?clueTargets[nextKey]:null;
     let loc=null;

@@ -153,6 +153,7 @@ export function createSkyDome(THREE){
     uDaylight:{value:1},
     uTwilight:{value:0},
     uStarOpacity:{value:0},
+    uRain:{value:0},
     uTime:{value:0}
   };
 
@@ -180,6 +181,7 @@ export function createSkyDome(THREE){
       uniform float uDaylight;
       uniform float uTwilight;
       uniform float uStarOpacity;
+      uniform float uRain;
       uniform float uTime;
       varying vec3 vWorldDir;
 
@@ -234,8 +236,8 @@ export function createSkyDome(THREE){
         float horizonGlow = pow(1.0 - h, 4.0) * pow(sunDot, 2.2) * (0.22 + uTwilight * 0.65);
         sky += uSunColor * horizonGlow * (0.25 + uDaylight * 0.75 + uTwilight * 0.5);
 
-        // Solar disc & soft corona
-        float sunVis = smoothstep(-0.08, 0.08, sunD.y);
+        // Solar disc & soft corona (hidden under rain clouds)
+        float sunVis = smoothstep(-0.08, 0.08, sunD.y) * (1.0 - clamp(uRain, 0.0, 1.0) * 0.92);
         float sunGlow = pow(sunDot, 24.0) * 0.35 + smoothstep(0.9978, 0.9993, sunDot) * 1.45;
         sky += uSunColor * sunGlow * sunVis;
 
@@ -256,14 +258,19 @@ export function createSkyDome(THREE){
           }
         }
 
-        // Drifting Caribbean clouds in the upper dome
-        if (dir.y > 0.03) {
-          vec2 cloudUv = dir.xz / (dir.y + 0.22) * 1.35 + vec2(uTime * 0.008, uTime * 0.004);
+        // Drifting Caribbean clouds + dense storm overcast when raining (uRain > 0)
+        if (dir.y > 0.02) {
+          float rainAmt = clamp(uRain, 0.0, 1.0);
+          vec2 cloudUv = dir.xz / (dir.y + 0.22) * mix(1.35, 1.05, rainAmt) + vec2(uTime * mix(0.008, 0.022, rainAmt), uTime * mix(0.004, 0.012, rainAmt));
           float c = fbm(cloudUv);
-          float cloudMask = smoothstep(0.53, 0.78, c) * smoothstep(0.03, 0.22, dir.y) * (1.0 - smoothstep(0.72, 0.98, dir.y) * 0.35);
-          float cloudStrength = mix(0.22, 0.62, uDaylight) + uTwilight * 0.16;
-          float cloudLight = 0.72 + 0.24 * smoothstep(0.55, 0.78, c);
-          sky = mix(sky, uCloudColor * cloudLight, cloudMask * cloudStrength);
+          float cLow = mix(0.53, 0.22, rainAmt);
+          float cHigh = mix(0.78, 0.56, rainAmt);
+          float cloudMask = smoothstep(cLow, cHigh, c) * smoothstep(0.02, 0.18, dir.y) * (1.0 - smoothstep(0.76, 0.99, dir.y) * mix(0.35, 0.06, rainAmt));
+          float cloudStrength = mix(mix(0.22, 0.62, uDaylight) + uTwilight * 0.16, 0.94, rainAmt);
+          vec3 stormCol = mix(vec3(0.14, 0.18, 0.24), vec3(0.36, 0.42, 0.49), uDaylight);
+          vec3 col = mix(uCloudColor, stormCol, rainAmt * 0.88);
+          float cloudLight = mix(0.72 + 0.24 * smoothstep(0.55, 0.78, c), 0.56 + 0.28 * (1.0 - smoothstep(0.30, 0.65, c)), rainAmt);
+          sky = mix(sky, col * cloudLight, clamp(cloudMask * cloudStrength + rainAmt * 0.32 * smoothstep(0.02, 0.25, dir.y), 0.0, 0.96));
         }
 
         gl_FragColor = vec4(sky, 1.0);

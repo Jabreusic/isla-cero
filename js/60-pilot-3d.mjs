@@ -1815,9 +1815,19 @@ function addStreetScenery(){
   }
   updateTrafficLights();
 }
+function isWorldPointPowered(x,z,globalBlackout){
+  if(globalBlackout)return false;
+  if(typeof sectorOf==='function'&&typeof sectorPower==='function'&&Number.isFinite(x)&&Number.isFinite(z)){
+    return !!sectorPower(sectorOf(x,z));
+  }
+  return true;
+}
 function updateTrafficLights(){
+  const globalBlk=typeof BLK!=='undefined'&&!!BLK;
+  const blinkAmber=Math.floor(Date.now()/700)%2===0;
   for(const {light,bulbs} of state.trafficHeads){
-    const phase=source.trafficPhase(light);
+    const powered=isWorldPointPowered(light.x,light.z,globalBlk);
+    const phase=powered?source.trafficPhase(light):(blinkAmber?'yellow':'off');
     for(const [key,bulb] of Object.entries(bulbs))
       bulb.mesh.material=phase===key?trafficSignalMaterials[key]:material('#1e293b');
   }
@@ -3371,12 +3381,56 @@ function groundYForPosition(frame,x,z){
   }
   const padHeight=openAirPadHeightAt(x,z);
   if(padHeight!==null)return Math.max(terrainHeightAt(x,z),padHeight);
-  const building=frame.interiorBuilding;
-  if(frame.insideRoom&&building&&Number.isFinite(building.w)&&Number.isFinite(building.d)
-    &&Math.abs(x-building.x)<=building.w/2&&Math.abs(z-building.z)<=building.d/2)
+  const building=frame.interiorBuilding||state.visibleInteriorBuilding;
+  if((frame.insideRoom||state.visibleInteriorId)&&building&&Number.isFinite(building.w)&&Number.isFinite(building.d)
+    &&Math.abs(x-building.x)<=building.w/2+.45&&Math.abs(z-building.z)<=building.d/2+.45)
     return state.roomGroundY;
   if(x>state.land.x1)return beachHeight(x,z,state.land);
   return terrainHeightAt(x,z)+(state.sidewalkRelief?.elevationAt?.(x,z)||0);
+}
+function isPointShelteredFromRain(x,z,frame){
+  if(frame&&(frame.upperFloor||frame.insideRoom))return true;
+  if(typeof bldAt==='function'&&bldAt(x,z,.2))return true;
+  return false;
+}
+function applyCharacterWetness(card,actor,x,z,frame,delta,baseLight){
+  const rainAmt=typeof RAIN==='number'?Math.max(0,Math.min(1,RAIN)):0;
+  const hasUmbrella=!!(actor&&(actor.umbrella||actor.hasUmbrella||(typeof S!=='undefined'&&actor===frame?.player&&S.umbrellaOn)));
+  const sheltered=isPointShelteredFromRain(x,z,frame)||hasUmbrella;
+  const prevWet=Number(card.wetness)||0;
+  const nextWet=(rainAmt>.12&&!sheltered)
+    ?Math.min(1,prevWet+(delta||.016)*.22*rainAmt)
+    :Math.max(0,prevWet-(delta||.016)*.14);
+  card.wetness=nextWet;
+  if(nextWet>.03){
+    // Efecto visual de ropa/piel mojada y empapada (tono más oscuro y frío bajo lluvia)
+    card.sprite.material.color.setRGB(
+      baseLight*(1-nextWet*.26),
+      baseLight*(1-nextWet*.20),
+      baseLight*(1-nextWet*.07)
+    );
+  }else{
+    card.sprite.material.color.setScalar(baseLight);
+  }
+  return nextWet;
+}
+function drawWetDropletsOverlay(surface,wetness){
+  if(!surface||wetness<.22)return;
+  const ctx=surface.getContext&&surface.getContext('2d');
+  if(!ctx)return;
+  const w=surface.width||256,h=surface.height||256;
+  ctx.save();
+  ctx.globalAlpha=Math.min(.55,wetness*.55);
+  ctx.fillStyle='rgba(147,197,253,0.72)';
+  const count=Math.round(6+wetness*12);
+  for(let i=0;i<count;i++){
+    const dx=w*(.28+((i*37)%44)/100);
+    const dy=h*(.18+((i*53)%62)/100);
+    ctx.beginPath();
+    ctx.ellipse(dx,dy,1.4,3.4,0,0,Math.PI*2);
+    ctx.fill();
+  }
+  ctx.restore();
 }
 function updateCharacters(frame,now,daylight,delta){
   const player=state.playerCard;
@@ -3392,7 +3446,7 @@ function updateCharacters(frame,now,daylight,delta){
   player.shadow.position.y=playerGround+.035;
   player.shadow.position.x=px;
   player.shadow.position.z=pz;
-  player.sprite.material.color.setScalar(characterLight);
+  applyCharacterWetness(player,frame.player,px,pz,frame,delta,characterLight);
   updateShowerFoam(frame,now,showering,playerGround);
   const protagonist=state.protagonist3d;
   if(protagonist&&state.protagonist3dEnabled){
@@ -3491,7 +3545,7 @@ function updateCharacters(frame,now,daylight,delta){
     card.shadow.position.y=groundY+.035;
     card.shadow.position.x=position.x;
     card.shadow.position.z=position.z;
-    card.sprite.material.color.setScalar(characterLight);
+    applyCharacterWetness(card,npc,position.x,position.z,frame,delta,characterLight);
     // Simulation can skip a tick while the camera still renders.
     const last=card.lastWorldPosition;
     const moved=last?Math.hypot(x-last.x,z-last.z):0;
@@ -3538,7 +3592,7 @@ function updateCharacters(frame,now,daylight,delta){
     const {npc,card,view,stateKey,inferredWalk}=paintQueue[i];
     if(i>=limit&&card.lastPaint)continue;
     const actor=inferredWalk?Object.assign(Object.create(npc),{mv:1}):npc;
-    recordCharacterPaint(card,()=>source.renderCharacterCard(actor,card.surface,false,view));
+    recordCharacterPaint(card,()=>{source.renderCharacterCard(actor,card.surface,false,view);drawWetDropletsOverlay(card.surface,card.wetness||0)});
     card.texture.needsUpdate=true;
     if(window.ISLA_PERFORMANCE)window.ISLA_PERFORMANCE.recordTextureUpdate();
     card.lastPaint=now;
@@ -4451,6 +4505,21 @@ function updateLighting(frame,now){
   state.renderer.toneMappingExposure=atmo.exposure;
 
   const lightsOn=atmo.cityLightsFactor;
+  if(state.skyDome&&state.skyDome.material&&state.skyDome.material.uniforms&&state.skyDome.material.uniforms.uRain){
+    state.skyDome.material.uniforms.uRain.value=typeof RAIN==='number'?Math.max(0,Math.min(1,RAIN)):0;
+  }
+  const lampSectorPowered=lamp=>{
+    if(atmo.blackout)return false;
+    if(typeof sectorOf==='function'&&typeof sectorPower==='function'){
+      const lx=lamp.x??(lamp.halo?.position?.x);
+      const lz=lamp.z??(lamp.halo?.position?.z);
+      if(Number.isFinite(lx)&&Number.isFinite(lz)){
+        if(!lamp._sectorId)lamp._sectorId=sectorOf(lx,lz);
+        return !!sectorPower(lamp._sectorId);
+      }
+    }
+    return true;
+  };
   if(state.streetLamps.length){
     const lampsActive=lightsOn>.005;
     if(typeof streetLampBulbMaterial!=='undefined'){
@@ -4461,6 +4530,19 @@ function updateLighting(frame,now){
       const seconds=now*.001;
       for(let i=0;i<state.streetLamps.length;i++){
         const lamp=state.streetLamps[i];
+        const powered=lampSectorPowered(lamp);
+        lamp._powered=powered;
+        if(!powered){
+          lamp.flicker=0;
+          lamp.halo.visible=false;
+          if(lamp.bulb)lamp.bulb.visible=false;
+          if(!lamp.shared){
+            lamp.bulb.material.emissiveIntensity=0;
+            lamp.halo.material.opacity=0;
+          }
+          continue;
+        }
+        if(lamp.bulb)lamp.bulb.visible=true;
         if(lamp.shared){
           lamp.flicker=1;
           lamp.halo.visible=true;
@@ -4475,8 +4557,10 @@ function updateLighting(frame,now){
     }else if(state.streetLampsLit!==false){
       for(let i=0;i<state.streetLamps.length;i++){
         const lamp=state.streetLamps[i];
+        lamp._powered=false;
         lamp.flicker=1;
         lamp.halo.visible=false;
+        if(lamp.bulb)lamp.bulb.visible=true;
         if(!lamp.shared){
           lamp.bulb.material.emissiveIntensity=0;
           lamp.halo.material.opacity=0;
@@ -4489,9 +4573,11 @@ function updateLighting(frame,now){
   const fixtureFlicker=computeLedPulse('fluorescent',.4,seconds);
   buildingWindowLitMaterial.emissiveIntensity=lightsOn*2.2;
   ledDiffuserMaterial.emissiveIntensity=(.04+1.66*state.fixturePower)*fixtureFlicker;
-  vehicleHeadlampMaterial.opacity=atmo.night*.92;
-  vehicleTaillampMaterial.opacity=atmo.night*.72;
-  vehicleHeadlampMaterial.visible=vehicleTaillampMaterial.visible=atmo.night>.005;
+  const rainAmt=typeof RAIN==='number'?Math.max(0,Math.min(1,RAIN)):0;
+  const headGlow=Math.max(atmo.night,rainAmt*.72);
+  vehicleHeadlampMaterial.opacity=headGlow*.92;
+  vehicleTaillampMaterial.opacity=headGlow*.72;
+  vehicleHeadlampMaterial.visible=vehicleTaillampMaterial.visible=headGlow>.005;
   for(const mat of Object.values(trafficSignalMaterials))
     mat.emissiveIntensity=atmo.blackout?.22:1+atmo.night*.55;
   updateMicroLeds(state.outdoorLeds,seconds,lightsOn,atmo.blackout,1);
@@ -4631,6 +4717,7 @@ function updateLocalLights(frame,atmo,now){
   }
   if(lightsOn>=.02)for(let i=0;i<state.streetLamps.length;i++){
     const lamp=state.streetLamps[i];
+    if(lamp._powered===false)continue;
     consider(lamp.x,lamp.y,lamp.z,lamp.color,lamp.intensity*lamp.flicker,lamp.distance,0);
   }
   for(let i=0;i<state.uboxLights.length;i++){
@@ -4639,6 +4726,7 @@ function updateLocalLights(frame,atmo,now){
   }
   if(lightsOn>=.02)for(let i=0;i<state.parkLights.length;i++){
     const l=state.parkLights[i];
+    if(!isWorldPointPowered(l.x,l.z,atmo.blackout))continue;
     consider(l.x,l.y,l.z,l.color,l.intensity*(.9+.1*Math.sin(now*.0018+l.phase)),l.distance,0);
   }
   if(state.ledLights)for(let i=0;i<state.ledLights.length;i++){
@@ -4647,16 +4735,20 @@ function updateLocalLights(frame,atmo,now){
   }
   if(!atmo.blackout)for(let i=0;i<state.stationLights.length;i++){
     const l=state.stationLights[i];
+    if(!isWorldPointPowered(l.x,l.z,atmo.blackout))continue;
     consider(l.x,l.y,l.z,l.color,l.intensity,l.distance,l.dayFactor||0);
   }
   if(!atmo.blackout){
     for(let i=0;i<state.trafficHeads.length;i++){
       const head=state.trafficHeads[i];
+      if(!isWorldPointPowered(head.light.x,head.light.z,atmo.blackout))continue;
       const phase=source.trafficPhase(head.light),bulb=head.bulbs[phase];
       if(bulb)consider(bulb.x,bulb.y,bulb.z,bulb.color,1.9,7.5,.28);
     }
   }
   if(lightsOn>=.02)for(let i=0;i<state.buildingWindowSources.length;i++){
+    const bw=state.buildingWindowSources[i];
+    if(bw&&!isWorldPointPowered(bw.x,bw.z,atmo.blackout))continue;
     const w=state.buildingWindowSources[i];
     consider(w.x,w.y,w.z,w.color,2.2,10,0);
   }

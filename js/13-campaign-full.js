@@ -268,16 +268,36 @@ MD.resolve=function(id,resId){
   }
   return out;
 };
+// Pistas que requieren desplazarse a otro personaje/zona real (evita resolver todo hablando solo con el mismo NPC)
+const CROSS_CLUE_NPCS={
+  side_barrio_guagua:{key:'chofer',npcs:['Chino, mecánico'],label:'🔎 [La última guagua] Confirmar con Chino la deuda de mecánica del chofer'},
+  side_ciudad_apto:{key:'titulo',npcs:['Sofía, periodista','Secretaria Magaly'],label:'🔎 [El apartamento vacío] Verificar el título original en Distrito Central'},
+  side_playa_204:{key:'nota',npcs:['Beto, bartender','Camila, hotel'],label:'🔎 [La habitación 204] Revisar la nota de extorsión en el bar/hotel'},
+  side_puerto_madrugada:{key:'bitacora',npcs:['El Capitán'],label:'🔎 [Turno de madrugada] Revisar la bitácora del muelle con El Capitán'},
+  side_puerto_carga:{key:'sello',npcs:['Secretaria Magaly','Sofía, periodista'],label:'🔎 [Mercancía perdida] Comprobar el sello aduanal en Distrito Central'},
+  side_puerto_humo:{key:'filtro',npcs:['Doña Milagros','Ing. Valdés'],label:'🔎 [El humo] Confirmar el reporte de salud/filtros apagados'},
+  side_puerto_repuestos:{key:'origen',npcs:['El Capitán','Mateo, sindicalista'],label:'🔎 [Repuestos de segunda] Verificar números de serie en el muelle'},
+  ch2_apagon:{key:'registro',npcs:['Elena, recepción','Sofía, periodista'],label:'🔎 [El apagón equivocado] Confirmar orden de corte desde Torre Consorcio'},
+  ch2_puerto:{key:'manifiesto',npcs:['El Capitán'],label:'🔎 [Puerto cerrado] Revisar manifiesto de contenedores nocturnos'}
+};
 const _origNpcOpts=MD.npcOpts.bind(MD);
 MD.npcOpts=function(n){
   const ops=_origNpcOpts(n),c=this.ensure();
+  Object.entries(CROSS_CLUE_NPCS).forEach(([mid,spec])=>{
+    const m=MISSIONS[mid],st=c.active[mid];
+    if(!m||!st||st.clues.includes(spec.key))return;
+    if(spec.npcs.includes(n.n)){
+      ops.push([spec.label,()=>{this.clue(mid,spec.key);return `${n.n} revisa sus registros y te habla en voz baja:\n«Confirmado sobre «${m.title}»: ${m.clues[spec.key]}»\n\nYa tienes la prueba. Vuelve con ${m.giver} para decidir cómo cerrarlo.`}]);
+    }
+  });
   Object.values(MISSIONS).forEach(m=>{
     if(['ch1_llegada','ch1_favor','ch1_cuenta_luz','ch1_precio_barrio','ch1_confianza','ch1_oportunidades','side_barrio_fiado'].includes(m.id))return;
     if(m.giver!==n.n)return;
     if(this.canStart(m.id))ops.push([`${m.type==='main'?`📖 [Cap. ${m.chapter}]`:'📌 [Secundaria]'} «${m.title}»`,()=>typeof this.startWithScene==='function'?this.startWithScene(m.id):this.start(m.id)]);
     else if(c.active[m.id]){
       const st=c.active[m.id],clueKeys=Object.keys(m.clues||{});
-      const nextClue=clueKeys.find(k=>!st.clues.includes(k));
+      const crossSpec=CROSS_CLUE_NPCS[m.id];
+      const nextClue=clueKeys.find(k=>!st.clues.includes(k)&&(!crossSpec||crossSpec.key!==k));
       if(nextClue)ops.push([`🔎 [${m.title}] Investigar pista`,()=>{this.clue(m.id,nextClue);return `${m.giver} te habla en voz baja:\n«Escucha bien lo que encontré sobre «${m.title}»: ${m.clues[nextClue]}»\n\n(Pista guardada en tu Diario. Ya puedes tomar tu decisión.)`}]);
       if(this.ready(m.id)){
         if(typeof CINEMATICS!=='undefined')ops.push([`🎬 [${m.title}] Tomar decisión (escena)`,()=>{CINEMATICS.playMissionDecision(m.id);return ''}]);
