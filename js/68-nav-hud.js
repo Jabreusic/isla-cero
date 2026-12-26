@@ -579,11 +579,13 @@ var NAV_HUD = (() => {
         const isTracked = camp.tracked === id;
         const need = m.minClues || 1;
         const got = Math.min(need, (mState.clues || []).length);
+        const blipMeta = typeof MD.getBlipMeta === 'function' ? MD.getBlipMeta(m) : { letter: kind === 'main_mission' ? 'M' : '?' };
         list.push({
           id: `mission_${id}`,
           missionId: id,
           source: 'missions',
           kind,
+          blipLetter: blipMeta.letter,
           priority: (isTracked ? 90 : 70) + (kind === 'main_mission' ? 5 : 0),
           title: m.title,
           description: next.description || MD.objective(id),
@@ -604,6 +606,61 @@ var NAV_HUD = (() => {
           canClear: false,
           dynamic: !!next.dynamic
         });
+      }
+
+      // Si no hay misiones activas (y no se pausó el seguimiento), guiar a la siguiente misión principal del capítulo
+      if (!orderedIds.length && !camp.trackPaused && typeof MD.getNextStoryMission === 'function') {
+        const nextStory = MD.getNextStoryMission();
+        const nextT = nextStory && typeof MD.getNextTarget === 'function' ? MD.getNextTarget(nextStory.id) : null;
+        if (nextStory && nextT) {
+          let tx = nextT.x;
+          let tz = nextT.z;
+          let interiorId = nextT.interiorId || null;
+          let floorId = nextT.floorId || null;
+          if (nextT.npc) {
+            const liveNpc = resolveLiveNpcCoords(nextT.npc);
+            if (liveNpc) {
+              tx = liveNpc.x;
+              tz = liveNpc.z;
+              interiorId = liveNpc.interiorId;
+              floorId = liveNpc.floorId;
+            }
+          }
+          if ((!Number.isFinite(tx) || !Number.isFinite(tz)) && nextT.placeId) {
+            const place = resolvePlaceCoords(nextT.placeId);
+            if (place) { tx = place.x; tz = place.z; }
+          }
+          if (Number.isFinite(tx) && Number.isFinite(tz)) {
+            const st = styleForKind('main_mission');
+            const blipMeta = typeof MD.getBlipMeta === 'function' ? MD.getBlipMeta(nextStory) : { letter: 'M' };
+            list.push({
+              id: `story_next_${nextStory.id}`,
+              missionId: nextStory.id,
+              source: 'story_next',
+              kind: 'main_mission',
+              blipLetter: blipMeta.letter,
+              priority: 66,
+              title: nextStory.title,
+              description: `Habla con ${nextStory.giver} para iniciar «${nextStory.title}»`,
+              nextAction: `Hablar con ${nextStory.giver}`,
+              x: tx,
+              z: tz,
+              placeId: nextT.placeId || null,
+              entity: nextStory.giver,
+              interiorId,
+              floorId,
+              progress: 0,
+              total: 1,
+              ready: false,
+              available: true,
+              color: st.color,
+              accent: st.accent,
+              icon: '📖',
+              canClear: false,
+              dynamic: !!nextT.dynamic
+            });
+          }
+        }
       }
 
       // Contratos emergentes activos (WORLD_NEXUS)
@@ -711,11 +768,12 @@ var NAV_HUD = (() => {
       }
     }
 
-    // 5. Historias Emergentes (NARRATIVE_DIRECTOR)
-    if (typeof NARRATIVE_DIRECTOR !== 'undefined' && state.narrative && Array.isArray(state.narrative.active)) {
-      for (const story of state.narrative.active) {
-        if (!story || story.scope === 'world' || story.status !== 'active') continue;
-        const npcName = story.leadNpc || story.npc || null;
+    // 5. Historias Emergentes (NARRATIVE_DIRECTOR: soporta .arcs y legado .active)
+    const narrativeList = state.narrative && (Array.isArray(state.narrative.arcs) ? state.narrative.arcs : (Array.isArray(state.narrative.active) ? state.narrative.active : null));
+    if (typeof NARRATIVE_DIRECTOR !== 'undefined' && narrativeList) {
+      for (const story of narrativeList) {
+        if (!story || story.scope === 'world' || (story.status && story.status !== 'active')) continue;
+        const npcName = story.leadNpc || story.npc || (Array.isArray(story.cast) ? story.cast[0] : null);
         const live = npcName ? resolveLiveNpcCoords(npcName) : null;
         if (!live) continue;
         const st = styleForKind('side_mission');
@@ -932,6 +990,7 @@ var NAV_HUD = (() => {
         total: primary.total,
         kind: primary.kind,
         source: primary.source,
+        blipLetter: primary.blipLetter || null,
         icon: primary.icon,
         color: primary.color,
         accent: primary.accent,
@@ -1264,11 +1323,15 @@ var NAV_HUD = (() => {
           arrowEl.style.transform = `rotate(${deg}deg)`;
           if (target.color) arrowEl.style.color = target.color;
         }
+        const blipPrefix = target.blipLetter ? `[${target.blipLetter}] ` : '';
         const progTag = (Number.isFinite(target.total) && target.total > 1)
           ? ` (${Math.min(target.total, target.progress || 0)}/${target.total})`
           : '';
+        const actionTag = (target.nextAction && target.nextAction !== target.label && target.nextAction !== target.title)
+          ? ` · ${target.nextAction}`
+          : '';
         const hintSuffix = target.turnHint ? ` · ${target.turnHint}` : '';
-        if (labelEl) labelEl.textContent = `${target.icon} ${target.label}${progTag}`;
+        if (labelEl) labelEl.textContent = `${target.icon} ${blipPrefix}${target.label}${actionTag}${progTag}`;
         if (distEl) distEl.textContent = `${dist}m · ${dir}${hintSuffix}`;
         if (clearEl) clearEl.hidden = !target.canClear;
       }
@@ -1308,7 +1371,11 @@ var NAV_HUD = (() => {
     const curBldId = (opts.inBld !== undefined ? opts.inBld : (typeof inBld !== 'undefined' ? inBld : null))?.int?.id || '';
     const mode = currentTravelMode();
     const pr = state.phone && state.phone.personalRoute;
-    const routeSig = `${pr ? `${pr.id || ''}:${Math.round(pr.x || 0)},${Math.round(pr.z || 0)}` : ''}|${state.phone?.route || ''}|${state.task?.t || ''}|${state.ch || 0}`;
+    const campTracked = state.camp && state.camp.tracked ? state.camp.tracked : '';
+    const campClues = campTracked && state.camp.active && state.camp.active[campTracked] && Array.isArray(state.camp.active[campTracked].clues)
+      ? state.camp.active[campTracked].clues.length : 0;
+    const campDoneCount = state.camp && state.camp.done ? Object.keys(state.camp.done).length : 0;
+    const routeSig = `${pr ? `${pr.id || ''}:${Math.round(pr.x || 0)},${Math.round(pr.z || 0)}` : ''}|${state.phone?.route || ''}|${state.task?.t || ''}|${state.ch || 0}|${campTracked}:${campClues}:${campDoneCount}`;
     const spaceKey = `${curFloorId}|${curBldId}|${mode}`;
     const allowReuse = !opts.force && _sharedGpsCache.valid &&
       (now - _sharedGpsCache.at) < SHARED_GPS_TTL_MS &&

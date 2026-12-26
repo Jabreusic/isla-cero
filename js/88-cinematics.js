@@ -73,20 +73,60 @@ var CINEMATICS = (() => {
 
   function ensureState() {
     if (typeof S === 'undefined') {
-      return { seen: {}, memories: [], history: [], timerEnabled: true };
+      return { seen: {}, memories: [], history: [], timerEnabled: true, voiceEnabled: false };
     }
     const camp = typeof MD !== 'undefined' && typeof MD.ensure === 'function'
       ? MD.ensure()
       : (S.camp = S.camp || { active: {}, done: {}, flags: {}, decisions: [], clues: [], docs: [], pending: [] });
     if (!camp.cinematics || typeof camp.cinematics !== 'object') {
-      camp.cinematics = { seen: {}, memories: [], history: [], timerEnabled: true };
+      camp.cinematics = { seen: {}, memories: [], history: [], timerEnabled: true, voiceEnabled: false };
     }
     const cs = camp.cinematics;
     if (!cs.seen || typeof cs.seen !== 'object') cs.seen = {};
     if (!Array.isArray(cs.memories)) cs.memories = [];
     if (!Array.isArray(cs.history)) cs.history = [];
     if (typeof cs.timerEnabled !== 'boolean') cs.timerEnabled = true;
+    if (typeof cs.voiceEnabled !== 'boolean') cs.voiceEnabled = false;
     return cs;
+  }
+
+  // Perfil de voz (Web Speech API) por personaje para diálogos hablados opcionales
+  const VOICE_TUNING = {
+    'Vecina Carmen': { pitch: 1.08, rate: 1.0 },
+    'Doña Rosa': { pitch: 1.04, rate: 0.96 },
+    'Chino, mecánico': { pitch: 0.92, rate: 1.04 },
+    'Mikey': { pitch: 0.82, rate: 0.92 },
+    'Sofía, periodista': { pitch: 1.12, rate: 1.06 },
+    'Lic. Vargas': { pitch: 0.88, rate: 0.95 },
+    'Mateo, sindicalista': { pitch: 0.86, rate: 0.98 },
+    'Camila, hotel': { pitch: 1.15, rate: 1.02 },
+    'Narrador': { pitch: 0.96, rate: 0.97 }
+  };
+
+  function stopVoice() {
+    if (typeof window !== 'undefined' && window.speechSynthesis && typeof window.speechSynthesis.cancel === 'function') {
+      try { window.speechSynthesis.cancel(); } catch (_) {}
+    }
+  }
+
+  function speakLine(speaker, text) {
+    const cs = ensureState();
+    if (!cs.voiceEnabled) return;
+    if (typeof window === 'undefined' || !window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
+    stopVoice();
+    const clean = String(text || '').replace(/[«»""]/g, '').replace(/\n+/g, '. ').trim();
+    if (!clean) return;
+    try {
+      const utt = new SpeechSynthesisUtterance(clean);
+      utt.lang = 'es-DO';
+      const tune = VOICE_TUNING[speaker] || { pitch: 1.0, rate: 1.0 };
+      utt.pitch = tune.pitch;
+      utt.rate = tune.rate;
+      const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+      const esVoice = voices.find(v => /es[-_](DO|419|MX|CO|US|ES)/i.test(v.lang)) || voices.find(v => /^es/i.test(v.lang));
+      if (esVoice) utt.voice = esVoice;
+      window.speechSynthesis.speak(utt);
+    } catch (_) {}
   }
 
   function hasFlag(flag) {
@@ -204,14 +244,13 @@ var CINEMATICS = (() => {
     const pz = typeof pl !== 'undefined' && pl && Number.isFinite(pl.z) ? pl.z : 0;
     const focus = resolveWorldPoint(cam.target || (beat.speaker && beat.speaker !== 'Narrador' && beat.speaker !== 'Jugador' ? beat.speaker : 'player'));
 
-    let lookX = focus.x;
-    let lookZ = focus.z;
-    if (mode === 'two_shot') {
-      const dist = Math.hypot(focus.x - px, focus.z - pz);
-      if (dist > 0.2 && dist < 14) {
-        lookX = (px + focus.x) * 0.5;
-        lookZ = (pz + focus.z) * 0.5;
-      }
+    // Si el objetivo está demasiado lejos (> 28m, otro distrito sin cargar), encuadrar al jugador para evitar chunks vacíos
+    const distToFocus = Math.hypot(focus.x - px, focus.z - pz);
+    let lookX = distToFocus > 28 ? px : focus.x;
+    let lookZ = distToFocus > 28 ? pz : focus.z;
+    if (mode === 'two_shot' && distToFocus > 0.2 && distToFocus < 14) {
+      lookX = (px + focus.x) * 0.5;
+      lookZ = (pz + focus.z) * 0.5;
     }
 
     const t = Math.max(0, elapsedSec);
@@ -352,44 +391,52 @@ var CINEMATICS = (() => {
       mood: 'barrio',
       buildBeats() {
         const name = playerName();
+        const il = typeof S !== 'undefined' && S.initialLife ? S.initialLife : null;
+        const distName = (il && il.district && typeof MD !== 'undefined' && typeof MD.districtLabel === 'function')
+          ? MD.districtLabel(il.district)
+          : 'Barrio Sur';
+        const roleTag = il && il.variantLabel ? ` (${il.variantLabel})` : '';
+        const debtLine = (typeof S !== 'undefined' && (S.debt || 0) > 0)
+          ? 'con una deuda que pesa'
+          : 'con lo justo para empezar';
         return [
           {
             type: 'title',
-            eyebrow: 'REPÚBLICA DE CERO · 2041',
+            eyebrow: `REPÚBLICA DE CERO · 2041 · ${distName.toUpperCase()}`,
             title: 'CAPÍTULO 1 · NADIE TE CONOCE',
-            subtitle: 'La isla funciona a la perfección... para quienes la controlan. Hoy empiezas desde cero en Barrio Sur.',
-            camera: { target: 'Vecina Carmen', mode: 'establishing', distance: 12, pitch: 0.45 }
+            subtitle: `La isla funciona a la perfección... para quienes la controlan. Hoy empiezas en ${distName}${roleTag}.`,
+            camera: { target: 'player', mode: 'establishing', distance: 11.5, pitch: 0.42 }
           },
           {
             speaker: 'Narrador',
-            text: `Barrio Sur amanece entre olor a café colado, motores cansados y postes que chispean cuando el Consorcio decide recortar la luz. Llegas con lo puesto, una deuda que pesa y toda una isla por descubrir, ${name}.`,
-            camera: { target: 'player', mode: 'establishing', distance: 9.2, pitch: 0.36 }
+            text: `${distName} amanece entre olor a café colado, motores cansados y postes que chispean cuando el Consorcio recorta la luz. Llegas ${debtLine}, ${name}. Tu objetivo superior y tu brújula GPS te guiarán paso a paso.`,
+            camera: { target: 'player', mode: 'establishing', distance: 9.0, pitch: 0.35 }
           },
           {
             speaker: 'Vecina Carmen',
             mood: 'warm',
-            text: `«¡Ey, cara nueva! Bienvenido a Barrio Sur. Aquí nadie te regala nada, pero tampoco te dejan solo si sabes caminar derecho. El Consorcio manda arriba; abajo nos sostenemos entre vecinos... o cada quien por su cuenta.»`,
+            text: `«¡Ey, cara nueva! Bienvenido a República de Cero. Aquí nadie te regala nada, pero tampoco te dejan solo si sabes caminar derecho. El Consorcio manda arriba; abajo nos sostenemos entre vecinos... o cada quien por su cuenta.»`,
             camera: { target: 'Vecina Carmen', mode: 'two_shot', distance: 5.2, pitch: 0.24 }
           },
           {
             speaker: 'Vecina Carmen',
             mood: 'serious',
-            text: `«Dime algo antes de que empiece tu primer día: ¿con qué intención pisas República de Cero?»`,
+            text: `«Dime algo antes de que empiece tu primer día: ¿con qué intención pisas Isla Cero?»`,
             camera: { target: 'Vecina Carmen', mode: 'closeup', distance: 4.3, pitch: 0.2 },
             decision: {
-              prompt: 'Tu postura inicial definirá cómo te mira Barrio Sur desde el día uno.',
+              prompt: 'Tu postura inicial definirá cómo te mira el barrio y activará tu primera misión con ruta GPS.',
               choices: [
                 {
                   id: 'barrio_solidario',
                   tone: 'barrio',
                   label: '«Vengo a ganarme la vida sin pisar a nadie y a echar una mano aquí.»',
-                  meta: '+6 Barrio · +6 Vecina Carmen · Inicia «Llegada a Cero»',
+                  meta: '+6 Barrio · +6 Vecina Carmen · Inicia «Llegada a Cero» + GPS',
                   effects: { hon: { g: 6 }, rel: { 'Vecina Carmen': 6 }, flags: ['intro_solidario'] },
                   memory: { npc: 'Vecina Carmen', text: 'Prometiste caminar derecho junto a Barrio Sur.' },
                   reply: {
                     speaker: 'Vecina Carmen',
                     mood: 'warm',
-                    text: '«Eso me gusta oír. Pasa por donde Doña Rosa o Doña Lourdes cuando estés listo. Ya te dejé apuntada tu primera pista en el Diario.»'
+                    text: '«Eso me gusta oír. Sigue el marcador GPS en pantalla hacia Casa de cuartos o el Colmado de Doña Rosa para dar tu primer paso.»'
                   },
                   onSelect() {
                     if (typeof MD !== 'undefined' && MD.canStart('ch1_llegada')) MD.start('ch1_llegada');
@@ -399,13 +446,13 @@ var CINEMATICS = (() => {
                   id: 'ambicion_pragmatica',
                   tone: 'corp',
                   label: '«Vengo a subir rápido. Si el sistema tiene reglas, aprenderé a usarlas.»',
-                  meta: '+$20 · +4 Comerciantes · +3 Consorcio',
+                  meta: '+$20 · +4 Comerciantes · +3 Consorcio · Inicia «Llegada a Cero» + GPS',
                   effects: { money: 20, hon: { m: 4, k: 3 }, rel: { 'Vecina Carmen': 2 }, flags: ['intro_pragmatico'] },
                   memory: { npc: 'Vecina Carmen', text: 'Notó tu ambición práctica desde el primer encuentro.' },
                   reply: {
                     speaker: 'Vecina Carmen',
                     mood: 'serious',
-                    text: '«Pragmático... bueno, aquí los que aprenden rápido llegan lejos. Solo no te olvides de dónde arrancaste cuando cruces hacia Distrito Central.»'
+                    text: '«Pragmático... bueno, aquí los que aprenden rápido llegan lejos. Ya tienes marcada en el GPS tu primera pista en Barrio Sur.»'
                   },
                   onSelect() {
                     if (typeof MD !== 'undefined' && MD.canStart('ch1_llegada')) MD.start('ch1_llegada');
@@ -415,13 +462,13 @@ var CINEMATICS = (() => {
                   id: 'calle_supervivencia',
                   tone: 'calle',
                   label: '«No confío en promesas. Sobreviviré a mi manera, sin deber favores.»',
-                  meta: '+6 Calle · +4 Mikey · Inicia «Llegada a Cero»',
+                  meta: '+6 Calle · +4 Mikey · Inicia «Llegada a Cero» + GPS',
                   effects: { hon: { c: 6 }, rel: { Mikey: 4, 'Vecina Carmen': -2 }, flags: ['intro_callejero'] },
                   memory: { npc: 'Vecina Carmen', text: 'Vio que prefieres abrirte paso sin depender de nadie.' },
                   reply: {
                     speaker: 'Vecina Carmen',
                     mood: 'worried',
-                    text: '«Duro desde el día uno... ten cuidado con Mikey y con los callejones de noche. Cuando necesites techo o café, sabes dónde estamos.»'
+                    text: '«Duro desde el día uno... ten cuidado con Mikey y con los callejones de noche. Sigue la brújula GPS cuando quieras resolver tu techo.»'
                   },
                   onSelect() {
                     if (typeof MD !== 'undefined' && MD.canStart('ch1_llegada')) MD.start('ch1_llegada');
@@ -500,6 +547,40 @@ var CINEMATICS = (() => {
                 expose_quota: { tone: 'prensa', memory: { npc: 'Mikey', text: 'Entregaste el registro de cuotas a Sofía.' } },
                 split_deal: { tone: 'mediador', memory: { npc: 'Doña Rosa', text: 'Mediaste con Mikey para bajarle la cuota al colmado.' } },
                 stay_out: { tone: 'neutral', memory: { npc: 'Mikey', text: 'Elegiste mantenerte al margen de las cuotas.' } }
+              }) : []
+            }
+          }
+        ];
+      }
+    },
+
+    ch1_oportunidades_climax: {
+      id: 'ch1_oportunidades_climax',
+      chapter: 1,
+      missionId: 'ch1_oportunidades',
+      badge: 'Final de Cap. 1 · Rumbo',
+      title: 'Una Isla de Oportunidades',
+      mood: 'barrio',
+      buildBeats() {
+        const m = typeof MISSIONS !== 'undefined' ? MISSIONS.ch1_oportunidades : null;
+        return [
+          {
+            speaker: 'Vecina Carmen',
+            mood: 'warm',
+            text: '«Ya demostraste que puedes sostenerte en República de Cero. Ahora todo el mundo en Barrio Sur habla de ti, y Distrito Central empezó a notar tu nombre.»',
+            camera: { target: 'Vecina Carmen', mode: 'two_shot', distance: 5.0, pitch: 0.24 }
+          },
+          {
+            speaker: 'Vecina Carmen',
+            mood: 'serious',
+            text: '«Antes de dar el salto al siguiente capítulo, dime: ¿qué camino vas a consolidar?»',
+            camera: { target: 'Vecina Carmen', mode: 'closeup', distance: 4.2, pitch: 0.2 },
+            decision: {
+              missionId: 'ch1_oportunidades',
+              choices: m ? buildMissionChoices(m, {
+                path_community: { tone: 'barrio', memory: { npc: 'Vecina Carmen', text: 'Elegiste consolidar tu camino junto a Barrio Sur.' } },
+                path_business: { tone: 'corp', memory: { npc: 'Lic. Vargas', text: 'Apuntaste al mundo formal, bancos y empresas.' } },
+                path_street: { tone: 'calle', memory: { npc: 'Mikey', text: 'Elegiste crecer por la vía callejera e informal.' } }
               }) : []
             }
           }
@@ -675,6 +756,169 @@ var CINEMATICS = (() => {
   };
 
   // =========================================================================
+  // GUIONES HABLADOS DE INICIO DE MISIÓN (BRIEFINGS TIPO GTA)
+  // =========================================================================
+  const MISSION_INTROS = {
+    ch1_llegada: [
+      { speaker: 'Vecina Carmen', mood: 'warm', text: '«Mira, lo primero en Barrio Sur es no dormir mirando el techo del cielo. Habla con Doña Lourdes en Casa de cuartos o pásate donde Doña Rosa para que entiendas cómo se mueve el barrio.»' },
+      { speaker: 'Jugador', mood: 'neutral', text: '«Entendido. Voy a revisar el cuarto y a conocer cómo funciona esto.»' }
+    ],
+    ch1_favor: [
+      { speaker: 'Chino, mecánico', mood: 'tense', text: '«Oye, me alegra que pasaras por el taller. Le reparé la camioneta a un contratista de Distrito Central, se llevó las llaves sonriendo y lleva dos semanas haciéndose el loco con el pago.»' },
+      { speaker: 'Chino, mecánico', mood: 'serious', text: '«Si puedes averiguar con Yeyo dónde se mete —o hacer un turno para ver cómo operan esas subcontratas—, te doy tu parte cuando resolvamos el cobro.»' }
+    ],
+    ch1_cuenta_luz: [
+      { speaker: 'Doña Rosa', mood: 'worried', text: '«Pasa, mi hijo, que esto ya no es normal. Cada vez que cae la tarde se va la luz en nuestra cuadra, pero miras hacia Costa Dorada y parece mediodía.»' },
+      { speaker: 'Doña Rosa', mood: 'serious', text: '«Vecina Carmen vio a alguien tocando la caja exterior del colmado. Si tienes herramienta revisa la caja UBOX, consulta CERO-NET o pregúntale a Carmen. Necesito pruebas antes de que se me dañe toda la mercancía.»' }
+    ],
+    ch1_precio_barrio: [
+      { speaker: 'Mikey', mood: 'smirk', text: '«Tú eres el nuevo que anda preguntando por el barrio, ¿verdad? Si vas a caminar por mis esquinas, mejor que sepas quién mantiene el orden aquí.»' },
+      { speaker: 'Mikey', mood: 'serious', text: '«Habla con Doña Mireya, mira la libreta de Rosa si te atreves, y vuelve conmigo cuando entiendas por qué cada negocio paga su cuota.»' }
+    ],
+    ch1_confianza: [
+      { speaker: 'Doña Rosa', mood: 'worried', text: '«Me acaban de subir el precio del arroz y el aceite otra vez, y me tienen dos cajas retenidas en El Puerto por un supuesto “sello” que nunca existió.»' },
+      { speaker: 'Doña Rosa', mood: 'warm', text: '«Pregunta por Mateo o El Capitán en el muelle, o compara los precios en CERO-NET. Si rompemos este bloqueo, el barrio entero te lo va a agradecer.»' }
+    ],
+    ch1_oportunidades: [
+      { speaker: 'Vecina Carmen', mood: 'warm', text: '«Ya dejaste de ser un desconocido aquí. Ahora necesitas demostrar que puedes sostenerte: un trabajo, un negocio propio, ahorro en el banco o un curso técnico.»' },
+      { speaker: 'Vecina Carmen', mood: 'serious', text: '«Cuando tengas esa base lista, vuelve conmigo. Hay gente en Distrito Central preguntando por tu nombre.»' }
+    ],
+    side_barrio_fiado: [
+      { speaker: 'Doña Rosa', mood: 'worried', text: '«Mira esta libreta de fiado... Don Pancho me debe $20, pero el pobre se gasta todo en medicinas. En cambio Pelao anda presumiendo efectivo en el callejón mientras me debe $45.»' },
+      { speaker: 'Doña Rosa', mood: 'serious', text: '«Averigua qué pasa con ellos y dime tú cómo deberíamos manejarlo.»' }
+    ],
+    ch2_proveedor: [
+      { speaker: 'Doña Rosa', mood: 'tense', text: '«Todas las facturas nuevas vienen del mismo distribuidor, y cuando preguntas quién manda ahí, siempre sale el sello de Consorcio Cero.»' },
+      { speaker: 'Doña Rosa', mood: 'serious', text: '«Revisa ese rastro conmigo; si no paramos este monopolio, van a ahogar cada colmado de Barrio Sur.»' }
+    ],
+    ch2_factura: [
+      { speaker: 'Doña Milagros', mood: 'worried', text: '«Nos están cobrando recargos por “estabilidad eléctrica” de días en los que ni siquiera hubo luz. Si pagamos esto, cerramos el lunes.»' },
+      { speaker: 'Doña Milagros', mood: 'serious', text: '«Échale un ojo al recibo y ayúdame a decidir si lo impugnamos o buscamos respaldo en la Cooperativa.»' }
+    ],
+    ch2_apagon: [
+      { speaker: 'Ing. Valdés', mood: 'serious', text: '«Ese apagón no fue un transformador viejo. Alguien bajó el interruptor desde Torre Consorcio Piso 18 justo antes de que vencieran las cargas refrigeradas.»' },
+      { speaker: 'Ing. Valdés', mood: 'worried', text: '«Tengo el registro técnico aquí. Investiga conmigo y decide en manos de quién termina esta prueba.»' }
+    ],
+    ch2_cobrador: [
+      { speaker: 'Mikey', mood: 'serious', text: '«Hay un prestamista apretando a un comerciante que ya pagó el doble de lo que pidió. Eso calienta la calle y trae patrullas que nadie quiere.»' },
+      { speaker: 'Mikey', mood: 'smirk', text: '«Revisa las cuentas conmigo y dime si lo cerramos por las buenas o cobramos como manda la esquina.»' }
+    ],
+    ch2_puerto: [
+      { speaker: 'Mateo, sindicalista', mood: 'tense', text: '«De noche salen contenedores sin manifiesto rumbo a Costa Dorada mientras bloquean los alimentos básicos del barrio.»' },
+      { speaker: 'Mateo, sindicalista', mood: 'serious', text: '«Ayúdame a confirmar el manifiesto nocturno y decidimos si lo filtramos a la prensa o negociamos paso libre.»' }
+    ],
+    ch2_cooperativa: [
+      { speaker: 'Doña Elsa, cajera', mood: 'worried', text: '«Banco de Cero nos mandó una auditoría exprés para asfixiar la Cooperativa Popular del Sur y quedarse con las cuentas del barrio.»' },
+      { speaker: 'Doña Elsa, cajera', mood: 'serious', text: '«Si revisas los papeles conmigo verás la trampa completa. Lo que decidamos hoy va a definir tu nombre en toda la isla.»' }
+    ],
+    ch3_nombre: [
+      { speaker: 'Sofía, periodista', mood: 'serious', text: '«Las tarifas de luz y transporte tienen a Barrio Sur y Distrito Central al borde del estallido. Todos quieren saber de qué lado estás.»' },
+      { speaker: 'Sofía, periodista', mood: 'warm', text: '«Mira las cifras de la mesa conmigo y fija tu postura frente a toda la isla.»' }
+    ],
+    ch3_mesa: [
+      { speaker: 'Vecina Carmen', mood: 'warm', text: '«Rosa, Mateo y los vecinos están dispuestos a sentarse en la misma mesa si tú coordinas el frente común.»' },
+      { speaker: 'Vecina Carmen', mood: 'serious', text: '«Revisa el borrador del pacto y decide si lo sellamos por la gente o si pones condiciones.»' }
+    ],
+    ch3_contrato: [
+      { speaker: 'Secretaria Magaly', mood: 'worried', text: '«Cierra la puerta... Tengo en la mesa la concesión de agua y luz que firmó el Ayuntamiento. Hay cláusulas que garantizan ganancias al Consorcio aunque Barrio Sur quede a oscuras.»' },
+      { speaker: 'Secretaria Magaly', mood: 'serious', text: '«Revisa esa cláusula rápido y decide qué hacemos antes de que Don Aurelio pregunte por la carpeta.»' }
+    ],
+    ch3_costa: [
+      { speaker: 'Camila, hotel', mood: 'worried', text: '«Aquí llenan piscinas turquesas las 24 horas mientras desplazan a las familias pescadoras de la orilla.»' },
+      { speaker: 'Camila, hotel', mood: 'serious', text: '«Tengo el plano de los desvíos de agua. Míralo conmigo y decide si lo exponemos o si juegas el tablero inmobiliario.»' }
+    ],
+    ch3_puerto_red: [
+      { speaker: 'Mateo, sindicalista', mood: 'tense', text: '«El contrabando que cruza el muelle tiene firma de oficina con aire acondicionado. Ya ubiqué las cuentas que lo lavan.»' },
+      { speaker: 'Mateo, sindicalista', mood: 'serious', text: '«Revisa la ruta conmigo y decide si tumbamos la red o si cobras peaje.»' }
+    ],
+    ch3_llaves: [
+      { speaker: 'Sofía, periodista', mood: 'serious', text: '«Llegamos al último candado. Con acceso municipal y empresarial tenemos el Expediente Maestro de República de Cero.»' },
+      { speaker: 'Sofía, periodista', mood: 'warm', text: '«Aseguremos esas llaves hoy. Cuando abras ese archivo, nada en la isla volverá a ser igual.»' }
+    ],
+    ch4_verdad: [
+      { speaker: 'Sofía, periodista', mood: 'worried', text: '«Aquí está todo: nombres, contratos, apagones programados y cuentas en Costa Dorada. El Expediente Maestro completo.»' },
+      { speaker: 'Sofía, periodista', mood: 'serious', text: '«Verifica las firmas conmigo. En cuanto estés listo, el destino de República de Cero quedará en tus manos.»' }
+    ]
+  };
+
+  // Escenas de epílogo jugable tras la decisión final del Capítulo 4
+  const EPILOGUE_SCENES = {
+    expose: {
+      id: 'epilogue_expose', chapter: 4, badge: 'Epílogo · Final 1', title: 'La Verdad en la Calle', mood: 'epilogue',
+      buildBeats() {
+        return [
+          { type: 'title', eyebrow: 'EPÍLOGO JUGABLE · FINAL 1', title: 'LA VERDAD EN LA CALLE', subtitle: 'El Expediente Maestro salió a la luz. República de Cero despertó.', camera: { target: 'player', mode: 'establishing', distance: 12.5, pitch: 0.44 } },
+          { speaker: 'Sofía, periodista', mood: 'warm', text: '«¡Lo logramos! Las radios, los colmados y las plazas están leyendo cada página. Barrio Sur recuperó luz y agua justa... y aunque el Consorcio no se rendirá fácil, ya nadie podrá volver a tapar el sol con un dedo.»', camera: { target: 'Sofía, periodista', mode: 'two_shot', distance: 5.0, pitch: 0.22 } }
+        ];
+      }
+    },
+    negotiate: {
+      id: 'epilogue_negotiate', chapter: 4, badge: 'Epílogo · Final 2', title: 'La Mesa de Poder', mood: 'corp',
+      buildBeats() {
+        return [
+          { type: 'title', eyebrow: 'EPÍLOGO JUGABLE · FINAL 2', title: 'LA MESA DE PODER', subtitle: 'No derribaste el tablero: ahora te sientas en la cabecera.', camera: { target: 'player', mode: 'establishing', distance: 12.5, pitch: 0.44 } },
+          { speaker: 'Lic. Vargas', mood: 'smirk', text: '«Bien jugado. El acuerdo ya está firmado: tus negocios tienen prioridad, las inversiones suben y tu voz pesa en cada concesión de la isla. Bienvenido al círculo que decide.»', camera: { target: 'Lic. Vargas', mode: 'two_shot', distance: 5.0, pitch: 0.22 } }
+        ];
+      }
+    },
+    sell: {
+      id: 'epilogue_sell', chapter: 4, badge: 'Epílogo · Final 3', title: 'El Precio del Silencio', mood: 'tense',
+      buildBeats() {
+        return [
+          { type: 'title', eyebrow: 'EPÍLOGO JUGABLE · FINAL 3', title: 'EL PRECIO DEL SILENCIO', subtitle: 'Bolsillos llenos en Costa Dorada. Miradas frías en Barrio Sur.', camera: { target: 'player', mode: 'establishing', distance: 12.5, pitch: 0.44 } },
+          { speaker: 'Doña Rosa', mood: 'worried', text: '«Todo el barrio sabe que los papeles desaparecieron la misma noche en que te sobró el dinero. Disfruta tu lujo... pero aquí abajo nadie olvida quién vendió la verdad.»', camera: { target: 'Doña Rosa', mode: 'closeup', distance: 4.4, pitch: 0.2 } }
+        ];
+      }
+    },
+    destroy: {
+      id: 'epilogue_destroy', chapter: 4, badge: 'Epílogo · Final 4', title: 'Cenizas en el Caribe', mood: 'barrio',
+      buildBeats() {
+        return [
+          { type: 'title', eyebrow: 'EPÍLOGO JUGABLE · FINAL 4', title: 'CENIZAS EN EL CARIBE', subtitle: 'Sin dueños, sin bandos y sin cadenas. La isla sigue siendo tuya para caminarla.', camera: { target: 'player', mode: 'establishing', distance: 12.5, pitch: 0.44 } },
+          { speaker: 'Narrador', text: 'Las páginas ardieron frente a la brisa salada. Ni el Consorcio te compra ni la política te posee. República de Cero sigue girando, imperfecta y viva, y eres libre de escribir el resto de tu historia.', camera: { target: 'player', mode: 'closeup', distance: 4.8, pitch: 0.22 } }
+        ];
+      }
+    }
+  };
+
+  function buildMissionIntroScene(missionId) {
+    const m = typeof MISSIONS !== 'undefined' ? MISSIONS[missionId] : null;
+    if (!m) return null;
+    const nextHint = typeof MD !== 'undefined' && typeof MD.objective === 'function' ? MD.objective(missionId) : m.summary;
+    const scripted = MISSION_INTROS[missionId];
+    const beats = scripted
+      ? scripted.map((b, idx) => ({
+          speaker: b.speaker,
+          mood: b.mood || 'serious',
+          text: idx === scripted.length - 1 ? `${b.text}\n\n🧭 Objetivo: ${nextHint}` : b.text,
+          camera: { target: b.speaker === 'Jugador' ? 'player' : b.speaker, mode: idx === 0 ? 'two_shot' : 'closeup', distance: idx === 0 ? 5.2 : 4.4, pitch: 0.22 }
+        }))
+      : [
+          {
+            speaker: m.giver,
+            mood: 'serious',
+            text: `«Qué bueno que estás aquí. Necesito una mano con un asunto serio en ${typeof MD !== 'undefined' ? MD.districtLabel(m.district) : 'la isla'}: ${m.summary}»`,
+            camera: { target: m.giver, mode: 'two_shot', distance: 5.2, pitch: 0.24 }
+          },
+          {
+            speaker: m.giver,
+            mood: 'warm',
+            text: `«Cuando tengas lo necesario vuelve conmigo y decidimos juntos cómo cerrarlo.»\n\n🧭 Objetivo: ${nextHint}`,
+            camera: { target: m.giver, mode: 'closeup', distance: 4.4, pitch: 0.2 }
+          }
+        ];
+    return {
+      id: `intro_${missionId}`,
+      chapter: m.chapter || 1,
+      missionId,
+      badge: m.type === 'main' ? `Cap. ${m.chapter} · Inicio` : 'Historia Secundaria',
+      title: m.title,
+      mood: m.district === 'ciudad' ? 'corp' : m.district === 'puerto' ? 'tense' : 'barrio',
+      buildBeats() { return beats; }
+    };
+  }
+
+  // =========================================================================
   // GENERADOR UNIVERSAL PARA CUALQUIER MISIÓN LISTA (33 MISIONES)
   // =========================================================================
   function inferTone(resId, label, effects) {
@@ -738,6 +982,7 @@ var CINEMATICS = (() => {
   function buildMissionScene(missionId) {
     if (missionId === 'ch1_cuenta_luz') return SCENES.ch1_cuenta_luz_climax;
     if (missionId === 'ch1_precio_barrio') return SCENES.ch1_precio_barrio_climax;
+    if (missionId === 'ch1_oportunidades') return SCENES.ch1_oportunidades_climax;
     if (missionId === 'ch4_verdad') return SCENES.ch4_verdad_climax;
     const m = typeof MISSIONS !== 'undefined' ? MISSIONS[missionId] : null;
     if (!m) return null;
@@ -758,14 +1003,15 @@ var CINEMATICS = (() => {
           {
             speaker: m.giver,
             mood: 'serious',
-            text: `«${m.summary}»`,
+            text: clueLines.length
+              ? `«Volviste justo a tiempo con lo que descubriste. Ya confirmamos lo esencial:\n• ${clueLines.join('\n• ')}»`
+              : `«Ya tienes todo sobre la mesa respecto a «${m.title}». Escucha bien antes de dar el paso.»`,
             camera: { target: m.giver, mode: 'two_shot', distance: 5.2, pitch: 0.24 }
           },
           {
-            speaker: 'Narrador',
-            text: clueLines.length
-              ? `Lo que descubriste:\n• ${clueLines.join('\n• ')}\n\nHa llegado el momento de decidir.`
-              : 'Has reunido lo necesario. Ha llegado el momento de decidir.',
+            speaker: m.giver,
+            mood: 'worried',
+            text: '«Ahora te toca a ti decidir cómo cerramos esto. Lo que elijas va a quedar marcado en la isla.»',
             camera: { target: m.giver, mode: 'closeup', distance: 4.3, pitch: 0.2 },
             decision: {
               missionId,
@@ -797,6 +1043,7 @@ var CINEMATICS = (() => {
           <span class="cine-scene-title" id="cineSceneTitle">Isla Cero</span>
         </div>
         <div class="cine-top-actions">
+          <button type="button" class="cine-ctrl-btn" id="cineVoiceToggle" title="Activar o desactivar voz hablada en español">🗣️ Voz: OFF</button>
           <button type="button" class="cine-ctrl-btn" id="cineTimerToggle" title="Activar o pausar temporizador de decisiones">⏱️ Reloj: ON</button>
           <button type="button" class="cine-ctrl-btn" id="cineSkipBtn" title="Avanzar a la siguiente decisión o cerrar">⏭️ Saltar</button>
         </div>
@@ -839,6 +1086,7 @@ var CINEMATICS = (() => {
       root,
       badge: root.querySelector('#cineBadge'),
       sceneTitle: root.querySelector('#cineSceneTitle'),
+      voiceToggle: root.querySelector('#cineVoiceToggle'),
       timerToggle: root.querySelector('#cineTimerToggle'),
       skipBtn: root.querySelector('#cineSkipBtn'),
       memoryStack: root.querySelector('#cineMemoryStack'),
@@ -873,6 +1121,7 @@ var CINEMATICS = (() => {
     });
     _dom.skipBtn.addEventListener('click', () => skipToDecisionOrEnd());
     _dom.timerToggle.addEventListener('click', () => toggleDecisionTimer());
+    if (_dom.voiceToggle) _dom.voiceToggle.addEventListener('click', () => toggleVoice());
     return _dom;
   }
 
@@ -882,9 +1131,26 @@ var CINEMATICS = (() => {
   }
 
   function syncTimerToggleBtn() {
-    if (!_dom || !_dom.timerToggle) return;
     const cs = ensureState();
-    _dom.timerToggle.textContent = cs.timerEnabled ? '⏱️ Reloj: ON' : '⏱️ Reloj: OFF';
+    if (_dom && _dom.timerToggle) {
+      _dom.timerToggle.textContent = cs.timerEnabled ? '⏱️ Reloj: ON' : '⏱️ Reloj: OFF';
+    }
+    if (_dom && _dom.voiceToggle) {
+      _dom.voiceToggle.textContent = cs.voiceEnabled ? '🗣️ Voz: ON' : '🗣️ Voz: OFF';
+    }
+  }
+
+  function toggleVoice() {
+    const cs = ensureState();
+    cs.voiceEnabled = !cs.voiceEnabled;
+    if (!cs.voiceEnabled) stopVoice();
+    syncTimerToggleBtn();
+    if (typeof save === 'function') save();
+    if (cs.voiceEnabled && _active) {
+      const b = _active.beats[_active.index];
+      if (b && b.text) speakLine(b.speaker || 'Narrador', b.text);
+    }
+    return cs.voiceEnabled;
   }
 
   function toggleDecisionTimer() {
@@ -965,6 +1231,7 @@ var CINEMATICS = (() => {
 
     // Typewriter suave (en entorno headless o texto corto se muestra directo)
     const full = _active.fullText;
+    speakLine(spk, full);
     if (full.length <= 2) {
       d.text.textContent = full;
       if (beat.decision) showDecisionCards(beat.decision);
@@ -1084,14 +1351,26 @@ var CINEMATICS = (() => {
       });
       if (cs.history.length > MAX_HISTORY) cs.history.length = MAX_HISTORY;
       if (typeof save === 'function') save();
+      if (typeof NAV_HUD !== 'undefined' && typeof NAV_HUD.invalidateSharedGps === 'function') {
+        try { NAV_HUD.invalidateSharedGps(); } catch (_) {}
+      }
+    }
+
+    // Construir pista clara de siguiente paso para no dejar al jugador sin dirección tras cerrar la escena
+    let nextStepNote = '';
+    if (!_active.replay && typeof MD !== 'undefined') {
+      if (typeof MD.hudObjective === 'function') {
+        const hudNext = MD.hudObjective();
+        if (hudNext) nextStepNote = `\n\n🧭 Siguiente paso: ${hudNext}`;
+      }
     }
 
     // Inyectar beat de respuesta inmediata con los pills de impacto visibles
-    if (ch.reply || pills.length) {
+    if (ch.reply || pills.length || nextStepNote) {
       const replyBeat = {
         speaker: (ch.reply && ch.reply.speaker) || beat.speaker || 'Narrador',
         mood: (ch.reply && ch.reply.mood) || 'serious',
-        text: (timedOut ? '(El tiempo se agotó.)\n' : '') + (outcomeMsg || 'Tu decisión ha quedado grabada en Isla Cero.'),
+        text: (timedOut ? '(El tiempo se agotó.)\n' : '') + (outcomeMsg || 'Tu decisión ha quedado grabada en Isla Cero.') + nextStepNote,
         camera: beat.camera,
         _impactPills: pills
       };
@@ -1148,6 +1427,7 @@ var CINEMATICS = (() => {
   function finish() {
     if (!_active) return;
     clearTimers();
+    stopVoice();
     const finished = _active;
     _active = null;
 
@@ -1276,6 +1556,18 @@ var CINEMATICS = (() => {
     return play(sceneId, opts);
   }
 
+  function playMissionIntro(missionId, opts = {}) {
+    const scene = buildMissionIntroScene(missionId);
+    if (!scene) return false;
+    return play(scene, opts);
+  }
+
+  function playEpilogue(epilogueId, opts = {}) {
+    const scene = EPILOGUE_SCENES[epilogueId];
+    if (!scene) return false;
+    return play(scene, opts);
+  }
+
   function playMissionDecision(missionId, opts = {}) {
     const scene = buildMissionScene(missionId);
     if (!scene) return false;
@@ -1325,10 +1617,14 @@ var CINEMATICS = (() => {
 
   return {
     SCENES,
+    MISSION_INTROS,
+    EPILOGUE_SCENES,
     PORTRAIT_PROFILES,
     TONE_META,
     play,
     playOnce,
+    playMissionIntro,
+    playEpilogue,
     playMissionDecision,
     advance,
     choose,
@@ -1340,6 +1636,7 @@ var CINEMATICS = (() => {
     get2DCamera,
     recordMemory,
     toggleDecisionTimer,
+    toggleVoice,
     listScenes,
     getState,
     reset

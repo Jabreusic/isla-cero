@@ -173,3 +173,125 @@ test('CINEMATICS genera escena universal para misiones secundarias y permite alt
   assert.ok(S.camp.done.side_barrio_vecino);
   assert.equal(S.camp.flags.vecino_mediado, 1);
 });
+
+test('Flujo conectado extremo a extremo: prólogo → misión → GPS automático → siguiente historia → NARRATIVE_DIRECTOR.arcs', () => {
+  const navHudSource = readFileSync(new URL('../js/68-nav-hud.js', import.meta.url), 'utf8');
+  const { context, S } = createHarness();
+  runInContext(navHudSource, context);
+
+  // Simular inicio en otro distrito (ej. Lomas del Oeste) lejos de Vecina Carmen
+  S.initialLife = { district: 'lomas_oeste', variantLabel: 'Recién llegado' };
+  context.pl.x = -80;
+  context.pl.z = -90;
+  context.NP.push({ n: 'Chino, mecánico', x: 16, z: 6 });
+
+  // 1. Prólogo adapta el texto al distrito real y la cámara no salta a chunks vacíos (> 28m)
+  assert.equal(runInContext("CINEMATICS.playOnce('prologue_arrival')", context), true);
+  const beat0 = runInContext('CINEMATICS.getActive().beats[0]', context);
+  assert.match(beat0.subtitle, /Lomas del Oeste/i);
+  runInContext('CINEMATICS.advance()', context);
+  runInContext('CINEMATICS.advance()', context); // Beat de Vecina Carmen (a > 28m)
+  const safePose = runInContext('CINEMATICS.getCameraPose(0.5)', context);
+  assert.equal(safePose.lookAt.x, -80);
+  assert.equal(safePose.lookAt.z, -90);
+
+  // Elegir opción en prólogo inicia ch1_llegada y muestra siguiente paso
+  runInContext('CINEMATICS.advance()', context);
+  assert.equal(runInContext("CINEMATICS.choose('barrio_solidario')", context), true);
+  const replyBeat = runInContext('CINEMATICS.getActive().beats[CINEMATICS.getActive().index]', context);
+  assert.match(replyBeat.text, /Siguiente paso:/);
+  runInContext('CINEMATICS.advance()', context);
+
+  // 2. Completar ch1_llegada deja 0 activas, pero HUD y NAV_HUD guían automáticamente a la siguiente misión principal (ch1_favor)
+  runInContext("MD.clue('ch1_llegada', 'casera')", context);
+  runInContext("MD.resolve('ch1_llegada', 'ask_shelter')", context);
+  const hudAfter = runInContext('MD.hudObjective()', context);
+  assert.match(hudAfter, /Historia Cap\. 1/i);
+  assert.match(hudAfter, /Chino, mecánico/i);
+
+  const primaryObj = runInContext('NAV_HUD.getPrimaryObjective()', context);
+  assert.ok(primaryObj);
+  assert.equal(primaryObj.source, 'story_next');
+  assert.equal(primaryObj.missionId, 'ch1_favor');
+  assert.equal(primaryObj.nextAction, 'Hablar con Chino, mecánico');
+
+  // 3. NARRATIVE_DIRECTOR.arcs (no .active) se recoge en NAV_HUD.collectObjectives()
+  S.narrative = {
+    arcs: [{ id: 'arc_1', scope: 'player', status: 'active', title: 'Deuda oculta', leadNpc: 'Mikey', stage: 1, totalStages: 3 }]
+  };
+  const allObjs = runInContext('NAV_HUD.collectObjectives()', context);
+  assert.ok(allObjs.some(o => o.id === 'narrative_arc_1' && o.entity === 'Mikey'));
+});
+
+test('MD.getMapBlips expone puntos tipo GTA (C, R, CH, M, ?) con progreso, instrucción y enfoque GPS', () => {
+  const navHudSource = readFileSync(new URL('../js/68-nav-hud.js', import.meta.url), 'utf8');
+  const { context, S } = createHarness();
+  runInContext(navHudSource, context);
+  context.NP.push({ n: 'Chino, mecánico', x: 16, z: 6 });
+
+  const initialBlips = runInContext('MD.getMapBlips()', context);
+  assert.ok(initialBlips.length >= 4);
+  const carmen = initialBlips.find(b => b.missionId === 'ch1_llegada');
+  const rosa = initialBlips.find(b => b.missionId === 'ch1_cuenta_luz');
+  const mikey = initialBlips.find(b => b.missionId === 'ch1_precio_barrio');
+  const sideFiado = initialBlips.find(b => b.missionId === 'side_barrio_fiado');
+
+  assert.equal(carmen.letter, 'C');
+  assert.equal(rosa.letter, 'R');
+  assert.equal(mikey.letter, 'M');
+  assert.equal(sideFiado.letter, '?');
+  assert.equal(rosa.status, 'available');
+  assert.match(rosa.instruction, /Doña Rosa/i);
+
+  // Enfocar un punto disponible marca ruta GPS hacia su contacto
+  assert.equal(runInContext("MD.focusMissionBlip('ch1_cuenta_luz')", context), true);
+  assert.ok(S.phone.personalRoute);
+  assert.match(S.phone.personalRoute.label, /\[R\] La cuenta de la luz/);
+
+  // Iniciar misión y obtener 1 de 2 pistas actualiza progreso (50%) e instrucción
+  runInContext("MD.start('ch1_cuenta_luz')", context);
+  runInContext("MD.clue('ch1_cuenta_luz', 'carmen')", context);
+  const midBlips = runInContext('MD.getMapBlips()', context);
+  const rosaActive = midBlips.find(b => b.missionId === 'ch1_cuenta_luz');
+  assert.equal(rosaActive.status, 'active');
+  assert.equal(rosaActive.progress, 1);
+  assert.equal(rosaActive.total, 2);
+  assert.equal(rosaActive.pct, 50);
+  assert.match(rosaActive.instruction, /Consigue 1 pista/i);
+
+  // Obtener 2.ª pista marca estado 'ready' (100%)
+  runInContext("MD.clue('ch1_cuenta_luz', 'ubox')", context);
+  const readyBlips = runInContext('MD.getMapBlips()', context);
+  const rosaReady = readyBlips.find(b => b.missionId === 'ch1_cuenta_luz');
+  assert.equal(rosaReady.status, 'ready');
+  assert.equal(rosaReady.pct, 100);
+  assert.match(rosaReady.instruction, /Listo para resolver/i);
+});
+
+test('Briefings hablados al iniciar misión, toggle de voz opcional y epílogo cinematográfico en Cap. 4', () => {
+  const { context, S } = createHarness();
+
+  // 1. Iniciar misión con escena (startWithScene) dispara briefing hablado de Chino con instrucción
+  runInContext("MD.startWithScene('ch1_favor')", context);
+  assert.ok(S.camp.active.ch1_favor);
+  assert.equal(runInContext('CINEMATICS.isActive()', context), true);
+  assert.equal(runInContext('CINEMATICS.getActive().scene.id', context), 'intro_ch1_favor');
+  const firstBeat = runInContext('CINEMATICS.getActive().beats[0]', context);
+  assert.equal(firstBeat.speaker, 'Chino, mecánico');
+  assert.match(firstBeat.text, /camioneta|taller/i);
+  runInContext('CINEMATICS.reset()', context);
+
+  // 2. Toggle de voz hablada persiste en S.camp.cinematics.voiceEnabled
+  assert.equal(runInContext('CINEMATICS.toggleVoice()', context), true);
+  assert.equal(S.camp.cinematics.voiceEnabled, true);
+  assert.equal(runInContext('CINEMATICS.toggleVoice()', context), false);
+
+  // 3. Resolver Cap. 4 dispara automáticamente la cinemática de epílogo correspondiente
+  S.ch = 4;
+  runInContext("MD.start('ch4_verdad')", context);
+  runInContext("MD.clue('ch4_verdad', 'expediente')", context);
+  runInContext("MD.resolve('ch4_verdad', 'expose')", context);
+  assert.equal(S.camp.epilogue, 'expose');
+  assert.equal(runInContext('CINEMATICS.isActive()', context), true);
+  assert.equal(runInContext('CINEMATICS.getActive().scene.id', context), 'epilogue_expose');
+});

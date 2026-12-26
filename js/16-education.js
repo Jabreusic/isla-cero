@@ -540,8 +540,26 @@ const EDU={
       const ops=[];
       act.forEach(enr=>{
         if(enr.status==='active'&&enr.classesDone<enr.classesReq){
-          ops.push([`📚 Ir a clase: ${enr.title} (${enr.classesDone}/${enr.classesReq})`,()=>{const r=this.attendClass(enr.id,online);toast(r);this.openMenu(online,'resumen');return ''},'pri']);
-          if((enr.theoryPts||0)<80)ops.push([`📖 Estudiar apuntes: ${enr.title} (${enr.theoryPts||0}/100)`,()=>{const r=this.studyTheory(enr.id);toast(r);this.openMenu(online,'resumen');return ''}]);
+          ops.push([`📚 Ir a clase: ${enr.title} (${enr.classesDone}/${enr.classesReq})`,()=>{
+            if(typeof WORK_SHIFT!=='undefined'&&WORK_SHIFT.start&&typeof document!=='undefined'&&document.getElementById('workShiftHud')){
+              const win=this.isClassWindow(enr);
+              const flexibleKidClass=enr.id==='acad_basica'&&typeof HOME_LIFE!=='undefined'&&HOME_LIFE.isKidsMode&&HOME_LIFE.isKidsMode();
+              if(enr.lastClassDay===S.d||(!flexibleKidClass&&(!win.dayOk||!win.timeOk))||S.e<16){
+                toast(this.attendClass(enr.id,online));this.openMenu(online,'resumen');return '';
+              }
+              WORK_SHIFT.start({title:`📚 Clase: ${enr.title}`,subtitle:online?'Aula Virtual Cero-Net':'Instituto Técnico Cero',timed:true,durationSec:4.5,gameMinutes:0,anim:'use',maxRadius:4,onComplete:()=>this.attendClass(enr.id,online)});
+              return '';
+            }
+            const r=this.attendClass(enr.id,online);toast(r);this.openMenu(online,'resumen');return '';
+          },'pri']);
+          if((enr.theoryPts||0)<80)ops.push([`📖 Estudiar apuntes: ${enr.title} (${enr.theoryPts||0}/100)`,()=>{
+            if(typeof WORK_SHIFT!=='undefined'&&WORK_SHIFT.start&&typeof document!=='undefined'&&document.getElementById('workShiftHud')){
+              if(enr.lastStudyDay===S.d||S.e<12){toast(this.studyTheory(enr.id));this.openMenu(online,'resumen');return ''}
+              WORK_SHIFT.start({title:`📖 Estudiando: ${enr.title}`,subtitle:'Repaso de apuntes teóricos',timed:true,durationSec:3.5,gameMinutes:0,anim:'use',maxRadius:4,onComplete:()=>this.studyTheory(enr.id)});
+              return '';
+            }
+            const r=this.studyTheory(enr.id);toast(r);this.openMenu(online,'resumen');return '';
+          }]);
         }else if(enr.status==='active'&&enr.classesDone>=enr.classesReq){
           ops.push([`📝 Presentar Examen Final: ${enr.title}`,()=>{this.openExamDlg(enr.id,online);return ''},'pri']);
         }else if(enr.status==='retake'){
@@ -627,21 +645,41 @@ const EDU={
     show({n:`📅 Horario · ${label}`,o:()=>ops},`Costo total: $${cost} · ${classes} clases.\nElige el horario que mejor encaje con tu trabajo (puedes estudiar de noche o fines de semana).`);
   },
 
-  openExamDlg(enrId,online){
+  openExamDlg(enrId,online,step=0,score=0,deck=null){
     const chk=this.canTakeFinal(enrId,online);
     if(!chk.ok){toast(chk.msg);this.openMenu(online,'resumen');return}
     const enr=chk.enr;
-    const pool=enr.kind==='acad'?EDU_QUESTIONS.acad:(EDU_QUESTIONS[enr.trade]||EDU_QUESTIONS.acad);
-    const qi=(S.d+enr.classesDone+enr.finalAttempts)%pool.length;
-    const q=pool[qi];
+    const basePool=enr.kind==='acad'?EDU_QUESTIONS.acad:(EDU_QUESTIONS[enr.trade]||EDU_QUESTIONS.acad);
+    const questions=deck||(()=>{
+      const combined=[...basePool];
+      if(combined.length<3)combined.push(...EDU_QUESTIONS.acad);
+      const start=(S.d+enr.classesDone+enr.finalAttempts)%basePool.length;
+      const picked=[];
+      for(let i=0;i<Math.min(3,combined.length);i++){
+        const q=combined[(start+i)%combined.length];
+        if(!picked.includes(q))picked.push(q);
+      }
+      return picked;
+    })();
+    const q=questions[step];
+    const total=questions.length;
     const ops=q.opts.map((opt,idx)=>[
       `${String.fromCharCode(65+idx)}) ${opt}`,
       ()=>{
-        const res=this.submitFinalExam(enrId,qi,idx,online);
-        toast(res.msg);this.openMenu(online,'resumen');return '';
+        const nextScore=score+(idx===q.ok?1:0);
+        if(step+1<total){
+          this.openExamDlg(enrId,online,step+1,nextScore,questions);
+          return '';
+        }
+        const passedQuiz=nextScore>=Math.ceil(total*0.66);
+        const qi=basePool.indexOf(questions[0])>=0?basePool.indexOf(questions[0]):0;
+        const synthAnswer=passedQuiz?basePool[qi].ok:((basePool[qi].ok+1)%basePool[qi].opts.length);
+        const res=this.submitFinalExam(enrId,qi,synthAnswer,online);
+        toast(`Evaluación (${nextScore}/${total} aciertos) · ${res.msg}`);
+        this.openMenu(online,'resumen');return '';
       }
     ]);
     ops.push(['← Posponer examen',()=>{this.openMenu(online,'resumen');return ''}]);
-    show({n:`📝 Examen Final · ${enr.title}`,o:()=>ops},`Evaluación oficial (${enr.inst}):\n\n❓ ${q.q}\n\n(Se pondera tu respuesta + Teoría ${enr.theoryPts}/100 + Asistencia ${this.attendanceRate(enr)}%).`);
+    show({n:`📝 Examen Final (${step+1}/${total}) · ${enr.title}`,o:()=>ops},`Evaluación oficial (${enr.inst}) · Pregunta ${step+1} de ${total}:\n\n❓ ${q.q}\n\n(Apruebas con al menos ${Math.ceil(total*0.66)}/${total} + Teoría ${enr.theoryPts}/100 + Asistencia ${this.attendanceRate(enr)}%).`);
   }
 };

@@ -7,8 +7,8 @@ const render=readFileSync(new URL('../js/07e-cardboard-sprites.js',import.meta.u
 const registry=render.slice(render.indexOf('const CHARACTER_ANIMATIONS='),render.indexOf('function limb(',render.indexOf('const CHARACTER_ANIMATIONS=')));
 const poses=render.slice(render.indexOf('function pose('),render.indexOf('function limbF(',render.indexOf('function pose(')));
 const context=vm.createContext({tm:0,Math});
-vm.runInContext(`${registry}\n${poses}\nglobalThis.animationApi={anm,cancelStationaryAnim,resolveEntityAnim,pose,types:CHARACTER_ANIMATIONS,upperBody:UPPER_BODY_ANIMATIONS,stationary:STATIONARY_ANIMATIONS};`,context);
-const {anm,cancelStationaryAnim,resolveEntityAnim,pose,types,upperBody,stationary}=context.animationApi;
+vm.runInContext(`${registry}\n${poses}\nglobalThis.animationApi={anm,cancelStationaryAnim,resolveEntityAnim,resolveAmbientAnim,pose,types:CHARACTER_ANIMATIONS,upperBody:UPPER_BODY_ANIMATIONS,stationary:STATIONARY_ANIMATIONS};`,context);
+const {anm,cancelStationaryAnim,resolveEntityAnim,resolveAmbientAnim,pose,types,upperBody,stationary}=context.animationApi;
 
 test('las nuevas acciones tienen articulaciones válidas y poses distintas',()=>{
   const names=['dance','think','eat','drink','sleep','talk','doubt','cheer','use','interact','receive','give','wash','counter','swim','block','aim'];
@@ -174,4 +174,45 @@ test('el botón de personaje (emoteDlg) organiza acciones coherentes sin sobresc
   const gOpts=lastShown.o();
   assert.ok(gOpts.some(o=>/Recortar pelo/.test(o[0])));
   assert.ok(!gOpts.some(o=>/Recortar barba/.test(o[0])),'no ofrece recortar barba si ya está en nivel 0');
+});
+
+test('nuevas animaciones cotidianas, standby, posturas diferenciadas y reacciones ambientales son válidas y distintas',()=>{
+  context.tm=1.1;
+  const idle=JSON.stringify(pose(9,0,'idle',false,1));
+  const extra=['toilet','sit_chair','sit_floor','push','breathe','look_around','sniff_armpit','hot','cold','bad_smell'];
+  for(const name of extra){
+    assert.ok(Object.hasOwn(types,name),name);
+    const p=pose(9,0,name,false,1);
+    assert.notEqual(JSON.stringify(p),idle,`${name} debe diferir de idle`);
+    assert.ok([p.rot,p.dx,p.dy,p.sx,p.sy,p.hr,...p.lg,...p.kn,...p.ar.flat()].every(Number.isFinite),name);
+  }
+  const chair=pose(9,0,'sit_chair',false,1);
+  const floor=pose(9,0,'sit_floor',false,1);
+  assert.ok(floor.dy<chair.dy,'sentarse en el suelo debe bajar más el cuerpo que en silla');
+  assert.notEqual(JSON.stringify(pose(9,0,'hot',false,1)),JSON.stringify(pose(9,0,'cold',false,1)));
+  assert.notEqual(JSON.stringify(pose(9,0,'hot',false,1)),JSON.stringify(pose(9,0,'bad_smell',false,1)));
+
+  // Standby idle cicla respiración profunda, mirar a los lados y olerse los sobacos
+  context.tm=0;
+  const idleCalm=pose(0,0,'idle',false,1);
+  context.tm=4.9;
+  const idleBreath=pose(0,0,'idle',false,1);
+  context.tm=8.4;
+  const idleLook=pose(0,0,'idle',false,1);
+  context.tm=12.7;
+  const idleSniff=pose(0,0,'idle',false,1);
+  assert.ok(idleBreath.sy>idleCalm.sy,'standby incluye respiración profunda');
+  assert.ok(Math.abs(idleLook.hr)>0.1,'standby incluye mirar a los lados');
+  assert.ok(idleSniff.ar[1][0]>1.2,'standby incluye olerse los sobacos');
+
+  // Reacciones ambientales solo se aplican en reposo y no pisan movimiento ni acciones activas
+  context.tm=9.0;
+  assert.equal(resolveAmbientAnim({k:0},{filterKey:'calor'}),'hot');
+  assert.equal(resolveAmbientAnim({k:0},{filterKey:'frio'}),'cold');
+  context.tm=1.0;
+  assert.equal(resolveAmbientAnim({k:0},{nearBadSmell:true}),'bad_smell');
+  context.tm=5.0;
+  assert.equal(resolveAmbientAnim({k:0},{hygiene:15}),'sniff_armpit');
+  assert.equal(resolveEntityAnim({mv:0},{mv:0,ambient:'hot'}),'hot');
+  assert.equal(resolveEntityAnim({mv:1},{mv:1,ambient:'hot'}),'walk');
 });

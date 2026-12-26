@@ -160,7 +160,7 @@ test('MD.hudObjective includes mission progress and distance in meters', () => {
   assert.ok(/\(\d+\/\d+|✅ Lista/.test(txt), txt);
 });
 
-test('useToilet uses sit animation (not shower) and triggers NPC comments in public restroom', () => {
+test('useToilet uses dedicated toilet animation (not shower) and triggers NPC bad_smell reaction in public restroom', () => {
   const res = vm.runInContext(`(() => {
     const prevInBld = inBld;
     const ducha = B.find(b => b.int && b.int.id === 'ducha');
@@ -168,7 +168,7 @@ test('useToilet uses sit animation (not shower) and triggers NPC comments in pub
     pl.x = ducha.x; pl.z = ducha.z;
     const shouts = [];
     const prevShout = shout;
-    shout = (actor, text) => shouts.push({ n: actor?.n, text });
+    shout = (actor, text) => shouts.push({ n: actor?.n, text, anim: actor?.aa });
     const prevNpcPos = NP[0] ? { x: NP[0].px, z: NP[0].pz, vis: NP[0].vis } : null;
     if (NP[0]) { NP[0].px = ducha.x + 2; NP[0].pz = ducha.z + 1; NP[0].vis = 1; }
     try {
@@ -180,8 +180,9 @@ test('useToilet uses sit animation (not shower) and triggers NPC comments in pub
       if (NP[0] && prevNpcPos) { NP[0].px = prevNpcPos.x; NP[0].pz = prevNpcPos.z; NP[0].vis = prevNpcPos.vis; }
     }
   })()`, ctx);
-  assert.equal(res.anim, 'sit');
+  assert.equal(res.anim, 'toilet');
   assert.ok(res.shouts.length >= 1, 'public restroom should trigger an NPC comment');
+  assert.equal(res.shouts[0].anim, 'bad_smell');
   assert.match(res.shouts[0].text, /bajo el diablo|Coñaso|bomba|Klk/i);
 });
 

@@ -261,6 +261,9 @@ MD.resolve=function(id,resId){
     else if(res.epilogue==='negotiate'){if(typeof URBAN!=='undefined'){URBAN.ensure().distVal.ciudad=1.35;URBAN.ensure().distVal.barrio=1.2;URBAN.publish('EPÍLOGO: Pacto de poder dispara inversiones y alquileres en Isla Cero.')}}
     else if(res.epilogue==='sell'){if(typeof ECO!=='undefined')ECO.addRumor('Todos comentan quién vendió a Barrio Sur para hacerse rico.');if(typeof URBAN!=='undefined')URBAN.publish('EPÍLOGO: El silencio comprado mantiene el control de Costa Dorada.')}
     else if(res.epilogue==='destroy'){if(typeof URBAN!=='undefined')URBAN.publish('EPÍLOGO: Sin pruebas sobre la mesa, la isla sigue su curso caótico y libre.')}
+    if(typeof CINEMATICS!=='undefined'&&typeof CINEMATICS.playEpilogue==='function'){
+      CINEMATICS.playEpilogue(res.epilogue);
+    }
     save();
   }
   return out;
@@ -271,11 +274,11 @@ MD.npcOpts=function(n){
   Object.values(MISSIONS).forEach(m=>{
     if(['ch1_llegada','ch1_favor','ch1_cuenta_luz','ch1_precio_barrio','ch1_confianza','ch1_oportunidades','side_barrio_fiado'].includes(m.id))return;
     if(m.giver!==n.n)return;
-    if(this.canStart(m.id))ops.push([`${m.type==='main'?`📖 [Cap. ${m.chapter}]`:'📌 [Secundaria]'} «${m.title}»`,()=>this.start(m.id)]);
+    if(this.canStart(m.id))ops.push([`${m.type==='main'?`📖 [Cap. ${m.chapter}]`:'📌 [Secundaria]'} «${m.title}»`,()=>typeof this.startWithScene==='function'?this.startWithScene(m.id):this.start(m.id)]);
     else if(c.active[m.id]){
       const st=c.active[m.id],clueKeys=Object.keys(m.clues||{});
       const nextClue=clueKeys.find(k=>!st.clues.includes(k));
-      if(nextClue)ops.push([`🔎 [${m.title}] Investigar pista`,()=>{this.clue(m.id,nextClue);return `🔎 Pista obtenida (${m.title}):\n${m.clues[nextClue]}`}]);
+      if(nextClue)ops.push([`🔎 [${m.title}] Investigar pista`,()=>{this.clue(m.id,nextClue);return `${m.giver} te habla en voz baja:\n«Escucha bien lo que encontré sobre «${m.title}»: ${m.clues[nextClue]}»\n\n(Pista guardada en tu Diario. Ya puedes tomar tu decisión.)`}]);
       if(this.ready(m.id)){
         if(typeof CINEMATICS!=='undefined')ops.push([`🎬 [${m.title}] Tomar decisión (escena)`,()=>{CINEMATICS.playMissionDecision(m.id);return ''}]);
         Object.entries(m.resolutions).forEach(([rk,rv])=>ops.push([`✅ [${m.title}] ${rv.lb}`,()=>this.resolve(m.id,rk)]));

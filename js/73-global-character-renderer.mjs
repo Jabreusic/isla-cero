@@ -5,8 +5,11 @@ const CARD_HEIGHT = 192;
 const MAX_TRACKED_ACTORS = 2000;
 const STALE_FRAMES = 180;
 const ANIMATED_ACTIONS = new Set([
-  'fall', 'sleep', 'walk', 'run', 'swim', 'talk', 'wave', 'argue', 'dance', 'hammer',
-  'sweep', 'carry', 'ride', 'crouch', 'tired', 'cheer', 'handshake'
+  'fall', 'down', 'sleep', 'walk', 'run', 'swim', 'talk', 'wave', 'argue', 'dance', 'hammer',
+  'sweep', 'carry', 'ride', 'crouch', 'tired', 'cheer', 'handshake', 'eat', 'drink', 'toilet',
+  'sit_chair', 'sit_floor', 'push', 'breathe', 'look_around', 'sniff_armpit', 'hot', 'cold',
+  'bad_smell', 'punch', 'hit', 'block', 'dodge', 'dazed', 'panic', 'interact', 'use', 'give',
+  'receive', 'think', 'doubt', 'cook', 'wash', 'shower', 'wrench'
 ]);
 
 function actorDetails(identity) {

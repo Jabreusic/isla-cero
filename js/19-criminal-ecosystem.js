@@ -75,6 +75,42 @@ const CRIM={
     return Math.min(.9,Math.max(.02,(.28-rating.score*.002)*(1+heat/100)*(night?1.25:1)*(powerDown?1.45:1)));
   },
 
+  // Punto de entrada interactivo para robos a comercios (minijuego de ganzúa/sigilo o turno en navegador)
+  attemptBusinessTheft(bizId,part,approach){
+    const biz=typeof BIZ_ECO!=='undefined'?BIZ_ECO.ensure().businesses[bizId]:null;
+    if(!biz||biz.owner==='Jugador')return{ok:false,msg:'No hay un negocio ajeno disponible.'};
+    const mode=approach||'sigilo',area=part||'mostrador';
+    const liveBrowser=typeof document!=='undefined'&&document.body;
+    if(liveBrowser&&mode!=='asalto'&&typeof ACTIVITIES!=='undefined'&&ACTIVITIES.run){
+      if(area==='caja_fuerte'&&!biz.equipment?.caja_fuerte)return{ok:false,msg:'Este local no tiene caja fuerte.'};
+      if(area==='caja_fuerte'&&!S.inv?.some(id=>['ganzua','destornillador'].includes(id)))return{ok:false,msg:'La caja fuerte requiere ganzúa o destornillador.'};
+      if(S.e<10)return{ok:false,msg:'Estás demasiado cansado.'};
+      const key=`business_theft_${biz.id}_${area}`;
+      if(S.st?.[key]===S.d)return{ok:false,msg:'Ya vaciaste este lugar hoy.'};
+      const err=ACTIVITIES.run('lockpick',{
+        title:area==='caja_fuerte'?`🔓 Forzar caja fuerte · ${biz.name}`:`🕶️ Sigilo en ${biz.name}`,
+        energy:0,minutes:0,
+        settle:win=>{
+          if(!win){
+            S.e=Math.max(0,(S.e||0)-5);
+            if(typeof ECO!=='undefined')ECO.addHeat(biz.dist,4);
+            return `Fallaste el intento en ${biz.name}. El ruido atrajo atención en la zona.`;
+          }
+          return this.playerBusinessTheft(bizId,area,mode).msg;
+        }
+      });
+      return{ok:!err,msg:err||''};
+    }
+    if(liveBrowser&&mode==='asalto'&&typeof WORK_SHIFT!=='undefined'&&WORK_SHIFT.start&&document.getElementById('workShiftHud')){
+      const err=WORK_SHIFT.start({
+        title:`⚠️ Asalto en ${biz.name}`,subtitle:'Vaciando el mostrador...',timed:true,durationSec:3.5,gameMinutes:10,anim:'work',maxRadius:4,
+        onComplete:()=>this.playerBusinessTheft(bizId,area,mode).msg
+      });
+      return{ok:!err,msg:err||''};
+    }
+    return this.playerBusinessTheft(bizId,area,mode);
+  },
+
   // La denuncia describe el faltante; la identidad solo procede de observación real.
   playerBusinessTheft(bizId,part,approach){
     const biz=typeof BIZ_ECO!=='undefined'?BIZ_ECO.ensure().businesses[bizId]:null;
@@ -576,26 +612,39 @@ const CRIM={
   reinsertionActivity(kind){
     const c=this.ensure();
     const acts={
-      comunidad:{n:'Servicio comunitario en Barrio Sur',pts:20,rep:8,cost:0},
-      taller:{n:'Taller de reinserción laboral',pts:25,rep:10,cost:15},
-      restitucion:{n:'Restitución económica a comercios afectados',pts:35,rep:14,cost:40}
+      comunidad:{n:'Servicio comunitario en Barrio Sur',pts:20,rep:8,cost:0,energy:14,mins:90,dur:4.5},
+      taller:{n:'Taller de reinserción laboral',pts:25,rep:10,cost:15,energy:12,mins:75,dur:4.5},
+      restitucion:{n:'Restitución económica a comercios afectados',pts:35,rep:14,cost:40,energy:6,mins:45,dur:3.5}
     };
     const act=acts[kind]||acts.comunidad;
+    if(c.playerRecord.lastReinsertionD===S.d)return 'Ya realizaste una actividad de reinserción hoy. Vuelve mañana para continuar.';
     if(S.m<act.cost)return`Necesitas $${act.cost} para ${act.n}.`;
-    S.m-=act.cost;
-    c.playerRecord.reinsertionPts+=act.pts;
-    if(typeof LIFE!=='undefined'){
-      LIFE.addRep('barrio',act.rep);
-      LIFE.addRep('trabajo',Math.round(act.rep*.8));
+    if((S.e||0)<act.energy)return`Necesitas al menos ${act.energy}% de energía para ${act.n}.`;
+    const complete=()=>{
+      if(c.playerRecord.lastReinsertionD===S.d)return 'Ya completaste tu actividad de reinserción de hoy.';
+      if(S.m<act.cost)return`Necesitas $${act.cost} para ${act.n}.`;
+      S.m-=act.cost;
+      S.e=Math.max(0,(S.e||0)-act.energy);
+      c.playerRecord.lastReinsertionD=S.d;
+      c.playerRecord.reinsertionPts+=act.pts;
+      if(typeof LIFE!=='undefined'){
+        LIFE.addRep('barrio',act.rep);
+        LIFE.addRep('trabajo',Math.round(act.rep*.8));
+      }
+      if(typeof EDU!=='undefined')S.edu.laborRep=Math.min(100,(S.edu.laborRep||0)+act.rep);
+      H('g',4);H('m',3);
+      if(c.playerRecord.reinsertionPts>=50){
+        c.playerRecord.status='respetado';
+        news(`${S.playerName||'Alex'} completó su programa de reinserción y recuperó la confianza comunitaria.`);
+      }
+      save();
+      return`🌱 ${act.n} completado (+${act.pts} pts reinserción · estado actual: ${c.playerRecord.status}).`;
+    };
+    if(typeof WORK_SHIFT!=='undefined'&&WORK_SHIFT.start){
+      return WORK_SHIFT.start({title:`🌱 ${act.n}`,subtitle:`Jornada de reinserción · −${act.energy}% energía`,timed:true,durationSec:act.dur,gameMinutes:act.mins,anim:'work',maxRadius:4,onComplete:complete});
     }
-    if(typeof EDU!=='undefined')S.edu.laborRep=Math.min(100,(S.edu.laborRep||0)+act.rep);
-    H('g',4);H('m',3);
-    if(c.playerRecord.reinsertionPts>=50){
-      c.playerRecord.status='respetado';
-      news(`${S.playerName||'Alex'} completó su programa de reinserción y recuperó la confianza comunitaria.`);
-    }
-    save();
-    return`🌱 ${act.n} completado (+${act.pts} pts reinserción · estado actual: ${c.playerRecord.status}).`;
+    if(typeof adv==='function')adv(act.mins,'work');
+    return complete();
   },
 
   // ---------- Ciclo Diario Autónomo de Criminalidad e Investigaciones ----------

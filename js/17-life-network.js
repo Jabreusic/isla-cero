@@ -1219,13 +1219,71 @@ const LIFE={
     if(typeof DIALOGUE_WORLD!=='undefined')DIALOGUE_WORLD.syncNews(this);
   },
 
-  // ---------- Mensajería Privada y Grupos (Cero-Chat) ----------
+  // ---------- Mensajería Privada y Grupos (Cero-Chat estilo WhatsApp) ----------
   ensureThread(id,name,isGroup,members){
     const l=this.ensure();
     if(!l.chats[id]){
-      l.chats[id]={id,name,isGroup:!!isGroup,members:members||[name],blocked:0,unread:0,msgs:[],lastD:S.d};
+      l.chats[id]={id,name,isGroup:!!isGroup,members:members||[name],blocked:0,unread:0,msgs:[],lastD:S.d,lastT:S.t||480};
     }
     return l.chats[id];
+  },
+
+  threadIdFor(name){
+    return `dm_${String(name||'contacto').trim()}`;
+  },
+
+  syncIncomingMsg(from,text){
+    const l=this.ensure();
+    const sender=String(from||'').trim();
+    if(!sender||sender==='Jugador'||l.blocked.includes(sender))return null;
+    const tid=this.threadIdFor(sender);
+    const th=this.ensureThread(tid,sender,false,[sender]);
+    if(th.blocked)return null;
+    const last=th.msgs[th.msgs.length-1];
+    if(last&&last.from===sender&&last.text===text&&last.d===S.d)return th;
+    const hh=Math.floor((S.t||0)/60),mm=Math.floor((S.t||0)%60);
+    th.msgs.push({from:sender,text,d:S.d,h:hh,m:mm});
+    th.msgs=th.msgs.slice(-30);
+    th.unread=(th.unread||0)+1;
+    th.lastD=S.d;
+    th.lastT=S.t||0;
+    return th;
+  },
+
+  unreadTotal(){
+    const l=this.ensure();
+    return Object.values(l.chats||{}).reduce((acc,th)=>acc+(th&&!th.blocked?(Number(th.unread)||0):0),0);
+  },
+
+  startDirectChat(name){
+    const clean=String(name||'').trim();
+    if(!clean)return '';
+    const tid=this.threadIdFor(clean);
+    this.ensureThread(tid,clean,false,[clean]);
+    this.openChatApp(tid);
+    return '';
+  },
+
+  locateContact(name){
+    const clean=String(name||'').trim();
+    if(!clean)return false;
+    let loc=null;
+    if(typeof MD!=='undefined'&&typeof MD.resolveEntityCoords==='function'){
+      loc=MD.resolveEntityCoords(clean,null);
+    }
+    if(!loc&&typeof NP!=='undefined'&&Array.isArray(NP)){
+      const npc=NP.find(n=>n&&n.n===clean);
+      if(npc&&Number.isFinite(npc.x)&&Number.isFinite(npc.z))loc={x:npc.x,z:npc.z,entity:npc.n};
+    }
+    if(loc&&Number.isFinite(loc.x)&&Number.isFinite(loc.z)){
+      if(typeof NAV_HUD!=='undefined'&&typeof NAV_HUD.setPersonalRoute==='function'){
+        NAV_HUD.setPersonalRoute({id:loc.placeId||`npc_${clean}`,placeId:loc.placeId||null,x:loc.x,z:loc.z,label:`💬 ${clean}`,entity:clean,kind:'gps'});
+      }
+      if(typeof toast==='function')toast(`📍 Ubicación de ${clean} marcada en el GPS.`);
+      return true;
+    }
+    if(typeof toast==='function')toast(`No se pudo ubicar a ${clean} ahora mismo.`);
+    return false;
   },
 
   receiveChat(threadId,from,text,isGroup,members){
@@ -1233,60 +1291,117 @@ const LIFE={
     if(l.blocked.includes(from))return null;
     const th=this.ensureThread(threadId,isGroup?threadId:from,isGroup,members||[from]);
     if(th.blocked)return null;
-    th.msgs.push({from,text,d:S.d,h:Math.floor(S.t/60)});
+    const hh=Math.floor((S.t||0)/60),mm=Math.floor((S.t||0)%60);
+    th.msgs.push({from,text,d:S.d,h:hh,m:mm});
     th.msgs=th.msgs.slice(-30);
     th.unread=(th.unread||0)+1;
     th.lastD=S.d;
-    // Sincronizar notificación en bandeja general S.msgs
-    if(!isGroup&&typeof msg==='function')msg(from,text);
+    th.lastT=S.t||0;
+    // Sincronizar notificación en bandeja general S.msgs sin bucle
+    if(!isGroup&&typeof msg==='function')msg(from,text,{_fromChat:1});
     return th;
+  },
+
+  detectChatTopic(text,explicitTopic){
+    if(explicitTopic)return explicitTopic;
+    const s=String(text||'').toLowerCase();
+    if(/misi[oó]n|pista|ayuda|trabajo|encargo|que hago|qué hago/.test(s))return 'mision';
+    if(/salir|juntar|vernos|caf[eé]|birra|reuni|quedar|invit/.test(s))return 'invitar';
+    if(/chisme|rumor|barrio|pasa|novedad|noticia/.test(s))return 'chisme';
+    if(/perd[oó]n|disculp|lo siento|paz/.test(s))return 'disculpa';
+    return 'charla';
   },
 
   sendChat(threadId,text,topic){
     const l=this.ensure(),th=l.chats[threadId];
     if(!th)return 'Conversación no encontrada.';
     if(th.blocked)return 'Tienes bloqueada esta conversación.';
-    th.msgs.push({from:'Jugador',text,d:S.d,h:Math.floor(S.t/60)});
+    const clean=String(text||'').trim().slice(0,180);
+    if(!clean)return 'Escribe un mensaje antes de enviar.';
+    const resolvedTopic=this.detectChatTopic(clean,topic);
+    const hh=Math.floor((S.t||0)/60),mm=Math.floor((S.t||0)%60);
+    th.msgs.push({from:'Jugador',text:clean,d:S.d,h:hh,m:mm,ticks:'✓✓'});
     th.msgs=th.msgs.slice(-30);
     th.lastD=S.d;
-    // Calcular respuesta diferida realista según personalidad/horario/relación
+    th.lastT=S.t||0;
+    // Calcular respuesta realista según personalidad/horario/relación
     const responder=th.isGroup?th.members[Math.floor(Math.random()*th.members.length)]:th.name;
     const pr=this.profile(responder);
     const rel=this.relSide(responder,'Jugador');
-    const delayMins=rel.aff<=-20?240:(pr.traits.extro>60?15:75);
-    th.pendingReply={who:responder,dueMin:(S.d*1440+S.t)+delayMins,topic:topic||'charla'};
+    const quickTopic=resolvedTopic==='mision'||resolvedTopic==='disculpa';
+    const delayMins=quickTopic?0:(rel.aff<=-20?180:(pr.traits.extro>55?10:45));
+    th.pendingReply={who:responder,dueMin:(S.d*1440+(S.t||0))+delayMins,topic:resolvedTopic};
     if(!th.isGroup){
       this.getKnowledge(responder).lastTalkD=S.d;
-      this.adjustRel(responder,'Jugador',{know:3,aff:rel.aff<-20?0:2});
+      const gainAff=resolvedTopic==='disculpa'?5:(rel.aff<-20?0:2);
+      this.adjustRel(responder,'Jugador',{know:3,aff:gainAff,resent:resolvedTopic==='disculpa'?-8:0});
+      if(typeof addR==='function'&&(rel.aff>-20||resolvedTopic==='disculpa'))addR(responder,resolvedTopic==='disculpa'?3:1);
       this.revealClue(responder,4,'chat');
     }
+    if(delayMins===0)this.processPendingReplies();
     save();
-    return delayMins<=20?`Mensaje enviado a ${th.name} (en línea, responderá pronto).`:`Mensaje enviado a ${th.name} (visto · puede tardar según su horario).`;
+    return delayMins===0?`${th.name} respondió al instante.`:delayMins<=15?`✓✓ Enviado a ${th.name} (en línea, responderá pronto).`:`✓✓ Enviado a ${th.name} (visto · responderá según su horario).`;
+  },
+
+  sendChatMoney(threadId,amount=15){
+    const l=this.ensure(),th=l.chats[threadId];
+    if(!th||th.isGroup)return 'Solo puedes transferir en chats privados.';
+    if(th.blocked)return 'Desbloquea este contacto primero.';
+    const amt=Math.max(5,Math.round(Number(amount)||15));
+    if((S.m||0)<amt)return `Necesitas $${amt} en efectivo para transferir.`;
+    S.m-=amt;
+    const hh=Math.floor((S.t||0)/60),mm=Math.floor((S.t||0)%60);
+    th.msgs.push({from:'Jugador',text:`💸 Transferencia enviada: $${amt} («Para que te ayudes por ahí.»)`,d:S.d,h:hh,m:mm,ticks:'✓✓'});
+    th.msgs=th.msgs.slice(-30);
+    th.lastD=S.d;th.lastT=S.t||0;
+    this.adjustRel(th.name,'Jugador',{aff:8,trust:5,resent:-10});
+    if(typeof addR==='function')addR(th.name,5);
+    th.msgs.push({from:th.name,text:`«¡Wao, gracias por esos $${amt}! De verdad se agradece el detalle, cuenta conmigo.»`,d:S.d,h:hh,m:mm});
+    if(typeof PLAYER_LIFE!=='undefined')PLAYER_LIFE.gain(6,2);
+    save();
+    return `💸 Enviaste $${amt} a ${th.name} (+5 confianza).`;
   },
 
   processPendingReplies(){
-    const l=this.ensure(),nowAbs=S.d*1440+S.t;
+    const l=this.ensure(),nowAbs=S.d*1440+(S.t||0);
     Object.values(l.chats).forEach(th=>{
       if(!th.pendingReply||nowAbs<th.pendingReply.dueMin)return;
       const {who,topic}=th.pendingReply;
       th.pendingReply=null;
       const pr=this.profile(who),rel=this.relSide(who,'Jugador');
       let reply='';
-      if(rel.aff<=-20||rel.resent>=35)reply=`Mira, ahora mismo no tengo ganas de hablar contigo.`;
-      else if(topic==='invitar')reply=rel.aff>=20&&rel.trust>=15
+      if(topic==='mision'&&typeof MD!=='undefined'&&typeof MISSIONS!=='undefined'){
+        const camp=MD.ensure();
+        const actM=Object.keys(camp.active||{}).map(id=>MISSIONS[id]).find(m=>m&&m.giver===who);
+        const availM=Object.values(MISSIONS).find(m=>m&&m.giver===who&&MD.canStart(m.id));
+        if(actM){
+          reply=MD.ready(actM.id)
+            ?`«Ya tienes todo listo para «${actM.title}». Pásate a verme en persona para tomar la decisión.»`
+            :`«Sobre «${actM.title}»: ${MD.objective(actM.id)}»`;
+        }else if(availM){
+          reply=`«Justo te iba a escribir por «${availM.title}». Pásate por ${MD.districtLabel(availM.district)} y hablamos cara a cara.»`;
+        }else{
+          reply=`«Por ahora no tengo encargos urgentes para ti, pero mantente atento al Diario y al Mapa.»`;
+        }
+      }else if(topic==='disculpa'){
+        reply=rel.aff<=-15?`«Está bien, agradezco que escribas. Vamos despacio y a ver si arreglamos las cosas.»`:`«Tranquilo, aquí no pasa nada. Seguimos bien.»`;
+      }else if(rel.aff<=-20||rel.resent>=35)reply=`Mira, ahora mismo no tengo ganas de hablar contigo.`;
+      else if(topic==='invitar')reply=rel.aff>=15&&rel.trust>=10
         ?(pr.traits.extro>45?`¡Claro que sí! Me apunto. Nos vemos por ${pr.tastes.place} cuando puedas.`:`Déjame cuadrar mi horario y te confirmo, gracias por pensar en mí.`)
         :`Gracias por invitarme, pero prefiero que nos conozcamos mejor antes de quedar.`;
       else if(topic==='chisme'){
         const rum=l.rumors.find(r=>Array.isArray(r.knownBy)&&r.knownBy.includes(who));
-        reply=rum&&pr.traits.gossip>=45&&rel.trust>=10?`Oye, no digas que fui yo, pero no sé si es cierto: ${rum.currentText}`:`No he oído nada que pueda confirmarte por ahora.`;
+        reply=rum&&pr.traits.gossip>=40&&rel.trust>=8?`Oye, no digas que fui yo, pero se comenta esto: ${rum.currentText}`:`Por ahora está tranquila la esquina, si escucho algo te escribo de una vez.`;
       }else{
         reply=`Todo bien por aquí, escuchando un poco de ${pr.tastes.music}. ¿Cómo te va con tus planes en la isla?`;
       }
       if(typeof PLAYER_LIFE!=='undefined'&&rel.aff>-20&&rel.resent<35)PLAYER_LIFE.gain(7,2);
-      th.msgs.push({from:who,text:reply,d:S.d,h:Math.floor(S.t/60)});
+      const hh=Math.floor((S.t||0)/60),mm=Math.floor((S.t||0)%60);
+      th.msgs.push({from:who,text:reply,d:S.d,h:hh,m:mm});
       th.msgs=th.msgs.slice(-30);
       th.unread=(th.unread||0)+1;
       th.lastD=S.d;
+      th.lastT=S.t||0;
     });
   },
 
@@ -2325,35 +2440,145 @@ const LIFE={
     show({n:'📰 Portal Diario Cero · Noticias Reales',phone:1,o:()=>ops},'Noticias generadas a partir de acontecimientos reales de Isla Cero.',html);
   },
 
-  openChatApp(threadId){
+  submitChatInput(threadId){
+    if(typeof document==='undefined')return;
+    const inp=document.getElementById('waInput');
+    if(!inp)return;
+    const txt=inp.value.trim();
+    if(!txt)return;
+    if(cur&&cur.phone&&typeof useData==='function'&&!useData(2)){
+      if(typeof toast==='function')toast('📵 Sin datos móviles (se requieren 2 MB).');
+      return;
+    }
+    const res=this.sendChat(threadId,txt);
+    if(typeof toast==='function'&&res)toast(res);
+    this.openChatApp(threadId);
+  },
+
+  openChatApp(threadId,tab='chats'){
     const l=this.ensure();
     this.processPendingReplies();
+    // Importar mensajes pendientes de S.msgs hacia hilos de Cero-Chat si aún no existen
+    if(Array.isArray(S.msgs)){
+      S.msgs.slice().reverse().forEach(m=>{
+        if(m&&m.from&&m.text){
+          const tid=this.threadIdFor(m.from);
+          const th=this.ensureThread(tid,m.from,false,[m.from]);
+          if(!th.msgs.some(x=>x.from===m.from&&x.text===m.text&&x.d===m.d)){
+            th.msgs.push({from:m.from,text:m.text,d:m.d||S.d,h:12,m:0});
+            th.msgs=th.msgs.slice(-30);
+            if(m.u)th.unread=(th.unread||0)+1;
+          }
+        }
+      });
+    }
+
+    const avatarFor=name=>{
+      const str=String(name||'?').trim();
+      const parts=str.split(/\s+/);
+      const init=(parts[0]?.[0]||'')+(parts[1]?.[0]||'');
+      let h=0;for(let i=0;i<str.length;i++)h=(h*31+str.charCodeAt(i))>>>0;
+      const cols=['#059669','#0284c7','#7c3aed','#d97706','#db2777','#0891b2','#dc2626'];
+      return {init:(init||str.slice(0,2)).toUpperCase(),col:cols[h%cols.length]};
+    };
+    const relBadge=name=>{
+      if(typeof isEnemy==='function'&&isEnemy(name))return '💀 Enemigo';
+      if(S.social&&S.social.partner===name)return '❤️ Pareja';
+      if(typeof isAlly==='function'&&isAlly(name))return '🤝 Pana';
+      const r=typeof R==='function'?R(name):0;
+      return r>=20?`⭐ Confianza (${r})`:r>=5?`🙂 Conocido (${r})`:'👤 Contacto';
+    };
+
     if(threadId&&l.chats[threadId]){
       const th=l.chats[threadId];
       th.unread=0;
-      const html=`<div class="card"><h4><span>${th.isGroup?'👥':'💬'} ${esc(th.name)}</span><span>${th.blocked?'🚫 Bloqueado':'Activo'}</span></h4>`
-        +(th.msgs.length?th.msgs.slice(-8).map(m=>`<div class="chat" style="${m.from==='Jugador'?'border-left:3px solid #2563eb':''}"><b><span>${esc(m.from)}</span><small>Día ${m.d} · ${String(m.h||0).padStart(2,'0')}:00</small></b><p>${esc(m.text)}</p></div>`).join(''):'<span style="color:var(--mut)">Inicia la conversación.</span>')+`</div>`;
+      if(Array.isArray(S.msgs))S.msgs.forEach(m=>{if(m&&m.from===th.name)m.u=0});
+      const av=avatarFor(th.name);
+      const statusTxt=th.blocked?'🚫 Bloqueado':th.pendingReply?'escribiendo…':(th.isGroup?`${th.members.length} participantes`:`${relBadge(th.name)} · en línea`);
+      const bubbles=th.msgs.length
+        ?th.msgs.slice(-14).map(m=>{
+          const mine=m.from==='Jugador';
+          const hh=String(m.h!=null?m.h:12).padStart(2,'0');
+          const mm=String(m.m!=null?m.m:0).padStart(2,'0');
+          return `<div class="wa-row-msg ${mine?'mine':'theirs'}"><div class="wa-bubble ${mine?'mine':'theirs'}">${(!mine&&th.isGroup)?`<div class="wa-sender">${esc(m.from)}</div>`:''}<div class="wa-msg-txt">${esc(m.text)}</div><div class="wa-msg-meta">${hh}:${mm}${mine?` <span class="wa-ticks">${esc(m.ticks||'✓✓')}</span>`:''}</div></div></div>`;
+        }).join('')
+        :'<div class="wa-empty">Envía un mensaje para iniciar la conversación en Cero-Chat.</div>';
+      const quickBar=`<div class="wa-quick-chips">
+        <button type="button" onclick="if(typeof useData==='function'&&!useData(2))return toast('📵 Sin datos (2 MB)');toast(LIFE.sendChat('${esc(threadId)}','¡Hola! ¿Cómo va todo por ahí?','charla'));LIFE.openChatApp('${esc(threadId)}')">👋 Saludar</button>
+        <button type="button" onclick="if(typeof useData==='function'&&!useData(2))return toast('📵 Sin datos (2 MB)');toast(LIFE.sendChat('${esc(threadId)}','¿Tienes alguna misión o pista para mí?','mision'));LIFE.openChatApp('${esc(threadId)}')">📖 Misión</button>
+        <button type="button" onclick="if(typeof useData==='function'&&!useData(2))return toast('📵 Sin datos (2 MB)');toast(LIFE.sendChat('${esc(threadId)}','¿Nos juntamos más tarde a compartir?','invitar'));LIFE.openChatApp('${esc(threadId)}')">🍻 Quedar</button>
+        <button type="button" onclick="if(typeof useData==='function'&&!useData(2))return toast('📵 Sin datos (2 MB)');toast(LIFE.sendChat('${esc(threadId)}','¿Qué se anda comentando por el barrio?','chisme'));LIFE.openChatApp('${esc(threadId)}')">🗣️ Barrio</button>
+        ${!th.isGroup?`<button type="button" onclick="toast(LIFE.sendChatMoney('${esc(threadId)}',15));LIFE.openChatApp('${esc(threadId)}')">💸 $15</button>`:''}
+      </div>`;
+      const html=`<div class="wa-shell">
+        <div class="wa-top">
+          <div class="wa-av" style="background:${av.col}">${th.isGroup?'👥':esc(av.init)}</div>
+          <div class="wa-top-info"><strong>${esc(th.name)}</strong><small>${esc(statusTxt)}</small></div>
+          ${!th.isGroup?`<button type="button" class="wa-gps-btn" onclick="LIFE.locateContact('${esc(th.name)}')" title="Marcar ubicación en GPS">📍 GPS</button>`:''}
+        </div>
+        <div class="wa-bubbles" id="waBubbles">${bubbles}</div>
+        ${th.blocked?'<div class="wa-blocked-note">🚫 Conversación bloqueada. Desbloquéala abajo para escribir.</div>':quickBar+`<div class="wa-composer"><input id="waInput" type="text" maxlength="180" placeholder="Escribe un mensaje..." onkeydown="if(event.key==='Enter'){event.preventDefault();LIFE.submitChatInput('${esc(threadId)}')}"/><button type="button" onclick="LIFE.submitChatInput('${esc(threadId)}')" aria-label="Enviar">➤</button></div>`}
+      </div>`;
       const ops=[
-        ['👋 Saludar y preguntar cómo va todo',()=>{if(cur&&cur.phone&&!useData(3))return '📵 Sin datos o conexión (se requieren 3 MB): no se envió el mensaje.';toast(this.sendChat(threadId,'¡Hola! ¿Cómo va todo por ahí?','charla'));this.openChatApp(threadId);return ''}],
-        ['🍻 Invitar a salir / organizar reunión',()=>{if(cur&&cur.phone&&!useData(3))return '📵 Sin datos o conexión (se requieren 3 MB): no se envió el mensaje.';toast(this.sendChat(threadId,'¿Qué tal si nos juntamos más tarde a compartir?','invitar'));this.openChatApp(threadId);return ''}],
-        ['🗣️ Preguntar qué se comenta en el barrio',()=>{if(cur&&cur.phone&&!useData(3))return '📵 Sin datos o conexión (se requieren 3 MB): no se envió el mensaje.';toast(this.sendChat(threadId,'Oye, ¿qué se anda comentando hoy por la isla?','chisme'));this.openChatApp(threadId);return ''}],
+        ...(!th.isGroup?[['📍 Ubicar a '+th.name+' en el GPS',()=>{this.locateContact(th.name);return ''}]]:[]),
         [th.blocked?'🔓 Desbloquear contacto':'🚫 Bloquear conversación',()=>{th.blocked=th.blocked?0:1;if(!th.isGroup){if(th.blocked&&!l.blocked.includes(th.name))l.blocked.push(th.name);else l.blocked=l.blocked.filter(x=>x!==th.name)}this.openChatApp(threadId);return ''}],
         ['← Volver a Cero-Chat',()=>{this.openChatApp();return ''}]
       ];
-      show({n:`💬 ${th.name}`,phone:1,o:()=>ops},'Mensajería privada y grupal Cero-Chat.',html);
+      show({n:`💬 ${th.name} · Cero-Chat`,phone:1,o:()=>ops},`Chat con ${th.name} (${statusTxt}).`,html);
+      setTimeout(()=>{const b=typeof document!=='undefined'&&document.getElementById('waBubbles');if(b)b.scrollTop=b.scrollHeight},15);
       return;
     }
 
-    const threads=Object.values(l.chats).sort((a,b)=>(b.lastD||0)-(a.lastD||0));
-    const html=`<div class="card"><h4>💬 Conversaciones y Grupos (${threads.length})</h4>`
-      +threads.slice(0,8).map(th=>{
-        const last=th.msgs[th.msgs.length-1];
-        return `<div style="padding:4px 0;border-bottom:1px solid var(--bd);font-size:11.5px"><b>${th.isGroup?'👥':'👤'} ${esc(th.name)}</b> ${th.unread?`<span class="pill" style="background:#7c3aed;color:#fff">${th.unread}</span>`:''}<div style="color:var(--mut)">${last?esc(`${last.from}: ${last.text.slice(0,55)}`):'Sin mensajes aún'}</div></div>`;
-      }).join('')+`</div>`;
-    const ops=threads.slice(0,7).map(th=>[`${th.isGroup?'👥':'💬'} ${th.name}${th.unread?` (${th.unread})`:''}`,()=>{this.openChatApp(th.id);return ''}]);
-    ops.push(['📨 Ver bandeja clásica de notificaciones',()=>{menu('msg_legacy');return ''}]);
-    ops.push(['← Pantalla de Inicio',()=>{menu('home');return ''}]);
-    show({n:'💬 Cero-Chat · Mensajería y Grupos',phone:1,o:()=>ops},'Mensajes privados, grupos vecinales y contactos.',html);
+    const allThreads=Object.values(l.chats).sort((a,b)=>((b.lastD||0)*1440+(b.lastT||0))-((a.lastD||0)*1440+(a.lastT||0)));
+    const dmThreads=allThreads.filter(t=>!t.isGroup);
+    const groupThreads=allThreads.filter(t=>t.isGroup);
+    const unreadSum=this.unreadTotal();
+    const tabsHtml=`<div class="wa-tabs">${[
+      ['chats',`💬 Chats${unreadSum?` (${unreadSum})`:''}`],
+      ['grupos',`👥 Grupos (${groupThreads.length})`],
+      ['contactos','📒 Contactos']
+    ].map(([k,lb])=>`<button type="button" class="wa-tab${tab===k?' on':''}" onclick="LIFE.openChatApp(null,'${k}')">${lb}</button>`).join('')}
+    <button type="button" class="wa-tab" onclick="LIFE.openSocialApp('feed')">🌐 Estados</button></div>`;
+
+    let listHtml='';
+    if(tab==='contactos'){
+      const roster=Array.from(new Set([
+        ...(typeof CAST!=='undefined'?Object.keys(CAST):[]),
+        'Doña Rosa','Chino, mecánico','Vecina Carmen','Mikey','Sofía, periodista','Lic. Vargas','Mateo, sindicalista','Camila, hotel','Doña Milagros','Doña Lourdes, casera'
+      ]));
+      listHtml=roster.map(name=>{
+        const av=avatarFor(name);
+        const role=(typeof CAST!=='undefined'&&CAST[name]&&CAST[name].role)?CAST[name].role:'Habitante de Isla Cero';
+        return `<button type="button" class="wa-row" onclick="LIFE.startDirectChat('${esc(name)}')">
+          <span class="wa-av" style="background:${av.col}">${esc(av.init)}</span>
+          <span class="wa-row-body"><strong>${esc(name)}</strong><small>${esc(role)} · ${esc(relBadge(name))}</small></span>
+          <span class="wa-row-right"><small style="color:#25d366">💬</small></span>
+        </button>`;
+      }).join('');
+    }else{
+      const shown=tab==='grupos'?groupThreads:dmThreads;
+      listHtml=shown.length
+        ?shown.map(th=>{
+          const av=avatarFor(th.name);
+          const last=th.msgs[th.msgs.length-1];
+          const timeStr=last?`${String(last.h!=null?last.h:12).padStart(2,'0')}:${String(last.m!=null?last.m:0).padStart(2,'0')}`:'';
+          return `<button type="button" class="wa-row" onclick="LIFE.openChatApp('${esc(th.id)}')">
+            <span class="wa-av" style="background:${av.col}">${th.isGroup?'👥':esc(av.init)}</span>
+            <span class="wa-row-body"><strong>${esc(th.name)}</strong><small>${last?esc(`${last.from==='Jugador'?'Tú: ':''}${last.text.slice(0,48)}${last.text.length>48?'…':''}`):'Toca para escribir…'}</small></span>
+            <span class="wa-row-right"><small>${timeStr}</small>${th.unread?`<span class="wa-unread">${th.unread}</span>`:''}</span>
+          </button>`;
+        }).join('')
+        :'<div class="wa-empty">Sin conversaciones aquí. Abre «📒 Contactos» para iniciar un chat.</div>';
+    }
+
+    const html=`<div class="wa-shell"><div class="wa-top wa-brand"><div class="wa-top-info"><strong>Cero-Chat</strong><small>Mensajería instantánea · República de Cero</small></div><span class="wa-online-dot">● 4G</span></div>${tabsHtml}<div class="wa-list">${listHtml}</div></div>`;
+    const ops=[
+      ['📒 Nuevo chat con un contacto',()=>{this.openChatApp(null,'contactos');return ''}],
+      ['🌐 Abrir CeroRed (Red Social y Estados)',()=>{this.openSocialApp('feed');return ''}],
+      ['👥 Ver Círculo Social y Facciones',()=>{menu('gente');return ''}],
+      ['← Pantalla de Inicio',()=>{menu('home');return ''}]
+    ];
+    show({n:'💬 Cero-Chat · Mensajería',phone:1,o:()=>ops},'Mensajería privada, grupos vecinales y contactos de Isla Cero.',html);
   }
 };
 if(typeof window!=='undefined')window.LIFE=LIFE;

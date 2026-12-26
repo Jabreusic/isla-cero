@@ -659,7 +659,12 @@ var FAMILY_WORLD = (() => {
           ['🏫 Abrir Panel de Escuelita y Escuela Normal', () => { openHub('escuela'); return ''; }, 'pri'],
           ['🚌 Ir en Bus Escolar a la Escuela Normal (Instituto Técnico Cero)', () => goToNormalSchool('travel').msg, 'pri'],
           ['🎓 Ver Cursos de la Escuela Normal (Instituto Técnico Cero)', () => goToNormalSchool('open_menu').msg],
-          ...SCHOOL.activities.slice(0, 4).map(a => [`${a.ic} ${a.n}`, () => attendSchoolActivity(a.id).msg])
+          ...SCHOOL.activities.slice(0, 4).map(a => [`${a.ic} ${a.n}`, () => {
+            if (typeof WORK_SHIFT !== 'undefined' && WORK_SHIFT.start && typeof document !== 'undefined' && document.getElementById('workShiftHud')) {
+              return WORK_SHIFT.start({ title: `${a.ic} ${a.n}`, subtitle: 'Actividad en la Escuelita', timed: true, durationSec: 3.5, gameMinutes: 20, anim: 'use', maxRadius: 5, onComplete: () => attendSchoolActivity(a.id).msg });
+            }
+            return attendSchoolActivity(a.id).msg;
+          }])
         ]
       };
     }
@@ -671,7 +676,12 @@ var FAMILY_WORLD = (() => {
           n: `${sp.ic} ${sp.n}`,
           pieChip: '🏖️ Baño y Juegos en la Playa',
           d: 'Mete los pies al mar, chapotea con burbujas o haz un castillo de arena.',
-          o: () => Object.values(BEACH_ACTIVITIES).map(a => [`${a.ic} ${a.n}`, () => beachActivity(a.id).msg, 'pri'])
+          o: () => Object.values(BEACH_ACTIVITIES).map(a => [`${a.ic} ${a.n}`, () => {
+            if (typeof WORK_SHIFT !== 'undefined' && WORK_SHIFT.start && typeof document !== 'undefined' && document.getElementById('workShiftHud')) {
+              return WORK_SHIFT.start({ title: `${a.ic} ${a.n}`, subtitle: 'Disfrutando en la playa', timed: true, durationSec: 3.5, gameMinutes: 20, anim: 'wave', maxRadius: 6, onComplete: () => beachActivity(a.id).msg });
+            }
+            return beachActivity(a.id).msg;
+          }, 'pri'])
         };
       }
     }
@@ -1169,12 +1179,20 @@ var FAMILY_WORLD = (() => {
         actions.push({ ic: '📝', lb: remoteTargetId ? 'Apuntar a mi hija en la Escuelita' : 'Inscribirse en la Escuelita Infantil', sub: 'Matrícula única para clases de pintura, letras, música y ciencias', price: fmt(SCHOOL.enrollFee), stay: 1, fn: () => enrollInSchool(remoteTargetId).msg });
       }
       SCHOOL.activities.forEach(a => {
-        actions.push({ ic: a.ic, lb: a.n, sub: a.desc, price: `+${a.stars} ⭐`, stay: 1, fn: () => attendSchoolActivity(a.id).msg });
+        const timed = typeof WORK_SHIFT !== 'undefined' && WORK_SHIFT.start && typeof document !== 'undefined' && document.getElementById('workShiftHud');
+        actions.push({ ic: a.ic, lb: a.n, sub: a.desc, price: `+${a.stars} ⭐`, stay: timed ? 0 : 1, fn: () => {
+          if (timed) return WORK_SHIFT.start({ title: `${a.ic} ${a.n}`, subtitle: 'Actividad en la Escuelita', timed: true, durationSec: 3.5, gameMinutes: 20, anim: 'use', maxRadius: 5, onComplete: () => attendSchoolActivity(a.id).msg });
+          return attendSchoolActivity(a.id).msg;
+        } });
       });
     } else if (tab === 'playa') {
       bodyHtml = `<div class="card"><h4><span>🏖️ Baño y Juegos en la Playa</span><span>🏊 ${fw.beachSwimsTotal} baños · 🏰 ${fw.sandCastles} castillos</span></h4><div style="font-size:11px;color:var(--mut)">Disponible en Costa Dorada y Bahía Esmeralda.</div></div>`;
       Object.values(BEACH_ACTIVITIES).forEach(a => {
-        actions.push({ ic: a.ic, lb: a.n, sub: a.desc, price: `+${a.stars} ⭐`, stay: 1, fn: () => beachActivity(a.id, remoteTargetId).msg });
+        const timed = !remoteTargetId && typeof WORK_SHIFT !== 'undefined' && WORK_SHIFT.start && typeof document !== 'undefined' && document.getElementById('workShiftHud');
+        actions.push({ ic: a.ic, lb: a.n, sub: a.desc, price: `+${a.stars} ⭐`, stay: timed ? 0 : 1, fn: () => {
+          if (timed) return WORK_SHIFT.start({ title: `${a.ic} ${a.n}`, subtitle: 'Disfrutando en la playa', timed: true, durationSec: 3.5, gameMinutes: 20, anim: 'wave', maxRadius: 6, onComplete: () => beachActivity(a.id, remoteTargetId).msg });
+          return beachActivity(a.id, remoteTargetId).msg;
+        } });
       });
     } else if (tab === 'ropa') {
       bodyHtml = `<div class="card"><h4><span>👗 Boutique Infantil</span><span>${fw.ownedKidOutfits.length}/${KID_OUTFITS.length} conjuntos</span></h4><div style="font-size:11px;color:var(--mut)">${remoteTargetId ? 'Compra ropa y se le pondrá automáticamente a tu hija en multijugador.' : 'Compra o ponte tus vestidos y trajes favoritos.'}</div></div>`;

@@ -111,21 +111,48 @@ test('P6: player can borrow money from trusted neighbor, repay, and suffer overd
   assert.equal(ctx.NPC_SOCIAL.activeLoanWith('Carmen'),null);
 });
 
-test('P8: courierVehicleProfile ignores broken or empty vehicle and consumes fuel on work',()=>{
+test('P8: workAsCourier requires physical pickup at store and delivery to real NPC client',()=>{
   const courierSrc=physSrc.slice(
-    physSrc.indexOf('  courierVehicleProfile(){'),
-    physSrc.indexOf('  // =========================================================================\n  // FASE 4:')
-  );
-  const S={m:0,e:80,car:1,fuel2:0,moto:1,fuel:40,vs:{car:{eng:100,tir:100,oil:100},moto:{eng:80,tir:80,oil:80}},banks:{cero:0,coop:0}};
+    physSrc.indexOf('  workAsCourier(role){'),
+    physSrc.indexOf('  placeOnlineOrder(')
+  ).replace(/\/\/ =+[\s\S]*$/,'');
+  const S={m:0,e:80,phone:{bat:80,data:5},banks:{cero:0,coop:0}};
+  const pl={x:0,z:0};
+  const client={n:'Ana',vis:1,gone:0,x:20,z:0,L:{m:100}};
+  const store={n:'Colmado Rosa',x:2,z:0,int:{id:'rosa'}};
+  const deliveryJob={role:'',completed:0,earnings:0,rep:10};
   const ctx=vm.createContext({
-    S,Math:{round:Math.round,max:Math.max,min:Math.min,random:()=>0.5},
+    S,pl,upFloor:null,B:[store],deliveryJob,client,
+    BIZ_ECO:{allRealNpcs:()=>[client]},
+    pp:n=>[n.x,n.z],
+    navPoints:b=>({entry:[b.x,b.z]}),
+    bldClosed:()=>false,
+    phoneOnWifi:()=>true,
+    useData:()=>{},
+    Math:{round:Math.round,max:Math.max,min:Math.min,floor:Math.floor,hypot:Math.hypot,random:()=>0.5},
     clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),
-    bankAccounts:()=>({cero:false,coop:false}),adv:()=>{}
+    bankAccounts:()=>({cero:false,coop:false}),
+    Set
   });
-  vm.runInContext(`const PHYS={ensure:()=>({deliveryJob:{role:'',completed:0,earnings:0,rep:10}}),payToBank(){},${courierSrc}\n};globalThis.res=PHYS.workAsCourier('independiente');`,ctx);
-  assert.equal(ctx.res.vehicle,'moto','empty car should fall back to operational moto');
-  assert.equal(S.fuel,34);
-  assert.equal(S.vs.moto.eng,79);
+  vm.runInContext(`const PHYS={
+    ensure:()=>({deliveryJob}),
+    getDeliveryBusinesses:()=>[{id:'rosa',open:true}],
+    courierGps:o=>o.picked?{x:client.x,z:client.z,label:o.client,npc:client}:{x:o.entry[0],z:o.entry[1],label:o.store},
+    clearCourier:j=>{delete j.order;delete j.activeOrderId;},
+    payToBank(){},
+    ${courierSrc}
+  };
+  globalThis.step1=PHYS.workAsCourier('independiente');
+  pl.x=2;pl.z=0;
+  globalThis.step2=PHYS.workAsCourier('independiente');
+  pl.x=20;pl.z=0;
+  globalThis.step3=PHYS.workAsCourier('independiente');`,ctx);
+  assert.equal(ctx.step1.ok,true);
+  assert.equal(ctx.step2.ok,true);
+  assert.equal(S.e,75);
+  assert.equal(ctx.step3.ok,true);
+  assert.ok(S.m>0,'player gets paid after physical delivery');
+  assert.ok(client.L.m<100,'client NPC pays from real pocket money');
 });
 
 test('P11: CRIM.playerBusinessTheft notifies ECO.onShopCrime and storefront blocks recognized thief',()=>{
@@ -168,7 +195,7 @@ test('P2: player can ask any open business owner for work and get paid from busi
   });
   vm.runInContext(`${bizSrc}\nglobalThis.BIZ_ECO=BIZ_ECO;`,ctx);
   const res=ctx.BIZ_ECO.askForJobAt({n:'Doña Rosa',clerk:1});
-  assert.match(res,/contrata para cubrir un turno/);
+  assert.match(res,/Terminaste tu turno de 3h cubriendo Colmado Sol|contrata para cubrir un turno/);
   assert.ok(S.m>10);
   assert.equal(S.shifts,1);
   assert.ok(S.bizEco.businesses.b1.cash<100);
@@ -184,7 +211,7 @@ test('P7: closed business exposes owner contact and persists forced/courtesy doo
 });
 
 test('P13: buyItem consumes BIZ_ECO displayed stock, blocks when empty, and storefront shows stock',()=>{
-  const helperStart=worldSrc.indexOf('function consumeActiveStoreStock(');
+  const helperStart=worldSrc.indexOf('function activeOpenStoreBiz(');
   const helperEnd=worldSrc.indexOf('\nfunction buyDrinkHere(');
   const snippet=worldSrc.slice(helperStart,helperEnd);
   const biz={id:'b1',bId:'rosa',name:'Colmado de Doña Rosa',status:'open',invDisplayed:1,invStored:0,cash:20,stats:{totalSales:0,customersServed:0}};

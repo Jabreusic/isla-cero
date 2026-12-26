@@ -361,3 +361,16 @@ test('version-one art data without modular styles remains importable',()=>{
   });
   actor.dispose();
 });
+
+test('3D protagonist supports all new everyday, standby, and ambient actions cleanly',()=>{
+  const actor=createCartoonProtagonist(THREE);
+  const actions=['toilet','sit_chair','sit_floor','push','breathe','look_around','sniff_armpit','hot','cold','bad_smell','eat','sleep','dance','fall','wave','talk','interact'];
+  for(const act of actions){
+    actor.setAction(act);
+    assert.equal(actor.action,act);
+    actor.update({x:0,z:0,heading:0,cameraYaw:0},1/30,1.2);
+    assert.ok(Number.isFinite(actor.anchors.body.position.y),act);
+    assert.ok(Number.isFinite(actor.anchors.body.rotation.x),act);
+  }
+  actor.dispose();
+});

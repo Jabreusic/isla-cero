@@ -519,7 +519,7 @@ var PATRIMONIO = (() => {
   // =========================================================================
   // PILAR 1B: PATROCINIO DE TORNEOS DE DOMINÓ Y BETAS
   // =========================================================================
-  function sponsorTournament(tierId, playerJoins = true, rng = Math.random) {
+  function sponsorTournament(tierId, playerJoins = true, rng = Math.random, matchBonus = 0) {
     const p = ensure();
     const tier = TOURNAMENT_TIERS[tierId];
     if (!tier) return { ok: false, msg: 'Torneo no válido.' };
@@ -548,7 +548,7 @@ var PATRIMONIO = (() => {
         const bestStr = fish.reduce((mx, f) => Math.max(mx, Number(f.str) || 0), 0);
         bonus = Math.min(28, bestStr * 0.7);
       }
-      entrants.push({ name: hostName, isPlayer: true, score: 44 + bonus + rng() * 58 });
+      entrants.push({ name: hostName, isPlayer: true, score: 44 + bonus + (Number(matchBonus) || 0) + rng() * 58 });
     }
 
     entrants.sort((a, b) => b.score - a.score);
@@ -836,10 +836,25 @@ var PATRIMONIO = (() => {
         actions.push({
           ic: t.ic,
           lb: `${t.n} (Participar y Patrocinar)`,
-          sub: t.desc,
+          sub: t.kind === 'domino' ? `${t.desc} · Juega la mano decisiva en mesa.` : t.desc,
           price: fmt(t.cost),
-          stay: 1,
-          fn: () => sponsorTournament(t.id, true).msg
+          stay: t.kind === 'domino' && typeof DOMINO !== 'undefined' && typeof document !== 'undefined' && document.body ? 0 : 1,
+          fn: () => {
+            if (t.kind === 'domino' && typeof DOMINO !== 'undefined' && typeof document !== 'undefined' && document.body) {
+              const pCur = ensure();
+              if (pCur.lastTournamentDay === (S.d || 1)) return 'Ya patrocinaste un torneo hoy. Espera hasta mañana para organizar otro.';
+              if (totalAvailableFunds() < t.cost) return `Necesitas ${fmt(t.cost)} entre efectivo y bancos para patrocinar ${t.n}.`;
+              const err = DOMINO.open(0, {
+                target: 1,
+                challenge(win) {
+                  return sponsorTournament(t.id, true, Math.random, win ? 32 : 0).msg;
+                }
+              });
+              if (err && typeof toast === 'function') toast(err);
+              return err || '';
+            }
+            return sponsorTournament(t.id, true).msg;
+          }
         });
       });
     } else if (tab === 'obras') {

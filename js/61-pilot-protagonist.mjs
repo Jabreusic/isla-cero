@@ -18,11 +18,12 @@ const BROW_STYLES=['natural','thick','angled'];
 const BEARD_STYLES=['none','stubble','mustache','goatee','full'];
 const ACCESSORY_STYLES=['none','glasses','shades','headband'];
 const ACTION_ANIMATIONS={
-  idle:'idle',walk:'walk',run:'run',turn:'turn',sit:'sit',sleep:'sit',lie:'sit',
+  idle:'idle',walk:'walk',run:'run',turn:'turn',sit:'sit',sit_chair:'sit',sit_floor:'sit',toilet:'sit',sleep:'sit',lie:'sit',
   crouch:'sit',tired:'idle',jump:'jump',talk:'talk',talking:'talk',phone:'talk',interact:'talk',
   wave:'wave',cheer:'wave',dance:'wave',give:'wave',receive:'wave',
   handshake:'wave',pay:'wave',eat:'talk',drink:'talk',think:'talk',doubt:'talk',
-  aim:'idle',block:'idle',punch:'wave',hit:'wave',dodge:'turn',panic:'wave',
+  aim:'idle',block:'idle',punch:'wave',hit:'wave',push:'wave',dodge:'turn',panic:'wave',
+  breathe:'idle',look_around:'idle',sniff_armpit:'wave',hot:'wave',cold:'idle',bad_smell:'wave',
   argue:'talk',fall:'sit',down:'sit',dazed:'sit',ride:'sit',drive:'sit',
   work:'wave',wrench:'wave',hammer:'wave',sweep:'walk',laundry:'wave',
   wash:'wave',cook:'wave',shower:'idle',swim:'walk',smoke:'talk',carry:'walk',
@@ -1235,10 +1236,17 @@ export function createCartoonProtagonist(THREE){
       records.worldYaw=time*2.2;
     else if(records.fixedRotation!==null)records.worldYaw=records.fixedRotation;
     root.rotation.y=records.worldYaw;
-    const breath=animation==='tpose'?0:Math.sin(time*2.1)*.012;
+    const breath=animation==='tpose'?0
+      :action==='breathe'?Math.sin(time*1.65)*.048
+      :action==='sleep'?Math.sin(time*1.5)*.024
+      :Math.sin(time*2.1)*.012;
     body.scale.y=1+breath;
-    body.position.y=1.7+legLift()+breath*.18
-      +(animation==='jump'?Math.abs(Math.sin(time*5.2))*.18:0);
+    const seatDrop=action==='sit_floor'?-.46:action==='toilet'?-.26:(action==='sit'||action==='sit_chair')?-.22:0;
+    const shiverX=action==='cold'?Math.sin(time*36)*.035:action==='toilet'&&Math.sin(time*2.4)>.45?Math.sin(time*28)*.02:0;
+    body.position.x=shiverX;
+    body.position.y=1.7+legLift()+breath*.18+seatDrop
+      +(animation==='jump'?Math.abs(Math.sin(time*5.2))*.18:0)
+      +(action==='dance'?Math.abs(Math.sin(time*7.2))*.09:0);
     const relativeYaw=Number.isFinite(player.cameraYaw)?player.cameraYaw:0;
     const absoluteYaw=Math.atan2(Math.sin(relativeYaw),Math.cos(relativeYaw));
     const autoOrientation=Math.abs(absoluteYaw)<.78?'front'
@@ -1247,6 +1255,9 @@ export function createCartoonProtagonist(THREE){
       ?autoOrientation:records.forcedOrientation;
     const back=records.orientation==='back';
     const side=records.orientation==='side';
+    const idleCycle=action==='idle'&&time>0?time%14:0;
+    const idleLookYaw=idleCycle>7.8&&idleCycle<10.2?Math.sin((idleCycle-7.8)*2.6)*.42:0;
+    const idleSniff=idleCycle>11.9&&idleCycle<13.5?Math.sin((idleCycle-11.9)/1.6*Math.PI):0;
     if(records.flat2D){
       root.rotation.y=records.worldYaw+relativeYaw;
       root.scale.x=artValues.overallScale*(side?.52:1);
@@ -1263,12 +1274,21 @@ export function createCartoonProtagonist(THREE){
     }else{
       root.scale.set(artValues.overallScale,artValues.overallScale,artValues.overallScale);
       root.rotation.y=records.worldYaw;
-      body.rotation.y=0;
-      headPivot.rotation.y=animation==='tpose'?0:Math.sin(time*.7)*.07;
+      body.rotation.y=action==='dance'?Math.sin(time*7.2)*.18:0;
+      const headYaw=animation==='tpose'?0
+        :action==='look_around'?Math.sin(time*2.2)*.55
+        :action==='sniff_armpit'?.42
+        :action==='bad_smell'?-.28
+        :idleSniff>.05?idleSniff*.38
+        :idleLookYaw||Math.sin(time*.7)*.07;
+      headPivot.rotation.y=smooth(headPivot.rotation.y,headYaw,10,dt);
       eyeParts.forEach(({eye})=>{eye.visible=true});
       browParts.forEach(brow=>{brow.visible=true});
     }
-    headPivot.rotation.z=animation==='tpose'?0:Math.sin(time*1.35)*.025;
+    headPivot.rotation.z=animation==='tpose'?0
+      :action==='dance'?Math.sin(time*7.2)*.14
+      :action==='sniff_armpit'?.24
+      :Math.sin(time*1.35)*.025;
     eyeParts.forEach(({eye,side})=>{
       let target=side*.28;
       if(Number.isFinite(player.cameraYaw)&&Math.abs(player.cameraYaw)<1.45
@@ -1281,8 +1301,23 @@ export function createCartoonProtagonist(THREE){
       let swing=moving?Math.sin(phase+index*Math.PI)*.34:0;
       let spreadZ=animation==='wave'&&index===1?-.35*side:0;
       if(animation==='wave'&&index===1)swing=-.9+Math.sin(time*6)*.16;
+      if(action==='wave'&&index===1){swing=-2.2+Math.sin(time*10)*.24;spreadZ=.35*side}
+      if(action==='dance'){swing=-1.2+Math.sin(time*7.2+index*Math.PI)*.55;spreadZ=.28*side}
+      if(action==='eat'&&index===1){const cyc=(time*1.9)%1,b=cyc<.45?Math.sin(cyc/.45*Math.PI):0;swing=-.95-b*.75;spreadZ=-.32*side}
+      if(action==='drink'&&index===1){swing=-1.75;spreadZ=-.28*side}
+      if(action==='interact'||action==='use'){swing=index===1?-.95+Math.sin(time*6)*.22:-.38;spreadZ=-.12*side}
+      if(action==='push'){swing=-1.45+Math.sin(time*5.8)*.16;spreadZ=.08*side}
+      if(action==='toilet'){swing=-.82;spreadZ=-.22*side}
+      if(action==='sit_floor'){swing=index===0?-.32:.38;spreadZ=.18*side}
+      if(action==='breathe'){const inh=Math.sin(time*1.65)*.5+.5;swing=-.12-inh*.16;spreadZ=inh*.14*side}
+      if(action==='sniff_armpit'&&index===1){swing=-2.15;spreadZ=.52*side}
+      if(action==='idle'&&idleSniff>.05&&index===1){swing=-idleSniff*1.95;spreadZ=idleSniff*.45*side}
+      if(action==='hot'&&index===1){swing=-1.65+Math.sin(time*12)*.26;spreadZ=-.22*side}
+      if(action==='cold'){swing=-1.08;spreadZ=-.46*side}
+      if(action==='bad_smell'){swing=index===0?-1.62:-1.22+Math.sin(time*11)*.38;spreadZ=index===0?-.36*side:.18*side}
+      if(action==='fall'){swing=-2.35+Math.sin(time*14+index*2)*.35;spreadZ=.48*side}
       if(animation==='talk'||animation==='talking')
-        swing=index===1?-.22+Math.sin(time*4)*.08:0;
+        swing=index===1?-.38+Math.sin(time*5.5)*.22:-.18+Math.sin(time*3.8+1)*.12;
       if(['hammer','wrench','work','laundry','wash','cook'].includes(action)
           &&index===1)swing=-.55+Math.sin(time*7)*.2;
       if(['aim','block'].includes(action))swing=-.48;
@@ -1309,28 +1344,38 @@ export function createCartoonProtagonist(THREE){
       arm.rotation.x=animation==='tpose'?0:smooth(arm.rotation.x,swing,15,dt);
       arm.rotation.z=animation==='tpose'?side*artValues.tposeAngle:smooth(arm.rotation.z,spreadZ,15,dt);
     });
-    // Torso y cabeza en combate 3D (esquivas, ganchos, impactos, fatiga)
+    // Torso y cabeza en combate y acciones expresivas 3D
     let combatBodyX=0,combatBodyZ=0,combatHeadX=0;
     if(action==='sf_dodge_l')combatBodyZ=.32;
     else if(action==='sf_dodge_r')combatBodyZ=-.32;
-    else if(action==='sf_lean_back'||action==='sf_hit_hi')combatBodyX=-.26;
-    else if(action==='sf_body_l'||action==='sf_body_r'||action==='sf_guard_lo'||action==='sf_hit_lo'||action==='sf_fatigued')combatBodyX=.22;
+    else if(action==='sf_lean_back'||action==='sf_hit_hi'||action==='bad_smell')combatBodyX=-.24;
+    else if(action==='sf_body_l'||action==='sf_body_r'||action==='sf_guard_lo'||action==='sf_hit_lo'||action==='sf_fatigued'||action==='push')combatBodyX=.24;
+    else if(action==='toilet'){const sq=Math.max(0,Math.sin(time*2.4));combatBodyX=.22+sq*.12;combatHeadX=.2+sq*.1}
+    else if(action==='sniff_armpit'){combatBodyX=.1;combatHeadX=.28}
+    else if(action==='idle'&&idleSniff>.05){combatHeadX=idleSniff*.22}
+    else if(action==='breathe'){combatHeadX=-Math.sin(time*1.65)*.1}
+    else if(action==='sleep'||action==='lie'||action==='down'||action==='sf_knockdown'){combatBodyX=-1.15}
+    else if(action==='fall'){combatBodyX=-.55;combatBodyZ=Math.sin(time*14)*.24}
     else if(action==='sf_stunned'){combatBodyZ=Math.sin(time*8)*.20;combatHeadX=-.18}
-    else if(action==='sf_knockdown'){combatBodyX=-1.15}
     body.rotation.z=smooth(body.rotation.z,combatBodyZ,12,dt);
     headPivot.rotation.x=smooth(headPivot.rotation.x,combatHeadX,12,dt);
     legParts.forEach(({hip,knee},index)=>{
-      const swing=moving?Math.sin(phase+index*Math.PI)*(animation==='run'?.55:.32):0;
+      const swing=moving?Math.sin(phase+index*Math.PI)*(animation==='run'?.55:.32)
+        :action==='push'?(index===0?-.42:.38)
+        :action==='dance'?Math.sin(time*7.2+index*Math.PI)*.25:0;
       hip.rotation.x=smooth(hip.rotation.x,swing,12,dt);
       knee.rotation.x=smooth(knee.rotation.x,
-        moving&&animation==='run'?Math.max(0,-Math.sin(phase+index*Math.PI))*.65:0,12,dt);
+        moving&&animation==='run'?Math.max(0,-Math.sin(phase+index*Math.PI))*.65
+        :action==='push'?.35:0,12,dt);
     });
-    if(animation==='sit'&&!action.startsWith('sf_')){
+    if(animation==='sit'&&!action.startsWith('sf_')&&!['sleep','lie','down','fall'].includes(action)){
+      const hipAng=action==='sit_floor'?-1.28:action==='toilet'?-.95:-.72;
+      const kneeAng=action==='sit_floor'?.52:action==='toilet'?1.35:1.15;
       legParts.forEach(({hip,knee})=>{
-        hip.rotation.x=smooth(hip.rotation.x,-.72,7,dt);
-        knee.rotation.x=smooth(knee.rotation.x,1.15,7,dt);
+        hip.rotation.x=smooth(hip.rotation.x,hipAng,7,dt);
+        knee.rotation.x=smooth(knee.rotation.x,kneeAng,7,dt);
       });
-      body.rotation.x=smooth(body.rotation.x,-.12,7,dt);
+      body.rotation.x=smooth(body.rotation.x,action==='toilet'?combatBodyX:action==='sit_floor'?.08:-.12,7,dt);
     }else body.rotation.x=smooth(body.rotation.x,combatBodyX,10,dt);
     records.blinkPhase=time;
     if(animation!=='tpose'&&time>=records.nextBlink){

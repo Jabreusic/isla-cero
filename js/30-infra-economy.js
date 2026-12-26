@@ -728,29 +728,55 @@ var INFRA={
     return `💧 Entregaste agua potable a hogares y negocios (+$${pay}${lowW?' · alta demanda por escasez':''}).`;
   },
 
-  playerRepairFault(kind,distId){
+  playerRepairFault(kind,distId,opts){
     const inf=this.ensure();
     if(S.e<15)return 'Estás demasiado cansado para reparar infraestructura.';
-    S.e=Math.max(0,S.e-14);
+    let plan=null;
     if(kind==='power'){
       const sub=inf.power.substations[distId];
-      if(inf.power.thermo.fault){inf.power.thermo.fault=0;inf.power.thermo.health=85;S.m+=95;H('g',6);adv(90,'work');return '⚡ Reparaste la avería en la Central Termoeléctrica (+$95).'}
-      if(sub&&sub.status!=='ok'){sub.status='ok';sub.health=90;sub.outageReason='';S.m+=62;H('g',5);adv(60,'work');if(typeof WORLD_NEXUS!=='undefined')WORLD_NEXUS.emit('relief_event',{district:distId||'barrio',sourceId:'substation',playerInvolved:true,summary:`Subestación reparada en ${distId}`,data:{kind:'power'},cooldown:6});return `⚡ Reparaste transformador/subestación en ${DINFO[distId]?DINFO[distId].n:distId} (+$62).`}
-      return 'La red eléctrica de ese sector está operando normal.';
-    }
-    if(kind==='water'){
+      if(inf.power.thermo.fault){
+        plan={title:'⚡ Reparar Central Termoeléctrica',mins:90,energy:14,minigame:'electric',apply:()=>{inf.power.thermo.fault=0;inf.power.thermo.health=85;S.m+=95;H('g',6);return '⚡ Reparaste la avería en la Central Termoeléctrica (+$95).'}};
+      }else if(sub&&sub.status!=='ok'){
+        plan={title:`⚡ Reparar subestación (${DINFO[distId]?DINFO[distId].n:distId})`,mins:60,energy:14,minigame:'electric',apply:()=>{sub.status='ok';sub.health=90;sub.outageReason='';S.m+=62;H('g',5);if(typeof WORLD_NEXUS!=='undefined')WORLD_NEXUS.emit('relief_event',{district:distId||'barrio',sourceId:'substation',playerInvolved:true,summary:`Subestación reparada en ${distId}`,data:{kind:'power'},cooldown:6});return `⚡ Reparaste transformador/subestación en ${DINFO[distId]?DINFO[distId].n:distId} (+$62).`}};
+      }else return 'La red eléctrica de ese sector está operando normal.';
+    }else if(kind==='water'){
       const r=inf.water.reservoirs[distId];
-      if(inf.water.plant.fault){inf.water.plant.fault=0;inf.water.plant.health=88;S.m+=90;H('g',6);adv(90,'work');return '💧 Reparaste las bombas de Planta CeroAgua (+$90).'}
-      if(r&&(r.leak||r.contaminated)){r.leak=0;r.contaminated=0;r.pressure=Math.max(r.pressure,65);S.m+=58;H('g',5);adv(60,'work');return `💧 Reparaste fuga/tubería en ${DINFO[distId]?DINFO[distId].n:distId} (+$58).`}
-      return 'No hay fugas activas en ese sector.';
-    }
-    if(kind==='net'){
+      if(inf.water.plant.fault){
+        plan={title:'💧 Reparar bombas Planta CeroAgua',mins:90,energy:14,apply:()=>{inf.water.plant.fault=0;inf.water.plant.health=88;S.m+=90;H('g',6);return '💧 Reparaste las bombas de Planta CeroAgua (+$90).'}};
+      }else if(r&&(r.leak||r.contaminated)){
+        plan={title:`💧 Reparar fuga en ${DINFO[distId]?DINFO[distId].n:distId}`,mins:60,energy:14,apply:()=>{r.leak=0;r.contaminated=0;r.pressure=Math.max(r.pressure,65);S.m+=58;H('g',5);return `💧 Reparaste fuga/tubería en ${DINFO[distId]?DINFO[distId].n:distId} (+$58).`}};
+      }else return 'No hay fugas activas en ese sector.';
+    }else if(kind==='net'){
       const nd=inf.net.nodes[distId];
-      if(inf.net.dataCenter.fault){inf.net.dataCenter.fault=0;inf.net.dataCenter.health=92;S.m+=85;H('m',5);adv(75,'work');return '📡 Restableciste el Centro de Datos CERORED (+$85).'}
-      if(nd&&nd.status!=='activo'){nd.health=95;nd.status='activo';S.m+=54;H('m',4);adv(50,'work');return `📡 Reiniciaste y reparaste el nodo CERORED en ${DINFO[distId]?DINFO[distId].n:distId} (+$54).`}
-      return 'El nodo de internet de ese sector está activo.';
+      if(inf.net.dataCenter.fault){
+        plan={title:'📡 Restablecer Centro de Datos CERORED',mins:75,energy:14,minigame:'electric',apply:()=>{inf.net.dataCenter.fault=0;inf.net.dataCenter.health=92;S.m+=85;H('m',5);return '📡 Restableciste el Centro de Datos CERORED (+$85).'}};
+      }else if(nd&&nd.status!=='activo'){
+        plan={title:`📡 Reparar nodo CERORED (${DINFO[distId]?DINFO[distId].n:distId})`,mins:50,energy:14,minigame:'electric',apply:()=>{nd.health=95;nd.status='activo';S.m+=54;H('m',4);return `📡 Reiniciaste y reparaste el nodo CERORED en ${DINFO[distId]?DINFO[distId].n:distId} (+$54).`}};
+      }else return 'El nodo de internet de ese sector está activo.';
+    }else return 'Tipo de reparación desconocido.';
+
+    const liveBrowser=!opts?.instant&&typeof document!=='undefined'&&document.body;
+    if(liveBrowser&&plan.minigame&&typeof ACTIVITIES!=='undefined'&&ACTIVITIES.run){
+      return ACTIVITIES.run(plan.minigame,{title:plan.title,energy:plan.energy,minutes:plan.mins,work:true,settle(win){
+        if(!win)return 'No lograste cerrar el circuito. La avería sigue activa.';
+        const msg=plan.apply();
+        if(typeof save==='function')save();
+        return msg;
+      }});
     }
-    return 'Tipo de reparación desconocido.';
+    if(liveBrowser&&typeof WORK_SHIFT!=='undefined'&&WORK_SHIFT.start){
+      return WORK_SHIFT.start({title:plan.title,subtitle:'Intervención técnica presencial',timed:true,durationSec:5,gameMinutes:plan.mins,anim:'hammer',maxRadius:2.8,onComplete:()=>{
+        S.e=Math.max(0,S.e-plan.energy);
+        const msg=plan.apply();
+        if(typeof save==='function')save();
+        return msg;
+      }});
+    }
+    S.e=Math.max(0,S.e-plan.energy);
+    const msg=plan.apply();
+    adv(plan.mins,'work');
+    if(typeof save==='function')save();
+    return msg;
   },
 
   // =========================================================================
@@ -909,13 +935,22 @@ var INFRA={
       );
     }else if(t==='operaciones'){
       const curD=typeof pl!=='undefined'&&typeof distAt==='function'?distAt(pl.x,pl.z):'barrio';
-      body=`Intervención directa en ${DINFO[curD]?DINFO[curD].n:curD} · Ganancias acumuladas: $${inf.playerOps.profit}`;
+      body=`Intervención directa en ${DINFO[curD]?DINFO[curD].n:curD} · Ganancias acumuladas: $${inf.playerOps.profit}\nLas reparaciones de luz, agua y red deben realizarse presencialmente en una caja UBOX o planta del distrito.`;
       ops.push(
         [inf.playerOps.hasGen?'⚡ Vender respaldo eléctrico a vecinos':'🔋 Comprar Generador Portátil ($180)',()=>{toast(this.playerSellBackupPower());this.openInfraApp('operaciones');return ''}],
         [inf.playerOps.hasCisterna?'💧 Repartir agua con cisterna':'💧 Equipar Tanque Cisterna ($140)',()=>{toast(this.playerDeliverWater());this.openInfraApp('operaciones');return ''}],
-        ['🔧 Reparar avería eléctrica en este distrito',()=>{toast(this.playerRepairFault('power',curD));this.openInfraApp('operaciones');return ''}],
-        ['🔧 Reparar fuga de agua en este distrito',()=>{toast(this.playerRepairFault('water',curD));this.openInfraApp('operaciones');return ''}],
-        ['📡 Reparar nodo CERORED en este distrito',()=>{toast(this.playerRepairFault('net',curD));this.openInfraApp('operaciones');return ''}],
+        ['📍 Marcar en GPS la caja UBOX más cercana para reparar',()=>{
+          const boxes=typeof UBOX!=='undefined'&&Array.isArray(UBOX)?UBOX.slice().sort((a,b)=>Math.hypot(a.x-(pl?.x||0),a.z-(pl?.z||0))-Math.hypot(b.x-(pl?.x||0),b.z-(pl?.z||0))):[];
+          const target=boxes[0];
+          if(target&&typeof NAV_HUD!=='undefined'&&NAV_HUD.setCustomWaypoint){
+            NAV_HUD.setCustomWaypoint(target.x,target.z,target.n||'Caja UBOX');
+            closeDlg();
+            toast(`📍 GPS marcado hacia ${target.n||'Caja UBOX'}. Acércate para reparar averías en persona.`);
+            return '';
+          }
+          toast('Acércate a cualquier caja exterior UBOX o planta de servicios para reparar averías.');
+          return '';
+        }],
         ['🚛 Abastecer camión de comida al Colmado de Rosa',()=>{toast(this.dispatchSupplyTruck('rosa','alimentos',20).msg);this.openInfraApp('operaciones');return ''}]
       );
     }

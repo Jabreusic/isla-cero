@@ -565,7 +565,8 @@ if(k==='swim'&&(typeof NPC_COH==='undefined'||NPC_COH.isWaterZone(a.x,a.z))){con
 if(k==='sit'&&!a.mv){ctx.fillStyle='#f5f5f5';ctx.fillRect(x-.35*s,y-1.1*s,.7*s,.7*s);ctx.strokeRect(x-.35*s,y-1.1*s,.7*s,.7*s)}
 if(k==='cart'){const cx2=x-a.fx*1.3*s;ctx.fillStyle='#c68642';ctx.fillRect(cx2-.6*s,y-.8*s,1.2*s,.6*s);ctx.strokeRect(cx2-.6*s,y-.8*s,1.2*s,.6*s);ctx.fillStyle='#e63946';ctx.beginPath();ctx.arc(cx2,y-1.5*s,.8*s,Math.PI,0);ctx.fill();ctx.stroke()}
 const amTalking=cur===a||!!(a.say&&s>12&&(tm+a.k*4)%14<3.5);
-const amAnim=typeof resolveEntityAnim==='function'?resolveEntityAnim(a,{mv:a.mv,talking:amTalking,rushing:a.rushing,sprinting:a.t==='kid'&&a.mv,defaultAct:a.k===24&&!a.mv?'laundry':''}):(a.at>tm?a.aa:a.rushing&&a.mv?'run':(a.t==='kid'&&a.mv?'run':a.k===24&&!a.mv?'laundry':undefined));
+const amAmb=typeof resolveAmbientAnim==='function'?resolveAmbientAnim(a,{hygiene:a.L&&a.L.y,dirty:a.L&&a.L.clothesDirty}):'';
+const amAnim=typeof resolveEntityAnim==='function'?resolveEntityAnim(a,{mv:a.mv,talking:amTalking,rushing:a.rushing,sprinting:a.t==='kid'&&a.mv,defaultAct:a.k===24&&!a.mv?'laundry':'',ambient:amAmb}):(a.at>tm?a.aa:a.rushing&&a.mv?'run':(a.t==='kid'&&a.mv?'run':a.k===24&&!a.mv?'laundry':undefined));
 sprite(a.c,x,y-(k==='sit'&&!a.mv?.12*s:0),s*(k==='kid'?.7:1),a.k,a.mv,a.fx,a.mv?Math.abs(Math.sin(tm*8))*.1:0,amTalking,amAnim,a.bk,a.fm,RAIN>.25&&!a.clerk&&!bldAt(a.x,a.z,.15)&&(a.k%3===0),a.L&&a.L.clothesDirty||0,undefined,a);
 if(k==='sit'&&!a.mv){ctx.fillStyle='#f5f5f5';ctx.fillRect(x-.4*s,y-.5*s,.8*s,.1*s);ctx.strokeRect(x-.4*s,y-.5*s,.8*s,.1*s)}
 if(k==='kid'&&!['down','fall','sit','sleep'].includes(amAnim)){ctx.fillStyle='#e63946';ctx.beginPath();ctx.arc(x+a.fx*.7*s,y-Math.abs(Math.sin(tm*6))*.8*s-.2*s,.18*s,0,7);ctx.fill();ctx.stroke()}

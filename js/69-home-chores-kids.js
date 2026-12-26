@@ -852,8 +852,23 @@ var HOME_LIFE = (() => {
           lb: c.n,
           sub: pending ? `${c.desc} (+${c.stars} ⭐)` : '✅ ¡Listo por hoy!',
           price: pending ? fmt(rew) : 'Hecho',
-          stay: 1,
-          fn: () => doChore(pid, c.id).msg
+          stay: pending && typeof WORK_SHIFT !== 'undefined' && typeof document !== 'undefined' && document.getElementById('workShiftHud') ? 0 : 1,
+          fn: () => {
+            if (pending && typeof WORK_SHIFT !== 'undefined' && WORK_SHIFT.start && typeof document !== 'undefined' && document.getElementById('workShiftHud')) {
+              WORK_SHIFT.start({
+                title: `${c.ic} ${c.n}`,
+                subtitle: 'Haciendo oficio en casa...',
+                timed: true,
+                durationSec: 3.5,
+                gameMinutes: 15,
+                anim: 'work',
+                maxRadius: 4.5,
+                onComplete: () => doChore(pid, c.id).msg
+              });
+              return '';
+            }
+            return doChore(pid, c.id).msg;
+          }
         });
       });
     } else if (tab === 'ninos') {

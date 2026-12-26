@@ -2504,20 +2504,26 @@ var DOMINICAN_LIFE = (function () {
           if (st.helped || st.phase === 'helped') return '⚡ «¡Ya terminamos de empalmar esta fase, manín! Si mañana se daña otra te aviso.»';
           if ((S.e || 0) < 10) return 'Estás demasiado cansado para sostener la escalera y pasar herramientas.';
           const rid = `pole_help_${sc.id}_d${day}`;
-          if (!_claimRewardOnce(rid)) return '⚡ Ya cobraste por ayudar con este poste hoy.';
-          const hasTool = Array.isArray(S.inv) && (S.inv.includes('alicate') || S.inv.includes('destornillador') || S.inv.includes('cinta_aislante'));
-          const basePay = hasTool ? 22 : 18;
-          const pay = Math.min(st.funds || 0, basePay);
-          if (pay <= 0) return '⚡ «Manín, ya no me queda efectivo para pagarte la mano hoy.»';
-          st.funds = Math.max(0, (st.funds || 0) - pay);
-          st.helped = true;
-          st.phase = 'helped';
-          S.e = Math.max(0, (S.e || 0) - 10);
-          S.m = Math.round(((S.m || 0) + pay) * 100) / 100;
-          if (typeof H === 'function') H('g', 3);
-          if (typeof adv === 'function') adv(20, 'work');
-          if (typeof save === 'function') save();
-          return `⚡ «¡Gracias manín! ${hasTool ? 'Con tu herramienta propia quedó nítido' : 'Con esto no me da corrientazo'}. Toma $${pay} por la mano.» (+3 Barrio)`;
+          const finishPole = () => {
+            if (!_claimRewardOnce(rid)) return '⚡ Ya cobraste por ayudar con este poste hoy.';
+            const hasTool = Array.isArray(S.inv) && (S.inv.includes('alicate') || S.inv.includes('destornillador') || S.inv.includes('cinta_aislante'));
+            const basePay = hasTool ? 22 : 18;
+            const pay = Math.min(st.funds || 0, basePay);
+            if (pay <= 0) return '⚡ «Manín, ya no me queda efectivo para pagarte la mano hoy.»';
+            st.funds = Math.max(0, (st.funds || 0) - pay);
+            st.helped = true;
+            st.phase = 'helped';
+            S.e = Math.max(0, (S.e || 0) - 10);
+            S.m = Math.round(((S.m || 0) + pay) * 100) / 100;
+            if (typeof H === 'function') H('g', 3);
+            if (typeof adv === 'function') adv(20, 'work');
+            if (typeof save === 'function') save();
+            return `⚡ «¡Gracias manín! ${hasTool ? 'Con tu herramienta propia quedó nítido' : 'Con esto no me da corrientazo'}. Toma $${pay} por la mano.» (+3 Barrio)`;
+          };
+          if (typeof ACTIVITIES !== 'undefined' && ACTIVITIES.run && typeof document !== 'undefined' && document.body) {
+            return ACTIVITIES.run('electric', { title: '⚡ Empalme en el poste', energy: 0, minutes: 0, work: true, settle: win => win ? finishPole() : '⚡ No lograste cerrar la fase a tiempo. Intenta de nuevo.' });
+          }
+          return finishPole();
         }],
         ['🚨 Avisarle que viene el inspector del Consorcio (+$10)', () => {
           if (st.phase === 'evacuated' || st.warned) return '⚡ «¡Ya bajé del poste y guardé la escalera, manín! No hace falta avisar dos veces.»';
@@ -2550,12 +2556,18 @@ var DOMINICAN_LIFE = (function () {
             return '🪁 Acabas de soltar el hilo y la brisa aflojó un poco. Espera al menos una hora para echar otro pique.';
           }
           if ((S.e || 0) < 6) return 'Estás muy cansado para correr con la chichigua.';
-          st.lastActMin = nowM;
-          S.e = Math.max(0, (S.e || 0) - 6);
-          if (typeof adv === 'function') adv(20);
-          if (typeof PLAYER_LIFE !== 'undefined' && PLAYER_LIFE.gain) PLAYER_LIFE.gain(10, 20);
-          if (typeof save === 'function') save();
-          return '🪁 ¡Agarras el hilo y la chichigua sube altísimo con la brisa del barrio! «¡Eso ta\' pasao!»';
+          const finishKite = () => {
+            st.lastActMin = _nowGameMin();
+            S.e = Math.max(0, (S.e || 0) - 6);
+            if (typeof adv === 'function') adv(20);
+            if (typeof PLAYER_LIFE !== 'undefined' && PLAYER_LIFE.gain) PLAYER_LIFE.gain(10, 20);
+            if (typeof save === 'function') save();
+            return '🪁 ¡Agarras el hilo y la chichigua sube altísimo con la brisa del barrio! «¡Eso ta\' pasao!»';
+          };
+          if (typeof WORK_SHIFT !== 'undefined' && WORK_SHIFT.start && typeof document !== 'undefined' && document.getElementById('workShiftHud')) {
+            return WORK_SHIFT.start({ title: '🪁 Volando chichigua', subtitle: 'Soltando hilo con la brisa del barrio', timed: true, durationSec: 4, gameMinutes: 0, anim: 'wave', maxRadius: 5, onComplete: finishKite });
+          }
+          return finishKite();
         }],
         ['💵 Regalarles $5 para hilo y pegamento (+4 Barrio)', () => {
           if (st.giftedToday) return '🪁 «¡Ya tenemos hilo y pegamento de sobra por hoy, compadre! Gracias.»';
@@ -2605,17 +2617,23 @@ var DOMINICAN_LIFE = (function () {
           if ((st.cratesToUnload || 0) <= 0) return '🍌 «Ya descargamos toda la mercancía de esta ruta, manín. Mañana vengo con carga fresca del campo.»';
           if ((st.driverCash || 0) < 14) return '🍌 «Manín, tengo que vender unos víveres primero antes de poder pagarte la descarga.»';
           if ((S.e || 0) < 12) return 'Estás muy cansado.';
-          const rid = `plat_${sc.id}_d${day}_c${st.crateSeq || 1}`;
-          if (!_claimRewardOnce(rid)) return '🍌 Ese racimo ya fue descargado y pagado.';
-          st.crateSeq = (st.crateSeq || 1) + 1;
-          st.cratesToUnload--;
-          st.driverCash = Math.max(0, Math.round(((st.driverCash || 0) - 14) * 100) / 100);
-          S.e = Math.max(0, (S.e || 0) - 12);
-          S.m = Math.round(((S.m || 0) + 14) * 100) / 100;
-          if (typeof H === 'function') H('g', 2);
-          if (typeof adv === 'function') adv(20, 'work');
-          if (typeof save === 'function') save();
-          return `🍌 Descargaste un racimo pesado con el platanero (+$14 · +2 Barrio). Quedan ${st.cratesToUnload} racimos en la cama.`;
+          const finishUnload = () => {
+            const rid = `plat_${sc.id}_d${day}_c${st.crateSeq || 1}`;
+            if (!_claimRewardOnce(rid)) return '🍌 Ese racimo ya fue descargado y pagado.';
+            st.crateSeq = (st.crateSeq || 1) + 1;
+            st.cratesToUnload--;
+            st.driverCash = Math.max(0, Math.round(((st.driverCash || 0) - 14) * 100) / 100);
+            S.e = Math.max(0, (S.e || 0) - 12);
+            S.m = Math.round(((S.m || 0) + 14) * 100) / 100;
+            if (typeof H === 'function') H('g', 2);
+            if (typeof adv === 'function') adv(20, 'work');
+            if (typeof save === 'function') save();
+            return `🍌 Descargaste un racimo pesado con el platanero (+$14 · +2 Barrio). Quedan ${st.cratesToUnload} racimos en la cama.`;
+          };
+          if (typeof WORK_SHIFT !== 'undefined' && WORK_SHIFT.start && typeof document !== 'undefined' && document.getElementById('workShiftHud')) {
+            return WORK_SHIFT.start({ title: '🍌 Descargando racimos', subtitle: 'Bajando víveres de la camioneta platanera', timed: true, durationSec: 4, gameMinutes: 0, anim: 'work', maxRadius: 4, onComplete: finishUnload });
+          }
+          return finishUnload();
         }]
       ];
     }
@@ -2629,40 +2647,52 @@ var DOMINICAN_LIFE = (function () {
         ['🚗 Ayudar a empujar el carro concho (+$12 · +3 Barrio)', () => {
           if (sc.repaired || st.repaired) return '🚗 Este carro concho ya arrancó y está en ruta.';
           if ((S.e || 0) < 10) return 'Estás demasiado cansado para empujar.';
-          const rid = `concho_fix_${sc.id}_d${day}`;
-          if (!_claimRewardOnce(rid)) return '🚗 Ya cobraste por ayudar con este carro concho hoy.';
-          const pay = Math.min(st.driverCash || 12, 12);
-          st.driverCash = Math.max(0, (st.driverCash || 12) - pay);
-          S.e = Math.max(0, (S.e || 0) - 10);
-          S.m = Math.round(((S.m || 0) + pay) * 100) / 100;
-          if (typeof H === 'function') H('g', 3);
-          st.repaired = true;
-          sc.repaired = true;
-          sc.speed = 6.2;
-          sc.name = '🚗 Carro Concho en Ruta';
-          sc.shouts = ['¡Gracias mi pana, ya arrancó el concho! 🚗', '¡Suban que vamos pa\'l centro!', '¡Ahora sí está rodando nítido!'];
-          if (typeof adv === 'function') adv(15, 'work');
-          if (typeof save === 'function') save();
-          return `🚗 ¡A la cuenta de tres... PRENDIÓ! El carro concho arranca a circular por la avenida. «¡Gracias mi pana, toma $${pay} pa' una fría!»`;
+          const finishPush = () => {
+            const rid = `concho_fix_${sc.id}_d${day}`;
+            if (!_claimRewardOnce(rid)) return '🚗 Ya cobraste por ayudar con este carro concho hoy.';
+            const pay = Math.min(st.driverCash || 12, 12);
+            st.driverCash = Math.max(0, (st.driverCash || 12) - pay);
+            S.e = Math.max(0, (S.e || 0) - 10);
+            S.m = Math.round(((S.m || 0) + pay) * 100) / 100;
+            if (typeof H === 'function') H('g', 3);
+            st.repaired = true;
+            sc.repaired = true;
+            sc.speed = 6.2;
+            sc.name = '🚗 Carro Concho en Ruta';
+            sc.shouts = ['¡Gracias mi pana, ya arrancó el concho! 🚗', '¡Suban que vamos pa\'l centro!', '¡Ahora sí está rodando nítido!'];
+            if (typeof adv === 'function') adv(15, 'work');
+            if (typeof save === 'function') save();
+            return `🚗 ¡A la cuenta de tres... PRENDIÓ! El carro concho arranca a circular por la avenida. «¡Gracias mi pana, toma $${pay} pa' una fría!»`;
+          };
+          if (typeof WORK_SHIFT !== 'undefined' && WORK_SHIFT.start && typeof document !== 'undefined' && document.getElementById('workShiftHud')) {
+            return WORK_SHIFT.start({ title: '🚗 Empujando carro concho', subtitle: 'Cogiendo impulso para encenderlo en segunda', timed: true, durationSec: 4, gameMinutes: 0, anim: 'work', maxRadius: 4, onComplete: finishPush });
+          }
+          return finishPush();
         }],
         ['🔧 Revisar el radiador y la correa (+$24 · +4 Barrio)', () => {
           if (sc.repaired || st.repaired) return '🚗 Este carro concho ya fue reparado y está en ruta.';
           if ((S.e || 0) < 12) return 'Necesitas energía.';
-          const rid = `concho_fix_${sc.id}_d${day}`;
-          if (!_claimRewardOnce(rid)) return '🚗 Ya cobraste por reparar este carro concho hoy.';
-          const pay = Math.min(st.driverCash || 24, 24);
-          st.driverCash = Math.max(0, (st.driverCash || 24) - pay);
-          S.e = Math.max(0, (S.e || 0) - 12);
-          S.m = Math.round(((S.m || 0) + pay) * 100) / 100;
-          if (typeof H === 'function') H('g', 4);
-          st.repaired = true;
-          sc.repaired = true;
-          sc.speed = 6.5;
-          sc.name = '🚗 Carro Concho en Ruta';
-          sc.shouts = ['¡Quedó como nuevo el radiador, klk! 🚗', '¡Concho en ruta, pasa pa\' atrás!'];
-          if (typeof adv === 'function') adv(20, 'work');
-          if (typeof save === 'function') save();
-          return `🔧 Ajustaste la correa y le echaste agua al radiador. El carro concho prende y sale circulando. «¡Tú sí sabes de mecánica, manín! +$${pay}.»`;
+          const finishRepair = () => {
+            const rid = `concho_fix_${sc.id}_d${day}`;
+            if (!_claimRewardOnce(rid)) return '🚗 Ya cobraste por reparar este carro concho hoy.';
+            const pay = Math.min(st.driverCash || 24, 24);
+            st.driverCash = Math.max(0, (st.driverCash || 24) - pay);
+            S.e = Math.max(0, (S.e || 0) - 12);
+            S.m = Math.round(((S.m || 0) + pay) * 100) / 100;
+            if (typeof H === 'function') H('g', 4);
+            st.repaired = true;
+            sc.repaired = true;
+            sc.speed = 6.5;
+            sc.name = '🚗 Carro Concho en Ruta';
+            sc.shouts = ['¡Quedó como nuevo el radiador, klk! 🚗', '¡Concho en ruta, pasa pa\' atrás!'];
+            if (typeof adv === 'function') adv(20, 'work');
+            if (typeof save === 'function') save();
+            return `🔧 Ajustaste la correa y le echaste agua al radiador. El carro concho prende y sale circulando. «¡Tú sí sabes de mecánica, manín! +$${pay}.»`;
+          };
+          if (typeof ACTIVITIES !== 'undefined' && ACTIVITIES.run && typeof document !== 'undefined' && document.body) {
+            return ACTIVITIES.run('mechanic', { title: '🔧 Reparar carro concho', energy: 0, minutes: 0, work: true, settle: win => win ? finishRepair() : '🔧 No lograste arreglar la falla del concho.' });
+          }
+          return finishRepair();
         }]
       ];
     }

@@ -441,6 +441,22 @@ const ACTIVITIES=(()=>{
       }
     });
   }
+  function lockpick(g){
+    let pin=0,errors=0;
+    const total=3;
+    function next(){
+      meter(g,`🔓 Perno ${pin+1} de ${total} · Errores ${errors}/2`,'Fijar perno',ok=>{
+        if(ok){
+          if(++pin>=total)return g.finish(true,'Cerradura abierta sin ruido.');
+          next();
+        }else{
+          if(++errors>=2)return g.finish(false,'Se trabó la ganzúa e hiciste ruido.');
+          next();
+        }
+      },Math.max(18,28-pin*4),pick([28,50,72]));
+    }
+    next();
+  }
   const games={
     free:['Tiros libres',g=>sport(g,'free')],triple:['Triples',g=>sport(g,'triple')],
     penalty:['Penaltis',g=>sport(g,'penalty')],pool:['Billar',pool],sparring:['Boxeo',boxing],
@@ -450,7 +466,8 @@ const ACTIVITIES=(()=>{
       if(s!=='Degradado bajo')return g.finish(false,'Estilo incorrecto.');
       meter(g,'Perfila el contorno','Cortar',ok=>g.finish(ok,'Corte terminado.'));
     }]))],
-    phone:['Celulares',g=>repair(g,true)],parking:['Estacionamiento',parking],route:['Repartos',route],
+    phone:['Celulares',g=>repair(g,true)],mechanic:['Mecánica',g=>repair(g,false)],lockpick:['Ganzúa y sigilo',lockpick],
+    parking:['Estacionamiento',parking],route:['Repartos',route],
     arcade:['Lluvia de cocos',arcade],warehouse:['Almacén',warehouse],electric:['Electricidad',circuit],
     trivia:['Trivia de pelota',g=>questions(g,[['¿Cuántos outs cierran la media entrada?','3','2','4'],['¿Cuántas bases tiene el diamante contando el plato?','4','5','3']])],
     mime_game:['Mímica',g=>questions(g,[['👐 🧼 💦','Lavar','Comer','Dormir'],['🎣 🐟','Pescar','Cocinar','Bailar']])]

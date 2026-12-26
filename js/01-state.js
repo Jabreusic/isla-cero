@@ -802,7 +802,7 @@ function useToilet(){
   }
   S.toiletDueDay=S.d+3;
   if(typeof PLAYER_LIFE!=='undefined')PLAYER_LIFE.toilet();
-  if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,'sit',2.6);
+  if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,'toilet',3.0);
   S.dirtyToilets=S.dirtyToilets||{};
   const inPublicBath=typeof inBld!=='undefined'&&inBld&&inBld.int&&inBld.int.id==='ducha';
   const pool=[...(typeof NP!=='undefined'&&Array.isArray(NP)?NP:[]),...(typeof AM!=='undefined'&&Array.isArray(AM)?AM:[])];
@@ -827,6 +827,7 @@ function useToilet(){
     if(typeof shout==='function'){
       if(nearby.length){
         const speaker=nearby[Math.floor(Math.random()*nearby.length)];
+        if(typeof anm==='function')anm(speaker,'bad_smell',3.2);
         shout(speaker,noWatLines[Math.floor(Math.random()*noWatLines.length)],4.5);
         if(typeof addR==='function')addR(speaker.n,-4);
       }else if(inPublicBath&&typeof wit==='function'){
@@ -848,6 +849,7 @@ function useToilet(){
     ];
     if(nearby.length){
       const speaker=nearby[Math.floor(Math.random()*nearby.length)];
+      if(typeof anm==='function')anm(speaker,'bad_smell',3.2);
       shout(speaker,lines[Math.floor(Math.random()*lines.length)],4.2);
     }else if(typeof wit==='function'){
       wit(lines,'bano_publico');
@@ -1499,6 +1501,9 @@ function msg(from,text,opts){
   if(!dupRecent){
     S.msgs.unshift({d:S.d,dw:dayN(),from:sender,text:clean,u:1});
     S.msgs=S.msgs.slice(0,12);
+    if(!(opts&&opts._fromChat)&&typeof LIFE!=='undefined'&&typeof LIFE.syncIncomingMsg==='function'){
+      try{LIFE.syncIncomingMsg(sender,clean)}catch(_){}
+    }
   }
   if(typeof S!=='undefined'&&S&&S.phone&&Number(S.phone.bat)<=0)return;
   const pop=typeof document!=='undefined'&&document.getElementById?document.getElementById('msgPop'):null;

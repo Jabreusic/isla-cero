@@ -2280,10 +2280,10 @@ const BIZ_ECO={
             id==='safe'?(owner?`Caja fuerte: $${biz.safeCash||0}.`:'La caja fuerte está cerrada. No puedes ver su contenido.'):`${n} de ${biz.name}.`;
           const actions=[['Examinar',inspect]];
           if(owner){actions.push(['Gestionar negocio',()=>{this.openLocalDlg(biz.id);return ''}]);return actions}
-          if(id==='register')actions.push(['Asaltar directamente',()=>CRIM.playerBusinessTheft(biz.id,'mostrador','asalto').msg],['Vaciar caja',()=>CRIM.playerBusinessTheft(biz.id,'mostrador','sigilo').msg]);
-          if(id==='safe')actions.push(['Abrir y robar caja fuerte',()=>CRIM.playerBusinessTheft(biz.id,'caja_fuerte','sigilo').msg]);
-          if(id==='display')actions.push(['Hurtar mercancía exhibida',()=>CRIM.playerBusinessTheft(biz.id,'vitrina','sigilo').msg]);
-          if(id==='storage')actions.push(['Robar en trastienda',()=>CRIM.playerBusinessTheft(biz.id,'trastienda','sigilo').msg]);
+          if(id==='register')actions.push(['Asaltar directamente',()=>CRIM.attemptBusinessTheft(biz.id,'mostrador','asalto').msg],['Vaciar caja',()=>CRIM.attemptBusinessTheft(biz.id,'mostrador','sigilo').msg]);
+          if(id==='safe')actions.push(['Abrir y robar caja fuerte',()=>CRIM.attemptBusinessTheft(biz.id,'caja_fuerte','sigilo').msg]);
+          if(id==='display')actions.push(['Hurtar mercancía exhibida',()=>CRIM.attemptBusinessTheft(biz.id,'vitrina','sigilo').msg]);
+          if(id==='storage')actions.push(['Robar en trastienda',()=>CRIM.attemptBusinessTheft(biz.id,'trastienda','sigilo').msg]);
           return actions;
         };
       }

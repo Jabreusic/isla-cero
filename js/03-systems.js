@@ -782,7 +782,7 @@ const WORK_SHIFT={
       subtitle:cfg.subtitle||'Trabajando en tu turno...',
       durationSec:Math.max(2,Number(cfg.durationSec)||6.5),
       elapsedSec:0,
-      gameMinutes:Math.max(0,Number(cfg.gameMinutes)||180),
+      gameMinutes:cfg.gameMinutes===undefined?180:Math.max(0,Number(cfg.gameMinutes)||0),
       advancedMin:0,
       anim:cfg.anim||'use',
       stayPos:cfg.stayPos||(typeof pl!=='undefined'?{x:pl.x,z:pl.z}:null),

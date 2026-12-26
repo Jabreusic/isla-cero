@@ -579,9 +579,11 @@ window.ISLA_PILOT_SOURCE={
       ||(typeof K!=='undefined'&&K.shift)
       ||(typeof gpButtons!=='undefined'&&gpButtons[7]))&&!S.inj;
     const playerAiming=typeof COMBAT!=='undefined'&&!!(COMBAT.live&&COMBAT.live.aiming);
+    const playerAmbient=typeof resolveAmbientAnim==='function'
+      ?resolveAmbientAnim(pl,{locId:roomId||'',hygiene:S.y,dirty:S.wardrobe&&S.wardrobe.dirty}):'';
     const playerActivity=typeof resolveEntityAnim==='function'
       ?resolveEntityAnim(pl,{mv:pl.mv,talking:playerTalking,riding:!!riding,
-        tired:S.e<20||!!S.inj,sprinting:playerSprinting,aiming:playerAiming})
+        tired:S.e<20||!!S.inj,sprinting:playerSprinting,aiming:playerAiming,ambient:playerAmbient})
       :((typeof tm!=='undefined'&&pl.at>tm)?pl.aa:riding?'ride':pl.pose?pl.pose:(S.e<20||S.inj)?'tired':
         pl.mv?(playerSprinting?'run':'walk'):'idle');
     let peers=[];
@@ -652,8 +654,9 @@ window.ISLA_PILOT_SOURCE={
     const context=this.prepareCardContext(output);
     if(player){
       const aiming=typeof COMBAT!=='undefined'&&!!(COMBAT.live&&COMBAT.live.aiming);
+      const plAmb=typeof resolveAmbientAnim==='function'?resolveAmbientAnim(pl,{hygiene:S.y,dirty:S.wardrobe&&S.wardrobe.dirty}):'';
       const activity=typeof resolveEntityAnim==='function'
-        ?resolveEntityAnim(pl,{mv:pl.mv,tired:S.e<20||!!S.inj,aiming})
+        ?resolveEntityAnim(pl,{mv:pl.mv,tired:S.e<20||!!S.inj,aiming,ambient:plAmb})
         :(pl.at>tm?pl.aa:pl.pose?pl.pose:(S.e<20||S.inj)?'tired':pl.mv?'walk':undefined);
       const fx=view?view.fx:(pl.fx>=0?1:-1);
       const bk=view?!!view.bk:pl.bk;
@@ -661,8 +664,9 @@ window.ISLA_PILOT_SOURCE={
       drawing.drawSprite(context,plColor(),size/2,baseY,unit,9,view?.vehiclePose?0:pl.mv,fx,0,false,
         view?.vehiclePose||activity,bk,fm,false);
     }else{
+      const npcAmb=typeof resolveAmbientAnim==='function'?resolveAmbientAnim(character,{hygiene:character.L&&character.L.y,dirty:character.L&&character.L.clothesDirty}):'';
       const activity=typeof resolveEntityAnim==='function'
-        ?resolveEntityAnim(character,{mv:character.mv,rushing:character.rushing,schedAct:!character.mv?character.sAct:''})
+        ?resolveEntityAnim(character,{mv:character.mv,rushing:character.rushing,schedAct:!character.mv?character.sAct:'',ambient:npcAmb})
         :(character.at>tm?character.aa:character.rushing&&character.mv?'run':!character.mv?character.sAct:undefined);
       const fx=view?view.fx:(character.fx||1);
       const bk=view?!!view.bk:character.bk;

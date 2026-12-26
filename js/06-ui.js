@@ -416,7 +416,8 @@ function triggerActionVisuals(o,label,resTxt,actionMeta){
   }
   let pAnim='talk',pDur=2.0,aAnim=actor?'talk':'',aDur=3.0,pBub='';
   if(/cocin|estufa|microondas|cafetera|freír/i.test(lb)){pAnim='cook';pDur=2.5}
-  else if(/inodoro|usar el baño|ir al baño/i.test(lb)){pAnim='sit';pDur=2.6}
+  else if(/inodoro|usar el baño|ir al baño/i.test(lb)){pAnim='toilet';pDur=3.0}
+  else if(/empujar/i.test(lb)){pAnim='push';pDur=1.6}
   else if(/lavamanos|lavarse las manos|lavar ropa|jabón/i.test(lb)){pAnim='wash';pDur=2.2}
   else if(/duchar|bañar/i.test(lb)){pAnim='shower';pDur=2.6}
   else if(/dormir|siesta|descansar|acostar/i.test(lb)){pAnim='sleep';pDur=2.5}
@@ -1664,6 +1665,7 @@ function phoneMapSelect(id){const place=phoneMapPlace(id);if(!place)return toast
   }
   if(typeof NAV_HUD!=='undefined'&&typeof NAV_HUD.setPersonalRoute==='function')NAV_HUD.setPersonalRoute(place);else{S.phone.route=id;S.phone.routeSource='personal';save()}menu('map');toast(`📍 ${place.n} · ${place.d} m · Ruta personal marcada`)}
 function phoneMapClear(){if(typeof NAV_HUD!=='undefined'&&typeof NAV_HUD.clearGpsRoute==='function')NAV_HUD.clearGpsRoute({silent:true});else{delete S.phone.route;delete S.phone.personalRoute;delete S.phone.routeSource}save();menu('map');toast('Ruta personal eliminada.')}
+function phoneMapFocusMission(id){if(typeof MD==='undefined'||typeof MD.focusMissionBlip!=='function')return;MD.focusMissionBlip(id);menu('map')}
 function phoneMapZoom(delta){if(typeof WORLD_EXP==='undefined')return;WORLD_EXP.setMapZoom(delta);menu('map')}
 function phoneTuneRadio(index){if(typeof AUDIO==='undefined'||typeof RADIO_STATIONS==='undefined')return;toast(AUDIO.tuneRadio(index));menu('radio')}
 function drawPhoneMapRoute(){
@@ -1679,6 +1681,30 @@ function drawPhoneMapRoute(){
     const x=(pin.x-cx)/span*mc.width+mc.width/2,z=(pin.z-cz)/span*mc.height+mc.height/2;
     if(x<0||z<0||x>mc.width||z>mc.height)continue;
     ctx.fillStyle=pin.id===S.phone.route?'#ffcc66':'#10263e';ctx.beginPath();ctx.arc(x,z,10,0,Math.PI*2);ctx.fill();ctx.fillText(pin.icon,x,z);
+  }
+  // Puntos de misión tipo GTA sobre el mapa CERO-TEL (C, R, CH, M, S, V, ?)
+  if(typeof MD!=='undefined'&&typeof MD.getMapBlips==='function'){
+    const blips=MD.getMapBlips();
+    for(let i=blips.length-1;i>=0;i--){
+      const b=blips[i];
+      if(!b||!Number.isFinite(b.x)||!Number.isFinite(b.z))continue;
+      const x=(b.x-cx)/span*mc.width+mc.width/2;
+      const z=(b.z-cz)/span*mc.height+mc.height/2;
+      if(x<-12||z<-12||x>mc.width+12||z>mc.height+12)continue;
+      const r=b.tracked||b.status==='ready'?11.5:(b.type==='main'?10:8.5);
+      if(b.tracked||b.status==='ready'||b.status==='active'){
+        ctx.strokeStyle=b.color||'#facc15';
+        ctx.lineWidth=2.5;
+        ctx.beginPath();ctx.arc(x,z,r+3,0,Math.PI*2);ctx.stroke();
+      }
+      ctx.fillStyle=b.color||'#facc15';
+      ctx.strokeStyle='#090d16';
+      ctx.lineWidth=2;
+      ctx.beginPath();ctx.arc(x,z,r,0,Math.PI*2);ctx.fill();ctx.stroke();
+      ctx.fillStyle='#090d16';
+      ctx.font=`900 ${b.letter.length>1?8.5:10.5}px system-ui`;
+      ctx.fillText(b.letter,x,z+0.5);
+    }
   }
   ctx.restore();
   const place=phoneMapPlace(S.phone.route);if(!place||place.cat==='mios')return;
@@ -1885,7 +1911,10 @@ const GAME_SESSION=(()=>{
     // 6. Restaurar NPCs base a sus coordenadas y estados originales
     restoreBaseNpcs();
 
-    // 7. Limpiar cachés de navegación GPS y objetivos
+    // 7. Limpiar cachés de navegación GPS, cinemáticas y objetivos
+    if(typeof CINEMATICS!=='undefined'&&typeof CINEMATICS.reset==='function'){
+      try{CINEMATICS.reset()}catch(_){}
+    }
     if(typeof NAV_HUD!=='undefined'&&typeof NAV_HUD.resetSession==='function'){
       try{NAV_HUD.resetSession()}catch(_){}
     }
@@ -2447,7 +2476,7 @@ function openCustomOrigin(){
 function menu(tab){if(S.phone&&S.phone.bat<=0&&tab!=='force'){phoneDeadScreen();return}
   if(!tab||tab==='home'){
     phTab='home';phoneHistory=[];phoneInternetCache.clear();if(!cur||!cur.phone){if(drainBat(.5)<=0){phoneDeadScreen();return}}
-    const unr=S.msgs.filter(m=>m.u).length;
+    const unr=Math.max(S.msgs.filter(m=>m.u).length,typeof LIFE!=='undefined'&&typeof LIFE.unreadTotal==='function'?LIFE.unreadTotal():0);
     const badSec=Object.values(S.sectors||{}).filter(s=>s.st!=='normal').length;
     const installed=ensureInstalledApps();
     const availStore=PHONE_APP_STORE_CATALOG.filter(a=>!installed.includes(a.id)).length;
@@ -2592,15 +2621,36 @@ if(phTab==='hoy'){
   const routeInfo=(route&&typeof NAV_HUD!=='undefined'&&typeof NAV_HUD.computeRoute==='function'&&typeof pl!=='undefined'&&pl)
     ?NAV_HUD.computeRoute({x:pl.x,z:pl.z},{x:route.x,z:route.z}):null;
   const routeDistLabel=route?(routeInfo&&routeInfo.ok?`${routeInfo.distance} m por red vial`:`${route.d} m`):'';
-  const categories=[['cerca','Cerca'],['mios','Casa y vehículos'],['tramites','Trámites'],['salud','Salud'],['compras','Compras'],['dinero','Dinero'],['trabajo','Trabajo'],['transporte','Transporte'],['todos','Todos']];
-  body=`Mapa de Isla Cero · Estás en ${dn.n}. ${route?`Destino personal: ${route.n} (${routeDistLabel}).`:activeObj?`Objetivo activo: ${activeObj.title}.`:'Elige un destino para marcarlo.'}`;
-  html=`<div class="map-location"><span>📍 Tu ubicación</span><strong>${esc(dn.n)}</strong><small>${esc(dn.sub)} · Punto azul en el mapa</small></div>`
+  const missionBlips=typeof MD!=='undefined'&&typeof MD.getMapBlips==='function'?MD.getMapBlips():[];
+  const categories=[['misiones',`🎯 Misiones (${missionBlips.length})`],['cerca','Cerca'],['mios','Casa y vehículos'],['tramites','Trámites'],['salud','Salud'],['compras','Compras'],['dinero','Dinero'],['trabajo','Trabajo'],['transporte','Transporte'],['todos','Todos']];
+  const activeBlip=activeObj&&activeObj.missionId?missionBlips.find(b=>b.missionId===activeObj.missionId):null;
+  const activeProgHtml=activeBlip
+    ?`<div class="mbar" style="margin:5px 0 3px"><span style="width:${activeBlip.status==='available'?15:Math.max(12,activeBlip.pct)}%;background:${esc(activeBlip.color||'#facc15')}"></span></div><small style="color:var(--mut)">${activeBlip.status==='ready'?'✅ Lista para resolver':activeBlip.status==='active'?`Progreso: ${activeBlip.progress}/${activeBlip.total} pistas (${activeBlip.pct}%)`:`Misión por iniciar · Cap. ${activeBlip.chapter}`} · ${esc(activeBlip.instruction)}</small>`
+    :`<span>${esc(activeObj?(activeObj.nextAction||activeObj.description||''):'')}</span>`;
+  const missionListHtml=missionBlips.length
+    ?missionBlips.map(b=>{
+      const stTxt=b.status==='ready'?'✅ Lista para decidir':b.status==='active'?`En curso · ${b.progress}/${b.total} (${b.pct}%)`:`${b.type==='main'?`Historia Cap. ${b.chapter}`:'Secundaria'} · Iniciar`;
+      return `<button class="map-place" type="button" onclick="phoneMapFocusMission('${esc(b.missionId)}')" style="${b.tracked?'border-left:3px solid #facc15':''}">
+        <span class="map-place-icon" style="background:${esc(b.color)};color:#090d16;border-radius:999px;font-weight:900;font-size:12px;width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;border:2px solid #090d16">${esc(b.letter)}</span>
+        <span class="map-place-copy">
+          <strong>${b.tracked?'🎯 ':''}${esc(b.title)} <small style="color:var(--ac)">${esc(stTxt)}</small></strong>
+          <small>${esc(b.instruction)}</small>
+          ${b.status!=='available'?`<div class="mbar" style="margin-top:4px"><span style="width:${Math.max(10,b.pct)}%;background:${esc(b.color)}"></span></div>`:''}
+        </span>
+        <b>${b.dist} m</b>
+      </button>`;
+    }).join('')
+    :'<div class="card" style="color:var(--mut)">No hay misiones pendientes en este capítulo.</div>';
+  body=`Mapa de Isla Cero · Estás en ${dn.n}. ${route?`Destino personal: ${route.n} (${routeDistLabel}).`:activeObj?`Objetivo activo: ${activeObj.title}.`:'Elige un destino o punto de misión.'}`;
+  html=`<div class="map-location"><span>📍 Tu ubicación</span><strong>${esc(dn.n)}</strong><small>${esc(dn.sub)} · Punto azul en el mapa · Letras = misiones tipo GTA</small></div>`
     +(route?`<div class="map-route"><div><small>🔵 RUTA GPS PERSONAL</small><strong>${esc(route.n)}</strong><span>${esc(routeDistLabel)}</span></div><button type="button" onclick="phoneMapClear()" aria-label="Quitar destino personal">✕</button></div>`:'')
-    +(activeObj?`<div class="map-route" style="border-left:4px solid ${esc(activeObj.color||'#facc15')}"><div><small>${esc(activeObj.icon||'🎯')} OBJETIVO ACTIVO</small><strong>${esc(activeObj.title)}</strong><span>${esc(activeObj.nextAction||activeObj.description||'')}</span></div></div>`:'')
+    +(activeObj?`<div class="map-route" style="border-left:4px solid ${esc(activeObj.color||'#facc15')}"><div><small>${esc(activeObj.icon||'🎯')} ${activeObj.blipLetter?`[${esc(activeObj.blipLetter)}] `:''}OBJETIVO ACTIVO</small><strong>${esc(activeObj.title)}</strong>${activeProgHtml}</div></div>`:'')
     +`<div class="map-zoom"><button type="button" onclick="phoneMapZoom(-1)" aria-label="Alejar mapa">−</button><span>${typeof WORLD_EXP!=='undefined'?esc(WORLD_EXP.ZOOM_LEVELS[clamp(S.worldExp.mapZoom||0,0,WORLD_EXP.ZOOM_LEVELS.length-1)].label):'Mapa'}</span><button type="button" onclick="phoneMapZoom(1)" aria-label="Acercar mapa">+</button></div>`
     +`<div class="map-categories">${categories.map(([id,label])=>`<button type="button" class="${id===phoneMapCategory?'on':''}" onclick="phoneMapOpen('${id}')">${label}</button>`).join('')}</div>`
-    +`<div class="id-section-title">${phoneMapCategory==='cerca'?'Cerca de ti':categories.find(c=>c[0]===phoneMapCategory)?.[1]||'Lugares'} <span>${visible.length} lugares</span></div>`
-    +visible.map(place=>`<button class="map-place" type="button" onclick="phoneMapSelect('${place.id}')"><span class="map-place-icon">${placeIcon(place.id)||place.icon}</span><span class="map-place-copy"><strong>${esc(place.n)}</strong><small>${esc(place.desc)}</small></span><b>${place.d} m</b></button>`).join('');
+    +(phoneMapCategory==='misiones'
+      ?`<div class="id-section-title">Puntos de Misión (tipo GTA) <span>${missionBlips.length} puntos</span></div>`+missionListHtml
+      :`<div class="id-section-title">${phoneMapCategory==='cerca'?'Cerca de ti':categories.find(c=>c[0]===phoneMapCategory)?.[1]||'Lugares'} <span>${visible.length} lugares</span></div>`
+        +visible.map(place=>`<button class="map-place" type="button" onclick="phoneMapSelect('${place.id}')"><span class="map-place-icon">${placeIcon(place.id)||place.icon}</span><span class="map-place-copy"><strong>${esc(place.n)}</strong><small>${esc(place.desc)}</small></span><b>${place.d} m</b></button>`).join(''));
 }else if(phTab==='gente'){
   opts.push(['🎨 Gangas y territorio',()=>GANGAS.open()],['🌙 Trapicheo · Niebla',()=>TRAPICHEO.open()]);
   const ppl=['Doña Rosa','Chino, mecánico','Mikey','Yeyo, ambulante','Vecina Carmen','Doña Milagros','Sofía, periodista','Lic. Vargas','Mateo, sindicalista','El Capitán','Camila, hotel'];
@@ -2609,7 +2659,8 @@ if(phTab==='hoy'){
   const facs=[['Barrio Sur',S.hon.g,'#f4a261'],['Comerciantes',S.hon.m,'#34d399'],['Calle / Pandillas',S.hon.c,'#a855f7'],['Policía Metro.',S.hon.p,'#38bdf8'],['Consorcio Cero',S.hon.k,'#f43f5e']];
   html=`<div class="card"><h4>❤️ Círculo Social</h4><div><b>Pareja:</b> ${esc((S.social&&S.social.partner)||'Soltero/a')}</div><div><b>Panas/Aliados:</b> ${esc((S.social&&S.social.allies.length)?S.social.allies.join(', '):'Ninguno (sube confianza a 35+)')}</div><div><b>Enemigos:</b> ${esc((S.social&&S.social.enemies.length)?S.social.enemies.join(', '):'Ninguno')}</div></div>`
     +`<div class="card"><h4>Facciones de Isla Cero</h4>${facs.map(([nm,v,col])=>`<div class="fbar"><span>${nm}</span><div class="mbar"><span style="width:${clamp((v+100)/2,4,100)}%;background:${col}"></span></div><span style="text-align:right">${f(v)}</span></div>`).join('')}</div>`
-    +`<div class="card"><h4>Contactos y Confianza</h4>${ppl.map(n=>`<div style="display:flex;justify-content:space-between;padding:2px 0;border-bottom:1px solid var(--bd)"><span>${esc(n)}</span><b>${relTag(R(n))} (${f(R(n))})</b></div>`).join('')}</div>`;
+    +`<div class="card"><h4>Contactos y Confianza (toca 💬 para chatear)</h4>${ppl.map(n=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid var(--bd)"><span>${esc(n)}</span><span style="display:inline-flex;align-items:center;gap:6px"><b>${relTag(R(n))} (${f(R(n))})</b>${typeof LIFE!=='undefined'?`<button type="button" class="pill" style="cursor:pointer;background:#075e54;color:#fff;border:none" onclick="LIFE.startDirectChat('${esc(n)}')">💬</button>`:''}</span></div>`).join('')}</div>`;
+  if(typeof LIFE!=='undefined')opts.push(['💬 Abrir Cero-Chat (WhatsApp)',()=>{LIFE.openChatApp();return ''},'pri']);
   opts.push(['← Pantalla de Inicio',()=>{menu('home');return ''}]);
 }else{
   const stations=typeof RADIO_STATIONS!=='undefined'?RADIO_STATIONS:[];
@@ -2837,12 +2888,13 @@ function closedDoorDlg(b){
   ]})}
 let tgt=null;function act(){if(cur)return;if(typeof CARIB!=='undefined'&&CARIB.SANDBOX&&CARIB.SANDBOX.active){CARIB.SANDBOX.openTools();return}if(typeof PHYS!=='undefined'&&PHYS.decorMode&&PHYS.decorMode.active){toast(PHYS.confirmDecorPlace().msg);return}if(typeof CARIB!=='undefined'&&CARIB.isRidingTransit()){CARIB.exitTransit();return}if(typeof MP_LOCAL!=='undefined'&&MP_LOCAL.isPassenger()){MP_LOCAL.leavePassenger();return}if(riding){dismount2();return}if(!tgt)return;if(tgt.groundItemId){toast(WORLD_ITEMS.pick(tgt.groundItemId));return}if(tgt.closedBld){closedDoorDlg(tgt.closedBld);return}if(tgt.vehicleRef){vehDlg(tgt.vehicleRef,tgt.vehiclePart);return}if(tgt.veh){vehDlg(tgt,tgt.vehiclePart);return}if(tgt.parkedTr){if(typeof CARIB!=='undefined'&&CARIB.npcVehDlg)CARIB.npcVehDlg(tgt.parkedTr,tgt.vehiclePart);else ECO.inspectParkedTrunk(tgt.parkedTr);return}if(tgt.ubox){uboxDlg(tgt);return}show(tgt)}
 function emoteDlg(){
-  const poseName={sit:'Sentado 🪑',lie:'Recostado 🛋️',crouch:'Agachado / Sigilo 🧎'}[pl.pose||'']||'De pie 🧍';
+  const poseName={sit:'Sentado en silla 🪑',sit_chair:'Sentado en silla 🪑',sit_floor:'Sentado en el suelo 🧘',lie:'Recostado 🛋️',crouch:'Agachado / Sigilo 🧎'}[pl.pose||'']||'De pie 🧍';
   const body=`Postura actual: ${poseName}\n• Sentarse o recostarse recupera energía suavemente.\n• Agacharse activa paso sigiloso.\n• Siesta rápida disponible con energía menor a 40%.`;
   const homeId=(typeof activeHomeLocationId==='function'?activeHomeLocationId():((upFloor&&['cuarto_p2','pension_palma_p2','casa_barrio','apto_ciudad'].includes(upFloor.id))?upFloor.id:(inBld&&inBld.int&&inBld.int.id==='casa_barrio')?'casa_barrio':''));
   const openPoses=()=>{
     show({n:'🧘 Posturas y Descanso',x:pl.x,z:pl.z,selfActionMenu:1,pieChip:`Postura: ${poseName} · Energía ${Math.round(S.e)}%`,o:()=>[
-      [pl.pose==='sit'?'🧍 Ponerse de pie':'🪑 Sentarse',()=>{pl.pose=pl.pose==='sit'?'':'sit';pl.bedSleep=null;if(typeof cancelStationaryAnim==='function')cancelStationaryAnim(pl);toast(pl.pose?'🪑 Te sientas a descansar.':'Te pones de pie.');return ''}],
+      [pl.pose==='sit'||pl.pose==='sit_chair'?'🧍 Ponerse de pie':'🪑 Sentarse en silla',()=>{pl.pose=(pl.pose==='sit'||pl.pose==='sit_chair')?'':'sit_chair';pl.bedSleep=null;if(typeof cancelStationaryAnim==='function')cancelStationaryAnim(pl);toast(pl.pose?'🪑 Te sientas en la silla.':'Te pones de pie.');return ''}],
+      [pl.pose==='sit_floor'?'🧍 Ponerse de pie':'🧘 Sentarse en el suelo',()=>{pl.pose=pl.pose==='sit_floor'?'':'sit_floor';pl.bedSleep=null;if(typeof cancelStationaryAnim==='function')cancelStationaryAnim(pl);toast(pl.pose?'🧘 Te sientas en el suelo.':'Te pones de pie.');return ''}],
       [pl.pose==='lie'?'🧍 Ponerse de pie':'🛋️ Recostarse',()=>{
         if(pl.pose==='lie'){pl.pose='';pl.bedSleep=null;toast('Te levantas.');return ''}
         const nearBed=typeof findNearbyBed==='function'?findNearbyBed():null;
@@ -2864,7 +2916,12 @@ function emoteDlg(){
     return '';
   };
   const openGestures=()=>{
-    const gestures=[['👋 Saludar','wave',2.2],['💃 Bailar','dance',4],['🎉 Celebrar','cheer',2.5],['💭 Pensar','think',3],['🤔 Dudar','doubt',2.8],['🗣️ Llamar','talk',2.6]];
+    const gestures=[
+      ['👋 Saludar','wave',2.2],['💃 Bailar','dance',4],['🎉 Celebrar','cheer',2.5],
+      ['💪 Empujar','push',1.8],['😮‍💨 Respirar profundo','breathe',3.4],['👀 Mirar a los lados','look_around',3.0],
+      ['👃 Olerse los sobacos','sniff_armpit',2.6],['🥵 Calor','hot',3.2],['🥶 Frío','cold',3.2],
+      ['🤢 Mal olor','bad_smell',3.0],['💭 Pensar','think',3],['🤔 Dudar','doubt',2.8],['🗣️ Llamar','talk',2.6]
+    ];
     show({n:'🎭 Gestos',x:pl.x,z:pl.z,selfActionMenu:1,o:()=>[
       ...gestures.map(([label,anim,duration])=>[label,()=>{pl.pose='';pl.bedSleep=null;anm(pl,anim,duration);toast(label);return ''}]),
       ['← Volver',()=>{emoteDlg();return ''},'cls']

@@ -233,12 +233,12 @@ const MD={
   },
   mapTarget(giver){
     const map={
-      'Doña Rosa':'rosa','Vecina Carmen':'rosa','Doña Lourdes, casera':'cuarto','Doña Mireya':'banca','Don Pancho':'rosa','Pelao':'rosa',
-      'Chino, mecánico':'taller','Ing. Valdés':'taller','Yeyo, ambulante':'taller','El Gato, empeñero':'pawn',
+      'Doña Rosa':'rosa','Vecina Carmen':'rosa','Doña Lourdes, casera':'cuarto','Doña Mireya':'banca','Don Pancho':'rosa','Pelao':'rosa','Doña Milagros':'botica','Doña Elsa, cajera':'coop',
+      'Chino, mecánico':'taller','Ing. Valdés':'planta','Yeyo, ambulante':'taller','El Gato, empeñero':'pawn',
       'Mikey':'rosa','Sofía, periodista':'ayuntamiento','Lic. Vargas':'ayuntamiento','Secretaria Magaly':'ayuntamiento',
       'Alcalde Don Aurelio':'ayuntamiento','Elena, recepción':'consorcio','Sargento Ortiz':'comisaria',
-      'Mateo, sindicalista':'puerto','El Capitán':'puerto','Don Ernesto':'ferreteria',
-      'Camila, hotel':'hotel','Turista Leo':'hotel','Crupier Renata':'casino','Farmacéutica Irene':'farmacia_playa',
+      'Mateo, sindicalista':'puerto','El Capitán':'puerto','Don Ernesto':'ferreteria','Doña Clara':'puerto',
+      'Camila, hotel':'hotel','Turista Leo':'hotel','Crupier Renata':'casino','Farmacéutica Irene':'farmacia_playa','Beto, bartender':'playa_bar',
       'Don Ramiro, gerente':'super_lomas','Dra. Beatriz':'clinica_lomas','Arq. Sofía Méndez':'casa_lomas','Barista Dani':'cafe_lomas',
       'Don Tobías, agricultor':'finca_valle','Doña Maritza':'coop_valle','Guía Mateo Forestal':'cabana_valle',
       'Despachador Héctor':'terminal_norte','Sup. Alejandro':'cerologistica','Bombero Kelvin':'gas_norte',
@@ -412,6 +412,124 @@ const MD={
       dynamic:!!(loc&&loc.dynamic)
     };
   },
+  BLIP_CONTACTS:{
+    'Vecina Carmen':{letter:'C',color:'#facc15'},
+    'Doña Rosa':{letter:'R',color:'#34d399'},
+    'Chino, mecánico':{letter:'CH',color:'#fb923c'},
+    'Mikey':{letter:'M',color:'#f87171'},
+    'Sofía, periodista':{letter:'S',color:'#818cf8'},
+    'Lic. Vargas':{letter:'V',color:'#38bdf8'},
+    'Secretaria Magaly':{letter:'MG',color:'#c084fc'},
+    'Mateo, sindicalista':{letter:'MT',color:'#f59e0b'},
+    'El Capitán':{letter:'CP',color:'#0ea5e9'},
+    'Camila, hotel':{letter:'CM',color:'#22d3ee'},
+    'Doña Lourdes, casera':{letter:'L',color:'#f472b6'},
+    'Doña Milagros':{letter:'ML',color:'#4ade80'},
+    'Doña Elsa, cajera':{letter:'E',color:'#60a5fa'},
+    'Ing. Valdés':{letter:'IV',color:'#2dd4bf'},
+    'Yeyo, ambulante':{letter:'Y',color:'#fbbf24'}
+  },
+  getBlipMeta(m){
+    if(!m)return {letter:'?',color:'#a855f7'};
+    if(m.type!=='main')return {letter:'?',color:'#a855f7'};
+    const c=this.BLIP_CONTACTS[m.giver];
+    if(c)return c;
+    const ch=String(m.giver||'M').trim().charAt(0).toUpperCase()||'M';
+    return {letter:ch,color:'#facc15'};
+  },
+  getMapBlips(){
+    const c=this.ensure();
+    const blips=[];
+    const px=typeof pl!=='undefined'&&pl&&Number.isFinite(pl.x)?pl.x:0;
+    const pz=typeof pl!=='undefined'&&pl&&Number.isFinite(pl.z)?pl.z:0;
+    Object.values(MISSIONS).forEach(m=>{
+      if(!m)return;
+      const isActive=!!c.active[m.id];
+      const isAvail=!isActive&&this.canStart(m.id);
+      if(!isActive&&!isAvail)return;
+      const target=this.getNextTarget(m.id);
+      let bx=target&&Number.isFinite(target.x)?target.x:null;
+      let bz=target&&Number.isFinite(target.z)?target.z:null;
+      if(!Number.isFinite(bx)||!Number.isFinite(bz)){
+        const fallback=this.resolveEntityCoords(m.giver,this.mapTarget(m.giver));
+        if(fallback&&Number.isFinite(fallback.x)&&Number.isFinite(fallback.z)){bx=fallback.x;bz=fallback.z}
+      }
+      if(!Number.isFinite(bx)||!Number.isFinite(bz))return;
+      const meta=this.getBlipMeta(m);
+      const st=c.active[m.id];
+      const need=m.minClues||1;
+      const got=st?Math.min(need,(st.clues||[]).length):0;
+      const isReady=isActive&&this.ready(m.id);
+      const status=isReady?'ready':isActive?'active':'available';
+      const pct=isActive?Math.min(100,Math.round((got/need)*100)):0;
+      blips.push({
+        id:m.id,
+        missionId:m.id,
+        title:m.title,
+        summary:m.summary||'',
+        type:m.type==='main'?'main':'side',
+        chapter:m.chapter||1,
+        district:m.district||'barrio',
+        districtLabel:this.districtLabel(m.district),
+        giver:m.giver,
+        npc:(target&&target.npc)||m.giver,
+        letter:meta.letter,
+        color:status==='ready'?'#22c55e':status==='active'?'#facc15':meta.color,
+        status,
+        tracked:c.tracked===m.id,
+        progress:got,
+        total:need,
+        pct,
+        instruction:this.objective(m.id),
+        nextAction:(target&&target.nextAction)||`Hablar con ${m.giver}`,
+        x:bx,
+        z:bz,
+        placeId:(target&&target.placeId)||this.mapTarget(m.giver)||null,
+        dist:Math.round(Math.hypot(bx-px,bz-pz))
+      });
+    });
+    // Orden: activa seguida > otras activas > principales disponibles > secundarias disponibles > distancia
+    const rank=b=>(b.tracked?0:b.status==='ready'?1:b.status==='active'?2:b.type==='main'?3:4);
+    blips.sort((a,b)=>(rank(a)-rank(b))||(a.chapter-b.chapter)||(a.dist-b.dist));
+    return blips;
+  },
+  focusMissionBlip(id){
+    const c=this.ensure(),m=MISSIONS[id];
+    if(!m)return false;
+    if(c.active[id]){
+      this.track(id);
+      return true;
+    }
+    if(!this.canStart(id))return false;
+    const t=this.getNextTarget(id);
+    if(!t)return false;
+    const meta=this.getBlipMeta(m);
+    const label=`[${meta.letter}] ${m.title} · Hablar con ${m.giver}`;
+    if(typeof NAV_HUD!=='undefined'&&typeof NAV_HUD.setPersonalRoute==='function'&&Number.isFinite(t.x)&&Number.isFinite(t.z)){
+      NAV_HUD.setPersonalRoute({id:t.placeId||`mission_start_${id}`,placeId:t.placeId,x:t.x,z:t.z,label,entity:m.giver,kind:m.type==='main'?'main_mission':'side_mission'});
+    }else if(S.phone&&t.placeId){
+      S.phone.route=t.placeId;S.phone.routeSource='personal';
+    }
+    this._notifyNavHud();
+    if(typeof toast==='function')toast(`📍 [${meta.letter}] ${m.title}: ve con ${m.giver} (${this.districtLabel(m.district)})`);
+    save();
+    return true;
+  },
+  _notifyNavHud(){
+    if(typeof NAV_HUD!=='undefined'&&typeof NAV_HUD.invalidateSharedGps==='function'){
+      try{NAV_HUD.invalidateSharedGps();}catch(_){}
+    }
+  },
+  getNextStoryMission(){
+    const c=this.ensure();
+    const curCh=(typeof S!=='undefined'&&Number.isFinite(S.ch))?S.ch:1;
+    const chapterFinals=new Set(['ch1_oportunidades','ch2_cooperativa','ch3_llaves']);
+    const availMain=Object.values(MISSIONS).filter(m=>m&&m.type==='main'&&m.chapter===curCh&&this.canStart(m.id));
+    if(!availMain.length)return null;
+    // Priorizar misiones de desarrollo antes del cierre del capítulo
+    const nonFinal=availMain.find(m=>!chapterFinals.has(m.id));
+    return nonFinal||availMain[0];
+  },
   _syncMissionRoute(id){
     if(typeof S==='undefined'||!S||!S.phone)return;
     const target=id?this.getNextTarget(id):null;
@@ -451,6 +569,7 @@ const MD={
         delete S.phone.routeSource;
       }
     }
+    this._notifyNavHud();
   },
   hudObjective(){
     const c=this.ensure();
@@ -477,6 +596,15 @@ const MD={
     }
     const activeEm=(c.emergent||[]).find(e=>e.status==='active');
     if(activeEm)return `🚨 Contrato (${this.districtLabel(activeEm.district)}): ${activeEm.title} (+$${activeEm.pay})`;
+    if(!c.trackPaused){
+      const nextStory=this.getNextStoryMission();
+      if(nextStory){
+        const nextT=this.getNextTarget(nextStory.id);
+        const distTag=(nextT&&typeof pl!=='undefined'&&pl&&Number.isFinite(nextT.x)&&Number.isFinite(nextT.z)&&!(typeof upFloor!=='undefined'&&upFloor))
+          ?` · ${Math.round(Math.hypot(nextT.x-pl.x,nextT.z-pl.z))} m`:'';
+        return `📖 Historia Cap. ${nextStory.chapter} (${this.districtLabel(nextStory.district)}${distTag}): Habla con ${nextStory.giver} — «${nextStory.title}»`;
+      }
+    }
     return '';
   },
   districtAnchor(dist){
@@ -669,6 +797,14 @@ const MD={
     }
     toast(`📖 Nueva misión (${m.type==='main'?'Cap. '+m.chapter:'Secundaria'}): ${m.title} · Seguimiento activo en HUD`);save();
     return `📖 Misión iniciada: «${m.title}».\n${m.summary}\n\nYa quedó fijada en tu HUD y GPS automáticamente (no necesitas entrar al Diario a seguirla).`},
+  startWithScene(id){
+    const msgOut=this.start(id);
+    if(msgOut&&typeof CINEMATICS!=='undefined'&&typeof CINEMATICS.playMissionIntro==='function'){
+      CINEMATICS.playMissionIntro(id);
+      return '';
+    }
+    return msgOut;
+  },
   clue(id,key){const c=this.ensure(),m=MISSIONS[id],st=c.active[id];if(!m||!st)return false;
     // Validar estrictamente que la pista exista en la definición de la misión
     if(!m.clues||!Object.prototype.hasOwnProperty.call(m.clues,key))return false;
@@ -740,6 +876,8 @@ const MD={
       if(nextAct&&!c.trackPaused){
         c.tracked=nextAct;
         this._syncMissionRoute(nextAct);
+      }else{
+        this._notifyNavHud();
       }
     }
     c.decisions.unshift({d:S.d,m:m.title,r:res.lb});c.decisions=c.decisions.slice(0,15);
@@ -757,14 +895,16 @@ const MD={
     }
     // 1. Llegada a Cero + Una isla de oportunidades (Vecina Carmen)
     if(n.n==='Vecina Carmen'){
-      if(this.canStart('ch1_llegada'))ops.push(['🏠 [Cap. 1] «Llegada a Cero» — Empezar en Barrio Sur',()=>this.start('ch1_llegada')]);
+      if(this.canStart('ch1_llegada'))ops.push(['🏠 [Cap. 1] «Llegada a Cero» — Empezar en Barrio Sur',()=>this.startWithScene('ch1_llegada')]);
       if(c.active.ch1_llegada&&this.ready('ch1_llegada')){
+        if(typeof CINEMATICS!=='undefined')ops.push(['🎬 [Llegada a Cero] Tomar decisión (escena)',()=>{CINEMATICS.playMissionDecision('ch1_llegada');return ''}]);
         ops.push(['🏠 [Llegada a Cero] Establecerte con cuarto seguro',()=>this.resolve('ch1_llegada','rent_room')]);
         ops.push(['🤝 [Llegada a Cero] Aceptar ayuda vecinal (+$15)',()=>this.resolve('ch1_llegada','ask_shelter')]);
         ops.push(['🌙 [Llegada a Cero] Arreglártelas solo por la calle',()=>this.resolve('ch1_llegada','street_tough')]);
       }
-      if(this.canStart('ch1_oportunidades'))ops.push(['🌟 [Cap. 1 Final] «Una isla de oportunidades» — Definir tu rumbo',()=>this.start('ch1_oportunidades')]);
+      if(this.canStart('ch1_oportunidades'))ops.push(['🌟 [Cap. 1 Final] «Una isla de oportunidades» — Definir tu rumbo',()=>this.startWithScene('ch1_oportunidades')]);
       if(c.active.ch1_oportunidades&&this.ready('ch1_oportunidades')){
+        if(typeof CINEMATICS!=='undefined')ops.push(['🎬 [Cap. 1 Final] Definir tu rumbo hacia Cap. 2 (escena)',()=>{CINEMATICS.playMissionDecision('ch1_oportunidades');return ''}]);
         ops.push(['🏘️ [Cap. 1 Final] Consolidarte con Barrio Sur (→ Cap. 2)',()=>this.resolve('ch1_oportunidades','path_community')]);
         ops.push(['💼 [Cap. 1 Final] Crecer en empresas y bancos (→ Cap. 2)',()=>this.resolve('ch1_oportunidades','path_business')]);
         ops.push(['🕶️ [Cap. 1 Final] Crecer por la vía callejera (→ Cap. 2)',()=>this.resolve('ch1_oportunidades','path_street')]);
@@ -778,8 +918,9 @@ const MD={
     }
     // 2. Un favor pendiente (Chino + Yeyo)
     if(n.n==='Chino, mecánico'){
-      if(this.canStart('ch1_favor'))ops.push(['🔧 [Cap. 1] «Un favor pendiente» — Cobrar trabajo atrasado',()=>this.start('ch1_favor')]);
+      if(this.canStart('ch1_favor'))ops.push(['🔧 [Cap. 1] «Un favor pendiente» — Cobrar trabajo atrasado',()=>this.startWithScene('ch1_favor')]);
       if(c.active.ch1_favor&&this.ready('ch1_favor')){
+        if(typeof CINEMATICS!=='undefined')ops.push(['🎬 [Un favor pendiente] Tomar decisión (escena)',()=>{CINEMATICS.playMissionDecision('ch1_favor');return ''}]);
         ops.push(['💪 [Un favor pendiente] Cobrar con firmeza (+$45)',()=>this.resolve('ch1_favor','demand_pay')]);
         ops.push(['🤝 [Un favor pendiente] Negociar $25 y contacto en Centro',()=>this.resolve('ch1_favor','negotiate_terms')]);
         ops.push(['🤷 [Un favor pendiente] Dejarlo pasar',()=>this.resolve('ch1_favor','walk_away')]);
@@ -793,7 +934,7 @@ const MD={
       if(c.active.ch1_llegada&&!c.active.ch1_llegada.clues.includes('rosa')){
         ops.push(['🔎 [Llegada a Cero] Pedir consejo para empezar en el barrio',()=>{this.clue('ch1_llegada','rosa');addR('Doña Rosa',4);return 'Doña Rosa sirve café: «Empieza en el taller de Chino o con encargos, junta para un cuarto y cuida tu nombre en la calle.»'}]);
       }
-      if(this.canStart('ch1_cuenta_luz'))ops.push(['⚡ [Cap. 1] «La cuenta de la luz» — Investigar los apagones',()=>this.start('ch1_cuenta_luz')]);
+      if(this.canStart('ch1_cuenta_luz'))ops.push(['⚡ [Cap. 1] «La cuenta de la luz» — Investigar los apagones',()=>this.startWithScene('ch1_cuenta_luz')]);
       if(c.active.ch1_cuenta_luz){
         if(this.ready('ch1_cuenta_luz')){
           if(typeof CINEMATICS!=='undefined')ops.push(['🎬 [La cuenta de la luz] Tomar decisión (escena)',()=>{CINEMATICS.playMissionDecision('ch1_cuenta_luz');return ''}]);
@@ -802,13 +943,14 @@ const MD={
         }
         ops.push(['🤷 [La cuenta de la luz] Decirle que no puedes meterte en eso',()=>this.resolve('ch1_cuenta_luz','ignore')]);
       }
-      if(this.canStart('ch1_confianza'))ops.push(['📦 [Cap. 1] «Gente de confianza» — Problema con proveedores',()=>this.start('ch1_confianza')]);
+      if(this.canStart('ch1_confianza'))ops.push(['📦 [Cap. 1] «Gente de confianza» — Problema con proveedores',()=>this.startWithScene('ch1_confianza')]);
       if(c.active.ch1_confianza&&this.ready('ch1_confianza')){
+        if(typeof CINEMATICS!=='undefined')ops.push(['🎬 [Gente de confianza] Tomar decisión (escena)',()=>{CINEMATICS.playMissionDecision('ch1_confianza');return ''}]);
         ops.push(['🚢 [Gente de confianza] Conectar con suministro directo (+$60)',()=>this.resolve('ch1_confianza','direct_supply')]);
         ops.push(['💵 [Gente de confianza] Agilizar carga en muelle (-$25 / +$70)',()=>this.resolve('ch1_confianza','bribe_customs')]);
         ops.push(['🌿 [Gente de confianza] Armar compra comunitaria (+$40 · +12 Barrio)',()=>this.resolve('ch1_confianza','local_network')]);
       }
-      if(this.canStart('side_barrio_fiado'))ops.push(['📒 [Secundaria] «La libreta de fiado» — Ayudar a Doña Rosa',()=>this.start('side_barrio_fiado')]);
+      if(this.canStart('side_barrio_fiado'))ops.push(['📒 [Secundaria] «La libreta de fiado» — Ayudar a Doña Rosa',()=>this.startWithScene('side_barrio_fiado')]);
       if(c.active.side_barrio_fiado&&this.ready('side_barrio_fiado')){
         ops.push(['🤝 [Libreta de fiado] Pagar los $20 de Don Pancho',()=>this.resolve('side_barrio_fiado','pay_pancho')]);
         ops.push(['🤷 [Libreta de fiado] No involucrarte en deudas ajenas',()=>this.resolve('side_barrio_fiado','ignore_fiado')]);
@@ -816,7 +958,7 @@ const MD={
     }
     // 4. El precio del barrio (Mikey, Doña Mireya, Sofía)
     if(n.n==='Mikey'){
-      if(this.canStart('ch1_precio_barrio'))ops.push(['🕶️ [Cap. 1] «El precio del barrio» — Cuotas de protección',()=>this.start('ch1_precio_barrio')]);
+      if(this.canStart('ch1_precio_barrio'))ops.push(['🕶️ [Cap. 1] «El precio del barrio» — Cuotas de protección',()=>this.startWithScene('ch1_precio_barrio')]);
       if(c.active.ch1_precio_barrio&&!c.active.ch1_precio_barrio.clues.includes('mikey')){
         ops.push(['🔎 [El precio del barrio] Preguntar quién cobra arriba de él',()=>{this.clue('ch1_precio_barrio','mikey');return 'Mikey entrecierra los ojos: «¿Tú crees que yo me quedo con todo? El orden en esta isla se paga hasta en las oficinas de cristal.»'}]);
       }
@@ -983,6 +1125,7 @@ function journalDlg(tab='activas'){const c=MD.ensure();
         ?emergent.map(e=>[e.status==='active'?(MD.isAtEmergentLocation(e)?`✅ Completar contrato aquí: ${e.title} (+$${e.pay})`:`📍 Marcar GPS a ${MD.districtLabel(e.district)}: ${e.title}`):`🚨 Aceptar contrato: ${e.title} (+$${e.pay})`,()=>e.status==='active'?MD.completeEmergent(e.id):MD.acceptEmergent(e.id),'pri'])
         :tab==='escenas'&&cineState
           ?[
+            [`🗣️ Voz hablada en escenas: ${cineState.voiceEnabled?'ACTIVADA':'DESACTIVADA'}`,()=>{CINEMATICS.toggleVoice();journalDlg('escenas');return ''}],
             [`⏱️ Temporizador en decisiones tensas: ${cineState.timerEnabled?'ACTIVADO':'DESACTIVADO'}`,()=>{CINEMATICS.toggleDecisionTimer();journalDlg('escenas');return ''}],
             ...cineScenes.filter(sc=>sc.seen||sc.id==='prologue_arrival').map(sc=>[`🎬 Ver escena: ${sc.title}`,()=>{CINEMATICS.play(sc.id,{replay:sc.seen});return ''},'pri'])
           ]

@@ -336,7 +336,7 @@ if(need==='lesion'||need==='enfermedad'||need==='salud'){
 if(noPwr){
   if(curB&&curB.int&&!o.clerk&&Math.random()<.55){
     goal(o,curB.x+((o.k%3)-1)*1.4,curB.z+curB.d/2+2.4,'cool_off');
-    anm(o,'tired',5);shout(o,['¡Qué calor adentro sin luz!','¡Ni un abanico sirve!','Salgo a coger fresco...'][o.k%3],2.6);return;
+    anm(o,'hot',4.5);shout(o,['¡Qué calor adentro sin luz!','¡Ni un abanico sirve!','Salgo a coger fresco...'][o.k%3],2.6);return;
   }
   if((h>=19||h<6)&&!o.clerk&&Math.random()<.45){
     goal(o,o.hx,o.hz,'rest');anm(o,'tired',4);shout(o,'Esta calle está muy oscura sin luz, me recojo.',2.4);return;
@@ -392,7 +392,7 @@ if(need==='ropa'){
 if(need==='temperatura'){
   if(clerkOnDuty){L.comfort=Math.min(100,(L.comfort||0)+15);L.nx=tm+14;return}
   const cool=findShelter(p[0],p[1]);
-  if(cool){goal(o,cool[0],cool[1],'cool_off');shout(o,'Voy a coger fresco.',2.2);return}
+  if(cool){goal(o,cool[0],cool[1],'cool_off');anm(o,'hot',3.5);shout(o,'Voy a coger fresco.',2.2);return}
 }
 if(!o.clerk&&typeof LIFE!=='undefined'&&LIFE.economicStatus&&LIFE.economicWorkAllowed(o.n)&&L.e>=32&&L.hp>=45&&L.h>=24&&L.thirst>=20&&L.y>=18){
   const economy=LIFE.economicStatus(o.n,o);
@@ -484,7 +484,8 @@ else if(a==='leisure'){
     ?ST.filter(item=>item&&['bench_park','bench','chair'].includes(item.k)).sort((x,y)=>Math.hypot(x.x-pp(o)[0],x.z-pp(o)[1])-Math.hypot(y.x-pp(o)[0],y.z-pp(o)[1]))[0]
     :null;
   const object=bench&&Math.hypot(bench.x-pp(o)[0],bench.z-pp(o)[1])<10?bench:{n:place&&place.placeName||'espacio recreativo'};
-  if(!interactNeedObject(o,g,object,'sentarse','sit',2.4))return;
+  const sitAnim=bench&&Math.hypot(bench.x-pp(o)[0],bench.z-pp(o)[1])<10?'sit_chair':'sit_floor';
+  if(!interactNeedObject(o,g,object,'sentarse',sitAnim,2.4))return;
   if(object.obj3dId&&typeof OBJ3D!=='undefined'){
     const use=OBJ3D.npcUseObject(o,'exterior',object.obj3dId);
     if(use.ok){
@@ -546,7 +547,7 @@ else if(a==='toilet'){
   const toilet=place&&place.fixture||place&&place.building&&place.building.int&&place.building.int.st
     ?place.fixture||place.building.int.st.find(item=>item&&item.k==='toilet')
     :null;
-  if(!interactNeedObject(o,g,toilet||{n:place&&place.placeName||'inodoro'},'ir_al_baño','interact',2.4))return;
+  if(!interactNeedObject(o,g,toilet||{n:place&&place.placeName||'inodoro'},'ir_al_baño','toilet',3.0))return;
   L.toiletDueAt=(S.d||1)*1440+(S.t||0)+4320;
   if(typeof NPC_MIND!=='undefined')NPC_MIND.getMind(o.n,o).toiletDueAt=L.toiletDueAt;
   done(o);

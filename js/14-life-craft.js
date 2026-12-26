@@ -179,7 +179,26 @@ function craftDlg(cat,stationType,notice=''){
   show({n:readOnly?'Recetas':'🛠️ Estación Física de Fabricación',phone:readOnly?1:0,modal:readOnly?0:1,o:()=>[]},body,html);
   if(typeof document==='undefined')return;
   document.querySelectorAll('#dv [data-craft-go]').forEach(btn=>btn.addEventListener('click',()=>{
-    const res=craftItem(btn.dataset.craftGo,st);
+    const recId=btn.dataset.craftGo;
+    const rec=CRAFT_RECIPES.find(r=>r.id===recId);
+    if(rec&&typeof WORK_SHIFT!=='undefined'&&WORK_SHIFT.start&&document.getElementById('workShiftHud')){
+      if(!knownCraftRecipes().some(k=>k.id===recId)||!hasReqs(rec.req,st)||(S.e||0)<(rec.vehMod?10:6)){
+        const err=craftItem(recId,st);toast(err);craftDlg(c,st,err);return;
+      }
+      WORK_SHIFT.start({
+        title:rec.cat==='cook'?`🍳 Cocinando: ${rec.n}`:`🛠️ Fabricando: ${rec.n}`,
+        subtitle:stLabel,
+        timed:true,
+        durationSec:rec.vehMod?5:3.5,
+        gameMinutes:0,
+        anim:rec.cat==='cook'?'cook':'hammer',
+        stayPos:typeof pl!=='undefined'?{x:pl.x,z:pl.z}:null,
+        maxRadius:2.6,
+        onComplete:()=>craftItem(recId,st)
+      });
+      return;
+    }
+    const res=craftItem(recId,st);
     toast(res);
     craftDlg(c,st,res);
   }));
@@ -231,6 +250,7 @@ function dismantleItemToScrap(invIndex){
   if(!id||!ITEMS[id])return 'No se encontró ese objeto en tu inventario.';
   const yields=scrapYieldForItem(id);
   if(!yields.length)return `${ITEMS[id].n} no se puede desarmar en piezas útiles.`;
+  if(Number.isFinite(S.e)&&S.e<4)return 'Estás demasiado cansado para desarmar piezas (necesitas 4% de energía).';
   const extraSlots=Math.max(0,yields.length-1);
   if(typeof invCap==='function'&&S.inv.length+extraSlots>invCap())return `Necesitas ${extraSlots} espacio(s) libre(s) en la mochila para desarmar ${ITEMS[id].n}.`;
   const removed=S.inv.splice(invIndex,1)[0];
@@ -239,6 +259,9 @@ function dismantleItemToScrap(invIndex){
   yields.forEach(partId=>{
     if(ITEMS[partId]){S.inv.push(partId);gained.push(ITEMS[partId].n)}
   });
+  if(Number.isFinite(S.e))S.e=Math.max(0,S.e-4);
+  if(typeof anm==='function'&&typeof pl!=='undefined')anm(pl,'hammer',1.4);
+  if(typeof adv==='function')adv(10,'work');
   if(typeof HUELLA!=='undefined')HUELLA.practice('mec','desarmar_chatarra',{diff:1});
   if(typeof save==='function')save();
   return `♻️ Desarmaste ${ITEMS[removed].n} y obtuviste: ${gained.join(' + ')}.`;

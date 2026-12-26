@@ -136,22 +136,24 @@ const URBAN={
     b.i=b.workPhase?BUILD_PHASES[b.workPhase]:lot.use;
     const finished=st==='apartments'||st==='business';
     if(finished&&!b.int){
-      const index=CO.indexOf(b._collisionRect);
-      if(index>=0)CO.splice(index,1);
+      if(typeof CO!=='undefined'&&b._collisionRect){
+        const index=CO.indexOf(b._collisionRect);
+        if(index>=0)CO.splice(index,1);
+      }
       const home=st==='apartments',hotel=/hotel|posada/i.test(lot.use);
       const desk={k:home?'sofa':'counter',n:lot.use,i:'Servicios y administración',x:b.x,z:b.z-.8,
         w:2,d:.8,h:1,c:'#986747',b,o:()=>this.lotMenuOpts(id)};
       b.int={id,fl:'tile',wc:'#f1e9da',dw:2,st:[desk],nativeFacade:{trim:'#fbce78',frame:'#344650',central:home,kind:home?'home':hotel?'hotel':'market',label:b.sg}};
-      ST.push(desk);
+      if(typeof ST!=='undefined')ST.push(desk);
       b._entrySideAuthored=!!lot.entrySide;
-      reorientBuildingEntry(b,lot.entrySide||'north');
-      _intBldsLen=-1;
+      if(typeof reorientBuildingEntry==='function')reorientBuildingEntry(b,lot.entrySide||'north');
+      if(typeof _intBldsLen!=='undefined')_intBldsLen=-1;
     }else if(!finished&&b.int?.id===id){
-      for(const item of b.int.st){const i=ST.indexOf(item);if(i>=0)ST.splice(i,1)}
-      for(const wall of b._wallCollisionRects||[]){const i=CO.indexOf(wall);if(i>=0)CO.splice(i,1)}
+      if(typeof ST!=='undefined')for(const item of b.int.st){const i=ST.indexOf(item);if(i>=0)ST.splice(i,1)}
+      if(typeof CO!=='undefined')for(const wall of b._wallCollisionRects||[]){const i=CO.indexOf(wall);if(i>=0)CO.splice(i,1)}
       b._wallCollisionRects=[];b._wallEntrySide=null;b.int=null;b.open=0;
-      CO.push(b._collisionRect);
-      _intBldsLen=-1;
+      if(typeof CO!=='undefined'&&b._collisionRect)CO.push(b._collisionRect);
+      if(typeof _intBldsLen!=='undefined')_intBldsLen=-1;
     }
     if(typeof WSD!=='undefined'&&WSD.entities){
       const entity=WSD.entities[b.wsdId];
@@ -159,11 +161,11 @@ const URBAN={
         Object.assign(entity,{name:b.n,h:b.h});
         if(finished){
           for(const side of ['north','south','east','west']){
-            reorientBuildingEntry(b,side);
+            if(typeof reorientBuildingEntry==='function')reorientBuildingEntry(b,side);
             entity.legacyAccess=WSD.legacyPedestrianAccess(b,entity.district);
             if(entity.legacyAccess)break;
           }
-          if(!entity.legacyAccess)reorientBuildingEntry(b,'north');
+          if(!entity.legacyAccess&&typeof reorientBuildingEntry==='function')reorientBuildingEntry(b,'north');
           lot.entrySide=b.int.entrySide;
           WSD.INT.registerBuildingInterior(b);
         }else if(entity.legacyAccess){

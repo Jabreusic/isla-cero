@@ -348,6 +348,46 @@ var HUD_MINIMAP = (() => {
       });
     }
 
+    // 3b. Puntos de misión tipo GTA (iniciales de contacto: C, R, CH, M, S, V o ? para secundarias)
+    if (typeof MD !== 'undefined' && typeof MD.getMapBlips === 'function') {
+      const blips = MD.getMapBlips();
+      const pulse = 0.5 + 0.5 * Math.sin(now * 0.008);
+      for (let i = 0; i < blips.length; i++) {
+        const b = blips[i];
+        if (!b || !Number.isFinite(b.x) || !Number.isFinite(b.z)) continue;
+        const bx = mx(b.x), by = mz(b.z);
+        const inside = bx >= 7 && bx <= cssSize - 7 && by >= 7 && by <= cssSize - 7;
+        // Mostrar en el borde del radar si es la misión principal seguida o la siguiente historia principal
+        const clampToEdge = !inside && (b.tracked || (b.type === 'main' && i === 0));
+        if (!inside && !clampToEdge) continue;
+        const pt = clampToEdge ? clampEdgePoint(bx, by, cssSize, 10) : { x: bx, y: by };
+        const rad = b.tracked || b.status === 'ready' ? 7.2 : (b.type === 'main' ? 6.4 : 5.6);
+        g.save();
+        if (b.tracked || b.status === 'ready') {
+          g.strokeStyle = b.color || '#facc15';
+          g.globalAlpha = 0.35 + pulse * 0.5;
+          g.lineWidth = 2;
+          g.beginPath();
+          g.arc(pt.x, pt.y, rad + 2.4 + pulse * 1.4, 0, Math.PI * 2);
+          g.stroke();
+          g.globalAlpha = 1;
+        }
+        g.fillStyle = b.color || '#facc15';
+        g.strokeStyle = '#090d16';
+        g.lineWidth = 1.8;
+        g.beginPath();
+        g.arc(pt.x, pt.y, rad, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+        g.fillStyle = '#090d16';
+        g.font = `900 ${b.letter.length > 1 ? 6.5 : 8}px system-ui`;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText(b.letter, pt.x, pt.y + 0.5);
+        g.restore();
+      }
+    }
+
     // 4. Ruta GPS activa compartida desde NAV_HUD (evita recalcular ruta por separado)
     if (typeof NAV_HUD !== 'undefined' && (typeof NAV_HUD.getSharedGpsState === 'function' || typeof NAV_HUD.resolveGpsTarget === 'function')) {
       const target = typeof NAV_HUD.getSharedGpsState === 'function'

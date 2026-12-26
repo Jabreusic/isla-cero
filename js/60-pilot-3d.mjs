@@ -4911,11 +4911,13 @@ function updateExploreHud(frame,now){
     const onScreen=!behind&&sx>=36&&sx<=w-36&&sy>=68&&sy<=h-76;
     const dist=Number.isFinite(target.routeDist)?target.routeDist:Math.round(Math.hypot(tx-(frame?.player?.x||0),tz-(frame?.player?.z||0)));
     const floorTag=target.floorRelation==='up'?' ↑':(target.floorRelation==='down'?' ↓':(target.floorRelation==='enter'?' 🚪':''));
-    const shortLabel=String(target.label||'Destino').slice(0,20);
+    const blipTag=target.blipLetter?`[${target.blipLetter}] `:'';
+    const progTag=(Number.isFinite(target.total)&&target.total>1)?` (${Math.min(target.total,target.progress||0)}/${target.total})`:'';
+    const shortLabel=String(target.nextAction||target.label||'Destino').slice(0,26);
     if(onScreen){
       el.style.left=`${Math.round(sx)}px`;
       el.style.top=`${Math.round(sy)}px`;
-      el.textContent=`${target.icon||'📍'} ${shortLabel} · ${dist}m${floorTag}`;
+      el.textContent=`${target.icon||'📍'} ${blipTag}${shortLabel}${progTag} · ${dist}m${floorTag}`;
     }else{
       const dx=sx-w/2,dy=sy-h/2;
       const ang=Math.atan2(dy,dx);
@@ -4930,7 +4932,7 @@ function updateExploreHud(frame,now){
       const arrow=arrows[(Math.round(ang/(Math.PI/4))+8)%8];
       el.style.left=`${Math.round(ex)}px`;
       el.style.top=`${Math.round(ey)}px`;
-      el.textContent=`${arrow} ${target.icon||'📍'} ${shortLabel} · ${dist}m${floorTag}`;
+      el.textContent=`${arrow} ${target.icon||'📍'} ${blipTag}${shortLabel}${progTag} · ${dist}m${floorTag}`;
     }
     el.style.borderColor=col;
     el.style.display='block';
