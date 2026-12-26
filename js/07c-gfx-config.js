@@ -47,30 +47,42 @@ function tryAutoFullscreenOnGesture(){
   requestGameFullscreen();
   return true;
 }
+function detectMobileHardwareTier(){
+  if(typeof navigator==='undefined')return 'standard';
+  const mem=Number(navigator.deviceMemory)||0;
+  const cores=Number(navigator.hardwareConcurrency)||0;
+  if((mem>0&&mem<=4)||(cores>0&&cores<=4))return 'low';
+  if(mem>=8&&cores>=8)return 'high';
+  return 'standard';
+}
 function getPerfProfile(cfgOverride){
   const g=cfgOverride||getGfxCfg(),q=g.quality||'media',ultraLow=q==='ultrabaja',low=ultraLow||q==='baja';
   const high=q==='alta',ultra=q==='ultra';
-  const lowFx=!!(g.lowFx||low),crowd=g.crowd||(ultraLow?'minima':low?'reducida':'normal');
-  // Only the rendering budget changes automatically. Simulation settings remain independent.
   const mobile=typeof isTouchMobileDevice==='function'?isTouchMobileDevice(g):g.display==='movil';
-  const fpsCap=Number(g.fpsCap)||0,effFps=fpsCap>0?fpsCap:(ultraLow?24:low?30:mobile?(ultra?60:high?45:30):0);
+  const mobileTier=mobile?detectMobileHardwareTier():'desktop';
+  const lowEndMobile=mobile&&mobileTier==='low'&&!ultra&&!high;
+  const lowFx=!!(g.lowFx||low||lowEndMobile),crowd=g.crowd||(ultraLow?'minima':(low||lowEndMobile)?'reducida':'normal');
+  // Only the rendering budget changes automatically. Simulation settings remain independent.
+  const fpsCap=Number(g.fpsCap)||0,effFps=fpsCap>0?fpsCap:(ultraLow?24:(low||lowEndMobile)?30:mobile?(ultra?60:high?45:30):0);
   // GPU budgets are explicit and selectable. Asset sizes and light pool apply on reload.
   const mobile3D=mobile?{
-    pixelRatioCap:ultraLow?.65:low?.75:ultra?1:high?.95:.85,
-    streamRadius:ultraLow?42:low?52:ultra?102:high?82:64,
-    detailRange:ultraLow?24:low?36:ultra?86:high?64:46,
-    trafficRange:ultraLow?32:low?46:ultra?102:high?82:64,
-    groundTextureLimit:low?1024:ultra?4096:2048,
-    materialPackSize:ultraLow?128:(ultra||high)?512:256,
-    anisotropy:ultra?8:low?2:4,
-    localLightPool:ultra?6:high?4:low?2:3,
-    rainDropLimit:ultraLow?120:low?250:ultra?900:high?650:450
+    tier:mobileTier,
+    pixelRatioCap:ultraLow?.62:(low||lowEndMobile)?.72:ultra?1:high?.92:.82,
+    minDynamicPixelRatio:ultraLow?.5:.55,
+    streamRadius:ultraLow?40:(low||lowEndMobile)?48:ultra?96:high?78:60,
+    detailRange:ultraLow?22:(low||lowEndMobile)?32:ultra?80:high?60:42,
+    trafficRange:ultraLow?30:(low||lowEndMobile)?42:ultra?96:high?76:58,
+    groundTextureLimit:(low||lowEndMobile||q==='media')?1024:ultra?4096:2048,
+    materialPackSize:(ultraLow||lowEndMobile)?128:(ultra||high)?512:256,
+    anisotropy:ultra?8:(low||lowEndMobile)?1:2,
+    localLightPool:ultra?6:high?4:(low||lowEndMobile)?2:3,
+    rainDropLimit:ultraLow?100:(low||lowEndMobile)?200:ultra?800:high?550:360
   }:null;
   const maxGroundDist=ultraLow?48:low?62:ultra?118:high?100:80;
   const maxDrawDist=ultraLow?46:low?60:ultra?120:high?102:82;
   const maxDrawSide=ultraLow?38:low?50:ultra?94:high?82:66;
   return {
-    quality:q,ultraLow,low,lowFx,crowd,mobile,mobile3D,fpsCap:effFps,frameMs:effFps>0?(1000/effFps):0,
+    quality:q,ultraLow,low,lowFx,crowd,mobile,mobileTier,lowEndMobile,mobile3D,fpsCap:effFps,frameMs:effFps>0?(1000/effFps):0,
     groundStepY:low?2:1,groundStepX:(ultraLow||(low&&g.lowFx))?2:1,
     maxGroundDist,maxDrawDist,maxDrawSide,
     npcDrawDist:crowd==='minima'?28:crowd==='reducida'?42:maxDrawDist,
@@ -78,7 +90,10 @@ function getPerfProfile(cfgOverride){
     propDrawDist:crowd==='minima'?26:crowd==='reducida'?40:Math.min(maxDrawDist,ultra?96:high?86:82),
     modelTopoDist:ultraLow?16:low?22:ultra?46:high?38:30,
     popFadeSpan:ultraLow?10:low?14:ultra?24:high?20:18,
-    hudInterval:ultraLow?220:low?160:90,simSkip:(crowd==='minima'||ultraLow)?2:1,
+    hudInterval:ultraLow?240:(low||lowEndMobile)?180:mobile?145:90,
+    minimapInterval:ultraLow?220:(low||lowEndMobile)?170:mobile?140:75,
+    simStepMs:mobile?(lowEndMobile?32:20):0,
+    simSkip:(crowd==='minima'||ultraLow||lowEndMobile)?2:1,
     groundDirtyEps:ultraLow?.035:low?.018:.006
   };
 }

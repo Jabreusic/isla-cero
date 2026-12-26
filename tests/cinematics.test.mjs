@@ -295,3 +295,38 @@ test('Briefings hablados al iniciar misión, toggle de voz opcional y epílogo c
   assert.equal(runInContext('CINEMATICS.isActive()', context), true);
   assert.equal(runInContext('CINEMATICS.getActive().scene.id', context), 'epilogue_expose');
 });
+
+test('GPS prioriza entradas 3D/WSD (no centro 2D invertido), detecta NPCs en AM y arranque es 3D-first', () => {
+  const navHudSource = readFileSync(new URL('../js/68-nav-hud.js', import.meta.url), 'utf8');
+  const indexHtml = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const titleJs = readFileSync(new URL('../js/title.js', import.meta.url), 'utf8');
+  const { context } = createHarness();
+
+  // Simular topología 3D WSD y NPC ambiental en AM
+  context.WSD = {
+    topology: {
+      entrances: {
+        ent_rosa: { interiorId: 'rosa', label: 'Colmado de Doña Rosa', x: 14.5, z: -2.9 }
+      }
+    },
+    entities: {}
+  };
+  context.AM = [{ n: 'Doña Lourdes, casera', px: -12.4, pz: 8.6 }];
+  runInContext(navHudSource, context);
+
+  // 1. Entrada 3D real desde WSD.topology.entrances
+  const door3d = runInContext("NAV_HUD.resolve3DEntrance('rosa')", context);
+  assert.equal(door3d.x, 14.5);
+  assert.equal(door3d.z, -2.9);
+
+  // 2. NPC en AM resuelto en vivo por MD.resolveEntityCoords
+  const lourdes = runInContext("MD.resolveEntityCoords('Doña Lourdes, casera', 'cuarto')", context);
+  assert.equal(lourdes.x, -12.4);
+  assert.equal(lourdes.z, 8.6);
+  assert.equal(lourdes.dynamic, true);
+
+  // 3. Arranque 3D-first configurado en index.html y title.js
+  assert.match(indexHtml, /ISLA_3D_PRIMARY\s*=\s*true/);
+  assert.match(indexHtml, /bootPrimary3D/);
+  assert.match(titleJs, /bootPrimary3D/);
+});

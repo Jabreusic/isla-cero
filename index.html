@@ -169,8 +169,13 @@ if(new URLSearchParams(location.search).get('dev')==='1'){
   const params=new URLSearchParams(location.search);
   const isDevMode=params.get('dev')==='1';
   window.ISLA_DEV_TOOLS=isDevMode;
+  window.ISLA_3D_PRIMARY=true;
   let autoEnabled=true,loading=null,autoQueued=false;
   const sync=()=>{};
+  function setLegacy2DVisible(visible){
+    const cv=document.getElementById('cv');
+    if(cv)cv.style.display=visible?'':'none';
+  }
   function report3D(error){
     const message=String(error?.message||error);
     const reason=/fetch|import|module|módulo|network/i.test(message)
@@ -185,37 +190,54 @@ if(new URLSearchParams(location.search).get('dev')==='1'){
     bridge.onerror=()=>reject(new Error('No se pudo cargar el módulo 3D.'));
     document.body.appendChild(bridge);
   }).catch(error=>{loading=null;throw error}));
+  // Precargar motor 3D de inmediato (3D-first) sin esperar a que el 2D dibuje
+  setLegacy2DVisible(false);
+  load().catch(()=>{});
   const activate3D=async()=>{
     try{
       await load();
       if(!window.ISLA_PILOT_3D.active){
         const active=window.ISLA_PILOT_3D.toggle(true);
-        if(!active&&window.ISLA_PILOT_3D.startError)report3D(window.ISLA_PILOT_3D.startError);
+        if(!active&&window.ISLA_PILOT_3D.startError){
+          window.ISLA_3D_PRIMARY=false;
+          setLegacy2DVisible(true);
+          report3D(window.ISLA_PILOT_3D.startError);
+          return false;
+        }
       }
+      setLegacy2DVisible(false);
+      return !!window.ISLA_PILOT_3D.active;
     }catch(error){
+      window.ISLA_3D_PRIMARY=false;
+      setLegacy2DVisible(true);
       console.error('Motor 3D:',error);
       report3D(error);
+      return false;
     }
   };
-  const disableAuto=()=>{autoEnabled=false};
-  window.ISLA_THREE={load,activate3D,sync,disableAuto,isDevMode};
+  const bootPrimary3D=async(timeoutMs=3500)=>{
+    try{
+      await Promise.race([
+        activate3D(),
+        new Promise(resolve=>setTimeout(resolve,timeoutMs))
+      ]);
+      return !!(window.ISLA_PILOT_3D&&window.ISLA_PILOT_3D.active);
+    }catch(_){
+      return false;
+    }
+  };
+  const disableAuto=()=>{autoEnabled=false;window.ISLA_3D_PRIMARY=false;setLegacy2DVisible(true)};
+  window.ISLA_THREE={load,activate3D,bootPrimary3D,sync,disableAuto,isDevMode};
   const checkAuto=()=>{
     if(!gameRunning||!autoEnabled||autoQueued||!S.intro||typeof WSD==='undefined'||typeof pl==='undefined'||
        window.ISLA_PILOT_3D&&window.ISLA_PILOT_3D.active)return;
     const entry=upFloor?retPos:pl;
     if(!entry||!Number.isFinite(entry.x)||!Number.isFinite(entry.z))return;
     autoQueued=true;
-    load().then(()=>{
-      if(autoEnabled&&window.ISLA_PILOT_SOURCE.frame().canRender3D&&
-         !window.ISLA_PILOT_3D.toggle(true))throw new Error(window.ISLA_PILOT_3D.startError||'No se pudo activar la vista 3D.');
-    }).catch(error=>{
-      autoEnabled=false;
-      console.error('Motor 3D:',error);
-      report3D(error);
-    }).finally(()=>{autoQueued=false});
+    activate3D().finally(()=>{autoQueued=false});
   };
   window.addEventListener('isla:playing',()=>{
-    setInterval(checkAuto,900);
+    setInterval(checkAuto,450);
     setTimeout(checkAuto,0);
   },{once:true});
   if(params.get('sandbox')==='1'||params.get('pilot3d')==='1'){

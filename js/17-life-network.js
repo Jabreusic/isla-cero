@@ -1393,7 +1393,16 @@ const LIFE={
         const rum=l.rumors.find(r=>Array.isArray(r.knownBy)&&r.knownBy.includes(who));
         reply=rum&&pr.traits.gossip>=40&&rel.trust>=8?`Oye, no digas que fui yo, pero se comenta esto: ${rum.currentText}`:`Por ahora está tranquila la esquina, si escucho algo te escribo de una vez.`;
       }else{
-        reply=`Todo bien por aquí, escuchando un poco de ${pr.tastes.music}. ¿Cómo te va con tus planes en la isla?`;
+        const charProf=typeof DIALOGUE_WORLD!=='undefined'&&typeof DIALOGUE_WORLD.getCharacterProfile==='function'?DIALOGUE_WORLD.getCharacterProfile(who):null;
+        if(charProf&&!charProf.suffersCero){
+          reply=charProf.tier==='elite_politica'
+            ?`«Agradezco su mensaje, ciudadano. Mi agenda oficial está completa; si tiene un asunto formal, tramítelo con Secretaría.»`
+            :charProf.tier==='elite_corporativa'
+              ?`«Recibido. Si se trata de un acuerdo o contrato de interés para Consorcio Cero, concrete su propuesta.»`
+              :`«Recibido. Mantenga sus papeles en regla y evite novedades.»`;
+        }else{
+          reply=`Todo bien por aquí, escuchando un poco de ${pr.tastes.music}. ¿Cómo te va con tus planes en la isla?`;
+        }
       }
       if(typeof PLAYER_LIFE!=='undefined'&&rel.aff>-20&&rel.resent<35)PLAYER_LIFE.gain(7,2);
       const hh=Math.floor((S.t||0)/60),mm=Math.floor((S.t||0)%60);

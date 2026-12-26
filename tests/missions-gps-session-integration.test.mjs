@@ -327,7 +327,7 @@ test('FASE 3 & 4: GPS unificado sigue el siguiente paso/NPC móvil, separa ruta 
   assert.equal(step3.targetSpace, 'interior');
   assert.equal(step3.floorRelation, 'enter');
   assert.equal(step3.navX, 18);
-  assert.equal(step3.navZ, 16.2); // Puerta sur del edificio (z=12 + d/2=3 + 1.2)
+  assert.equal(step3.navZ, 7.9); // Puerta sur 3D/física del edificio (z=12 - d/2=3 - 1.1)
 
   // Pausar misión NO elimina la ruta GPS personal del jugador
   NAV_HUD.setPersonalRoute('taller');

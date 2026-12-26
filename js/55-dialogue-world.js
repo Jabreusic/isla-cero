@@ -20,7 +20,107 @@ var DIALOGUE_WORLD={
   },
   NEEDS:{hambre:['Tengo hambre; necesito comer antes de seguir.','No he comido bien hoy y se me nota.'],sed:['Hace calor y necesito agua.','Voy a buscar algo de beber antes de continuar.'],sueno:['Dormí poco; hoy voy más despacio.','Me vendría bien terminar el turno y descansar.'],higiene:['Necesito agua para asearme y aquí está escasa.','Voy a buscar dónde lavar la ropa y darme un baño.'],salud:['No me encuentro bien; voy a atenderme.','Hoy la salud va primero, el resto puede esperar.'],social:['Me alegró que te acercaras a conversar.','Llevaba rato sin hablar con nadie con calma.']},
   OBJECTS:{nevera:['Revisa si la nevera tiene luz; sin frío se pierde la comida.','Si la nevera dejó de enfriar, hay que mover lo perecedero.'],generador:['El generador ayuda en el apagón, pero hay que contar el combustible.','Antes de encender el generador, compruebo que haya ventilación.'],ducha:['Sin presión de agua, la ducha no resuelve nada.','Voy a averiguar si ya volvió el agua antes de bañarme.'],computadora:['Con CERORED caído, la computadora sirve para trabajar sin conexión.','Necesito luz y red para terminar lo que hago en la computadora.'],pos:['Si la red cae, toca cobrar en efectivo y llevar la cuenta.','El terminal de pago depende de luz y conexión.'],estufa:['Si falla el combustible, habrá que cocinar de otra manera.','Una comida caliente cambia el ánimo después del turno.']},
-  ROLE_LINES:{comerciante:['Si se corta la luz, reviso primero la mercancía fría.','Hoy me preguntaron por el precio antes que por la marca.'],mecanico:['Una avería pequeña se vuelve grande si nadie la revisa a tiempo.','En el taller siempre aparece alguien que necesita llegar al trabajo.'],tecnico:['Primero confirmo la falla; después digo cuánto tardará la reparación.','Un cable arreglado aquí puede devolverle la luz a varias casas.'],salud:['Cuando alguien llega enfermo, escucho los síntomas antes de recomendar nada.','La falta de agua limpia termina llenando la consulta.'],agricultor:['Si la ruta del puerto se atrasa, la cosecha pierde valor.','Miro el tiempo antes de sacar producto hacia el mercado.'],industrial:['Un retraso en el puerto cambia el turno de todos.','Aquí se nota enseguida cuando falta transporte o electricidad.'],residente:['Estoy pendiente de los servicios de mi sector.','Hay días en que todo depende de que pase la guagua.']},
+  ROLE_LINES:{comerciante:['Si se corta la luz, reviso primero la mercancía fría.','Hoy me preguntaron por el precio antes que por la marca.'],mecanico:['Una avería pequeña se vuelve grande si nadie la revisa a tiempo.','En el taller siempre aparece alguien que necesita llegar al trabajo.'],tecnico:['Primero confirmo la falla; después digo cuánto tardará la reparación.','Un cable arreglado aquí puede devolverle la luz a varias casas.'],salud:['Cuando alguien llega enfermo, escucho los síntomas antes de recomendar nada.','La falta de agua limpia termina llenando la consulta.'],agricultor:['Si la ruta del puerto se atrasa, la cosecha pierde valor.','Miro el tiempo antes de sacar producto hacia el mercado.'],industrial:['Un retraso en el puerto cambia el turno de todos.','Aquí se nota enseguida cuando falta transporte o electricidad.'],residente:['Estoy pendiente de los servicios de mi sector.','Hay días en que todo depende de que pase la guagua.'],elite_politica:['Mi despacho tiene planta eléctrica y presupuesto aprobado; los detalles técnicos son asunto de prensa.','En campaña prometimos progreso y las vallas se ven impecables desde la avenida.','A un funcionario de mi investidura se le solicita audiencia por Secretaría.'],elite_corporativa:['En Consorcio Cero no hablamos de apagones, sino de reasignación estratégica de carga hacia zonas rentables.','La eficiencia tiene un costo operativo; quien no puede cubrirlo debe ajustar sus expectativas.','Tiempo es liquidez. Si tiene una propuesta formal, preséntela por escrito.'],autoridad:['Mantenga sus documentos al día y evite contratiempos.','Aquí seguimos órdenes de la comandancia; los reclamos van en ventanilla.'],calle_poder:['Aquí no manda el papel sellado, manda quien cumple su palabra en la esquina.','Si vas a hablar conmigo, ve directo al grano y sin rodeos.']},
+
+  // Perfiles de jerarquía social, protocolo (usted vs tú) y postura frente a Consorcio/Estado
+  CHARACTER_TIERS:{
+    'Alcalde Don Aurelio':{tier:'elite_politica',formality:'usted',title:'Señor Alcalde',suffersCero:false,guarded:true,attitude:'arrogante y propagandístico'},
+    'Contratista Tapia':{tier:'elite_politica',formality:'usted',title:'Ingeniero Tapia',suffersCero:false,guarded:true,attitude:'cínico y calculador'},
+    'Decano Vargas':{tier:'elite_politica',formality:'usted',title:'Señor Decano',suffersCero:false,guarded:false,attitude:'burocrático y solemne'},
+    'Lic. Vargas':{tier:'elite_corporativa',formality:'usted',title:'Licenciado Vargas',suffersCero:false,guarded:true,attitude:'frío, elegante y pragmático'},
+    'Elena, recepción':{tier:'elite_corporativa',formality:'usted',title:'Señorita Elena',suffersCero:false,guarded:false,attitude:'corporativa y protocolaria'},
+    'Crupier Renata':{tier:'elite_corporativa',formality:'usted',title:'Renata',suffersCero:false,guarded:false,attitude:'sofisticada y distante'},
+    'Sargento Ortiz':{tier:'autoridad',formality:'usted',title:'Sargento',suffersCero:false,guarded:false,attitude:'seco, vigilante y pragmático'},
+    'Escolta Municipal':{tier:'autoridad',formality:'usted',title:'Oficial',suffersCero:false,guarded:false,attitude:'estricto e inflexible'},
+    'Mikey':{tier:'calle_poder',formality:'tu',title:'Mikey',suffersCero:true,guarded:true,attitude:'territorial, seco y directo'},
+    'El Capitán':{tier:'calle_poder',formality:'tu',title:'Capitán',suffersCero:true,guarded:false,attitude:'astuto y reservado'},
+    'El Gato, empeñero':{tier:'calle_poder',formality:'tu',title:'El Gato',suffersCero:true,guarded:false,attitude:'oportunista y callejero'}
+  },
+
+  ELITE_EVENT_LINES:{
+    elite_politica:{
+      apagon:'¿Apagón? Aquí en el Palacio Municipal tenemos planta automática y aire a dieciocho grados. Ya mandé a prensa a llamarlo «mantenimiento preventivo».',
+      alza:'Los indicadores macroeconómicos son excelentes, ciudadano. Lo que usted llama carestía nosotros lo llamamos dinamismo comercial.',
+      huelga:'Esos sindicalistas solo buscan cámaras. Ya pedí un informe para inaugurar una parada modelo y cambiar la conversación.',
+      tormenta:'Mi equipo ya preparó los chalecos para la foto después de que pase la lluvia. La imagen institucional es lo primero.',
+      redada:'Orden y control, como debe ser. Eso sí, dígale a prensa que las patrullas salgan bien encuadradas.'
+    },
+    elite_corporativa:{
+      apagon:'No es una falla, es priorización energética hacia Costa Dorada y Distrito Central. El contrato nos respalda en cada cláusula.',
+      alza:'El mercado ajusta márgenes según riesgo y suministro. Quien entiende el modelo invierte; quien no, se queja.',
+      huelga:'Cada hora detenida en el puerto se compensa con recargo tarifario el mes siguiente. Nada altera nuestros dividendos.',
+      tormenta:'Nuestras torres y resorts cuentan con redundancia completa. El clima solo afecta a la infraestructura no rentable.',
+      redada:'La seguridad privada y los acuerdos institucionales mantienen limpios nuestros corredores comerciales.'
+    }
+  },
+
+  getCharacterProfile(npcName){
+    const key=String(npcName||'').trim();
+    if(this.CHARACTER_TIERS[key])return this.CHARACTER_TIERS[key];
+    if(/alcalde|diputad|ministro|contratista|decano/i.test(key)){
+      return {tier:'elite_politica',formality:'usted',title:key,suffersCero:false,guarded:true,attitude:'institucional y distante'};
+    }
+    if(/lic\.|gerente|ejecutiv|crupier|recepci[oó]n|consorcio/i.test(key)){
+      return {tier:'elite_corporativa',formality:'usted',title:key,suffersCero:false,guarded:false,attitude:'corporativo y frío'};
+    }
+    if(/sargento|polic|guardia|escolta|vigilante|inspector/i.test(key)){
+      return {tier:'autoridad',formality:'usted',title:key,suffersCero:false,guarded:false,attitude:'autoritario y vigilante'};
+    }
+    if(/mikey|capit[aá]n|gato|pelao|flaco/i.test(key)){
+      return {tier:'calle_poder',formality:'tu',title:key,suffersCero:true,guarded:false,attitude:'callejero y territorial'};
+    }
+    return {tier:'pueblo_trabajador',formality:'tu',title:key||'Vecino',suffersCero:true,guarded:false,attitude:'cotidiano y cercano'};
+  },
+
+  eventReactionFor(npcName,eventKey){
+    const prof=this.getCharacterProfile(npcName);
+    const elitePool=this.ELITE_EVENT_LINES[prof.tier];
+    if(elitePool&&elitePool[eventKey])return elitePool[eventKey];
+    const ev=this.EVENTS[eventKey];
+    if(ev&&Array.isArray(ev.lines)&&ev.lines.length)return ev.lines[0];
+    return '';
+  },
+
+  checkRestrictedAccess(zoneId){
+    const st=typeof S!=='undefined'&&S?S:{};
+    const hon=st.hon||{};
+    const outfitId=Number(st.outfit)||0;
+    const isFormalOutfit=[9,23,4,5].includes(outfitId);
+    const hasId=!!st.idDoc;
+    const cleanWanted=!(st.wanted>0);
+    const cleanHygiene=(st.y==null?60:st.y)>=40;
+
+    if(zoneId==='ayuntamiento_p2'){
+      const hasPass=!!(st.st&&st.st.mayorPass===st.d);
+      const hasInfluence=(hon.g||0)>=25||(hon.k||0)>=18||(hon.m||0)>=20;
+      if(!cleanWanted){
+        return {allowed:false,reason:'wanted',guard:'Escolta Municipal',msg:'🛑 Escolta Municipal te bloquea las escaleras: «¡Quietico ahí! Usted tiene alerta policial activa. Ni sueñe con subir al Despacho del Señor Alcalde.»'};
+      }
+      if(!cleanHygiene&&!hasPass){
+        return {allowed:false,reason:'hygiene',guard:'Escolta Municipal',msg:'🛑 Escolta Municipal arruga la cara: «Con esa presentación no puede subir al Despacho del Señor Alcalde. Dúchese primero y saque audiencia en Secretaría.»'};
+      }
+      if(hasPass||hasInfluence||(isFormalOutfit&&hasId)){
+        return {allowed:true,via:hasPass?'audiencia':hasInfluence?'influencia':'protocolo',guard:'Escolta Municipal',msg:hasPass?'Escolta Municipal verifica tu pase de Secretaría y te abre paso: «Adelante. Recuerde tratar al Señor Alcalde de usted.»':'Escolta Municipal revisa tu presencia y asiente con reserva: «Puede pasar al Despacho, pero guarde el debido protocolo con el Señor Alcalde.»'};
+      }
+      return {allowed:false,reason:'no_clearance',guard:'Escolta Municipal',msg:'🛑 Escolta Municipal se interpone frente a la escalinata: «¿A dónde va usted? Al Despacho del Señor Alcalde solo se sube con audiencia de la Secretaria Magaly (Cédula + cita), traje formal con Cédula o influencia reconocida.»'};
+    }
+
+    if(zoneId==='consorcio_p2'){
+      const hasPass=!!(st.st&&st.st.consPass===st.d);
+      const isEmployee=st.job==='corp'||st.job==='sys';
+      const hasCorpRep=(hon.k||0)>=12;
+      const hasUsb=Array.isArray(st.inv)&&st.inv.some(i=>i&&i.id==='usb');
+      if(hasPass||isEmployee||hasCorpRep||(isFormalOutfit&&hasId)){
+        return {allowed:true,via:hasPass?'pase':isEmployee?'empleado':hasCorpRep?'reputacion':'ejecutivo',guard:'Seguridad Consorcio',msg:'Seguridad Privada escanea tu credencial en el ascensor: «Acceso autorizado al Piso 18.»'};
+      }
+      if(hasUsb){
+        return {allowed:true,via:'usb_hack',guard:'Seguridad Consorcio',msg:'⚡ Clonas el lector magnético del ascensor con tu USB Cero-OS mientras Seguridad mira las cámaras. Subes al Piso 18 en sigilo.'};
+      }
+      return {allowed:false,reason:'no_clearance',guard:'Seguridad Consorcio',msg:'🛑 Seguridad Privada bloquea el ascensor: «Piso 18 restringido a personal ejecutivo de Consorcio Cero. Necesita credencial corporativa, traje ejecutivo con Cédula, reputación con el Consorcio o un USB Cero-OS.»'};
+    }
+
+    return {allowed:true,via:'open',guard:'',msg:''};
+  },
   MOOD_META:{
     entusiasmo:{icon:'😊',label:'entusiasmo',tone:'warm'},
     alivio:{icon:'😌',label:'alivio',tone:'warm'},
@@ -299,10 +399,18 @@ var DIALOGUE_WORLD={
       }else if(ctx.playerState&&ctx.playerState.tradeRep>=15){
         entries.push('Los comerciantes comentan que eres gente seria con tus tratos. Aquí la palabra vale.');
       }
-      entries.push(...(this.ROLE_LINES[role]||this.ROLE_LINES.residente));
+      const charProf=this.getCharacterProfile(npc.n);
+      const effectiveRole=!charProf.suffersCero&&this.ROLE_LINES[charProf.tier]?charProf.tier:role;
+      entries.push(...(this.ROLE_LINES[effectiveRole]||this.ROLE_LINES.residente));
     }else if(activeTopic==='barrio'){
-      if(ctx.concern==='el apagón')entries.push(`En ${ctx.label} falta la luz y los vecinos están revisando sus neveras y plantas.`);
-      if(ctx.concern==='la presión del agua')entries.push(`En ${ctx.label} el agua llega sin fuerza; varios vecinos estamos guardando reserva.`);
+      const charProf=this.getCharacterProfile(npc.n);
+      if(!charProf.suffersCero){
+        entries.push(...(this.ROLE_LINES[charProf.tier]||this.ROLE_LINES.elite_politica));
+        if(S.ev)entries.push(this.eventReactionFor(npc.n,S.ev));
+      }else{
+        if(ctx.concern==='el apagón')entries.push(`En ${ctx.label} falta la luz y los vecinos están revisando sus neveras y plantas.`);
+        if(ctx.concern==='la presión del agua')entries.push(`En ${ctx.label} el agua llega sin fuerza; varios vecinos estamos guardando reserva.`);
+      }
       if(ev)entries.push(`Con lo de ${ctx.concern}, en ${ctx.label} todo el mundo anda ajustando sus horarios.`);
       if(action&&action.effect==='benefit')entries.push(`En ${ctx.label} se agradece la gente como tú; todavía recuerdo cuando me ayudaste (${action.detail}).`);
       const people=this.knownPeople(npc);
@@ -310,10 +418,16 @@ var DIALOGUE_WORLD={
       const places=this.knownPlaces(npc);
       if(places.length)entries.push(`Por ${ctx.label} mucha gente pasa por ${places[0].n} para resolver y ponerse al día.`);
     }else if(activeTopic==='trabajo'){
-      entries.push(...(this.ROLE_LINES[role]||this.ROLE_LINES.residente));
-      if(S.ev==='huelga')entries.push(`Con la huelga de transporte, llegar a mi trabajo de ${profile&&profile.job?profile.job.toLowerCase():role} se volvió cuesta arriba.`);
-      if(ctx.concern==='el apagón')entries.push(`Sin luz en ${ctx.label}, sacar adelante mi oficio de ${profile&&profile.job?profile.job.toLowerCase():role} cuesta el doble.`);
-      if(S.ev==='alza')entries.push(`Subió todo y el salario en ${profile&&profile.job?profile.job.toLowerCase():role} rinde cada vez menos.`);
+      const charProf=this.getCharacterProfile(npc.n);
+      const effectiveRole=!charProf.suffersCero&&this.ROLE_LINES[charProf.tier]?charProf.tier:role;
+      entries.push(...(this.ROLE_LINES[effectiveRole]||this.ROLE_LINES.residente));
+      if(charProf.suffersCero){
+        if(S.ev==='huelga')entries.push(`Con la huelga de transporte, llegar a mi trabajo de ${profile&&profile.job?profile.job.toLowerCase():role} se volvió cuesta arriba.`);
+        if(ctx.concern==='el apagón')entries.push(`Sin luz en ${ctx.label}, sacar adelante mi oficio de ${profile&&profile.job?profile.job.toLowerCase():role} cuesta el doble.`);
+        if(S.ev==='alza')entries.push(`Subió todo y el salario en ${profile&&profile.job?profile.job.toLowerCase():role} rinde cada vez menos.`);
+      }else if(S.ev){
+        entries.push(this.eventReactionFor(npc.n,S.ev));
+      }
       if(ctx.infraAlerts&&ctx.infraAlerts.includes('puerto'))entries.push('Los retrasos en el puerto se notan rápido: llegan menos insumos y todo se atrasa.');
     }else if(activeTopic==='comida'){
       if(ctx.low&&ctx.low[0]==='hambre')entries.push(...this.NEEDS.hambre);
@@ -391,7 +505,10 @@ var DIALOGUE_WORLD={
       const known=(mind.knownFacts||[]).find(f=>f&&f.text);
       if(known)followUps.push(`Lo que más me dejó pensando fue esto: ${known.text}`);
       if(depth>=2&&S.ev&&this.EVENTS[S.ev]){
-        followUps.push(`Lo de ${this.EVENTS[S.ev].title.toLowerCase()} no se queda en los titulares; aquí en ${ctx.label} lo sentimos directo en el bolsillo y la rutina.`);
+        const charProf=this.getCharacterProfile(npc.n);
+        followUps.push(charProf.suffersCero
+          ?`Lo de ${this.EVENTS[S.ev].title.toLowerCase()} no se queda en los titulares; aquí en ${ctx.label} lo sentimos directo en el bolsillo y la rutina.`
+          :this.eventReactionFor(npc.n,S.ev));
       }
       followUps.push(`En República de Cero hay que distinguir entre lo que confirma Diario Cero y lo que solo corre de boca en boca. ¿Tú qué escuchaste?`);
     }else if(activeTopic==='planes'){

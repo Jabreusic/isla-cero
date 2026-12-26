@@ -108,3 +108,53 @@ test('Cero-Chat permite transferir dinero, ubicar contacto en GPS y detectar int
   assert.equal(runInContext("LIFE.detectChatTopic('¿Nos juntamos a tomar café?')", context), 'invitar');
   assert.equal(runInContext("LIFE.detectChatTopic('Perdón por lo de ayer')", context), 'disculpa');
 });
+
+test('Jerarquía social, escoltas del Ayuntamiento/Consorcio y personalidad diferenciada de élites vs pueblo', () => {
+  const dlgSource = readFileSync(new URL('../js/55-dialogue-world.js', import.meta.url), 'utf8');
+  const S = { d: 4, y: 70, wanted: 0, outfit: 0, idDoc: 0, hon: { g: 0, m: 0, c: 0, k: 0, p: 0 }, st: {}, inv: [] };
+  const ctx = createContext({ S });
+  runInContext(dlgSource, ctx);
+
+  // 1. Perfiles diferenciados
+  const mayor = runInContext("DIALOGUE_WORLD.getCharacterProfile('Alcalde Don Aurelio')", ctx);
+  const vargas = runInContext("DIALOGUE_WORLD.getCharacterProfile('Lic. Vargas')", ctx);
+  const rosa = runInContext("DIALOGUE_WORLD.getCharacterProfile('Doña Rosa')", ctx);
+  assert.equal(mayor.tier, 'elite_politica');
+  assert.equal(mayor.formality, 'usted');
+  assert.equal(mayor.suffersCero, false);
+  assert.equal(vargas.tier, 'elite_corporativa');
+  assert.equal(vargas.suffersCero, false);
+  assert.equal(rosa.tier, 'pueblo_trabajador');
+  assert.equal(rosa.suffersCero, true);
+
+  // 2. El Alcalde NO habla como víctima del apagón; habla desde su privilegio
+  const mayorLine = runInContext("DIALOGUE_WORLD.eventReactionFor('Alcalde Don Aurelio', 'apagon')", ctx);
+  const rosaLine = runInContext("DIALOGUE_WORLD.eventReactionFor('Doña Rosa', 'apagon')", ctx);
+  assert.match(mayorLine, /planta automática|mantenimiento preventivo/i);
+  assert.match(rosaLine, /luz|comida/i);
+
+  // 3. Control de Escolta en Despacho del Alcalde (ayuntamiento_p2)
+  const blocked = runInContext("DIALOGUE_WORLD.checkRestrictedAccess('ayuntamiento_p2')", ctx);
+  assert.equal(blocked.allowed, false);
+  assert.equal(blocked.guard, 'Escolta Municipal');
+
+  // Con pase de Secretaría (audiencia), se permite pasar
+  S.st.mayorPass = 4;
+  const allowedPass = runInContext("DIALOGUE_WORLD.checkRestrictedAccess('ayuntamiento_p2')", ctx);
+  assert.equal(allowedPass.allowed, true);
+  assert.equal(allowedPass.via, 'audiencia');
+
+  // Con alerta policial activa, la escolta vuelve a bloquear incluso con pase
+  S.wanted = 1;
+  const blockedWanted = runInContext("DIALOGUE_WORLD.checkRestrictedAccess('ayuntamiento_p2')", ctx);
+  assert.equal(blockedWanted.allowed, false);
+  assert.equal(blockedWanted.reason, 'wanted');
+
+  // 4. Control de Seguridad en Torre Consorcio Piso 18 (consorcio_p2)
+  const consBlocked = runInContext("DIALOGUE_WORLD.checkRestrictedAccess('consorcio_p2')", ctx);
+  assert.equal(consBlocked.allowed, false);
+  S.inv.push({ id: 'usb' });
+  const consUsb = runInContext("DIALOGUE_WORLD.checkRestrictedAccess('consorcio_p2')", ctx);
+  assert.equal(consUsb.allowed, true);
+  assert.equal(consUsb.via, 'usb_hack');
+});

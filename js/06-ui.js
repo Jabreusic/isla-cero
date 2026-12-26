@@ -1655,7 +1655,14 @@ function phoneMapPlace(id){
     const personal=phonePersonalPlaces().find(p=>p.id===id);
     if(personal)return personal;
   }
-  const info=PHONE_MAP_PLACES.find(p=>p.id===id)||{id,icon:'📍',cat:'otros',desc:'Lugar de Isla Cero'},b=typeof B!=='undefined'&&B.find(x=>x.int&&x.int.id===id);return b?{...info,n:b.n,x:b.x,z:b.z,d:Math.round(Math.hypot(pl.x-b.x,pl.z-b.z))}:null}
+  const info=PHONE_MAP_PLACES.find(p=>p.id===id)||{id,icon:'📍',cat:'otros',desc:'Lugar de Isla Cero'},b=typeof B!=='undefined'&&B.find(x=>x.int&&x.int.id===id);
+  if(typeof NAV_HUD!=='undefined'&&typeof NAV_HUD.resolve3DEntrance==='function'){
+    const d3=NAV_HUD.resolve3DEntrance(id);
+    if(d3&&Number.isFinite(d3.x)&&Number.isFinite(d3.z)){
+      return {...info,n:(b&&b.n)||d3.n||id,x:d3.x,z:d3.z,d:Math.round(Math.hypot(pl.x-d3.x,pl.z-d3.z))};
+    }
+  }
+  return b?{...info,n:b.n,x:b.x,z:b.z,d:Math.round(Math.hypot(pl.x-b.x,pl.z-b.z))}:null}
 function phoneMapAllPlaces(){const ids=new Set(PHONE_MAP_PLACES.map(p=>p.id));if(typeof B!=='undefined')B.forEach(b=>{if(b.int&&b.int.id&&b.n&&!/(_back|_p2|trastienda|boveda|bóveda)/i.test(b.int.id))ids.add(b.int.id)});return [...ids].map(phoneMapPlace).filter(Boolean).sort((a,b)=>a.d-b.d)}
 function phoneMapOpen(category){phoneMapCategory=category;menu('map')}
 function phoneMapSelect(id){const place=phoneMapPlace(id);if(!place)return toast('Destino no disponible.');

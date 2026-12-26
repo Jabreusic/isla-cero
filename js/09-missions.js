@@ -233,12 +233,12 @@ const MD={
   },
   mapTarget(giver){
     const map={
-      'Doña Rosa':'rosa','Vecina Carmen':'rosa','Doña Lourdes, casera':'cuarto','Doña Mireya':'banca','Don Pancho':'rosa','Pelao':'rosa','Doña Milagros':'botica','Doña Elsa, cajera':'coop',
+      'Doña Rosa':'rosa','Vecina Carmen':'casa_carmen','Doña Lourdes, casera':'cuarto','Doña Mireya':'banca','Don Pancho':'rosa','Pelao':'rosa','Doña Milagros':'botica','Doña Elsa, cajera':'coop',
       'Chino, mecánico':'taller','Ing. Valdés':'planta','Yeyo, ambulante':'taller','El Gato, empeñero':'pawn',
-      'Mikey':'rosa','Sofía, periodista':'ayuntamiento','Lic. Vargas':'ayuntamiento','Secretaria Magaly':'ayuntamiento',
+      'Mikey':'rosa','Sofía, periodista':'ayuntamiento','Lic. Vargas':'consorcio','Secretaria Magaly':'ayuntamiento',
       'Alcalde Don Aurelio':'ayuntamiento','Elena, recepción':'consorcio','Sargento Ortiz':'comisaria',
-      'Mateo, sindicalista':'puerto','El Capitán':'puerto','Don Ernesto':'ferreteria','Doña Clara':'puerto',
-      'Camila, hotel':'hotel','Turista Leo':'hotel','Crupier Renata':'casino','Farmacéutica Irene':'farmacia_playa','Beto, bartender':'playa_bar',
+      'Mateo, sindicalista':'puerto','El Capitán':'puerto','Don Ernesto':'ferreteria','Doña Clara':'cantina',
+      'Camila, hotel':'hotel','Turista Leo':'hotel','Crupier Renata':'casino','Farmacéutica Irene':'farmacia_playa','Beto, bartender':'oasis',
       'Don Ramiro, gerente':'super_lomas','Dra. Beatriz':'clinica_lomas','Arq. Sofía Méndez':'casa_lomas','Barista Dani':'cafe_lomas',
       'Don Tobías, agricultor':'finca_valle','Doña Maritza':'coop_valle','Guía Mateo Forestal':'cabana_valle',
       'Despachador Héctor':'terminal_norte','Sup. Alejandro':'cerologistica','Bombero Kelvin':'gas_norte',
@@ -289,20 +289,35 @@ const MD={
     return `Consigue ${rem} pista${rem===1?'':'s'}${hint?` (${hint})`:` investigando con ${m.giver}`}.`;
   },
   resolveEntityCoords(npcName,placeId){
-    if(npcName&&typeof NP!=='undefined'&&Array.isArray(NP)){
-      const npc=NP.find(n=>n&&n.n===npcName);
-      if(npc&&Number.isFinite(npc.x)&&Number.isFinite(npc.z)){
-        return {
-          x:npc.x,z:npc.z,
-          entity:npc.n,
-          placeId:placeId||this.mapTarget(npc.n)||null,
-          interiorId:npc.inB||null,
-          floorId:npc.floorId||null,
-          dynamic:true
-        };
+    if(npcName){
+      const pools=[];
+      if(typeof NP!=='undefined'&&Array.isArray(NP))pools.push(NP);
+      if(typeof AM!=='undefined'&&Array.isArray(AM))pools.push(AM);
+      for(const pool of pools){
+        const npc=pool.find(n=>n&&n.n===npcName);
+        if(!npc)continue;
+        let nx=Number.isFinite(npc.px)?npc.px:npc.x;
+        let nz=Number.isFinite(npc.pz)?npc.pz:npc.z;
+        if(typeof pp==='function'){try{const p=pp(npc);if(Array.isArray(p)&&Number.isFinite(p[0])&&Number.isFinite(p[1])){nx=p[0];nz=p[1]}}catch(_){}}
+        if(Number.isFinite(nx)&&Number.isFinite(nz)){
+          return {
+            x:nx,z:nz,
+            entity:npc.n,
+            placeId:placeId||this.mapTarget(npc.n)||null,
+            interiorId:npc.inB||null,
+            floorId:npc.floorId||null,
+            dynamic:true
+          };
+        }
       }
     }
     const pid=placeId||(npcName?this.mapTarget(npcName):null);
+    if(pid&&typeof NAV_HUD!=='undefined'&&typeof NAV_HUD.resolve3DEntrance==='function'){
+      const door3d=NAV_HUD.resolve3DEntrance(pid);
+      if(door3d&&Number.isFinite(door3d.x)&&Number.isFinite(door3d.z)){
+        return {x:door3d.x,z:door3d.z,entity:npcName||door3d.n,placeId:pid,interiorId:null,floorId:null,dynamic:false};
+      }
+    }
     if(pid&&typeof phoneMapPlace==='function'){
       const plInfo=phoneMapPlace(pid);
       if(plInfo&&Number.isFinite(plInfo.x)&&Number.isFinite(plInfo.z)){

@@ -240,14 +240,16 @@ var HUD_MINIMAP = (() => {
     if (!visible) return false;
 
     const now = typeof nowMs === 'number' ? nowMs : Date.now();
-    const isLowPerf = document.body.classList.contains('perf-low') || document.body.classList.contains('perf-ultralow');
-    const minInterval = isLowPerf ? LOW_PERF_INTERVAL_MS : BASE_INTERVAL_MS;
+    const prof = typeof getPerfProfile === 'function' ? getPerfProfile() : null;
+    const isLowPerf = !!(document.body.classList.contains('perf-low') || document.body.classList.contains('perf-ultralow') || document.body.classList.contains('mobile-low-fx') || (prof && (prof.low || prof.lowEndMobile)));
+    const isMobile = !!(document.body.classList.contains('mobile-perf') || (prof && prof.mobile));
+    const minInterval = (prof && Number.isFinite(prof.minimapInterval)) ? prof.minimapInterval : (isLowPerf ? LOW_PERF_INTERVAL_MS : BASE_INTERVAL_MS);
     if (now - _lastRenderMs < minInterval) return false;
     _lastRenderMs = now;
 
-    // Tamaño responsive sincronizado con CSS
+    // Tamaño responsive sincronizado con CSS (dpr limitado en móvil para ahorrar fill-rate)
     const cssSize = Math.max(96, Math.round(canvas.clientWidth || wrap.clientWidth || 116));
-    const dpr = isLowPerf ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
+    const dpr = isLowPerf ? 1 : Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 1.5);
     const pxSize = Math.round(cssSize * dpr);
     if (canvas.width !== pxSize || canvas.height !== pxSize) {
       canvas.width = pxSize;

@@ -5619,6 +5619,30 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden)stopAnimationFrame();
   else scheduleAnimationFrame();
 });
+let _drsAvgMs=16.6,_drsScale=1,_drsLastAdjust=0;
+function updateMobileDynamicResolution(now,deltaSec){
+  if(!state.renderer||!state.mobile)return;
+  const ms=Math.min(120,Math.max(4,(deltaSec||0.016)*1000));
+  _drsAvgMs=_drsAvgMs*.88+ms*.12;
+  if(now-_drsLastAdjust<1600)return;
+  const profile=typeof getPerfProfile==='function'?getPerfProfile():null;
+  const cap=(profile&&profile.mobile3D&&profile.mobile3D.pixelRatioCap)||.85;
+  const minRatio=(profile&&profile.mobile3D&&profile.mobile3D.minDynamicPixelRatio)||.55;
+  const baseRatio=Math.min(devicePixelRatio||1,cap);
+  let changed=false;
+  if(_drsAvgMs>42&&_drsScale>.65){
+    _drsScale=Math.max(minRatio/Math.max(.1,baseRatio),_drsScale-.1);
+    changed=true;
+  }else if(_drsAvgMs<24&&_drsScale<1){
+    _drsScale=Math.min(1,_drsScale+.05);
+    changed=true;
+  }
+  if(changed){
+    _drsLastAdjust=now;
+    state.renderer.setPixelRatio(Math.max(minRatio,Math.min(baseRatio,baseRatio*_drsScale)));
+  }
+}
+
 function animate(now){
   animationFrameId=null;
   if(!state.active||document.hidden)return;
@@ -5626,12 +5650,17 @@ function animate(now){
   if(state.spatialInspector?.update(now))return;
   const performanceLab=window.ISLA_PERFORMANCE;
   refreshRenderProfile(now);
+  // En móvil, cuando el CERO-TEL o un modal cubre la pantalla, bajar a ~10 FPS para ahorrar GPU/batería
+  const dlgEl=typeof document!=='undefined'?document.getElementById('dlg'):null;
+  const mobileModalOpen=!!(state.mobile&&dlgEl&&!dlgEl.hidden&&!(typeof cur!=='undefined'&&cur&&cur.liveDock));
+  const effInterval=mobileModalOpen?Math.max(state.renderInterval||33,100):(state.renderInterval||16.6);
   // RAF timestamps round to tenths of a millisecond. Keep the deadline across
   // refreshes so 16.6 ms is not mistaken for a frame that should be skipped.
   if(now+.5<state.nextRender)return;
-  state.nextRender=(now-(state.nextRender||0)>=state.renderInterval?now:state.nextRender||now)+state.renderInterval;
+  state.nextRender=(now-(state.nextRender||0)>=effInterval?now:state.nextRender||now)+effInterval;
   const delta=state.lastRender?Math.min(.1,(now-state.lastRender)/1000):0;
   state.lastRender=now;
+  if(!mobileModalOpen)updateMobileDynamicResolution(now,delta);
   const frame=performanceLab
     ?performanceLab.measure('pilot.frame-state',()=>source.frame()):source.frame();
   if(!frame.canRender3D){toggle(false);return}

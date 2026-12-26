@@ -183,10 +183,17 @@
     if(!this.pending)return;
     this.pending=false;
     events.abort();silence();
-    document.body.classList.remove('title-screen','creating');
-    root.classList.add('leaving');
-    setTimeout(()=>root.remove(),500);
     startGameLoop();
+    const reveal=()=>{
+      document.body.classList.remove('title-screen','creating');
+      root.classList.add('leaving');
+      setTimeout(()=>root.remove(),500);
+    };
+    if(window.ISLA_THREE&&typeof window.ISLA_THREE.bootPrimary3D==='function'){
+      window.ISLA_THREE.bootPrimary3D(3500).finally(reveal);
+    }else{
+      reveal();
+    }
   }};
   async function launch(mode){
     if(busy)return;

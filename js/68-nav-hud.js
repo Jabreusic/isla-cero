@@ -105,49 +105,109 @@ var NAV_HUD = (() => {
     return 'A pie';
   }
 
-  // ---------- Resolución de coordenadas de edificios, puertas y NPCs ----------
+  // ---------- Resolución de coordenadas 3D/WSD de edificios, puertas y NPCs ----------
   function findBuildingById(placeId) {
-    if (!placeId || typeof B === 'undefined' || !Array.isArray(B)) return null;
-    return B.find(b => b && ((b.int && b.int.id === placeId) || b.wsdId === placeId)) || null;
+    if (!placeId) return null;
+    if (typeof WSD !== 'undefined' && WSD.entities) {
+      const ent = WSD.entities[placeId] || Object.values(WSD.entities).find(e => e && (e.id === placeId || e.interiorId === placeId || (e.ref && e.ref.int && e.ref.int.id === placeId)));
+      if (ent && ent.ref) return ent.ref;
+    }
+    if (typeof B !== 'undefined' && Array.isArray(B)) {
+      return B.find(b => b && ((b.int && b.int.id === placeId) || b.wsdId === placeId)) || null;
+    }
+    return null;
   }
 
   function buildingEntranceCoords(building) {
     if (!building) return null;
-    const side = (building.int && building.int.entrySide) || 'south';
+    // Convención 3D unificada (igual que 59-pilot-3d-source.js): north = +d/2, south = -d/2
+    const side = (building.int && building.int.entrySide) || 'north';
     const hw = (building.w || 6) / 2;
     const hd = (building.d || 6) / 2;
-    if (side === 'north') return { x: building.x, z: building.z - hd - 1.2 };
-    if (side === 'east')  return { x: building.x + hw + 1.2, z: building.z };
-    if (side === 'west')  return { x: building.x - hw - 1.2, z: building.z };
-    return { x: building.x, z: building.z + hd + 1.2 };
+    const gap = 1.1;
+    if (side === 'north') return { x: building.x, z: building.z + hd + gap };
+    if (side === 'south') return { x: building.x, z: building.z - hd - gap };
+    if (side === 'east')  return { x: building.x + hw + gap, z: building.z };
+    if (side === 'west')  return { x: building.x - hw - gap, z: building.z };
+    return { x: building.x, z: building.z + hd + gap };
+  }
+
+  function resolve3DEntrance(placeId) {
+    if (!placeId) return null;
+    // 1. Topología WSD (entradas físicas reales del mundo 3D)
+    if (typeof WSD !== 'undefined' && WSD.topology && WSD.topology.entrances) {
+      const ent = Object.values(WSD.topology.entrances).find(e => e && (e.interiorId === placeId || e.buildingId === placeId));
+      if (ent && Number.isFinite(ent.x) && Number.isFinite(ent.z)) {
+        return { id: placeId, n: ent.label || ent.name || placeId, x: ent.x, z: ent.z };
+      }
+    }
+    // 2. Puente 3D directo (ISLA_PILOT_SOURCE.explorationPlaces)
+    if (typeof window !== 'undefined' && window.ISLA_PILOT_SOURCE && typeof window.ISLA_PILOT_SOURCE.explorationPlaces === 'function') {
+      try {
+        const places = window.ISLA_PILOT_SOURCE.explorationPlaces();
+        const found = Array.isArray(places) ? places.find(p => p && p.id === placeId) : null;
+        if (found && Number.isFinite(found.x) && Number.isFinite(found.z)) {
+          return { id: placeId, n: found.label || placeId, x: found.x, z: found.z };
+        }
+      } catch (_) {}
+    }
+    // 3. Puerta exterior 3D del edificio
+    const b = findBuildingById(placeId);
+    if (b && Number.isFinite(b.x) && Number.isFinite(b.z)) {
+      const door = buildingEntranceCoords(b);
+      if (door && Number.isFinite(door.x) && Number.isFinite(door.z)) {
+        return { id: placeId, n: b.n || placeId, x: door.x, z: door.z };
+      }
+      return { id: placeId, n: b.n || placeId, x: b.x, z: b.z };
+    }
+    return null;
   }
 
   function resolvePlaceCoords(placeId) {
     if (!placeId) return null;
+    const door3d = resolve3DEntrance(placeId);
+    if (door3d && Number.isFinite(door3d.x) && Number.isFinite(door3d.z)) {
+      if (typeof phoneMapPlace === 'function') {
+        const meta = phoneMapPlace(placeId);
+        if (meta && meta.n) door3d.n = meta.n;
+      }
+      return door3d;
+    }
     if (typeof phoneMapPlace === 'function') {
       const place = phoneMapPlace(placeId);
       if (place && Number.isFinite(place.x) && Number.isFinite(place.z)) {
         return { id: place.id || placeId, n: place.n || placeId, x: place.x, z: place.z };
       }
     }
-    const b = findBuildingById(placeId);
-    if (b && Number.isFinite(b.x) && Number.isFinite(b.z)) {
-      return { id: placeId, n: b.n || placeId, x: b.x, z: b.z };
-    }
     return null;
   }
 
   function resolveLiveNpcCoords(npcName) {
-    if (!npcName || typeof NP === 'undefined' || !Array.isArray(NP)) return null;
-    const npc = NP.find(n => n && n.n === npcName);
-    if (!npc || !Number.isFinite(npc.x) || !Number.isFinite(npc.z)) return null;
-    return {
-      x: npc.x,
-      z: npc.z,
-      entity: npc.n,
-      interiorId: npc.inB || null,
-      floorId: npc.floorId || null
-    };
+    if (!npcName) return null;
+    const pools = [];
+    if (typeof NP !== 'undefined' && Array.isArray(NP)) pools.push(NP);
+    if (typeof AM !== 'undefined' && Array.isArray(AM)) pools.push(AM);
+    for (const pool of pools) {
+      const npc = pool.find(n => n && n.n === npcName);
+      if (!npc) continue;
+      let nx = Number.isFinite(npc.px) ? npc.px : npc.x;
+      let nz = Number.isFinite(npc.pz) ? npc.pz : npc.z;
+      if (typeof pp === 'function') {
+        try {
+          const p = pp(npc);
+          if (Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])) { nx = p[0]; nz = p[1]; }
+        } catch (_) {}
+      }
+      if (!Number.isFinite(nx) || !Number.isFinite(nz)) continue;
+      return {
+        x: nx,
+        z: nz,
+        entity: npc.n,
+        interiorId: npc.inB || null,
+        floorId: npc.floorId || null
+      };
+    }
+    return null;
   }
 
   // ---------- Distinción Exterior / Interior / Plantas ----------
@@ -1409,6 +1469,7 @@ var NAV_HUD = (() => {
     getSharedGpsState,
     getSharedGpsStats() { return { computations: _sharedGpsCache.computations, valid: _sharedGpsCache.valid }; },
     computeRoute,
+    resolve3DEntrance,
     resolveSpatialGuidance,
     setGpsTarget,
     setGpsRoute,

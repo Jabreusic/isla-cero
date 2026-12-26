@@ -196,8 +196,28 @@ const FLOORS={
         ['🗳️ Firmar acta de «obra fantasma» (+$140 · -12 Barrio)',()=>mayorDeal('kickback')]]},
       {k:'door',down:1,n:'🚪 Puerta · Bajar a Ventanilla Municipal',i:'Escalinata de mármol hacia planta baja.',x:0,z:5.15,w:1.5,d:.5,h:2.1,c:'#92400e',sol:0,o:()=>[['Bajar a Planta Baja del Ayuntamiento',()=>{exitFloor();return ''}]]}],
     npcs:[
-      {n:'Alcalde Don Aurelio',k:366,c:'#1e293b',x:-5,z:-1.6,fx:1,d:'Don Aurelio ensaya un discurso frente a un espejo dorado.',o:()=>[['Hablar con el Alcalde',()=>'Don Aurelio te palmotea el hombro: «¡Ciudadano! Inauguramos ayer un puente invisible en Barrio Sur y hoy inauguramos la foto del puente. ¿Vienes a aportar a la campaña?»'],['🤝 «Aporte de Campaña» ($120 · limpia expediente)',()=>mayorDeal('clean')],['⚖️ Exigir agua y luz para Barrio Sur',()=>mayorDeal('obra')]]},
-      {n:'Contratista Tapia',k:367,c:'#475569',x:4.4,z:-.9,fx:-1,d:'Tapia sostiene planos en blanco valorados en cuatro millones.',o:()=>[['Hablar con Contratista Tapia',()=>'Tapia guiña un ojo: «¿Asfalto? No, mi hijo, lo que deja billete es presupuestar el bache tres veces al año.»'],['🗳️ Firmar obra fantasma (+$140)',()=>mayorDeal('kickback')]]}]},
+      {n:'Escolta Municipal',k:368,c:'#0f172a',x:-1.2,z:2.6,fx:1,d:'El escolta vigila cada movimiento junto a la puerta del despacho con auricular táctico.',o:()=>[['Saludar al Escolta',()=>'Escolta Municipal mantiene la vista al frente: «Mantenga distancia prudente del escritorio del Señor Alcalde y diríjase a él de usted. Tres minutos máximo.»']]},
+      {n:'Alcalde Don Aurelio',k:366,c:'#1e293b',x:-5,z:-1.6,fx:1,d:'Don Aurelio ajusta su corbata de seda bajo el aire acondicionado a 18 °C, ajeno a los apagones de la calle.',o:()=>[
+        ['🎩 «Buenos días, Señor Alcalde» (trato formal · usted)',()=>{
+          const evLine=(typeof DIALOGUE_WORLD!=='undefined'&&S.ev)?DIALOGUE_WORLD.eventReactionFor('Alcalde Don Aurelio',S.ev):'';
+          const base=(S.hon.k>=15||S.hon.m>=20)
+            ?'Don Aurelio asiente con sonrisa calculada desde su sillón: «Ah, me alegra recibir a alguien que entiende cómo se mueve República de Cero. Aquí arriba, con planta propia y presupuesto, uno ve el panorama completo. ¿Qué negocio nos trae hoy?»'
+            :'Don Aurelio te mira por encima de los lentes sin levantarse: «Agradezco la cortesía. Mi agenda es apretada: hoy inauguramos la foto de un puente en Barrio Sur y luego tengo cena en Costa Dorada. Sea breve.»';
+          return evLine?`${base}\n\n«${evLine}»`:base;
+        }],
+        ['😤 Tutearlo («Oye Aurelio, la gente en Barrio Sur está sin luz»)',()=>{
+          if((S.hon.g||0)>=25){
+            H('g',3);H('k',-4);
+            return 'Don Aurelio frunce el ceño con frialdad: «Guarde ese tono, por favor. Sé que tiene respaldo en Barrio Sur, por eso no llamo a la escolta ahora mismo. Si quiere concesiones reales, hablemos en términos políticos.» (+3 Barrio, -4 Consorcio)';
+          }
+          H('k',-5);addR('Alcalde Don Aurelio',-6);
+          if(typeof exitFloor==='function')exitFloor();
+          return '🛑 Don Aurelio golpea el escritorio indignado: «¿Cómo se atreve a tutearme en mi despacho? ¡A mí se me trata de Señor Alcalde! ¡Escolta, acompañe a este ciudadano a la salida de inmediato!»\n\nLa Escolta Municipal te retira a la planta baja (-5 Consorcio).';
+        }],
+        ['🤝 «Aporte de Campaña» ($120 · limpia expediente)',()=>mayorDeal('clean')],
+        ['⚖️ Exigir agua y luz para Barrio Sur',()=>mayorDeal('obra')]
+      ]},
+      {n:'Contratista Tapia',k:367,c:'#475569',x:4.4,z:-.9,fx:-1,d:'Tapia sostiene planos en blanco valorados en cuatro millones, con reloj de oro y cero preocupaciones por la canasta básica.',o:()=>[['🎩 Tratar de usted al Ingeniero Tapia',()=>'Tapia sonríe con cinismo elegante: «¿Asfalto duradero? No, estimado: el negocio del Estado no es resolver el bache, sino presupuestarlo tres veces al año. Nosotros no sufrimos las calles, nosotros las facturamos.»'],['🗳️ Firmar obra fantasma (+$140)',()=>mayorDeal('kickback')]]}]},
   torres_sur:{id:'torres_sur',n:'🏢 Torres del Sur · Pasillo de Apartamentos',w:18,d:10,h:3.4,wc:'#e2e8f0',sp:[0,2.4],win:'#cbd5e1',
     zones:[{x:-9,z:-5,w:6,d:6.2,c:'#fde68a',lb:'Apto 101 · Luis'},{x:-3,z:-5,w:6,d:6.2,c:'#bae6fd',lb:'Apto 102 · Elena'},{x:3,z:-5,w:6,d:6.2,c:'#dcfce7',lb:'Apto 103 · Alquiler'},{x:-9,z:1.2,w:18,d:3.8,c:'#cbd5e1',lb:'Pasillo Común'}],
     walls:[
